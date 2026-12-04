@@ -176,14 +176,8 @@ float SVGLength::Value(const SVGLengthContext& context) const {
                                          UnitMode(), numeric_literal.GetType());
 }
 
-void SVGLength::SetValueAsNumber(float value) {
-  value_ = CSSNumericLiteralValue::Create(
-      value, CSSPrimitiveValue::UnitType::kUserUnits);
-}
-
-void SVGLength::SetValueInSpecifiedUnits(float value) {
-  DCHECK(!IsCalculated());
-  value_ = CSSNumericLiteralValue::Create(value, NumericLiteralType());
+void SVGLength::SetNumericValue(float value, CSSPrimitiveValue::UnitType type) {
+  value_ = CSSNumericLiteralValue::Create(value, type);
 }
 
 bool SVGLength::IsAbsoluteNumeric() const {
@@ -282,21 +276,6 @@ String SVGLength::ValueAsString() const {
   return value_->CssText();
 }
 
-void SVGLength::NewValueSpecifiedUnits(CSSPrimitiveValue::UnitType type,
-                                       float value) {
-  value_ = CSSNumericLiteralValue::Create(value, type);
-}
-
-void SVGLength::ConvertToSpecifiedUnits(CSSPrimitiveValue::UnitType type,
-                                        const SVGLengthContext& context) {
-  DCHECK(IsSupportedCSSUnitType(type));
-
-  float value_in_user_units = Value(context);
-  value_ = CSSNumericLiteralValue::Create(
-      context.ConvertValueFromUserUnits(value_in_user_units, UnitMode(), type),
-      type);
-}
-
 bool SVGLength::NegativeValuesForbiddenForAnimatedLengthAttribute(
     const QualifiedName& attr_name) {
   static base::NoDestructor<HashSet<QualifiedName>> no_negative_values_set({
@@ -319,11 +298,13 @@ bool SVGLength::Add(const SVGPropertyBase* other,
   const float sum =
       Value(length_context) + To<SVGLength>(other)->Value(length_context);
   if (IsCalculated()) {
-    SetValueAsNumber(NoopWillBeInvScaleScalar(sum, length_context.GetZoom()));
+    SetNumericValue(NoopWillBeInvScaleScalar(sum, length_context.GetZoom()),
+                    CSSPrimitiveValue::UnitType::kUserUnits);
     return true;
   }
-  SetValueInSpecifiedUnits(length_context.ConvertValueFromUserUnits(
-      sum, UnitMode(), NumericLiteralType()));
+  SetNumericValue(length_context.ConvertValueFromUserUnits(
+                      sum, UnitMode(), NumericLiteralType()),
+                  NumericLiteralType());
   return true;
 }
 

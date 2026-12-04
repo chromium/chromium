@@ -56,18 +56,19 @@ inline bool IsValidLengthUnit(CSSPrimitiveValue::UnitType unit) {
          unit == CSSPrimitiveValue::UnitType::kPicas;
 }
 
-inline bool IsValidLengthUnit(uint16_t type) {
-  return IsValidLengthUnit(static_cast<CSSPrimitiveValue::UnitType>(type));
-}
-
-inline CSSPrimitiveValue::UnitType ToCSSUnitType(uint16_t type) {
-  DCHECK(IsValidLengthUnit(type));
-  if (type == SVGLengthTearOff::kSvgLengthtypeNumber)
+std::optional<CSSPrimitiveValue::UnitType> IdlUnitToCssUnit(
+    uint16_t idl_unit_type) {
+  if (idl_unit_type == SVGLengthTearOff::kSvgLengthtypeNumber) {
     return CSSPrimitiveValue::UnitType::kUserUnits;
-  return static_cast<CSSPrimitiveValue::UnitType>(type);
+  }
+  auto css_unit_type = static_cast<CSSPrimitiveValue::UnitType>(idl_unit_type);
+  if (IsValidLengthUnit(css_unit_type)) {
+    return css_unit_type;
+  }
+  return std::nullopt;
 }
 
-inline uint16_t ToInterfaceConstant(CSSPrimitiveValue::UnitType type) {
+inline uint16_t ToIdlConstant(CSSPrimitiveValue::UnitType type) {
   switch (type) {
     case CSSPrimitiveValue::UnitType::kUnknown:
       return SVGLengthTearOff::kSvgLengthtypeUnknown;
@@ -94,17 +95,6 @@ inline uint16_t ToInterfaceConstant(CSSPrimitiveValue::UnitType type) {
     default:
       return SVGLengthTearOff::kSvgLengthtypeUnknown;
   }
-}
-
-bool HasExposedLengthUnit(const SVGLength& length) {
-  if (!length.IsNumericValue()) {
-    return false;
-  }
-
-  CSSPrimitiveValue::UnitType unit = length.NumericLiteralType();
-  return IsValidLengthUnit(unit) ||
-         unit == CSSPrimitiveValue::UnitType::kUnknown ||
-         unit == CSSPrimitiveValue::UnitType::kUserUnits;
 }
 
 bool EnsureResolvable(SVGElement* context_element, bool needs_layout) {
@@ -151,9 +141,16 @@ void ThrowUnresolvableRelativeLength(ExceptionState& exception_state) {
 }  // namespace
 
 uint16_t SVGLengthTearOff::unitType() {
-  return HasExposedLengthUnit(*Target())
-             ? ToInterfaceConstant(Target()->NumericLiteralType())
-             : kSvgLengthtypeUnknown;
+  const SVGLength& length = *Target();
+  if (!length.IsNumericValue()) {
+    return kSvgLengthtypeUnknown;
+  }
+  CSSPrimitiveValue::UnitType unit = length.NumericLiteralType();
+  if (IsValidLengthUnit(unit) ||
+      unit == CSSPrimitiveValue::UnitType::kUserUnits) {
+    return ToIdlConstant(unit);
+  }
+  return kSvgLengthtypeUnknown;
 }
 
 SVGLengthMode SVGLengthTearOff::UnitMode() {
@@ -182,19 +179,20 @@ void SVGLengthTearOff::setValue(float value, ExceptionState& exception_state) {
     return;
   }
   if (!Target()->IsNumericValue() || Target()->HasContainerRelativeUnits()) {
-    Target()->SetValueAsNumber(value);
+    Target()->SetNumericValue(value, CSSPrimitiveValue::UnitType::kUserUnits);
   } else {
     SVGElement* context_element = ContextElement();
     if (!EnsureResolvable(*Target(), context_element)) {
       ThrowUnresolvableRelativeLength(exception_state);
       return;
     }
+    CSSPrimitiveValue::UnitType numeric_unit = Target()->NumericLiteralType();
     SVGLengthContext length_context(context_element);
     const float zoomed_value_in_units =
         length_context.ConvertValueFromUserUnits(
             NoopWillBeScaleScalar(value, length_context.GetZoom()),
-            Target()->UnitMode(), Target()->NumericLiteralType());
-    Target()->SetValueInSpecifiedUnits(zoomed_value_in_units);
+            Target()->UnitMode(), numeric_unit);
+    Target()->SetNumericValue(zoomed_value_in_units, numeric_unit);
   }
   CommitChange(SVGPropertyCommitReason::kUpdated);
 }
@@ -213,11 +211,10 @@ void SVGLengthTearOff::setValueInSpecifiedUnits(
     ThrowReadOnly(exception_state);
     return;
   }
-  if (!Target()->IsNumericValue()) {
-    Target()->SetValueAsNumber(value);
-  } else {
-    Target()->SetValueInSpecifiedUnits(value);
-  }
+  CSSPrimitiveValue::UnitType numeric_unit =
+      Target()->IsNumericValue() ? Target()->NumericLiteralType()
+                                 : CSSPrimitiveValue::UnitType::kUserUnits;
+  Target()->SetNumericValue(value, numeric_unit);
   CommitChange(SVGPropertyCommitReason::kUpdated);
 }
 
@@ -248,15 +245,16 @@ void SVGLengthTearOff::newValueSpecifiedUnits(uint16_t unit_type,
     ThrowReadOnly(exception_state);
     return;
   }
-  if (!IsValidLengthUnit(unit_type)) {
+  std::optional<CSSPrimitiveValue::UnitType> css_unit_type =
+      IdlUnitToCssUnit(unit_type);
+  if (!css_unit_type) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotSupportedError,
         Format("Cannot set value with unknown or invalid units ({}).",
                unit_type));
     return;
   }
-  Target()->NewValueSpecifiedUnits(ToCSSUnitType(unit_type),
-                                   value_in_specified_units);
+  Target()->SetNumericValue(value_in_specified_units, *css_unit_type);
   CommitChange(SVGPropertyCommitReason::kUpdated);
 }
 
@@ -267,7 +265,9 @@ void SVGLengthTearOff::convertToSpecifiedUnits(
     ThrowReadOnly(exception_state);
     return;
   }
-  if (!IsValidLengthUnit(unit_type)) {
+  std::optional<CSSPrimitiveValue::UnitType> css_unit_type =
+      IdlUnitToCssUnit(unit_type);
+  if (!css_unit_type) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotSupportedError,
         Format("Cannot convert to unknown or invalid units ({}).", unit_type));
@@ -280,12 +280,15 @@ void SVGLengthTearOff::convertToSpecifiedUnits(
     return;
   }
   SVGElement* context_element = ContextElement();
-  if (!EnsureResolvable(*Target(), ToCSSUnitType(unit_type), context_element)) {
+  if (!EnsureResolvable(*Target(), *css_unit_type, context_element)) {
     ThrowUnresolvableRelativeLength(exception_state);
     return;
   }
   SVGLengthContext length_context(context_element);
-  Target()->ConvertToSpecifiedUnits(ToCSSUnitType(unit_type), length_context);
+  float absolute = Target()->Value(length_context);
+  float value_in_specified_units = length_context.ConvertValueFromUserUnits(
+      absolute, Target()->UnitMode(), *css_unit_type);
+  Target()->SetNumericValue(value_in_specified_units, *css_unit_type);
   CommitChange(SVGPropertyCommitReason::kUpdated);
 }
 

@@ -75,11 +75,11 @@ class SVGAnimatedTextLength final : public SVGAnimatedLength {
 
   SVGLengthTearOff* baseVal() override {
     auto* text_content_element = To<SVGTextContentElement>(ContextElement());
-    if (!text_content_element->TextLengthIsSpecifiedByUser())
-      BaseValue()->NewValueSpecifiedUnits(
-          CSSPrimitiveValue::UnitType::kNumber,
-          text_content_element->getComputedTextLength());
-
+    if (!text_content_element->TextLengthIsSpecifiedByUser()) {
+      BaseValue()->SetNumericValue(
+          text_content_element->getComputedTextLength(),
+          CSSPrimitiveValue::UnitType::kNumber);
+    }
     return SVGAnimatedLength::baseVal();
   }
 };

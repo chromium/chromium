@@ -69,7 +69,6 @@ class CORE_EXPORT SVGLength final : public SVGListablePropertyBase {
   SVGLength* Clone() const;
 
   CSSPrimitiveValue::UnitType NumericLiteralType() const {
-    DCHECK(value_->IsNumericLiteralValue());
     return To<CSSNumericLiteralValue>(*value_).GetType();
   }
 
@@ -87,19 +86,13 @@ class CORE_EXPORT SVGLength final : public SVGListablePropertyBase {
         To<CSSNumericLiteralValue>(*value_).ClampedDoubleValue());
   }
 
-  void SetValueAsNumber(float);
-  void SetValueInSpecifiedUnits(float value);
+  void SetNumericValue(float value, CSSPrimitiveValue::UnitType);
 
   const CSSValue& AsCSSValue() const { return *value_; }
 
   String ValueAsString() const override;
   SVGParsingError SetValueAsString(const String&);
   SVGParsingError SetValueAsString(const String&, const CSSParserContext*);
-
-  void NewValueSpecifiedUnits(CSSPrimitiveValue::UnitType,
-                              float value_in_specified_units);
-  void ConvertToSpecifiedUnits(CSSPrimitiveValue::UnitType,
-                               const SVGLengthContext&);
 
   // Helper functions
   bool IsAbsoluteNumeric() const;
