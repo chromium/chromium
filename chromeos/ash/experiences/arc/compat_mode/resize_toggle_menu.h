@@ -11,7 +11,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
-#include "base/scoped_multi_source_observation.h"
+#include "base/scoped_observation.h"
 #include "chromeos/ash/experiences/arc/compat_mode/resize_util.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
@@ -76,7 +76,6 @@ class ResizeToggleMenu : public views::WidgetObserver,
   ~ResizeToggleMenu() override;
 
   // views::WidgetObserver:
-  void OnWidgetClosing(views::Widget* widget) override;
   void OnWidgetBoundsChanged(views::Widget* widget,
                              const gfx::Rect& new_bounds) override;
 
@@ -93,6 +92,7 @@ class ResizeToggleMenu : public views::WidgetObserver,
 
  private:
   friend class ResizeToggleMenuTest;
+  friend class ResizeToggleMenuExoTest;
 
   void ApplyResizeCompatMode(ash::ResizeCompatMode mode);
 
@@ -104,6 +104,8 @@ class ResizeToggleMenu : public views::WidgetObserver,
       base::RepeatingCallback<void(ash::ResizeCompatMode)> command_handler);
 
   void CloseBubble();
+  void OnBubbleWidgetClosed(views::Widget::ClosedReason reason);
+  void DetachFromParentWidget();
 
   base::OnceClosure on_bubble_widget_closing_callback_;
 
@@ -111,8 +113,8 @@ class ResizeToggleMenu : public views::WidgetObserver,
 
   raw_ptr<ArcResizeLockPrefDelegate> pref_delegate_;
 
-  base::ScopedMultiSourceObservation<views::Widget, views::WidgetObserver>
-      widget_observations_{this};
+  base::ScopedObservation<views::Widget, views::WidgetObserver>
+      widget_observation_{this};
   base::ScopedObservation<aura::Window, aura::WindowObserver>
       window_observation_{this};
 
@@ -122,9 +124,9 @@ class ResizeToggleMenu : public views::WidgetObserver,
   std::unique_ptr<views::Widget> bubble_widget_;
 
   // Store only for testing.
-  raw_ptr<MenuButtonView, DanglingUntriaged> phone_button_{nullptr};
-  raw_ptr<MenuButtonView, DanglingUntriaged> tablet_button_{nullptr};
-  raw_ptr<MenuButtonView, DanglingUntriaged> resizable_button_{nullptr};
+  raw_ptr<MenuButtonView> phone_button_{nullptr};
+  raw_ptr<MenuButtonView> tablet_button_{nullptr};
+  raw_ptr<MenuButtonView> resizable_button_{nullptr};
 
   base::WeakPtrFactory<ResizeToggleMenu> weak_ptr_factory_{this};
 };

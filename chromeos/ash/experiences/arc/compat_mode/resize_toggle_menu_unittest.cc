@@ -13,6 +13,10 @@
 #include "chromeos/ash/experiences/arc/compat_mode/arc_resize_lock_pref_delegate.h"
 #include "chromeos/ash/experiences/arc/compat_mode/metrics.h"
 #include "chromeos/ash/experiences/arc/compat_mode/test/compat_mode_test_base.h"
+#include "chromeos/ui/base/app_types.h"
+#include "components/exo/shell_surface.h"
+#include "components/exo/test/exo_test_base.h"
+#include "components/exo/test/shell_surface_builder.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/widget/widget.h"
@@ -70,6 +74,22 @@ class TestResizeToggleMenu : public ResizeToggleMenu {
   bool update_selected_button_called_ = false;
 };
 
+class ConfirmationPrefDelegate : public ArcResizeLockPrefDelegate {
+ public:
+  mojom::ArcResizeLockState GetResizeLockState(
+      const std::string& app_id) const override {
+    return mojom::ArcResizeLockState::ON;
+  }
+  void SetResizeLockState(const std::string&,
+                          mojom::ArcResizeLockState) override {}
+  bool GetResizeLockNeedsConfirmation(const std::string&) override {
+    return true;
+  }
+  void SetResizeLockNeedsConfirmation(const std::string&, bool) override {}
+  int GetShowSplashScreenDialogCount() const override { return 0; }
+  void SetShowSplashScreenDialogCount(int) override {}
+};
+
 }  // namespace
 
 class ResizeToggleMenuTest : public CompatModeTestBase {
@@ -119,6 +139,12 @@ class ResizeToggleMenuTest : public CompatModeTestBase {
 
   void CloseBubble() { resize_toggle_menu_->CloseBubble(); }
 
+  void ResetMenu() { resize_toggle_menu_.reset(); }
+
+  void SetClosingCallback(base::RepeatingClosure callback) {
+    on_bubble_widget_closing_callback_ = std::move(callback);
+  }
+
   views::Widget* widget() { return widget_.get(); }
   TestResizeToggleMenu* resize_toggle_menu() {
     return resize_toggle_menu_.get();
@@ -155,8 +181,48 @@ TEST_F(ResizeToggleMenuTest, ConstructDestruct) {
 TEST_F(ResizeToggleMenuTest, TestCallback) {
   EXPECT_TRUE(IsMenuRunning());
   EXPECT_FALSE(on_bubble_widget_closing_callback_called());
+
   CloseBubble();
+
   EXPECT_TRUE(on_bubble_widget_closing_callback_called());
+}
+
+TEST_F(ResizeToggleMenuTest, TestCallbackWhenBubbleWidgetClosedExternally) {
+  EXPECT_TRUE(IsMenuRunning());
+  EXPECT_FALSE(on_bubble_widget_closing_callback_called());
+
+  bubble_widget()->Close();
+
+  EXPECT_TRUE(on_bubble_widget_closing_callback_called());
+  EXPECT_FALSE(IsMenuRunning());
+  EXPECT_FALSE(resize_toggle_menu()->IsBubbleShown());
+}
+
+TEST_F(ResizeToggleMenuTest, TestParentWindowDestroyedWhileBubbleShown) {
+  EXPECT_TRUE(IsMenuRunning());
+  EXPECT_FALSE(on_bubble_widget_closing_callback_called());
+
+  widget()->CloseNow();
+
+  EXPECT_TRUE(on_bubble_widget_closing_callback_called());
+  EXPECT_FALSE(IsMenuRunning());
+  EXPECT_FALSE(resize_toggle_menu()->IsBubbleShown());
+}
+
+TEST_F(ResizeToggleMenuTest, TestCallbackDestroysMenu) {
+  bool callback_called = false;
+  SetClosingCallback(base::BindLambdaForTesting([&]() {
+    callback_called = true;
+    ResetMenu();
+  }));
+  ReshowMenu();
+
+  EXPECT_TRUE(IsMenuRunning());
+
+  bubble_widget()->Close();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(resize_toggle_menu(), nullptr);
 }
 
 TEST_F(ResizeToggleMenuTest, TestResizePhone) {
@@ -345,8 +411,9 @@ TEST_F(ResizeToggleMenuTest, TestMaximizedOrFullscreen) {
 TEST_F(ResizeToggleMenuTest, TestIsBubbleShown) {
   EXPECT_TRUE(IsMenuRunning());
   EXPECT_TRUE(resize_toggle_menu()->IsBubbleShown());
+
   CloseBubble();
-  RunPendingMessages();
+
   EXPECT_FALSE(resize_toggle_menu()->IsBubbleShown());
 }
 
@@ -363,6 +430,71 @@ TEST_F(ResizeToggleMenuTest, CloseBubbleCrash) {
   CloseBubble();
 
   EXPECT_FALSE(resize_toggle_menu()->update_selected_button_called());
+}
+
+class ResizeToggleMenuExoTest : public exo::test::ExoTestBase {
+ public:
+  ResizeToggleMenuExoTest()
+      : exo::test::ExoTestBase(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+ protected:
+  std::unique_ptr<exo::ShellSurface> CreateArcShellSurface() {
+    auto shell_surface = exo::test::ShellSurfaceBuilder({640, 480})
+                             .SetAppType(chromeos::AppType::ARC_APP)
+                             .BuildShellSurface();
+    aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+    window->SetProperty(ash::kAppIDKey, std::string(kTestAppId));
+    window->SetProperty(ash::kArcResizeLockTypeKey,
+                        ash::ArcResizeLockType::RESIZE_DISABLED_TOGGLABLE);
+    return shell_surface;
+  }
+
+  views::Button* GetResizableButton(ResizeToggleMenu* menu) {
+    return menu->resizable_button_;
+  }
+
+  ConfirmationPrefDelegate pref_delegate_;
+};
+
+TEST_F(ResizeToggleMenuExoTest, ResizableWithConfirmationClosesBubble) {
+  auto shell_surface = CreateArcShellSurface();
+  bool callback_called = false;
+  auto menu = std::make_unique<ResizeToggleMenu>(
+      base::BindLambdaForTesting([&]() { callback_called = true; }),
+      shell_surface->GetWidget(), &pref_delegate_);
+
+  ASSERT_TRUE(menu->IsBubbleShown());
+  ASSERT_TRUE(shell_surface->HasOverlay());
+
+  LeftClickOn(GetResizableButton(menu.get()));
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_FALSE(menu->IsBubbleShown());
+  EXPECT_TRUE(shell_surface->HasOverlay());
+
+  task_environment()->FastForwardBy(base::Seconds(3));
+  EXPECT_TRUE(shell_surface->HasOverlay());
+}
+
+TEST_F(ResizeToggleMenuExoTest, ParentWindowDestroyedWithOverlayDestroysMenu) {
+  auto shell_surface = CreateArcShellSurface();
+  bool callback_called = false;
+  std::unique_ptr<ResizeToggleMenu> menu;
+  auto on_close = base::BindLambdaForTesting([&]() {
+    callback_called = true;
+    menu.reset();
+  });
+  menu = std::make_unique<ResizeToggleMenu>(
+      std::move(on_close), shell_surface->GetWidget(), &pref_delegate_);
+
+  ASSERT_TRUE(menu->IsBubbleShown());
+  ASSERT_TRUE(shell_surface->HasOverlay());
+
+  shell_surface->GetWidget()->CloseNow();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(menu, nullptr);
 }
 
 }  // namespace arc

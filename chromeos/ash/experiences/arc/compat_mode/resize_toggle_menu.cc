@@ -182,6 +182,7 @@ ResizeToggleMenu::ResizeToggleMenu(
       window->GetProperty(aura::client::kShowStateKey);
   if (state == ui::mojom::WindowShowState::kFullscreen ||
       state == ui::mojom::WindowShowState::kMaximized) {
+    widget_ = nullptr;
     return;
   }
 
@@ -191,10 +192,11 @@ ResizeToggleMenu::ResizeToggleMenu(
       widget_, GetAnchorRect(),
       base::BindRepeating(&ResizeToggleMenu::ApplyResizeCompatMode,
                           base::Unretained(this)));
-  bubble_widget_ =
-      views::BubbleDialogDelegate::CreateBubble(bubble_delegate_.get());
-  widget_observations_.AddObservation(widget_.get());
-  widget_observations_.AddObservation(bubble_widget_.get());
+  bubble_widget_ = views::BubbleDialogDelegate::CreateBubble(
+      bubble_delegate_.get(),
+      base::BindOnce(&ResizeToggleMenu::OnBubbleWidgetClosed,
+                     weak_ptr_factory_.GetWeakPtr()));
+  widget_observation_.Observe(widget_.get());
   OverlayDialog::Show(widget_->GetNativeWindow(),
                       base::BindOnce(&ResizeToggleMenu::CloseBubble,
                                      weak_ptr_factory_.GetWeakPtr()),
@@ -206,23 +208,39 @@ ResizeToggleMenu::~ResizeToggleMenu() {
   CloseBubble();
 }
 
-void ResizeToggleMenu::OnWidgetClosing(views::Widget* widget) {
-  if (widget == bubble_widget_.get() && on_bubble_widget_closing_callback_) {
-    std::move(on_bubble_widget_closing_callback_).Run();
-  }
+void ResizeToggleMenu::OnBubbleWidgetClosed(
+    views::Widget::ClosedReason reason) {
+  auto bubble_widget = std::move(bubble_widget_);
+  auto callback = std::move(on_bubble_widget_closing_callback_);
 
-  OverlayDialog::CloseIfAny(widget_->GetNativeWindow());
-  widget_observations_.RemoveAllObservations();
-  widget_ = nullptr;
+  DetachFromParentWidget();
+
+  phone_button_ = nullptr;
+  tablet_button_ = nullptr;
+  resizable_button_ = nullptr;
+  bubble_widget.reset();
+  bubble_delegate_.reset();
+
+  if (callback) {
+    std::move(callback).Run();
+  }
+}
+
+void ResizeToggleMenu::DetachFromParentWidget() {
+  auto_close_closure_.Cancel();
+  window_observation_.Reset();
+  widget_observation_.Reset();
+
+  if (views::Widget* widget = std::exchange(widget_, nullptr)) {
+    OverlayDialog::CloseIfAny(widget->GetNativeWindow());
+  }
 }
 
 void ResizeToggleMenu::OnWidgetBoundsChanged(views::Widget* widget,
                                              const gfx::Rect& new_bounds) {
-  if (widget != widget_) {
-    return;
-  }
-
+  DCHECK_EQ(widget, widget_);
   DCHECK(bubble_widget_);
+
   bubble_widget_->widget_delegate()->AsBubbleDialogDelegate()->SetAnchorRect(
       GetAnchorRect());
 
@@ -247,7 +265,8 @@ void ResizeToggleMenu::OnWindowPropertyChanged(aura::Window* window,
 
 void ResizeToggleMenu::OnWindowDestroying(aura::Window* window) {
   DCHECK(window_observation_.IsObservingSource(window));
-  window_observation_.Reset();
+
+  CloseBubble();
 }
 
 gfx::Rect ResizeToggleMenu::GetAnchorRect() const {
@@ -334,6 +353,8 @@ void ResizeToggleMenu::UpdateSelectedButton() {
 }
 
 void ResizeToggleMenu::ApplyResizeCompatMode(ash::ResizeCompatMode mode) {
+  base::WeakPtr<ResizeToggleMenu> weak_this = weak_ptr_factory_.GetWeakPtr();
+
   switch (mode) {
     case ash::ResizeCompatMode::kPhone:
       ResizeLockToPhone(widget_, pref_delegate_);
@@ -346,6 +367,10 @@ void ResizeToggleMenu::ApplyResizeCompatMode(ash::ResizeCompatMode mode) {
       break;
   }
 
+  if (!weak_this || !bubble_widget_) {
+    return;
+  }
+
   auto_close_closure_.Reset(base::BindOnce(&ResizeToggleMenu::CloseBubble,
                                            weak_ptr_factory_.GetWeakPtr()));
   constexpr auto kAutoCloseDelay = base::Seconds(2);
@@ -354,15 +379,15 @@ void ResizeToggleMenu::ApplyResizeCompatMode(ash::ResizeCompatMode mode) {
 }
 
 bool ResizeToggleMenu::IsBubbleShown() const {
-  return bubble_delegate_ && bubble_delegate_->GetWidget();
+  return bubble_widget_ != nullptr;
 }
 
 void ResizeToggleMenu::CloseBubble() {
-  if (!bubble_widget_ || bubble_widget_->IsClosed()) {
+  if (!bubble_widget_) {
     return;
   }
 
-  bubble_widget_->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+  OnBubbleWidgetClosed(views::Widget::ClosedReason::kUnspecified);
 }
 
 }  // namespace arc
