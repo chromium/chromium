@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Reassigning an intermediate <slot> invalidates ::slotted() on its assigned element
+  assert_equals: nested slot reassignment invalidates ::slotted(*) style expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+Harness: the test ran to completion.
+
