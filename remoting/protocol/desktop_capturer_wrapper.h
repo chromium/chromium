@@ -12,6 +12,7 @@
 #include "base/threading/thread_checker.h"
 #include "remoting/protocol/desktop_capturer.h"
 #include "remoting/protocol/webrtc_frame_scheduler_constant_rate.h"
+#include "third_party/webrtc/modules/desktop_capture/desktop_capture_types.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/shared_memory.h"
 
@@ -24,7 +25,8 @@ class DesktopCapturerWrapper : public DesktopCapturer,
                                public webrtc::DesktopCapturer::Callback {
  public:
   explicit DesktopCapturerWrapper(
-      std::unique_ptr<webrtc::DesktopCapturer> capturer);
+      std::unique_ptr<webrtc::DesktopCapturer> capturer,
+      SourceId initial_source_id = webrtc::kInvalidScreenId);
   DesktopCapturerWrapper(const DesktopCapturerWrapper&) = delete;
   DesktopCapturerWrapper& operator=(const DesktopCapturerWrapper&) = delete;
   ~DesktopCapturerWrapper() override;
@@ -38,6 +40,7 @@ class DesktopCapturerWrapper : public DesktopCapturer,
   void Pause(bool pause) override;
   void BoostCaptureRate(base::TimeDelta capture_interval,
                         base::TimeDelta duration) override;
+  uint64_t GetLastFrameTraceId() const override;
 
  private:
   // webrtc::DesktopCapturer::Callback implementation.
@@ -50,6 +53,8 @@ class DesktopCapturerWrapper : public DesktopCapturer,
   raw_ptr<webrtc::DesktopCapturer::Callback> callback_ = nullptr;
   std::unique_ptr<webrtc::DesktopCapturer> capturer_;
   std::unique_ptr<protocol::WebrtcFrameSchedulerConstantRate> scheduler_;
+  SourceId screen_id_ = webrtc::kInvalidScreenId;
+  uint64_t last_frame_trace_id_ = 0;
 
   THREAD_CHECKER(thread_checker_);
 };

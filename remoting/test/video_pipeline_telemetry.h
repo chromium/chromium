@@ -122,6 +122,7 @@ class MetricsRecordingDesktopCapturer
   void Pause(bool pause) override;
   void BoostCaptureRate(base::TimeDelta capture_interval,
                         base::TimeDelta duration) override;
+  uint64_t GetLastFrameTraceId() const override;
 
  private:
   // webrtc::DesktopCapturer::Callback implementation.

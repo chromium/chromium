@@ -138,7 +138,8 @@ std::unique_ptr<DesktopCapturer> LegacyInteractionStrategy::CreateVideoCapturer(
 #endif  // !BUILDFLAG(IS_CHROMEOS)
         if (capturer) {
           capturer->SelectSource(id);
-          return std::make_unique<DesktopCapturerWrapper>(std::move(capturer));
+          return std::make_unique<DesktopCapturerWrapper>(std::move(capturer),
+                                                          id);
         }
         return nullptr;
       },

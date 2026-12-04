@@ -12,6 +12,8 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/threading/thread_checker.h"
+#include "base/trace_event/trace_event.h"
+#include "remoting/base/perfetto_tracing.h"
 #include "remoting/protocol/webrtc_frame_scheduler_constant_rate.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
@@ -20,10 +22,12 @@
 namespace remoting {
 
 DesktopCapturerWrapper::DesktopCapturerWrapper(
-    std::unique_ptr<webrtc::DesktopCapturer> capturer)
+    std::unique_ptr<webrtc::DesktopCapturer> capturer,
+    SourceId initial_source_id)
     : capturer_(std::move(capturer)),
       scheduler_(
-          std::make_unique<protocol::WebrtcFrameSchedulerConstantRate>()) {
+          std::make_unique<protocol::WebrtcFrameSchedulerConstantRate>()),
+      screen_id_(initial_source_id) {
   DETACH_FROM_THREAD(thread_checker_);
   DCHECK(capturer_);
 }
@@ -56,6 +60,10 @@ void DesktopCapturerWrapper::SetSharedMemoryFactory(
 
 void DesktopCapturerWrapper::CaptureFrameInternal() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  last_frame_trace_id_ = NextPerfettoFrameTraceId();
+  TRACE_EVENT("remoting.video", "DesktopCapturerWrapper::CaptureFrame",
+              perfetto::Flow::Global(last_frame_trace_id_), "screen_id",
+              screen_id_);
 
   // WebrtcVideoStream expects OnFrameCaptureStart() to be called to create the
   // frame stats. However, currently only the Wayland SharedScreencastStream
@@ -72,6 +80,7 @@ void DesktopCapturerWrapper::CaptureFrameInternal() {
 
 void DesktopCapturerWrapper::SelectSource(SourceId id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  screen_id_ = id;
 
   if (capturer_) {
     capturer_->SelectSource(id);
@@ -97,6 +106,11 @@ void DesktopCapturerWrapper::BoostCaptureRate(base::TimeDelta capture_interval,
   scheduler_->BoostCaptureRate(capture_interval, duration);
 }
 
+uint64_t DesktopCapturerWrapper::GetLastFrameTraceId() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return last_frame_trace_id_;
+}
+
 void DesktopCapturerWrapper::OnFrameCaptureStart() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   callback_->OnFrameCaptureStart();
@@ -106,6 +120,11 @@ void DesktopCapturerWrapper::OnCaptureResult(
     webrtc::DesktopCapturer::Result result,
     std::unique_ptr<webrtc::DesktopFrame> frame) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  TRACE_EVENT("remoting.video", "DesktopCapturerWrapper::OnCaptureResult",
+              perfetto::Flow::Global(last_frame_trace_id_), "screen_id",
+              screen_id_, "result", static_cast<int>(result), "width",
+              frame ? frame->size().width() : 0, "height",
+              frame ? frame->size().height() : 0);
 
   scheduler_->OnFrameCaptured(frame.get());
   callback_->OnCaptureResult(result, std::move(frame));

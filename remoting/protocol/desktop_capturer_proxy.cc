@@ -176,9 +176,11 @@ void DesktopCapturerProxy::Core::OnFrameCaptureStart() {
 void DesktopCapturerProxy::Core::OnCaptureResult(
     webrtc::DesktopCapturer::Result result,
     std::unique_ptr<webrtc::DesktopFrame> frame) {
+  DCHECK(capturer_);
+  const uint64_t trace_id = capturer_->GetLastFrameTraceId();
   caller_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&DesktopCapturerProxy::OnFrameCaptured, proxy_,
-                                result, std::move(frame)));
+                                result, std::move(frame), trace_id));
 }
 
 template <typename F, typename... Args>
@@ -282,10 +284,17 @@ void DesktopCapturerProxy::OnFrameCaptureStarting() {
 
 void DesktopCapturerProxy::OnFrameCaptured(
     webrtc::DesktopCapturer::Result result,
-    std::unique_ptr<webrtc::DesktopFrame> frame) {
+    std::unique_ptr<webrtc::DesktopFrame> frame,
+    uint64_t trace_id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  last_frame_trace_id_ = trace_id;
 
   callback_->OnCaptureResult(result, std::move(frame));
+}
+
+uint64_t DesktopCapturerProxy::GetLastFrameTraceId() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return last_frame_trace_id_;
 }
 
 void DesktopCapturerProxy::SetMaxFrameRate(std::uint32_t max_frame_rate) {

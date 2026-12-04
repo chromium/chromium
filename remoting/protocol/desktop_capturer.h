@@ -45,6 +45,12 @@ class DesktopCapturer {
   // `duration`.
   virtual void BoostCaptureRate(base::TimeDelta capture_interval,
                                 base::TimeDelta duration) {}
+
+  // Returns the 64-bit `perfetto::Flow::Global` ID associated with the current
+  // frame (or 0 if unset). Pull-based capturers may assign the next ID at
+  // capture start, so callers must read this value synchronously inside
+  // `Callback::OnCaptureResult()`.
+  virtual uint64_t GetLastFrameTraceId() const;
 };
 
 }  // namespace remoting

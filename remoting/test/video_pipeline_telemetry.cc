@@ -176,6 +176,11 @@ void MetricsRecordingDesktopCapturer::BoostCaptureRate(
   inner_->BoostCaptureRate(capture_interval, duration);
 }
 
+uint64_t MetricsRecordingDesktopCapturer::GetLastFrameTraceId() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return inner_->GetLastFrameTraceId();
+}
+
 void MetricsRecordingDesktopCapturer::OnFrameCaptureStart() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   callback_->OnFrameCaptureStart();

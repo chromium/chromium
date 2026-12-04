@@ -54,18 +54,21 @@ class DesktopCapturerProxy : public DesktopCapturer {
   void Pause(bool pause) override;
   void BoostCaptureRate(base::TimeDelta capture_interval,
                         base::TimeDelta duration) override;
+  uint64_t GetLastFrameTraceId() const override;
 
  private:
   class Core;
 
   void OnFrameCaptureStarting();
   void OnFrameCaptured(webrtc::DesktopCapturer::Result result,
-                       std::unique_ptr<webrtc::DesktopFrame> frame);
+                       std::unique_ptr<webrtc::DesktopFrame> frame,
+                       uint64_t trace_id);
 
   std::unique_ptr<Core> core_;
   scoped_refptr<base::SequencedTaskRunner> capture_task_runner_;
 
   raw_ptr<webrtc::DesktopCapturer::Callback> callback_ = nullptr;
+  uint64_t last_frame_trace_id_ = 0;
 
   THREAD_CHECKER(thread_checker_);
 

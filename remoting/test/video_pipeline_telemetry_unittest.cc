@@ -76,10 +76,15 @@ class StubDesktopCapturer : public DesktopCapturer {
     boost_duration_ = duration;
   }
 
+  uint64_t GetLastFrameTraceId() const override { return last_frame_trace_id_; }
+
   void set_next_result(webrtc::DesktopCapturer::Result result) {
     next_result_ = result;
   }
   void set_next_frame_null(bool is_null) { next_frame_null_ = is_null; }
+  void set_last_frame_trace_id(uint64_t trace_id) {
+    last_frame_trace_id_ = trace_id;
+  }
 
   const webrtc::SharedMemoryFactory* shared_memory_factory() const {
     return shared_memory_factory_.get();
@@ -105,6 +110,7 @@ class StubDesktopCapturer : public DesktopCapturer {
   std::optional<bool> paused_;
   base::TimeDelta boost_capture_interval_;
   base::TimeDelta boost_duration_;
+  uint64_t last_frame_trace_id_ = 0;
 };
 
 class CountingCapturerCallback : public webrtc::DesktopCapturer::Callback {
@@ -346,6 +352,10 @@ TEST(MetricsRecordingDesktopCapturerTest, ForwardsControlCallsAndCaptureStart) {
   capturer.BoostCaptureRate(base::Milliseconds(8), base::Milliseconds(250));
   EXPECT_EQ(raw_inner->boost_capture_interval(), base::Milliseconds(8));
   EXPECT_EQ(raw_inner->boost_duration(), base::Milliseconds(250));
+
+  constexpr uint64_t kTraceId = 0x123456789ABCDEF0ULL;
+  raw_inner->set_last_frame_trace_id(kTraceId);
+  EXPECT_EQ(capturer.GetLastFrameTraceId(), kTraceId);
 
   capturer.CaptureFrame();
   EXPECT_EQ(callback.capture_start_count(), 1);
