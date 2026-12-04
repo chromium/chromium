@@ -113,14 +113,16 @@ std::string_view ToYesOrNo(bool value) {
 }
 
 // Searches in `field_map` for a field matching `field_data` either by
-// `FieldGlobalId` or uniquely by `FieldSignature`. Returns the found field and
-// erases it from `field_map` if found, and `nullptr` otherwise.
+// `FieldGlobalId` or uniquely by `FieldSignature` within the same
+// `host_frame()`. Returns the found field and erases it from `field_map` if
+// found, and `nullptr` otherwise.
 std::unique_ptr<AutofillField> ExtractMatchingFieldToUpdate(
     const FormFieldData& field_data,
     std::map<FieldGlobalId, std::unique_ptr<AutofillField>>& field_map) {
   auto find_unique_signature_match = [&](FieldSignature signature) {
     auto pred = [&](const auto& p) {
-      return p.second->GetFieldSignature() == signature;
+      return p.second->GetFieldSignature() == signature &&
+             p.second->host_frame() == field_data.host_frame();
     };
     auto it = std::ranges::find_if(field_map, pred);
     return it != field_map.end() &&

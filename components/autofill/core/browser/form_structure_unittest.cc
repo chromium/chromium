@@ -71,6 +71,7 @@ using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::Pointee;
+using ::testing::Property;
 using ::testing::ResultOf;
 using ::testing::Truly;
 using ::testing::UnorderedElementsAre;
@@ -79,6 +80,11 @@ size_t AutofillCount(const FormStructure& form) {
   return std::ranges::count_if(form.fields(), [](const auto& field) {
     return field->IsFieldFillable();
   });
+}
+
+auto HasInitialValue(std::u16string value) {
+  return Pointee(Property("initial_value", &AutofillField::initial_value,
+                          std::move(value)));
 }
 
 class FormStructureTestImpl : public test::FormStructureTest {
@@ -2560,6 +2566,76 @@ TEST_F(FormStructureTestImpl, FieldsMatchedOnDifferentAttributes) {
   ASSERT_TRUE(form_structure.field(2)->regex_match_info());
   EXPECT_EQ(MatchInfo::MatchAttribute::kHighQualityLabel,
             form_structure.field(2)->regex_match_info()->matched_attribute);
+}
+
+// Tests that `FormStructure::UpdateFormData()` does not transfer cached
+// `AutofillField` state across frame boundaries via `FieldSignature` fallback.
+TEST_F(FormStructureTestImpl, UpdateFormData_ScopesFieldSignatureMatchToFrame) {
+  FormData form = test::GetFormData({.fields = {{.value = u"foo"}}});
+  FormFieldData main_field = form.fields()[0];
+  FormFieldData subframe_field = test::GetFormFieldData(
+      {.host_frame = test::MakeLocalFrameToken(), .value = u"bar"});
+  ASSERT_EQ(CalculateFieldSignatureForField(subframe_field),
+            CalculateFieldSignatureForField(main_field));
+
+  FormStructure form_structure(form);
+  FormStructure form_structure_without_main(form);
+
+  // Prepending a same-signature field in another frame does not claim
+  // `main_field`'s cached state.
+  main_field.set_value(u"baz");
+  form.set_fields({subframe_field, main_field});
+  test_api(form_structure).UpdateFormData(form);
+  EXPECT_THAT(form_structure.fields(),
+              ElementsAre(HasInitialValue(u"bar"), HasInitialValue(u"foo")));
+
+  // Even if `main_field` is removed, `subframe_field` does not inherit it.
+  form.set_fields({subframe_field});
+  test_api(form_structure_without_main).UpdateFormData(form);
+  EXPECT_THAT(form_structure_without_main.fields(),
+              ElementsAre(HasInitialValue(u"bar")));
+}
+
+// Tests that `FormStructure::UpdateFormData()` matches `FieldSignature`
+// independently per frame when `FieldRendererId` changes.
+TEST_F(FormStructureTestImpl,
+       UpdateFormData_PreservesSameFrameFieldSignatureMatch) {
+  FormData form =
+      test::GetFormData({.fields = {{.value = u"foo"}, {.value = u"bar"}}});
+  std::vector<FormFieldData> fields = form.ExtractFields();
+  fields[1].set_host_frame(test::MakeLocalFrameToken());
+  form.set_fields(fields);
+  FormStructure form_structure(form);
+
+  for (FormFieldData& field : fields) {
+    field.set_renderer_id(test::MakeFieldRendererId());
+    field.set_value(u"baz");
+  }
+  form.set_fields(std::move(fields));
+  test_api(form_structure).UpdateFormData(form);
+
+  EXPECT_THAT(form_structure.fields(),
+              ElementsAre(HasInitialValue(u"foo"), HasInitialValue(u"bar")));
+}
+
+// Tests that `FormStructure::UpdateFormData()` does not match via
+// `FieldSignature` when multiple fields in the same frame share a signature.
+TEST_F(FormStructureTestImpl,
+       UpdateFormData_IgnoresAmbiguousFieldSignatureMatch) {
+  FormData form =
+      test::GetFormData({.fields = {{.value = u"foo"}, {.value = u"bar"}}});
+  FormStructure form_structure(form);
+
+  std::vector<FormFieldData> fields = form.ExtractFields();
+  for (FormFieldData& field : fields) {
+    field.set_renderer_id(test::MakeFieldRendererId());
+    field.set_value(u"baz");
+  }
+  form.set_fields(std::move(fields));
+  test_api(form_structure).UpdateFormData(form);
+
+  EXPECT_THAT(form_structure.fields(),
+              ElementsAre(HasInitialValue(u"baz"), HasInitialValue(u"baz")));
 }
 
 }  // namespace
