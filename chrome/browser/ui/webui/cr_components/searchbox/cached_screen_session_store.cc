@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/to_vector.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "content/public/browser/desktop_capture.h"
@@ -53,6 +54,14 @@ void CachedScreenSessionStore::Clear() {
 std::vector<int64_t> CachedScreenSessionStore::GetCachedDisplayIds() const {
   return base::ToVector(sessions_,
                         [](const auto& entry) { return entry.first; });
+}
+
+void CachedScreenSessionStore::SetSessionForTesting(
+    int64_t display_id,
+    std::unique_ptr<
+        content::desktop_capture::RetainedNativeScreenCaptureSession> session) {
+  CHECK(session);
+  sessions_.insert_or_assign(display_id, std::move(session));
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(CachedScreenSessionStore);

@@ -129,6 +129,7 @@ source_set("searchbox_impl") {
       "//chrome/browser/ui/webui/drive_picker_host:drive_picker_host_request",
       "//chrome/browser/ui/webui/omnibox_popup",
       "//components/contextual_search/footprints/internal",
+      "//ui/display",
     ]
   }
   if (enable_dice_support) {

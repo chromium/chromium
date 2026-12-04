@@ -6,6 +6,10 @@
 
 #include <stdint.h>
 
+#include <memory>
+#include <utility>
+
+#include "base/functional/callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -15,6 +19,8 @@
 #include "content/public/test/desktop_capture_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+class SkBitmap;
 
 namespace {
 
@@ -158,6 +164,27 @@ TEST_F(CachedScreenSessionStoreTest, DestroyingWebContentsReleasesAllSessions) {
 
   EXPECT_THAT(session_factory_.released_session_ids(),
               UnorderedElementsAre(kSessionId, kOtherSessionId));
+}
+
+TEST_F(CachedScreenSessionStoreTest,
+       SetSessionForTestingReplacesExistingSession) {
+  ASSERT_TRUE(store().Retain(kDisplayId, NativePickerScreen(kSessionId)));
+
+  class DummySession : public RetainedNativeScreenCaptureSession {
+   public:
+    std::unique_ptr<content::desktop_capture::ScreenshotCaptureRequest>
+    CaptureScreenshot(
+        base::OnceCallback<void(const SkBitmap&)> callback) override {
+      return nullptr;
+    }
+  };
+  auto dummy = std::make_unique<DummySession>();
+  RetainedNativeScreenCaptureSession* dummy_ptr = dummy.get();
+
+  store().SetSessionForTesting(kDisplayId, std::move(dummy));
+
+  EXPECT_THAT(session_factory_.released_session_ids(), ElementsAre(kSessionId));
+  EXPECT_EQ(store().Get(kDisplayId), dummy_ptr);
 }
 
 }  // namespace

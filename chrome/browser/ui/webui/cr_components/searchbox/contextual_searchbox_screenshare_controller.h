@@ -171,9 +171,23 @@ class ContextualSearchboxScreenshareController {
 
  private:
 #if !BUILDFLAG(IS_ANDROID)
+  struct PendingCachedRegionCapture;
+
   void StartScreenshareInternal(bool prefer_entire_screen,
                                 bool is_region_capture,
                                 StartScreenshareCallback callback);
+  void OpenNativePicker(bool prefer_entire_screen,
+                        bool is_region_capture,
+                        StartScreenshareCallback callback);
+  // Returns cached display IDs that are currently connected, evicting store
+  // entries for any displays that are no longer connected.
+  std::vector<int64_t> PruneAndGetConnectedCachedDisplayIds();
+  void StartCachedRegionCapture(std::vector<int64_t> display_ids,
+                                StartScreenshareCallback callback);
+  void CaptureNextCachedDisplay();
+  void OnCachedRegionDisplayCaptured(int64_t display_id,
+                                     const SkBitmap& bitmap);
+  void FinishCachedRegionCapture();
   void FallbackToChromeDefaultPicker(bool prefer_entire_screen,
                                      bool is_region_capture,
                                      StartScreenshareCallback callback);
@@ -214,6 +228,9 @@ class ContextualSearchboxScreenshareController {
       StartScreenshareCallback callback,
       std::optional<RegionCaptureSource> region_capture_source,
       const SkBitmap& bitmap);
+  void OnDisplaysRegionSelectCompleted(
+      StartScreenshareCallback callback,
+      const Delegate::RegionSelectDisplaysResult& result);
   void OnRegionSelected(StartScreenshareCallback callback,
                         const SkBitmap& region_bitmap);
   void OnScreenshotProcessed(StartScreenshareCallback callback,
@@ -259,6 +276,7 @@ class ContextualSearchboxScreenshareController {
   StartScreenshareCallback pending_screenshare_callback_;
   std::optional<RegionCaptureSource> pending_region_capture_source_;
   bool chrome_default_picker_destroyed_ = false;
+  std::unique_ptr<PendingCachedRegionCapture> pending_cached_region_capture_;
   std::optional<base::TimeDelta> screen_capture_delay_for_testing_;
 #endif
 
