@@ -5289,21 +5289,26 @@ void Element::DetachLayoutTree(bool performing_reattach) {
   }
 }
 
-void Element::DetachDescendantsNeedingReattachDuringSkip() {
+void Element::SkipStyleRecalcForDisplayLock() {
   for (Node* child = FlatTreeTraversal::FirstChild(*this); child;
        child = FlatTreeTraversal::NextSibling(*child)) {
-    // We only detach children that need reattachment. DetachLayoutTree()
-    // clears the ForceReattachLayoutTree flag (via ClearNeedsStyleRecalc()),
-    // so we must restore it here to ensure the node is reattached when the
-    // subtree is no longer skipped.
-    if (child->GetForceReattachLayoutTree()) {
+    bool should_detach = child->GetForceReattachLayoutTree();
+    Element* child_element = DynamicTo<Element>(child);
+    if (child_element && child_element->ClearSkippedContainerStyleRecalc()) {
+      // Skipped container style recalc should not survive a lifecycle update.
+      // If we have skipped style recalc for a subtree which later becomes a
+      // descendant of a content-visibility:hidden during the same lifecycle
+      // update, we need to clear and detach the skipped subtree.
+      should_detach = true;
+    }
+    if (should_detach) {
       child->DetachLayoutTree();
+      // DetachLayoutTree() clears the ComputedStyle and any dirty flags
+      // (via ClearNeedsStyleRecalc()), so we must mark it for recalc here to
+      // ensure the node is revisited when the subtree is no longer skipped.
       child->SetStyleChangeOnInsertion();
-      child->SetForceReattachLayoutTree();
-    } else if (child->ChildNeedsStyleRecalc()) {
-      if (auto* child_element = DynamicTo<Element>(child)) {
-        child_element->DetachDescendantsNeedingReattachDuringSkip();
-      }
+    } else if (child_element && child_element->ChildNeedsStyleRecalc()) {
+      child_element->SkipStyleRecalcForDisplayLock();
     }
   }
 }
@@ -5553,6 +5558,16 @@ bool Element::SkipStyleRecalcForContainer(
   return true;
 }
 
+bool Element::ClearSkippedContainerStyleRecalc() {
+  ContainerQueryData* cq_data = GetContainerQueryData();
+  if (!cq_data || !cq_data->SkippedStyleRecalc()) {
+    return false;
+  }
+  cq_data->ClearSkippedStyleRecalc();
+  GetDocument().GetStyleEngine().DecrementSkippedContainerRecalc();
+  return true;
+}
+
 const ComputedStyle* Element::ParentComputedStyle() const {
   if (IsSkeletonPseudoElement()) {
     return &GetDocument().GetStyleResolver().InitialStyleForElement();
@@ -5632,20 +5647,6 @@ void Element::RecalcStyle(const StyleRecalcChange change,
     evaluator->UpdateContainerValuesFromUnitChanges(child_change);
   }
 
-  // We're done with self style, notify the display lock.
-  child_change = display_lock_style_scope.DidUpdateSelfStyle(child_change);
-  if (!display_lock_style_scope.ShouldUpdateChildStyle()) {
-    display_lock_style_scope.NotifyChildStyleRecalcWasBlocked(child_change);
-    DetachDescendantsNeedingReattachDuringSkip();
-    if (HasCustomStyleCallbacks()) {
-      DidRecalcStyle(child_change);
-    }
-    return;
-  }
-
-  const StyleRecalcContext child_recalc_context =
-      StyleRecalcContext::FromParentContext(local_style_recalc_context, *this);
-
   if (ContainerQueryData* cq_data = GetContainerQueryData()) {
     // If we skipped the subtree during style recalc, retrieve the
     // StyleRecalcChange which was the current change for the skipped subtree
@@ -5660,6 +5661,21 @@ void Element::RecalcStyle(const StyleRecalcChange change,
       SetChildNeedsStyleRecalc();
     }
   }
+
+  // We're done with self style, notify the display lock.
+  child_change = display_lock_style_scope.DidUpdateSelfStyle(child_change);
+
+  if (!display_lock_style_scope.ShouldUpdateChildStyle()) {
+    display_lock_style_scope.NotifyChildStyleRecalcWasBlocked(child_change);
+    SkipStyleRecalcForDisplayLock();
+    if (HasCustomStyleCallbacks()) {
+      DidRecalcStyle(child_change);
+    }
+    return;
+  }
+
+  const StyleRecalcContext child_recalc_context =
+      StyleRecalcContext::FromParentContext(local_style_recalc_context, *this);
 
   if (const ComputedStyle* style = GetComputedStyle()) {
     if (style->CanMatchSizeContainerQueries(*this)) {

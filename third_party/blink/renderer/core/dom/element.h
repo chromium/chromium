@@ -1971,6 +1971,9 @@ class CORE_EXPORT Element : public ContainerNode {
   ContainerQueryEvaluator* GetContainerQueryEvaluator() const;
   ContainerQueryEvaluator& EnsureContainerQueryEvaluator();
   bool SkippedContainerStyleRecalc() const;
+  // Mark the element as not being skipped for container style recalc.
+  // Returns true if the element had been skipped.
+  bool ClearSkippedContainerStyleRecalc();
 
   StyleScopeData& EnsureStyleScopeData();
   StyleScopeData* GetStyleScopeData() const;
@@ -2446,7 +2449,12 @@ class CORE_EXPORT Element : public ContainerNode {
   friend class AXObject;
   friend class KeyboardEventManager;
   struct AffectedByPseudoStateChange;
-  void DetachDescendantsNeedingReattachDuringSkip();
+
+  // Notify descendants of a content-visibility hidden element that the style
+  // recalc is being skipped.
+  // Detaches parts of the subtree necessary to keep the skipped subtree in a
+  // valid state.
+  void SkipStyleRecalcForDisplayLock();
 
   ShadowRoot* GetShadowRootInternal() const;
 
