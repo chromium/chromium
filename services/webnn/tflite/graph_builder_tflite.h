@@ -187,7 +187,8 @@ class GraphBuilderTflite final {
                ::tflite::TensorType data_type,
                base::span<const int32_t> dimensions,
                std::optional<std::string> name = std::nullopt,
-               QuantizateParametersOffset = 0);
+               QuantizateParametersOffset = 0,
+               bool is_constant = false);
     ~TensorInfo();
 
     // Copyable and movable.
@@ -201,6 +202,7 @@ class GraphBuilderTflite final {
     std::vector<int32_t> dimensions;
     std::optional<std::string> name;
     QuantizateParametersOffset quantize_params;
+    bool is_constant = false;
   };
 
   // Serialize tensor for input, constant and output operand and return the
@@ -1058,6 +1060,10 @@ class GraphBuilderTflite final {
              std::is_same_v<OpType, mojom::QuantizeLinear>)
   bool IsSameScaleAndZeroPoint(const mojom::DequantizeLinear& dequantize,
                                const OpType& op);
+
+  // Returns true if `operand_id` is backed by a constant TFLite tensor,
+  // including operands aliased to a constant via `SerializeIdentityOperation`.
+  bool IsConstantTensor(OperandId operand_id) const;
 
   bool IsSerializedWithMismatchQuantizeParameters(
       OperandId operand_id,

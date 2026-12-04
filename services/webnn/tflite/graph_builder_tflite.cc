@@ -1263,12 +1263,14 @@ GraphBuilderTflite::TensorInfo::TensorInfo(
     ::tflite::TensorType data_type,
     base::span<const int32_t> dimensions,
     std::optional<std::string> name,
-    QuantizateParametersOffset quantize_params)
+    QuantizateParametersOffset quantize_params,
+    bool is_constant)
     : index(index),
       data_type(data_type),
       dimensions(dimensions.begin(), dimensions.end()),
       name(std::move(name)),
-      quantize_params(quantize_params) {}
+      quantize_params(quantize_params),
+      is_constant(is_constant) {}
 GraphBuilderTflite::TensorInfo::~TensorInfo() = default;
 
 GraphBuilderTflite::TensorInfo::TensorInfo(const TensorInfo&) = default;
@@ -1294,7 +1296,8 @@ auto GraphBuilderTflite::SerializeOperand(
   // data buffer associated.
   BufferInfo buffer_info = {/*index=*/0, /*is_external=*/false};
   const mojom::Operand& operand = GetOperand(operand_id);
-  if (operand.kind == mojom::Operand::Kind::kConstant) {
+  const bool is_constant = operand.kind == mojom::Operand::Kind::kConstant;
+  if (is_constant) {
     // Serialize buffer and return buffer index which starts from 1, it is
     // used to create the constant's tensor.
     auto it = constant_operands_->find(operand_id);
@@ -1333,7 +1336,7 @@ auto GraphBuilderTflite::SerializeOperand(
                                      operand_type, operand_name,
                                      quantize_params));
   TensorInfo tensor_info(tensor_index, operand_type, *signed_operand_dimensions,
-                         operand.name, quantize_params);
+                         operand.name, quantize_params, is_constant);
   operand_to_tensor_info_map_.insert({operand_id, tensor_info});
 
   return tensor_info;
@@ -1410,11 +1413,10 @@ auto GraphBuilderTflite::SerializeInputTensorInfo(
         const TensorIndex temporary_tensor_index,
         SerializeTemporaryTensorWithByteSizeCheck(
             input_tensor_info.dimensions, ::tflite::TensorType_FLOAT32));
-    const mojom::Operand& operand = GetOperand(operand_id);
     operators_.emplace_back(SerializeCastOperation(
         input_tensor_info.index, ::tflite::TensorType_FLOAT16,
         temporary_tensor_index, ::tflite::TensorType_FLOAT32,
-        operand.kind == mojom::Operand_Kind::kConstant));
+        IsConstantTensor(operand_id)));
     return TensorInfo(temporary_tensor_index, ::tflite::TensorType_FLOAT32,
                       input_tensor_info.dimensions);
   }
@@ -3227,6 +3229,14 @@ bool GraphBuilderTflite::IsSameScaleAndZeroPoint(
   }
 
   return true;
+}
+
+bool GraphBuilderTflite::IsConstantTensor(OperandId operand_id) const {
+  if (GetOperand(operand_id).kind == mojom::Operand::Kind::kConstant) {
+    return true;
+  }
+  auto it = operand_to_tensor_info_map_.find(operand_id);
+  return it != operand_to_tensor_info_map_.end() && it->second.is_constant;
 }
 
 bool GraphBuilderTflite::IsSerializedWithMismatchQuantizeParameters(
@@ -5508,8 +5518,7 @@ auto GraphBuilderTflite::SerializeElementWiseUnary(
       CHECK(data_type_limits.cast_input.Supports(input_descriptor));
       return SerializeCastOperation(
           input_tensor_index, input_tensor_info.data_type, output_tensor_index,
-          output_tensor_info.data_type,
-          input_operand.kind == mojom::Operand_Kind::kConstant);
+          output_tensor_info.data_type, IsConstantTensor(op.input_operand_id));
     }
     case mojom::ElementWiseUnary::Kind::kCeil: {
       CHECK(data_type_limits.ceil_input.Supports(input_descriptor));
@@ -7890,7 +7899,7 @@ bool GraphBuilderTflite::CanSerializeInstanceNormalizationAsComposite(
   // channels-last float input that ML Drift's group-norm kernel requires.
   const mojom::Operand& input_operand =
       GetOperand(instance_normalization.input_operand_id);
-  if (input_operand.kind == mojom::Operand::Kind::kConstant) {
+  if (IsConstantTensor(instance_normalization.input_operand_id)) {
     return false;
   }
   const auto& input_shape = input_operand.descriptor.shape();
@@ -7901,10 +7910,10 @@ bool GraphBuilderTflite::CanSerializeInstanceNormalizationAsComposite(
   // constant tensors.
   const uint32_t channels = input_shape.back();
   auto is_valid_param = [&](OperandId operand_id) -> bool {
-    const mojom::Operand& op = GetOperand(operand_id);
-    if (op.kind != mojom::Operand::Kind::kConstant) {
+    if (!IsConstantTensor(operand_id)) {
       return false;
     }
+    const mojom::Operand& op = GetOperand(operand_id);
     if (op.descriptor.data_type() != OperandDataType::kFloat32 &&
         op.descriptor.data_type() != OperandDataType::kFloat16) {
       return false;
@@ -8186,7 +8195,7 @@ bool GraphBuilderTflite::CanSerializeLayerNormalizationAsComposite(
 
   const mojom::Operand& input_operand =
       GetOperand(layer_normalization.input_operand_id);
-  if (input_operand.kind == mojom::Operand::Kind::kConstant) {
+  if (IsConstantTensor(layer_normalization.input_operand_id)) {
     return false;
   }
   const auto& input_shape = input_operand.descriptor.shape();
@@ -8204,10 +8213,10 @@ bool GraphBuilderTflite::CanSerializeLayerNormalizationAsComposite(
 
   const uint32_t innermost_size = input_shape.back();
   auto is_valid_param = [&](OperandId operand_id) -> bool {
-    const mojom::Operand& op = GetOperand(operand_id);
-    if (op.kind != mojom::Operand::Kind::kConstant) {
+    if (!IsConstantTensor(operand_id)) {
       return false;
     }
+    const mojom::Operand& op = GetOperand(operand_id);
     if (op.descriptor.data_type() != OperandDataType::kFloat32 &&
         op.descriptor.data_type() != OperandDataType::kFloat16) {
       return false;
@@ -8696,10 +8705,9 @@ auto GraphBuilderTflite::SerializeMatmul(const mojom::Matmul& matmul)
     // lowers `BATCH_MATMUL` to `FullyConnected`, which natively applies the 2D
     // weights across all batch dimensions of `a`. Skip broadcasting `b` to
     // preserve that fast path and avoid tiling constant weights.
-    const bool is_constant_2d_rhs =
-        a_operand.kind != mojom::Operand::Kind::kConstant &&
-        b_operand.kind == mojom::Operand::Kind::kConstant &&
-        b_tensor_info.dimensions.size() == 2;
+    const bool is_constant_2d_rhs = !IsConstantTensor(matmul.a_operand_id) &&
+                                    IsConstantTensor(matmul.b_operand_id) &&
+                                    b_tensor_info.dimensions.size() == 2;
     std::vector<int32_t> target_b_dimensions(output_tensor_info.dimensions);
     base::span(target_b_dimensions)
         .last(2u)
@@ -9643,10 +9651,13 @@ auto GraphBuilderTflite::SerializeDequantizeLinear(
   const bool is_int4_on_gpu =
       context_device_ == mojom::Device::kGpu &&
       input_operand.descriptor.data_type() == OperandDataType::kInt4;
+  // Check the underlying TFLite tensor rather than `input_operand.kind` alone
+  // because `SerializeIdentityOperation` aliases intermediate operands directly
+  // to constant TFLite tensors while leaving their WebNN kind as `kOutput`.
   if (quantize_params &&
       !IsSerializedWithMismatchQuantizeParameters(
           dequantize_linear.input_operand_id, *quantize_params) &&
-      input_operand.kind != mojom::Operand::Kind::kConstant &&
+      !IsConstantTensor(dequantize_linear.input_operand_id) &&
       input_operand.descriptor.data_type() != OperandDataType::kInt32 &&
       !is_int4_on_gpu) {
     ASSIGN_OR_RETURN(const TensorInfo& input_tensor_info,
