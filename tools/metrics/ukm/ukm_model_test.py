@@ -159,6 +159,13 @@ class UkmXmlTest(unittest.TestCase):
     self.assertIn('1Event', str(context.exception))
     self.assertIn('does not match regex', str(context.exception))
 
+    # Name containing a trailing newline.
+    bad_newline_xml = PRETTY_XML.replace('name="Event1"', 'name="Event1&#10;"')
+    with self.assertRaises(ValueError) as context:
+      ukm_model.prettify_xml_and_trim_obsolete(bad_newline_xml)
+    self.assertIn('Event1\n', str(context.exception))
+    self.assertIn('does not match regex', str(context.exception))
+
   def test_has_bad_metric_name(self):
     # Name containing illegal character.
     bad_xml = PRETTY_XML.replace('Metric1', 'Metric:1')
@@ -172,6 +179,81 @@ class UkmXmlTest(unittest.TestCase):
     with self.assertRaises(ValueError) as context:
       ukm_model.prettify_xml_and_trim_obsolete(bad_metric_name_xml)
     self.assertIn('3rdPartyCookie', str(context.exception))
+    self.assertIn('does not match regex', str(context.exception))
+
+    # Name containing a trailing newline.
+    bad_newline_xml = PRETTY_XML.replace(
+      'name="Metric1"', 'name="Metric1&#10;"'
+    )
+    with self.assertRaises(ValueError) as context:
+      ukm_model.prettify_xml_and_trim_obsolete(bad_newline_xml)
+    self.assertIn('Metric1\n', str(context.exception))
+    self.assertIn('does not match regex', str(context.exception))
+
+  def test_metric_enum_validation(self):
+    # Omitted enum and valid enum names are accepted.
+    self.assertMultiLineEqual(
+      PRETTY_XML, ukm_model.prettify_xml_and_trim_obsolete(PRETTY_XML).strip()
+    )
+    for valid_enum in ('Boolean', 'My.Enum_1'):
+      xml_with_enum = PRETTY_XML.replace(
+        '<metric name="Metric3"/>',
+        f'<metric name="Metric3" enum="{valid_enum}"/>',
+      )
+      result = ukm_model.prettify_xml_and_trim_obsolete(xml_with_enum)
+      self.assertMultiLineEqual(xml_with_enum, result.strip())
+
+    # Illegal characters and trailing newlines in enum are rejected.
+    for raw_enum, expected_value in (
+      ('Bad:Enum', 'Bad:Enum'),
+      ('Bad Enum', 'Bad Enum'),
+      ('BadEnum&#10;', 'BadEnum\n'),
+    ):
+      bad_xml = PRETTY_XML.replace(
+        '<metric name="Metric3"/>',
+        f'<metric name="Metric3" enum="{raw_enum}"/>',
+      )
+      with self.assertRaises(ValueError) as context:
+        ukm_model.prettify_xml_and_trim_obsolete(bad_xml)
+      self.assertIn(expected_value, str(context.exception))
+      self.assertIn('does not match regex', str(context.exception))
+
+  def test_metric_semantic_type_validation(self):
+    valid_xml = PRETTY_XML.replace(
+      '<metric name="Metric3"/>',
+      '<metric name="Metric3" semantic_type="ST_DEMOGRAPHIC_INFO"/>',
+    )
+    result = ukm_model.prettify_xml_and_trim_obsolete(valid_xml)
+    self.assertMultiLineEqual(valid_xml, result.strip())
+
+    for raw_st, expected_value in (
+      ('ST_BAD]; injected', 'ST_BAD]; injected'),
+      ('ST_BAD&#10;', 'ST_BAD\n'),
+    ):
+      bad_xml = PRETTY_XML.replace(
+        '<metric name="Metric3"/>',
+        f'<metric name="Metric3" semantic_type="{raw_st}"/>',
+      )
+      with self.assertRaises(ValueError) as context:
+        ukm_model.prettify_xml_and_trim_obsolete(bad_xml)
+      self.assertIn(expected_value, str(context.exception))
+      self.assertIn('does not match regex', str(context.exception))
+
+  def test_boolean_attributes_reject_trailing_newline(self):
+    # Trailing newline in <statistics export> is rejected.
+    bad_export_xml = PRETTY_XML.replace('export="False"', 'export="False&#10;"')
+    with self.assertRaises(ValueError) as context:
+      ukm_model.prettify_xml_and_trim_obsolete(bad_export_xml)
+    self.assertIn('False\n', str(context.exception))
+    self.assertIn('does not match regex', str(context.exception))
+
+    # Trailing newline in <event singular> is rejected.
+    bad_singular_xml = PRETTY_XML.replace(
+      '<event name="Event1">', '<event name="Event1" singular="False&#10;">'
+    )
+    with self.assertRaises(ValueError) as context:
+      ukm_model.prettify_xml_and_trim_obsolete(bad_singular_xml)
+    self.assertIn('False\n', str(context.exception))
     self.assertIn('does not match regex', str(context.exception))
 
   def test_sort_by_event_name(self):

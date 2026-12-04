@@ -33,7 +33,7 @@ _INDEX_TYPE = models.ObjectNodeType(
 _STATISTICS_TYPE = models.ObjectNodeType(
   'statistics',
   attributes=[
-    ('export', str, r'(?i)^(|true|false)$'),
+    ('export', str, r'(?i)\A(|true|false)\Z'),
   ],
   children=[
     models.ChildType(_QUANTILES_TYPE.tag, _QUANTILES_TYPE, multiple=False),
@@ -65,9 +65,9 @@ _AGGREGATION_TYPE = models.ObjectNodeType(
 _METRIC_TYPE = models.ObjectNodeType(
   'metric',
   attributes=[
-    ('name', str, r'^[A-Za-z][A-Za-z0-9_.]*$'),
-    ('semantic_type', str, None),
-    ('enum', str, None),
+    ('name', str, r'\A[A-Za-z][A-Za-z0-9_.]*\Z'),
+    ('semantic_type', str, r'\A[A-Za-z0-9_]*\Z'),
+    ('enum', str, r'\A[A-Za-z0-9_.]*\Z'),
   ],
   alphabetization=[
     (model_shared._OBSOLETE_TYPE.tag, model_shared._KEEP_ORDER),
@@ -94,8 +94,8 @@ _METRIC_TYPE = models.ObjectNodeType(
 _EVENT_TYPE = models.ObjectNodeType(
   'event',
   attributes=[
-    ('name', str, r'^[A-Za-z][A-Za-z0-9.]*$'),
-    ('singular', str, r'(?i)^(|true|false)$'),
+    ('name', str, r'\A[A-Za-z][A-Za-z0-9.]*\Z'),
+    ('singular', str, r'(?i)\A(|true|false)\Z'),
     # This event will be omitted from the generated readable_event.proto
     # file if skip_proto_reason is a non-empty string.
     ('skip_proto_reason', str, None),

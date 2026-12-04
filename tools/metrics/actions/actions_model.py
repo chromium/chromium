@@ -36,12 +36,23 @@ def _NaturalSortByName(node: Any) -> List[Any]:
   return [convert(c) for c in re.split('([0-9]+)', name)]
 
 
+# Anchored with \A...\Z rather than ^...$ so trailing newlines are rejected.
+# Dots are excluded inside {...} placeholders and <token key> to match
+# histogram token key restrictions.
+_TOKEN_KEY_CHARS = r'[A-Za-z0-9_\-]'
+_ACTION_NAME_RE = rf'\A(?:[A-Za-z0-9_.\-:]|\{{{_TOKEN_KEY_CHARS}+\}})+\Z'
+_VARIANT_NAME_RE = r'\A[A-Za-z0-9_.\-:]*\Z'
+_VARIANTS_NAME_RE = r'\A[A-Za-z0-9_.\-]+\Z'
+_TOKEN_KEY_RE = rf'\A{_TOKEN_KEY_CHARS}+\Z'
+_TOKEN_VARIANTS_RE = r'\A[A-Za-z0-9_.\-]*\Z'
+_SUFFIX_NAME_RE = r'\A[A-Za-z0-9.\-_]*\Z'
+
 # Action Suffix Types (for pre-migration)
 
 _SUFFIX_TYPE = models.ObjectNodeType(
   'suffix',
   attributes=[
-    ('name', str, r'^[A-Za-z0-9.-_]*$'),
+    ('name', str, _SUFFIX_NAME_RE),
     ('label', str, None),
   ],
   required_attributes=['name', 'label'],
@@ -50,7 +61,7 @@ _SUFFIX_TYPE = models.ObjectNodeType(
 _AFFECTED_ACTION_TYPE = models.ObjectNodeType(
   'affected-action',
   attributes=[
-    ('name', str, r'^[A-Za-z0-9.-_]*$'),
+    ('name', str, _SUFFIX_NAME_RE),
   ],
   required_attributes=['name'],
 )
@@ -59,7 +70,7 @@ _AFFECTED_ACTION_TYPE = models.ObjectNodeType(
 _VARIANT_TYPE = models.ObjectNodeType(
   'variant',
   attributes=[
-    ('name', str, None),
+    ('name', str, _VARIANT_NAME_RE),
     ('summary', str, None),
   ],
   required_attributes=['name'],
@@ -67,7 +78,10 @@ _VARIANT_TYPE = models.ObjectNodeType(
 
 _TOKEN_TYPE = models.ObjectNodeType(
   'token',
-  attributes=[('key', str, None), ('variants', str, None)],
+  attributes=[
+    ('key', str, _TOKEN_KEY_RE),
+    ('variants', str, _TOKEN_VARIANTS_RE),
+  ],
   required_attributes=['key'],
   alphabetization=[(_VARIANT_TYPE.tag, _NaturalSortByName)],
   children=[
@@ -78,10 +92,10 @@ _TOKEN_TYPE = models.ObjectNodeType(
 _ACTION_TYPE = models.ObjectNodeType(
   'action',
   attributes=[
-    ('name', str, None),
+    ('name', str, _ACTION_NAME_RE),
     # Boolean is formatted in a python way so we use regex. This also allows
     # empty value as it is properly handled
-    ('not_user_triggered', str, '^(true|false|)$'),
+    ('not_user_triggered', str, r'\A(true|false|)\Z'),
   ],
   required_attributes=['name'],
   alphabetization=[
@@ -100,8 +114,8 @@ _ACTION_TYPE = models.ObjectNodeType(
 _ACTION_SUFFIX_TYPE = models.ObjectNodeType(
   'action-suffix',
   attributes=[
-    ('separator', str, r'^$|^[\._]+$'),
-    ('ordering', str, r'^$|^suffix$'),
+    ('separator', str, r'\A(|[\._]+)\Z'),
+    ('ordering', str, r'\A(|suffix)\Z'),
   ],
   required_attributes=['separator'],
   alphabetization=[
@@ -120,7 +134,7 @@ _ACTION_SUFFIX_TYPE = models.ObjectNodeType(
 _VARIANTS_TYPE = models.ObjectNodeType(
   'variants',
   attributes=[
-    ('name', str, None),
+    ('name', str, _VARIANTS_NAME_RE),
   ],
   required_attributes=['name'],
   alphabetization=[(_VARIANT_TYPE.tag, _NaturalSortByName)],

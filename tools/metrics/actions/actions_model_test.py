@@ -254,6 +254,27 @@ XML_WITH_WRONG_ATTRIBUTE_ORDER = """
 </actions>
 """.strip()
 
+PRETTY_PATTERNED_XML = """
+<actions>
+
+<variants name="SurfaceType">
+  <variant name="" summary="base"/>
+  <variant name=".Desktop" summary="desktop"/>
+</variants>
+
+<action name="PatternedAction{Surface}{Mode}">
+  <owner>owner@chromium.org</owner>
+  <description>Patterned action description.</description>
+  <token key="Surface" variants="SurfaceType"/>
+  <token key="Mode">
+    <variant name="" summary="default"/>
+    <variant name=".Fast" summary="fast"/>
+  </token>
+</action>
+
+</actions>
+""".strip()
+
 
 class ActionXmlTest(unittest.TestCase):
   def __init__(self, *args, **kwargs):
@@ -265,6 +286,7 @@ class ActionXmlTest(unittest.TestCase):
       # Test prettify already pretty XML to verify the pretty-printed version
       # is the same.
       ('AlreadyPrettyXml', PRETTY_XML, PRETTY_XML),
+      ('AlreadyPrettyPatternedXml', PRETTY_PATTERNED_XML, PRETTY_PATTERNED_XML),
       ('Indent', XML_WITH_WRONG_INDENT, PRETTY_XML),
       ('SingleLine', XML_WITH_WRONG_SINGLELINE, PRETTY_XML),
       ('LineBreak', XML_WITH_WRONG_LINE_BREAK, PRETTY_XML),
@@ -281,7 +303,142 @@ class ActionXmlTest(unittest.TestCase):
   @parameterized.expand(
     [
       ('BadAttributeBoolean', PRETTY_XML, 'true', 'hello', 'hello'),
+      (
+        'BadAttributeBooleanWithNewline',
+        PRETTY_XML,
+        'not_user_triggered="true"',
+        'not_user_triggered="true&#10;"',
+        'true\n',
+      ),
+      ('BadActionNameWithSpace', PRETTY_XML, 'Action1', 'Action 1', 'Action 1'),
+      (
+        'BadActionNameWithNewline',
+        PRETTY_XML,
+        'Action1',
+        'Action1&#10;',
+        'Action1\n',
+      ),
+      (
+        'BadActionNameWithDottedToken',
+        PRETTY_XML,
+        'Action1',
+        'Action{Token.__doc__}',
+        'Action{Token.__doc__}',
+      ),
+      (
+        'BadActionNameWithUnbalancedBrace',
+        PRETTY_XML,
+        'Action1',
+        'Action{Token',
+        'Action{Token',
+      ),
+      (
+        'BadVariantsNameWithSpace',
+        PRETTY_PATTERNED_XML,
+        'name="SurfaceType"',
+        'name="Surface Type"',
+        'Surface Type',
+      ),
+      (
+        'BadVariantsNameWithNewline',
+        PRETTY_PATTERNED_XML,
+        'name="SurfaceType"',
+        'name="SurfaceType&#10;"',
+        'SurfaceType\n',
+      ),
+      (
+        'BadVariantNameWithSpace',
+        PRETTY_PATTERNED_XML,
+        '.Desktop',
+        '.Desk top',
+        '.Desk top',
+      ),
+      (
+        'BadVariantNameWithNewline',
+        PRETTY_PATTERNED_XML,
+        '.Desktop',
+        '.Desktop&#10;',
+        '.Desktop\n',
+      ),
+      (
+        'BadTokenKeyWithDot',
+        PRETTY_PATTERNED_XML,
+        'key="Surface"',
+        'key="Token.Key"',
+        'Token.Key',
+      ),
+      (
+        'BadTokenKeyWithSpace',
+        PRETTY_PATTERNED_XML,
+        'key="Surface"',
+        'key="Bad Key"',
+        'Bad Key',
+      ),
+      (
+        'BadTokenKeyWithNewline',
+        PRETTY_PATTERNED_XML,
+        'key="Surface"',
+        'key="Surface&#10;"',
+        'Surface\n',
+      ),
+      (
+        'EmptyTokenKey',
+        PRETTY_PATTERNED_XML,
+        'key="Surface"',
+        'key=""',
+        'key ""',
+      ),
+      (
+        'EmptyActionName',
+        PRETTY_XML,
+        'name="Action1"',
+        'name=""',
+        'name ""',
+      ),
+      (
+        'EmptyVariantsName',
+        PRETTY_PATTERNED_XML,
+        'name="SurfaceType"',
+        'name=""',
+        'name ""',
+      ),
+      (
+        'BadActionNameWithEmptyPlaceholder',
+        PRETTY_XML,
+        'Action1',
+        'Action{}',
+        'Action{}',
+      ),
+      (
+        'BadActionNameWithFormatSpec',
+        PRETTY_XML,
+        'Action1',
+        'Action{Token:10}',
+        'Action{Token:10}',
+      ),
+      (
+        'BadTokenVariantsWithSpace',
+        PRETTY_PATTERNED_XML,
+        'variants="SurfaceType"',
+        'variants="Surface Type"',
+        'Surface Type',
+      ),
+      (
+        'BadTokenVariantsWithNewline',
+        PRETTY_PATTERNED_XML,
+        'variants="SurfaceType"',
+        'variants="SurfaceType&#10;"',
+        'SurfaceType\n',
+      ),
       ('BadSuffixNameWithSpace', PRETTY_XML, 'AppMenu', 'App Menu', 'App Menu'),
+      ('BadSuffixNameWithSlash', PRETTY_XML, 'AppMenu', 'App/Menu', 'App/Menu'),
+      (
+        'BadSuffixNameWithNewline',
+        PRETTY_XML,
+        'AppMenu',
+        'AppMenu&#10;',
+        'AppMenu\n',
+      ),
       (
         'BadAffectedActionNameWithSpace',
         PRETTY_XML,
@@ -289,13 +446,41 @@ class ActionXmlTest(unittest.TestCase):
         'An Action',
         'An Action',
       ),
+      (
+        'BadAffectedActionNameWithSlash',
+        PRETTY_XML,
+        'AnAction',
+        'An/Action',
+        'An/Action',
+      ),
+      (
+        'BadAffectedActionNameWithNewline',
+        PRETTY_XML,
+        'AnAction',
+        'AnAction&#10;',
+        'AnAction\n',
+      ),
       ('SuffixWithBadSeparator', PRETTY_XML, '.', '-', '-'),
+      (
+        'SuffixWithNewlineSeparator',
+        PRETTY_XML,
+        'separator="."',
+        'separator=".&#10;"',
+        '.\n',
+      ),
       (
         'BadOrdering_IllegalWord',
         PRETTY_XML,
         'ordering="suffix"',
         'ordering="hello"',
         'hello',
+      ),
+      (
+        'BadOrderingWithNewline',
+        PRETTY_XML,
+        'ordering="suffix"',
+        'ordering="suffix&#10;"',
+        'suffix\n',
       ),
     ]
   )
