@@ -11,11 +11,13 @@
 #include "base/metrics/field_trial_params.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/new_tab_page/one_google_bar/one_google_bar_loader_impl.h"
 #include "chrome/browser/new_tab_page/one_google_bar/one_google_bar_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/signin/core/browser/cookie_settings_util.h"
 #include "content/public/browser/browser_context.h"
@@ -65,7 +67,11 @@ OneGoogleBarServiceFactory::BuildServiceInstanceForBrowserContext(
   return std::make_unique<OneGoogleBarService>(
       identity_manager,
       std::make_unique<OneGoogleBarLoaderImpl>(
-          url_loader_factory, g_browser_process->GetApplicationLocale(),
+          url_loader_factory,
+          std::string(g_browser_process->GetFeatures()
+                          ->application_locale_storage()
+                          ->GetTag()
+                          .tag_string()),
           AccountConsistencyModeManager::IsMirrorEnabledForProfile(profile) &&
               signin::SettingsAllowSigninCookies(cookie_settings.get())));
 }

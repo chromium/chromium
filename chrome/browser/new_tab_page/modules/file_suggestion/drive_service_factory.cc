@@ -4,12 +4,16 @@
 
 #include "chrome/browser/new_tab_page/modules/file_suggestion/drive_service_factory.h"
 
+#include <string>
+
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/drive_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/segmentation_platform/segmentation_platform_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 
@@ -53,5 +57,8 @@ DriveServiceFactory::BuildServiceInstanceForBrowserContext(
       url_loader_factory, IdentityManagerFactory::GetForProfile(profile),
       segmentation_platform::SegmentationPlatformServiceFactory::GetForProfile(
           profile),
-      g_browser_process->GetApplicationLocale());
+      std::string(g_browser_process->GetFeatures()
+                      ->application_locale_storage()
+                      ->GetTag()
+                      .tag_string()));
 }
