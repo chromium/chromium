@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/command_line.h"
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
@@ -1618,6 +1619,25 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
     return true;
   }
 
+  // Check if any forced URL parameter override is missing or has a different
+  // value.
+  const base::flat_map<std::string, std::string>& forced_params =
+      GetForcedEmbeddedPageParams();
+  if (!IsSignInDomain(url)) {
+    for (const auto& [key, value] : forced_params) {
+      std::string current_val;
+      if (!net::GetValueForKeyInQuery(
+              url, base::EscapeQueryParamValue(key, /*use_plus=*/true),
+              &current_val) ||
+          current_val != value) {
+        OMNIBOX_LOG("nav_trace")
+            << "ShouldAddRequiredSidePanelUrlChanges: forced param mismatch "
+            << key;
+        return true;
+      }
+    }
+  }
+
   // Retrieve expected common search parameters (gsc=2, hl, cs, gl=us, etc.).
   auto expected_params =
       GetCommonSearchParamsMapForContextualTasks(source_contents);
@@ -1629,6 +1649,9 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
   // Check if any expected parameter is missing, or if `cs` (dark mode) or
   // `gsc` (side panel) is out of sync.
   for (const auto& [key, value] : expected_params) {
+    if (forced_params.contains(key)) {
+      continue;
+    }
     std::string current_val;
     bool has_key = net::GetValueForKeyInQuery(url, key, &current_val);
     if (!has_key) {
@@ -1715,6 +1738,10 @@ GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
     } else {
       new_url = net::AppendOrReplaceQueryParameter(new_url, key, value);
     }
+  }
+
+  for (const auto& [key, value] : GetForcedEmbeddedPageParams()) {
+    new_url = net::AppendOrReplaceQueryParameter(new_url, key, value);
   }
 
   std::optional<HostOverride> forced_host = GetForcedEmbeddedPageHost();

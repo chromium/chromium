@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "components/contextual_tasks/public/host_override.h"
@@ -594,6 +595,19 @@ extern std::optional<HostOverride> GetForcedEmbeddedPageHost();
 // Allows overriding the embedded page host at runtime for debugging.
 extern void SetForcedEmbeddedPageHostOverride(
     std::optional<HostOverride> host_override);
+
+// Returns the URL query parameters forced onto embedded pages in the Contextual
+// Tasks side panel. Runtime overrides take precedence over the
+// `contextual-tasks-forced-embedded-page-params` feature param.
+extern const base::flat_map<std::string, std::string>&
+GetForcedEmbeddedPageParams();
+
+// Allows overriding the forced embedded page URL query parameters at runtime
+// for debugging. Passing `std::nullopt` clears the runtime override and falls
+// back to the feature param; passing an empty map explicitly clears all forced
+// parameters. Entries with empty keys are ignored.
+extern void SetForcedEmbeddedPageParamsOverride(
+    std::optional<base::flat_map<std::string, std::string>> params);
 
 // Returns the domains for the sign in page.
 extern std::vector<std::string> GetContextualTasksSignInDomains();
