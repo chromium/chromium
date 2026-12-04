@@ -17,6 +17,7 @@ source_set("unit_tests") {
     "//components/enterprise/isolated_mode:test_support",
     "//components/policy/core/common:test_support",
     "//content/test:test_support",
+    "//crypto",
     "//testing/gtest",
   ]
 

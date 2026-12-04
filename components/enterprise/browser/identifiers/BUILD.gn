@@ -25,6 +25,7 @@ static_library("identifiers") {
     "//base",
     "//components/pref_registry",
     "//components/prefs",
+    "//crypto",
   ]
 }
 

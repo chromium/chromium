@@ -5,7 +5,7 @@
 #include "chrome/browser/enterprise/identifiers/profile_id_service_factory.h"
 
 #include "base/base64url.h"
-#include "base/hash/sha1.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
@@ -24,6 +24,7 @@
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
+#include "crypto/obsolete/sha1.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -89,8 +90,8 @@ class ProfileIdServiceFactoryTest : public testing::Test,
         base::win::WmiComputerSystemInfo::Get().serial_number());
 #endif  // (BUILDFLAG(IS_WIN)
     return base::Base64UrlEncode(
-        base::SHA1HashString(profile->GetPrefs()->GetString(kProfileGUIDPref) +
-                             device_id),
+        crypto::obsolete::Sha1::HashForTesting(base::as_byte_span(
+            profile->GetPrefs()->GetString(kProfileGUIDPref) + device_id)),
         base::Base64UrlEncodePolicy::OMIT_PADDING);
   }
 

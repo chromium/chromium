@@ -78,6 +78,10 @@ std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForEntryHashKey(
     std::string_view key);
 }  // namespace disk_cache::simple_util
 
+namespace enterprise {
+std::string Sha1AsBase64UrlForProfileId(std::string_view data);
+}  // namespace enterprise
+
 namespace extensions {
 std::string Sha1AsBase64ForExtensionProtocolEtag(std::string_view data);
 }  // namespace extensions
@@ -212,6 +216,8 @@ class CRYPTO_EXPORT Sha1 {
   device_management_storage::Sha1ForDeviceId(std::string_view machine_id);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   disk_cache::simple_util::Sha1ForEntryHashKey(std::string_view key);
+  friend std::string enterprise::Sha1AsBase64UrlForProfileId(
+      std::string_view data);
   friend std::string extensions::Sha1AsBase64ForExtensionProtocolEtag(
       std::string_view data);
   friend std::string gcm::Sha1AsHexForGServicesSettings(std::string_view data);

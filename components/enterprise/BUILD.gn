@@ -251,6 +251,7 @@ source_set("unit_tests") {
     "//components/policy/core/common:test_support",
     "//components/prefs:test_support",
     "//components/version_info",
+    "//crypto",
     "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
@@ -306,7 +307,6 @@ source_set("unit_tests") {
       "//chromeos/ash/components/dbus/attestation:attestation_proto",
       "//chromeos/ash/components/dbus/constants",
       "//chromeos/ash/components/install_attributes:test_support",
-      "//crypto",
     ]
   }
 

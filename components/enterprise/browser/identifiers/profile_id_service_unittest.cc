@@ -9,12 +9,13 @@
 #include <utility>
 
 #include "base/base64url.h"
-#include "base/hash/sha1.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/enterprise/browser/identifiers/identifiers_prefs.h"
 #include "components/enterprise/browser/identifiers/mock_profile_id_delegate.h"
 #include "components/prefs/testing_pref_service.h"
+#include "crypto/obsolete/sha1.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using testing::Return;
@@ -78,10 +79,10 @@ TEST_F(ProfileIdServiceTest, GetProfileId_Success) {
   profile_prefs_.SetString(kProfileGUIDPref, kFakeProfileGUID);
   EXPECT_CALL(*mock_delegate_, GetDeviceId()).WillOnce(Return(kFakeDeviceId));
 
-  std::string encoded_string =
-      base::Base64UrlEncode(base::SHA1HashString(std::string(kFakeProfileGUID) +
-                                                 std::string(kFakeDeviceId)),
-                            base::Base64UrlEncodePolicy::OMIT_PADDING);
+  std::string encoded_string = base::Base64UrlEncode(
+      crypto::obsolete::Sha1::HashForTesting(base::as_byte_span(
+          std::string(kFakeProfileGUID) + std::string(kFakeDeviceId))),
+      base::Base64UrlEncodePolicy::OMIT_PADDING);
   EXPECT_EQ(encoded_string, service_->GetProfileId());
   histogram_tester_.ExpectTotalCount(kProfildeIdErrorHistogramName, 0);
   histogram_tester_.ExpectUniqueSample(kProfildeIdStatusHistogramName, true, 1);

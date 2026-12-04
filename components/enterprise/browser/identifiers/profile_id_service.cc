@@ -4,16 +4,17 @@
 
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 
+#include <string_view>
 #include <utility>
 
 #include "base/base64url.h"
 #include "base/check.h"
-#include "base/hash/sha1.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "components/enterprise/browser/identifiers/identifiers_prefs.h"
 #include "components/enterprise/browser/identifiers/profile_id_delegate.h"
 #include "components/prefs/pref_service.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace enterprise {
 
@@ -37,6 +38,11 @@ std::string& GetTestProfileIdFromStorage() {
 }
 
 }  // namespace
+
+std::string Sha1AsBase64UrlForProfileId(std::string_view data) {
+  return base::Base64UrlEncode(crypto::obsolete::Sha1::Hash(data),
+                               base::Base64UrlEncodePolicy::OMIT_PADDING);
+}
 
 ProfileIdService::ProfileIdService(std::unique_ptr<ProfileIdDelegate> delegate,
                                    PrefService* profile_prefs)
@@ -83,8 +89,7 @@ std::optional<std::string> ProfileIdService::GetProfileIdWithGuidAndDeviceId(
   }
 
   std::string encoded_string =
-      base::Base64UrlEncode(base::SHA1HashString(profile_guid + device_id),
-                            base::Base64UrlEncodePolicy::OMIT_PADDING);
+      Sha1AsBase64UrlForProfileId(profile_guid + device_id);
 
   if (encoded_string.empty())
     return RecordError(Error::kProfileIdURLEncodeFailure);

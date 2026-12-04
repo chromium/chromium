@@ -31,6 +31,7 @@ source_set("unit_tests") {
     "//components/policy/core/common:test_support",
     "//components/prefs",
     "//components/prefs:test_support",
+    "//crypto",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/signin/model:fake_system_identity",

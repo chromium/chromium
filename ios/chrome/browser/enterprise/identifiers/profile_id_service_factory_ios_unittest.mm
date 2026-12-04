@@ -5,12 +5,13 @@
 #import "ios/chrome/browser/enterprise/identifiers/profile_id_service_factory_ios.h"
 
 #import "base/base64url.h"
-#import "base/hash/sha1.h"
+#import "base/containers/span.h"
 #import "components/enterprise/browser/controller/browser_dm_token_storage.h"
 #import "components/enterprise/browser/controller/fake_browser_dm_token_storage.h"
 #import "components/enterprise/browser/identifiers/identifiers_prefs.h"
 #import "components/enterprise/browser/identifiers/profile_id_service.h"
 #import "components/prefs/pref_service.h"
+#import "crypto/obsolete/sha1.h"
 #import "ios/chrome/browser/enterprise/identifiers/profile_id_delegate_ios_impl.h"
 #import "ios/chrome/browser/shared/model/profile/profile_manager_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -44,8 +45,8 @@ class ProfileIdServiceFactoryIOSTest : public PlatformTest {
   std::string GetTestProfileId(const ProfileIOS* profile) {
     std::string device_id = kFakeDeviceID;
     return base::Base64UrlEncode(
-        base::SHA1HashString(profile->GetPrefs()->GetString(kProfileGUIDPref) +
-                             device_id),
+        crypto::obsolete::Sha1::HashForTesting(base::as_byte_span(
+            profile->GetPrefs()->GetString(kProfileGUIDPref) + device_id)),
         base::Base64UrlEncodePolicy::OMIT_PADDING);
   }
 
