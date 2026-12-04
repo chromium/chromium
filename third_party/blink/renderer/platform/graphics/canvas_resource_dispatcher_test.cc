@@ -104,6 +104,10 @@ class CanvasResourceDispatcherTest
   }
 
   CanvasResourceDispatcher* dispatcher() { return dispatcher_.get(); }
+  void DestroyDispatcher() { dispatcher_.reset(); }
+  uint64_t CurrentBeginFrameAckSequenceNumber() const {
+    return dispatcher_->current_begin_frame_ack_.frame_id.sequence_number;
+  }
   MockCanvasResourceDispatcherClient& MockClient() { return *client_; }
 
   test::TaskEnvironment& TaskEnvironment() { return task_environment_; }
@@ -493,4 +497,37 @@ TEST_F(CanvasResourceDispatcherTest,
   }
 }
 
+namespace {
+
+TEST_F(CanvasResourceDispatcherTest, OnBeginFrameDestroyingDispatcher) {
+  // Destroying the dispatcher inside `BeginFrame()` when returning false must
+  // exit cleanly without dereferencing `this`.
+  CreateDispatcher();
+  EXPECT_CALL(MockClient(), BeginFrame()).WillOnce([this]() {
+    DestroyDispatcher();
+    return false;
+  });
+  dispatcher()->OnBeginFrame(
+      CreateBeginFrameArgs(1, TaskEnvironment().NowTicks(), base::Hertz(60)),
+      /*timing_details=*/{}, /*resources=*/{});
+  EXPECT_EQ(dispatcher(), nullptr);
+}
+
+TEST_F(CanvasResourceDispatcherTest, OnFakeFrameTimerDestroyingDispatcher) {
+  // Destroying the dispatcher inside `BeginFrame()` must exit cleanly without
+  // dereferencing `this`.
+  CreateDispatcher();
+  dispatcher()->SetAnimationState(
+      OffscreenCanvasPlaceholder::AnimationState::kActiveWithSyntheticTiming);
+  dispatcher()->SetNeedsBeginFrame(true);
+
+  EXPECT_CALL(MockClient(), BeginFrame()).WillOnce([this]() {
+    DestroyDispatcher();
+    return false;
+  });
+  TaskEnvironment().FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(dispatcher(), nullptr);
+}
+
+}  // namespace
 }  // namespace blink
