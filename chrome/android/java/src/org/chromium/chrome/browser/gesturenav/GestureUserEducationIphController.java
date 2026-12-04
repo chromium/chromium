@@ -100,6 +100,7 @@ public class GestureUserEducationIphController {
                     public void onPageLoadStarted(Tab tab, GURL url) {
                         if (mMaybeShowIphCancelableRunnable != null) {
                             mMaybeShowIphCancelableRunnable.cancel();
+                            mMaybeShowIphCancelableRunnable = null;
                         }
 
                         if (mIsIphShowing) {
@@ -110,6 +111,9 @@ public class GestureUserEducationIphController {
 
                     @Override
                     public void onPageLoadFinished(Tab tab, GURL url) {
+                        if (mMaybeShowIphCancelableRunnable != null) {
+                            mMaybeShowIphCancelableRunnable.cancel();
+                        }
                         mMaybeShowIphCancelableRunnable =
                                 new CancelableRunnable(() -> maybeShowIph(tab));
                         PostTask.postDelayedTask(
@@ -122,6 +126,7 @@ public class GestureUserEducationIphController {
                     protected void onObservingDifferentTab(@Nullable Tab tab) {
                         if (mMaybeShowIphCancelableRunnable != null) {
                             mMaybeShowIphCancelableRunnable.cancel();
+                            mMaybeShowIphCancelableRunnable = null;
                         }
 
                         // Hide IPH if tab is switched.
@@ -144,9 +149,17 @@ public class GestureUserEducationIphController {
             mMaybeShowIphCancelableRunnable.cancel();
             mMaybeShowIphCancelableRunnable = null;
         }
+
+        if (mIsIphShowing) {
+            hideIphInternal(/* animateScrim= */ false);
+        }
+
+        cancelAnimations();
     }
 
     private void maybeShowIph(Tab tab) {
+        if (mIsIphShowing) return;
+
         if (shouldShowIph(tab)) {
             mIsIphShowing = true;
 
@@ -247,6 +260,11 @@ public class GestureUserEducationIphController {
     }
 
     private void hideIph() {
+        hideIphInternal(/* animateScrim= */ true);
+        destroy();
+    }
+
+    private void hideIphInternal(boolean animateScrim) {
         assert mIsIphShowing;
 
         AccessibilityEvent accessibilityEvent =
@@ -257,29 +275,42 @@ public class GestureUserEducationIphController {
 
         if (mWebContentsAccessibility != null) {
             mWebContentsAccessibility.setObscuredByAnotherView(false);
+            mWebContentsAccessibility = null;
         }
 
         if (mScrimPropertyModel != null) {
-            mScrimManager.hideScrim(mScrimPropertyModel, true);
+            mScrimManager.hideScrim(mScrimPropertyModel, animateScrim);
+            mScrimPropertyModel = null;
         }
 
+        cancelAnimations();
+
+        if (mGestureUserEducationIphLayout != null) {
+            mAnchorView.removeView(mGestureUserEducationIphLayout);
+            mGestureUserEducationIphLayout = null;
+        }
+        mIsIphShowing = false;
+        mDetector = null;
+        if (mProfile != null) {
+            if (!mProfile.shutdownStarted()) {
+                TrackerFactory.getTrackerForProfile(mProfile)
+                        .dismissed(FeatureConstants.GESTURE_USER_EDUCATION);
+            }
+            mProfile = null;
+        }
+    }
+
+    private void cancelAnimations() {
         if (mTextBubbleAnimation != null) {
             mTextBubbleAnimation.removeAllListeners();
             mTextBubbleAnimation.cancel();
+            mTextBubbleAnimation = null;
         }
 
         if (mBackArrowAnimation != null) {
             mBackArrowAnimation.cancelAnimation();
+            mBackArrowAnimation = null;
         }
-
-        mAnchorView.removeView(mGestureUserEducationIphLayout);
-        mIsIphShowing = false;
-        mDetector = null;
-        if (mProfile != null) {
-            TrackerFactory.getTrackerForProfile(mProfile)
-                    .dismissed(FeatureConstants.GESTURE_USER_EDUCATION);
-        }
-        destroy();
     }
 
     private boolean shouldShowIph(Tab tab) {
@@ -313,6 +344,14 @@ public class GestureUserEducationIphController {
 
     @Nullable ActivityTabTabObserver getTabObserverForTesting() {
         return mTabObserver;
+    }
+
+    @Nullable ObjectAnimator getTextBubbleAnimationForTesting() {
+        return mTextBubbleAnimation;
+    }
+
+    @Nullable LottieAnimationView getBackArrowAnimationForTesting() {
+        return mBackArrowAnimation;
     }
 
     void setIsGestureNavModeForTesting(boolean isGestureNavModeForTesting) {

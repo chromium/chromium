@@ -6,16 +6,20 @@ package org.chromium.chrome.browser.gesturenav;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
+
+import com.airbnb.lottie.LottieAnimationView;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -26,6 +30,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -208,6 +213,8 @@ public class GestureUserEducationIphControllerUnitTest {
         Assert.assertEquals(0, mAnchorView.getChildCount());
 
         verify(mWebContentsAccessibility).setObscuredByAnotherView(false);
+        verify(mTracker).dismissed(FeatureConstants.GESTURE_USER_EDUCATION);
+        Assert.assertNull(mController.getTabObserverForTesting());
     }
 
     @Test
@@ -313,5 +320,123 @@ public class GestureUserEducationIphControllerUnitTest {
 
         verify(mScrimManager, never()).showScrim(any());
         Assert.assertEquals(0, mAnchorView.getChildCount());
+    }
+
+    @Test
+    public void testDestroy_WhileIphShowing_HidesIphAndCancelsAnimations() {
+        mController.setIsGestureNavModeForTesting(true);
+        mController.setDisableAnimationsForTesting(false);
+        when(mNavigationController.canGoToOffset(
+                        GestureUserEducationIphController.PAGE_HISTORY_MIN_OFFSET))
+                .thenReturn(true);
+        when(mBackPressManager.isBackPressHandlerConsumingBackEvent(
+                        BackPressHandler.Type.TAB_HISTORY))
+                .thenReturn(true);
+        when(mTracker.shouldTriggerHelpUi(FeatureConstants.GESTURE_USER_EDUCATION))
+                .thenReturn(true);
+
+        // Pause Choreographer auto-advancement so idleMainLooper does not spin at 0ms frame delay
+        // while the repeating ObjectAnimator is running.
+        ShadowChoreographer.setPaused(true);
+        try {
+            var tabObserver = mController.getTabObserverForTesting();
+            Assert.assertNotNull(tabObserver);
+            tabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
+            ShadowLooper.idleMainLooper(PAGE_LOAD_DELAY, TimeUnit.MILLISECONDS);
+
+            ObjectAnimator textBubbleAnim = mController.getTextBubbleAnimationForTesting();
+            LottieAnimationView backArrowAnim = mController.getBackArrowAnimationForTesting();
+            Assert.assertNotNull(textBubbleAnim);
+            Assert.assertNotNull(backArrowAnim);
+            Assert.assertTrue(textBubbleAnim.isStarted());
+            assertHasListeners(textBubbleAnim);
+            Assert.assertEquals(1, mAnchorView.getChildCount());
+
+            mController.destroy();
+
+            verify(mScrimManager).hideScrim(any(), eq(false));
+            Assert.assertEquals(0, mAnchorView.getChildCount());
+            verify(mWebContentsAccessibility).setObscuredByAnotherView(false);
+            verify(mTracker).dismissed(FeatureConstants.GESTURE_USER_EDUCATION);
+            Assert.assertNull(mController.getTabObserverForTesting());
+            Assert.assertNull(mController.getTextBubbleAnimationForTesting());
+            Assert.assertNull(mController.getBackArrowAnimationForTesting());
+            Assert.assertFalse(textBubbleAnim.isRunning());
+            Assert.assertFalse(textBubbleAnim.isStarted());
+            assertNoListeners(textBubbleAnim);
+            Assert.assertFalse(backArrowAnim.isAnimating());
+
+            ShadowLooper.idleMainLooper(PAGE_LOAD_DELAY, TimeUnit.MILLISECONDS);
+            Assert.assertFalse(textBubbleAnim.isRunning());
+            Assert.assertFalse(textBubbleAnim.isStarted());
+            Assert.assertFalse(backArrowAnim.isAnimating());
+            Assert.assertEquals(0, mAnchorView.getChildCount());
+        } finally {
+            ShadowChoreographer.setPaused(false);
+        }
+    }
+
+    @Test
+    public void testDestroy_WhileIphShowing_ProfileShutdownStarted_SkipsTrackerDismissed() {
+        setUpEligibleTabForIph();
+
+        var tabObserver = mController.getTabObserverForTesting();
+        Assert.assertNotNull(tabObserver);
+        tabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
+        ShadowLooper.idleMainLooper(PAGE_LOAD_DELAY, TimeUnit.MILLISECONDS);
+        Assert.assertEquals(1, mAnchorView.getChildCount());
+
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        mController.destroy();
+
+        verify(mScrimManager).hideScrim(any(), eq(false));
+        Assert.assertEquals(0, mAnchorView.getChildCount());
+        verify(mWebContentsAccessibility).setObscuredByAnotherView(false);
+        verify(mTracker, never()).dismissed(FeatureConstants.GESTURE_USER_EDUCATION);
+        Assert.assertNull(mController.getTabObserverForTesting());
+    }
+
+    @Test
+    public void testOnPageLoadFinished_CalledTwice_CancelsPreviousScheduledIph() {
+        setUpEligibleTabForIph();
+
+        var tabObserver = mController.getTabObserverForTesting();
+        Assert.assertNotNull(tabObserver);
+        tabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
+        ShadowLooper.idleMainLooper(PAGE_LOAD_DELAY / 2, TimeUnit.MILLISECONDS);
+
+        tabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
+        ShadowLooper.idleMainLooper(PAGE_LOAD_DELAY / 2, TimeUnit.MILLISECONDS);
+
+        verify(mScrimManager, never()).showScrim(any());
+        Assert.assertEquals(0, mAnchorView.getChildCount());
+
+        ShadowLooper.idleMainLooper(PAGE_LOAD_DELAY / 2, TimeUnit.MILLISECONDS);
+
+        verify(mScrimManager).showScrim(any());
+        Assert.assertEquals(1, mAnchorView.getChildCount());
+    }
+
+    private static void assertHasListeners(ObjectAnimator animator) {
+        var listeners = animator.getListeners();
+        Assert.assertNotNull(listeners);
+        Assert.assertFalse(listeners.isEmpty());
+    }
+
+    private static void assertNoListeners(ObjectAnimator animator) {
+        var listeners = animator.getListeners();
+        Assert.assertTrue(listeners == null || listeners.isEmpty());
+    }
+
+    private void setUpEligibleTabForIph() {
+        mController.setIsGestureNavModeForTesting(true);
+        when(mNavigationController.canGoToOffset(
+                        GestureUserEducationIphController.PAGE_HISTORY_MIN_OFFSET))
+                .thenReturn(true);
+        when(mBackPressManager.isBackPressHandlerConsumingBackEvent(
+                        BackPressHandler.Type.TAB_HISTORY))
+                .thenReturn(true);
+        when(mTracker.shouldTriggerHelpUi(FeatureConstants.GESTURE_USER_EDUCATION))
+                .thenReturn(true);
     }
 }

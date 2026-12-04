@@ -1865,6 +1865,7 @@ if (is_android) {
       "//components/web_distiller/content/browser/android:web_distiller_content_java",
       "//components/web_distiller/core/android:web_distiller_core_java",
       "//components/web_distiller/core/mojom:mojom_java",
+      "//third_party/android_deps:com_airbnb_android_lottie_java",
       "//third_party/androidx:androidx_pdf_pdf_viewer_fragment_java",
       "//ui/accessibility:ui_accessibility_test_support_java",
       "//ui/android:ui_android_features_java",
