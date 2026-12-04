@@ -10,13 +10,15 @@ current tab instead. The two are usually the same tab, but not always:
 - The current tab changes before `setTab()` updates `mForegroundTabHolder`.
 - Split View (`chrome/browser/ui/android/split_view`) shows two tabs, and only
   one of them is the current tab.
+- Actor PiP detaches the current tab with `overrideTab(null)`. No tab is shown
+  then, and the tab is rendered offscreen at its own size.
 
 Rules for new code:
 
 - To size, position, show or hide tab content, act on the visible tab. Use
   `mForegroundTabHolder.getTab()`, or `getContentView()`, `getWebContents()`
-  and `updateWebContentsSize()`, which resolve it. These three fall back to the
-  current tab while no tab is visible, which is the case in Actor PiP.
+  and `updateWebContentsSize()`, which resolve it. While no tab is visible, do
+  not update the current tab instead.
 - Call `getCurrentTab()` only when the code is about the current tab
   specifically, such as moving focus to it. Do not use it for anything that must
   apply to every visible tab. Say why in a comment.

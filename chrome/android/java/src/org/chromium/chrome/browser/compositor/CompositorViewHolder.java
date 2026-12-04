@@ -495,7 +495,7 @@ public class CompositorViewHolder extends FrameLayout
     private void internalInit() {
         addOnLayoutChangeListener(
                 (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                    Tab tab = getVisibleTabOrCurrentTab();
+                    Tab tab = getForegroundTab();
                     if (tab != null) {
                         // Set the size of NTP if we're in the attached state as it may have not
                         // been sized properly when initializing tab. See the comment in
@@ -1230,24 +1230,16 @@ public class CompositorViewHolder extends FrameLayout
         return mForegroundTabHolder.getTrackedTabView();
     }
 
-    /**
-     * Returns the tab that content updates apply to. This is the visible tab if it exists. While no
-     * tab is visible, which is the case after {@link #overrideTab} hides the tab for Actor PiP,
-     * this is the current tab.
-     */
-    private @Nullable Tab getVisibleTabOrCurrentTab() {
-        Tab foregroundTab = getForegroundTab();
-        return foregroundTab != null ? foregroundTab : getCurrentTab();
-    }
-
+    /** Returns the ContentView of the tab that this view shows, or null while no tab is shown. */
     @VisibleForTesting
     @Nullable ContentView getContentView() {
-        Tab tab = getVisibleTabOrCurrentTab();
+        Tab tab = getForegroundTab();
         return tab != null ? tab.getContentView() : null;
     }
 
+    /** Returns the WebContents of the tab that this view shows, or null while no tab is shown. */
     protected @Nullable WebContents getWebContents() {
-        Tab tab = getVisibleTabOrCurrentTab();
+        Tab tab = getForegroundTab();
         return tab != null ? tab.getWebContents() : null;
     }
 
@@ -1312,7 +1304,7 @@ public class CompositorViewHolder extends FrameLayout
      * @see #updateWebContentsSize(Tab)
      */
     void updateWebContentsSize() {
-        updateWebContentsSize(getVisibleTabOrCurrentTab());
+        updateWebContentsSize(getForegroundTab());
     }
 
     /**
@@ -1567,18 +1559,20 @@ public class CompositorViewHolder extends FrameLayout
     public void onSurfaceResized(int width, int height) {
         View view = getContentView();
         WebContents activeWebContents = getWebContents();
-        if (view == null || activeWebContents == null) return;
-        onPhysicalBackingSizeChanged(activeWebContents, width, height);
+        if (view != null && activeWebContents != null) {
+            onPhysicalBackingSizeChanged(activeWebContents, width, height);
+        }
 
         // Background tabs skip physical surface updates to save resources.
         // However, if a tab is being captured (e.g., screen sharing), it actively
         // draws frames. We must sync its physical size here to prevent the video
         // capture stream from freezing due to a frame containment failure.
+        // Captured tabs are synced whether or not this view shows a tab.
         syncBackgroundCapturedTabsPhysicalSize(activeWebContents, width, height);
     }
 
     private void syncBackgroundCapturedTabsPhysicalSize(
-            WebContents activeWebContents, int width, int height) {
+            @Nullable WebContents activeWebContents, int width, int height) {
         if (mTabModelSelector == null) return;
 
         for (TabModel tabModel : mTabModelSelector.getModels()) {
@@ -2352,7 +2346,9 @@ public class CompositorViewHolder extends FrameLayout
      * Override the content view for the current tab and makes sure the WebContents is sized
      * correctly. Used only for offscreen rendering mode.
      *
-     * @param tab The tab to set as the current tab.
+     * @param tab The tab to set as the current tab. If null, this view shows no tab and skips
+     *     foreground-tab updates until a tab is set again ({@link #onSizeChanged} and captured-tab
+     *     surface sync still apply).
      */
     public void overrideTab(@Nullable Tab tab) {
         assert tab == null || !tab.getIsOffscreenRenderingSupplier().get();
