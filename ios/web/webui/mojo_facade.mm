@@ -16,10 +16,7 @@
 #import "base/debug/dump_without_crashing.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
-#import "base/ios/block_types.h"
-#import "base/json/json_writer.h"
 #import "base/metrics/histogram_functions.h"
-#import "base/strings/sys_string_conversions.h"
 #import "base/values.h"
 #import "ios/web/js_messaging/web_frame_internal.h"
 #import "ios/web/public/js_messaging/web_frame.h"
@@ -31,6 +28,24 @@
 #import "mojo/public/cpp/bindings/generic_pending_receiver.h"
 
 namespace web {
+namespace {
+
+// Sends the Mojo message `response` for `message_id` back to `weak_frame`.
+void SendMojoMessageResponse(base::WeakPtr<WebFrame> weak_frame,
+                             int message_id,
+                             base::Value response) {
+  if (!weak_frame) {
+    return;
+  }
+  base::DictValue params;
+  params.Set("messageId", message_id);
+  params.Set("response", std::move(response));
+  weak_frame->ExecuteAsyncJavaScript(
+      u"Mojo.internal.messageReceived(messageId, response);", params,
+      base::DoNothing());
+}
+
+}  // namespace
 
 // Retrieves a numeric value as an integer even if it's stored as a double
 // (common for JSON values parsed from JavaScript/TypeScript numbers).
@@ -137,25 +152,9 @@ void MojoFacade::OnAwaitNextMessageCompleted(const std::string& web_frame_id,
     if (message_id && message) {
       WebFrame* main_frame = GetMainWebFrame();
       if (main_frame) {
-        base::WeakPtr<WebFrame> weak_frame = main_frame->AsWeakPtr();
         HandleMojoMessage(
             *message_id, message,
-            base::BindOnce(^(int msg_id, std::string response) {
-              WebFrame* frame = weak_frame.get();
-              if (!frame) {
-                return;
-              }
-              NSString* response_str = @"null";
-              if (!response.empty()) {
-                response_str = base::SysUTF8ToNSString(response);
-              }
-              NSString* script = [NSString
-                  stringWithFormat:@"Mojo.internal.messageReceived(%d, %@)",
-                                   msg_id, response_str];
-              frame->ExecuteAsyncJavaScript(base::SysNSStringToUTF16(script),
-                                            base::DictValue(),
-                                            base::DoNothing());
-            }));
+            base::BindOnce(&SendMojoMessageResponse, main_frame->AsWeakPtr()));
       }
     }
   }
@@ -165,7 +164,7 @@ void MojoFacade::OnAwaitNextMessageCompleted(const std::string& web_frame_id,
 void MojoFacade::HandleMojoMessage(
     int message_id,
     const base::DictValue* message,
-    base::OnceCallback<void(int, std::string)> completion) {
+    base::OnceCallback<void(int, base::Value)> completion) {
   DCHECK_CURRENTLY_ON(WebThread::UI);
 
   const std::string* name = message->FindString("name");
@@ -218,13 +217,7 @@ void MojoFacade::HandleMojoMessage(
     return;
   }
 
-  if (result.is_none()) {
-    std::move(completion).Run(message_id, std::string());
-    return;
-  }
-
-  std::string json_result = base::WriteJson(result).value_or("");
-  std::move(completion).Run(message_id, json_result);
+  std::move(completion).Run(message_id, std::move(result));
 }
 
 base::Value MojoFacade::HandleMojoBindInterface(const base::DictValue& args) {
@@ -371,20 +364,20 @@ void MojoFacade::OnWatcherCallback(int callback_id,
     return;
   }
 
-  NSString* script;
+  base::DictValue params;
+  params.Set("callbackId", callback_id);
+  params.Set("result", static_cast<int>(result));
+
+  std::u16string script;
   if (result == MOJO_RESULT_OK) {
-    base::Value read_result = ReadMessageFromPipe(pipe_id);
-    std::string json_result = base::WriteJson(read_result).value_or("");
-    script = [NSString
-        stringWithFormat:
-            @"Mojo.internal.fetchNextMessageFromNative(%d, %@); "
-            @"Mojo.internal.watchCallbacksHolder.callCallback(%d, %d);",
-            pipe_id, base::SysUTF8ToNSString(json_result), callback_id, result];
+    params.Set("pipeId", pipe_id);
+    params.Set("readResult", ReadMessageFromPipe(pipe_id));
+    script =
+        u"Mojo.internal.fetchNextMessageFromNative(pipeId, readResult); "
+        u"Mojo.internal.watchCallbacksHolder.callCallback(callbackId, result);";
   } else {
-    script = [NSString
-        stringWithFormat:
-            @"Mojo.internal.watchCallbacksHolder.callCallback(%d, %d);",
-            callback_id, result];
+    script =
+        u"Mojo.internal.watchCallbacksHolder.callCallback(callbackId, result);";
   }
 
   auto callback = base::BindOnce(
@@ -396,8 +389,7 @@ void MojoFacade::OnWatcherCallback(int callback_id,
       },
       weak_ptr_factory_.GetWeakPtr(), watch_id, result);
 
-  main_frame->ExecuteAsyncJavaScript(base::SysNSStringToUTF16(script),
-                                     base::DictValue(), std::move(callback));
+  main_frame->ExecuteAsyncJavaScript(script, params, std::move(callback));
 }
 
 base::Value MojoFacade::HandleMojoHandleWatch(const base::DictValue& args) {

@@ -292,6 +292,7 @@ bool FakeWebFrameImpl::ExecuteAsyncJavaScriptInContentWorld(
     JavaScriptContentWorld* content_world,
     ExecuteJavaScriptCallbackWithError callback) {
   java_script_calls_.push_back(script);
+  async_js_parameters_history_.push_back(parameters.Clone());
 
   const base::Value* result = executed_js_result_map_[script];
   NSError* error = nil;
@@ -362,6 +363,11 @@ std::u16string FakeWebFrameImpl::GetLastJavaScriptCall() const {
   return java_script_calls_.size() == 0 ? u"" : java_script_calls_.back();
 }
 
+const std::vector<base::DictValue>&
+FakeWebFrameImpl::GetAsyncJavaScriptParametersHistory() const {
+  return async_js_parameters_history_;
+}
+
 const std::vector<std::u16string>&
 FakeWebFrameImpl::GetJavaScriptCallHistory() {
   return java_script_calls_;
@@ -369,6 +375,7 @@ FakeWebFrameImpl::GetJavaScriptCallHistory() {
 
 void FakeWebFrameImpl::ClearJavaScriptCallHistory() {
   java_script_calls_.clear();
+  async_js_parameters_history_.clear();
 }
 
 void FakeWebFrameImpl::set_browser_state(BrowserState* browser_state) {

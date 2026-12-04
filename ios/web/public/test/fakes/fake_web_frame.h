@@ -13,6 +13,11 @@
 #import "url/gurl.h"
 #import "url/origin.h"
 
+namespace base {
+class DictValue;
+class Value;
+}  // namespace base
+
 namespace web {
 
 // Frame id constants which can be used to initialize FakeWebFrame.
@@ -67,6 +72,11 @@ class FakeWebFrame : public WebFrame {
 
   // Returns the most recent JavaScript call made to this frame.
   virtual std::u16string GetLastJavaScriptCall() const = 0;
+
+  // Returns the history of parameters passed to `ExecuteAsyncJavaScript*()`
+  // calls made to this frame, sorted with the most recent appended at the end.
+  virtual const std::vector<base::DictValue>&
+  GetAsyncJavaScriptParametersHistory() const = 0;
 
   // Returns `javascript_calls`. Use LastJavaScriptCall() if possible.
   virtual const std::vector<std::u16string>& GetJavaScriptCallHistory() = 0;

@@ -5,14 +5,16 @@
 #import "ios/web/webui/mojo_facade.h"
 
 #import <memory>
+#import <optional>
+#import <string>
+#import <utility>
+#import <vector>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
-#import "base/strings/string_number_conversions.h"
-#import "base/strings/stringprintf.h"
-#import "base/strings/sys_string_conversions.h"
-#import "base/strings/utf_string_conversions.h"
+#import "base/run_loop.h"
+#import "base/task/single_thread_task_runner.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/test_future.h"
 #import "base/values.h"
@@ -32,15 +34,18 @@ namespace web {
 
 namespace {
 
+constexpr char16_t kExpectedFetchNextMessageScript[] =
+    u"return await Mojo.internal.fetchNextMessageFromJS();";
 
-// Deserializes the given `json` to an object.
-id GetObject(const std::string& json) {
-  NSData* json_as_data =
-      [base::SysUTF8ToNSString(json) dataUsingEncoding:NSUTF8StringEncoding];
-  return [NSJSONSerialization JSONObjectWithData:json_as_data
-                                         options:0
-                                           error:nil];
-}
+constexpr char16_t kExpectedMessageReceivedScript[] =
+    u"Mojo.internal.messageReceived(messageId, response);";
+
+constexpr char16_t kExpectedWatchCallbackWithReadScript[] =
+    u"Mojo.internal.fetchNextMessageFromNative(pipeId, readResult); "
+    u"Mojo.internal.watchCallbacksHolder.callCallback(callbackId, result);";
+
+constexpr char16_t kExpectedWatchCallbackScript[] =
+    u"Mojo.internal.watchCallbacksHolder.callCallback(callbackId, result);";
 
 class FakeWebStateWithInterfaceBinder : public FakeWebState {
  public:
@@ -84,10 +89,10 @@ class MojoFacadeTest : public WebTest {
     facade_ = std::make_unique<MojoFacade>(&web_state_);
   }
 
-  std::string HandleMessage(const base::DictValue& message) {
-    base::test::TestFuture<int, std::string> future;
+  base::Value HandleMessage(const base::DictValue& message) {
+    base::test::TestFuture<int, base::Value> future;
     facade()->HandleMojoMessage(0, &message, future.GetCallback());
-    return future.Get<1>();
+    return std::get<1>(future.Take());
   }
 
   void CreateMessagePipe(uint32_t* handle0, uint32_t* handle1) {
@@ -99,15 +104,19 @@ class MojoFacadeTest : public WebTest {
     args.Set("handle0Id", handle0_id);
     args.Set("handle1Id", handle1_id);
     create.Set("args", std::move(args));
-    std::string response_as_string = HandleMessage(create);
+    base::Value response = HandleMessage(create);
 
     // Verify handles.
-    ASSERT_FALSE(response_as_string.empty());
-    NSDictionary* response_as_dict = GetObject(response_as_string);
-    ASSERT_TRUE([response_as_dict isKindOfClass:[NSDictionary class]]);
-    ASSERT_EQ(MOJO_RESULT_OK, [response_as_dict[@"result"] unsignedIntValue]);
-    *handle0 = [response_as_dict[@"handle0"] unsignedIntValue];
-    *handle1 = [response_as_dict[@"handle1"] unsignedIntValue];
+    ASSERT_TRUE(response.is_dict());
+    const base::DictValue& response_dict = response.GetDict();
+    EXPECT_EQ(static_cast<int>(MOJO_RESULT_OK),
+              response_dict.FindInt("result"));
+    std::optional<int> returned_handle0 = response_dict.FindInt("handle0");
+    std::optional<int> returned_handle1 = response_dict.FindInt("handle1");
+    ASSERT_TRUE(returned_handle0.has_value());
+    ASSERT_TRUE(returned_handle1.has_value());
+    *handle0 = static_cast<uint32_t>(*returned_handle0);
+    *handle1 = static_cast<uint32_t>(*returned_handle1);
   }
 
   void CloseHandle(uint32_t handle) {
@@ -116,8 +125,8 @@ class MojoFacadeTest : public WebTest {
     base::DictValue args;
     args.Set("handle", static_cast<int>(handle));
     close.Set("args", std::move(args));
-    std::string result = HandleMessage(close);
-    EXPECT_TRUE(result.empty());
+    base::Value result = HandleMessage(close);
+    EXPECT_TRUE(result.is_none());
   }
 
   int WatchHandle(uint32_t handle, int callback_id) {
@@ -128,11 +137,9 @@ class MojoFacadeTest : public WebTest {
     args.Set("signals", static_cast<int>(MOJO_HANDLE_SIGNAL_READABLE));
     args.Set("callbackId", callback_id);
     watch.Set("args", std::move(args));
-    const std::string watch_id_as_string = HandleMessage(watch);
-    EXPECT_FALSE(watch_id_as_string.empty());
-    int watch_id = 0;
-    EXPECT_TRUE(base::StringToInt(watch_id_as_string, &watch_id));
-    return watch_id;
+    base::Value result = HandleMessage(watch);
+    EXPECT_TRUE(result.is_int());
+    return result.is_int() ? result.GetInt() : 0;
   }
 
   void CancelWatch(uint32_t handle, int watch_id) {
@@ -141,7 +148,7 @@ class MojoFacadeTest : public WebTest {
     base::DictValue args;
     args.Set("watchId", watch_id);
     cancel_watch.Set("args", std::move(args));
-    EXPECT_TRUE(HandleMessage(cancel_watch).empty());
+    EXPECT_TRUE(HandleMessage(cancel_watch).is_none());
   }
 
   void WriteMessage(uint32_t handle, std::string_view buffer) {
@@ -152,30 +159,75 @@ class MojoFacadeTest : public WebTest {
     args.Set("handles", base::ListValue());
     args.Set("buffer", buffer);
     write.Set("args", std::move(args));
-    const std::string result_as_string = HandleMessage(write);
-    EXPECT_FALSE(result_as_string.empty());
-    unsigned result = 0u;
-    EXPECT_TRUE(base::StringToUint(result_as_string, &result));
-    EXPECT_EQ(MOJO_RESULT_OK, result);
+    base::Value result = HandleMessage(write);
+    ASSERT_TRUE(result.is_int());
+    EXPECT_EQ(static_cast<int>(MOJO_RESULT_OK), result.GetInt());
   }
 
-  std::string WaitForLastJavaScriptCall() {
+  struct JavaScriptCall {
+    std::u16string script;
+    base::DictValue parameters;
+  };
+
+  JavaScriptCall WaitForLastJavaScriptCall() {
     EXPECT_TRUE(WaitUntilConditionOrTimeout(
         kWaitForJSCompletionTimeout, /*run_message_loop=*/true, ^bool {
           return !main_frame()->GetLastJavaScriptCall().empty();
         }));
 
-    const auto last_js_call = main_frame()->GetLastJavaScriptCall();
+    JavaScriptCall call;
+    call.script = main_frame()->GetLastJavaScriptCall();
+    const std::vector<base::DictValue>& params_history =
+        main_frame()->GetAsyncJavaScriptParametersHistory();
+    if (!params_history.empty()) {
+      call.parameters = params_history.back().Clone();
+    }
     main_frame()->ClearJavaScriptCallHistory();
-    return base::UTF16ToUTF8(last_js_call);
+    return call;
   }
 
-  std::string GetExpectedWatchCallbackScript(uint32_t handle, int callback_id) {
-    return base::StringPrintf(
-        "Mojo.internal.fetchNextMessageFromNative(%d, "
-        "{\"buffer\":[65,66,67,68],\"handles\":[],\"result\":0}); "
-        "Mojo.internal.watchCallbacksHolder.callCallback(%d, %d);",
-        handle, callback_id, MOJO_RESULT_OK);
+  // Issues a single `AwaitNextMessage()` poll returning `envelope` and drains
+  // one turn of the task queue so `OnAwaitNextMessageCompleted()` runs without
+  // spinning on re-armed polls.
+  void PollOnceWithResult(base::Value* envelope) {
+    main_frame()->AddResultForExecutedJs(envelope,
+                                         kExpectedFetchNextMessageScript);
+    main_frame()->ClearJavaScriptCallHistory();
+
+    facade()->AwaitNextMessage();
+    main_frame()->AddResultForExecutedJs(nullptr,
+                                         kExpectedFetchNextMessageScript);
+
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  void ExpectWatchCallbackWithABCD(const JavaScriptCall& call,
+                                   uint32_t handle,
+                                   int callback_id) {
+    EXPECT_EQ(kExpectedWatchCallbackWithReadScript, call.script);
+    EXPECT_EQ(4u, call.parameters.size());
+    EXPECT_EQ(static_cast<int>(handle), call.parameters.FindInt("pipeId"));
+    EXPECT_EQ(callback_id, call.parameters.FindInt("callbackId"));
+    EXPECT_EQ(static_cast<int>(MOJO_RESULT_OK),
+              call.parameters.FindInt("result"));
+    const base::DictValue* read_result = call.parameters.FindDict("readResult");
+    ASSERT_NE(nullptr, read_result);
+    EXPECT_EQ(3u, read_result->size());
+    EXPECT_EQ(static_cast<int>(MOJO_RESULT_OK), read_result->FindInt("result"));
+    const base::ListValue* handles = read_result->FindList("handles");
+    ASSERT_NE(nullptr, handles);
+    EXPECT_TRUE(handles->empty());
+    const base::ListValue* buffer = read_result->FindList("buffer");
+    ASSERT_NE(nullptr, buffer);
+    base::ListValue expected_buffer;
+    expected_buffer.Append(65);
+    expected_buffer.Append(66);
+    expected_buffer.Append(67);
+    expected_buffer.Append(68);
+    EXPECT_EQ(expected_buffer, *buffer);
   }
 
  private:
@@ -200,11 +252,9 @@ TEST_F(MojoFacadeTest, BindInterface) {
   args.Set("requestHandle", static_cast<int>(handle0));
   connect.Set("args", std::move(args));
 
-  std::string handle_as_string = HandleMessage(connect);
-  // MOJO_RESULT_INVALID_ARGUMENT 3
-  unsigned result = 3u;
-  EXPECT_TRUE(base::StringToUint(handle_as_string, &result));
-  EXPECT_EQ(static_cast<unsigned>(MOJO_RESULT_OK), result);
+  base::Value result = HandleMessage(connect);
+  ASSERT_TRUE(result.is_int());
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_OK), result.GetInt());
 
   CloseHandle(handle1);
 }
@@ -221,8 +271,8 @@ TEST_F(MojoFacadeTest, Watch) {
   // Write to the other end of the pipe.
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
 
-  EXPECT_EQ(GetExpectedWatchCallbackScript(handle0, kCallbackId),
-            WaitForLastJavaScriptCall());
+  ExpectWatchCallbackWithABCD(WaitForLastJavaScriptCall(), handle0,
+                              kCallbackId);
 
   CloseHandle(handle0);
   CloseHandle(handle1);
@@ -240,15 +290,15 @@ TEST_F(MojoFacadeTest, WatcherRearming) {
   // Write to the other end of the pipe.
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
 
-  EXPECT_EQ(GetExpectedWatchCallbackScript(handle0, kCallbackId),
-            WaitForLastJavaScriptCall());
+  ExpectWatchCallbackWithABCD(WaitForLastJavaScriptCall(), handle0,
+                              kCallbackId);
 
   // Write to the other end of the pipe.
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
 
   // Check the watcher was rearmed and works.
-  EXPECT_EQ(GetExpectedWatchCallbackScript(handle0, kCallbackId),
-            WaitForLastJavaScriptCall());
+  ExpectWatchCallbackWithABCD(WaitForLastJavaScriptCall(), handle0,
+                              kCallbackId);
 
   CloseHandle(handle0);
   CloseHandle(handle1);
@@ -264,26 +314,29 @@ TEST_F(MojoFacadeTest, CancelWatch) {
   const int kCallbackId2 = 101;
   WatchHandle(handle0, kCallbackId1);
   const int watch_id2 = WatchHandle(handle0, kCallbackId2);
-  const auto expected_script2 = base::StringPrintf(
-      "Mojo.internal.fetchNextMessageFromNative(%d, "
-      "{\"result\":%d}); "
-      "Mojo.internal.watchCallbacksHolder.callCallback(%d, %d);",
-      handle0, MOJO_RESULT_SHOULD_WAIT, kCallbackId2, MOJO_RESULT_OK);
 
   // Write to the other end of the pipe.
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
 
-  // `expected_script1` is also called, but GetLastJavaScriptCall() will store
-  // only the last one.
-  EXPECT_EQ(expected_script2, WaitForLastJavaScriptCall());
+  // Watcher 1 also ran, but `GetLastJavaScriptCall()` stores only the last one.
+  JavaScriptCall call2 = WaitForLastJavaScriptCall();
+  EXPECT_EQ(kExpectedWatchCallbackWithReadScript, call2.script);
+  EXPECT_EQ(static_cast<int>(handle0), call2.parameters.FindInt("pipeId"));
+  EXPECT_EQ(kCallbackId2, call2.parameters.FindInt("callbackId"));
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_OK),
+            call2.parameters.FindInt("result"));
+  const base::DictValue* read_result2 = call2.parameters.FindDict("readResult");
+  ASSERT_NE(nullptr, read_result2);
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_SHOULD_WAIT),
+            read_result2->FindInt("result"));
 
   // Cancel the second watcher and write again.
   CancelWatch(handle0, watch_id2);
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
 
   // Only the first watcher should be notified.
-  EXPECT_EQ(GetExpectedWatchCallbackScript(handle0, kCallbackId1),
-            WaitForLastJavaScriptCall());
+  ExpectWatchCallbackWithABCD(WaitForLastJavaScriptCall(), handle0,
+                              kCallbackId1);
 
   CloseHandle(handle0);
   CloseHandle(handle1);
@@ -300,8 +353,8 @@ TEST_F(MojoFacadeTest, ReadWrite) {
   // Write to the other end of the pipe.
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
 
-  EXPECT_EQ(GetExpectedWatchCallbackScript(handle0, kCallbackId),
-            WaitForLastJavaScriptCall());
+  ExpectWatchCallbackWithABCD(WaitForLastJavaScriptCall(), handle0,
+                              kCallbackId);
 
   CloseHandle(handle0);
   CloseHandle(handle1);
@@ -332,17 +385,17 @@ TEST_F(MojoFacadeTest, PageLoadedFailureDoesNotStartPolling) {
 // Tests that receiving an invalid message during polling is handled safely.
 TEST_F(MojoFacadeTest, AwaitNextMessageWithInvalidMessage) {
   base::Value invalid_msg(base::Value::Type::DICT);
-  main_frame()->AddResultForExecutedJs(
-      &invalid_msg, u"return await Mojo.internal.fetchNextMessageFromJS();");
+  main_frame()->AddResultForExecutedJs(&invalid_msg,
+                                       kExpectedFetchNextMessageScript);
 
   main_frame()->ClearJavaScriptCallHistory();
   facade()->AwaitNextMessage();
 
-  EXPECT_EQ("return await Mojo.internal.fetchNextMessageFromJS();",
-            WaitForLastJavaScriptCall());
+  EXPECT_EQ(kExpectedFetchNextMessageScript,
+            WaitForLastJavaScriptCall().script);
 
-  main_frame()->AddResultForExecutedJs(
-      nullptr, u"return await Mojo.internal.fetchNextMessageFromJS();");
+  main_frame()->AddResultForExecutedJs(nullptr,
+                                       kExpectedFetchNextMessageScript);
 }
 
 // Tests that calling AwaitNextMessage while a poll is active does not trigger
@@ -367,10 +420,9 @@ TEST_F(MojoFacadeTest, WriteMessageWithInvalidPipe) {
   args.Set("buffer", "test");
   write.Set("args", std::move(args));
 
-  std::string result_as_string = HandleMessage(write);
-  unsigned result = 0u;
-  EXPECT_TRUE(base::StringToUint(result_as_string, &result));
-  EXPECT_EQ(static_cast<unsigned>(MOJO_RESULT_INVALID_ARGUMENT), result);
+  base::Value result = HandleMessage(write);
+  ASSERT_TRUE(result.is_int());
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_INVALID_ARGUMENT), result.GetInt());
 }
 
 // Tests that binding an interface with an invalid requestHandle argument is
@@ -383,10 +435,9 @@ TEST_F(MojoFacadeTest, BindInterfaceWithInvalidHandle) {
   args.Set("requestHandle", 999999);
   bind.Set("args", std::move(args));
 
-  std::string response = HandleMessage(bind);
-  unsigned result = 0u;
-  EXPECT_TRUE(base::StringToUint(response, &result));
-  EXPECT_EQ(static_cast<unsigned>(MOJO_RESULT_INVALID_ARGUMENT), result);
+  base::Value result = HandleMessage(bind);
+  ASSERT_TRUE(result.is_int());
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_INVALID_ARGUMENT), result.GetInt());
 }
 
 // Tests that a same-document navigation (such as a location hash change)
@@ -408,8 +459,8 @@ TEST_F(MojoFacadeTest, SameDocumentNavigationPreservesPipesAndWatchers) {
   context.SetIsSameDocument(true);
   web_state().OnNavigationFinished(&context);
   web_state().OnPageLoaded(PageLoadCompletionStatus::SUCCESS);
-  EXPECT_EQ("return await Mojo.internal.fetchNextMessageFromJS();",
-            WaitForLastJavaScriptCall());
+  EXPECT_EQ(kExpectedFetchNextMessageScript,
+            WaitForLastJavaScriptCall().script);
 
   // Existing pipes must remain active and accept messages.
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
@@ -442,12 +493,111 @@ TEST_F(MojoFacadeTest, NullInterfaceBinderHandledSafely) {
   bind_args.Set("requestHandle", static_cast<int>(handle0));
   bind.Set("args", std::move(bind_args));
 
-  std::string response = HandleMessage(bind);
-  unsigned result = 0u;
-  EXPECT_TRUE(base::StringToUint(response, &result));
-  EXPECT_EQ(static_cast<unsigned>(MOJO_RESULT_FAILED_PRECONDITION), result);
+  base::Value result = HandleMessage(bind);
+  ASSERT_TRUE(result.is_int());
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_FAILED_PRECONDITION), result.GetInt());
 
   CloseHandle(handle1);
+}
+
+// Tests that closing a watched pipe's peer invokes the watch callback without
+// reading from the pipe or passing `pipeId` / `readResult`.
+TEST_F(MojoFacadeTest, WatcherPeerClosedInvokesCallbackWithoutReadResult) {
+  uint32_t handle0 = 0;
+  uint32_t handle1 = 0;
+  CreateMessagePipe(&handle0, &handle1);
+
+  const int kCallbackId = 77;
+  WatchHandle(handle0, kCallbackId);
+
+  // Closing the peer makes `MOJO_HANDLE_SIGNAL_READABLE` unsatisfiable,
+  // triggering `OnWatcherCallback()` with `MOJO_RESULT_FAILED_PRECONDITION`.
+  CloseHandle(handle1);
+
+  JavaScriptCall call = WaitForLastJavaScriptCall();
+  EXPECT_EQ(kExpectedWatchCallbackScript, call.script);
+  EXPECT_EQ(2u, call.parameters.size());
+  EXPECT_EQ(kCallbackId, call.parameters.FindInt("callbackId"));
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_FAILED_PRECONDITION),
+            call.parameters.FindInt("result"));
+
+  CloseHandle(handle0);
+}
+
+// Tests that message replies use a constant JS template with structured
+// parameters so arbitrary payloads cannot inject JavaScript.
+TEST_F(MojoFacadeTest, MessageReplyUsesConstantTemplateAndStructuredParams) {
+  base::DictValue message;
+  message.Set("name", "evil\"); alert(1); //");
+  message.Set("args", base::DictValue());
+
+  base::DictValue envelope;
+  envelope.Set("message_id", 7);
+  envelope.Set("message", std::move(message));
+  base::Value result_value(std::move(envelope));
+
+  PollOnceWithResult(&result_value);
+
+  const std::vector<std::u16string>& history =
+      main_frame()->GetJavaScriptCallHistory();
+  ASSERT_EQ(3u, history.size());
+  EXPECT_EQ(kExpectedFetchNextMessageScript, history[0]);
+  EXPECT_EQ(kExpectedMessageReceivedScript, history[1]);
+  EXPECT_EQ(kExpectedFetchNextMessageScript, history[2]);
+
+  const std::vector<base::DictValue>& params_history =
+      main_frame()->GetAsyncJavaScriptParametersHistory();
+  ASSERT_EQ(3u, params_history.size());
+  EXPECT_TRUE(params_history[0].empty());
+  EXPECT_EQ(2u, params_history[1].size());
+  EXPECT_EQ(7, params_history[1].FindInt("messageId"));
+  const base::Value* response = params_history[1].Find("response");
+  ASSERT_NE(nullptr, response);
+  EXPECT_TRUE(response->is_none());
+  EXPECT_TRUE(params_history[2].empty());
+}
+
+// Tests that `OnAwaitNextMessageCompleted()` passes structured non-`NONE`
+// response dictionaries via `ExecuteAsyncJavaScript()` parameters.
+TEST_F(MojoFacadeTest, MessageReplyPassesStructuredResponseParameters) {
+  base::DictValue args;
+  args.Set("handle0Id", 10);
+  args.Set("handle1Id", 11);
+
+  base::DictValue message;
+  message.Set("name", "Mojo.createMessagePipe");
+  message.Set("args", std::move(args));
+
+  base::DictValue envelope;
+  envelope.Set("message_id", 42);
+  envelope.Set("message", std::move(message));
+  base::Value result_value(std::move(envelope));
+
+  PollOnceWithResult(&result_value);
+
+  const std::vector<std::u16string>& history =
+      main_frame()->GetJavaScriptCallHistory();
+  ASSERT_EQ(3u, history.size());
+  EXPECT_EQ(kExpectedFetchNextMessageScript, history[0]);
+  EXPECT_EQ(kExpectedMessageReceivedScript, history[1]);
+  EXPECT_EQ(kExpectedFetchNextMessageScript, history[2]);
+
+  const std::vector<base::DictValue>& params_history =
+      main_frame()->GetAsyncJavaScriptParametersHistory();
+  ASSERT_EQ(3u, params_history.size());
+  EXPECT_TRUE(params_history[0].empty());
+  EXPECT_EQ(2u, params_history[1].size());
+  EXPECT_EQ(42, params_history[1].FindInt("messageId"));
+  const base::DictValue* response = params_history[1].FindDict("response");
+  ASSERT_NE(nullptr, response);
+  EXPECT_EQ(3u, response->size());
+  EXPECT_EQ(static_cast<int>(MOJO_RESULT_OK), response->FindInt("result"));
+  EXPECT_EQ(10, response->FindInt("handle0"));
+  EXPECT_EQ(11, response->FindInt("handle1"));
+  EXPECT_TRUE(params_history[2].empty());
+
+  CloseHandle(10);
+  CloseHandle(11);
 }
 
 }  // namespace web
