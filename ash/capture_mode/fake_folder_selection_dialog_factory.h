@@ -24,6 +24,7 @@ class FakeFolderSelectionDialog;
 // time.
 class FakeFolderSelectionDialogFactory : public ui::SelectFileDialogFactory {
  public:
+  FakeFolderSelectionDialogFactory();
   FakeFolderSelectionDialogFactory(const FakeFolderSelectionDialogFactory&) =
       delete;
   FakeFolderSelectionDialogFactory& operator=(
@@ -31,20 +32,7 @@ class FakeFolderSelectionDialogFactory : public ui::SelectFileDialogFactory {
 
   ~FakeFolderSelectionDialogFactory() override;
 
-  // Starts using this factory. This creates an instance of this factory and
-  // sets it to ui::SelectFileDialog::SetFactory() which takes ownership of the
-  // instance. From that point, calls to ui::SelectFileDialog::Create() will
-  // create the dialog created by this factory. Get() can be called after this.
-  static void Start();
-
-  // Stops using this factory. This should only be called if Start() was ever
-  // called, which would reset the factory to its default, and delete any
-  // previously created instance of this factory by Start(). Get() should never
-  // be called after this.
-  static void Stop();
-
-  // Returns the instance of this factory. Can only be called between calls to
-  // Start() and Stop();
+  // Returns the currently installed test factory.
   static FakeFolderSelectionDialogFactory* Get();
 
   // Returns the window created for the fake dialog. A dialog must have already
@@ -64,8 +52,6 @@ class FakeFolderSelectionDialogFactory : public ui::SelectFileDialogFactory {
 
  private:
   friend class FakeFolderSelectionDialog;
-
-  FakeFolderSelectionDialogFactory();
 
   // Called by the dialog when it gets deleted so we can clear |dialog_|.
   void OnDialogDeleted(FakeFolderSelectionDialog* dialog);

@@ -188,8 +188,6 @@ class ScanningHandlerTest : public testing::Test {
     fake_scanning_app_delegate_->SetMyFilesPath(my_files_path_);
   }
 
-  void TearDown() override { ui::SelectFileDialog::SetFactory(nullptr); }
-
   // Gets the call data after a ScanningHandler WebUI call and asserts the
   // expected response.
   const content::TestWebUI::CallData& GetCallData(int size_before_call) {
@@ -220,7 +218,7 @@ class ScanningHandlerTest : public testing::Test {
 // and base name.
 TEST_F(ScanningHandlerTest, SelectDirectory) {
   const base::FilePath base_file_path("/this/is/a/test/directory/Base Name");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<TestSelectFileDialogFactory>(base_file_path));
 
   const size_t call_data_count_before_call = web_ui_.call_data().size();
@@ -240,7 +238,7 @@ TEST_F(ScanningHandlerTest, SelectDirectory) {
 // select dialog, and if the dialog is canceled, returns an empty file path and
 // base name.
 TEST_F(ScanningHandlerTest, CancelDialog) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<TestSelectFileDialogFactory>(base::FilePath()));
 
   const size_t call_data_count_before_call = web_ui_.call_data().size();

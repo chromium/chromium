@@ -130,6 +130,7 @@
 #include "ui/gfx/native_ui_types.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/message_center/public/cpp/notification.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/test_widget_builder.h"
 #include "ui/views/view.h"
@@ -6619,11 +6620,12 @@ class CaptureModeSettingsTestBase : public CaptureModeTestBase {
   // CaptureModeTestBase:
   void SetUp() override {
     CaptureModeTestBase::SetUp();
-    FakeFolderSelectionDialogFactory::Start();
+    dialog_factory_.emplace(
+        std::make_unique<FakeFolderSelectionDialogFactory>());
   }
 
   void TearDown() override {
-    FakeFolderSelectionDialogFactory::Stop();
+    dialog_factory_.reset();
     CaptureModeTestBase::TearDown();
   }
 
@@ -6639,6 +6641,9 @@ class CaptureModeSettingsTestBase : public CaptureModeTestBase {
         run_loop.QuitClosure());
     run_loop.Run();
   }
+
+ private:
+  std::optional<ui::ScopedSetSelectFileDialogFactory> dialog_factory_;
 };
 
 class CaptureModeSettingsTest

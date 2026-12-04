@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <optional>
 
 #include "ash/accessibility/accessibility_controller.h"
 #include "ash/accessibility/autoclick/autoclick_controller.h"
@@ -78,6 +79,7 @@
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/message_center/message_center.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/view.h"
@@ -160,14 +162,15 @@ class CaptureModeCameraTest : public AshTestBase {
   // AshTestBase:
   void SetUp() override {
     AshTestBase::SetUp();
-    FakeFolderSelectionDialogFactory::Start();
+    dialog_factory_.emplace(
+        std::make_unique<FakeFolderSelectionDialogFactory>());
     window_ =
         CreateWindowWithAppType(chromeos::AppType::NON_APP, {30, 40, 600, 500});
   }
 
   void TearDown() override {
     window_.reset();
-    FakeFolderSelectionDialogFactory::Stop();
+    dialog_factory_.reset();
     AshTestBase::TearDown();
   }
 
@@ -358,6 +361,7 @@ class CaptureModeCameraTest : public AshTestBase {
 
  private:
   std::unique_ptr<aura::Window> window_;
+  std::optional<ui::ScopedSetSelectFileDialogFactory> dialog_factory_;
 };
 
 TEST_F(CaptureModeCameraTest, SizeSpecsBigEnoughRegion) {

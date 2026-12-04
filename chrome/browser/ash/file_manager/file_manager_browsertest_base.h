@@ -35,6 +35,7 @@
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_observer.h"
 #include "storage/browser/file_system/file_system_url.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 
 class NotificationDisplayServiceTester;
 class SelectFileDialogExtensionTestFactory;
@@ -354,6 +355,7 @@ class FileManagerBrowserTestBase
 
   std::unique_ptr<NotificationDisplayServiceTester> display_service_;
   std::unique_ptr<MockFileTasksObserver> file_tasks_observer_;
+  std::optional<ui::ScopedSetSelectFileDialogFactory> scoped_select_factory_;
   raw_ptr<SelectFileDialogExtensionTestFactory> select_factory_;  // Not owned.
 
   base::HistogramTester histograms_;

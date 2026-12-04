@@ -436,12 +436,6 @@ class DriveFileSystemExtensionApiTest : public FileSystemExtensionApiTestBase {
     test_util::WaitUntilDriveMountPointIsAdded(profile());
   }
 
-  // FileSystemExtensionApiTestBase override.
-  void TearDown() override {
-    FileSystemExtensionApiTestBase::TearDown();
-    ui::SelectFileDialog::SetFactory(nullptr);
-  }
-
  protected:
   // DriveIntegrationService factory function for this test.
   drive::DriveIntegrationService* CreateDriveIntegrationService(
@@ -814,10 +808,9 @@ IN_PROC_BROWSER_TEST_F(DriveFileSystemExtensionApiTest, AppFileHandler) {
 }
 
 IN_PROC_BROWSER_TEST_F(DriveFileSystemExtensionApiTest, RetainEntry) {
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{
-              drivefs_root_.GetPath().Append("drive-user/root/test_dir")}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{
+          drivefs_root_.GetPath().Append("drive-user/root/test_dir")});
   EXPECT_TRUE(RunFileSystemExtensionApiTest("file_browser/retain_entry",
                                             FILE_PATH_LITERAL("manifest.json"),
                                             "", FLAGS_NONE))

@@ -4,6 +4,7 @@
 #include "chrome/browser/ash/policy/dlp/dlp_scoped_file_access_delegate.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/base_paths.h"
 #include "base/files/file_path.h"
@@ -46,6 +47,7 @@
 #include "ui/base/metadata/base_type_conversion.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
 #include "ui/shell_dialogs/select_file_policy.h"
 #include "ui/shell_dialogs/selected_file_info.h"
@@ -246,7 +248,10 @@ class DlpScopedFileAccessDelegateBrowserTest : public InProcessBrowserTest {
         static_cast<chromeos::FakeDlpClient*>(chromeos::DlpClient::Get());
   }
 
-  void TearDownOnMainThread() override { fake_dlp_client_ = nullptr; }
+  void TearDownOnMainThread() override {
+    dialog_factory_.reset();
+    fake_dlp_client_ = nullptr;
+  }
 
   // Executes `action` as JavaScript in the context of the opened website. The
   // actions is expected to trigger printing `expectedConsole` on the console.
@@ -287,7 +292,7 @@ class DlpScopedFileAccessDelegateBrowserTest : public InProcessBrowserTest {
       base::WriteFile(file, kTestContent);
     }
     auto factory = std::make_unique<TestSelectFileDialogFactory>(file);
-    ui::SelectFileDialog::SetFactory(std::move(factory));
+    dialog_factory_.emplace(std::move(factory));
   }
 
   class PermissionContextHandle {
@@ -329,7 +334,7 @@ class DlpScopedFileAccessDelegateBrowserTest : public InProcessBrowserTest {
     }
     auto factory =
         std::make_unique<TestSelectFileDialogFactory>(file.DirName());
-    ui::SelectFileDialog::SetFactory(std::move(factory));
+    dialog_factory_.emplace(std::move(factory));
 
     content::WebContents* const web_contents =
         browser()->tab_strip_model()->GetActiveWebContents();
@@ -349,6 +354,7 @@ class DlpScopedFileAccessDelegateBrowserTest : public InProcessBrowserTest {
   const std::string kTestFileName = "test_file.txt";
   std::unique_ptr<DlpScopedFileAccessDelegate> delegate_;
   base::ScopedTempDir tmp_;
+  std::optional<ui::ScopedSetSelectFileDialogFactory> dialog_factory_;
   raw_ptr<chromeos::FakeDlpClient> fake_dlp_client_;
 };
 

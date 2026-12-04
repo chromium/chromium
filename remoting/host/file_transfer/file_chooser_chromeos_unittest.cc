@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 
 #include "base/check_deref.h"
 #include "base/files/file_path.h"
@@ -49,7 +50,7 @@ class FileChooserChromeOsTest : public testing::Test {
     TestFuture<void> destruction_future;
     ui_task_runner()->PostTask(FROM_HERE, destruction_future.GetCallback());
     ASSERT_TRUE(destruction_future.Wait());
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
   }
 
   void CreateAndShowFileChooser(FileChooser::ResultCallback callback) {
@@ -58,13 +59,13 @@ class FileChooserChromeOsTest : public testing::Test {
   }
 
   void SetResultFileSelectionFactory(base::FilePath file_path) {
-    ui::SelectFileDialog::SetFactory(
+    dialog_factory_.emplace(
         std::make_unique<content::FakeSelectFileDialogFactory>(
             std::vector<base::FilePath>{file_path}, &dialog_params_));
   }
 
   void SetCancelFileSelectionFactory() {
-    ui::SelectFileDialog::SetFactory(
+    dialog_factory_.emplace(
         std::make_unique<content::CancellingSelectFileDialogFactory>(
             &dialog_params_));
   }
@@ -81,6 +82,7 @@ class FileChooserChromeOsTest : public testing::Test {
   base::test::SingleThreadTaskEnvironment task_environment_;
   test::ScopedFakeAshProxy ash_proxy_;
   content::SelectFileDialogParams dialog_params_;
+  std::optional<ui::ScopedSetSelectFileDialogFactory> dialog_factory_;
   std::unique_ptr<FileChooser> file_chooser_;
 };
 

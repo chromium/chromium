@@ -8,7 +8,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/memory/ptr_util.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
 #include "ui/gfx/geometry/insets.h"
@@ -104,19 +103,6 @@ class FakeFolderSelectionDialog : public ui::SelectFileDialog {
 
 // -----------------------------------------------------------------------------
 // FakeFolderSelectionDialogFactory:
-
-// static
-void FakeFolderSelectionDialogFactory::Start() {
-  ui::SelectFileDialog::SetFactory(
-      // Private constructor.
-      base::WrapUnique(new FakeFolderSelectionDialogFactory()));
-}
-
-// static
-void FakeFolderSelectionDialogFactory::Stop() {
-  ui::SelectFileDialog::SetFactory(nullptr);
-  DCHECK(!g_factory_instance);
-}
 
 // static
 FakeFolderSelectionDialogFactory* FakeFolderSelectionDialogFactory::Get() {

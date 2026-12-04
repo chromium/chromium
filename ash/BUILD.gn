@@ -4775,6 +4775,7 @@ test("ash_unittests") {
     "//ui/ozone/testhelpers:mock_gesture_properties_service",
     "//ui/platform_window/stub",
     "//ui/resources",
+    "//ui/shell_dialogs",
     "//ui/snapshot",
     "//ui/strings",
     "//ui/views",

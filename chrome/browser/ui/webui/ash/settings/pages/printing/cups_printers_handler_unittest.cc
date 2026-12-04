@@ -317,7 +317,7 @@ TEST_F(CupsPrintersHandlerTest, VerifyOnlyPpdFilesAllowed) {
   // We only allow .ppd and .ppd.gz file extensions for our file select dialog.
   expected_file_type_info.extensions.push_back({"ppd"});
   expected_file_type_info.extensions.push_back({"ppd.gz"});
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<TestSelectFileDialogFactory>(&expected_file_type_info));
 
   base::ListValue args;
