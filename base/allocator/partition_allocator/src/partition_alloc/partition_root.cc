@@ -1022,6 +1022,9 @@ void PartitionRoot::Init(PartitionOptions opts) {
     settings_.memory_tagging_enabled_ =
         opts.memory_tagging.enabled == PartitionOptions::kEnabled &&
         internal::base::CPU::GetInstanceNoAllocation().has_mte();
+    if (settings_.memory_tagging_enabled_) {
+      internal::EnableMemoryTagging();
+    }
 
     settings_.memory_tagging_reporting_mode_ =
         settings_.memory_tagging_enabled_

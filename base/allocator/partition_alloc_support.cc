@@ -1380,11 +1380,6 @@ void PartitionAllocSupport::ReconfigureAfterFeatureListInit(
     }
 #endif  // BUILDFLAG(IS_APPLE)
   }
-#if BUILDFLAG(IS_APPLE)
-  else {
-    partition_alloc::internal::DisableMemoryTaggingForApple();
-  }
-#endif  // BUILDFLAG(IS_APPLE)
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
   allocator_shim::ConfigurePartitions(

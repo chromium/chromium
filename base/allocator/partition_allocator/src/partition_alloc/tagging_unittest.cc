@@ -54,6 +54,7 @@ TEST(PartitionAllocMemoryTaggingTest,
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   if (base::CPU::GetInstanceNoAllocation().has_mte()) {
+    ScopedEnableMemoryTaggingForTesting enable_mte(true);
     // Tag 0 is always excluded, even with `TagExclusionMask::Empty()`.
     const uint8_t chosen = tagging::ChooseRandomTag();
     EXPECT_NE(chosen, 0u);
@@ -73,6 +74,11 @@ TEST(PartitionAllocMemoryTaggingTest,
     *static_cast<int*>(tagged) = 123;
     EXPECT_EQ(*static_cast<int*>(tagged), 123);
     EXPECT_EQ(untagged.LoadTagFromMemory(), tagged);
+    {
+      ScopedEnableMemoryTaggingForTesting disable_mte(false);
+      EXPECT_EQ(tagging::ChooseRandomTag(), 0u);
+      EXPECT_EQ(untagged.LoadTagFromMemory(), reinterpret_cast<void*>(buffer));
+    }
     FreePages(buffer, PageAllocationGranularity());
     return;
   }
@@ -171,6 +177,10 @@ TEST(PartitionAllocMemoryTaggingTest,
 // Size / alignment constraints are enforced on 64-bit architectures via CHECK
 // on MTE hardware and DCHECK in no-op stubs.
 TEST(PartitionAllocMemoryTaggingDeathTest, AssignRandomTagToMemoryRangeBadSz) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  ScopedEnableMemoryTaggingForTesting enable_mte(
+      base::CPU::GetInstanceNoAllocation().has_mte());
+#endif
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
@@ -190,6 +200,10 @@ TEST(PartitionAllocMemoryTaggingDeathTest, AssignRandomTagToMemoryRangeBadSz) {
 }
 
 TEST(PartitionAllocMemoryTaggingDeathTest, AssignRandomTagToMemoryRangeNoSz) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  ScopedEnableMemoryTaggingForTesting enable_mte(
+      base::CPU::GetInstanceNoAllocation().has_mte());
+#endif
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
@@ -209,6 +223,10 @@ TEST(PartitionAllocMemoryTaggingDeathTest, AssignRandomTagToMemoryRangeNoSz) {
 
 TEST(PartitionAllocMemoryTaggingDeathTest,
      AssignRandomTagToMemoryRangeBadAlign) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  ScopedEnableMemoryTaggingForTesting enable_mte(
+      base::CPU::GetInstanceNoAllocation().has_mte());
+#endif
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
@@ -228,6 +246,10 @@ TEST(PartitionAllocMemoryTaggingDeathTest,
 }
 
 TEST(PartitionAllocMemoryTaggingDeathTest, AssignTagToMemoryRangeBadParams) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  ScopedEnableMemoryTaggingForTesting enable_mte(
+      base::CPU::GetInstanceNoAllocation().has_mte());
+#endif
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
   if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();

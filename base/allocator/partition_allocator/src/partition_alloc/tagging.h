@@ -20,7 +20,7 @@
 #include "partition_alloc/partition_alloc_config.h"
 #include "partition_alloc/untagged_addr.h"
 
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 #include <atomic>
 #endif
 
@@ -45,26 +45,35 @@ enum class TagViolationReportingMode {
 
 namespace internal {
 
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
-// Cached result of `CPU::has_mte()`: -1 = uninitialized, 0 = disabled,
-// 1 = enabled. `constinit` avoids static-initializer ordering issues during
-// early allocator setup and eliminates function-local static guard overhead on
-// hot `LoadTagFromMemory()` / `raw_ptr` paths.
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+// Process-wide gate set once a PartitionRoot enables hardware MTE. Starts
+// false so non-MTE devices and Finch Control groups skip MTE instructions
+// inline without out-of-line calls or LDG overhead.
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-extern std::atomic<int8_t> g_has_mte_for_apple;
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-bool ResolveHasMteForAppleSlow() noexcept;
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-void DisableMemoryTaggingForApple() noexcept;
+extern std::atomic<bool> g_mte_enabled;
 
-PA_ALWAYS_INLINE bool HasMteOnApple() noexcept {
-  int8_t state = g_has_mte_for_apple.load(std::memory_order_relaxed);
-  if (state >= 0) [[likely]] {
-    return state != 0;
-  }
-  return ResolveHasMteForAppleSlow();
+PA_ALWAYS_INLINE bool IsMemoryTaggingEnabled() noexcept {
+  return g_mte_enabled.load(std::memory_order_relaxed);
 }
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+
+PA_ALWAYS_INLINE void EnableMemoryTagging() noexcept {
+  g_mte_enabled.store(true, std::memory_order_relaxed);
+}
+
+// RAII helper for unit tests that call tagging primitives directly without
+// initializing a PartitionRoot.
+class ScopedEnableMemoryTaggingForTesting {
+ public:
+  explicit ScopedEnableMemoryTaggingForTesting(bool enabled) noexcept
+      : previous_(g_mte_enabled.exchange(enabled, std::memory_order_relaxed)) {}
+  ~ScopedEnableMemoryTaggingForTesting() {
+    g_mte_enabled.store(previous_, std::memory_order_relaxed);
+  }
+
+ private:
+  bool previous_;
+};
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 }  // namespace internal
 
@@ -140,16 +149,20 @@ static_assert(std::is_aggregate_v<TagExclusionMask>);
 namespace internal {
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-uint8_t ChooseRandomTagInternal(uint64_t mask);
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-void* AssignTagToMemoryRangeInternal(uintptr_t addr, size_t size, uint8_t tag);
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-void* AssignRandomTagToMemoryRangeInternal(uintptr_t addr,
-                                           size_t size,
-                                           uint64_t mask);
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-void* RemaskPointerInternal(void* ptr);
+[[nodiscard]] PA_ALWAYS_INLINE void* RemaskPointerInline(void* ptr) {
+  if (!::partition_alloc::internal::IsMemoryTaggingEnabled()) [[likely]] {
+    return ptr;
+  }
+  if (!ptr) [[unlikely]] {
+    return nullptr;
+  }
+  void* result = ptr;
+  asm volatile(
+      ".arch_extension memtag\n"
+      "ldg %0, [%0]"
+      : "+r"(result));
+  return result;
+}
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 [[nodiscard]] PA_ALWAYS_INLINE constexpr bool CheckTagRegionParameters(
@@ -164,13 +177,8 @@ void* RemaskPointerInternal(void* ptr);
 // counters.
 [[nodiscard]] PA_ALWAYS_INLINE const void* PeekTagFromMemoryForDcheck(
     const void* ptr) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
-  if (!::partition_alloc::internal::HasMteOnApple()) [[likely]] {
-    return ptr;
-  }
-  return RemaskPointerInternal(const_cast<void*>(ptr));
-#elif PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return RemaskPointerInternal(const_cast<void*>(ptr));
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  return RemaskPointerInline(const_cast<void*>(ptr));
 #else
   return ptr;
 #endif
@@ -200,15 +208,9 @@ template <typename T>
     internal::IncrementTagLoadCountForDcheck();
   }
 #endif
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
-  if (!::partition_alloc::internal::HasMteOnApple()) [[likely]] {
-    return ptr;
-  }
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   return reinterpret_cast<T*>(
-      internal::RemaskPointerInternal(const_cast<std::remove_cv_t<T>*>(ptr)));
-#elif PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return reinterpret_cast<T*>(
-      internal::RemaskPointerInternal(const_cast<std::remove_cv_t<T>*>(ptr)));
+      internal::RemaskPointerInline(const_cast<std::remove_cv_t<T>*>(ptr)));
 #else
   return ptr;
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
@@ -228,7 +230,20 @@ PA_ALWAYS_INLINE T* BasicUntaggedAddr<Spec>::LoadTagFromMemory() const {
 [[nodiscard]] PA_ALWAYS_INLINE uint8_t
 ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return internal::ChooseRandomTagInternal(exclusion.value());
+  if (!::partition_alloc::internal::IsMemoryTaggingEnabled()) [[unlikely]] {
+    return 0;
+  }
+  // Always exclude tag 0 (reserved for untagged memory), even if the calling
+  // thread has not configured `kPrctlTagAllowList` via `prctl` yet.
+  uintptr_t zero = 0;
+  void* tagged = nullptr;
+  const uint64_t effective_mask = exclusion.value() | uint64_t{1};
+  asm volatile(
+      ".arch_extension memtag\n"
+      "irg %0, %1, %2"
+      : "=r"(tagged)
+      : "r"(zero), "r"(effective_mask));
+  return ExtractTag(tagged);
 #else
   return 0;
 #endif
@@ -241,7 +256,25 @@ ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
                                                             size_t size,
                                                             uint8_t tag) {
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return internal::AssignTagToMemoryRangeInternal(addr.value(), size, tag);
+  if (!::partition_alloc::internal::IsMemoryTaggingEnabled()) [[unlikely]] {
+    PA_DCHECK(internal::CheckTagRegionParameters(addr.value(), size));
+    PA_DCHECK((tag & ~kMteTagValueMask) == 0);
+    return reinterpret_cast<void*>(addr.value());
+  }
+  PA_CHECK(internal::CheckTagRegionParameters(addr.value(), size));
+  PA_CHECK((tag & ~kMteTagValueMask) == 0);
+  const uintptr_t tagged_addr = static_cast<uintptr_t>(MteTagSpec::Attach(
+      addr.value(), static_cast<uint8_t>(tag & kMteTagValueMask)));
+  for (size_t i = 0; i < size; i += kMemTagGranuleSize) {
+    uintptr_t granule = tagged_addr + i;
+    asm volatile(
+        ".arch_extension memtag\n"
+        "stg %0, [%0]"
+        :
+        : "r"(granule)
+        : "memory");
+  }
+  return reinterpret_cast<void*>(tagged_addr);
 #else
 #if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
   PA_DCHECK(internal::CheckTagRegionParameters(addr.value(), size));
@@ -260,8 +293,33 @@ ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
     size_t size,
     TagExclusionMask exclusion = TagExclusionMask::Empty()) {
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return internal::AssignRandomTagToMemoryRangeInternal(addr.value(), size,
-                                                        exclusion.value());
+  if (!::partition_alloc::internal::IsMemoryTaggingEnabled()) [[unlikely]] {
+    PA_DCHECK(internal::CheckTagRegionParameters(addr.value(), size));
+    return reinterpret_cast<void*>(addr.value());
+  }
+  // Randomly tag a region (MTE-enabled systems only). The first 16-byte
+  // granule is randomly tagged (always excluding tag 0, reserved for untagged
+  // memory), and all granules in the region are assigned that initial tag via
+  // STG.
+  PA_CHECK(internal::CheckTagRegionParameters(addr.value(), size));
+  const uintptr_t addr_val = addr.value();
+  const uint64_t effective_mask = exclusion.value() | uint64_t{1};
+  uintptr_t tagged_addr = 0;
+  asm volatile(
+      ".arch_extension memtag\n"
+      "irg %0, %1, %2"
+      : "=r"(tagged_addr)
+      : "r"(addr_val), "r"(effective_mask));
+  for (size_t i = 0; i < size; i += kMemTagGranuleSize) {
+    uintptr_t granule = tagged_addr + i;
+    asm volatile(
+        ".arch_extension memtag\n"
+        "stg %0, [%0]"
+        :
+        : "r"(granule)
+        : "memory");
+  }
+  return reinterpret_cast<void*>(tagged_addr);
 #else
 #if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
   PA_DCHECK(internal::CheckTagRegionParameters(addr.value(), size));
