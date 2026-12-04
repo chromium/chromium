@@ -6,7 +6,6 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <time.h>
 
 #include <algorithm>
 #include <array>
@@ -16,6 +15,7 @@
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "base/rand_util.h"
+#include "base/test/insecure_random_generator.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -252,10 +252,11 @@ void VerifySIMD(unsigned int source_width,
   result_sse.allocN32Pixels(dest_width, dest_height);
 
   // Randomize source bitmap for testing.
+  base::test::InsecureRandomGenerator rng;
   unsigned char* src_ptr = static_cast<unsigned char*>(source.getPixels());
   for (int y = 0; y < source.height(); y++) {
     for (unsigned int x = 0; x < source.rowBytes(); x++)
-      UNSAFE_TODO(src_ptr[x]) = rand() % 255;
+      UNSAFE_TODO(src_ptr[x]) = rng.RandUint32() % 255;
     UNSAFE_TODO(src_ptr += source.rowBytes());
   }
 
@@ -307,7 +308,6 @@ void VerifySIMD(unsigned int source_width,
 }
 
 TEST(Convolver, VerifySIMDEdgeCases) {
-  srand(static_cast<unsigned int>(time(0)));
   // Loop over all possible (small) image sizes
   for (unsigned int width = 1; width < 20; width++) {
     for (unsigned int height = 1; height < 20; height++) {
@@ -327,8 +327,6 @@ TEST(Convolver, VerifySIMDPrecision) {
   });
   auto dest_sizes =
       std::to_array<std::array<int, 2>>({{1280, 1024}, {177, 123}});
-
-  srand(static_cast<unsigned int>(time(0)));
 
   // Loop over some specific source and destination dimensions.
   for (unsigned int i = 0; i < std::size(source_sizes); ++i) {
