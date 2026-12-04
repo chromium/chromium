@@ -4,39 +4,30 @@
 
 #include "content/browser/webid/delegation/jwt_signer.h"
 
-#include <map>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/base64url.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/json/json_reader.h"
-#include "base/json/json_writer.h"
-#include "base/logging.h"
-#include "base/values.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
 #include "crypto/ecdsa_utils.h"
 #include "crypto/keypair.h"
-#include "crypto/random.h"
 #include "crypto/sign.h"
-#include "url/gurl.h"
-#include "url/origin.h"
 
 namespace content::sdjwt {
 
 namespace {
 
 constexpr size_t kP256CoordSize = 32;
-
-std::optional<std::string> Base64UrlDecode(const std::string_view& base64) {
-  std::string str;
-  if (!base::Base64UrlDecode(
-          base64, base::Base64UrlDecodePolicy::IGNORE_PADDING, &str)) {
-    return std::nullopt;
-  }
-  return str;
-}
+constexpr size_t kEd25519KeySize = 32;
 
 std::optional<std::vector<uint8_t>> SignJwtEs256(
     crypto::keypair::PrivateKey private_key,
@@ -124,7 +115,8 @@ std::optional<Jwk> ExportPublicKeyEdDsa(
   // RFC 9864 deprecated the polymorphic "EdDSA" in favour of naming the curve.
   jwk.alg = "Ed25519";
 
-  std::array<uint8_t, 32> public_key_raw = private_key.ToEd25519PublicKey();
+  std::array<uint8_t, kEd25519KeySize> public_key_raw =
+      private_key.ToEd25519PublicKey();
 
   jwk.x = base::Base64UrlEncode(public_key_raw,
                                 base::Base64UrlEncodePolicy::OMIT_PADDING);
@@ -162,34 +154,41 @@ Signer CreateJwtSigner(crypto::keypair::PrivateKey private_key) {
 
 std::optional<crypto::keypair::PublicKey> ImportPublicKey(const Jwk& jwk) {
   if (jwk.kty == "OKP" && jwk.crv == "Ed25519") {
-    auto x_bytes = Base64UrlDecode(jwk.x);
-    if (!x_bytes || x_bytes->size() != 32) {
+    std::optional<std::vector<uint8_t>> x_bytes = base::Base64UrlDecode(
+        jwk.x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    if (!x_bytes || x_bytes->size() != kEd25519KeySize) {
       return std::nullopt;
     }
     return crypto::keypair::PublicKey::FromEd25519PublicKey(
-        base::as_byte_span(*x_bytes).first<32>());
+        base::span(*x_bytes).first<kEd25519KeySize>());
   } else if (jwk.kty == "EC" && jwk.crv == "P-256") {
-    auto x_bytes = Base64UrlDecode(jwk.x);
-    auto y_bytes = Base64UrlDecode(jwk.y);
-    if (!x_bytes || !y_bytes || x_bytes->size() != 32 ||
-        y_bytes->size() != 32) {
+    std::optional<std::vector<uint8_t>> x_bytes = base::Base64UrlDecode(
+        jwk.x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    std::optional<std::vector<uint8_t>> y_bytes = base::Base64UrlDecode(
+        jwk.y, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    if (!x_bytes || !y_bytes || x_bytes->size() != kP256CoordSize ||
+        y_bytes->size() != kP256CoordSize) {
       return std::nullopt;
     }
-    std::vector<uint8_t> point;
-    point.reserve(1 + x_bytes->size() + y_bytes->size());
-    point.push_back(0x04);
-    point.insert(point.end(), x_bytes->begin(), x_bytes->end());
-    point.insert(point.end(), y_bytes->begin(), y_bytes->end());
+    std::array<uint8_t, 1 + 2 * kP256CoordSize> point;
+    point[0] = 0x04;
+    auto [x_dest, y_dest] = base::span(point)
+                                .subspan<1, 2 * kP256CoordSize>()
+                                .split_at<kP256CoordSize>();
+    x_dest.copy_from(*x_bytes);
+    y_dest.copy_from(*y_bytes);
 
     return crypto::keypair::PublicKey::FromEcP256Point(point);
   } else if (jwk.kty == "RSA") {
-    auto n_bytes = Base64UrlDecode(jwk.n);
-    auto e_bytes = Base64UrlDecode(jwk.e);
+    std::optional<std::vector<uint8_t>> n_bytes = base::Base64UrlDecode(
+        jwk.n, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    std::optional<std::vector<uint8_t>> e_bytes = base::Base64UrlDecode(
+        jwk.e, base::Base64UrlDecodePolicy::IGNORE_PADDING);
     if (!n_bytes || !e_bytes) {
       return std::nullopt;
     }
-    return crypto::keypair::PublicKey::FromRsaPublicKeyComponents(
-        base::as_byte_span(*n_bytes), base::as_byte_span(*e_bytes));
+    return crypto::keypair::PublicKey::FromRsaPublicKeyComponents(*n_bytes,
+                                                                  *e_bytes);
   }
 
   return std::nullopt;

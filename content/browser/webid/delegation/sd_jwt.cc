@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "sd_jwt.h"
+#include "content/browser/webid/delegation/sd_jwt.h"
 
 #include "base/base64url.h"
 #include "base/containers/span.h"
@@ -11,9 +11,7 @@
 #include "base/logging.h"
 #include "base/strings/string_split.h"
 #include "base/values.h"
-#include "crypto/keypair.h"
 #include "crypto/random.h"
-#include "crypto/sign.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -211,11 +209,9 @@ std::optional<Base64String> Disclosure::Digest(Hasher hasher) const {
 
 // static
 Base64String Disclosure::CreateSalt() {
-  const size_t salt_size = 32;
-  std::array<uint8_t, salt_size> salt_bytes;
-  crypto::RandBytes(salt_bytes);
-  return Base64String(base::Base64UrlEncode(
-      salt_bytes, base::Base64UrlEncodePolicy::OMIT_PADDING));
+  return Base64String(
+      base::Base64UrlEncode(crypto::RandBytesAsArray<32>(),
+                            base::Base64UrlEncodePolicy::OMIT_PADDING));
 }
 
 std::optional<SdJwt> SdJwt::From(const base::ListValue& list) {
@@ -610,14 +606,13 @@ bool Jwt::Verify(Verifier verifier) const {
   std::string message = Base64UrlEncode(header.value()).value() + "." +
                         Base64UrlEncode(payload.value()).value();
 
-  std::string sig_bytes;
-  if (!base::Base64UrlDecode(signature.value(),
-                             base::Base64UrlDecodePolicy::IGNORE_PADDING,
-                             &sig_bytes)) {
+  std::optional<std::vector<uint8_t>> sig_bytes = base::Base64UrlDecode(
+      signature.value(), base::Base64UrlDecodePolicy::IGNORE_PADDING);
+  if (!sig_bytes) {
     return false;
   }
 
-  return std::move(verifier).Run(message, base::as_byte_span(sig_bytes));
+  return std::move(verifier).Run(message, *sig_bytes);
 }
 
 SdJwt::SdJwt() = default;
