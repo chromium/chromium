@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_EXTENSION_BROWSERTEST_H_
 #define CHROME_BROWSER_EXTENSIONS_EXTENSION_BROWSERTEST_H_
 
+#include "base/auto_reset.h"
 #include "base/files/file_path.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -96,6 +97,11 @@ class ExtensionBrowserTest : public PlatformBrowserTest,
   // Whether MV2 extensions should be allowed. Defaults to true for testing
   // (since many tests are parameterized to exercise both MV2 + MV3 logic).
   virtual bool ShouldAllowMV2Extensions();
+
+  // Whether deprecated Chrome Apps should be allowed to run background pages on
+  // Win/Mac/Linux. Defaults to true for testing so legacy Chrome App tests
+  // continue to run without bypassing UI launch deprecation checks.
+  virtual bool ShouldAllowDeprecatedChromeAppBackgroundPages();
 
   // Returns the extension in `extensions` with the given `path`, if one exists.
   static const Extension* GetExtensionByPath(const ExtensionSet& extensions,
@@ -494,6 +500,12 @@ class ExtensionBrowserTest : public PlatformBrowserTest,
 
   // Allows MV2 extensions to be loaded.
   std::optional<ScopedTestMV2Enabler> mv2_enabler_;
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  // Allows deprecated Chrome Apps to run background pages in legacy tests.
+  std::optional<base::AutoReset<bool>>
+      allow_deprecated_chrome_app_background_pages_;
+#endif
 
   std::unique_ptr<ExtensionTestNotificationObserver>
       test_notification_observer_;

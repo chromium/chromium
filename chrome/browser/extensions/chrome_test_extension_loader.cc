@@ -348,7 +348,8 @@ bool ChromeTestExtensionLoader::WaitForExtensionReady(
 
   // If possible, wait for the extension's background context to be loaded.
   std::string reason_unused;
-  if (ExtensionBackgroundPageWaiter::CanWaitFor(extension, reason_unused)) {
+  if (ExtensionBackgroundPageWaiter::CanWaitFor(context_to_use, extension,
+                                                reason_unused)) {
     ExtensionBackgroundPageWaiter(context_to_use, extension)
         .WaitForBackgroundInitialized();
   }

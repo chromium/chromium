@@ -14,6 +14,9 @@ namespace extensions {
 
 namespace testing {
 bool g_enable_chrome_apps_for_testing = false;
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+bool g_allow_deprecated_chrome_app_background_pages_for_testing = false;
+#endif
 }  // namespace testing
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -44,6 +47,13 @@ bool IsExtensionUnsupportedDeprecatedApp(content::BrowserContext* context,
 #endif
 
 namespace chrome_app_deprecation {
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// Prevents unsupported deprecated Chrome Apps on Windows, Mac, and Linux from
+// creating or waking background pages via ProcessManager.
+BASE_FEATURE(kBlockDeprecatedChromeAppBackgroundPages,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
 
 const char* g_preinstalled_app_for_testing = nullptr;
 

@@ -35,10 +35,13 @@ class ExtensionBackgroundPageWaiter {
       const ExtensionBackgroundPageWaiter& other) = delete;
   ~ExtensionBackgroundPageWaiter();
 
-  // Returns true if this class can wait for the specified `extension`. If
-  // false, populates `reason` with why it can't (e.g., the extension has
-  // no background context).
-  static bool CanWaitFor(const Extension& extension, std::string& reason);
+  // Returns true if this class can wait for the specified `extension` in
+  // `browser_context`. If false, populates `reason` with why it can't (e.g.,
+  // the extension has no background context or background pages are disallowed
+  // by the embedder).
+  static bool CanWaitFor(content::BrowserContext* browser_context,
+                         const Extension& extension,
+                         std::string& reason);
 
   // Waits for the extension's background context to have initialized at some
   // point. This doesn't require the background context to be currently open,

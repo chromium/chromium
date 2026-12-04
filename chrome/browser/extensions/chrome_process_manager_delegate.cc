@@ -27,6 +27,11 @@
 #include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
 #endif
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "base/feature_list.h"
+#include "chrome/browser/extensions/chrome_app_deprecation.h"
+#endif
+
 namespace extensions {
 
 ChromeProcessManagerDelegate::ChromeProcessManagerDelegate() {
@@ -94,7 +99,20 @@ bool ChromeProcessManagerDelegate::IsExtensionBackgroundPageAllowed(
 
 #endif
 
-  return AreBackgroundPagesAllowedForContext(context);
+  if (!AreBackgroundPagesAllowedForContext(context)) {
+    return false;
+  }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  if (!testing::g_allow_deprecated_chrome_app_background_pages_for_testing &&
+      IsExtensionUnsupportedDeprecatedApp(context, extension.id()) &&
+      base::FeatureList::IsEnabled(
+          chrome_app_deprecation::kBlockDeprecatedChromeAppBackgroundPages)) {
+    return false;
+  }
+#endif
+
+  return true;
 }
 
 bool ChromeProcessManagerDelegate::DeferCreatingStartupBackgroundHosts(

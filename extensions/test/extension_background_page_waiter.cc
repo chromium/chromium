@@ -10,9 +10,11 @@
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_host_test_helper.h"
+#include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/lazy_context_id.h"
 #include "extensions/browser/lazy_context_task_queue.h"
 #include "extensions/browser/process_manager.h"
+#include "extensions/browser/process_manager_delegate.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/manifest_handlers/incognito_info.h"
@@ -27,8 +29,9 @@ ExtensionBackgroundPageWaiter::ExtensionBackgroundPageWaiter(
     : browser_context_(browser_context),
       extension_(base::WrapRefCounted(&extension)) {
   std::string reason;
-  if (!CanWaitFor(*extension_, reason))
+  if (!CanWaitFor(browser_context_, *extension_, reason)) {
     ADD_FAILURE() << "Attempting to wait for an invalid extension: " << reason;
+  }
 
   if (browser_context_->IsOffTheRecord() &&
       !IncognitoInfo::IsSplitMode(extension_.get())) {
@@ -38,8 +41,10 @@ ExtensionBackgroundPageWaiter::ExtensionBackgroundPageWaiter(
 }
 
 // static
-bool ExtensionBackgroundPageWaiter::CanWaitFor(const Extension& extension,
-                                               std::string& reason_out) {
+bool ExtensionBackgroundPageWaiter::CanWaitFor(
+    content::BrowserContext* browser_context,
+    const Extension& extension,
+    std::string& reason_out) {
   if (extension.is_hosted_app()) {
     // Little known fact: hosted apps can have background pages. They are
     // handled separately in BackgroundContents[Service], and don't use the
@@ -55,6 +60,16 @@ bool ExtensionBackgroundPageWaiter::CanWaitFor(const Extension& extension,
       !BackgroundInfo::IsServiceWorkerBased(&extension)) {
     reason_out = "Extension has no background context.";
     return false;
+  }
+
+  if (browser_context && BackgroundInfo::HasBackgroundPage(&extension)) {
+    if (ProcessManagerDelegate* delegate =
+            ExtensionsBrowserClient::Get()->GetProcessManagerDelegate();
+        delegate && !delegate->IsExtensionBackgroundPageAllowed(browser_context,
+                                                                extension)) {
+      reason_out = "Background page is not allowed for this extension.";
+      return false;
+    }
   }
 
   return true;

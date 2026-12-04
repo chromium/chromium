@@ -18,6 +18,7 @@
 #include "extensions/browser/extensions_test.h"
 #include "extensions/browser/lazy_context_id.h"
 #include "extensions/browser/process_manager.h"
+#include "extensions/browser/process_manager_delegate.h"
 #include "extensions/browser/process_manager_factory.h"
 #include "extensions/browser/test_extensions_browser_client.h"
 #include "extensions/common/extension.h"
@@ -63,6 +64,41 @@ std::unique_ptr<KeyedService> CreateTestProcessManager(
   return std::make_unique<TestProcessManager>(context);
 }
 
+class DisallowingProcessManagerDelegate : public ProcessManagerDelegate {
+ public:
+  bool AreBackgroundPagesAllowedForContext(
+      content::BrowserContext* context) const override {
+    return true;
+  }
+
+  bool IsExtensionBackgroundPageAllowed(
+      content::BrowserContext* context,
+      const Extension& extension) const override {
+    return false;
+  }
+
+  bool DeferCreatingStartupBackgroundHosts(
+      content::BrowserContext* context) const override {
+    return false;
+  }
+};
+
+class ScopedProcessManagerDelegate {
+ public:
+  ScopedProcessManagerDelegate(TestExtensionsBrowserClient* client,
+                               ProcessManagerDelegate* delegate)
+      : client_(client) {
+    client_->set_process_manager_delegate(delegate);
+  }
+
+  ~ScopedProcessManagerDelegate() {
+    client_->set_process_manager_delegate(nullptr);
+  }
+
+ private:
+  raw_ptr<TestExtensionsBrowserClient> client_;
+};
+
 }  // namespace
 
 // Derives from ExtensionsTest to provide content module and keyed service
@@ -78,11 +114,16 @@ class LazyBackgroundTaskQueueTest : public ExtensionsTest {
   ~LazyBackgroundTaskQueueTest() override {}
 
   int task_run_count() { return task_run_count_; }
+  int null_task_run_count() { return null_task_run_count_; }
   TestProcessManager* process_manager() { return process_manager_; }
 
   // A simple callback for AddPendingTask.
-  void RunPendingTask(std::unique_ptr<LazyContextTaskQueue::ContextInfo>) {
+  void RunPendingTask(
+      std::unique_ptr<LazyContextTaskQueue::ContextInfo> context_info) {
     task_run_count_++;
+    if (!context_info) {
+      null_task_run_count_++;
+    }
   }
 
   // Creates and registers an extension without a background page.
@@ -108,6 +149,19 @@ class LazyBackgroundTaskQueueTest : public ExtensionsTest {
     return extension;
   }
 
+  // Creates and registers an extension with a persistent background page.
+  scoped_refptr<const Extension> CreatePersistentBackgroundExtension() {
+    scoped_refptr<const Extension> extension =
+        ExtensionBuilder("Persistent background")
+            .SetManifestVersion(2)
+            .SetBackgroundContext(
+                ExtensionBuilder::BackgroundContext::BACKGROUND_PAGE)
+            .SetID("cccccccccccccccccccccccccccccccc")
+            .Build();
+    ExtensionRegistry::Get(browser_context())->AddEnabled(extension);
+    return extension;
+  }
+
  protected:
   void SetUp() override {
     ExtensionsTest::SetUp();
@@ -128,6 +182,7 @@ class LazyBackgroundTaskQueueTest : public ExtensionsTest {
 
   // The total number of pending tasks that have been executed.
   int task_run_count_;
+  int null_task_run_count_ = 0;
   raw_ptr<TestProcessManager> process_manager_ = nullptr;
 };
 
@@ -258,6 +313,76 @@ TEST_F(LazyBackgroundTaskQueueTest, CreateLazyBackgroundPageOnExtensionLoaded) {
   // The queued task ran because the creation failed.
   EXPECT_EQ(1, task_run_count());
   EXPECT_EQ(0u, queue.pending_tasks_.size());
+}
+
+// Tests that `AddPendingTask()` invokes callbacks immediately with nullptr
+// without queueing tasks or incrementing lazy keepalives when the
+// `ProcessManagerDelegate` disallows background pages (for both lazy and
+// persistent background pages).
+TEST_F(LazyBackgroundTaskQueueTest,
+       AddPendingTaskSkipsDisallowedBackgroundPages) {
+  DisallowingProcessManagerDelegate delegate;
+  ScopedProcessManagerDelegate scoped_delegate(extensions_browser_client(),
+                                               &delegate);
+  LazyBackgroundTaskQueue queue(browser_context());
+
+  scoped_refptr<const Extension> lazy_extension =
+      CreateLazyBackgroundExtension();
+  queue.AddPendingTask(
+      LazyContextId::ForExtension(browser_context(), lazy_extension.get()),
+      base::BindOnce(&LazyBackgroundTaskQueueTest::RunPendingTask,
+                     base::Unretained(this)));
+  EXPECT_EQ(0, process_manager()->create_count());
+  EXPECT_EQ(1, task_run_count());
+  EXPECT_EQ(1, null_task_run_count());
+  EXPECT_EQ(0u, queue.pending_tasks_.size());
+  EXPECT_EQ(0, process_manager()->GetLazyKeepaliveCount(lazy_extension.get()));
+
+  scoped_refptr<const Extension> persistent_extension =
+      CreatePersistentBackgroundExtension();
+  queue.AddPendingTask(
+      LazyContextId::ForExtension(browser_context(),
+                                  persistent_extension.get()),
+      base::BindOnce(&LazyBackgroundTaskQueueTest::RunPendingTask,
+                     base::Unretained(this)));
+  EXPECT_EQ(0, process_manager()->create_count());
+  EXPECT_EQ(2, task_run_count());
+  EXPECT_EQ(2, null_task_run_count());
+  EXPECT_EQ(0u, queue.pending_tasks_.size());
+}
+
+// Tests that tasks queued before a lazy-background extension loads are flushed
+// with nullptr on `OnExtensionLoaded()` without attempting host creation or
+// leaking keepalives when the `ProcessManagerDelegate` disallows background
+// pages.
+TEST_F(LazyBackgroundTaskQueueTest,
+       OnExtensionLoadedFlushesDisallowedLazyBackgroundPage) {
+  DisallowingProcessManagerDelegate delegate;
+  ScopedProcessManagerDelegate scoped_delegate(extensions_browser_client(),
+                                               &delegate);
+  LazyBackgroundTaskQueue queue(browser_context());
+
+  scoped_refptr<const Extension> lazy_extension =
+      ExtensionBuilder("Lazy background")
+          .SetManifestVersion(2)
+          .SetBackgroundContext(ExtensionBuilder::BackgroundContext::EVENT_PAGE)
+          .SetID("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+          .Build();
+  queue.AddPendingTask(
+      LazyContextId::ForExtension(browser_context(), lazy_extension.get()),
+      base::BindOnce(&LazyBackgroundTaskQueueTest::RunPendingTask,
+                     base::Unretained(this)));
+  EXPECT_EQ(0, task_run_count());
+  EXPECT_EQ(1u, queue.pending_tasks_.size());
+
+  ExtensionRegistry::Get(browser_context())->AddEnabled(lazy_extension);
+  queue.OnExtensionLoaded(browser_context(), lazy_extension.get());
+
+  EXPECT_EQ(0, process_manager()->create_count());
+  EXPECT_EQ(1, task_run_count());
+  EXPECT_EQ(1, null_task_run_count());
+  EXPECT_EQ(0u, queue.pending_tasks_.size());
+  EXPECT_EQ(0, process_manager()->GetLazyKeepaliveCount(lazy_extension.get()));
 }
 
 }  // namespace extensions

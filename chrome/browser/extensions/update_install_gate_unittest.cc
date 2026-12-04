@@ -6,12 +6,14 @@
 
 #include <memory>
 
+#include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/values.h"
 #include "build/chromeos_buildflags.h"
+#include "chrome/browser/extensions/chrome_app_deprecation.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/scoped_test_mv2_enabler.h"
 #include "chrome/browser/extensions/test_extension_system.h"
@@ -99,7 +101,7 @@ ExtensionHost* CreateHost(Profile* profile, const Extension* app) {
 
 }  // namespace
 
-class UpdateInstallGateTest : public testing::Test {
+class UpdateInstallGateTest : public ::testing::Test {
  public:
   UpdateInstallGateTest() = default;
 
@@ -264,6 +266,11 @@ class UpdateInstallGateTest : public testing::Test {
   // TODO(https://crbug.com/40804030): Migrate this to only rely on MV3
   // extensions.
   ScopedTestMV2Enabler mv2_enabler_;
+
+  // This test exercises a Chrome App background page, which is blocked by
+  // default on Windows/Mac/Linux once deprecated.
+  base::AutoReset<bool> enable_chrome_apps_for_testing_{
+      &testing::g_enable_chrome_apps_for_testing, true};
 };
 
 TEST_F(UpdateInstallGateTest, InstallOnServiceNotReady) {

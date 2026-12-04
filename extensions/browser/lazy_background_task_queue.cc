@@ -17,6 +17,7 @@
 #include "extensions/browser/lazy_background_task_queue_factory.h"
 #include "extensions/browser/lazy_context_id.h"
 #include "extensions/browser/process_manager.h"
+#include "extensions/browser/process_manager_delegate.h"
 #include "extensions/browser/process_map.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest_handlers/background_info.h"
@@ -25,6 +26,14 @@
 namespace extensions {
 
 namespace {
+
+bool IsBackgroundPageAllowed(content::BrowserContext* browser_context,
+                             const Extension& extension) {
+  ProcessManagerDelegate* delegate =
+      ExtensionsBrowserClient::Get()->GetProcessManagerDelegate();
+  return !delegate ||
+         delegate->IsExtensionBackgroundPageAllowed(browser_context, extension);
+}
 
 // Attempts to create a background host for a lazy background page. Returns true
 // if the background host is created.
@@ -112,13 +121,19 @@ void LazyBackgroundTaskQueue::AddPendingTask(const LazyContextId& context_id,
     const Extension* extension = ExtensionRegistry::Get(browser_context)
                                      ->enabled_extensions()
                                      .GetByID(extension_id);
-    if (extension && BackgroundInfo::HasLazyBackgroundPage(extension)) {
-      // If this is the first enqueued task, and we're not waiting for the
-      // background page to unload, ensure the background page is loaded.
-      if (!CreateLazyBackgroundHost(ProcessManager::Get(browser_context),
-                                    extension)) {
+    if (extension) {
+      if (!IsBackgroundPageAllowed(browser_context, *extension)) {
         std::move(task).Run(nullptr);
         return;
+      }
+      if (BackgroundInfo::HasLazyBackgroundPage(extension)) {
+        // If this is the first enqueued task, and we're not waiting for the
+        // background page to unload, ensure the background page is loaded.
+        if (!CreateLazyBackgroundHost(ProcessManager::Get(browser_context),
+                                      extension)) {
+          std::move(task).Run(nullptr);
+          return;
+        }
       }
     }
     pending_tasks_[context_id].push_back(std::move(task));
@@ -248,6 +263,11 @@ void LazyBackgroundTaskQueue::CreateLazyBackgroundHostOnExtensionLoaded(
 
   // Background host already created, just wait for it to finish loading.
   if (pm->GetBackgroundHostForExtension(extension->id())) {
+    return;
+  }
+
+  if (!IsBackgroundPageAllowed(browser_context, *extension)) {
+    ProcessPendingTasks(nullptr, browser_context, extension);
     return;
   }
 

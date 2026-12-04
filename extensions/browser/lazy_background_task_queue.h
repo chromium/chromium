@@ -81,6 +81,11 @@ class LazyBackgroundTaskQueue : public KeyedService,
   FRIEND_TEST_ALL_PREFIXES(LazyBackgroundTaskQueueTest, ProcessPendingTasks);
   FRIEND_TEST_ALL_PREFIXES(LazyBackgroundTaskQueueTest,
                            CreateLazyBackgroundPageOnExtensionLoaded);
+  FRIEND_TEST_ALL_PREFIXES(LazyBackgroundTaskQueueTest,
+                           AddPendingTaskSkipsDisallowedBackgroundPages);
+  FRIEND_TEST_ALL_PREFIXES(
+      LazyBackgroundTaskQueueTest,
+      OnExtensionLoadedFlushesDisallowedLazyBackgroundPage);
   using PendingTasksList = std::vector<PendingTask>;
   // A map between a LazyContextId and the queue of tasks pending the load of
   // its background page.

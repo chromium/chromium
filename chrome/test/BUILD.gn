@@ -4319,6 +4319,12 @@ if (!is_android) {
     } else {
       args += [ "--browser=release" ]
     }
+    if (is_win || is_mac || is_linux) {
+      # TODO(b/452923192): Remove once Telemetry's `extension_unittest.py`
+      # (`testWebApp`) migrates `simple_app` off a deprecated MV2 Chrome App
+      # background page.
+      args += [ "--extra-browser-args=--disable-features=BlockDeprecatedChromeAppBackgroundPages" ]
+    }
     deps = [ "//tools/perf/chrome_telemetry_build:telemetry_chrome_test" ]
 
     data = [

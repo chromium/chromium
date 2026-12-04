@@ -84,6 +84,10 @@
 #include "ash/constants/ash_switches.h"
 #endif
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "chrome/browser/extensions/chrome_app_deprecation.h"
+#endif
+
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
@@ -247,6 +251,10 @@ bool ExtensionBrowserTest::ShouldAllowMV2Extensions() {
   return true;
 }
 
+bool ExtensionBrowserTest::ShouldAllowDeprecatedChromeAppBackgroundPages() {
+  return true;
+}
+
 // static
 const Extension* ExtensionBrowserTest::GetExtensionByPath(
     const ExtensionSet& extensions,
@@ -302,6 +310,14 @@ void ExtensionBrowserTest::SetUpCommandLine(base::CommandLine* command_line) {
   if (ShouldAllowMV2Extensions()) {
     mv2_enabler_.emplace();
   }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  if (ShouldAllowDeprecatedChromeAppBackgroundPages()) {
+    allow_deprecated_chrome_app_background_pages_.emplace(
+        &testing::g_allow_deprecated_chrome_app_background_pages_for_testing,
+        true);
+  }
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
   // Disable the first-run experience (FRE) so that when a function under
@@ -703,8 +719,9 @@ const Extension* ExtensionBrowserTest::InstallOrUpdateExtension(
   bool extension_enabled =
       !install_error &&
       registry->enabled_extensions().Contains(installer->extension()->id());
-  if (extension_enabled && ExtensionBackgroundPageWaiter::CanWaitFor(
-                               *installer->extension(), reason_unused)) {
+  if (extension_enabled &&
+      ExtensionBackgroundPageWaiter::CanWaitFor(
+          profile(), *installer->extension(), reason_unused)) {
     ExtensionBackgroundPageWaiter(profile(), *installer->extension())
         .WaitForBackgroundInitialized();
   }
@@ -765,7 +782,8 @@ void ExtensionBrowserTest::ReloadExtension(
   // Wait for the background context, if any, to start up.
   std::string reason_unused;
   if (extension_registry()->enabled_extensions().Contains(extension_id) &&
-      ExtensionBackgroundPageWaiter::CanWaitFor(*extension, reason_unused)) {
+      ExtensionBackgroundPageWaiter::CanWaitFor(profile(), *extension,
+                                                reason_unused)) {
     ExtensionBackgroundPageWaiter(profile(), *extension)
         .WaitForBackgroundInitialized();
   }
