@@ -590,10 +590,11 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   // into consideration buildflags, repeating buildflags is ok):
   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-    if (agents::AgentServiceFactory::GetForProfile(profile)) {
+    if (agents::AgentService* agent_service =
+            agents::AgentServiceFactory::GetForProfile(profile)) {
       agent_window_controller_ =
           GetUserDataFactory().CreateInstance<agents::AgentWindowController>(
-              *browser, *browser);
+              *browser, *browser, *agent_service);
     }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 

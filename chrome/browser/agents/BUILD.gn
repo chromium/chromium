@@ -63,9 +63,20 @@ if (!is_android) {
       "agent_window_controller.h",
     ]
 
-    public_deps = [ "//ui/base/unowned_user_data" ]
+    public_deps = [
+      "//base",
+      "//extensions/common",
+      "//ui/base/unowned_user_data",
+    ]
 
-    deps = [ "//chrome/browser/ui/browser_window" ]
+    deps = [
+      ":agents",
+      "//chrome/browser/ui/browser_window",
+      "//content/public/browser",
+      "//ui/base",
+      "//ui/base/mojom",
+      "//url",
+    ]
   }
 }
 
@@ -97,7 +108,10 @@ source_set("unit_tests") {
     deps += [
       ":window_controller",
       "//chrome/browser/ui/browser_window/test:test_support",
+      "//content/public/browser",
       "//testing/gmock",
+      "//ui/base",
+      "//ui/base/mojom",
     ]
   }
 }

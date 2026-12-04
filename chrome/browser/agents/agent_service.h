@@ -9,6 +9,7 @@
 
 #include "chrome/browser/agents/agent.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "extensions/common/extension_id.h"
 
 namespace agents {
 
@@ -22,6 +23,10 @@ class AgentService : public KeyedService {
 
   const std::vector<Agent>& agents() const { return agents_; }
   void SetAgents(std::vector<Agent> agents);
+
+  // Returns the agent backed by `extension_id`, or nullptr if there is none.
+  // The returned pointer is invalidated by SetAgents().
+  const Agent* GetAgent(const extensions::ExtensionId& extension_id) const;
 
  private:
   std::vector<Agent> agents_;

@@ -93,6 +93,10 @@ TEST_F(AgentServiceTest, SetAgentsStoresAgents) {
   EXPECT_EQ(u"Shortcut", first.shortcuts[0].title);
   EXPECT_EQ("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             service.agents()[1].extension_id);
+
+  EXPECT_EQ(&service.agents()[1],
+            service.GetAgent("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+  EXPECT_EQ(nullptr, service.GetAgent("cccccccccccccccccccccccccccccccc"));
 }
 
 }  // namespace

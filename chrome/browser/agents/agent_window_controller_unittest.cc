@@ -4,23 +4,96 @@
 
 #include "chrome/browser/agents/agent_window_controller.h"
 
+#include <utility>
+#include <vector>
+
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "content/public/browser/page_navigator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 
 namespace agents {
 namespace {
 
+using ::testing::_;
+
+constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+// Matches a browser-initiated navigation to `url` in a new foreground tab.
+MATCHER_P(IsAgentWebsiteNavigation, url, "") {
+  return arg.url == url &&
+         arg.disposition ==
+             ui::mojom::WindowOpenDisposition::kNewForegroundTab &&
+         ui::PageTransitionCoreTypeIs(arg.transition,
+                                      ui::PAGE_TRANSITION_AUTO_BOOKMARK) &&
+         !arg.is_renderer_initiated;
+}
+
+void SetUpAgent(AgentService& service, const GURL& website_url) {
+  Agent agent(kExtensionId);
+  agent.website_url = website_url;
+  std::vector<Agent> agents;
+  agents.push_back(std::move(agent));
+  service.SetAgents(std::move(agents));
+}
+
 TEST(AgentWindowControllerTest, RegistersAsUnownedUserData) {
+  AgentService service;
   testing::NiceMock<MockBrowserWindowInterface> browser;
 
   EXPECT_EQ(nullptr, AgentWindowController::From(nullptr));
   EXPECT_EQ(nullptr, AgentWindowController::From(&browser));
   {
-    AgentWindowController controller(browser);
+    AgentWindowController controller(browser, service);
     EXPECT_EQ(&controller, AgentWindowController::From(&browser));
   }
   EXPECT_EQ(nullptr, AgentWindowController::From(&browser));
+}
+
+TEST(AgentWindowControllerTest, OpenAgentWebsiteOpensNewForegroundTab) {
+  for (const char* url : {"https://example.com/", "http://example.com/"}) {
+    SCOPED_TRACE(url);
+    AgentService service;
+    SetUpAgent(service, GURL(url));
+
+    testing::NiceMock<MockBrowserWindowInterface> browser;
+    AgentWindowController controller(browser, service);
+
+    EXPECT_CALL(browser, OpenURL(IsAgentWebsiteNavigation(GURL(url)), _));
+    controller.OpenAgentWebsite(kExtensionId);
+  }
+}
+
+TEST(AgentWindowControllerTest, OpenAgentWebsiteIgnoresUnknownAgent) {
+  AgentService service;
+  testing::NiceMock<MockBrowserWindowInterface> browser;
+  AgentWindowController controller(browser, service);
+
+  EXPECT_CALL(browser, OpenURL(_, _)).Times(0);
+  controller.OpenAgentWebsite(kExtensionId);
+}
+
+TEST(AgentWindowControllerTest, OpenAgentWebsiteIgnoresNonWebUrls) {
+  for (const char* url :
+       {"", "http://", "chrome://settings/", "file:///etc/passwd",
+        "javascript:alert(1)", "mailto:user@example.com",
+        "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/page.html",
+        "blob:https://example.com/0f6a1e2c-5b1d-4a38-9a5e-3f1c2b7d8e90"}) {
+    SCOPED_TRACE(url);
+    AgentService service;
+    SetUpAgent(service, GURL(url));
+
+    testing::NiceMock<MockBrowserWindowInterface> browser;
+    AgentWindowController controller(browser, service);
+
+    EXPECT_CALL(browser, OpenURL(_, _)).Times(0);
+    controller.OpenAgentWebsite(kExtensionId);
+  }
 }
 
 }  // namespace
