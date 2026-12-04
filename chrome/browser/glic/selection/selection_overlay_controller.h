@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/lens/overlay_base_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "mojo/public/cpp/bindings/generic_pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -54,6 +55,12 @@ class WebView;
 }
 
 class BrowserWindowInterface;
+
+namespace dictation {
+enum class DictationStreamEndTrigger;
+class SessionController;
+enum class SessionState;
+}  // namespace dictation
 
 namespace optimization_guide {
 enum class PageContextEligibilityStatus;
@@ -186,8 +193,11 @@ class SelectionOverlayController
   GetActivePromptEndpointIdForTesting() const {
     return session_->active_endpoint_id;
   }
+  bool IsVoiceInputActiveForTesting() const;
+  dictation::SessionController* GetVoiceInputSessionForTesting() const;
 
  private:
+  class ActiveVoiceSession;
   void WillDiscardContents(tabs::TabInterface* tab,
                            content::WebContents* old_contents,
                            content::WebContents* new_contents);
@@ -201,6 +211,19 @@ class SelectionOverlayController
   void OnActiveTabChanged(BrowserWindowInterface* window);
   void UpdateForTabVisibility();
   void ObserveActiveTabChanges();
+  void ObserveWindowActivation();
+  void OnBrowserDidBecomeInactive(BrowserWindowInterface* window);
+  void ObserveDictationAvailability();
+  void UpdateVoiceInputAvailability();
+  bool IsVoiceInputAvailable() const;
+  bool IsVoiceInputActive() const;
+  void CancelVoiceInputInternal(bool notify_client,
+                                dictation::DictationStreamEndTrigger trigger);
+  void OnVoiceInputComplete(base::WeakPtr<ActiveVoiceSession> active_session,
+                            std::u16string transcript);
+  void OnVoiceSessionStateChanged(
+      base::WeakPtr<ActiveVoiceSession> active_session,
+      dictation::SessionState state);
   // Subscribes to the Glic side panel state for `tab_` for the length of the
   // session, and forwards changes to the overlay.
   void ObserveSidePanelState();
@@ -273,6 +296,9 @@ class SelectionOverlayController
   void SetActivePromptEndpoint(
       ::selection::mojom::PromptEndpointId endpoint_id) override;
   void SubmitPrompt(const std::string& prompt) override;
+  void StartVoiceInput(
+      mojo::PendingReceiver<selection::VoiceInputSession> session_receiver,
+      mojo::PendingRemote<selection::VoiceInputClient> client_remote) override;
   void GetSuggestedActions(
       mojo::PendingRemote<selection::SuggestedActionsListener> listener)
       override;
@@ -481,6 +507,14 @@ class SelectionOverlayController
     std::optional<CloseReason> close_reason;
     // Subscription to the active tab changes of the window that hosts `tab_`.
     base::CallbackListSubscription active_tab_subscription;
+    // Subscription to window deactivation for the window that hosts `tab_`.
+    base::CallbackListSubscription window_inactive_subscription;
+    // Subscription to dictation availability changes for the profile.
+    base::CallbackListSubscription dictation_availability_subscription;
+    // Observes changes to Dictation onboarding completion for the profile.
+    PrefChangeRegistrar dictation_onboarding_pref_registrar;
+    // Active voice dictation session for the prompt box, if any.
+    std::unique_ptr<ActiveVoiceSession> voice_session;
     // Subscription to the Glic side panel state for `tab_`, so the overlay
     // learns when the panel opens or closes.
     base::CallbackListSubscription side_panel_state_subscription;

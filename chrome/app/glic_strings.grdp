@@ -713,6 +713,15 @@
   <message name="IDS_GLIC_SELECTION_SWITCH_PROVIDER_TOOLTIP" desc="Tooltip and accessibility label/description for the provider icon and prompt input box in the selection overlay explaining how to switch providers. '(Tab)' refers to the keyboard Tab key, not a browser tab.">
     Switch provider (Tab)
   </message>
+  <message name="IDS_GLIC_SELECTION_START_VOICE_INPUT" desc="Tooltip and accessibility label for the microphone button in the selection prompt box that starts voice dictation input. [CHAR_LIMIT=30]">
+    Use voice input
+  </message>
+  <message name="IDS_GLIC_SELECTION_STOP_VOICE_INPUT" desc="Tooltip and accessibility label for the stop button in the selection prompt box that stops voice dictation input and inserts the transcribed text into the input box without submitting. [CHAR_LIMIT=30]">
+    Stop voice input
+  </message>
+  <message name="IDS_GLIC_SELECTION_VOICE_INPUT_LISTENING" desc="Placeholder text shown in the selection prompt box while Chrome is actively listening for voice dictation input. [CHAR_LIMIT=30]">
+    Listening...
+  </message>
   <message name="IDS_GLIC_SELECTION_FETCHING_PAGE_CONTENT" desc="Tooltip for the disabled arrow button in the selection prompt box while Chrome is still getting the page content to send with the prompt.">
     Fetching the page content
   </message>

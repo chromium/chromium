@@ -1008,6 +1008,10 @@ source_set("impl") {
   }
 }
 
+mojom("features_mojom") {
+  sources = [ "host/glic_features.mojom" ]
+}
+
 mojom("glic_provider_feature_mojom") {
   sources = [ "host/glic_provider_feature.mojom" ]
   webui_module_path = "/"
@@ -1018,7 +1022,6 @@ mojom("mojo_bindings") {
     "experimental_opt_in/glic_experimental_opt_in.mojom",
     "gemini_enterprise/gemini_enterprise.mojom",
     "host/glic.mojom",
-    "host/glic_features.mojom",
     "host/glic_internals.mojom",
     "host/glic_overlay.mojom",
     "host/glic_webui.mojom",
@@ -1026,6 +1029,7 @@ mojom("mojo_bindings") {
   webui_module_path = "/"
 
   public_deps = [
+    ":features_mojom",
     ":glic_provider_feature_mojom",
     "//chrome/browser/ui/webui/ai_overlay_dialog/tools:mojo_bindings",
     "//chrome/common:actor_webui_mojom",

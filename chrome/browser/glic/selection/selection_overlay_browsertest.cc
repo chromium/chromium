@@ -12,6 +12,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/stack_allocated.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/strings/strcat.h"
@@ -30,6 +31,10 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/dictation/dictation_keyed_service.h"
+#include "chrome/browser/dictation/metrics.h"
+#include "chrome/browser/dictation/session_controller.h"
+#include "chrome/browser/dictation/test_util.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
@@ -74,6 +79,8 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/extensions/api/dictation_private.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/mojom/echo.test-mojom.h"
@@ -108,6 +115,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "extensions/common/switches.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/generic_pending_associated_receiver.h"
@@ -1597,6 +1605,7 @@ class RecordingPromptEndpoint : public ::selection::PromptEndpoint {
               std::string prompt,
               ::selection::PageContextWithSelection context) override {
     ++submit_count;
+    last_prompt = std::move(prompt);
     last_encoded_screenshot =
         std::move(context.page_context.encoded_screenshot);
     last_screenshot_size = gfx::Size(context.page_context.screenshot.width(),
@@ -1606,6 +1615,7 @@ class RecordingPromptEndpoint : public ::selection::PromptEndpoint {
 
   int submit_count = 0;
   int cancel_count = 0;
+  std::string last_prompt;
   std::optional<::selection::PageContext::EncodedScreenshot>
       last_encoded_screenshot;
   gfx::Size last_screenshot_size;
@@ -4502,6 +4512,774 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
       IdentityManagerFactory::GetForProfile(tab->GetProfile()));
   EXPECT_FALSE(action->GetVisible());
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+class SelectionOverlayVoiceInputBrowserTest : public GlicBrowserTest {
+ public:
+  SelectionOverlayVoiceInputBrowserTest()
+      : dictation_feature_list_(dictation::CreateEnablingFeatureList()) {
+    selection_feature_list_.InitWithFeatures(
+        {::features::kGlicCaptureRegion,
+         ::features::kGlicSelectionOverlayPromptBox},
+        {});
+  }
+  ~SelectionOverlayVoiceInputBrowserTest() override = default;
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    GlicBrowserTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII(
+        extensions::switches::kAllowlistedExtensionID,
+        std::string(dictation::kDictationTestExtensionId));
+  }
+
+  void SetUpOnMainThread() override {
+    GlicBrowserTest::SetUpOnMainThread();
+    GetProfile()->GetPrefs()->SetBoolean(
+        ::prefs::kPrefDictationOnboardingCompleted, true);
+    if (auto* service = dictation::DictationKeyedService::Get(GetProfile())) {
+      service->SetReviewingPageStatusEnabledForTesting(false);
+      fake_global_listener_ =
+          std::make_unique<dictation::ScopedFakeGlobalAcceleratorListener>(
+              *service);
+      service->DidInstallConnector();
+    }
+    dictation::LoadTestExtensionInManualMode(GetProfile());
+  }
+
+  void TearDownOnMainThread() override {
+    prompt_endpoint_ = nullptr;
+    fake_global_listener_.reset();
+    GlicBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  RecordingPromptEndpoint* prompt_endpoint() const { return prompt_endpoint_; }
+
+  static constexpr char kOverlayRootJs[] = R"(
+    (() => {
+      const app = document.querySelector('selection-overlay-app');
+      const overlay = app?.shadowRoot?.querySelector('glic-selection-overlay');
+      return overlay?.shadowRoot ?? null;
+    })()
+  )";
+
+  struct OpenOverlayResult {
+    STACK_ALLOCATED();
+
+   public:
+    tabs::TabInterface* tab;
+    SelectionOverlayController* controller;
+    content::WebContents* overlay_contents;
+  };
+
+  OpenOverlayResult OpenOverlayWithSelection(
+      bool expect_voice_input_available = true) {
+    tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+    content::WebContents* web_contents = tab->GetContents();
+    auto* controller =
+        SelectionOverlayController::FromTabWebContents(web_contents);
+    CHECK(controller);
+
+    auto endpoint = std::make_unique<RecordingPromptEndpoint>();
+    prompt_endpoint_ = endpoint.get();
+    std::vector<std::unique_ptr<::selection::PromptEndpoint>> endpoints;
+    endpoints.push_back(std::move(endpoint));
+    controller->SetPromptEndpointsForTesting(std::move(endpoints));
+
+    gfx::Rect view_bounds = web_contents->GetViewBounds();
+    gfx::Rect selection_bounds(view_bounds.x() + 10, view_bounds.y() + 10, 100,
+                               50);
+    controller->ShowWithSelection(web_contents->GetPrimaryMainFrame(),
+                                  selection_bounds,
+                                  selection::InteractionOptions::New(),
+                                  ::selection::EntryPoint::kContextMenuText);
+    CHECK(RunUntilEqual([controller]() { return controller->state(); },
+                        SelectionOverlayController::State::kOverlay,
+                        "Timeout waiting for overlay to reach kOverlay")
+              .has_value());
+    CHECK(base::test::RunUntil(
+        [controller]() { return controller->HasPageContextForTesting(); }));
+
+    content::WebContents* overlay_contents =
+        controller->GetOverlayWebViewForTesting()->GetWebContents();
+    CHECK(overlay_contents);
+
+    CHECK(base::test::RunUntil(
+        [overlay_contents, expect_voice_input_available]() {
+          return content::EvalJs(
+                     overlay_contents,
+                     base::StrCat(
+                         {"(() => { const root = ", kOverlayRootJs,
+                          "; const btn = "
+                          "root?.querySelector('#voiceInputButton');"
+                          "const submitBtn = "
+                          "root?.querySelector('#submitPromptButton');"
+                          "const hasSubmit = Boolean(submitBtn && "
+                          "!submitBtn.disabled);"
+                          "const hasVoice = Boolean(btn && !btn.hidden);"
+                          "return hasSubmit && ",
+                          expect_voice_input_available ? "hasVoice" : "true",
+                          "; })()"}),
+                     content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+              .ExtractBool();
+        }));
+
+    return {tab, controller, overlay_contents};
+  }
+
+  dictation::DictationMultiplexer::StreamId StartVoiceInputAndWait(
+      SelectionOverlayController* controller,
+      content::WebContents* overlay_contents) {
+    CHECK(content::ExecJs(
+        overlay_contents,
+        base::StrCat({"(() => { const root = ", kOverlayRootJs,
+                      "; root.querySelector('#voiceInputButton').click();"
+                      "})()"})));
+    CHECK(base::test::RunUntil(
+        [controller]() { return controller->IsVoiceInputActiveForTesting(); }));
+    auto* session = controller->GetVoiceInputSessionForTesting();
+    CHECK(session);
+    auto stream_id = dictation::GetAttachedStreamIdForTesting(*session);
+    dictation::ExtensionWaitForStreamStart(GetProfile(), stream_id);
+    return stream_id;
+  }
+
+  std::string GetPromptInputValue(content::WebContents* overlay_contents) {
+    return content::EvalJs(
+               overlay_contents,
+               base::StrCat({"(() => { const root = ", kOverlayRootJs,
+                             "; return root.querySelector('#promptInput')"
+                             ".value; })()"}),
+               content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+        .ExtractString();
+  }
+
+  bool IsVoiceInputButtonVisible(content::WebContents* overlay_contents) {
+    return content::EvalJs(
+               overlay_contents,
+               base::StrCat({"(() => { const root = ", kOverlayRootJs,
+                             "; const btn = "
+                             "root?.querySelector('#voiceInputButton');"
+                             "return Boolean(btn && !btn.hidden); })()"}),
+               content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+        .ExtractBool();
+  }
+
+ private:
+  base::test::ScopedFeatureList dictation_feature_list_;
+  base::test::ScopedFeatureList selection_feature_list_;
+  std::unique_ptr<dictation::ScopedFakeGlobalAcceleratorListener>
+      fake_global_listener_;
+  raw_ptr<RecordingPromptEndpoint> prompt_endpoint_ = nullptr;
+};
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       StopButtonInsertsFinalTranscriptWithoutSubmitting) {
+  using ExtensionStreamState = extensions::api::dictation_private::StreamState;
+  using ExtensionTranscriptionType =
+      extensions::api::dictation_private::TranscriptionType;
+
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+  auto* dictation_service = dictation::DictationKeyedService::Get(GetProfile());
+  ASSERT_NE(dictation_service, nullptr);
+  EXPECT_EQ(dictation_service->GetActiveDictationTab(), nullptr);
+
+  dictation::ExtensionSendStreamStateUpdate(
+      GetProfile(), stream_id, ExtensionStreamState::kTranscribing);
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kPartial,
+                                           "partial draft");
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kFinal,
+                                           "intermediate final");
+
+  // Streamed transcription (partial or intermediate final) must not appear in
+  // the input box before finishing.
+  EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
+
+  ASSERT_TRUE(content::ExecJs(
+      overlay_contents,
+      base::StrCat({"(() => { const root = ", kOverlayRootJs,
+                    "; root.querySelector('#stopVoiceInputButton').click();"
+                    "})()"})));
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kFinal,
+                                           "Explain this diagram");
+  dictation::ExtensionSendStreamStateUpdate(GetProfile(), stream_id,
+                                            ExtensionStreamState::kComplete);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !controller->IsVoiceInputActiveForTesting() &&
+           GetPromptInputValue(overlay_contents) == "Explain this diagram";
+  }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return dictation_service->session_controller() == nullptr; }));
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+  EXPECT_TRUE(IsVoiceInputButtonVisible(overlay_contents));
+  EXPECT_EQ(prompt_endpoint()->submit_count, 0);
+  histogram_tester.ExpectTotalCount("SmartSelection.Submission.Outcome", 0);
+  histogram_tester.ExpectUniqueSample(
+      dictation::kSessionStartSourceHistogramName,
+      dictation::DictationSessionEntryPoint::kSelectionOverlay, 1);
+  histogram_tester.ExpectUniqueSample(
+      dictation::kSessionUrlCategoryHistogramName,
+      dictation::DictationUrlCategory::kGlic, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       EnterSubmitsTranscriptWithoutInsertingIntoInput) {
+  using ExtensionStreamState = extensions::api::dictation_private::StreamState;
+  using ExtensionTranscriptionType =
+      extensions::api::dictation_private::TranscriptionType;
+
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+  dictation::ExtensionSendStreamStateUpdate(
+      GetProfile(), stream_id, ExtensionStreamState::kTranscribing);
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kPartial,
+                                           "partial text");
+  EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
+
+  ASSERT_TRUE(content::ExecJs(overlay_contents, R"(
+    document.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    }));
+  )"));
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
+
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kFinal,
+                                           "Summarize this chart");
+  dictation::ExtensionSendStreamStateUpdate(GetProfile(), stream_id,
+                                            ExtensionStreamState::kComplete);
+
+  ASSERT_OK(RunUntilEqual([controller]() { return controller->state(); },
+                          SelectionOverlayController::State::kOff,
+                          "Timeout waiting for overlay to submit and close"));
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  EXPECT_EQ(prompt_endpoint()->submit_count, 1);
+  EXPECT_EQ(prompt_endpoint()->last_prompt, "Summarize this chart");
+  histogram_tester.ExpectUniqueSample(
+      "SmartSelection.Submission.Outcome",
+      ::selection::SubmissionOutcome::kPromptSubmitted, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       SubmitButtonSubmitsTranscriptWithoutInsertingIntoInput) {
+  using ExtensionStreamState = extensions::api::dictation_private::StreamState;
+  using ExtensionTranscriptionType =
+      extensions::api::dictation_private::TranscriptionType;
+
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+  dictation::ExtensionSendStreamStateUpdate(
+      GetProfile(), stream_id, ExtensionStreamState::kTranscribing);
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kPartial,
+                                           "partial text");
+  EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
+
+  ASSERT_TRUE(content::ExecJs(
+      overlay_contents,
+      base::StrCat({"(() => { const root = ", kOverlayRootJs,
+                    "; root.querySelector('#submitPromptButton').click();"
+                    "})()"})));
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
+
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kFinal,
+                                           "What is this?");
+  dictation::ExtensionSendStreamStateUpdate(GetProfile(), stream_id,
+                                            ExtensionStreamState::kComplete);
+
+  ASSERT_OK(RunUntilEqual([controller]() { return controller->state(); },
+                          SelectionOverlayController::State::kOff,
+                          "Timeout waiting for overlay to submit and close"));
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  EXPECT_EQ(prompt_endpoint()->submit_count, 1);
+  EXPECT_EQ(prompt_endpoint()->last_prompt, "What is this?");
+  histogram_tester.ExpectUniqueSample(
+      "SmartSelection.Submission.Outcome",
+      ::selection::SubmissionOutcome::kPromptSubmitted, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       EscapeCancelsVoiceInputWithoutClosingOverlay) {
+  using ExtensionStreamState = extensions::api::dictation_private::StreamState;
+  using ExtensionTranscriptionType =
+      extensions::api::dictation_private::TranscriptionType;
+
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+
+  std::optional<SelectionOverlayController::CloseReason> close_reason;
+  base::CallbackListSubscription closed_subscription =
+      controller->RegisterOverlayClosedCallback(base::BindLambdaForTesting(
+          [&close_reason](SelectionOverlayController::CloseReason reason) {
+            close_reason = reason;
+          }));
+
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+  dictation::ExtensionSendStreamStateUpdate(
+      GetProfile(), stream_id, ExtensionStreamState::kTranscribing);
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), stream_id,
+                                           ExtensionTranscriptionType::kPartial,
+                                           "discard me");
+
+  input::NativeWebKeyboardEvent escape(blink::WebInputEvent::Type::kRawKeyDown,
+                                       blink::WebInputEvent::kNoModifiers,
+                                       base::TimeTicks::Now());
+  escape.windows_key_code = ui::VKEY_ESCAPE;
+
+  // First Escape cancels voice input only, keeping the overlay open.
+  EXPECT_EQ(overlay_contents->GetDelegate()->PreHandleKeyboardEvent(
+                overlay_contents, escape),
+            content::KeyboardEventProcessingResult::HANDLED);
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+  EXPECT_FALSE(close_reason.has_value());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsVoiceInputButtonVisible(overlay_contents); }));
+  EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
+  histogram_tester.ExpectUniqueSample(
+      dictation::kStreamExitReasonHistogramName,
+      dictation::DictationStreamExitStatus::kUserDone, 1);
+
+  // Second Escape closes the overlay as usual.
+  EXPECT_EQ(overlay_contents->GetDelegate()->PreHandleKeyboardEvent(
+                overlay_contents, escape),
+            content::KeyboardEventProcessingResult::HANDLED);
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+  EXPECT_EQ(close_reason,
+            SelectionOverlayController::CloseReason::kEscapeKeyPress);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       TabSwitchCancelsVoiceInput) {
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+
+  CreateAndActivateTab(GetSimpleTestUrl());
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      dictation::kStreamExitReasonHistogramName,
+      dictation::DictationStreamExitStatus::kAutoDone, 1);
+
+  ActivateTab(tab);
+  ASSERT_OK(RunUntilEqual([controller]() { return controller->state(); },
+                          SelectionOverlayController::State::kOverlay,
+                          "Timeout waiting for overlay to return to kOverlay"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsVoiceInputButtonVisible(overlay_contents); }));
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       WindowDeactivationCancelsVoiceInput) {
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+
+  BrowserWindowInterface* second_browser = CreateAdditionalBrowserWindow();
+  ASSERT_TRUE(second_browser);
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsVoiceInputButtonVisible(overlay_contents); }));
+  histogram_tester.ExpectUniqueSample(
+      dictation::kStreamExitReasonHistogramName,
+      dictation::DictationStreamExitStatus::kAutoDone, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       SpeechErrorCancelsVoiceInput) {
+  using ExtensionStreamState = extensions::api::dictation_private::StreamState;
+
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+
+  dictation::ExtensionSendStreamStateUpdate(
+      GetProfile(), stream_id, ExtensionStreamState::kFailed, /*error_code=*/1);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !controller->IsVoiceInputActiveForTesting() &&
+           IsVoiceInputButtonVisible(overlay_contents);
+  }));
+  auto* dictation_service = dictation::DictationKeyedService::Get(GetProfile());
+  ASSERT_NE(dictation_service, nullptr);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return dictation_service->session_controller() == nullptr; }));
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+  EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
+}
+
+namespace {
+
+class TestVoiceInputClient : public selection::VoiceInputClient {
+ public:
+  mojo::PendingRemote<selection::VoiceInputClient> Bind() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+  void OnTranscribed(const std::string& transcript) override {
+    transcribed = transcript;
+  }
+  void OnCancelled() override { cancelled = true; }
+
+  std::optional<std::string> transcribed;
+  bool cancelled = false;
+
+ private:
+  mojo::Receiver<selection::VoiceInputClient> receiver_{this};
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       OnboardingIncompleteHidesAndRejectsVoiceInput) {
+  GetProfile()->GetPrefs()->SetBoolean(
+      ::prefs::kPrefDictationOnboardingCompleted, false);
+
+  auto [tab, controller, overlay_contents] =
+      OpenOverlayWithSelection(/*expect_voice_input_available=*/false);
+
+  EXPECT_FALSE(IsVoiceInputButtonVisible(overlay_contents));
+
+  // Direct Mojo invocation must also be rejected even with transient user
+  // activation while onboarding is incomplete.
+  ASSERT_TRUE(content::ExecJs(controller->GetOverlayMainFrame(), "true"));
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+  mojo::Remote<selection::VoiceInputSession> session;
+  TestVoiceInputClient client;
+  handler->StartVoiceInput(session.BindNewPipeAndPassReceiver(), client.Bind());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return client.cancelled; }));
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  auto* dictation_service = dictation::DictationKeyedService::Get(GetProfile());
+  ASSERT_NE(dictation_service, nullptr);
+  EXPECT_EQ(dictation_service->session_controller(), nullptr);
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+
+  // Completing onboarding while the overlay is open makes voice input
+  // available dynamically.
+  GetProfile()->GetPrefs()->SetBoolean(
+      ::prefs::kPrefDictationOnboardingCompleted, true);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsVoiceInputButtonVisible(overlay_contents); }));
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       StartVoiceInputRequiresAndConsumesUserActivation) {
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  ASSERT_FALSE(controller->GetOverlayMainFrame()->HasTransientUserActivation());
+
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+  auto* dictation_service = dictation::DictationKeyedService::Get(GetProfile());
+  ASSERT_NE(dictation_service, nullptr);
+
+  // Without transient user activation, StartVoiceInput must be cancelled.
+  mojo::Remote<selection::VoiceInputSession> rejected_session;
+  TestVoiceInputClient rejected_client;
+  handler->StartVoiceInput(rejected_session.BindNewPipeAndPassReceiver(),
+                           rejected_client.Bind());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return rejected_client.cancelled; }));
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  EXPECT_EQ(dictation_service->session_controller(), nullptr);
+
+  // Grant transient user activation once; StartVoiceInput succeeds and
+  // consumes it so an immediate second call without a new gesture is rejected.
+  ASSERT_TRUE(content::ExecJs(controller->GetOverlayMainFrame(), "true"));
+  ASSERT_TRUE(controller->GetOverlayMainFrame()->HasTransientUserActivation());
+
+  mojo::Remote<selection::VoiceInputSession> active_session;
+  TestVoiceInputClient active_client;
+  handler->StartVoiceInput(active_session.BindNewPipeAndPassReceiver(),
+                           active_client.Bind());
+  ASSERT_TRUE(base::test::RunUntil(
+      [controller]() { return controller->IsVoiceInputActiveForTesting(); }));
+  EXPECT_FALSE(controller->GetOverlayMainFrame()->HasTransientUserActivation());
+  auto* dictation_session = controller->GetVoiceInputSessionForTesting();
+  ASSERT_NE(dictation_session, nullptr);
+  auto stream_id = dictation::GetAttachedStreamIdForTesting(*dictation_session);
+  dictation::ExtensionWaitForStreamStart(GetProfile(), stream_id);
+
+  mojo::Remote<selection::VoiceInputSession> second_session;
+  TestVoiceInputClient second_client;
+  handler->StartVoiceInput(second_session.BindNewPipeAndPassReceiver(),
+                           second_client.Bind());
+  ASSERT_TRUE(base::test::RunUntil([&]() { return second_client.cancelled; }));
+  EXPECT_TRUE(controller->IsVoiceInputActiveForTesting());
+  EXPECT_FALSE(active_client.cancelled);
+
+  active_session.reset();
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       StartVoiceInputRejectedWhenOverlayBackgrounded) {
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+
+  // Switch away so the overlay moves to `State::kBackground`.
+  CreateAndActivateTab(GetSimpleTestUrl());
+  ASSERT_EQ(controller->state(),
+            SelectionOverlayController::State::kBackground);
+
+  ASSERT_TRUE(content::ExecJs(controller->GetOverlayMainFrame(), "true"));
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+  mojo::Remote<selection::VoiceInputSession> session;
+  TestVoiceInputClient client;
+  handler->StartVoiceInput(session.BindNewPipeAndPassReceiver(), client.Bind());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return client.cancelled; }));
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  auto* dictation_service = dictation::DictationKeyedService::Get(GetProfile());
+  ASSERT_NE(dictation_service, nullptr);
+  EXPECT_EQ(dictation_service->session_controller(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       StartVoiceInputRejectedWhenWindowInactive) {
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+
+  BrowserWindowInterface* second_browser = CreateAdditionalBrowserWindow();
+  ASSERT_TRUE(second_browser);
+  ASSERT_TRUE(base::test::RunUntil(
+      [tab]() { return !tab->GetBrowserWindowInterface()->IsActive(); }));
+
+  ASSERT_TRUE(content::ExecJs(controller->GetOverlayMainFrame(), "true"));
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+  mojo::Remote<selection::VoiceInputSession> session;
+  TestVoiceInputClient client;
+  handler->StartVoiceInput(session.BindNewPipeAndPassReceiver(), client.Bind());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return client.cancelled; }));
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  auto* dictation_service = dictation::DictationKeyedService::Get(GetProfile());
+  ASSERT_NE(dictation_service, nullptr);
+  EXPECT_EQ(dictation_service->session_controller(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       ExecuteSuggestedActionCancelsVoiceInput) {
+  class FakeSuggestionService : public ::selection::SuggestionService {
+   public:
+    explicit FakeSuggestionService(tabs::TabInterface* tab)
+        : ::selection::SuggestionService(tab,
+                                         /*remote_model_executor=*/nullptr,
+                                         /*google_groups_manager=*/nullptr) {}
+    void RequestSuggestions(
+        ::selection::PageContextWithSelection context,
+        std::optional<::selection::mojom::PromptEndpointId> active_endpoint_id,
+        ::selection::SuggestionsCallback callback) override {
+      std::vector<std::unique_ptr<::selection::Suggestion>> suggestions;
+      suggestions.push_back(
+          std::make_unique<FakeHandoffSuggestion>(base::BindOnce(
+              &FakeSuggestionService::OnExecuted, weak_factory_.GetWeakPtr())));
+      std::move(callback).Run(std::move(suggestions),
+                              ::selection::FeedbackZipBuilder());
+    }
+    int executed_count() const { return executed_count_; }
+
+   private:
+    void OnExecuted() { ++executed_count_; }
+    int executed_count_ = 0;
+    base::WeakPtrFactory<FakeSuggestionService> weak_factory_{this};
+  };
+  ui::UserDataFactory::ScopedOverride override_subscription =
+      tabs::TabFeatures::GetUserDataFactoryForTesting().AddOverrideForTesting(
+          base::BindLambdaForTesting(
+              [](tabs::TabInterface& tab)
+                  -> std::unique_ptr<::selection::SuggestionService> {
+                return std::make_unique<FakeSuggestionService>(&tab);
+              }));
+
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  auto* fake_service = static_cast<FakeSuggestionService*>(
+      ::selection::SuggestionService::From(tab));
+  ASSERT_TRUE(fake_service);
+
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+  CapturingActionsListener listener;
+  handler->GetSuggestedActions(listener.Bind());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !listener.received.empty(); }));
+  ASSERT_EQ(listener.received[0].size(), 1u);
+  const base::UnguessableToken action_id = listener.received[0][0]->id;
+
+  // Adopt into a panel-owned session so executing the handoff suggestion keeps
+  // the overlay open (`State::kOverlay`) and specifically verifies that
+  // `ExecuteSuggestedAction()` cancels voice input independently of `Close()`.
+  ASSERT_TRUE(OpenGlicForActiveTab().has_value());
+  mojo::PendingRemote<mojom::CaptureRegionObserver> observer;
+  auto receiver = observer.InitWithNewPipeAndPassReceiver();
+  SelectionOverlayController::CaptureRegion(
+      tab,
+      GlicKeyedService::Get(tab->GetProfile())
+          ->active_instance_sharing_manager(),
+      std::move(observer), /*options=*/nullptr,
+      /*capture_region_handoff=*/true);
+
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+  handler->ExecuteSuggestedAction(action_id,
+                                  mojo::GenericPendingAssociatedReceiver());
+
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_EQ(fake_service->executed_count(), 1);
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsVoiceInputButtonVisible(overlay_contents); }));
+  histogram_tester.ExpectUniqueSample(
+      dictation::kStreamExitReasonHistogramName,
+      dictation::DictationStreamExitStatus::kAutoDone, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       SupersededVoiceSessionStopAndDisconnectIgnored) {
+  using ExtensionStreamState = extensions::api::dictation_private::StreamState;
+  using ExtensionTranscriptionType =
+      extensions::api::dictation_private::TranscriptionType;
+
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+
+  // Start session 1 via Mojo directly, then preempt it with session 2 from the
+  // overlay WebUI.
+  ASSERT_TRUE(content::ExecJs(controller->GetOverlayMainFrame(), "true"));
+  mojo::Remote<selection::VoiceInputSession> superseded_session;
+  TestVoiceInputClient superseded_client;
+  handler->StartVoiceInput(superseded_session.BindNewPipeAndPassReceiver(),
+                           superseded_client.Bind());
+  ASSERT_TRUE(base::test::RunUntil(
+      [controller]() { return controller->IsVoiceInputActiveForTesting(); }));
+  auto* first_dictation_session = controller->GetVoiceInputSessionForTesting();
+  ASSERT_NE(first_dictation_session, nullptr);
+  auto first_stream_id =
+      dictation::GetAttachedStreamIdForTesting(*first_dictation_session);
+  dictation::ExtensionWaitForStreamStart(GetProfile(), first_stream_id);
+
+  auto second_stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), first_stream_id);
+
+  // The superseded session's Mojo pipe is disconnected on preemption, and any
+  // late Stop/disconnect on it must not affect the newly active session 2.
+  superseded_session->Stop();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !superseded_session.is_connected(); }));
+  superseded_session.reset();
+  EXPECT_TRUE(controller->IsVoiceInputActiveForTesting());
+
+  dictation::ExtensionSendStreamStateUpdate(
+      GetProfile(), second_stream_id, ExtensionStreamState::kTranscribing);
+  ASSERT_TRUE(content::ExecJs(
+      overlay_contents,
+      base::StrCat({"(() => { const root = ", kOverlayRootJs,
+                    "; root.querySelector('#stopVoiceInputButton').click();"
+                    "})()"})));
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), second_stream_id);
+  dictation::ExtensionSendTranscriptUpdate(GetProfile(), second_stream_id,
+                                           ExtensionTranscriptionType::kFinal,
+                                           "Active session transcript");
+  dictation::ExtensionSendStreamStateUpdate(GetProfile(), second_stream_id,
+                                            ExtensionStreamState::kComplete);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !controller->IsVoiceInputActiveForTesting() &&
+           GetPromptInputValue(overlay_contents) == "Active session transcript";
+  }));
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       VoiceSessionDisconnectCancelsVoiceInput) {
+  base::HistogramTester histogram_tester;
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+
+  ASSERT_TRUE(content::ExecJs(controller->GetOverlayMainFrame(), "true"));
+  mojo::Remote<selection::VoiceInputSession> session;
+  TestVoiceInputClient client;
+  handler->StartVoiceInput(session.BindNewPipeAndPassReceiver(), client.Bind());
+  ASSERT_TRUE(base::test::RunUntil(
+      [controller]() { return controller->IsVoiceInputActiveForTesting(); }));
+  auto* dictation_session = controller->GetVoiceInputSessionForTesting();
+  ASSERT_NE(dictation_session, nullptr);
+  auto stream_id = dictation::GetAttachedStreamIdForTesting(*dictation_session);
+  dictation::ExtensionWaitForStreamStart(GetProfile(), stream_id);
+
+  // Dropping the renderer's `VoiceInputSession` pipe cancels the dictation
+  // stream with `kCancelButton` (`kUserCancelled`).
+  session.reset();
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      dictation::kStreamExitReasonHistogramName,
+      dictation::DictationStreamExitStatus::kUserCancelled, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
+                       DisablingVoiceTypingMidSessionCancelsAndHidesButton) {
+  auto [tab, controller, overlay_contents] = OpenOverlayWithSelection();
+  auto stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+
+  // Disabling Dictation via policy/pref mid-session tears down the active
+  // dictation stream and hides the voice input button in the WebUI.
+  constexpr int kVoiceTypingSettingsDisabled = 2;
+  constexpr int kVoiceTypingSettingsAllowed = 0;
+  GetProfile()->GetPrefs()->SetInteger(::prefs::kVoiceTypingSettings,
+                                       kVoiceTypingSettingsDisabled);
+
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  auto* dictation_service = dictation::DictationKeyedService::Get(GetProfile());
+  ASSERT_NE(dictation_service, nullptr);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return dictation_service->session_controller() == nullptr; }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !IsVoiceInputButtonVisible(overlay_contents); }));
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+
+  // Re-enabling makes the voice input button reappear dynamically.
+  GetProfile()->GetPrefs()->SetInteger(::prefs::kVoiceTypingSettings,
+                                       kVoiceTypingSettingsAllowed);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsVoiceInputButtonVisible(overlay_contents); }));
+
+  // Clearing onboarding completion mid-session also cancels the active voice
+  // session and hides the button.
+  auto second_stream_id = StartVoiceInputAndWait(controller, overlay_contents);
+  GetProfile()->GetPrefs()->SetBoolean(
+      ::prefs::kPrefDictationOnboardingCompleted, false);
+  dictation::ExtensionWaitForStreamEnd(GetProfile(), second_stream_id);
+  EXPECT_FALSE(controller->IsVoiceInputActiveForTesting());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return dictation_service->session_controller() == nullptr; }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !IsVoiceInputButtonVisible(overlay_contents); }));
 }
 
 }  // namespace glic

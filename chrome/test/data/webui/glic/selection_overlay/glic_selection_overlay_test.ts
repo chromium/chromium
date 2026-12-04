@@ -7,8 +7,8 @@ import type {BigBuffer} from '//resources/mojo/mojo/public/mojom/base/big_buffer
 import {GenericAssociatedInterface, GenericAssociatedInterfaceRemote} from '//resources/mojo/mojo/public/mojom/base/generic_pending_associated_receiver.mojom-webui.js';
 import type {BitmapMappedFromTrustedProcess} from '//resources/mojo/skia/public/mojom/bitmap.mojom-webui.js';
 import type {RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js';
-import {browserProxyFactory, PromptEndpointId, ScreenshotBitmapBrowserProxyImpl, SelectionOverlayBaseHandler, SelectionOverlayBaseHandlerImpl, SelectionOverlayPageHandlerRemote, SuggestedActionIcon} from 'chrome-untrusted://glic/selection_overlay.js';
-import type {GlicSelectionOverlayElement, InlineFulfillmentHostElement, PromptEndpointInfo, SelectionOverlayPageRemote, SuggestedAction, SuggestedActionsListenerRemote} from 'chrome-untrusted://glic/selection_overlay.js';
+import {browserProxyFactory, PromptEndpointId, ScreenshotBitmapBrowserProxyImpl, SelectionOverlayBaseHandler, SelectionOverlayBaseHandlerImpl, SelectionOverlayPageHandlerRemote, SuggestedActionIcon, VoiceInputSessionCallbackRouter} from 'chrome-untrusted://glic/selection_overlay.js';
+import type {GlicSelectionOverlayElement, InlineFulfillmentHostElement, PromptEndpointInfo, SelectionOverlayPageRemote, SuggestedAction, SuggestedActionsListenerRemote, VoiceInputClientRemote, VoiceInputSessionPendingReceiver} from 'chrome-untrusted://glic/selection_overlay.js';
 import {assertEquals, assertFalse, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {flushTasks, waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 import {TestMock} from 'chrome-untrusted://webui-test/test_mock.js';
@@ -28,7 +28,17 @@ suite('GlicSelectionOverlay', () => {
       SelectionOverlayPageHandlerRemote;
   let page: SelectionOverlayPageRemote;
 
+  interface TestVoiceInputSession {
+    router: VoiceInputSessionCallbackRouter;
+    client: VoiceInputClientRemote;
+    stopCount: number;
+    disconnected: boolean;
+  }
+
+  let voiceSessions: TestVoiceInputSession[];
+
   setup(async () => {
+    voiceSessions = [];
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       enableSelectionOverlayPromptBox: true,
@@ -37,6 +47,26 @@ suite('GlicSelectionOverlay', () => {
     });
 
     handler = TestMock.fromClass(SelectionOverlayPageHandlerRemote);
+    handler.setResultMapperFor(
+        'startVoiceInput',
+        (sessionReceiver: VoiceInputSessionPendingReceiver,
+         client: VoiceInputClientRemote) => {
+          const router = new VoiceInputSessionCallbackRouter();
+          const testSession: TestVoiceInputSession = {
+            router,
+            client,
+            stopCount: 0,
+            disconnected: false,
+          };
+          router.stop.addListener(() => {
+            testSession.stopCount++;
+          });
+          router.onConnectionError.addListener(() => {
+            testSession.disconnected = true;
+          });
+          router.$.bindHandle(sessionReceiver.handle);
+          voiceSessions.push(testSession);
+        });
     const {instance, remote} = browserProxyFactory.createForTest(handler);
     browserProxyFactory.setInstance(instance);
     page = remote;
@@ -1034,6 +1064,601 @@ suite('GlicSelectionOverlay', () => {
         overlay.shadowRoot.querySelectorAll('.endpoint-switcher-button')
             .length);
     assertEquals('Tab Shift+Tab', input.getAttribute('aria-keyshortcuts'));
+  });
+
+  async function setSelection() {
+    page.setPostRegionSelections([{
+      id: REGION_ID,
+      shape: {rect: {x: 0.2, y: 0.2, width: 0.2, height: 0.2}},
+    }]);
+    await page.$.flushForTesting();
+    await overlay.updateComplete;
+  }
+
+  async function setVoiceInputAvailable(available: boolean) {
+    if (available && !overlay.activeSelection) {
+      await setSelection();
+    }
+    page.setVoiceInputAvailable(available);
+    await page.$.flushForTesting();
+    await overlay.updateComplete;
+  }
+
+  function lastVoiceSession(): TestVoiceInputSession {
+    assertTrue(voiceSessions.length > 0);
+    return voiceSessions[voiceSessions.length - 1]!;
+  }
+
+  async function sendVoiceTranscript(
+      transcript: string, session: TestVoiceInputSession = lastVoiceSession()) {
+    session.client.onTranscribed(transcript);
+    await flushTasks();
+    await overlay.updateComplete;
+  }
+
+  async function sendVoiceCancelled(
+      session: TestVoiceInputSession = lastVoiceSession()) {
+    session.client.onCancelled();
+    await flushTasks();
+    await overlay.updateComplete;
+  }
+
+  test('VoiceInputButtonVisibility', async () => {
+    assertEquals(null, overlay.shadowRoot.querySelector('#voiceInputButton'));
+    assertEquals(
+        null, overlay.shadowRoot.querySelector('#stopVoiceInputButton'));
+
+    await setVoiceInputAvailable(true);
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+    assertTrue(!!voiceButton);
+    assertTrue(!!stopButton);
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+
+    await setVoiceInputAvailable(false);
+    assertEquals(null, overlay.shadowRoot.querySelector('#voiceInputButton'));
+    assertEquals(
+        null, overlay.shadowRoot.querySelector('#stopVoiceInputButton'));
+  });
+
+  test('VoiceInputStopInsertsTranscriptWithoutSubmitting', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+    const submitButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#submitPromptButton')!;
+
+    voiceButton.click();
+    await overlay.updateComplete;
+
+    assertEquals(1, handler.getCallCount('startVoiceInput'));
+    assertTrue(voiceButton.hidden);
+    assertFalse(stopButton.hidden);
+    assertFalse(submitButton.hidden);
+    assertTrue(input.readOnly);
+    assertEquals(
+        loadTimeData.getString('voiceInputListening'), input.placeholder);
+
+    stopButton.click();
+    await flushTasks();
+    await overlay.updateComplete;
+    assertEquals(1, lastVoiceSession().stopCount);
+    assertTrue(stopButton.hasAttribute('disabled'));
+    assertTrue(submitButton.hasAttribute('disabled'));
+
+    await sendVoiceTranscript('Explain this chart');
+
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+    assertFalse(input.readOnly);
+    assertEquals('Explain this chart', input.value);
+    assertEquals(0, handler.getCallCount('submitPrompt'));
+
+    // Starting and stopping again appends cleanly to existing input text.
+    voiceButton.click();
+    await overlay.updateComplete;
+    stopButton.click();
+    await flushTasks();
+    await overlay.updateComplete;
+    assertEquals(1, lastVoiceSession().stopCount);
+    await sendVoiceTranscript('in detail');
+
+    assertEquals('Explain this chart in detail', input.value);
+    assertEquals(0, handler.getCallCount('submitPrompt'));
+  });
+
+  test('VoiceInputEnterSubmitsWithoutInsertingIntoInput', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    stopButton.focus();
+
+    stopButton.dispatchEvent(new KeyboardEvent(
+        'keydown', {key: 'Enter', bubbles: true, composed: true}));
+    await flushTasks();
+    await waitAfterNextRender(overlay);
+
+    assertEquals(1, lastVoiceSession().stopCount);
+    await sendVoiceTranscript('What is shown here');
+
+    assertEquals('', input.value);
+    assertEquals(1, handler.getCallCount('submitPrompt'));
+    assertEquals('What is shown here', handler.getArgs('submitPrompt')[0]);
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+  });
+
+  test('VoiceInputSubmitButtonSubmitsWithoutInsertingIntoInput', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const submitButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#submitPromptButton')!;
+
+    voiceButton.click();
+    await overlay.updateComplete;
+
+    submitButton.click();
+    await flushTasks();
+    await overlay.updateComplete;
+    assertEquals(1, lastVoiceSession().stopCount);
+
+    await sendVoiceTranscript('Summarize this section');
+
+    assertEquals('', input.value);
+    assertEquals(1, handler.getCallCount('submitPrompt'));
+    assertEquals('Summarize this section', handler.getArgs('submitPrompt')[0]);
+  });
+
+  test('VoiceInputSubmitDisabledUntilPageContextReceived', async () => {
+    await setVoiceInputAvailable(true);
+
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const submitButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#submitPromptButton')!;
+
+    voiceButton.click();
+    await overlay.updateComplete;
+
+    assertFalse(submitButton.hidden);
+    assertTrue(submitButton.hasAttribute('disabled'));
+    submitButton.click();
+    document.dispatchEvent(new KeyboardEvent(
+        'keydown', {key: 'Enter', bubbles: true, composed: true}));
+    await flushTasks();
+    assertEquals(0, lastVoiceSession().stopCount);
+
+    await receivePageContext();
+    assertFalse(submitButton.hasAttribute('disabled'));
+    document.dispatchEvent(new KeyboardEvent(
+        'keydown', {key: 'Enter', bubbles: true, composed: true}));
+    await flushTasks();
+    assertEquals(1, lastVoiceSession().stopCount);
+  });
+
+  test('VoiceInputEscapeCancelsWithoutDismissingOverlay', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    voiceButton.click();
+    await overlay.updateComplete;
+    const firstSession = lastVoiceSession();
+
+    input.dispatchEvent(new KeyboardEvent(
+        'keydown', {key: 'Escape', bubbles: true, composed: true}));
+    await flushTasks();
+    await overlay.updateComplete;
+
+    assertTrue(firstSession.disconnected);
+    assertEquals(0, handler.getCallCount('dismissOverlay'));
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+    assertEquals('', input.value);
+
+    // Pressing Escape while finalizing also disconnects the session without
+    // inserting or submitting, even if a stale transcription arrives
+    // afterwards.
+    voiceButton.click();
+    await overlay.updateComplete;
+    const secondSession = lastVoiceSession();
+    stopButton.click();
+    await flushTasks();
+    await overlay.updateComplete;
+
+    document.dispatchEvent(new KeyboardEvent(
+        'keydown', {key: 'Escape', bubbles: true, composed: true}));
+    await flushTasks();
+    await overlay.updateComplete;
+    assertTrue(secondSession.disconnected);
+    assertEquals(0, handler.getCallCount('dismissOverlay'));
+
+    await sendVoiceTranscript('Should be ignored', secondSession);
+    assertEquals('', input.value);
+    assertEquals(0, handler.getCallCount('submitPrompt'));
+  });
+
+  test('VoiceInputCancelledFromBrowserExitsVoiceMode', async () => {
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    voiceButton.click();
+    await overlay.updateComplete;
+    assertTrue(voiceButton.hidden);
+
+    await sendVoiceCancelled();
+
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+    assertFalse(input.readOnly);
+    assertEquals('', input.value);
+    assertEquals(0, handler.getCallCount('submitPrompt'));
+  });
+
+  test('VoiceInputIgnoresStaleCallbacksFromSupersededSession', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    // Start session 1, finalize it, then cancel via Escape.
+    voiceButton.click();
+    await overlay.updateComplete;
+    const firstSession = lastVoiceSession();
+    stopButton.click();
+    await flushTasks();
+    await overlay.updateComplete;
+    assertEquals(1, firstSession.stopCount);
+    document.dispatchEvent(new KeyboardEvent(
+        'keydown', {key: 'Escape', bubbles: true, composed: true}));
+    await flushTasks();
+    await overlay.updateComplete;
+    assertTrue(firstSession.disconnected);
+
+    // Immediately start session 2 with its own Mojo pipes.
+    voiceButton.click();
+    await overlay.updateComplete;
+    const secondSession = lastVoiceSession();
+    assertNotEquals(firstSession, secondSession);
+    assertTrue(voiceButton.hidden);
+    assertFalse(stopButton.hidden);
+
+    // Stale cancellation and transcript callbacks on session 1's client pipe
+    // must not reset or mutate active session 2.
+    await sendVoiceCancelled(firstSession);
+    assertTrue(voiceButton.hidden);
+    assertFalse(stopButton.hidden);
+
+    await sendVoiceTranscript('stale transcript', firstSession);
+    assertTrue(voiceButton.hidden);
+    assertFalse(stopButton.hidden);
+    assertEquals('', input.value);
+
+    // Stopping and completing session 2 applies normally.
+    stopButton.click();
+    await flushTasks();
+    await overlay.updateComplete;
+    assertEquals(1, secondSession.stopCount);
+    await sendVoiceTranscript('fresh transcript', secondSession);
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+    assertEquals('fresh transcript', input.value);
+  });
+
+  test('VoiceInputEmptyOrUnreadySubmitRestoresFocusToPromptInput', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const submitButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#submitPromptButton')!;
+
+    // Empty transcript on SUBMIT returns focus to `#promptInput`.
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    submitButton.focus();
+    submitButton.click();
+    await flushTasks();
+    await waitAfterNextRender(overlay);
+    await sendVoiceTranscript('   ');
+
+    assertEquals(0, handler.getCallCount('submitPrompt'));
+    assertFalse(voiceButton.hidden);
+    assertEquals(input, overlay.shadowRoot.activeElement);
+
+    // Losing pageContextReceived before SUBMIT finishes also restores focus.
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    submitButton.focus();
+    submitButton.click();
+    await flushTasks();
+    await waitAfterNextRender(overlay);
+    overlay.pageContextReceived = false;
+    await overlay.updateComplete;
+    await sendVoiceTranscript('spoken prompt');
+
+    assertEquals(0, handler.getCallCount('submitPrompt'));
+    assertFalse(voiceButton.hidden);
+    assertEquals(input, overlay.shadowRoot.activeElement);
+  });
+
+  test('VoiceInputCancelledWhenSuggestedActionClicked', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    // Clicking a handoff chip resets voice input UI and leaves session-pipe
+    // teardown to `executeSuggestedAction()` on the browser side.
+    overlay.suggestedActions = [createSuggestedAction('1', 'Ask Gemini')];
+    await overlay.updateComplete;
+
+    voiceButton.click();
+    await overlay.updateComplete;
+    const handoffSession = lastVoiceSession();
+    assertTrue(voiceButton.hidden);
+
+    overlay.shadowRoot.querySelector<HTMLElement>('.action-chip')!.click();
+    await flushTasks();
+    await overlay.updateComplete;
+
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+    assertEquals(1, handler.getCallCount('executeSuggestedAction'));
+    assertFalse(handoffSession.disconnected);
+
+    // Clicking an inline-fulfillment chip immediately disconnects the voice
+    // session pipe before async card loading completes.
+    const fakeCard = 'fake_card.js';
+    let resolveCard!: () => void;
+    const host = overlay.shadowRoot.querySelector<InlineFulfillmentHostElement>(
+        '#inlineFulfillmentHost')!;
+    host.loaders = new Map([[
+      fakeCard,
+      () => new Promise(resolve => {
+        resolveCard = () => resolve({
+          create: () => ({
+            element: document.createElement('div'),
+            interfaceName: GenericAssociatedInterface.$interfaceName,
+            remote: new GenericAssociatedInterfaceRemote(),
+          }),
+        });
+      }),
+    ]]);
+    overlay.suggestedActions = [{
+      id: '2',
+      title: 'Explain',
+      icon: SuggestedActionIcon.kNone,
+      action: {inlineFulfillment: {resourceName: fakeCard}},
+    }];
+    await overlay.updateComplete;
+
+    voiceButton.click();
+    await overlay.updateComplete;
+    const inlineSession = lastVoiceSession();
+    assertTrue(voiceButton.hidden);
+
+    overlay.shadowRoot.querySelector<HTMLElement>('.action-chip')!.click();
+    await flushTasks();
+    await overlay.updateComplete;
+
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+    assertTrue(inlineSession.disconnected);
+    assertEquals(1, handler.getCallCount('executeSuggestedAction'));
+
+    resolveCard();
+    await flushTasks();
+    assertEquals(2, handler.getCallCount('executeSuggestedAction'));
+  });
+
+  test('VoiceInputClientDisconnectResetsVoiceMode', async () => {
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    assertTrue(voiceButton.hidden);
+    assertEquals(stopButton, overlay.shadowRoot.activeElement);
+
+    // Dropping the browser-side `VoiceInputClient` pipe without calling
+    // `onCancelled()` still resets the WebUI and restores prompt focus.
+    lastVoiceSession().client.$.close();
+    await flushTasks();
+    await overlay.updateComplete;
+
+    assertFalse(voiceButton.hidden);
+    assertTrue(stopButton.hidden);
+    assertFalse(input.readOnly);
+    assertEquals(input, overlay.shadowRoot.activeElement);
+  });
+
+  test('VoiceInputFocusMovesToStopButtonAndRestoresOnCancel', async () => {
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    voiceButton.focus();
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    assertEquals(stopButton, overlay.shadowRoot.activeElement);
+
+    // Cancelling via Escape while `#stopVoiceInputButton` is focused restores
+    // focus to `#promptInput`.
+    stopButton.dispatchEvent(new KeyboardEvent(
+        'keydown', {key: 'Escape', bubbles: true, composed: true}));
+    await flushTasks();
+    await overlay.updateComplete;
+    assertEquals(input, overlay.shadowRoot.activeElement);
+
+    // Cancelling from the browser while `#stopVoiceInputButton` is focused also
+    // restores focus to `#promptInput`.
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    assertEquals(stopButton, overlay.shadowRoot.activeElement);
+    await sendVoiceCancelled();
+    assertEquals(input, overlay.shadowRoot.activeElement);
+  });
+
+  test('VoiceInputFocusMovesToPromptOnFinish', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+    const submitButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#submitPromptButton')!;
+
+    // Clicking `#stopVoiceInputButton` while focused moves focus to
+    // `#promptInput` before the button becomes disabled in FINALIZING.
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    assertEquals(stopButton, overlay.shadowRoot.activeElement);
+    stopButton.click();
+    await overlay.updateComplete;
+    assertEquals(input, overlay.shadowRoot.activeElement);
+    await sendVoiceCancelled();
+
+    // Clicking `#submitPromptButton` while focused also moves focus to
+    // `#promptInput` before the button becomes disabled in FINALIZING.
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    submitButton.focus();
+    assertEquals(submitButton, overlay.shadowRoot.activeElement);
+    submitButton.click();
+    await overlay.updateComplete;
+    assertEquals(input, overlay.shadowRoot.activeElement);
+    await sendVoiceCancelled();
+  });
+
+  test('VoiceInputUnavailableMidSessionResetsAndHidesButton', async () => {
+    await setVoiceInputAvailable(true);
+
+    const input =
+        overlay.shadowRoot.querySelector<HTMLInputElement>('#promptInput')!;
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const stopButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')!;
+
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    const session = lastVoiceSession();
+    assertTrue(voiceButton.hidden);
+    assertFalse(stopButton.hidden);
+    assertTrue(input.readOnly);
+    assertEquals(stopButton, overlay.shadowRoot.activeElement);
+
+    await setVoiceInputAvailable(false);
+    await flushTasks();
+    await overlay.updateComplete;
+
+    assertTrue(session.disconnected);
+    assertEquals(null, overlay.shadowRoot.querySelector('#voiceInputButton'));
+    assertEquals(
+        null, overlay.shadowRoot.querySelector('#stopVoiceInputButton'));
+    assertFalse(input.readOnly);
+    assertEquals(input, overlay.shadowRoot.activeElement);
+  });
+
+  test('VoiceInputEnterIgnoredOnOtherControlsAndWithModifiers', async () => {
+    await receivePageContext();
+    await setVoiceInputAvailable(true);
+    overlay.suggestedActions = [createSuggestedAction('1', 'Ask Gemini')];
+    await overlay.updateComplete;
+
+    const voiceButton =
+        overlay.shadowRoot.querySelector<HTMLElement>('#voiceInputButton')!;
+    const chip = overlay.shadowRoot.querySelector<HTMLElement>('.action-chip')!;
+
+    voiceButton.click();
+    await waitAfterNextRender(overlay);
+    const session = lastVoiceSession();
+
+    // Modified Enter presses (e.g. Ctrl+Enter) must be ignored.
+    const modifiedEnter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    document.dispatchEvent(modifiedEnter);
+    await flushTasks();
+    assertFalse(modifiedEnter.defaultPrevented);
+    assertEquals(0, session.stopCount);
+
+    // Pressing Enter on another interactive control (e.g. an action chip) must
+    // activate that control rather than stopping/submitting voice dictation.
+    chip.focus();
+    const chipEnter = new KeyboardEvent(
+        'keydown',
+        {key: 'Enter', bubbles: true, cancelable: true, composed: true});
+    chip.dispatchEvent(chipEnter);
+    await flushTasks();
+    assertEquals(0, session.stopCount);
+    assertEquals(1, handler.getCallCount('executeSuggestedAction'));
   });
 
   test('SuggestionsOrderBelowAndAboveInputBox', async () => {

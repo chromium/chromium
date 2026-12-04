@@ -16,6 +16,6 @@ export type {ExplainFulfillmentInterface} from './explain_fulfillment.mojom-webu
 export type {GlicSelectionOverlayElement} from './glic_selection_overlay.js';
 export type {InlineFulfillmentHostElement, InlineFulfillmentModule, InlineFulfillmentRemote} from './inline_fulfillment_host.js';
 export {renderMarkdown} from './markdown.js';
-export {browserProxyFactory, SelectionOverlayPageHandlerRemote, SuggestedActionIcon} from './selection_overlay.mojom-webui.js';
-export type {PromptEndpointInfo, SelectionOverlayPageRemote, SuggestedAction, SuggestedActionsListenerRemote} from './selection_overlay.mojom-webui.js';
+export {browserProxyFactory, SelectionOverlayPageHandlerRemote, SuggestedActionIcon, VoiceInputSessionCallbackRouter} from './selection_overlay.mojom-webui.js';
+export type {PromptEndpointInfo, SelectionOverlayPageRemote, SuggestedAction, SuggestedActionsListenerRemote, VoiceInputClientRemote, VoiceInputSessionPendingReceiver} from './selection_overlay.mojom-webui.js';
 export {SelectionOverlayBaseHandlerImpl} from './selection_overlay_base_handler_impl.js';

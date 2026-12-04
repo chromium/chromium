@@ -11,11 +11,13 @@ import {calculateCenterRotatedBox} from '/lens/selection_utils.js';
 
 import type {PromptEndpointId} from './action.mojom-webui.js';
 import {browserProxyFactory} from './selection_overlay.mojom-webui.js';
-import type {                                //
-             InteractionOptions,             //
-             PromptEndpointInfo,             //
-             SelectedRegionMojoType,         //
-             SuggestedActionsListenerRemote, //
+import type {                                  //
+             InteractionOptions,               //
+             PromptEndpointInfo,               //
+             SelectedRegionMojoType,           //
+             SuggestedActionsListenerRemote,   //
+             VoiceInputClientRemote,           //
+             VoiceInputSessionPendingReceiver, //
 } from './selection_overlay.mojom-webui.js';
 
 function generateRandomHexId(): string {
@@ -95,6 +97,12 @@ export class SelectionOverlayBaseHandlerImpl extends
   addPageContextReceivedListener(callback: () => void): number {
     return browserProxyFactory.getInstance()
         .callbackRouter.pageContextReceived.addListener(callback);
+  }
+
+  addSetVoiceInputAvailableListener(callback: (available: boolean) => void):
+      number {
+    return browserProxyFactory.getInstance()
+        .callbackRouter.setVoiceInputAvailable.addListener(callback);
   }
 
   addClearRegionSelectionListener(callback: () => void): number {
@@ -193,6 +201,12 @@ export class SelectionOverlayBaseHandlerImpl extends
   submitPrompt(prompt: string): void {
     const proxy = browserProxyFactory.getInstance();
     proxy.handler.submitPrompt(prompt);
+  }
+
+  startVoiceInput(
+      session: VoiceInputSessionPendingReceiver,
+      client: VoiceInputClientRemote): void {
+    browserProxyFactory.getInstance().handler.startVoiceInput(session, client);
   }
 
   getSuggestedActions(listener: SuggestedActionsListenerRemote): void {

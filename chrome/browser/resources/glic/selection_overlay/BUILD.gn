@@ -11,11 +11,13 @@ build_webui("build") {
     "arrow_upward.svg",
     "dogfood.svg",
     "explain.svg",
+    "mic.svg",
     "prompt_suggestion.svg",
     "selection_overlay.html",
     "settings.svg",
     "spark.svg",
     "spark_mono.svg",
+    "stop.svg",
   ]
 
   ts_files = [

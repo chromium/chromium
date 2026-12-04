@@ -42,6 +42,7 @@ source_set("selection") {
     "//chrome/browser/glic:selection_context",
     "//chrome/browser/selection",
     "//chrome/browser/ui/lens",
+    "//components/prefs",
     "//ui/base/unowned_user_data",
   ]
 
@@ -53,6 +54,7 @@ source_set("selection") {
     "//chrome/browser:browser_process",
     "//chrome/browser/actor",
     "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/dictation",
     "//chrome/browser/download",
     "//chrome/browser/glic:mojo_bindings",
     "//chrome/browser/glic:public_types",
@@ -77,6 +79,7 @@ source_set("selection") {
     "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/top_chrome",
+    "//chrome/common:constants",
     "//components/actor/public/mojom:mojo_bindings",
     "//components/constrained_window",
     "//components/content_settings/core/browser",
@@ -85,7 +88,6 @@ source_set("selection") {
     "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto",
-    "//components/prefs",
     "//components/search_engines",
     "//mojo/public/cpp/base",
     "//mojo/public/mojom/base",
@@ -134,6 +136,7 @@ mojom("mojo_bindings") {
     "selection_overlay.mojom",
   ]
   public_deps = [
+    "//chrome/browser/glic:features_mojom",
     "//chrome/browser/selection/mojom:mojo_bindings",
     "//skia/public/mojom",
     "//ui/gfx/geometry/mojom",
@@ -194,6 +197,8 @@ source_set("browser_tests") {
     "//chrome/browser/actor:test_support",
     "//chrome/browser/contextual_tasks",
     "//chrome/browser/contextual_tasks:ui",
+    "//chrome/browser/dictation",
+    "//chrome/browser/dictation:test_support",
     "//chrome/browser/download",
     "//chrome/browser/glic",
     "//chrome/browser/glic/public:provider_features",
@@ -225,6 +230,7 @@ source_set("browser_tests") {
     "//components/signin/public/identity_manager:test_support",
     "//components/split_tabs",
     "//content/test:test_support",
+    "//extensions/common",
     "//net:test_support",
     "//services/network/public/mojom",
     "//testing/gtest",

@@ -32,3 +32,9 @@ feature kGlicSendTabToSelf {
   const string name = "GlicSendTabToSelf";
   const bool default_state = false;
 };
+
+// Enables the prompt box in the Glic selection overlay.
+feature kGlicSelectionOverlayPromptBox {
+  const string name = "GlicSelectionOverlayPromptBox";
+  const bool default_state = false;
+};

@@ -31,6 +31,8 @@ import {                                   //
   DismissOverlayReason,                    //
   SuggestedActionIcon,                     //
   SuggestedActionsListenerCallbackRouter,  //
+  VoiceInputClientCallbackRouter,          //
+  VoiceInputSessionRemote,                 //
 } from './selection_overlay.mojom-webui.js';
 import type {InteractionOptions, PromptEndpointInfo, SuggestedAction} from './selection_overlay.mojom-webui.js';
 import type {SelectionOverlayBaseHandlerImpl} from './selection_overlay_base_handler_impl.js';
@@ -63,6 +65,18 @@ function createPillGhost(pill: HTMLElement): HTMLElement {
   ghost.inert = true;
   ghost.classList.add('searchbox-pill-ghost');
   return ghost;
+}
+
+enum VoiceInputState {
+  IDLE = 0,
+  LISTENING = 1,
+  FINALIZING = 2,
+}
+
+enum VoiceInputAction {
+  NONE = 0,
+  INSERT = 1,
+  SUBMIT = 2,
 }
 
 /*
@@ -120,6 +134,8 @@ export class GlicSelectionOverlayElement extends
       promptEndpoints: {type: Array},
       activeEndpointIndex: {type: Number},
       endpointLiveAnnouncement: {type: String},
+      voiceInputAvailable: {type: Boolean},
+      voiceInputState: {type: Number},
     };
   }
 
@@ -157,9 +173,18 @@ export class GlicSelectionOverlayElement extends
   accessor promptEndpoints: PromptEndpointInfo[] = [];
   accessor activeEndpointIndex: number = 0;
   accessor endpointLiveAnnouncement: string = '';
+  // Whether voice dictation input is available for the prompt box.
+  accessor voiceInputAvailable: boolean = false;
+  // Current state of voice dictation input for the prompt box.
+  accessor voiceInputState: VoiceInputState = VoiceInputState.IDLE;
 
   protected readonly lineSelectionForTouch: boolean =
       loadTimeData.getBoolean('lineSelectionForTouch');
+  // Action to take when the active voice dictation stream finishes.
+  private pendingVoiceAction_: VoiceInputAction = VoiceInputAction.NONE;
+  // Mojo endpoints scoped to the active voice input session, if any.
+  private voiceInputSession_: VoiceInputSessionRemote|null = null;
+  private voiceInputClientRouter_: VoiceInputClientCallbackRouter|null = null;
   // The platform's usual page scrollbar width, which is part of the
   // screenshot. The chips keep their margin from it.
   private readonly pageScrollbarWidth_: number =
@@ -214,6 +239,14 @@ export class GlicSelectionOverlayElement extends
     this.listenerIds.push(handlerImpl.addPageContextReceivedListener(() => {
       this.pageContextReceived = true;
     }));
+    this.listenerIds.push(
+        handlerImpl.addSetVoiceInputAvailableListener((available: boolean) => {
+          this.voiceInputAvailable = available;
+          if (!available && this.isVoiceInputActive()) {
+            this.resetVoiceInputState_(
+                /*closeSession=*/ true, /*restoreFocus=*/ true);
+          }
+        }));
     this.listenerIds.push(this.baseHandler.addMultiRegionSelectionListener(
         (regions) => this.onRegionCountChanged_(regions.length)));
   }
@@ -252,6 +285,7 @@ export class GlicSelectionOverlayElement extends
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.resetVoiceInputState_();
     this.finishSwitchAnimation_();
     this.cancelDeferredFloatingPromptPositionUpdate_();
     this.floatingPromptResizeObserver_.disconnect();
@@ -328,6 +362,10 @@ export class GlicSelectionOverlayElement extends
       }
     });
 
+    this.eventTracker_.add(
+        document, 'keydown', (e: KeyboardEvent) => this.onDocumentKeydown_(e),
+        /*capture=*/ true);
+
     const container =
         this.shadowRoot.querySelector<HTMLElement>('#floatingPromptContainer');
     if (container) {
@@ -347,6 +385,9 @@ export class GlicSelectionOverlayElement extends
         this.focusPromptInput_();
       } else {
         this.finishSwitchAnimation_();
+        if (this.isVoiceInputActive()) {
+          this.cancelVoiceInput_();
+        }
       }
     }
     if (changedProperties.has('enableSelectionOverlayPromptBox') &&
@@ -1302,6 +1343,9 @@ export class GlicSelectionOverlayElement extends
   }
 
   protected onInputKeydown(event: KeyboardEvent) {
+    if (this.isVoiceInputActive()) {
+      return;
+    }
     if (event.isComposing) {
       return;
     }
@@ -1365,11 +1409,200 @@ export class GlicSelectionOverlayElement extends
 
   protected onSubmitPromptClick(event: Event) {
     event.stopPropagation();
+    if (this.isVoiceInputActive()) {
+      if (this.voiceInputState === VoiceInputState.LISTENING &&
+          this.pageContextReceived) {
+        this.finishVoiceInput_(VoiceInputAction.SUBMIT);
+      }
+      return;
+    }
     this.submitPromptInput_();
   }
 
-  protected onSearchboxPillClick(): void {
+  protected onVoiceInputClick(event: Event) {
+    event.stopPropagation();
+    if (!this.voiceInputAvailable || this.isVoiceInputActive()) {
+      return;
+    }
+    const session = new VoiceInputSessionRemote();
+    const clientRouter = new VoiceInputClientCallbackRouter();
+    clientRouter.onTranscribed.addListener((transcript: string) => {
+      if (this.voiceInputClientRouter_ !== clientRouter) {
+        return;
+      }
+      this.onVoiceInputTranscribed_(transcript);
+    });
+    clientRouter.onCancelled.addListener(() => {
+      if (this.voiceInputClientRouter_ !== clientRouter) {
+        return;
+      }
+      this.resetVoiceInputState_(
+          /*closeSession=*/ true, /*restoreFocus=*/ true);
+    });
+    clientRouter.onConnectionError.addListener(() => {
+      if (this.voiceInputClientRouter_ !== clientRouter) {
+        return;
+      }
+      this.resetVoiceInputState_(
+          /*closeSession=*/ true, /*restoreFocus=*/ true);
+    });
+    this.voiceInputSession_ = session;
+    this.voiceInputClientRouter_ = clientRouter;
+    this.voiceInputState = VoiceInputState.LISTENING;
+    this.pendingVoiceAction_ = VoiceInputAction.NONE;
+    (this.baseHandler as SelectionOverlayBaseHandlerImpl)
+        .startVoiceInput(
+            session.$.bindNewPipeAndPassReceiver(),
+            clientRouter.$.bindNewPipeAndPassRemote());
+    void this.updateComplete.then(() => {
+      if (this.voiceInputState === VoiceInputState.LISTENING) {
+        this.shadowRoot.querySelector<HTMLElement>('#stopVoiceInputButton')
+            ?.focus();
+      }
+    });
+  }
+
+  protected onStopVoiceInputClick(event: Event) {
+    event.stopPropagation();
+    if (this.voiceInputState !== VoiceInputState.LISTENING) {
+      return;
+    }
+    this.finishVoiceInput_(VoiceInputAction.INSERT);
+  }
+
+  protected isVoiceInputActive(): boolean {
+    return this.voiceInputState !== VoiceInputState.IDLE;
+  }
+
+  protected isVoiceInputFinalizing(): boolean {
+    return this.voiceInputState === VoiceInputState.FINALIZING;
+  }
+
+  protected getPromptInputPlaceholder(): string {
+    return this.isVoiceInputActive() ?
+        loadTimeData.getString('voiceInputListening') :
+        this.getActiveEndpointPlaceholder();
+  }
+
+  private isOtherInteractiveControlTarget_(event: KeyboardEvent): boolean {
+    let hasOtherControl = false;
+    for (const target of event.composedPath()) {
+      if (!(target instanceof HTMLElement)) {
+        continue;
+      }
+      if (target.id === 'stopVoiceInputButton' ||
+          target.id === 'submitPromptButton' || target.id === 'promptInput') {
+        return false;
+      }
+      if (target.matches(
+              'button, cr-button, cr-icon-button, a[href], [role="button"]')) {
+        hasOtherControl = true;
+      }
+    }
+    return hasOtherControl;
+  }
+
+  private onDocumentKeydown_(event: KeyboardEvent) {
+    if (!this.isVoiceInputActive()) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancelVoiceInput_(/*restoreFocus=*/ true);
+    } else if (
+        event.key === 'Enter' && !this.hasModifierKey_(event) &&
+        !this.isOtherInteractiveControlTarget_(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.voiceInputState === VoiceInputState.LISTENING &&
+          this.pageContextReceived) {
+        this.finishVoiceInput_(VoiceInputAction.SUBMIT);
+      }
+    }
+  }
+
+  private finishVoiceInput_(action: VoiceInputAction) {
+    const activeElement = this.shadowRoot.activeElement;
+    if (activeElement?.id === 'stopVoiceInputButton' ||
+        activeElement?.id === 'submitPromptButton') {
+      this.focusPromptInput_();
+    }
+    this.voiceInputState = VoiceInputState.FINALIZING;
+    this.pendingVoiceAction_ = action;
+    this.voiceInputSession_?.stop();
+  }
+
+  private cancelVoiceInput_(restoreFocus: boolean = false) {
+    this.resetVoiceInputState_(/*closeSession=*/ true, restoreFocus);
+  }
+
+  private resetVoiceInputState_(
+      closeSession: boolean = true, restoreFocus: boolean = false) {
+    const activeElement = this.shadowRoot.activeElement;
+    const wasFocusOnVoiceControl =
+        activeElement?.id === 'stopVoiceInputButton' ||
+        activeElement?.id === 'submitPromptButton';
+    const session = this.voiceInputSession_;
+    this.voiceInputSession_ = null;
+    if (closeSession) {
+      session?.$.close();
+    }
+    const clientRouter = this.voiceInputClientRouter_;
+    this.voiceInputClientRouter_ = null;
+    clientRouter?.$.close();
+    this.voiceInputState = VoiceInputState.IDLE;
+    this.pendingVoiceAction_ = VoiceInputAction.NONE;
+    if (restoreFocus && this.showFloatingPrompt && wasFocusOnVoiceControl) {
+      this.focusPromptInput_();
+    }
+  }
+
+  private onVoiceInputTranscribed_(transcript: string) {
+    if (!this.isVoiceInputActive()) {
+      return;
+    }
+    const action = this.pendingVoiceAction_;
+    this.resetVoiceInputState_();
+
+    const trimmedTranscript = transcript.trim();
+    const input =
+        this.shadowRoot.querySelector<HTMLInputElement>('#promptInput');
+    const existingText = input?.value.trim() ?? '';
+
+    if (action === VoiceInputAction.SUBMIT) {
+      if (!this.pageContextReceived) {
+        this.focusPromptInput_();
+        return;
+      }
+      const prompt = existingText && trimmedTranscript ?
+          `${existingText} ${trimmedTranscript}` :
+          (existingText || trimmedTranscript);
+      if (prompt.length > 0) {
+        this.submitPrompt(prompt);
+      } else {
+        this.focusPromptInput_();
+      }
+      return;
+    }
+
+    if (input && trimmedTranscript.length > 0) {
+      const currentValue = input.value;
+      if (currentValue.trim().length > 0) {
+        const separator = /\s$/.test(currentValue) ? '' : ' ';
+        input.value = `${currentValue}${separator}${trimmedTranscript}`;
+      } else {
+        input.value = trimmedTranscript;
+      }
+      this.hasPromptText = input.value.trim().length > 0;
+    }
     this.focusPromptInput_();
+  }
+
+  protected onSearchboxPillClick(): void {
+    if (!this.isVoiceInputActive()) {
+      this.focusPromptInput_();
+    }
   }
 
   private focusPromptInput_() {
@@ -1402,6 +1635,11 @@ export class GlicSelectionOverlayElement extends
     const handler = this.baseHandler as SelectionOverlayBaseHandlerImpl;
     const inlineFulfillment = action.action.inlineFulfillment;
     if (!inlineFulfillment) {
+      if (this.isVoiceInputActive()) {
+        // Let `executeSuggestedAction()` cancel the browser-side voice session
+        // with `kFocusChange` rather than racing with a pipe-disconnect cancel.
+        this.resetVoiceInputState_(/*closeSession=*/ false);
+      }
       handler.executeSuggestedAction(action.id, null);
       return;
     }
@@ -1410,6 +1648,9 @@ export class GlicSelectionOverlayElement extends
     // a second channel for the same action.
     if (!host || action === this.shownInlineAction_) {
       return;
+    }
+    if (this.isVoiceInputActive()) {
+      this.cancelVoiceInput_();
     }
     // TODO(liuwilliam): We should consider moving this to pointerdown to save
     // ~200ms of click time.

@@ -7,7 +7,10 @@ source_set("features") {
     "features.cc",
     "features.h",
   ]
-  public_deps = [ "//pdf:buildflags" ]
+  public_deps = [
+    "//chrome/browser/glic:features_mojom",
+    "//pdf:buildflags",
+  ]
   deps = [
     "//base",
     "//build:android_buildflags",

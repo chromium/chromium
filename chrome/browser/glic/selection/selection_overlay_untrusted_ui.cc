@@ -66,6 +66,9 @@ SelectionOverlayUntrustedUI::SelectionOverlayUntrustedUI(content::WebUI* web_ui)
       {"askGeminiMore", IDS_GLIC_SELECTION_ASK_GEMINI_MORE},
       {"switchProviderTooltip", IDS_GLIC_SELECTION_SWITCH_PROVIDER_TOOLTIP},
       {"submitPrompt", IDS_GLIC_SELECTION_SUBMIT_PROMPT},
+      {"startVoiceInput", IDS_GLIC_SELECTION_START_VOICE_INPUT},
+      {"stopVoiceInput", IDS_GLIC_SELECTION_STOP_VOICE_INPUT},
+      {"voiceInputListening", IDS_GLIC_SELECTION_VOICE_INPUT_LISTENING},
       {"fetchingPageContent", IDS_GLIC_SELECTION_FETCHING_PAGE_CONTENT},
       {"sharingDisclaimer", IDS_GLIC_SELECTION_SHARING_DISCLAIMER},
   };

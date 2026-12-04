@@ -4,6 +4,7 @@
 
 module glic.selection;
 
+import "chrome/browser/glic/host/glic_features.mojom";
 import "chrome/browser/selection/mojom/action.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
 import "skia/public/mojom/bitmap.mojom";
@@ -78,6 +79,25 @@ interface SuggestedActionsListener {
   OnSuggestedActionsAvailable(array<SuggestedAction> actions);
 };
 
+// Controls a single active voice dictation session for the prompt box.
+// Closing this pipe cancels the session and discards any transcription.
+interface VoiceInputSession {
+  // Stops the active voice dictation stream and requests the final
+  // transcription to be delivered via `VoiceInputClient.OnTranscribed()`.
+  Stop();
+};
+
+// Receives events for a single active voice dictation session.
+interface VoiceInputClient {
+  // Delivered when the voice dictation stream finishes with the final
+  // transcribed text.
+  OnTranscribed(string transcript);
+
+  // Delivered when the voice dictation stream is cancelled by the browser
+  // (e.g. Escape key, tab/window unfocus, policy, or error).
+  OnCancelled();
+};
+
 // `chrome-untrusted://glic/selection-overlay/` WebUI calls this interface to
 // setup the mojo channel.
 interface SelectionOverlayPageHandlerFactory {
@@ -125,6 +145,16 @@ interface SelectionOverlayPageHandler {
   // The user submits a prompt (e.g. from the input box) to the active prompt
   // endpoint. Only valid after `PageContextReceived()`.
   SubmitPrompt(string prompt);
+
+  // Starts voice dictation input for the prompt box, binding `session` to
+  // control the active stream and delivering session events to `client`.
+  // Requires transient user activation on the overlay frame; cancels via
+  // `VoiceInputClient.OnCancelled()` if absent or unavailable. Suppresses
+  // standard Dictation recording indicators (such as the floating bubble and
+  // tab indicator), as the overlay renders its own inline listening UI.
+  [RuntimeFeature=glic.mojom.features.kGlicSelectionOverlayPromptBox]
+  StartVoiceInput(pending_receiver<VoiceInputSession> session,
+                  pending_remote<VoiceInputClient> client);
 
   // Requests suggested actions from the browser for the current selection and
   // active prompt endpoint. Suggested actions are delivered in segments via
@@ -182,4 +212,9 @@ interface SelectionOverlayPage {
   // Called once per session when the page content is in. Until then the
   // overlay must not submit a prompt.
   PageContextReceived();
+
+  // Tells the overlay whether voice dictation input is available for the
+  // prompt box. Called on overlay initialization and whenever availability
+  // changes during the session.
+  SetVoiceInputAvailable(bool available);
 };

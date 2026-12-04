@@ -408,15 +408,40 @@
   color: var(--cr-fallback-color-outline);
 }
 
+.voice-input-button,
+.stop-voice-input-button {
+  --cr-icon-button-fill-color: var(--cr-fallback-color-on-surface-subtle);
+  --cr-icon-button-icon-size: 18px;
+  --cr-icon-button-margin-end: 0;
+  --cr-icon-button-margin-start: 4px;
+  --cr-icon-button-size: 36px;
+  flex-shrink: 0;
+}
+
+.voice-input-button {
+  --cr-icon-image: url('/mic.svg');
+}
+
+.stop-voice-input-button {
+  --cr-icon-button-fill-color: var(--cr-fallback-color-primary);
+  --cr-icon-image: url('/stop.svg');
+}
+
+.voice-input-button[hidden],
+.stop-voice-input-button[hidden] {
+  display: none;
+}
+
 .submit-prompt-button {
   --cr-icon-button-fill-color: #000;
   --cr-icon-button-hover-background-color: #A8C7FA;
   --cr-icon-button-icon-size: 18px;
   --cr-icon-button-margin-end: 0;
-  --cr-icon-button-margin-start: 8px;
+  --cr-icon-button-margin-start: 4px;
   --cr-icon-button-size: 36px;
   --cr-icon-image: url('/arrow_upward.svg');
   background-color: #9dd2ff;
+  flex-shrink: 0;
 }
 
 .submit-prompt-button[hidden] {

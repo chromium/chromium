@@ -11,6 +11,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/host/glic_features.mojom-features.h"
 
 // Don't add a flag here if it decides whether a feature is available for some
 // providers only. Instead:
@@ -42,7 +43,7 @@ BASE_DECLARE_FEATURE(kGlicOrphanedReattachment);
 BASE_DECLARE_FEATURE(kGlicInvoke);
 
 BASE_DECLARE_FEATURE(kGlicSelectionOverlayPrompt);
-BASE_DECLARE_FEATURE(kGlicSelectionOverlayPromptBox);
+using glic::mojom::features::kGlicSelectionOverlayPromptBox;
 BASE_DECLARE_FEATURE(kGlicSelectionOverlayDogfoodFeedback);
 BASE_DECLARE_FEATURE_PARAM(std::string,
                            kGlicSelectionOverlayDogfoodFeedbackUrl);
