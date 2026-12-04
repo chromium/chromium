@@ -14,6 +14,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -44,10 +45,11 @@ public class ToastManager {
             new PriorityQueue<>((toast1, toast2) -> toast1.getPriority() - toast2.getPriority());
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mShowNextToastRunnable = this::showNextToast;
 
     // Handles toast events per SDK version.
     private interface ToastEvent {
-        void onShow(Toast toast);
+        void onShow(Toast toast, int showToken);
 
         void onCancel();
     }
@@ -56,6 +58,7 @@ public class ToastManager {
 
     // Toast currently showing. {@code null} if none is showing.
     private @Nullable Toast mToast;
+    private int mShowToken;
 
     static ToastManager getInstance() {
         if (sInstance == null) sInstance = new ToastManager();
@@ -71,9 +74,9 @@ public class ToastManager {
 
     private ToastManager() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            mToastEvent = new ToastEventPreR(this::toastHidden);
+            mToastEvent = new ToastEventPreR(this::scheduleNextToast);
         } else {
-            mToastEvent = new ToastEventR(this::toastHidden);
+            mToastEvent = new ToastEventR(this::onToastHidden);
         }
     }
 
@@ -103,7 +106,7 @@ public class ToastManager {
             Toast toastToRemove = null;
             while (it.hasNext()) {
                 Toast t = (Toast) it.next();
-                if (TextUtils.equals(t.getText(), toast.getText())) {
+                if (isSameToast(t, toast)) {
                     toastToRemove = t;
                     break;
                 }
@@ -121,29 +124,41 @@ public class ToastManager {
     private boolean isDuplicatedToast(Toast toast) {
         assert toast != null;
         Toast ct = getCurrentToast();
-        if (ct != null && (ct == toast || TextUtils.equals(ct.getText(), toast.getText()))) {
+        if (ct != null && isSameToast(ct, toast)) {
             return true;
         }
 
         Iterator it = mToastQueue.iterator();
         while (it.hasNext()) {
             Toast t = (Toast) it.next();
-            if (t == toast || TextUtils.equals(t.getText(), toast.getText())) {
+            if (isSameToast(t, toast)) {
                 return true;
             }
         }
         return false;
     }
 
-    private void toastHidden() {
-        mHandler.postDelayed(() -> showNextToast(), DURATION_BETWEEN_TOASTS_MS);
+    private static boolean isSameToast(Toast a, Toast b) {
+        return a == b || (b.getText() != null && TextUtils.equals(a.getText(), b.getText()));
+    }
+
+    private void onToastHidden(int showToken) {
+        if (showToken != mShowToken) return;
+        scheduleNextToast();
+    }
+
+    private void scheduleNextToast() {
+        mHandler.removeCallbacks(mShowNextToastRunnable);
+        mHandler.postDelayed(mShowNextToastRunnable, DURATION_BETWEEN_TOASTS_MS);
     }
 
     private void showNextToast() {
+        mHandler.removeCallbacks(mShowNextToastRunnable);
         mToast = mToastQueue.poll(); // Retrieves and removes head of the queue.
         if (mToast != null) {
+            int showToken = ++mShowToken;
             mToast.getAndroidToast().show();
-            mToastEvent.onShow(mToast);
+            mToastEvent.onShow(mToast, showToken);
         }
     }
 
@@ -163,7 +178,7 @@ public class ToastManager {
         }
 
         @Override
-        public void onShow(Toast toast) {
+        public void onShow(Toast toast, int showToken) {
             int durationMs =
                     (toast.getDuration() == Toast.LENGTH_SHORT)
                             ? DURATION_SHORT_MS
@@ -180,21 +195,23 @@ public class ToastManager {
 
     @RequiresApi(Build.VERSION_CODES.R)
     private static class ToastEventR implements ToastEvent {
-        private final android.widget.Toast.Callback mToastCallback;
+        private final Callback<Integer> mFinishCallback;
 
-        ToastEventR(Runnable finishRunnable) {
-            mToastCallback =
-                    new android.widget.Toast.Callback() {
-                        @Override
-                        public void onToastHidden() {
-                            finishRunnable.run();
-                        }
-                    };
+        ToastEventR(Callback<Integer> finishCallback) {
+            mFinishCallback = finishCallback;
         }
 
         @Override
-        public void onShow(Toast toast) {
-            toast.getAndroidToast().addCallback(mToastCallback);
+        public void onShow(Toast toast, int showToken) {
+            toast.getAndroidToast()
+                    .addCallback(
+                            new android.widget.Toast.Callback() {
+                                @Override
+                                public void onToastHidden() {
+                                    toast.getAndroidToast().removeCallback(this);
+                                    mFinishCallback.onResult(showToken);
+                                }
+                            });
         }
 
         @Override
@@ -215,6 +232,7 @@ public class ToastManager {
         mToastQueue.clear();
         if (mToast != null) cancel(mToast);
         mHandler.removeCallbacksAndMessages(null);
+        ++mShowToken;
     }
 
     boolean isShowingForTesting() {

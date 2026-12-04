@@ -282,6 +282,166 @@ public class ToastManagerTest {
         verify(mAndroidToastObjectNext).show();
     }
 
+    @Test
+    public void testCancelAndShowNewToastWithinCooldown_DoesNotClearCurrentToast() {
+        doReturn(mAndroidToastObject).when(mToast).getAndroidToast();
+        doReturn(mAndroidToastObjectNext).when(mToastNext).getAndroidToast();
+
+        doReturn(TOAST_MSG).when(mToast).getText();
+        doReturn(TOAST_MSG_NEXT).when(mToastNext).getText();
+
+        ToastManager toastManager = ToastManager.getInstance();
+
+        toastManager.requestShow(mToast);
+        toastManager.cancel(mToast);
+        triggerCallback(mAndroidToastObject);
+
+        // Request a new toast within the 500ms cooldown window.
+        toastManager.requestShow(mToastNext);
+        assertEquals(mToastNext, toastManager.getCurrentToast());
+        verify(mAndroidToastObjectNext).show();
+
+        // Letting the prior toast's 500ms cooldown expire must not clear the new active toast.
+        ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
+        assertEquals(mToastNext, toastManager.getCurrentToast());
+
+        toastManager.cancel(mToastNext);
+        verify(mAndroidToastObjectNext).cancel();
+    }
+
+    @Test
+    public void testLateHiddenCallbackFromCanceledToast_DoesNotClearNewToast() {
+        doReturn(mAndroidToastObject).when(mToast).getAndroidToast();
+        doReturn(mAndroidToastObjectNext).when(mToastNext).getAndroidToast();
+
+        doReturn(TOAST_MSG).when(mToast).getText();
+        doReturn(TOAST_MSG_NEXT).when(mToastNext).getText();
+
+        ToastManager toastManager = ToastManager.getInstance();
+
+        toastManager.requestShow(mToast);
+        toastManager.cancel(mToast);
+
+        // Show the new toast before the canceled toast's async R+ onToastHidden callback fires.
+        toastManager.requestShow(mToastNext);
+        assertEquals(mToastNext, toastManager.getCurrentToast());
+        verify(mAndroidToastObjectNext).show();
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            triggerCallback(mAndroidToastObject);
+        }
+        ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
+        assertEquals(mToastNext, toastManager.getCurrentToast());
+
+        toastManager.cancel(mToastNext);
+        verify(mAndroidToastObjectNext).cancel();
+    }
+
+    @Test
+    public void testNullTextToastsNotDeduplicated() {
+        doReturn(mAndroidToastObject).when(mToast).getAndroidToast();
+        doReturn(mAndroidToastObjectNext).when(mToastNext).getAndroidToast();
+        doReturn(null).when(mToast).getText();
+        doReturn(null).when(mToastNext).getText();
+
+        ToastManager toastManager = ToastManager.getInstance();
+        toastManager.requestShow(mToast);
+        toastManager.requestShow(mToastNext);
+
+        verify(mAndroidToastObject).show();
+        verify(mAndroidToastObjectNext, never()).show();
+
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        triggerCallback(mAndroidToastObject);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        verify(mAndroidToastObjectNext).show();
+    }
+
+    @Test
+    public void testCancelNullTextToastDoesNotRemoveUnrelatedQueuedNullTextToast() {
+        Toast unrelatedNullTextToast = mock(Toast.class);
+        doReturn(mAndroidToastObject).when(mToast).getAndroidToast();
+        doReturn(mAndroidToastObjectNext).when(mToastNext).getAndroidToast();
+        doReturn(TOAST_MSG).when(mToast).getText();
+        doReturn(null).when(mToastNext).getText();
+        doReturn(null).when(unrelatedNullTextToast).getText();
+
+        ToastManager toastManager = ToastManager.getInstance();
+        toastManager.requestShow(mToast);
+        toastManager.requestShow(mToastNext);
+
+        // Canceling a different text-less toast must not remove mToastNext from the queue.
+        toastManager.cancel(unrelatedNullTextToast);
+
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        triggerCallback(mAndroidToastObject);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        verify(mAndroidToastObjectNext).show();
+    }
+
+    @Test
+    public void testStaleHiddenCallbackIgnoredWhenSecondToastAlsoCanceled() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+
+        Toast toastThird = mock(Toast.class);
+        android.widget.Toast androidToastThird = mock(android.widget.Toast.class);
+        doReturn(mAndroidToastObject).when(mToast).getAndroidToast();
+        doReturn(mAndroidToastObjectNext).when(mToastNext).getAndroidToast();
+        doReturn(androidToastThird).when(toastThird).getAndroidToast();
+        doReturn(TOAST_MSG).when(mToast).getText();
+        doReturn(TOAST_MSG_NEXT).when(mToastNext).getText();
+        doReturn("third").when(toastThird).getText();
+
+        ToastManager toastManager = ToastManager.getInstance();
+        toastManager.requestShow(mToast);
+        toastManager.cancel(mToast);
+
+        // Show T2, queue T3, and cancel T2 while T1's onToastHidden is still in flight.
+        toastManager.requestShow(mToastNext);
+        toastManager.requestShow(toastThird);
+        toastManager.cancel(mToastNext);
+
+        // T1's late hidden callback must be ignored even though mToast is null.
+        triggerCallback(mAndroidToastObject);
+        ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
+        verify(androidToastThird, never()).show();
+
+        // T2's hidden callback schedules T3.
+        triggerCallback(mAndroidToastObjectNext);
+        ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
+        verify(androidToastThird).show();
+    }
+
+    @Test
+    public void testReshowSameToastInstance_StaleCallbackIgnoredAndRemoved() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+
+        doReturn(mAndroidToastObject).when(mToast).getAndroidToast();
+        doReturn(TOAST_MSG).when(mToast).getText();
+
+        ToastManager toastManager = ToastManager.getInstance();
+        toastManager.requestShow(mToast);
+        ArgumentCaptor<android.widget.Toast.Callback> firstCallbackCaptor =
+                ArgumentCaptor.forClass(android.widget.Toast.Callback.class);
+        verify(mAndroidToastObject).addCallback(firstCallbackCaptor.capture());
+
+        toastManager.cancel(mToast);
+        clearInvocations(mAndroidToastObject);
+
+        // Re-show the same Toast instance before its first onToastHidden fires.
+        toastManager.requestShow(mToast);
+        assertEquals(mToast, toastManager.getCurrentToast());
+
+        // Firing the stale first callback removes it and must not clear mToast.
+        firstCallbackCaptor.getValue().onToastHidden();
+        verify(mAndroidToastObject).removeCallback(firstCallbackCaptor.getValue());
+        ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
+        assertEquals(mToast, toastManager.getCurrentToast());
+
+        toastManager.cancel(mToast);
+        verify(mAndroidToastObject).cancel();
+    }
+
     private void triggerCallback(android.widget.Toast mockToast) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ArgumentCaptor<android.widget.Toast.Callback> callbackCaptor =

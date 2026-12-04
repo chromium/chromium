@@ -4,7 +4,7 @@
 
 package org.chromium.chrome.browser.customtabs.features.branding;
 
-import android.content.Context;
+import android.app.Activity;
 import android.os.SystemClock;
 import android.view.LayoutInflater;
 import android.widget.TextView;
@@ -12,6 +12,10 @@ import android.widget.TextView;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ApplicationStatus.ActivityStateListener;
+import org.chromium.base.ApplicationStatus.WindowFocusChangedListener;
 import org.chromium.base.CallbackController;
 import org.chromium.base.Log;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -51,14 +55,20 @@ public class BrandingController {
     private final CallbackController mCallbackController = new CallbackController();
     private final OneshotSupplierImpl<BrandingInfo> mBrandingInfo = new OneshotSupplierImpl<>();
     private final BrandingChecker mBrandingChecker;
-    private final Context mContext;
+    private final Activity mActivity;
     private final @Nullable String mAppId;
     private final String mBrowserName;
     private final int mToastTemplateId;
     private final @Nullable PureJavaExceptionReporter mExceptionReporter;
     // Non-null once initialized by onToolbarInitialized.
     private @MonotonicNonNull ToolbarBrandingDelegate mToolbarBrandingDelegate;
+    private final ActivityStateListener mActivityStateListener = this::onActivityStateChange;
+    private final WindowFocusChangedListener mWindowFocusChangedListener =
+            this::onWindowFocusChanged;
     private @Nullable Toast mToast;
+    private int mToastToken;
+    private long mPendingToastDurationMs;
+    private boolean mToastSuppressed;
     private long mToolbarInitializedTime;
     private boolean mIsDestroyed;
 
@@ -80,7 +90,7 @@ public class BrandingController {
     /**
      * Branding controller responsible for showing branding.
      *
-     * @param context Context used to fetch package information for embedded app.
+     * @param activity Activity hosting the Custom Tab or Auth Tab.
      * @param appId The ID for the embedded app. Can be {@code null}
      * @param browserName The browser name shown on the branding toast.
      * @param toastTemplateId Resource ID of the string to be shown on Toast branding UI.
@@ -88,18 +98,20 @@ public class BrandingController {
      * @param exceptionReporter Optional reporter that reports wrong state quietly.
      */
     public BrandingController(
-            Context context,
+            Activity activity,
             @Nullable String appId,
             String browserName,
             @StringRes int toastTemplateId,
             MismatchNotificationCheckerFactory mismatchNotificationCheckerFactory,
             @Nullable PureJavaExceptionReporter exceptionReporter) {
-        mContext = context;
+        mActivity = activity;
         mAppId = appId;
         mBrowserName = browserName;
         mToastTemplateId = toastTemplateId;
         mMismatchNotificationCheckerFactory = mismatchNotificationCheckerFactory;
         mExceptionReporter = exceptionReporter;
+        ApplicationStatus.registerStateListenerForActivity(mActivityStateListener, mActivity);
+        ApplicationStatus.registerWindowFocusChangedListener(mWindowFocusChangedListener);
         mBrandingInfo.onAvailable(
                 mCallbackController.makeCancelable((data) -> maybeMakeBrandingDecision()));
 
@@ -204,37 +216,114 @@ public class BrandingController {
                 durationMs);
     }
 
+    private boolean isActivityFinishingOrDestroyed() {
+        return mActivity.isFinishing() || mActivity.isDestroyed();
+    }
+
     private void showToastBranding(long durationMs) {
         if (mIsDestroyed) {
             reportErrorMessage("Toast should not get accessed after destroyed.");
             return;
         }
+        if (mToastSuppressed || durationMs <= 0 || isActivityFinishingOrDestroyed()) {
+            return;
+        }
+        @ActivityState int state = ApplicationStatus.getStateForActivity(mActivity);
+        if (state == ActivityState.CREATED
+                || state == ActivityState.STARTED
+                || (state == ActivityState.RESUMED && !mActivity.hasWindowFocus())) {
+            mPendingToastDurationMs = durationMs;
+            return;
+        }
+        if (state != ActivityState.RESUMED) {
+            return;
+        }
 
-        String toastText = mContext.getString(mToastTemplateId, mBrowserName);
+        cancelToast();
+
+        String toastText = mActivity.getString(mToastTemplateId, mBrowserName);
         TextView runInChromeTextView =
                 (TextView)
-                        LayoutInflater.from(mContext)
+                        LayoutInflater.from(mActivity)
                                 .inflate(R.layout.custom_tabs_toast_branding_layout, null, false);
         runInChromeTextView.setText(toastText);
 
         Toast toast =
-                new Toast(mContext.getApplicationContext(), /* toastView= */ runInChromeTextView);
+                new Toast(mActivity.getApplicationContext(), /* toastView= */ runInChromeTextView);
         toast.setDuration(Toast.LENGTH_LONG);
+        mToast = toast;
+        final int toastToken = ++mToastToken;
         toast.show();
         PostTask.postDelayedTask(
-                TaskTraits.UI_BEST_EFFORT,
-                mCallbackController.makeCancelable(toast::cancel),
+                TaskTraits.UI_DEFAULT,
+                mCallbackController.makeCancelable(
+                        () -> {
+                            if (mToastToken == toastToken) {
+                                cancelToast();
+                            }
+                        }),
                 durationMs);
+    }
+
+    private void onActivityStateChange(Activity activity, @ActivityState int newState) {
+        if (mIsDestroyed) return;
+        if (newState == ActivityState.RESUMED) {
+            maybeShowPendingToast();
+        } else if (newState == ActivityState.PAUSED
+                || newState == ActivityState.STOPPED
+                || newState == ActivityState.DESTROYED) {
+            mPendingToastDurationMs = 0;
+            cancelToast();
+            if (newState == ActivityState.DESTROYED) {
+                ApplicationStatus.unregisterWindowFocusChangedListener(mWindowFocusChangedListener);
+            }
+        }
+    }
+
+    private void onWindowFocusChanged(Activity activity, boolean hasFocus) {
+        if (mIsDestroyed || activity != mActivity) return;
+        if (hasFocus) {
+            maybeShowPendingToast();
+        } else {
+            mPendingToastDurationMs = 0;
+            cancelToast();
+        }
+    }
+
+    private void maybeShowPendingToast() {
+        if (mPendingToastDurationMs <= 0) return;
+        long durationMs = mPendingToastDurationMs;
+        mPendingToastDurationMs = 0;
+        showToastBranding(durationMs);
+    }
+
+    private void cancelToast() {
+        ++mToastToken;
+        if (mToast == null) return;
+        Toast toast = mToast;
+        mToast = null;
+        toast.cancel();
+    }
+
+    /**
+     * Cancels any active or pending branding toast and suppresses future toast display for this
+     * controller (e.g., when a partial Custom Tab starts its close animation).
+     */
+    public void suppressToast() {
+        mToastSuppressed = true;
+        mPendingToastDurationMs = 0;
+        cancelToast();
     }
 
     /** Prevent any updates to this instance and cancel all scheduled callbacks. */
     public void destroy() {
         mIsDestroyed = true;
+        mPendingToastDurationMs = 0;
         mCallbackController.destroy();
+        ApplicationStatus.unregisterActivityStateListener(mActivityStateListener);
+        ApplicationStatus.unregisterWindowFocusChangedListener(mWindowFocusChangedListener);
         mBrandingChecker.cancel(true);
-        if (mToast != null) {
-            mToast.cancel();
-        }
+        cancelToast();
         if (mMismatchNotificationChecker != null) {
             mMismatchNotificationChecker.destroy();
             mMismatchNotificationChecker = null;

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.customtabs.features.branding;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,13 +20,12 @@ import static org.mockito.Mockito.when;
 import static org.chromium.chrome.browser.customtabs.features.branding.BrandingController.BRANDING_CADENCE_MS;
 import static org.chromium.chrome.browser.customtabs.features.branding.BrandingController.MAX_BLANK_TOOLBAR_TIMEOUT_MS;
 
+import android.app.Activity;
 import android.content.Context;
 import android.os.SystemClock;
-
-import androidx.appcompat.view.ContextThemeWrapper;
+import android.widget.TextView;
 
 import org.junit.After;
-import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -35,11 +35,15 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSystemClock;
 import org.robolectric.shadows.ShadowToast;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.FakeTimeTestRule;
@@ -63,6 +67,8 @@ public class BrandingControllerUnitTest {
     @Mock MismatchNotificationChecker mMismatchNotificationChecker;
     @Captor ArgumentCaptor<Callback<MismatchNotificationData>> mCloseCallbackCaptor;
     private BrandingController mBrandingController;
+    private boolean mIsControllerDestroyed;
+    private ActivityController<Activity> mActivityController;
 
     @Before
     public void setup() {
@@ -71,6 +77,14 @@ public class BrandingControllerUnitTest {
 
     @After
     public void tearDown() {
+        destroyActiveControllerIfNeeded();
+        mBrandingController = null;
+        if (mActivityController != null) {
+            if (!mActivityController.get().isDestroyed()) {
+                mActivityController.destroy();
+            }
+            mActivityController = null;
+        }
         mFakeTimeTestRule.resetTimes();
         SharedPreferencesBrandingTimeStorage.getInstance().resetSharedPrefForTesting();
         ShadowSystemClock.reset();
@@ -239,16 +253,352 @@ public class BrandingControllerUnitTest {
 
     @Test
     public void testDestroyed_ToastCanceled() {
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController()
+                        .onToolbarInitialized()
+                        .idleMainLooper() // Finish Branding checker.
+                        .assertShownToastBranding(true);
+
+        ShadowToast shadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(
+                "Toast should not be canceled before controller destroyed.",
+                shadowToast.isCancelled());
+
+        tester.destroyController();
+        assertTrue(
+                "Toast should be canceled when controller destroyed.", shadowToast.isCancelled());
+    }
+
+    @Test
+    public void testToastCanceledAfterTimeout_DoesNotDoubleCancelQueuedToast() {
+        Context context = ContextUtils.getApplicationContext();
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController()
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownToastBranding(true);
+
+        ShadowToast brandingShadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(
+                "Branding toast should not be canceled before timeout.",
+                brandingShadowToast.isCancelled());
+
+        tester.advanceMills(BrandingController.TOTAL_BRANDING_DELAY_MS).idleMainLooper();
+        assertTrue(
+                "Branding toast should be canceled after timeout.",
+                brandingShadowToast.isCancelled());
+
+        // Flush ToastManager's 500ms inter-toast cooldown on pre-R before showing new toasts.
+        tester.advanceMills(600).idleMainLooper();
+        ShadowToast.reset();
+
+        // Show an active text toast first so the custom-view toast (text == null) is queued in
+        // ToastManager, where a duplicate cancel of the branding toast (also text == null) would
+        // erroneously remove it via TextUtils.equals(null, null).
+        Toast activeToast = Toast.makeText(context, "Active toast", Toast.LENGTH_LONG);
+        activeToast.show();
+        assertEquals(1, ShadowToast.shownToastCount());
+
+        TextView queuedView = new TextView(context);
+        queuedView.setText("Queued custom toast");
+        Toast queuedCustomToast = new Toast(context, queuedView);
+        queuedCustomToast.show();
+        assertEquals(1, ShadowToast.shownToastCount());
+
+        tester.destroyController();
+
+        // Cancel the active toast (which synchronously clears ToastManager's current toast on all
+        // SDK levels) and request a probe toast to trigger showNextToast() on both SDK 29 and 37.
+        activeToast.cancel();
+        Toast.makeText(context, "Probe toast", Toast.LENGTH_SHORT).show();
+
+        assertEquals(
+                "Queued custom toast should be shown next rather than dropped.",
+                2,
+                ShadowToast.shownToastCount());
+        assertEquals(queuedView, ShadowToast.getLatestToast().getView());
+        assertFalse(Shadows.shadowOf(ShadowToast.getLatestToast()).isCancelled());
+    }
+
+    @Test
+    public void testShowToastBranding_ExpiredDurationDropped() {
         new BrandingCheckTester()
                 .newBrandingController()
                 .onToolbarInitialized()
-                .idleMainLooper() // Finish Branding checker.
-                .assertShownToastBranding(true)
-                .destroyController();
+                .advanceMills(BrandingController.TOTAL_BRANDING_DELAY_MS)
+                .idleMainLooper()
+                .assertBrandingDecisionMade(BrandingDecision.TOAST)
+                .assertShownRegularLocationBar(true)
+                .assertShownToastBranding(false);
+    }
+
+    @Test
+    public void testActivity_ColdStartDefersUntilResumedAndFocused() {
+        ActivityController<Activity> controller = createActivityController().create();
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController(controller.get())
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownRegularLocationBar(true)
+                        .assertShownToastBranding(false);
+
+        controller.start();
+        tester.assertShownToastBranding(false);
+
+        // Resumed before initial window focus attaches still defers the toast.
+        tester.advanceMills(200);
+        controller.resume();
+        tester.assertShownToastBranding(false);
+
+        controller.visible().windowFocusChanged(true);
+        tester.assertShownToastBranding(true);
 
         ShadowToast shadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
-        Assert.assertTrue(
-                "Toast should be canceled when controller destroyed.", shadowToast.isCancelled());
+        assertFalse(shadowToast.isCancelled());
+
+        tester.advanceMills(BrandingController.TOTAL_BRANDING_DELAY_MS - 1).idleMainLooper();
+        assertFalse(
+                "Toast should remain active for the full branding duration after focus.",
+                shadowToast.isCancelled());
+
+        tester.advanceMills(1).idleMainLooper();
+        assertTrue(
+                "Toast should be canceled once branding duration elapses.",
+                shadowToast.isCancelled());
+    }
+
+    @Test
+    public void testActivity_ColdStartSlowResumePreservesToastDuration() {
+        ActivityController<Activity> controller = createActivityController().create();
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController(controller.get())
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownToastBranding(false);
+
+        // Cold-start latency between onCreate and onResume must not drop the branding disclosure.
+        tester.advanceMills(BrandingController.TOTAL_BRANDING_DELAY_MS + 500);
+        controller.start().resume().visible().windowFocusChanged(true);
+        tester.assertShownToastBranding(true);
+
+        ShadowToast shadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(shadowToast.isCancelled());
+
+        tester.advanceMills(BrandingController.TOTAL_BRANDING_DELAY_MS).idleMainLooper();
+        assertTrue(
+                "Toast should still be canceled after its branding duration elapses.",
+                shadowToast.isCancelled());
+    }
+
+    @Test
+    public void testBackToBackAuthTabWithinCooldown_SecondToastStillCanceled() {
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newAuthTabBrandingController()
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownToastBranding(true);
+
+        ShadowToast firstShadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(firstShadowToast.isCancelled());
+
+        // AuthTab #1 finishes and cancels its toast, triggering ToastManager's 500ms cooldown.
+        mBrandingController.suppressToast();
+        assertTrue(firstShadowToast.isCancelled());
+
+        // AuthTab #2 launches within the 500ms cooldown window and shows a second toast.
+        tester.advanceMills(100)
+                .newAuthTabBrandingController()
+                .onToolbarInitialized()
+                .idleMainLooper()
+                .assertShownToastBranding(true);
+
+        ShadowToast secondShadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(secondShadowToast.isCancelled());
+
+        // Letting AuthTab #1's 500ms cooldown fire must not clobber ToastManager.mToast.
+        tester.advanceMills(600).idleMainLooper();
+        assertFalse(
+                "Second toast should remain active before its branding timeout.",
+                secondShadowToast.isCancelled());
+
+        mBrandingController.suppressToast();
+        assertTrue(
+                "Second toast must still be cancelable after prior cooldown expires.",
+                secondShadowToast.isCancelled());
+    }
+
+    @Test
+    public void testActivity_PausedWhileShowing_CancelsToast() {
+        ActivityController<Activity> controller =
+                createActivityController().create().start().resume().visible();
+        controller.windowFocusChanged(true);
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController(controller.get())
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownToastBranding(true);
+
+        ShadowToast shadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(shadowToast.isCancelled());
+
+        controller.pause();
+        assertTrue("Toast should be canceled immediately on pause.", shadowToast.isCancelled());
+
+        ShadowToast.reset();
+        controller.resume();
+        tester.idleMainLooper().assertShownToastBranding(false);
+    }
+
+    @Test
+    public void testActivity_PausedBeforeCheckCompletes_DropsAndDoesNotResurrect() {
+        ActivityController<Activity> controller =
+                createActivityController().create().start().resume().visible();
+        controller.windowFocusChanged(true);
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController(controller.get())
+                        .onToolbarInitialized();
+
+        controller.pause();
+        tester.idleMainLooper().assertShownRegularLocationBar(true).assertShownToastBranding(false);
+
+        controller.resume();
+        tester.idleMainLooper().assertShownToastBranding(false);
+    }
+
+    @Test
+    public void testActivity_PausedBeforeResumedAfterDefer_DropsPendingToast() {
+        ActivityController<Activity> controller = createActivityController().create();
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController(controller.get())
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownToastBranding(false);
+
+        controller.start();
+        ApplicationStatus.onStateChangeForTesting(controller.get(), ActivityState.PAUSED);
+        controller.resume().visible().windowFocusChanged(true);
+        tester.idleMainLooper().assertShownToastBranding(false);
+    }
+
+    @Test
+    public void testActivity_FinishingBeforeShow_DropsToast() {
+        ActivityController<Activity> controller =
+                createActivityController().create().start().resume().visible();
+        controller.windowFocusChanged(true);
+        controller.get().finish();
+
+        new BrandingCheckTester()
+                .newBrandingController(controller.get())
+                .onToolbarInitialized()
+                .idleMainLooper()
+                .assertShownRegularLocationBar(true)
+                .assertShownToastBranding(false);
+    }
+
+    @Test
+    public void testSuppressToast_CancelsActiveAndBlocksDeferred() {
+        ActivityController<Activity> activeController =
+                createActivityController().create().start().resume().visible();
+        activeController.windowFocusChanged(true);
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController(activeController.get())
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownToastBranding(true);
+
+        ShadowToast shadowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(shadowToast.isCancelled());
+
+        mBrandingController.suppressToast();
+        assertTrue(
+                "Active toast should be canceled on suppressToast().", shadowToast.isCancelled());
+
+        SharedPreferencesBrandingTimeStorage.getInstance().resetSharedPrefForTesting();
+        ActivityController<Activity> deferredController = createActivityController().create();
+        tester.newBrandingController(deferredController.get())
+                .onToolbarInitialized()
+                .idleMainLooper()
+                .assertShownToastBranding(false);
+
+        mBrandingController.suppressToast();
+        deferredController.start().resume().visible().windowFocusChanged(true);
+        tester.idleMainLooper().assertShownToastBranding(false);
+    }
+
+    @Test
+    public void testWindowFocus_UnfocusedLaunchDefersAndFocusLossCancels() {
+        // Unfocused launch (e.g. split-screen / multi-window without window focus) must not show
+        // a toast until focus is gained.
+        ActivityController<Activity> unfocusedLaunch =
+                createActivityController().create().start().resume();
+        Shadows.shadowOf(unfocusedLaunch.get()).setInMultiWindowMode(true);
+        BrandingCheckTester tester =
+                new BrandingCheckTester()
+                        .newBrandingController(unfocusedLaunch.get())
+                        .onToolbarInitialized()
+                        .idleMainLooper()
+                        .assertShownRegularLocationBar(true)
+                        .assertShownToastBranding(false);
+
+        unfocusedLaunch.visible().windowFocusChanged(true);
+        tester.assertShownToastBranding(true);
+
+        // Single-window focus loss (e.g. overlay or PCCT background tap) cancels active toast.
+        SharedPreferencesBrandingTimeStorage.getInstance().resetSharedPrefForTesting();
+        ActivityController<Activity> singleWindowController =
+                createActivityController().create().start().resume().visible();
+        singleWindowController.windowFocusChanged(true);
+        tester.newBrandingController(singleWindowController.get())
+                .onToolbarInitialized()
+                .idleMainLooper()
+                .assertShownToastBranding(true);
+
+        ShadowToast singleWindowToast = Shadows.shadowOf(ShadowToast.getLatestToast());
+        assertFalse(singleWindowToast.isCancelled());
+        singleWindowController.windowFocusChanged(false);
+        assertTrue(
+                "Single-window focus loss should cancel active branding toast.",
+                singleWindowToast.isCancelled());
+
+        // Regaining focus after an active toast was canceled must not re-show it.
+        ShadowToast.reset();
+        singleWindowController.windowFocusChanged(true);
+        tester.idleMainLooper().assertShownToastBranding(false);
+
+        // Focus loss while deferred clears the pending toast so refocusing does not show it.
+        SharedPreferencesBrandingTimeStorage.getInstance().resetSharedPrefForTesting();
+        ActivityController<Activity> deferredFocusLoss = createActivityController().create();
+        tester.newBrandingController(deferredFocusLoss.get())
+                .onToolbarInitialized()
+                .idleMainLooper()
+                .assertShownToastBranding(false);
+
+        deferredFocusLoss.start().resume().visible().windowFocusChanged(false);
+        deferredFocusLoss.windowFocusChanged(true);
+        tester.idleMainLooper().assertShownToastBranding(false);
+
+        // Brief focus interruption before BrandingChecker finishes defers while unfocused and
+        // still shows once focus returns.
+        SharedPreferencesBrandingTimeStorage.getInstance().resetSharedPrefForTesting();
+        ActivityController<Activity> transientFocusLoss =
+                createActivityController().create().start().resume().visible();
+        transientFocusLoss.windowFocusChanged(true);
+        tester.newBrandingController(transientFocusLoss.get()).onToolbarInitialized();
+
+        transientFocusLoss.windowFocusChanged(false);
+        tester.idleMainLooper().assertShownRegularLocationBar(true).assertShownToastBranding(false);
+
+        transientFocusLoss.windowFocusChanged(true);
+        tester.assertShownToastBranding(true);
     }
 
     @Test
@@ -268,17 +618,41 @@ public class BrandingControllerUnitTest {
                 .assertShownToastBranding(true);
     }
 
+    private void destroyActiveControllerIfNeeded() {
+        if (mBrandingController != null && !mIsControllerDestroyed) {
+            mBrandingController.destroy();
+            mIsControllerDestroyed = true;
+        }
+    }
+
+    private ActivityController<Activity> createActivityController() {
+        if (mActivityController != null && !mActivityController.get().isDestroyed()) {
+            mActivityController.destroy();
+        }
+        mActivityController = Robolectric.buildActivity(Activity.class);
+        mActivityController.get().setTheme(R.style.Theme_Chromium_Activity);
+        return mActivityController;
+    }
+
     class BrandingCheckTester {
         public BrandingCheckTester newBrandingController() {
-            Context context = ContextUtils.getApplicationContext();
+            ActivityController<Activity> controller = createActivityController().setup();
+            controller.windowFocusChanged(true);
+            return newBrandingController(controller.get());
+        }
+
+        public BrandingCheckTester newBrandingController(Activity activity) {
+            destroyActiveControllerIfNeeded();
+            Context appContext = ContextUtils.getApplicationContext();
             mBrandingController =
                     new BrandingController(
-                            new ContextThemeWrapper(context, R.style.Theme_Chromium_Activity),
+                            activity,
                             "appName",
-                            context.getPackageName(),
+                            appContext.getPackageName(),
                             R.string.twa_running_in_chrome_template,
                             (appId) -> mMismatchNotificationChecker,
                             null);
+            mIsControllerDestroyed = false;
 
             // Always initialize a new mock, as some tests were testing multiple branding runs.
             mToolbarBrandingDelegate = mock(ToolbarBrandingDelegate.class);
@@ -287,15 +661,19 @@ public class BrandingControllerUnitTest {
         }
 
         public BrandingCheckTester newAuthTabBrandingController() {
-            Context context = ContextUtils.getApplicationContext();
+            destroyActiveControllerIfNeeded();
+            ActivityController<Activity> controller = createActivityController().setup();
+            controller.windowFocusChanged(true);
+            Activity activity = controller.get();
             mBrandingController =
                     new BrandingController(
-                            new ContextThemeWrapper(context, R.style.Theme_Chromium_Activity),
+                            activity,
                             /* appId= */ null,
-                            context.getPackageName(),
+                            activity.getPackageName(),
                             R.string.auth_tab_secured_by_chrome_template,
                             (appId) -> null,
                             null);
+            mIsControllerDestroyed = false;
 
             // Always initialize a new mock, as some tests were testing multiple branding runs.
             mToolbarBrandingDelegate = mock(ToolbarBrandingDelegate.class);
@@ -331,7 +709,6 @@ public class BrandingControllerUnitTest {
                     "Toast shown count does not match.",
                     shown ? 1 : 0,
                     ShadowToast.shownToastCount());
-            ToastManager.resetForTesting();
             return this;
         }
 
@@ -385,6 +762,7 @@ public class BrandingControllerUnitTest {
 
         public BrandingCheckTester destroyController() {
             mBrandingController.destroy();
+            mIsControllerDestroyed = true;
             return this;
         }
     }

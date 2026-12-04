@@ -1062,6 +1062,9 @@ public class BaseCustomTabRootUiCoordinator extends RootUiCoordinator {
      * @param finishRunnable Runnable finishing the activity after the animation.
      */
     void handleCloseAnimation(Runnable finishRunnable) {
+        if (mBrandingController != null) {
+            mBrandingController.suppressToast();
+        }
         assumeNonNull(mCustomTabHeightStrategy);
         mCustomTabHeightStrategy.handleCloseAnimation(finishRunnable);
     }
