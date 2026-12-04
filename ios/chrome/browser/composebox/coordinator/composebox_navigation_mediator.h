@@ -9,33 +9,20 @@
 
 #import "ios/chrome/browser/composebox/coordinator/composebox_url_loader.h"
 
-@class ComposeboxNavigationMediator;
-class GURL;
+@protocol BrowserCoordinatorCommands;
 class UrlLoadingBrowserAgent;
-
-// Delegate for the composebox navigation mediator.
-@protocol ComposeboxNavigationMediatorDelegate
-
-// Called when the navigation mediator requires the composebox to be
-// dismissed.
-- (void)navigationMediatorDidFinish:
-    (ComposeboxNavigationMediator*)navigationMediator;
-
-// Informs the delegate to handle a JavaScript URL.
-- (void)navigationMediator:(ComposeboxNavigationMediator*)navigationMediator
-    wantsToLoadJavaScriptURL:(const GURL&)URL;
-
-@end
 
 // A mediator for the composebox's navigation.
 @interface ComposeboxNavigationMediator : NSObject <ComposeboxURLLoader>
 
-// The delegate for this mediator.
-@property(nonatomic, weak) id<ComposeboxNavigationMediatorDelegate> delegate;
-
-// Initializes the mediator.
+// Initializes the mediator and captures the active page as the target for
+// `javascript:` URLs accepted while the composebox is open.
 - (instancetype)initWithUrlLoadingBrowserAgent:
-    (UrlLoadingBrowserAgent*)urlLoadingBrowserAgent;
+                    (UrlLoadingBrowserAgent*)urlLoadingBrowserAgent
+                     browserCoordinatorHandler:(id<BrowserCoordinatorCommands>)
+                                                   browserCoordinatorHandler
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Disconnects the mediator.
 - (void)disconnect;

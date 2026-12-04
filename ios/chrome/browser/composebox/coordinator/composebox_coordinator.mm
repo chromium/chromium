@@ -34,7 +34,6 @@
 #import "ios/chrome/browser/shared/public/commands/open_lens_input_selection_command.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
-#import "ios/chrome/browser/url_loading/model/java_script_url_target.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/web/public/web_state.h"
@@ -42,7 +41,6 @@
 @interface ComposeboxCoordinator () <ComposeboxAnimationContext,
                                      ComposeboxDebuggerCoordinatorDelegate,
                                      ComposeboxiPadAnimatorDelegate,
-                                     ComposeboxNavigationMediatorDelegate,
                                      ComposeboxViewControllerDelegate,
                                      UIViewControllerTransitioningDelegate>
 
@@ -51,7 +49,9 @@
 @implementation ComposeboxCoordinator {
   // The coordinator for the composebox.
   ComposeboxInputPlateCoordinator* _aimComposeboxCoordinator;
-  // The mediator for the web navigation.
+  // The mediator for the web navigation. Created once in `-start` and kept
+  // across iPad size class re-presentations, so `javascript:` URLs keep
+  // targeting the page shown when the composebox was opened.
   ComposeboxNavigationMediator* _navigationMediator;
   // The entrypoint that triggered the composebox.
   ComposeboxEntrypoint _entrypoint;
@@ -63,11 +63,6 @@
   ComposeboxDebuggerCoordinator* _debuggerCoordinator;
   // Parameters used to focus and initialize the composebox.
   ComposeboxFocusParams* _focusParams;
-  // The target page when the composebox was started. `javascript:` URLs only
-  // run if the active tab is still on this page, so that a navigation behind
-  // the composebox can't make them run on another page. Captured once in
-  // `-start`, so iPad size class re-presentations don't refresh it.
-  JavaScriptURLTarget _javaScriptURLTarget;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
@@ -85,10 +80,6 @@
 }
 
 - (void)start {
-  UrlLoadingBrowserAgent* urlLoadingBrowserAgent =
-      UrlLoadingBrowserAgent::FromBrowser(self.browser);
-  _javaScriptURLTarget = urlLoadingBrowserAgent->CaptureJavaScriptURLTarget();
-
   ComposeboxTheme* theme = [self createTheme];
   _viewController = [[ComposeboxViewController alloc] initWithTheme:theme];
   _viewController.modalPresentationStyle =
@@ -107,9 +98,13 @@
         static_cast<id<OmniboxPopupPresenterDelegate>>(self.baseViewController);
   }
 
+  UrlLoadingBrowserAgent* urlLoadingBrowserAgent =
+      UrlLoadingBrowserAgent::FromBrowser(self.browser);
+  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
   _navigationMediator = [[ComposeboxNavigationMediator alloc]
-      initWithUrlLoadingBrowserAgent:urlLoadingBrowserAgent];
-  _navigationMediator.delegate = self;
+      initWithUrlLoadingBrowserAgent:urlLoadingBrowserAgent
+           browserCoordinatorHandler:browserCoordinatorHandler];
 
   if (experimental_flags::IsOmniboxDebuggingEnabled()) {
     _debuggerCoordinator = [[ComposeboxDebuggerCoordinator alloc]
@@ -282,19 +277,6 @@
                          completion:^{
                            [weakSelf representViewController];
                          }];
-}
-
-#pragma mark - ComposeboxNavigationMediatorDelegate
-
-- (void)navigationMediatorDidFinish:
-    (ComposeboxNavigationMediator*)navigationMediator {
-  [self dismissComposebox];
-}
-
-- (void)navigationMediator:(ComposeboxNavigationMediator*)navigationMediator
-    wantsToLoadJavaScriptURL:(const GURL&)URL {
-  UrlLoadingBrowserAgent::FromBrowser(self.browser)
-      ->LoadJavaScriptURL(URL, _javaScriptURLTarget);
 }
 
 #pragma mark - OmniboxStateProvider

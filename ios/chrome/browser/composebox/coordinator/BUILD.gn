@@ -327,6 +327,7 @@ source_set("unit_tests") {
     "composebox_drag_and_drop_test_utils.mm",
     "composebox_input_plate_mediator_unittest.mm",
     "composebox_input_state_manager_unittest.mm",
+    "composebox_navigation_mediator_unittest.mm",
   ]
   deps = [
     ":constants",
@@ -377,7 +378,10 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/signin/model",
+    "//ios/chrome/browser/url_loading/model:test_support",
     "//ios/chrome/browser/voice/model",
+    "//ios/web/public/js_messaging",
+    "//ios/web/public/navigation",
     "//ios/web/public/test",
     "//ios/web/public/test/fakes",
     "//net",
