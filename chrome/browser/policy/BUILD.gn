@@ -337,6 +337,7 @@ source_set("policy_specific_browser_tests") {
   sources = [
     "policy_network_browsertest.cc",
     "site_isolation_policy_browsertest.cc",
+    "test/allow_cross_origin_auth_prompt_policy_browsertest.cc",
     "test/autoplay_policy_browsertest.cc",
     "test/back_forward_cache_policy_browsertest.cc",
     "test/certificate_transparency_policy_browsertest.cc",
@@ -372,6 +373,7 @@ source_set("policy_specific_browser_tests") {
     "//chrome/browser/preloading:prefs",
     "//chrome/browser/profiles:misc",
     "//chrome/browser/ui/autofill",
+    "//chrome/browser/ui/login",
     "//chrome/common",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_utils",

@@ -19,12 +19,14 @@ items:
   value: false
 owners:
 - file://components/policy/OWNERS
-- rsorokin@chromium.org
+- ydago@chromium.org
+- file://chrome/browser/ui/login/OWNERS
 schema:
   type: boolean
 supported_on:
 - chrome.*:13-
 - chrome_os:62-
+- android:161-
 tags:
 - website-sharing
 type: main
