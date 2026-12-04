@@ -4,10 +4,15 @@
 
 #include "chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.h"
 
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "base/android/device_info.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
@@ -416,6 +421,46 @@ TEST_P(AllPasswordsBottomSheetControllerReauthTest, CancelsAuthIfDestroyed) {
       kUsername1, kPassword, RequestsToFillPassword(true));
 
   EXPECT_CALL(*authenticator_ptr, Cancel());
+}
+
+// Verifies that destroying the controller while reauthentication is in progress
+// cancels authentication without invoking `dismissal_callback_` when `Cancel()`
+// synchronously runs the authentication callback.
+TEST_P(AllPasswordsBottomSheetControllerReauthTest,
+       DoesNotInvokeDismissalCallbackWhenCanceledDuringDestruction) {
+  auto authenticator = std::make_unique<MockDeviceAuthenticator>();
+  auto* authenticator_ptr = authenticator.get();
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+
+  ON_CALL(client(), IsReauthBeforeFillingRequired).WillByDefault(Return(true));
+  ON_CALL(client(), IsReauthBeforeFillingRequiredLegacy)
+      .WillByDefault(Return(true));
+  EXPECT_CALL(client(), IsReauthBeforeFillingRequired)
+      .Times(is_refactor_enabled() ? 1 : 0);
+  EXPECT_CALL(client(), IsReauthBeforeFillingRequiredLegacy)
+      .Times(is_refactor_enabled() ? 0 : 1);
+  EXPECT_CALL(*authenticator_ptr, AuthenticateWithMessage)
+      .WillOnce(MoveArg<1>(&auth_callback));
+  EXPECT_CALL(client(), GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
+
+  EXPECT_CALL(driver(), FillIntoFocusedField(/*is_password=*/true,
+                                             std::u16string(kPassword)))
+      .Times(0);
+  EXPECT_CALL(dismissal_callback(), Run()).Times(0);
+
+  all_passwords_controller()->OnCredentialSelected(
+      kUsername1, kPassword, RequestsToFillPassword(true));
+  ASSERT_TRUE(auth_callback);
+
+  testing::Mock::VerifyAndClearExpectations(authenticator_ptr);
+  EXPECT_CALL(*authenticator_ptr, Cancel()).WillOnce([&auth_callback]() {
+    EXPECT_TRUE(auth_callback.IsCancelled());
+    std::move(auth_callback).Run(/*success=*/false);
+  });
+
+  mock_view_ = nullptr;
+  all_passwords_controller_.reset();
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(

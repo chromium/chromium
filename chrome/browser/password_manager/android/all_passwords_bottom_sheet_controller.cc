@@ -87,6 +87,9 @@ AllPasswordsBottomSheetController::AllPasswordsBottomSheetController(
 }
 
 AllPasswordsBottomSheetController::~AllPasswordsBottomSheetController() {
+  // Invalidate weak pointers before canceling because `Cancel()` may
+  // synchronously invoke the authentication callback.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   if (authenticator_) {
     authenticator_->Cancel();
   }
@@ -181,7 +184,7 @@ void AllPasswordsBottomSheetController::OnCredentialSelected(
       authenticator_->AuthenticateWithMessage(
           u"",
           base::BindOnce(&AllPasswordsBottomSheetController::OnReauthCompleted,
-                         base::Unretained(this), password));
+                         weak_ptr_factory_.GetWeakPtr(), password));
       return;
     }
 
