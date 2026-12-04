@@ -153,7 +153,7 @@ bool ValidationHeaders::Match(
         response_headers.EnumerateHeader(
             nullptr, kValidationHeaders[i].related_response_header_name);
 
-    if (validator && *validator != values_[i]) {
+    if (!validator || *validator != values_[i]) {
       return false;
     }
   }
