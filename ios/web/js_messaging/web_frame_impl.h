@@ -29,6 +29,7 @@ namespace web {
 
 class JavaScriptContentWorld;
 class WebFrameImpl;
+class WebFrameTreeDetails;
 
 // A structure to represent a JavaScript execution and its error, if any.
 struct ScriptContext {
@@ -112,7 +113,8 @@ class WebFrameImpl final : public WebFrame,
       ExecuteJavaScriptCallbackWithError callback) override;
   base::WeakPtr<WebFrame> AsWeakPtr() override;
 
-  // WebFrameContentWorldAPI:
+  // WebFrameInternal:
+  WebFrameTreeDetails* GetFrameTreeDetails() override;
   bool CallJavaScriptFunctionInContentWorld(
       const std::string& name,
       const base::ListValue& parameters,
@@ -227,6 +229,11 @@ class WebFrameImpl final : public WebFrame,
   raw_ptr<web::WebState> web_state_ = nullptr;
   // The frame's content world.
   ContentWorld content_world_;
+
+  // Tree hierarchy details for this frame, or nullptr if unsupported/disabled.
+  // Declared after `frame_id_` so its destructor can safely call `GetFrameId()`
+  // while detaching from its parent.
+  std::unique_ptr<WebFrameTreeDetails> frame_tree_details_;
 
   // The list of cached JavaScript execution errors.
   std::vector<ScriptContext> cached_errors_;

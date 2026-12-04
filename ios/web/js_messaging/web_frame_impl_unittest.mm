@@ -862,4 +862,32 @@ TEST_F(WebFrameImplTest, DoesNotExecuteJavaScriptAfterWebStateDestroyed) {
                                         GetBrowserState());
 }
 
+// Tests that `GetFrameTreeDetails()` is non-null only for `kIsolatedWorld`
+// when `kWebFrameTree` is enabled.
+TEST_F(WebFrameImplTest, TreeDetailsOnlyInIsolatedWorldWhenEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(web::features::kWebFrameTree);
+
+  WebFrameImpl isolated_frame(mock_frame_info_, kFrameId,
+                              /*is_main_frame=*/true, security_origin_,
+                              &fake_web_state_, ContentWorld::kIsolatedWorld);
+  EXPECT_NE(nullptr, isolated_frame.GetFrameTreeDetails());
+
+  WebFrameImpl page_frame(mock_frame_info_, kFrameId, /*is_main_frame=*/true,
+                          security_origin_, &fake_web_state_,
+                          ContentWorld::kPageContentWorld);
+  EXPECT_EQ(nullptr, page_frame.GetFrameTreeDetails());
+}
+
+// Tests that `GetFrameTreeDetails()` is null when `kWebFrameTree` is disabled.
+TEST_F(WebFrameImplTest, TreeDetailsNullWhenFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(web::features::kWebFrameTree);
+
+  WebFrameImpl isolated_frame(mock_frame_info_, kFrameId,
+                              /*is_main_frame=*/true, security_origin_,
+                              &fake_web_state_, ContentWorld::kIsolatedWorld);
+  EXPECT_EQ(nullptr, isolated_frame.GetFrameTreeDetails());
+}
+
 }  // namespace web

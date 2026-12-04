@@ -24,6 +24,7 @@ class RenderFrameHost;
 namespace web {
 
 class ContentWebState;
+class WebFrameTreeDetails;
 
 // ContentWebFrame is a WebFrame that wraps a content::RenderFrameHost.
 class ContentWebFrame : public WebFrame,
@@ -72,6 +73,7 @@ class ContentWebFrame : public WebFrame,
       ExecuteJavaScriptCallbackWithError callback) override;
 
   // WebFrameInternal:
+  WebFrameTreeDetails* GetFrameTreeDetails() override;
   bool CallJavaScriptFunctionInContentWorld(
       const std::string& name,
       const base::ListValue& parameters,

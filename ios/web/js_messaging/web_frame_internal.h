@@ -16,9 +16,17 @@
 namespace web {
 
 class JavaScriptContentWorld;
+class WebFrameTreeDetails;
 
 class WebFrameInternal {
  public:
+  // Returns the frame tree details representing the tree hierarchy
+  // relationships (parent, children) for this frame, or nullptr if frame tree
+  // is not supported for this frame instance.
+  // Note: Tree relationships are currently only available for WebFrames in the
+  // isolated world when `kWebFrameTree` feature is enabled.
+  virtual WebFrameTreeDetails* GetFrameTreeDetails() = 0;
+
   // Calls the JavaScript function `name` in the frame context in the same
   // manner as the inherited CallJavaScriptFunction functions. `content_world`
   // is optional, but if specified, the function will be executed within that

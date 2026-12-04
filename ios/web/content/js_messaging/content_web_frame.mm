@@ -79,6 +79,10 @@ GURL ContentWebFrame::GetUrl() const {
   return render_frame_host_->GetLastCommittedURL();
 }
 
+WebFrameTreeDetails* ContentWebFrame::GetFrameTreeDetails() {
+  return nullptr;
+}
+
 BrowserState* ContentWebFrame::GetBrowserState() {
   return content_web_state_->GetBrowserState();
 }

@@ -25,6 +25,7 @@
 #import "ios/web/js_features/window_error/web_js_error_report_processor.h"
 #import "ios/web/js_messaging/java_script_content_world.h"
 #import "ios/web/js_messaging/java_script_feature_manager.h"
+#import "ios/web/js_messaging/web_frame_tree_details.h"
 #import "ios/web/js_messaging/web_view_js_utils.h"
 #import "ios/web/public/js_messaging/web_view_js_utils.h"
 #import "ios/web/public/thread/web_task_traits.h"
@@ -232,6 +233,11 @@ WebFrameImpl::WebFrameImpl(WKFrameInfo* frame_info,
   DCHECK(frame_info_);
   DCHECK(web_state_);
   web_state->AddObserver(this);
+
+  if (content_world_ == ContentWorld::kIsolatedWorld &&
+      base::FeatureList::IsEnabled(web::features::kWebFrameTree)) {
+    frame_tree_details_ = std::make_unique<WebFrameTreeDetails>(this);
+  }
 }
 
 WebFrameImpl::~WebFrameImpl() {
@@ -265,6 +271,10 @@ GURL WebFrameImpl::GetUrl() const {
 
 BrowserState* WebFrameImpl::GetBrowserState() {
   return GetWebState() ? GetWebState()->GetBrowserState() : nullptr;
+}
+
+WebFrameTreeDetails* WebFrameImpl::GetFrameTreeDetails() {
+  return frame_tree_details_.get();
 }
 
 bool WebFrameImpl::CallJavaScriptFunctionInContentWorld(

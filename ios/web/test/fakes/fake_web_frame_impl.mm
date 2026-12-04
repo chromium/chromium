@@ -14,6 +14,7 @@
 #import "base/strings/string_util.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/values.h"
+#import "ios/web/js_messaging/web_frame_tree_details.h"
 #import "ios/web/public/thread/web_task_traits.h"
 #import "ios/web/public/thread/web_thread.h"
 
@@ -126,6 +127,15 @@ void FakeWebFrameImpl::set_url(GURL url) {
 
 BrowserState* FakeWebFrameImpl::GetBrowserState() {
   return browser_state_;
+}
+
+WebFrameTreeDetails* FakeWebFrameImpl::GetFrameTreeDetails() {
+  return frame_tree_details_.get();
+}
+
+void FakeWebFrameImpl::SetFrameTreeDetails(
+    std::unique_ptr<WebFrameTreeDetails> frame_tree_details) {
+  frame_tree_details_ = std::move(frame_tree_details);
 }
 
 void FakeWebFrameImpl::SetJavaScriptFunctionCallback(
