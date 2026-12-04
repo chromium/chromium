@@ -835,6 +835,7 @@ source_set("platform_browser_tests") {
     "test/browsing_history_policy_browsertest.cc",
     "test/dinosaur_easter_egg_policy_browsertest.cc",
     "test/file_system_write_ask_for_urls_policy_browsertest.cc",
+    "test/file_system_write_blocked_for_urls_policy_browsertest.cc",
     "test/media_stream_policy_browsertest.cc",
     "test/policy_refresh_rate_browsertest.cc",
   ]
@@ -881,6 +882,7 @@ source_set("platform_browser_tests") {
     "//ui/base",
     "//ui/events:dom_keycode_converter",
     "//ui/events:events_base",
+    "//ui/shell_dialogs",
     "//url",
   ]
 }
