@@ -20,6 +20,7 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/schemeful_site.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace site_protection {
@@ -41,7 +42,7 @@ SiteFamiliarityProcessSelectionDeferringCondition::
     ~SiteFamiliarityProcessSelectionDeferringCondition() = default;
 
 void SiteFamiliarityProcessSelectionDeferringCondition::OnRequestRedirected() {
-  if (fetcher_.fetch_url() == navigation_handle().GetURL()) {
+  if (last_evaluated_url_ == navigation_handle().GetURL()) {
     return;
   }
   StartFetching();
@@ -64,6 +65,10 @@ SiteFamiliarityProcessSelectionDeferringCondition::OnWillSelectFinalProcess(
 }
 
 void SiteFamiliarityProcessSelectionDeferringCondition::StartFetching() {
+  // Record the URL before checking any fast paths so OnRequestRedirected()
+  // tracks every hop, even when a fast path skips calling `fetcher_.Start()`.
+  last_evaluated_url_ = navigation_handle().GetURL();
+
   if (base::FeatureList::IsEnabled(kSkipSiteFamiliarityDeferralForSameSite)) {
     content::WebContents* web_contents = navigation_handle().GetWebContents();
     if (web_contents) {
@@ -78,7 +83,7 @@ void SiteFamiliarityProcessSelectionDeferringCondition::StartFetching() {
       const GURL& last_url = main_frame->GetLastCommittedURL();
       if (!last_url.is_empty() && last_url.SchemeIsHTTPOrHTTPS() &&
           main_frame->GetSiteInstance()->IsSameSiteWithURL(
-              navigation_handle().GetURL())) {
+              last_evaluated_url_)) {
         weak_factory_.InvalidateWeakPtrs();
         std::optional<bool> v8_opts_disabled =
             AreV8OptimizationsDisabled(web_contents);
@@ -89,7 +94,7 @@ void SiteFamiliarityProcessSelectionDeferringCondition::StartFetching() {
           CRSBLOG
               << "SiteFamiliarityProcessSelectionDeferringCondition "
                  "decision [URL]: "
-              << navigation_handle().GetURL()
+              << last_evaluated_url_
               << " [Verdict]: Not-evaluated (Same-site with main frame origin: "
               << main_frame->GetLastCommittedOrigin() << ")";
           return;
@@ -100,7 +105,7 @@ void SiteFamiliarityProcessSelectionDeferringCondition::StartFetching() {
 
   verdict_ = std::nullopt;
   fetcher_.Start(
-      navigation_handle().GetURL(),
+      last_evaluated_url_,
       base::BindOnce(
           &SiteFamiliarityProcessSelectionDeferringCondition::OnComputedVerdict,
           weak_factory_.GetWeakPtr()));

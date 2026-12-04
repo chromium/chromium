@@ -51,9 +51,6 @@ class SiteFamiliarityFetcher {
   // Cancels any in-progress fetches.
   void Start(const GURL& url, Callback callback);
 
-  // The GURL for which site familiarity is being computed.
-  const GURL& fetch_url() { return fetch_url_; }
-
   // Set a URL as familiar for testing purposes.
   static void SetUrlFamiliarForTesting(const GURL& url);
 

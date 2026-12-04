@@ -69,13 +69,20 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include <atomic>
+
+#include "base/check.h"
+#include "base/strings/strcat.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/browser/site_protection/site_familiarity_fetcher.h"
+#include "chrome/browser/site_protection/site_familiarity_process_selection_deferring_condition.h"
 #include "chrome/browser/site_protection/site_familiarity_utils.h"
 #include "components/safe_browsing/core/browser/db/fake_database_manager.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 
 using FamiliarityVerdict = site_protection::SiteFamiliarityFetcher::Verdict;
 #endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
@@ -1179,6 +1186,96 @@ IN_PROC_BROWSER_TEST_F(JavascriptOptimizerBrowserTest_UseSiteFamiliarity,
       content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
   EXPECT_EQ(kChildOrigin, child_frame->GetLastCommittedOrigin());
   EXPECT_TRUE(AreV8OptimizationsDisabledForRenderFrame(child_frame));
+}
+
+// Test harness that serves `/bounce-via-a`, which 302-redirects its first
+// request through `a.com`'s `/server-redirect-302` endpoint back to the
+// identical `/bounce-via-a` URL, and serves a 200 HTML response on the second
+// request.
+class JavascriptOptimizerBrowserTest_UseSiteFamiliarityRedirectBounce
+    : public JavascriptOptimizerBrowserTest_UseSiteFamiliarity {
+ public:
+  void SetUpOnMainThread() override {
+    embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
+        &JavascriptOptimizerBrowserTest_UseSiteFamiliarityRedirectBounce::
+            HandleBounceRequest,
+        base::Unretained(this)));
+    JavascriptOptimizerBrowserTest_UseSiteFamiliarity::SetUpOnMainThread();
+  }
+
+ protected:
+  void InitFeatures(base::test::ScopedFeatureList& feature_list) override {
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/
+        {features::kProcessSelectionDeferringConditions,
+         content_settings::features::kBlockV8OptimizerOnUnfamiliarSites,
+         site_protection::kSkipSiteFamiliarityDeferralForSameSite},
+        /*disabled_features=*/{});
+  }
+
+  int bounce_request_count() const { return bounce_request_count_.load(); }
+
+ private:
+  std::unique_ptr<net::test_server::HttpResponse> HandleBounceRequest(
+      const net::test_server::HttpRequest& request) {
+    if (request.relative_url != "/bounce-via-a") {
+      return nullptr;
+    }
+    const int request_num = bounce_request_count_.fetch_add(1) + 1;
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    if (request_num == 1) {
+      auto host_it = request.headers.find("Host");
+      CHECK(host_it != request.headers.end());
+      const GURL bounce_url(
+          base::StrCat({"https://", host_it->second, request.relative_url}));
+      const GURL redirect_on_a(
+          base::StrCat({"https://a.com:", request.base_url.port(),
+                        "/server-redirect-302?", bounce_url.spec()}));
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader("Location", redirect_on_a.spec());
+      return response;
+    }
+    response->set_code(net::HTTP_OK);
+    response->set_content_type("text/html");
+    response->set_content("<html><body>bounced</body></html>");
+    return response;
+  }
+
+  std::atomic<int> bounce_request_count_{0};
+};
+
+// Test that an unfamiliar navigation `b.com/bounce-via-a -> a.com (familiar,
+// same-site with primary main frame) -> b.com/bounce-via-a` still disables V8
+// optimizations on `b.com`, including for subsequent navigations to `b.com` in
+// the same BrowsingInstance.
+IN_PROC_BROWSER_TEST_F(
+    JavascriptOptimizerBrowserTest_UseSiteFamiliarityRedirectBounce,
+    ExpectOptimizationDisabledAfterSameSiteRedirectBounce) {
+  const GURL kFamiliarUrl =
+      embedded_https_test_server().GetURL("a.com", "/simple.html");
+  const GURL kUnfamiliarBounceUrl =
+      embedded_https_test_server().GetURL("b.com", "/bounce-via-a");
+  const GURL kUnfamiliarDirectUrl =
+      embedded_https_test_server().GetURL("b.com", "/simple.html");
+
+  MarkAsFamiliar(kFamiliarUrl);
+  CheckSiteFamiliarity(kUnfamiliarBounceUrl, FamiliarityVerdict::kUnfamiliar);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), kFamiliarUrl));
+  ASSERT_FALSE(AreV8OptimizationsDisabledOnActiveWebContents());
+
+  // Renderer-initiated navigation keeps the same BrowsingInstance while
+  // bouncing `b.com -> a.com -> b.com`.
+  ASSERT_TRUE(
+      content::NavigateToURLFromRenderer(web_contents(), kUnfamiliarBounceUrl));
+  EXPECT_EQ(2, bounce_request_count());
+  EXPECT_EQ(kUnfamiliarBounceUrl, web_contents()->GetLastCommittedURL());
+  EXPECT_TRUE(AreV8OptimizationsDisabledOnActiveWebContents());
+
+  // Subsequent renderer-initiated navigation to `b.com` in the same
+  // BrowsingInstance must also keep V8 optimizations disabled.
+  ASSERT_TRUE(
+      content::NavigateToURLFromRenderer(web_contents(), kUnfamiliarDirectUrl));
+  EXPECT_TRUE(AreV8OptimizationsDisabledOnActiveWebContents());
 }
 
 // Check that v8-optimization is disabled for data: <iframe> when

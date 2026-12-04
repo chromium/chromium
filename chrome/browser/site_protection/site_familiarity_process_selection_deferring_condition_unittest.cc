@@ -1347,6 +1347,83 @@ TEST_F(SiteFamiliaritySameSiteSkipFamiliarityCheckTest,
   CheckSiteUnfamiliar(navigation_handle);
 }
 
+// Test that redirecting from an unfamiliar URL to a URL same-site with a
+// familiar main frame while the initial history lookup is pending, and then
+// bouncing back to the identical unfamiliar URL, re-evaluates familiarity
+// instead of retaining the familiar fast-path verdict.
+TEST_F(SiteFamiliaritySameSiteSkipFamiliarityCheckTest,
+       SameSiteRedirectBounceDuringPendingQuery) {
+  const GURL kMainFrameUrl("https://www.example.com/");
+  NavigateAndCommit(kMainFrameUrl);
+  static_cast<content::MockRenderProcessHost*>(main_rfh()->GetProcess())
+      ->SetAreV8OptimizationsDisabled(false);
+
+  const GURL kUnfamiliarUrl("https://www.bar.com/landing.html");
+  const GURL kSameSiteRedirectUrl("https://www.example.com/redirect");
+  SetSiteEngagementScore(kUnfamiliarUrl,
+                         kMinSiteEngagementScoreForFamiliarity - 1);
+
+  auto* mock_history_service =
+      static_cast<ManualCallbackEmptyHistoryService*>(history_service());
+
+  content::MockNavigationHandle navigation_handle(kUnfamiliarUrl, main_rfh());
+  SiteFamiliarityProcessSelectionDeferringCondition condition(
+      navigation_handle);
+  EXPECT_EQ(1u, mock_history_service->GetNumQueuedCallbacks());
+
+  // Redirect to `kSameSiteRedirectUrl` while the initial history lookup for
+  // `kUnfamiliarUrl` is still in flight, then bounce back to `kUnfamiliarUrl`.
+  navigation_handle.set_url(kSameSiteRedirectUrl);
+  condition.OnRequestRedirected();
+
+  navigation_handle.set_url(kUnfamiliarUrl);
+  condition.OnRequestRedirected();
+  EXPECT_EQ(2u, mock_history_service->GetNumQueuedCallbacks());
+
+  MockConditionCallback callback;
+  EXPECT_EQ(content::ProcessSelectionDeferringCondition::Result::kDefer,
+            condition.OnWillSelectFinalProcess(callback.Get()));
+
+  // The first queued callback was invalidated when the redirect started a new
+  // lookup and must be ignored; the second completes the re-evaluated
+  // `kUnfamiliarUrl` lookup.
+  mock_history_service->RunNextCallback();
+  EXPECT_FALSE(callback.was_run());
+  mock_history_service->RunNextCallback();
+  EXPECT_TRUE(callback.was_run());
+  CheckSiteUnfamiliar(navigation_handle);
+}
+
+// Test that when the primary main frame has V8 optimizations disabled, a
+// navigation to a familiar site that bounces through a same-site URL on the
+// unfamiliar main frame's site and back to the familiar URL still evaluates as
+// familiar.
+TEST_F(SiteFamiliaritySameSiteSkipFamiliarityCheckTest,
+       SameSiteRedirectBounceToFamiliarSiteWhenMainFrameUnfamiliar) {
+  const GURL kUnfamiliarMainFrameUrl("https://www.example.com/");
+  NavigateAndCommit(kUnfamiliarMainFrameUrl);
+  static_cast<content::MockRenderProcessHost*>(main_rfh()->GetProcess())
+      ->SetAreV8OptimizationsDisabled(true);
+
+  const GURL kFamiliarUrl("https://www.familiar.com/app");
+  const GURL kSameSiteRedirectUrl("https://www.example.com/callback");
+  SetSiteEngagementScore(kFamiliarUrl, kMinSiteEngagementScoreForFamiliarity);
+
+  content::MockNavigationHandle navigation_handle(kFamiliarUrl, main_rfh());
+  SiteFamiliarityProcessSelectionDeferringCondition condition(
+      navigation_handle);
+
+  navigation_handle.set_url(kSameSiteRedirectUrl);
+  condition.OnRequestRedirected();
+
+  navigation_handle.set_url(kFamiliarUrl);
+  condition.OnRequestRedirected();
+
+  EXPECT_EQ(content::ProcessSelectionDeferringCondition::Result::kProceed,
+            condition.OnWillSelectFinalProcess(base::OnceClosure()));
+  CheckSiteFamiliar(navigation_handle);
+}
+
 // SiteFamiliarityDefaultSearchEngineTestBase subclass for tests that run site
 // familiarity calculations for DSE navigations.
 class SiteFamiliarityDefaultSearchEngineRunFamiliarityCheckTest
