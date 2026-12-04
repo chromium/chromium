@@ -1,0 +1,346 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+package org.chromium.chrome.browser.contextmenu;
+
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
+
+import org.chromium.base.ContextUtils;
+import org.chromium.base.TriState;
+import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.blink_public.common.ContextMenuDataMediaFlags;
+import org.chromium.blink_public.common.ContextMenuDataMediaType;
+import org.chromium.chrome.R;
+import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator.ContextMenuMode;
+import org.chromium.chrome.browser.download.DownloadUtils;
+import org.chromium.chrome.browser.firstrun.FirstRunStatus;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicKeyedService;
+import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
+import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
+import org.chromium.chrome.browser.glic.GlicMetrics;
+import org.chromium.chrome.browser.glic.GlicMetricsJni;
+import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileJni;
+import org.chromium.chrome.browser.share.ShareDelegate;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabContextMenuItemDelegate;
+import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
+import org.chromium.components.embedder_support.contextmenu.ContextMenuNativeDelegate;
+import org.chromium.components.embedder_support.contextmenu.ContextMenuParams;
+import org.chromium.content_public.browser.RenderFrameHost;
+import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.listmenu.MenuModelBridge;
+import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.mojom.MenuSourceType;
+import org.chromium.url.GURL;
+import org.chromium.url.JUnitTestGURLs;
+
+import java.util.List;
+
+/** Robolectric unit tests for {@link ChromeContextMenuPopulator} Glic entry point metrics. */
+@RunWith(BaseRobolectricTestRunner.class)
+@DisableFeatures({
+    ChromeFeatureList.ANDROID_KEYBOARD_SHORTCUT_HINTS,
+    ChromeFeatureList.CONTEXTUAL_TASKS_ENTRY_POINTS,
+    ChromeFeatureList.ENABLE_DOWNLOAD_SAVE_AS_CONTEXT_MENU,
+})
+public class ChromeContextMenuPopulatorUnitTest {
+    private static final GURL IMAGE_URL = new GURL("https://www.example.com/image.png");
+
+    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+
+    @Mock private TabContextMenuItemDelegate mItemDelegate;
+    @Mock private Tab mTab;
+    @Mock private ShareDelegate mShareDelegate;
+    @Mock private ContextMenuNativeDelegate mNativeDelegate;
+    @Mock private WebContents mWebContents;
+    @Mock private RenderFrameHost mRenderFrameHost;
+    @Mock private Profile mProfile;
+    @Mock private Profile.Natives mProfileNatives;
+    @Mock private GlicKeyedService mGlicKeyedService;
+    @Mock private GlicMetrics.Natives mGlicMetricsJni;
+    @Mock private ForcedSigninStatusProvider mForcedSigninStatusProvider;
+    @Mock private MenuModelBridge mMenuModelBridge;
+
+    @Before
+    public void setUp() {
+        DownloadUtils.setIsDownloadRestrictedByPolicyForTesting(TriState.FALSE);
+        FirstRunStatus.setFirstRunFlowComplete(true);
+        ForcedSigninStatusProvider.setInstanceForTesting(mForcedSigninStatusProvider);
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
+        ProfileJni.setInstanceForTesting(mProfileNatives);
+        when(mProfileNatives.fromWebContents(mWebContents)).thenReturn(mProfile);
+        GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
+        GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);
+        when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Consumer");
+
+        when(mItemDelegate.getWebContents()).thenReturn(mWebContents);
+        when(mItemDelegate.getTab()).thenReturn(mTab);
+        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
+        when(mNativeDelegate.getRenderFrameHost()).thenReturn(mRenderFrameHost);
+    }
+
+    @After
+    public void tearDown() {
+        FirstRunStatus.setFirstRunFlowComplete(false);
+        DownloadUtils.setIsDownloadRestrictedByPolicyForTesting(TriState.NOT_SET);
+    }
+
+    private ChromeContextMenuPopulator createPopulator(ContextMenuParams params) {
+        return new ChromeContextMenuPopulator(
+                mItemDelegate,
+                () -> mShareDelegate,
+                List.of(),
+                ContextMenuMode.NORMAL,
+                ContextUtils.getApplicationContext(),
+                params,
+                mNativeDelegate);
+    }
+
+    private ContextMenuParams createLinkParams() {
+        return new ContextMenuParams(
+                /* nativePtr= */ null,
+                mMenuModelBridge,
+                ContextMenuDataMediaType.NONE,
+                ContextMenuDataMediaFlags.MEDIA_NONE,
+                JUnitTestGURLs.EXAMPLE_URL,
+                JUnitTestGURLs.URL_1,
+                /* linkText= */ "Link",
+                /* unfilteredLinkUrl= */ JUnitTestGURLs.URL_1,
+                /* srcUrl= */ GURL.emptyGURL(),
+                /* titleText= */ "",
+                /* referrer= */ null,
+                /* canSaveMedia= */ false,
+                /* triggeringTouchXDp= */ 0,
+                /* triggeringTouchYDp= */ 0,
+                MenuSourceType.MOUSE,
+                /* openedFromHighlight= */ false,
+                /* openedFromInterestFor= */ false,
+                /* additionalNavigationParams= */ null);
+    }
+
+    private ContextMenuParams createPageParams(GURL pageUrl) {
+        return new ContextMenuParams(
+                /* nativePtr= */ null,
+                mMenuModelBridge,
+                ContextMenuDataMediaType.NONE,
+                ContextMenuDataMediaFlags.MEDIA_NONE,
+                pageUrl,
+                /* linkUrl= */ GURL.emptyGURL(),
+                /* linkText= */ "",
+                /* unfilteredLinkUrl= */ GURL.emptyGURL(),
+                /* srcUrl= */ GURL.emptyGURL(),
+                /* titleText= */ "",
+                /* referrer= */ null,
+                /* canSaveMedia= */ false,
+                /* triggeringTouchXDp= */ 0,
+                /* triggeringTouchYDp= */ 0,
+                MenuSourceType.MOUSE,
+                /* openedFromHighlight= */ false,
+                /* openedFromInterestFor= */ false,
+                /* additionalNavigationParams= */ null);
+    }
+
+    private ContextMenuParams createImageParams() {
+        return new ContextMenuParams(
+                /* nativePtr= */ null,
+                mMenuModelBridge,
+                ContextMenuDataMediaType.IMAGE,
+                ContextMenuDataMediaFlags.MEDIA_NONE,
+                JUnitTestGURLs.EXAMPLE_URL,
+                /* linkUrl= */ GURL.emptyGURL(),
+                /* linkText= */ "",
+                /* unfilteredLinkUrl= */ GURL.emptyGURL(),
+                IMAGE_URL,
+                /* titleText= */ "Image",
+                /* referrer= */ null,
+                /* canSaveMedia= */ false,
+                /* triggeringTouchXDp= */ 0,
+                /* triggeringTouchYDp= */ 0,
+                MenuSourceType.MOUSE,
+                /* openedFromHighlight= */ false,
+                /* openedFromInterestFor= */ false,
+                /* additionalNavigationParams= */ null);
+    }
+
+    @Test
+    public void testAskGeminiLink_consumerProfileRecordsConsumerMetric() {
+        ChromeContextMenuPopulator populator = createPopulator(createLinkParams());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Glic.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectIntRecord(
+                                "Glic.Consumer.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectNoRecords("Glic.Enterprise.EntryPoint.Click.Other")
+                        .build();
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_ask_gemini));
+
+        verify(mGlicKeyedService).invoke(mTab, GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testAskGeminiLink_enterpriseProfileRecordsEnterpriseMetric() {
+        when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Enterprise");
+        ChromeContextMenuPopulator populator = createPopulator(createLinkParams());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Glic.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectIntRecord(
+                                "Glic.Enterprise.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectNoRecords("Glic.Consumer.EntryPoint.Click.Other")
+                        .build();
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_ask_gemini));
+
+        verify(mGlicKeyedService).invoke(mTab, GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testAskGeminiPage_enterpriseProfileOnNtpRecordsEnterpriseNtpMetric() {
+        when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Enterprise");
+        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.NTP_URL);
+        ChromeContextMenuPopulator populator =
+                createPopulator(createPageParams(JUnitTestGURLs.NTP_URL));
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Glic.EntryPoint.Click.Ntp",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_PAGE)
+                        .expectIntRecord(
+                                "Glic.Enterprise.EntryPoint.Click.Ntp",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_PAGE)
+                        .expectNoRecords("Glic.Consumer.EntryPoint.Click.Ntp")
+                        .build();
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_ask_gemini));
+
+        verify(mGlicKeyedService).invoke(mTab, GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_PAGE);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testAskGeminiImage_enterpriseProfileRecordsEnterpriseMetric() {
+        when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Enterprise");
+        ChromeContextMenuPopulator populator = createPopulator(createImageParams());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Glic.EntryPoint.Click.Other", GlicInvocationSource.SHARED_IMAGE)
+                        .expectIntRecord(
+                                "Glic.Enterprise.EntryPoint.Click.Other",
+                                GlicInvocationSource.SHARED_IMAGE)
+                        .expectNoRecords("Glic.Consumer.EntryPoint.Click.Other")
+                        .build();
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_ask_gemini_image));
+
+        verify(mGlicKeyedService).shareContextImage(mTab, mRenderFrameHost, IMAGE_URL);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testAskGeminiLink_nullProfileWhenWebContentsClosedSkipsActionAndMetrics() {
+        ChromeContextMenuPopulator populator = Mockito.spy(createPopulator(createLinkParams()));
+        when(mMenuModelBridge.populateModelList()).thenReturn(new ModelList());
+        doReturn(false).when(populator).shouldShowDeveloperMenu();
+        doReturn(true).when(populator).shouldShowAskGeminiForLink();
+        populator.buildContextMenu();
+
+        when(mItemDelegate.getWebContents()).thenReturn(null);
+        when(mProfileNatives.fromWebContents(null)).thenReturn(null);
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Glic.EntryPoint.Click.Other")
+                        .expectNoRecords("Glic.Consumer.EntryPoint.Click.Other")
+                        .expectNoRecords("Glic.Enterprise.EntryPoint.Click.Other")
+                        .expectIntRecord("Glic.WebContentsContextMenu.Link", 0)
+                        .build();
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_ask_gemini));
+        populator.onMenuClosed();
+
+        verify(mGlicKeyedService, never()).invoke(any(), anyInt());
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testAskGeminiImage_nullProfileWhenWebContentsClosedSkipsActionAndMetrics() {
+        ChromeContextMenuPopulator populator = Mockito.spy(createPopulator(createImageParams()));
+        when(mMenuModelBridge.populateModelList()).thenReturn(new ModelList());
+        doReturn(false).when(populator).shouldShowDeveloperMenu();
+        doReturn(true).when(populator).shouldShowAskGeminiForImage();
+        populator.buildContextMenu();
+
+        when(mItemDelegate.getWebContents()).thenReturn(null);
+        when(mProfileNatives.fromWebContents(null)).thenReturn(null);
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Glic.EntryPoint.Click.Other")
+                        .expectNoRecords("Glic.Consumer.EntryPoint.Click.Other")
+                        .expectNoRecords("Glic.Enterprise.EntryPoint.Click.Other")
+                        .expectIntRecord("Glic.WebContentsContextMenu.Image", 0)
+                        .build();
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_ask_gemini_image));
+        populator.onMenuClosed();
+
+        verify(mGlicKeyedService, never()).shareContextImage(any(), any(), any());
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testAskGeminiLink_nullTabUrlRecordsUnderOther() {
+        when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Enterprise");
+        when(mTab.getUrl()).thenReturn(null);
+        ChromeContextMenuPopulator populator = createPopulator(createLinkParams());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Glic.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectIntRecord(
+                                "Glic.Enterprise.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectNoRecords("Glic.Consumer.EntryPoint.Click.Other")
+                        .expectNoRecords("Glic.EntryPoint.Click.Ntp")
+                        .expectNoRecords("Glic.Enterprise.EntryPoint.Click.Ntp")
+                        .build();
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_ask_gemini));
+
+        verify(mGlicKeyedService).invoke(mTab, GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK);
+        watcher.assertExpected();
+    }
+}

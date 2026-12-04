@@ -555,9 +555,10 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
     }
 
     private static void recordGlicEntryPointClick(
-            @GlicInvocationSource int source, @Nullable Tab tab) {
-        boolean isNtp = tab != null && UrlUtilities.isNtpUrl(tab.getUrl());
-        GlicMetrics.recordEntryPointClick(source, isNtp);
+            Profile profile, @GlicInvocationSource int source, Tab tab) {
+        GURL url = tab.getUrl();
+        boolean isNtp = url != null && UrlUtilities.isNtpUrl(url);
+        GlicMetrics.recordEntryPointClick(profile, source, isNtp);
     }
 
     @Override
@@ -1550,19 +1551,22 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             recordContextMenuSelection(ContextMenuUma.Action.ASK_GEMINI);
             @GlicInvocationSource int source = getAskGeminiInvocationSource();
             Tab askGeminiTab = getTab();
-            recordGlicEntryPointClick(source, askGeminiTab);
-            mClickedGlicSource = source;
-            if (askGeminiTab != null) {
-                GlicKeyedServiceHandler.invoke(getProfile(), askGeminiTab, source);
+            Profile profile = getProfile();
+            if (askGeminiTab != null && profile != null) {
+                recordGlicEntryPointClick(profile, source, askGeminiTab);
+                mClickedGlicSource = source;
+                GlicKeyedServiceHandler.invoke(profile, askGeminiTab, source);
             }
         } else if (itemId == R.id.contextmenu_ask_gemini_image) {
             recordContextMenuSelection(ContextMenuUma.Action.ASK_GEMINI_IMAGE);
             Tab askGeminiImageTab = getTab();
-            recordGlicEntryPointClick(GlicInvocationSource.SHARED_IMAGE, askGeminiImageTab);
-            mClickedGlicSource = GlicInvocationSource.SHARED_IMAGE;
-            if (askGeminiImageTab != null) {
+            Profile profile = getProfile();
+            if (askGeminiImageTab != null && profile != null) {
+                recordGlicEntryPointClick(
+                        profile, GlicInvocationSource.SHARED_IMAGE, askGeminiImageTab);
+                mClickedGlicSource = GlicInvocationSource.SHARED_IMAGE;
                 GlicKeyedServiceHandler.shareContextImage(
-                        getProfile(),
+                        profile,
                         askGeminiImageTab,
                         mNativeDelegate.getRenderFrameHost(),
                         mParams.getSrcUrl());

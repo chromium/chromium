@@ -96,6 +96,8 @@ import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
+import org.chromium.chrome.browser.glic.GlicMetrics;
+import org.chromium.chrome.browser.glic.GlicMetricsJni;
 import org.chromium.chrome.browser.gsa.GSAUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.lens.LensEntryPoint;
@@ -206,6 +208,7 @@ public class ChromeContextMenuPopulatorTest {
     @Mock private TranslateBridge.Natives mTranslateBridgeMock;
     @Mock private KeyboardShortcuts.Natives mKeyboardShortcutsJniMock;
     @Mock private GlicKeyedService mGlicKeyedService;
+    @Mock private GlicMetrics.Natives mGlicMetricsJni;
     @Captor private ArgumentCaptor<Callback<Uri>> mImageSavedCallbackCaptor;
     @Captor private ArgumentCaptor<Callback<Boolean>> mPolicyCallbackCaptor;
 
@@ -267,6 +270,8 @@ public class ChromeContextMenuPopulatorTest {
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
         ProfileJni.setInstanceForTesting(mProfileNatives);
         when(mProfileNatives.fromWebContents(eq(mWebContents))).thenReturn(mProfile);
+        GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);
+        when(mGlicMetricsJni.getMetricsInfix(any())).thenReturn("Consumer");
 
         IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
         when(mIdentityServicesProvider.getIdentityManager(any())).thenReturn(mIdentityManager);
@@ -4579,6 +4584,10 @@ public class ChromeContextMenuPopulatorTest {
                                 ChromeContextMenuPopulator.ContextMenuUma.Action.ASK_GEMINI_IMAGE)
                         .expectIntRecord(
                                 "Glic.EntryPoint.Click.Other", GlicInvocationSource.SHARED_IMAGE)
+                        .expectIntRecord(
+                                "Glic.Consumer.EntryPoint.Click.Other",
+                                GlicInvocationSource.SHARED_IMAGE)
+                        .expectNoRecords("Glic.Enterprise.EntryPoint.Click.Other")
                         .build();
 
         mPopulator.onItemSelected(R.id.contextmenu_ask_gemini_image);
@@ -4603,6 +4612,10 @@ public class ChromeContextMenuPopulatorTest {
                         .expectIntRecord(
                                 "Glic.EntryPoint.Click.Other",
                                 GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectIntRecord(
+                                "Glic.Consumer.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_LINK)
+                        .expectNoRecords("Glic.Enterprise.EntryPoint.Click.Other")
                         .build();
 
         mPopulator.onItemSelected(R.id.contextmenu_ask_gemini);
@@ -4630,6 +4643,10 @@ public class ChromeContextMenuPopulatorTest {
                         .expectIntRecord(
                                 "Glic.EntryPoint.Click.Other",
                                 GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_PAGE)
+                        .expectIntRecord(
+                                "Glic.Consumer.EntryPoint.Click.Other",
+                                GlicInvocationSource.WEB_CONTENTS_CONTEXT_MENU_PAGE)
+                        .expectNoRecords("Glic.Enterprise.EntryPoint.Click.Other")
                         .build();
 
         mPopulator.onItemSelected(R.id.contextmenu_ask_gemini);

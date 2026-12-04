@@ -72,22 +72,12 @@ public class GlicMetrics {
     /**
      * Recorded when a Glic entry point is clicked.
      *
-     * @param source The GlicInvocationSource that triggered the click.
-     * @param isNtp Whether the active tab is a New Tab Page.
-     */
-    public static void recordEntryPointClick(@GlicInvocationSource int source, boolean isNtp) {
-        recordEntryPointClick(/* profile= */ null, source, isNtp);
-    }
-
-    /**
-     * Recorded when a Glic entry point is clicked.
-     *
-     * @param profile The Profile where the click occurred, or null if unavailable.
+     * @param profile The Profile where the click occurred.
      * @param source The GlicInvocationSource that triggered the click.
      * @param isNtp Whether the active tab is a New Tab Page.
      */
     public static void recordEntryPointClick(
-            @Nullable Profile profile, @GlicInvocationSource int source, boolean isNtp) {
+            Profile profile, @GlicInvocationSource int source, boolean isNtp) {
         String tabContext = isNtp ? "Ntp" : "Other";
         String suffix = "EntryPoint.Click." + tabContext;
         RecordHistogram.recordEnumeratedHistogram(
