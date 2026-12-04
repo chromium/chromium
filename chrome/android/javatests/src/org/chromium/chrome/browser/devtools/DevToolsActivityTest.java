@@ -96,14 +96,22 @@ public class DevToolsActivityTest {
         Tab inspectedTab = mTestRule.startOnBlankPage().getTab();
 
         DevToolsActivity activity = openDevToolsAndWait(inspectedTab);
+        // Wait on WebContents directly: DevTools starts loading before TabImpl wraps it, so
+        // Tab.isLoading() stays false and Tab.getUrl() exposes the pending entry before commit
+        // (which would let navigationEntryCommitted dismiss PageInfo right after opening).
         CriteriaHelper.pollUiThread(
                 () -> {
                     Tab devToolsTab = activity.getActivityTab();
-                    return devToolsTab != null
-                            && UrlConstants.DEVTOOLS_SCHEME.equals(devToolsTab.getUrl().getScheme())
-                            && !devToolsTab.isLoading();
+                    if (devToolsTab == null) return false;
+                    WebContents devToolsContents = devToolsTab.getWebContents();
+                    return devToolsContents != null
+                            && UrlConstants.DEVTOOLS_SCHEME.equals(
+                                    devToolsContents.getLastCommittedUrl().getScheme())
+                            && !devToolsContents.isLoading();
                 },
-                "DevTools frontend page did not finish loading.");
+                "DevTools frontend page did not finish loading.",
+                CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
 
         runOnUiThreadBlocking(
                 () -> {
