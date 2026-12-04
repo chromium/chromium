@@ -4085,6 +4085,22 @@ TEST_F(RenderWidgetHostTest, SetHungRendererDelayUpdatesTimeout) {
   EXPECT_EQ(host_->GetHungRendererDelayForTesting(), base::Seconds(3));
 }
 
+// The renderer can send AutoscrollFling when the browser has no autoscroll in
+// progress, for example when the browser rejected its AutoscrollStart. The
+// fling must be ignored.
+TEST_F(RenderWidgetHostTest, AutoscrollFlingWithoutAutoscrollIsIgnored) {
+  ASSERT_FALSE(host_->IsAutoscrollInProgress());
+  host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+
+  static_cast<blink::mojom::FrameWidgetHost*>(host_.get())
+      ->AutoscrollFling(gfx::Vector2dF(0, 1));
+
+  EXPECT_FALSE(host_->IsAutoscrollInProgress());
+  MockWidgetInputHandler::MessageVector dispatched_events =
+      host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+  EXPECT_EQ(0u, dispatched_events.size());
+}
+
 TEST_F(RenderWidgetHostTest, ZoomToFindInPageRectBoundsCheck) {
   view_->SetBounds(gfx::Rect(0, 0, 200, 200));
 

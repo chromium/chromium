@@ -3567,7 +3567,7 @@ void RenderWidgetHostImpl::UpdateFullscreenGrantCount() {
 }
 
 void RenderWidgetHostImpl::AutoscrollStart(const gfx::PointF& position) {
-  if (!GetInputEventRouter()) {
+  if (!view_ || !GetInputEventRouter()) {
     return;
   }
   input::RenderWidgetTargeter::AutoscrollStatus status =
@@ -3594,7 +3594,14 @@ void RenderWidgetHostImpl::AutoscrollFling(const gfx::Vector2dF& velocity) {
     return;
   }
 
-  CHECK(autoscroll_in_progress_);
+  // The renderer can send a fling when no autoscroll is in progress: the
+  // browser may have rejected its AutoscrollStart, or ended the autoscroll
+  // while this message was in flight. The renderer cannot know about either,
+  // so this is not a bad message. Ignore the fling.
+  if (!autoscroll_in_progress_) {
+    return;
+  }
+
   if (!sent_autoscroll_scroll_begin_ && velocity != gfx::Vector2dF()) {
     // Send a GSB event with valid delta hints.
     WebGestureEvent scroll_begin =
@@ -3623,6 +3630,11 @@ void RenderWidgetHostImpl::AutoscrollFling(const gfx::Vector2dF& velocity) {
 
 void RenderWidgetHostImpl::AutoscrollEnd() {
   autoscroll_in_progress_ = false;
+  // An autoscroll that was still waiting for its middle click to be targeted
+  // ends here too. Otherwise the pending state would outlive it and swallow
+  // the flings of the next autoscroll.
+  autoscroll_targeting_pending_ = false;
+  pending_autoscroll_fling_velocity_.reset();
 
   if (auto* router = GetInputEventRouter()) {
     router->SetAutoScrollInProgress(GetView(), autoscroll_in_progress_);
