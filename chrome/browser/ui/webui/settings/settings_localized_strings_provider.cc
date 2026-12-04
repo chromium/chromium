@@ -44,7 +44,6 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_shortcut_manager.h"
 #include "chrome/browser/regional_capabilities/regional_capabilities_service_factory.h"
-#include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/account_consistency_mode_manager_factory.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
@@ -2556,15 +2555,8 @@ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
                           ProfileShortcutManager::IsFeatureEnabled());
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  auto* profile_entry =
-      g_browser_process->profile_manager()
-          ? g_browser_process->profile_manager()
-                ->GetProfileAttributesStorage()
-                .GetProfileAttributesWithPath(profile->GetPath())
-          : nullptr;
-  html_source->AddBoolean(
-      "signinAvailable",
-      AccountConsistencyModeManager::IsDiceSignInAllowed(profile_entry));
+  html_source->AddBoolean("signinAvailable",
+                          settings_utils::IsSigninAvailable(profile));
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)

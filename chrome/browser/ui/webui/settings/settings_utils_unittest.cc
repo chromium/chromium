@@ -17,6 +17,7 @@
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "components/variations/service/test_variations_service.h"
@@ -28,6 +29,12 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
@@ -284,5 +291,28 @@ TEST(SettingsUtilsTest, FixupAndValidateStartupPage) {
   EXPECT_TRUE(FixupAndValidateStartupPage("about:settings", &fixed_url));
   EXPECT_EQ("chrome://settings/", fixed_url.spec());
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST(SettingsUtilsTest, IsSigninAvailable) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+  TestingProfile* profile = profile_manager.CreateTestingProfile("p1");
+  EXPECT_TRUE(IsSigninAvailable(profile));
+
+  ProfileAttributesEntry* entry =
+      profile_manager.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(profile->GetPath());
+  ASSERT_NE(nullptr, entry);
+  entry->SetProfileManagementEnrollmentToken("enrollment-token");
+  EXPECT_FALSE(IsSigninAvailable(profile));
+}
+#else
+TEST(SettingsUtilsTest, IsSigninAvailable) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  EXPECT_FALSE(IsSigninAvailable(&profile));
+}
+#endif
 
 }  // namespace settings_utils
