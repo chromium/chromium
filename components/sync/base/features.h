@@ -198,6 +198,12 @@ BASE_DECLARE_FEATURE(kSyncRecordDeviceStatisticsMetrics);
 // statistics metrics.
 BASE_DECLARE_FEATURE(kSyncRecordDeviceStatisticsMetricsJitter);
 
+// If enabled, extends Send Tab to Self (entries, target devices, Android
+// notifications, and ChromeOS Birch) and `DeviceInfoPrefs` local cache GUID
+// retention (shared across Sync consumers) to a 14-day expiration threshold
+// instead of 10 days.
+BASE_DECLARE_FEATURE(kSyncCrossDevice14DayExpiry);
+
 }  // namespace syncer
 
 #endif  // COMPONENTS_SYNC_BASE_FEATURES_H_

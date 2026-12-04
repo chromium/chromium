@@ -4,6 +4,7 @@
 
 #include "components/send_tab_to_self/send_tab_to_self_bridge.h"
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -27,12 +28,14 @@
 #include "components/send_tab_to_self/pref_names.h"
 #include "components/send_tab_to_self/proto/send_tab_to_self.pb.h"
 #include "components/send_tab_to_self/proto_conversions.h"
+#include "components/send_tab_to_self/send_tab_to_self_entry.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sync/base/features.h"
 #include "components/sync/model/entity_change.h"
 #include "components/sync/model/in_memory_metadata_change_list.h"
 #include "components/sync/model/metadata_batch.h"
+#include "components/sync/model/model_error.h"
 #include "components/sync/protocol/data_type_state.pb.h"
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/sync_enums.pb.h"
@@ -52,6 +55,7 @@ namespace send_tab_to_self {
 
 namespace {
 
+using base::test::ScopedFeatureList;
 using syncer::RemoteDeviceInfo;
 using testing::_;
 using testing::AllOf;
@@ -146,6 +150,25 @@ MATCHER_P(GuidIs, e, "") {
   return testing::ExplainMatchResult(e, arg->GetGUID(), result_listener);
 }
 
+RemoteDeviceInfo MakeRemoteDeviceInfo(const syncer::DeviceInfo& device) {
+  return RemoteDeviceInfo(device.client_name(), device.guid(),
+                          device.form_factor(), device.os_type(),
+                          device.last_updated_timestamp(),
+                          /*has_high_precision_timestamp=*/false);
+}
+
+// Wraps `ScopedFeatureList` so `SendTabToSelfBridgeTest` subclasses can
+// initialize `kSyncCrossDevice14DayExpiry` before `TaskEnvironment` starts
+// worker threads and destroy it after `TearDown()`.
+struct ScopedUnifiedExpiryFeature {
+  ScopedUnifiedExpiryFeature() = default;
+  explicit ScopedUnifiedExpiryFeature(bool enabled) {
+    feature_list.InitWithFeatureState(syncer::kSyncCrossDevice14DayExpiry,
+                                      enabled);
+  }
+  ScopedFeatureList feature_list;
+};
+
 class SendTabToSelfBridgeTest : public testing::Test {
  public:
   SendTabToSelfBridgeTest(const SendTabToSelfBridgeTest&) = delete;
@@ -154,6 +177,10 @@ class SendTabToSelfBridgeTest : public testing::Test {
  protected:
   SendTabToSelfBridgeTest()
       : store_(syncer::DataTypeStoreTestUtil::CreateInMemoryStoreForTest()) {}
+
+  explicit SendTabToSelfBridgeTest(bool enable_unified_expiry)
+      : unified_expiry_feature_(enable_unified_expiry),
+        store_(syncer::DataTypeStoreTestUtil::CreateInMemoryStoreForTest()) {}
 
   void SetUp() override {
     pref_service_.registry()->RegisterStringPref(
@@ -302,6 +329,10 @@ class SendTabToSelfBridgeTest : public testing::Test {
   }
 
  private:
+  // Must be initialized before `task_environment_` to avoid mutating the global
+  // `FeatureList` after background threads exist.
+  ScopedUnifiedExpiryFeature unified_expiry_feature_;
+
   base::SimpleTestClock clock_;
 
   // Required for in-memory DataTypeStore to post tasks and mock time.
@@ -1041,13 +1072,15 @@ TEST_F(SendTabToSelfBridgeTest, PreserveDissmissalAfterRestartBridge) {
   EXPECT_TRUE(bridge()->GetEntryByGUID(guids[0])->GetNotificationDismissed());
 }
 
+// Verifies that expired entries are removed during bridge initialization while
+// non-expired entries are preserved.
 TEST_F(SendTabToSelfBridgeTest, ExpireEntryDuringInit) {
   InitializeBridge();
 
   const sync_pb::SendTabToSelfSpecifics expired_specifics =
       CreateSpecifics(1, AdvanceAndGetTime());
 
-  AdvanceAndGetTime(kExpiryTime / 2.0);
+  AdvanceAndGetTime(GetExpiryTime() / 2.0);
 
   const sync_pb::SendTabToSelfSpecifics not_expired_specifics =
       CreateSpecifics(2, AdvanceAndGetTime());
@@ -1064,7 +1097,7 @@ TEST_F(SendTabToSelfBridgeTest, ExpireEntryDuringInit) {
 
   ShutdownBridge();
 
-  AdvanceAndGetTime(kExpiryTime / 2.0);
+  AdvanceAndGetTime(GetExpiryTime() / 2.0);
 
   EXPECT_CALL(*mock_observer(), OnEntriesRemovedRemotely(SizeIs(1)));
   EXPECT_CALL(*processor(), Delete(_, _, _));
@@ -1077,6 +1110,8 @@ TEST_F(SendTabToSelfBridgeTest, ExpireEntryDuringInit) {
             bridge()->GetEntryByGUID(guids[0])->GetURL().spec());
 }
 
+// Verifies that expiring an opened, unactivated entry targeting the local
+// device logs the expired-without-activation metric.
 TEST_F(SendTabToSelfBridgeTest, ExpireOpenedEntryDuringInitLogsMetric) {
   InitializeBridge();
 
@@ -1096,8 +1131,8 @@ TEST_F(SendTabToSelfBridgeTest, ExpireOpenedEntryDuringInitLogsMetric) {
 
   ShutdownBridge();
 
-  // Advance clock past expiry (11 days).
-  AdvanceAndGetTime(kExpiryTime + base::Days(1));
+  // Advance clock past expiry.
+  AdvanceAndGetTime(GetExpiryTime() + base::Days(1));
 
   base::HistogramTester histogram_tester;
 
@@ -1118,6 +1153,8 @@ TEST_F(SendTabToSelfBridgeTest, ExpireOpenedEntryDuringInitLogsMetric) {
                                     0);
 }
 
+// Verifies that expiring an opened entry targeting another device does not log
+// the expired-without-activation metric.
 TEST_F(SendTabToSelfBridgeTest,
        ExpireOpenedEntryNonLocalTargetDoesNotLogMetric) {
   InitializeBridge();
@@ -1136,8 +1173,8 @@ TEST_F(SendTabToSelfBridgeTest,
 
   ShutdownBridge();
 
-  // Advance clock past expiry (11 days).
-  AdvanceAndGetTime(kExpiryTime + base::Days(1));
+  // Advance clock past expiry.
+  AdvanceAndGetTime(GetExpiryTime() + base::Days(1));
 
   base::HistogramTester histogram_tester;
 
@@ -1156,6 +1193,8 @@ TEST_F(SendTabToSelfBridgeTest,
                                     0);
 }
 
+// Verifies that expiring an already-activated entry does not log the
+// expired-without-activation metric.
 TEST_F(SendTabToSelfBridgeTest, ExpireActivatedEntryDoesNotLogMetric) {
   InitializeBridge();
 
@@ -1174,8 +1213,8 @@ TEST_F(SendTabToSelfBridgeTest, ExpireActivatedEntryDoesNotLogMetric) {
 
   ShutdownBridge();
 
-  // Advance clock past expiry (11 days).
-  AdvanceAndGetTime(kExpiryTime + base::Days(1));
+  // Advance clock past expiry.
+  AdvanceAndGetTime(GetExpiryTime() + base::Days(1));
 
   base::HistogramTester histogram_tester;
 
@@ -1194,6 +1233,8 @@ TEST_F(SendTabToSelfBridgeTest, ExpireActivatedEntryDoesNotLogMetric) {
                                     0);
 }
 
+// Verifies that already-expired incoming entries are deleted from sync rather
+// than added locally.
 TEST_F(SendTabToSelfBridgeTest, AddExpiredEntry) {
   InitializeBridge();
 
@@ -1205,7 +1246,7 @@ TEST_F(SendTabToSelfBridgeTest, AddExpiredEntry) {
   const sync_pb::SendTabToSelfSpecifics expired_specifics =
       CreateSpecifics(1, AdvanceAndGetTime());
 
-  AdvanceAndGetTime(kExpiryTime);
+  AdvanceAndGetTime(GetExpiryTime());
 
   const sync_pb::SendTabToSelfSpecifics not_expired_specifics =
       CreateSpecifics(2, AdvanceAndGetTime());
@@ -1221,6 +1262,110 @@ TEST_F(SendTabToSelfBridgeTest, AddExpiredEntry) {
   std::vector<std::string> guids = bridge()->GetAllGuids();
   EXPECT_EQ(1ul, guids.size());
   EXPECT_EQ(not_expired_specifics.url(),
+            bridge()->GetEntryByGUID(guids[0])->GetURL().spec());
+}
+
+// Fixture with `kSyncCrossDevice14DayExpiry` explicitly disabled before
+// `TaskEnvironment` creation.
+class SendTabToSelfBridgeDefaultExpiryTest : public SendTabToSelfBridgeTest {
+ protected:
+  SendTabToSelfBridgeDefaultExpiryTest()
+      : SendTabToSelfBridgeTest(/*enable_unified_expiry=*/false) {}
+};
+
+// Fixture with `kSyncCrossDevice14DayExpiry` explicitly enabled before
+// `TaskEnvironment` creation.
+class SendTabToSelfBridgeUnifiedExpiryTest : public SendTabToSelfBridgeTest {
+ protected:
+  SendTabToSelfBridgeUnifiedExpiryTest()
+      : SendTabToSelfBridgeTest(/*enable_unified_expiry=*/true) {}
+};
+
+// Verifies that with `kSyncCrossDevice14DayExpiry` enabled, 11-day-old entries
+// are kept while entries at the exact 14-day boundary are garbage-collected
+// during init.
+TEST_F(SendTabToSelfBridgeUnifiedExpiryTest,
+       ExpireEntryDuringInitWithUnifiedExpiry) {
+  InitializeBridge();
+
+  const base::Time initial_time = AdvanceAndGetTime();
+  const sync_pb::SendTabToSelfSpecifics expired_specifics =
+      CreateSpecifics(1, initial_time);
+
+  AdvanceAndGetTime(base::Days(3));
+
+  const sync_pb::SendTabToSelfSpecifics retained_specifics =
+      CreateSpecifics(2, clock()->Now());
+
+  sync_pb::DataTypeState state = StateWithEncryption("ekn");
+  std::unique_ptr<syncer::MetadataChangeList> metadata_changes =
+      bridge()->CreateMetadataChangeList();
+  metadata_changes->UpdateDataTypeState(state);
+
+  std::optional<syncer::ModelError> error =
+      bridge()->ApplyIncrementalSyncChanges(
+          std::move(metadata_changes),
+          EntityAddList({expired_specifics, retained_specifics}));
+  ASSERT_FALSE(error);
+
+  ShutdownBridge();
+
+  // Advance 11 days: entry 1 is exactly 14 days old (expired) and entry 2 is
+  // 11 days old (still valid under 14-day expiry, despite exceeding the 10-day
+  // default).
+  AdvanceAndGetTime(base::Days(11));
+
+  EXPECT_CALL(*mock_observer(),
+              OnEntriesRemovedRemotely(ElementsAre(expired_specifics.guid())));
+  EXPECT_CALL(*processor(), Delete(expired_specifics.guid(), _, _));
+
+  InitializeBridge();
+
+  std::vector<std::string> guids = bridge()->GetAllGuids();
+  ASSERT_THAT(guids, ElementsAre(retained_specifics.guid()));
+  EXPECT_EQ(retained_specifics.url(),
+            bridge()->GetEntryByGUID(guids[0])->GetURL().spec());
+}
+
+// Verifies that with `kSyncCrossDevice14DayExpiry` enabled, incoming 11-day-old
+// entries are accepted while entries at the exact 14-day boundary are deleted
+// from sync.
+TEST_F(SendTabToSelfBridgeUnifiedExpiryTest, AddExpiredEntryWithUnifiedExpiry) {
+  InitializeBridge();
+
+  sync_pb::DataTypeState state = StateWithEncryption("ekn");
+  std::unique_ptr<syncer::MetadataChangeList> metadata_changes =
+      bridge()->CreateMetadataChangeList();
+  metadata_changes->UpdateDataTypeState(state);
+
+  const base::Time initial_time = AdvanceAndGetTime();
+  const sync_pb::SendTabToSelfSpecifics expired_specifics =
+      CreateSpecifics(1, initial_time);
+
+  AdvanceAndGetTime(base::Days(3));
+
+  const sync_pb::SendTabToSelfSpecifics retained_specifics =
+      CreateSpecifics(2, clock()->Now());
+
+  // Advance 11 days: entry 1 is exactly 14 days old (expired) and entry 2 is
+  // 11 days old (still valid under 14-day expiry).
+  AdvanceAndGetTime(base::Days(11));
+
+  EXPECT_CALL(*processor(), Delete(expired_specifics.guid(), _, _));
+  EXPECT_CALL(
+      *mock_observer(),
+      OnEntriesAddedRemotely(ElementsAre(GuidIs(retained_specifics.guid()))));
+
+  std::optional<syncer::ModelError> error =
+      bridge()->ApplyIncrementalSyncChanges(
+          std::move(metadata_changes),
+          EntityAddList({expired_specifics, retained_specifics}));
+
+  ASSERT_FALSE(error);
+
+  std::vector<std::string> guids = bridge()->GetAllGuids();
+  ASSERT_THAT(guids, ElementsAre(retained_specifics.guid()));
+  EXPECT_EQ(retained_specifics.url(),
             bridge()->GetEntryByGUID(guids[0])->GetURL().spec());
 }
 
@@ -1556,8 +1701,9 @@ TEST_F(SendTabToSelfBridgeTest, NotifyRemoteSendTabToSelfEntryAdded) {
   EXPECT_EQ(2ul, bridge()->GetAllGuids().size());
 }
 
-// Tests that only devices that are not expired are returned.
-TEST_F(SendTabToSelfBridgeTest,
+// Tests that only devices that are not expired under the default 10-day
+// threshold are returned when `kSyncCrossDevice14DayExpiry` is disabled.
+TEST_F(SendTabToSelfBridgeDefaultExpiryTest,
        GetTargetDeviceInfoSortedList_NoExpiredDevices) {
   InitializeBridge();
 
@@ -1569,14 +1715,34 @@ TEST_F(SendTabToSelfBridgeTest,
       "valid_guid", "valid_device_name", clock()->Now() - base::Days(1));
   AddTestDevice(valid_device.get());
 
-  RemoteDeviceInfo target_device_info(
-      valid_device->client_name(), valid_device->guid(),
-      valid_device->form_factor(), valid_device->os_type(),
-      valid_device->last_updated_timestamp(),
-      /*has_high_precision_timestamp=*/false);
+  EXPECT_THAT(bridge()->GetTargetDeviceInfoSortedList(),
+              ElementsAre(MakeRemoteDeviceInfo(*valid_device)));
+}
+
+// Tests that with `kSyncCrossDevice14DayExpiry` enabled, target devices active
+// within 14 days (including 11 days and exact 14-day boundary) are returned,
+// while devices older than 14 days are excluded.
+TEST_F(SendTabToSelfBridgeUnifiedExpiryTest,
+       GetTargetDeviceInfoSortedList_UnifiedDeviceExpiration) {
+  InitializeBridge();
+
+  std::unique_ptr<syncer::DeviceInfo> expired_device =
+      CreateDevice("expired_guid", "expired_device_name",
+                   clock()->Now() - base::Days(14) - base::Seconds(1));
+  AddTestDevice(expired_device.get());
+
+  std::unique_ptr<syncer::DeviceInfo> boundary_device = CreateDevice(
+      "boundary_guid", "boundary_device_name", clock()->Now() - base::Days(14));
+  AddTestDevice(boundary_device.get());
+
+  std::unique_ptr<syncer::DeviceInfo> eleven_day_device =
+      CreateDevice("eleven_day_guid", "eleven_day_device_name",
+                   clock()->Now() - base::Days(11));
+  AddTestDevice(eleven_day_device.get());
 
   EXPECT_THAT(bridge()->GetTargetDeviceInfoSortedList(),
-              ElementsAre(target_device_info));
+              ElementsAre(MakeRemoteDeviceInfo(*eleven_day_device),
+                          MakeRemoteDeviceInfo(*boundary_device)));
 }
 
 TEST_F(SendTabToSelfBridgeTest, NotifyRemoteSendTabToSelfEntryOpened) {
@@ -2298,6 +2464,9 @@ TEST_F(SendTabToSelfBridgeTest, ReceivedTimePropagatesFromRemoteUpdate) {
   EXPECT_TRUE(entry->IsReceived());
 }
 
+// Verifies that `activated_time` propagates from remote updates without
+// logging local receiver activation metrics, and that the entry expires during
+// GC.
 TEST_F(SendTabToSelfBridgeTest, ActivatedTimePropagatesFromRemoteUpdate) {
   InitializeBridge();
 
@@ -2339,9 +2508,9 @@ TEST_F(SendTabToSelfBridgeTest, ActivatedTimePropagatesFromRemoteUpdate) {
   histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.ActivatedEntryPoint",
                                     0);
 
-  // Advance past expiry time (11 days) and trigger GC during re-initialization.
+  // Advance past expiry time and trigger GC during re-initialization.
   ShutdownBridge();
-  AdvanceAndGetTime(kExpiryTime + base::Days(1));
+  AdvanceAndGetTime(GetExpiryTime() + base::Days(1));
 
   InitializeBridge();
 

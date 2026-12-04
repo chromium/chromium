@@ -23,6 +23,7 @@
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sessions/core/session_constants.h"
+#include "components/sync/base/features.h"
 #include "components/sync/protocol/send_tab_to_self_specifics.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -31,6 +32,7 @@ namespace send_tab_to_self {
 
 namespace {
 
+using base::test::ScopedFeatureList;
 using ::testing::_;
 using ::testing::ElementsAre;
 using ::testing::Eq;
@@ -198,14 +200,36 @@ TEST(SendTabToSelfEntry, FromProto_InvalidUrl) {
             SendTabToSelfEntry::FromProto(pb_entry, base::Time::FromTimeT(10)));
 }
 
-// Tests that the send tab to self entry expiry works as expected
-TEST(SendTabToSelfEntry, IsExpired) {
+// Verifies the exact 10-day expiration boundary when
+// `kSyncCrossDevice14DayExpiry` is disabled.
+TEST(SendTabToSelfEntry, IsExpiredWithDefaultExpiry) {
+  ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(syncer::kSyncCrossDevice14DayExpiry);
+  const base::Time shared_time = base::Time::FromTimeT(10);
   const SendTabToSelfEntry entry("1", GURL("http://example.com"), "bar",
-                                 base::Time::FromTimeT(10), "device1",
-                                 "device1", PageContext(), NavigationHistory());
+                                 shared_time, "device1", "device1",
+                                 PageContext(), NavigationHistory());
 
-  EXPECT_TRUE(entry.IsExpired(base::Time::FromTimeT(11) + base::Days(10)));
-  EXPECT_FALSE(entry.IsExpired(base::Time::FromTimeT(11)));
+  EXPECT_FALSE(entry.IsExpired(shared_time - base::Days(15)));
+  EXPECT_FALSE(
+      entry.IsExpired(shared_time + base::Days(10) - base::Microseconds(1)));
+  EXPECT_TRUE(entry.IsExpired(shared_time + base::Days(10)));
+}
+
+// Verifies that entries expire at 14 days instead of 10 days when
+// `kSyncCrossDevice14DayExpiry` is enabled.
+TEST(SendTabToSelfEntry, IsExpiredWithUnifiedExpiry) {
+  ScopedFeatureList feature_list{syncer::kSyncCrossDevice14DayExpiry};
+  const base::Time shared_time = base::Time::FromTimeT(10);
+  const SendTabToSelfEntry entry("1", GURL("http://example.com"), "bar",
+                                 shared_time, "device1", "device1",
+                                 PageContext(), NavigationHistory());
+
+  EXPECT_FALSE(entry.IsExpired(shared_time - base::Days(15)));
+  EXPECT_FALSE(entry.IsExpired(shared_time + base::Days(10)));
+  EXPECT_FALSE(
+      entry.IsExpired(shared_time + base::Days(14) - base::Microseconds(1)));
+  EXPECT_TRUE(entry.IsExpired(shared_time + base::Days(14)));
 }
 
 // Tests that the send tab to self entry rejects strings that are not utf8.

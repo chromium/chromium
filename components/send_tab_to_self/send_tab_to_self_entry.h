@@ -22,7 +22,8 @@ namespace send_tab_to_self {
 
 class SendTabToSelfLocal;
 
-inline constexpr base::TimeDelta kExpiryTime = base::Days(10);
+// Returns the duration after which a `SendTabToSelfEntry` expires.
+base::TimeDelta GetExpiryTime();
 
 // Maximum size of the PageContext proto in bytes. Arbitrarily chosen as
 // sensible threshold to avoid running into the per-entity size limit enforced

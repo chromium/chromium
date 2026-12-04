@@ -13,6 +13,7 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
@@ -34,6 +35,7 @@
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/deletion_origin.h"
+#include "components/sync/base/features.h"
 #include "components/sync/model/data_type_local_change_processor.h"
 #include "components/sync/model/entity_change.h"
 #include "components/sync/model/metadata_batch.h"
@@ -59,7 +61,11 @@ void RecordSendResultAndRunCallback(
 
 constexpr base::TimeDelta kDedupeTime = base::Seconds(5);
 
-constexpr base::TimeDelta kDeviceExpiration = base::Days(10);
+base::TimeDelta GetDeviceExpiration() {
+  return base::FeatureList::IsEnabled(syncer::kSyncCrossDevice14DayExpiry)
+             ? base::Days(14)
+             : base::Days(10);
+}
 
 // Converts a time field from sync protobufs to a time object.
 base::Time ProtoTimeToTime(int64_t proto_t) {
@@ -729,7 +735,7 @@ SendTabToSelfBridge::GetTargetDeviceInfoSortedList() {
 
   return syncer::GetRemoteDeviceInfoSortedList(
       *device_info_tracker_, GetSessionTimestamps(session_sync_service_),
-      clock_->Now() - kDeviceExpiration);
+      clock_->Now() - GetDeviceExpiration());
 }
 
 std::optional<syncer::RemoteDeviceInfo>

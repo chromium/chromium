@@ -7,12 +7,15 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/time/clock.h"
 #include "base/time/default_clock.h"
+#include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/sync/base/features.h"
 
 namespace syncer {
 namespace {
@@ -26,8 +29,12 @@ const char kDeviceInfoRecentGUIDsWithTimestamps[] =
 const char kCacheGuidKey[] = "cache_guid";
 const char kTimestampKey[] = "timestamp";
 
-// The max time a local device's cached GUIDs will be stored.
-constexpr base::TimeDelta kMaxTimeDeltaLocalCacheGuidsStored = base::Days(10);
+// Returns the max time a local device's cached GUIDs will be stored.
+base::TimeDelta GetMaxTimeDeltaLocalCacheGuidsStored() {
+  return base::FeatureList::IsEnabled(kSyncCrossDevice14DayExpiry)
+             ? base::Days(14)
+             : base::Days(10);
+}
 
 // The max number of local device most recent cached GUIDs that will be stored
 // in preferences.
@@ -99,9 +106,11 @@ void DeviceInfoPrefs::AddLocalCacheGuid(const std::string& cache_guid) {
 }
 
 void DeviceInfoPrefs::GarbageCollectExpiredCacheGuids() {
+  const base::Time min_creation_time =
+      clock_->Now() - GetMaxTimeDeltaLocalCacheGuidsStored();
   ScopedListPrefUpdate update_cache_guids(pref_service_,
                                           kDeviceInfoRecentGUIDsWithTimestamps);
-  update_cache_guids->EraseIf([this](const auto& dict) {
+  update_cache_guids->EraseIf([min_creation_time](const auto& dict) {
     // Avoid crashes if the preference contains corrupt entries that are not
     // dictionaries, and meanwhile clean up these corrupt entries.
     if (!dict.is_dict()) {
@@ -118,7 +127,7 @@ void DeviceInfoPrefs::GarbageCollectExpiredCacheGuids() {
 
     const base::Time creation_time =
         base::Time::FromDeltaSinceWindowsEpoch(base::Days(*days_since_epoch));
-    return creation_time < clock_->Now() - kMaxTimeDeltaLocalCacheGuidsStored;
+    return creation_time < min_creation_time;
   });
 }
 

@@ -147,4 +147,6 @@ BASE_FEATURE(kSyncRecordDeviceStatisticsMetrics,
 BASE_FEATURE(kSyncRecordDeviceStatisticsMetricsJitter,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kSyncCrossDevice14DayExpiry, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace syncer

@@ -33,7 +33,7 @@ class DeviceInfoPrefs {
 
   // Returns if the given |cache_guid| is present in the saved pref. This is
   // most reliable when dealing with recent devices only, due to garbage
-  // collection of local GUIDs, as per kMaxDaysLocalCacheGuidsStored.
+  // collection of expired local GUIDs.
   bool IsRecentLocalCacheGuid(const std::string& cache_guid) const;
 
   // Adds the given |cache_guid| to the internal list stored in prefs and

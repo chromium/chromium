@@ -5,15 +5,20 @@
 #include "components/sync_device_info/device_info_prefs.h"
 
 #include "base/strings/stringprintf.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/sync/base/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace syncer {
 namespace {
+
+using base::test::ScopedFeatureList;
 
 class DeviceInfoPrefsTest : public testing::Test {
  protected:
@@ -27,7 +32,11 @@ class DeviceInfoPrefsTest : public testing::Test {
   TestingPrefServiceSimple pref_service_;
 };
 
+// Verifies that local cache GUIDs expire after 10 days when
+// `kSyncCrossDevice14DayExpiry` is disabled.
 TEST_F(DeviceInfoPrefsTest, ShouldGarbageCollectExpiredCacheGuids) {
+  ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kSyncCrossDevice14DayExpiry);
   const base::TimeDelta kMaxDaysLocalCacheGuidsStored = base::Days(10);
 
   device_info_prefs_.AddLocalCacheGuid("guid1");
@@ -41,6 +50,37 @@ TEST_F(DeviceInfoPrefsTest, ShouldGarbageCollectExpiredCacheGuids) {
 
   // Advancing one day causes the first GUID to be garbage-collected.
   clock_.Advance(base::Days(1));
+  device_info_prefs_.GarbageCollectExpiredCacheGuids();
+  EXPECT_FALSE(device_info_prefs_.IsRecentLocalCacheGuid("guid1"));
+  EXPECT_TRUE(device_info_prefs_.IsRecentLocalCacheGuid("guid2"));
+}
+
+// Verifies that local cache GUIDs are retained through the exact 14-day
+// boundary and evicted once past 14 days when `kSyncCrossDevice14DayExpiry` is
+// enabled.
+TEST_F(DeviceInfoPrefsTest,
+       ShouldGarbageCollectExpiredCacheGuidsWithUnifiedExpiry) {
+  ScopedFeatureList feature_list{kSyncCrossDevice14DayExpiry};
+
+  device_info_prefs_.AddLocalCacheGuid("guid1");
+  clock_.Advance(base::Days(11));
+  device_info_prefs_.AddLocalCacheGuid("guid2");
+
+  // At 11 days, "guid1" exceeds the 10-day default but is still retained under
+  // the 14-day threshold.
+  device_info_prefs_.GarbageCollectExpiredCacheGuids();
+  EXPECT_TRUE(device_info_prefs_.IsRecentLocalCacheGuid("guid1"));
+  EXPECT_TRUE(device_info_prefs_.IsRecentLocalCacheGuid("guid2"));
+
+  // At the exact 14-day boundary, "guid1" is still retained (`<` comparison).
+  clock_.Advance(base::Days(3));
+  device_info_prefs_.GarbageCollectExpiredCacheGuids();
+  EXPECT_TRUE(device_info_prefs_.IsRecentLocalCacheGuid("guid1"));
+  EXPECT_TRUE(device_info_prefs_.IsRecentLocalCacheGuid("guid2"));
+
+  // Advancing 1 second past 14 days causes "guid1" to expire while "guid2"
+  // (3 days + 1 second old) remains.
+  clock_.Advance(base::Seconds(1));
   device_info_prefs_.GarbageCollectExpiredCacheGuids();
   EXPECT_FALSE(device_info_prefs_.IsRecentLocalCacheGuid("guid1"));
   EXPECT_TRUE(device_info_prefs_.IsRecentLocalCacheGuid("guid2"));

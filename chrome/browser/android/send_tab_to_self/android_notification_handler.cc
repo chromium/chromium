@@ -207,7 +207,7 @@ void AndroidNotificationHandler::ShowNotification(
   JNIEnv* env = AttachCurrentThread();
 
   // Set the notification expiration to match the entry expiry duration.
-  base::Time expiration_time = entry.GetSharedTime() + kExpiryTime;
+  base::Time expiration_time = entry.GetSharedTime() + GetExpiryTime();
 
   ScopedJavaLocalRef<jclass> send_tab_to_self_notification_receiver_class =
       Java_SendTabToSelfNotificationReceiver_getSendTabToSelfNotificationReciever(
