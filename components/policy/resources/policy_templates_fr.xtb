@@ -3280,6 +3280,13 @@ Pour les cookies sur des domaines autres que ceux représentés par les formats 
 
 Cette règle sera supprimée prochainement.</translation>
 <translation id="2989404644164421834">Actualiser les pages</translation>
+<translation id="2990959334161447095">Lorsque ce règlement est activé, l'UI des commandes de lecture multimédia est disponible pour les sessions <ph name="PRODUCT_NAME" /> lancées par d'autres appareils sur le réseau local.
+
+      Lorsque ce règlement est désactivé, l'UI des commandes de lecture multimédia n'est pas disponible pour les sessions <ph name="PRODUCT_NAME" /> lancées par d'autres appareils sur le réseau local.
+
+      Si ce règlement n'est pas configuré, l'UI des commandes de lecture multimédia est disponible par défaut pour les sessions <ph name="PRODUCT_NAME" /> lancées par d'autres appareils sur le réseau local, sauf pour les utilisateurs de la version Enterprise sur <ph name="PRODUCT_OS_NAME" />, où il est désactivé par défaut.
+
+      Si le règlement <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> est désactivé, alors il n'a aucune incidence, car tout le fonctionnement de <ph name="PRODUCT_NAME" /> est désactivé.</translation>
 <translation id="299127280603727143">Groupe de règles liées aux paramètres d'accès au réseau local.  Consultez https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Cette règle détermine si les utilisateurs peuvent installer des applications Web via le navigateur.
 Si vous activez cette règle ou ne la configurez pas, les utilisateurs peuvent installer des applications Web via le navigateur.
@@ -3822,23 +3829,6 @@ Cette règle n'a aucun effet sur les versions de <ph name="PRODUCT_NAME" /> dans
       Si la règle n'est pas définie, le service proxy du système n'est pas disponible.</translation>
 <translation id="3341649870321644698">Activer le mode Sans distractions avec uniquement les sons pour se concentrer.</translation>
 <translation id="334231891933432876">Déconnecter l'utilisateur dès que son compte n'est plus authentifié</translation>
-<translation id="3344546660724331957">Détermine si les extensions installées par le biais de règles (installées d'office ou recommandées) qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet" sont autorisées dans les environnements peu fiables.
-
-Cette règle ne s'applique qu'aux environnements peu fiables (comme les appareils sur lesquels les règles sont configurées localement sans gestion de domaine ou cloud). Les environnements de confiance élevée ne sont pas concernés :
-
-Sous <ph name="MS_WIN_NAME" />, cette règle n'est pas disponible sur les instances associées à un domaine <ph name="MS_AD_NAME" />, à <ph name="MS_AAD_NAME" /> ou qui bénéficient de <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Sous <ph name="MAC_OS_NAME" />, cette règle n'est pas disponible sur les instances gérées par MDM, associées à un domaine au moyen de MCX ou qui bénéficient de <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Les extensions installées par le biais de règles qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet" resteront activées sur ces instances de confiance élevée.
-
-Si cette règle est activée, <ph name="PRODUCT_NAME" /> autorisera l'installation d'extensions par le biais de règles qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet", et leur permettra de rester activées dans les environnements peu fiables.
-
-Si cette règle est désactivée ou n'est pas configurée, <ph name="PRODUCT_NAME" /> empêchera l'installation d'extensions par le biais de règles qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet" dans les environnements peu fiables, et les supprimera si elles sont déjà installées.
-
-Si une extension concernée est mise à jour de manière à ne plus remplacer ces paramètres, <ph name="PRODUCT_NAME" /> l'installera automatiquement dans un délai de sept jours.
-
-Il s'agit d'une règle temporaire qui sera supprimée dans une prochaine version.</translation>
 <translation id="3345323903592385588">Ordre d'affichage de la configuration de VM dans le programme d'installation. Lorsque plusieurs configurations de VM sont spécifiées, celle avec la plus petite valeur display_order s'affiche en haut de la liste. Prend la valeur zéro par défaut.</translation>
 <translation id="3349823333182687926">Si cette règle est configurée, vous pouvez lister les formats d'URL qui peuvent utiliser les captures de fenêtre et d'onglet.
 
@@ -5160,6 +5150,9 @@ Si <ph name="DOH_TEMPLATES_POLICY_NAME" /> est également configurée, un domain
 Les domaines doivent être aux formats suivants : nom de domaine complet (FQDN) ou suffixes de domaine indiqués par un préfixe générique spécial : *.
 
 Les domaines dont le format est incorrect seront ignorés.</translation>
+<translation id="4238444187386513363">Si cette règle est définie sur "All (0)" (Tous(0)) ou qu'elle n'est pas configurée, les utilisateurs peuvent importer, supprimer et modifier les paramètres de confiance et les contraintes des certificats CA importés par l'utilisateur à l'aide de Certificate Manager. Les utilisateurs ne peuvent pas modifier les paramètres de confiance des certificats intégrés (Chrome Root Store). Si cette règle est définie sur "None (2)" (Aucun (2)), les utilisateurs peuvent uniquement consulter les certificats CA (sans pouvoir les gérer).
+
+L'option "UserOnly (1)" (UtilisateurUniquement (1)) est obsolète et se comporte de la même manière que l'option "All" (0).</translation>
 <translation id="4238777612788632629">Relancer rapidement si obsolète</translation>
 <translation id="4239692047060622956">Cette règle détermine si la fonctionnalité Historique du presse-papiers de <ph name="PRODUCT_OS_NAME" /> est activée.
 
@@ -7212,6 +7205,7 @@ Plusieurs règles listent des origines qui ont un impact sur les requêtes adres
 
       Si cette règle n'est pas définie ou si elle est définie sur une chaîne vide, le message par défaut concernant l'expiration de la mise à jour automatique s'affiche dans les deux cas précédents.
       Le message d'expiration de la mise à jour automatique doit être en texte brut, sans mise en forme. Aucun balisage n'est autorisé.</translation>
+<translation id="5446194691429257819">Autoriser les utilisateurs à gérer les certificats utilisateur (obsolète)</translation>
 <translation id="544654037134815017">Cette règle permet d'afficher ou non des fiches sur la page Nouvel onglet. Ces fiches offrent des points d'accès pour lancer le parcours courant de l'utilisateur en fonction des habitudes de navigation de celui-ci.
 
       Si cette règle est activée, les fiches sont affichées sur la page Nouvel onglet à condition que du contenu soit disponible.

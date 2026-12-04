@@ -793,6 +793,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1851551847729706116">Deljenje zavihka <ph name="TAB_NAME" /> s tem zavihkom</translation>
 <translation id="1854180393107901205">Ustavi predvajanje</translation>
 <translation id="1857044401921988155">Ko kliknete »Shrani«, ta skupina zavihkov postane mapa z zaznamki in bo odstranjena iz skupin v vseh napravah</translation>
+<translation id="1858652634014471688">Trenutno lahko ta razširitev dostopa do vaših podatkov na tem spletnem mestu samo, ko kliknete njeno ikono</translation>
 <translation id="1859294693760125695">Ne zanima me več</translation>
 <translation id="1859339856433307593">Geslo za ta račun je že shranjeno v storitvi <ph name="BRAND" /> (<ph name="USER_EMAIL" />).</translation>
 <translation id="1861262398884155592">Ta mapa je prazna</translation>
@@ -1016,6 +1017,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2114326799768592691">Znova naloži &amp;okvir</translation>
 <translation id="2115808389282428160">Spletnim mestom ni dovoljen dostop do drugih aplikacij in storitev v tej napravi</translation>
 <translation id="2116619964159595185">Spletna mesta običajno vzpostavijo povezavo z napravami Bluetooth zaradi funkcij, kot sta nastavitev ali sinhroniziranje nizkoenergijskega svetilnika, naprave za spremljanje zdravja oziroma telesne pripravljenosti ali pametne sijalke.</translation>
+<translation id="2117418736479959999">Kliknite ikono razširitev, če želite upravljati razširitve</translation>
 <translation id="2118594521750010466">Odpravite težavo</translation>
 <translation id="2119602978828978573">Podprti jeziki samodejnih podnapisov</translation>
 <translation id="2120639962942052471">Blokirano je dovoljenje <ph name="PERMISSION" /></translation>
@@ -3643,6 +3645,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="490375751687810070">Navpično</translation>
 <translation id="4906679076183257864">Ponastavi na privzeto</translation>
 <translation id="4907129260985716018">Izberite, kdaj lahko ta razširitev bere in spreminja podatke spletnega mesta</translation>
+<translation id="4908893273698037926">Kliknite »Samo, ko kliknete razširitev«, če si želite ogledati vse možnosti dovoljenj</translation>
 <translation id="4912643508233590958">Prekinitve nedejavnosti</translation>
 <translation id="4913209098186576320">Ta datoteka je morda nevarna.<ph name="LINE_BREAK" />To preverjanje traja dlje kot običajno …</translation>
 <translation id="4915961947098019832">Dovoljeno je prikazovanje slik</translation>
@@ -4255,6 +4258,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="5616571005307953937">Najstarejši</translation>
 <translation id="561698261642843490">Zapiranje Firefoxa</translation>
 <translation id="5616991717083739666">Pripni skupino v vrstico z zaznamki</translation>
+<translation id="5617102698820048861">Nekatere razširitve morda potrebujejo trajen dostop, da delujejo po pričakovanjih. To lahko kadar koli spremenite.</translation>
 <translation id="561748693926762192">Sinhronizacija skupin zavihkov</translation>
 <translation id="5620163320393916465">Ni shranjenih gesel</translation>
 <translation id="5620540760831960151">Na ta seznam vplivajo <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4912,6 +4916,7 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="6379228010899751161">Potrdite, da ste to vi, da boste lahko vedno uporabljali gesla v računu, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Ne, nadaljuj delo v tem profilu</translation>
 <translation id="6380618366311601172">Gemini ne bo mogel dokončati opravil, ki zahtevajo prijavo v <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Upravljanje dostopa do podatkov za to razširitev</translation>
 <translation id="6383382161803538830">Način za branje na tej strani ni na voljo</translation>
 <translation id="638418309848716977">Podprte povezave</translation>
 <translation id="6384275966486438344">Sprememba nastavitev iskanja na: <ph name="SEARCH_HOST" /></translation>
@@ -6411,6 +6416,8 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8000020256436988724">Orodna vrstica</translation>
 <translation id="800117767980299235">Glasovni poudarki</translation>
 <translation id="8001561107130904792">Deljenje vsebine strani</translation>
+<translation id="8001891211663742263">Odpiranje menija razširitev</translation>
+<translation id="8001985815636144092">Izberite, kako dostopa do vaših podatkov</translation>
 <translation id="8002597610026749658">Chrome lahko ustvarja podnapise za tukaj prikazane jezike</translation>
 <translation id="8004092996156083991">Če bodo vaša gesla ogrožena, vas bomo o tem obvestili.</translation>
 <translation id="8004582292198964060">Brskalnik</translation>
@@ -7203,6 +7210,7 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="8845001906332463065">Poiščite pomoč</translation>
 <translation id="8846132060409673887">Dostop do podatkov o proizvajalcu in modelu računalnika</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Nadzorujte, kdaj lahko razširitev <ph name="EXTENSION_NAME" /> dostopa do vaših podatkov</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> od <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumenti funkcije API-ja</translation>
 <translation id="8853586775156634952">Ta kartica bo shranjena samo v to napravo</translation>

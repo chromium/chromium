@@ -784,6 +784,7 @@
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> をこのタブに共有しています</translation>
 <translation id="1854180393107901205">キャストを停止</translation>
 <translation id="1857044401921988155">[保存] をクリックすると、このタブグループはブックマーク フォルダになり、すべてのデバイスのグループから削除されます</translation>
+<translation id="1858652634014471688">現在、この拡張機能は、アイコンをクリックした場合にのみ、このサイトのデータにアクセスできます</translation>
 <translation id="1859294693760125695">通知を受け取らない</translation>
 <translation id="1859339856433307593">このアカウントのパスワードはすでに <ph name="BRAND" />（<ph name="USER_EMAIL" />）に保存されています</translation>
 <translation id="1861262398884155592">このフォルダは空です</translation>
@@ -1006,6 +1007,7 @@
 <translation id="2114326799768592691">フレームを再読み込み(&amp;F)</translation>
 <translation id="2115808389282428160">サイトにこのデバイス上の他のアプリやサービスへのアクセスを許可しない</translation>
 <translation id="2116619964159595185">Bluetooth Low Energy ビーコン、ヘルス トラッカー、フィットネス トラッカー、スマート電球の設定や同期などの機能に対応するために、多くのサイトは Bluetooth デバイスに接続します</translation>
+<translation id="2117418736479959999">拡張機能アイコンをクリックして拡張機能を管理します</translation>
 <translation id="2118594521750010466">今すぐ修正</translation>
 <translation id="2119602978828978573">自動字幕起こしに対応している言語</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" />をブロック</translation>
@@ -3627,6 +3629,7 @@
 <translation id="490375751687810070">縦</translation>
 <translation id="4906679076183257864">デフォルトに戻す</translation>
 <translation id="4907129260985716018">この拡張機能がサイトデータの読み取りと変更を行えるタイミングを選択してください</translation>
+<translation id="4908893273698037926">[拡張機能をクリックした場合のみ] をクリックすると、すべての権限オプションが表示されます</translation>
 <translation id="4912643508233590958">アイドル状態からの復帰</translation>
 <translation id="4913209098186576320">このファイルは危険な可能性があります<ph name="LINE_BREAK" />確認に通常より時間がかかっています...</translation>
 <translation id="4915961947098019832">画像の表示を許可するサイト</translation>
@@ -4237,6 +4240,7 @@
 <translation id="5616571005307953937">古い順</translation>
 <translation id="561698261642843490">Firefox を閉じる</translation>
 <translation id="5616991717083739666">ブックマーク バーにグループを固定</translation>
+<translation id="5617102698820048861">一部の拡張機能は、想定どおりに動作するために永続的なアクセスが必要になる場合があります。この設定はいつでも変更できます。</translation>
 <translation id="561748693926762192">タブグループを同期</translation>
 <translation id="5620163320393916465">保存されているパスワードはありません</translation>
 <translation id="5620540760831960151">このリストは、<ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />、
@@ -4893,6 +4897,7 @@
 <translation id="6379228010899751161">アカウント「<ph name="ACCOUNT_EMAIL" />」のパスワードを常に使用できるようにするには、本人確認を行ってください</translation>
 <translation id="6379827283296619736">いいえ、このプロフィールで作業を続行します</translation>
 <translation id="6380618366311601172">Gemini は、<ph name="DOMAIN" /> でログインが必要なタスクを完了できなくなります。</translation>
+<translation id="6382325494528333354">この拡張機能のデータアクセスを管理</translation>
 <translation id="6383382161803538830">このページではリーディング モードを利用できません</translation>
 <translation id="638418309848716977">対応リンク</translation>
 <translation id="6384275966486438344">検索設定を次に変更します: <ph name="SEARCH_HOST" /></translation>
@@ -6386,6 +6391,8 @@
 <translation id="8000020256436988724">ツールバー</translation>
 <translation id="800117767980299235">音声ハイライト</translation>
 <translation id="8001561107130904792">ページ コンテンツの共有</translation>
+<translation id="8001891211663742263">拡張機能メニューを開く</translation>
+<translation id="8001985815636144092">データへのアクセス方法を選択する</translation>
 <translation id="8002597610026749658">ここに表示されている言語の字幕を自動で作成できます</translation>
 <translation id="8004092996156083991">パスワードが不正使用された場合はお知らせします。</translation>
 <translation id="8004582292198964060">ブラウザ</translation>
@@ -7178,6 +7185,7 @@
 <translation id="8845001906332463065">ヘルプ</translation>
 <translation id="8846132060409673887">このパソコンのメーカーと機種の情報を取得する</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838"><ph name="EXTENSION_NAME" /> がデータにアクセスできるタイミングを管理</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" />/<ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API 関数の引数</translation>
 <translation id="8853586775156634952">このカードはこのデバイスにのみ保存されます</translation>

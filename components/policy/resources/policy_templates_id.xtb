@@ -4004,23 +4004,6 @@ Kebijakan ini tidak berpengaruh pada versi <ph name="PRODUCT_NAME" /> yang tidak
       Jika kebijakan tidak ditetapkan, layanan System-proxy tidak akan tersedia.</translation>
 <translation id="3341649870321644698">Aktifkan Mode Fokus dengan Suara Fokus saja.</translation>
 <translation id="334231891933432876">Buat pengguna logout segera setelah akunnya menjadi tidak terautentikasi</translation>
-<translation id="3344546660724331957">Mengontrol apakah ekstensi yang diinstal melalui kebijakan (diinstal otomatis atau direkomendasikan) yang mengganti setelan mesin telusur default atau Halaman Tab Baru diizinkan di lingkungan dengan tingkat kepercayaan rendah.
-
-Kebijakan ini hanya berlaku untuk lingkungan dengan tingkat kepercayaan rendah (seperti perangkat yang kebijakannya dikonfigurasi secara lokal tanpa pengelolaan domain atau cloud). Lingkungan dengan tingkat kepercayaan tinggi tidak terpengaruh:
-
-Di <ph name="MS_WIN_NAME" />, kebijakan ini tidak tersedia pada instance yang dihubungkan ke domain <ph name="MS_AD_NAME" />, dihubungkan ke <ph name="MS_AAD_NAME" />, atau didaftarkan di <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Di <ph name="MAC_OS_NAME" />, kebijakan ini tidak tersedia pada instance yang dikelola melalui MDM, dihubungkan ke domain melalui MCX, atau didaftarkan di <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Ekstensi yang diinstal melalui kebijakan yang mengganti setelan mesin telusur default atau Halaman Tab Baru akan tetap aktif pada instance dengan tingkat kepercayaan tinggi ini.
-
-Jika disetel ke Aktif, <ph name="PRODUCT_NAME" /> akan mengizinkan penginstalan ekstensi melalui kebijakan yang mengganti setelan mesin telusur default atau Halaman Tab Baru, serta membiarkannya tetap aktif di lingkungan dengan tingkat kepercayaan rendah.
-
-Jika disetel ke Nonaktif atau tidak dikonfigurasi, <ph name="PRODUCT_NAME" /> akan mencegah penginstalan ekstensi yang diinstal melalui kebijakan yang mengganti setelan mesin telusur default atau Halaman Tab Baru di lingkungan dengan tingkat kepercayaan rendah, serta akan menghapusnya jika sudah terinstal.
-
-Jika ekstensi yang terpengaruh diperbarui agar tidak lagi mengganti setelan ini, <ph name="PRODUCT_NAME" /> akan otomatis menginstalnya dalam waktu 7 hari.
-
-Kebijakan ini bersifat sementara dan akan dihapus dalam rilis mendatang.</translation>
 <translation id="3345323903592385588">Urutan konfigurasi VM yang akan ditampilkan di penginstal. Jika beberapa konfigurasi VM ditentukan, konfigurasi dengan nilai display_order terkecil ditampilkan di bagian atas daftar. Nilai defaultnya adalah nol.</translation>
 <translation id="3349823333182687926">Jika kebijakan ini disetel, Anda akan dapat menetapkan daftar pola URL yang dapat menggunakan Tangkapan Jendela dan Tab.
 

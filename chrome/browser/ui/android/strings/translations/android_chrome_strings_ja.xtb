@@ -579,6 +579,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="3232754137068452469">ウェブアプリ</translation>
 <translation id="3236059992281584593">残り 1 分</translation>
 <translation id="3237087289225714896">標準プリロード:</translation>
+<translation id="3242123554343253302">Chrome プロファイルを追加</translation>
 <translation id="3243650379537999343">描画</translation>
 <translation id="3244271242291266297">MM</translation>
 <translation id="3245429137663807393">Chrome の使用状況レポートを送信する場合は、アクセスした URL がこのレポートに含められます</translation>
@@ -1404,6 +1405,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="6411219469806822692">上に移動できません。ページの上のほうから始めてみてください。</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />、複数選択されたタブ</translation>
 <translation id="641643625718530986">印刷...</translation>
+<translation id="6421842534761702437">このメニューの <ph name="EXTENSION_NAME" /> で [クリックしたときのみ] を選択すると、サイトがデータにアクセスする方法を変更できます。</translation>
 <translation id="6433501201775827830">検索サービスの選択</translation>
 <translation id="6434309073475700221">破棄</translation>
 <translation id="6435307030888827407">ログアウト状態を保持</translation>

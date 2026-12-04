@@ -784,6 +784,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1851551847729706116">S'està compartint <ph name="TAB_NAME" /> en aquesta pestanya</translation>
 <translation id="1854180393107901205">Atura l'emissió</translation>
 <translation id="1857044401921988155">Si fas clic a Desa, aquest grup de pestanyes es convertirà en una carpeta d'adreces d'interès i se suprimirà dels teus grups en tots els dispositius</translation>
+<translation id="1858652634014471688">Actualment, aquesta extensió només pot accedir a les teves dades d'aquest lloc web quan fas clic a la seva icona</translation>
 <translation id="1859294693760125695">Ja no m'interessa</translation>
 <translation id="1859339856433307593">Ja hi ha una contrasenya d'aquest compte desada a <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Aquesta carpeta és buida</translation>
@@ -1007,6 +1008,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2114326799768592691">Torna a carregar el &amp;marc</translation>
 <translation id="2115808389282428160">No permetis que els llocs web accedeixin a altres aplicacions i serveis en aquest dispositiu</translation>
 <translation id="2116619964159595185">Els llocs web solen connectar-se a dispositius Bluetooth per a funcions com ara configurar o sincronitzar una balisa de baix consum, una aplicació de seguiment de fitnes o salut, o una bombeta intel·ligent</translation>
+<translation id="2117418736479959999">Fes clic a la icona d'extensions per gestionar les teves extensions</translation>
 <translation id="2118594521750010466">Corregeix ara</translation>
 <translation id="2119602978828978573">Idiomes de Subtítols instantanis admesos</translation>
 <translation id="2120639962942052471">S'ha bloquejat <ph name="PERMISSION" /></translation>
@@ -3627,6 +3629,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="490375751687810070">Vertical</translation>
 <translation id="4906679076183257864">Restableix els valors predeterminats</translation>
 <translation id="4907129260985716018">Tria quan aquesta extensió pot llegir i canviar les teves dades de llocs web</translation>
+<translation id="4908893273698037926">Fes clic a Només quan facis clic a l'extensió per veure totes les opcions de permís</translation>
 <translation id="4912643508233590958">Activacions en estat de repòs</translation>
 <translation id="4913209098186576320">Aquest fitxer pot ser perillós<ph name="LINE_BREAK" />Aquesta comprovació està tardant més de l'habitual...</translation>
 <translation id="4915961947098019832">Amb permís per mostrar imatges</translation>
@@ -4239,6 +4242,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5616571005307953937">La més antiga</translation>
 <translation id="561698261642843490">Tanca Firefox</translation>
 <translation id="5616991717083739666">Fixa el grup a la barra d'adreces d'interès</translation>
+<translation id="5617102698820048861">És possible que algunes extensions requereixin accés permanent per funcionar de la manera prevista. Pots canviar-ho en qualsevol moment.</translation>
 <translation id="561748693926762192">Sincronitza els grups de pestanyes</translation>
 <translation id="5620163320393916465">No hi ha cap contrasenya desada</translation>
 <translation id="5620540760831960151"><ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> i <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /> afecten aquesta llista</translation>
@@ -4893,6 +4897,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="6379228010899751161">Verifica la teva identitat per assegurar-te que puguis utilitzar sempre les contrasenyes del teu compte, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">No, continua treballant en aquest perfil</translation>
 <translation id="6380618366311601172">Gemini no podrà completar les tasques que requereixin iniciar la sessió a <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Gestiona l'accés a les dades d'aquesta extensió</translation>
 <translation id="6383382161803538830">El mode de lectura no està disponible en aquesta pàgina</translation>
 <translation id="638418309848716977">Enllaços admesos</translation>
 <translation id="6384275966486438344">Canviar la configuració de la cerca a: <ph name="SEARCH_HOST" /></translation>
@@ -6386,6 +6391,8 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8000020256436988724">Barra Google</translation>
 <translation id="800117767980299235">Fragments de veu destacats</translation>
 <translation id="8001561107130904792">Compartició del contingut de la pàgina</translation>
+<translation id="8001891211663742263">Obre el menú d'extensions</translation>
+<translation id="8001985815636144092">Tria com accedeix a les teves dades</translation>
 <translation id="8002597610026749658">Chrome pot crear subtítols per als idiomes que es mostren aquí</translation>
 <translation id="8004092996156083991">Si les teves contrasenyes estan en perill, t'avisarem.</translation>
 <translation id="8004582292198964060">Navegador</translation>
@@ -7178,6 +7185,7 @@ que pot incloure dades del programari instal·lat, de fitxers, del navegador, de
 <translation id="8845001906332463065">Obteniu ajuda</translation>
 <translation id="8846132060409673887">Consultar el fabricant i el model d'aquest ordinador</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Controla quan <ph name="EXTENSION_NAME" /> pot accedir a les teves dades</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> de <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Arguments de les funcions de l'API</translation>
 <translation id="8853586775156634952">Aquesta targeta només es desarà en aquest dispositiu</translation>

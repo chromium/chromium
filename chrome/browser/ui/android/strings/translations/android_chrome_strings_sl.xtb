@@ -579,6 +579,7 @@ Vaše šifrirane podatke lahko bere samo oseba, ki ima vaše geslo. Geslo ni pos
 <translation id="3232754137068452469">Spletna aplikacija</translation>
 <translation id="3236059992281584593">Še 1 min</translation>
 <translation id="3237087289225714896">Standardno vnaprejšnje nalaganje:</translation>
+<translation id="3242123554343253302">Dodaj profil v Chromu</translation>
 <translation id="3243650379537999343">Risanje</translation>
 <translation id="3244271242291266297">MM</translation>
 <translation id="3245429137663807393">Če delite tudi poročila o uporabi Chroma, so v teh poročilih vključeni URL-ji, ki jih obiščete.</translation>
@@ -1404,6 +1405,7 @@ Nekatera spletna mesta se lahko na primer na zahtevo odzovejo tako, da prikažej
 <translation id="6411219469806822692">Višje se ni mogoče pomakniti. Poskusite začeti višje na strani.</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />, večkrat izbrani zavihek</translation>
 <translation id="641643625718530986">Tiskanje …</translation>
+<translation id="6421842534761702437">V tem meniju v razdelku <ph name="EXTENSION_NAME" /> izberite »Samo, ko kliknete«, če želite spremeniti, kako lahko spletno mesto dostopa do vaših podatkov.</translation>
 <translation id="6433501201775827830">Izbira iskalnika</translation>
 <translation id="6434309073475700221">Zavrzi</translation>
 <translation id="6435307030888827407">Ostanite odjavljeni</translation>

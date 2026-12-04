@@ -579,6 +579,7 @@ Twoje zaszyfrowane dane może odczytać tylko osoba znająca hasło wielowyrazow
 <translation id="3232754137068452469">Aplikacja internetowa</translation>
 <translation id="3236059992281584593">Pozostała minuta</translation>
 <translation id="3237087289225714896">Wczytywanie standardowe:</translation>
+<translation id="3242123554343253302">Dodaj profil Chrome</translation>
 <translation id="3243650379537999343">Rysuj</translation>
 <translation id="3244271242291266297">MM</translation>
 <translation id="3245429137663807393">Jeśli udostępnisz także raporty o użytkowaniu Chrome, będą one zawierały odwiedzane przez Ciebie adresy URL.</translation>
@@ -1404,6 +1405,7 @@ Na przykład niektóre strony mogą na nie zareagować, wyświetlając reklamy b
 <translation id="6411219469806822692">Nie można przejść wyżej. Zacznij w górnej części strony.</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />, jedna z kilku wybranych kart</translation>
 <translation id="641643625718530986">Drukuj…</translation>
+<translation id="6421842534761702437">Wybierz „Tylko po kliknięciu” w sekcji <ph name="EXTENSION_NAME" /> w tym menu, aby zmienić sposób, w jaki witryna może uzyskiwać dostęp do Twoich danych.</translation>
 <translation id="6433501201775827830">Wybierz wyszukiwarkę</translation>
 <translation id="6434309073475700221">Odrzuć</translation>
 <translation id="6435307030888827407">Nie chcę się logować</translation>
@@ -2134,6 +2136,7 @@ Aby zmienić to ustawienie, <ph name="BEGIN_LINK" />wyczyść dane Chrome na swo
 <translation id="9027728231343310283">Cofnij w przypadku <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Przenieś do\u2026</translation>
 <translation id="9038316201889095704">Funkcja Znajdź na stronie jest wyłączona, gdy są niezapisane zmiany.</translation>
+<translation id="9038940927403120310">Otwórz lub zamknij pełny ekran</translation>
 <translation id="904146253922032365">Naciśnij i przytrzymaj, aby wyświetlić karty w pionie</translation>
 <translation id="9042893549633094279">Prywatność i bezpieczeństwo</translation>
 <translation id="9047347135558855162">Szybko rozpocznij wyszukiwanie w Chrome</translation>

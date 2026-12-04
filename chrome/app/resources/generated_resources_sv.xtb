@@ -793,6 +793,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> delas på den här fliken</translation>
 <translation id="1854180393107901205">Sluta casta</translation>
 <translation id="1857044401921988155">När du klickar på Spara förvandlas flikgruppen till en mapp med bokmärken och tas bort från dina grupper på alla enheter</translation>
+<translation id="1858652634014471688">För närvarande kan det här tillägget bara komma åt din data på den här webbplatsen när du klickar på dess ikon</translation>
 <translation id="1859294693760125695">Inte intresserad längre</translation>
 <translation id="1859339856433307593">Ett lösenord för det här kontot har redan sparats i <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Mappen är tom</translation>
@@ -1017,6 +1018,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2114326799768592691">Läs in &amp;ram igen</translation>
 <translation id="2115808389282428160">Tillåt inte att webbplatser får åtkomst till andra appar och tjänster på den här enheten</translation>
 <translation id="2116619964159595185">Åtkomst till enheter via Bluetooth brukar kunna behövas för funktioner som att konfigurera eller synkronisera en energisnål beacon-sändare, hälsomätare eller smart glödlampa</translation>
+<translation id="2117418736479959999">Klicka på tilläggsikonen för att hantera dina tillägg</translation>
 <translation id="2118594521750010466">Åtgärda nu</translation>
 <translation id="2119602978828978573">Språk som Livetextning har stöd för</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> har blockerats</translation>
@@ -3644,6 +3646,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="490375751687810070">Vertikal</translation>
 <translation id="4906679076183257864">Återställ standardvärden</translation>
 <translation id="4907129260985716018">Välj när det här tillägget kan läsa och ändra webbplatsdata</translation>
+<translation id="4908893273698037926">Klicka på Endast när du klickar på tillägget för att se alla behörighetsalternativ</translation>
 <translation id="4912643508233590958">Aktivering efter inaktivitet</translation>
 <translation id="4913209098186576320">Den här filen kan vara farlig<ph name="LINE_BREAK" />Kontrollen tar längre tid än vanligt …</translation>
 <translation id="4915961947098019832">Får visa bilder</translation>
@@ -4256,6 +4259,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5616571005307953937">Äldsta</translation>
 <translation id="561698261642843490">Stäng Firefox</translation>
 <translation id="5616991717083739666">Fäst gruppen i bokmärkesfältet</translation>
+<translation id="5617102698820048861">Vissa tillägg kan kräva permanent åtkomst för att fungera som förväntat. Du kan ändra detta när du vill.</translation>
 <translation id="561748693926762192">Synkronisera dina flikgrupper</translation>
 <translation id="5620163320393916465">Inga sparade lösenord</translation>
 <translation id="5620540760831960151">Den här listan påverkas av <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4912,6 +4916,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6379228010899751161">Verifiera din identitet så att du alltid kan använda lösenorden i ditt konto, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Nej, fortsätt arbeta i den här profilen</translation>
 <translation id="6380618366311601172">Gemini kan inte utföra uppgifter som kräver inloggning på <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Hantera dataåtkomst för det här tillägget</translation>
 <translation id="6383382161803538830">Läsläget är inte tillgängligt på den här sidan</translation>
 <translation id="638418309848716977">Länkar som stöds</translation>
 <translation id="6384275966486438344">Ändra sökinställningarna till: <ph name="SEARCH_HOST" /></translation>
@@ -6405,6 +6410,8 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8000020256436988724">Verktygsfält</translation>
 <translation id="800117767980299235">Röstmarkering</translation>
 <translation id="8001561107130904792">Sidinnehållsdelning</translation>
+<translation id="8001891211663742263">Öppna tilläggsmenyn</translation>
+<translation id="8001985815636144092">Välj hur den får åtkomst till din data</translation>
 <translation id="8002597610026749658">Chrome kan skapa textning för de språk som visas här</translation>
 <translation id="8004092996156083991">Vi meddelar dig om dina lösenord är utsatta.</translation>
 <translation id="8004582292198964060">Webbläsare</translation>
@@ -7197,6 +7204,7 @@ Detta kan omfatta information om installerad mjukvara, filer, webbläsaren, enhe
 <translation id="8845001906332463065">Få hjälp</translation>
 <translation id="8846132060409673887">Läsa information om datorns tillverkare och modell</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Styr när <ph name="EXTENSION_NAME" /> kan få åtkomst till din data</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> av <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API-funktionens argument</translation>
 <translation id="8853586775156634952">Det här kortet sparas enbart på den här enheten</translation>

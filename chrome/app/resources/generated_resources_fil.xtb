@@ -794,6 +794,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1851551847729706116">Shine-share ang <ph name="TAB_NAME" /> sa tab na ito</translation>
 <translation id="1854180393107901205">Ihinto ang pagka-cast</translation>
 <translation id="1857044401921988155">Kapag na-click mo ang i-save, magiging folder ng bookmark ang grupo ng tab na ito at aalisin ito sa iyong mga grupo sa lahat ng device</translation>
+<translation id="1858652634014471688">Sa kasalukuyan, maa-access lang ng extension na ito ang iyong data sa site na ito kapag na-click mo ang icon nito</translation>
 <translation id="1859294693760125695">Hindi na interesado</translation>
 <translation id="1859339856433307593">Naka-save na ang password para sa account na ito sa iyong <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Walang laman ang folder na ito</translation>
@@ -1018,6 +1019,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2114326799768592691">I-reload ang &amp;Frame</translation>
 <translation id="2115808389282428160">Huwag payagan ang mga site na i-access ang iba pang app at serbisyo sa device na ito</translation>
 <translation id="2116619964159595185">Karaniwang kumokonekta ang mga site sa mga Bluetooth device para sa mga feature na tulad ng pag-set up o pag-sync ng low-energy beacon, tracker ng kalusugan o fitness, o smart light bulb</translation>
+<translation id="2117418736479959999">I-click ang icon ng mga extension para pamahalaan ang iyong mga extension</translation>
 <translation id="2118594521750010466">Ayusin Ngayon</translation>
 <translation id="2119602978828978573">Mga sinusuportahang wika para sa Instant Caption</translation>
 <translation id="2120639962942052471">Na-block ang <ph name="PERMISSION" /></translation>
@@ -3648,6 +3650,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="490375751687810070">Vertical</translation>
 <translation id="4906679076183257864">I-reset sa Default</translation>
 <translation id="4907129260985716018">Piliin kung kailan mari-read at mababago ng extension na ito ang data ng iyong site</translation>
+<translation id="4908893273698037926">I-click ang “Kapag na-click mo lang ang extension” para makita ang lahat ng opsyon sa pahintulot</translation>
 <translation id="4912643508233590958">Mga Idle na Pag-wake Up</translation>
 <translation id="4913209098186576320">Posibleng mapanganib ang file na ito<ph name="LINE_BREAK" />Mas natatagalan kaysa sa karaniwan ang pagsusuring ito...</translation>
 <translation id="4915961947098019832">Pinapayagang magpakita ng mga larawan</translation>
@@ -4260,6 +4263,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5616571005307953937">Pinakaluma</translation>
 <translation id="561698261642843490">Isara ang Firefox</translation>
 <translation id="5616991717083739666">I-pin ang grupo sa bookmarks bar</translation>
+<translation id="5617102698820048861">Posibleng kailanganin ng ilang extension ang permanenteng access para gumana gaya ng inaasahan. Puwede mo itong baguhin anumang oras.</translation>
 <translation id="561748693926762192">I-sync ang Iyong Mga Grupo ng Tab</translation>
 <translation id="5620163320393916465">Walang naka-save na password</translation>
 <translation id="5620540760831960151">Naaapektuhan ang listahang ito ng <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4917,6 +4921,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="6379228010899751161">I-verify na ikaw ito para matiyak na magagamit mo sa anumang oras ang mga password sa iyong account, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Hindi, patuloy na magtrabaho sa profile na ito</translation>
 <translation id="6380618366311601172">Hindi makukumpleto ng Gemini ang mga gawaing nagre-require ng pag-sign in sa <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Pamahalaan ang access sa data para sa extension na ito</translation>
 <translation id="6383382161803538830">Hindi available ang reading mode sa page na ito</translation>
 <translation id="638418309848716977">Mga sinusuportahang link</translation>
 <translation id="6384275966486438344">Gawing ito ang iyong mga setting ng paghahanap: <ph name="SEARCH_HOST" /></translation>
@@ -6412,6 +6417,8 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8000020256436988724">Toolbar</translation>
 <translation id="800117767980299235">Pag-highlight ng boses</translation>
 <translation id="8001561107130904792">Pag-share ng content ng page</translation>
+<translation id="8001891211663742263">Buksan ang menu ng mga extension</translation>
+<translation id="8001985815636144092">Piliin kung paano nito ina-access ang iyong data</translation>
 <translation id="8002597610026749658">Puwedeng gumawa ang Chrome ng mga caption para sa mga wikang ipinapakita rito</translation>
 <translation id="8004092996156083991">Ipapaalam namin sa iyo kung nakompromiso ang mga password mo.</translation>
 <translation id="8004582292198964060">Browser</translation>
@@ -7205,6 +7212,7 @@ Puwedeng kasama rito ang impormasyon tungkol sa naka-install na software, mga fi
 <translation id="8845001906332463065">Humingi ng tulong</translation>
 <translation id="8846132060409673887">I-read ang manufacturer at modelo ng computer na ito</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Kontrolin kung kailan maa-access ng <ph name="EXTENSION_NAME" /> ang iyong data</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> sa <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Mga argument ng API function</translation>
 <translation id="8853586775156634952">Sa device lang na ito ise-save ang card na ito</translation>

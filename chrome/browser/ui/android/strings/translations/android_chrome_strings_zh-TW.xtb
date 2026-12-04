@@ -579,6 +579,7 @@
 <translation id="3232754137068452469">網頁應用程式</translation>
 <translation id="3236059992281584593">還剩 1 分鐘</translation>
 <translation id="3237087289225714896">標準預先載入模式：</translation>
+<translation id="3242123554343253302">新增 Chrome 設定檔</translation>
 <translation id="3243650379537999343">繪圖</translation>
 <translation id="3244271242291266297">月</translation>
 <translation id="3245429137663807393">如果你一併提供 Chrome 使用報告，這些報告中會包含你造訪的網址</translation>
@@ -1404,6 +1405,7 @@
 <translation id="6411219469806822692">無法再向上捲動。請嘗試從上一頁開始。</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />，多選的分頁</translation>
 <translation id="641643625718530986">列印…</translation>
+<translation id="6421842534761702437">在此選單的「<ph name="EXTENSION_NAME" />」下方選取「僅限點選時」，即可變更網站存取資料的方式。</translation>
 <translation id="6433501201775827830">選擇搜尋引擎</translation>
 <translation id="6434309073475700221">捨棄</translation>
 <translation id="6435307030888827407">保持登出狀態</translation>

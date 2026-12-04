@@ -3870,23 +3870,6 @@ Chính sách này không ảnh hưởng đến các phiên bản <ph name="PRODU
       Nếu bạn không đặt chính sách này, thì dịch vụ Proxy hệ thống sẽ không dùng được.</translation>
 <translation id="3341649870321644698">Bật Chế độ tập trung chỉ dùng Âm thanh tăng khả năng tập trung</translation>
 <translation id="334231891933432876">Đăng xuất người dùng ngay khi tài khoản của họ không còn được xác thực</translation>
-<translation id="3344546660724331957">Kiểm soát việc có cho phép các tiện ích được cài đặt theo chính sách (buộc cài đặt hoặc đề xuất) có khả năng ghi đè chế độ cài đặt công cụ tìm kiếm mặc định hoặc trang Thẻ mới trong các môi trường có độ tin cậy thấp hay không.
-
-Chính sách này chỉ áp dụng cho các môi trường có độ tin cậy thấp (chẳng hạn như các thiết bị được định cấu hình chính sách cục bộ mà không có chế độ quản lý qua miền hoặc trên đám mây). Các môi trường có độ tin cậy cao sẽ không bị ảnh hưởng:
-
-Trên <ph name="MS_WIN_NAME" />, chính sách này không có trên các phiên bản đã liên kết với một miền <ph name="MS_AD_NAME" />, <ph name="MS_AAD_NAME" /> hoặc đã đăng ký <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Trên <ph name="MAC_OS_NAME" />, chính sách này không có trên các phiên bản được quản lý qua MDM, đã liên kết với một miền qua MCX hoặc đã đăng ký <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Các tiện ích được cài đặt theo chính sách có khả năng ghi đè chế độ cài đặt công cụ tìm kiếm mặc định hoặc trang Thẻ mới sẽ vẫn được bật trong các phiên bản có độ tin cậy cao này.
-
-Khi bạn đặt thành Enabled (Bật), <ph name="PRODUCT_NAME" /> sẽ cho phép việc cài đặt các tiện ích được cài đặt theo chính sách có khả năng ghi đè chế độ cài đặt công cụ tìm kiếm mặc định hoặc trang Thẻ mới, đồng thời vẫn bật các tiện ích đó trong những môi trường có độ tin cậy thấp.
-
-Khi bạn đặt thành Disabled (Tắt) hoặc không định cấu hình, <ph name="PRODUCT_NAME" /> sẽ ngăn chặn việc cài đặt các tiện ích được cài đặt theo chính sách có khả năng ghi đè chế độ cài đặt công cụ tìm kiếm mặc định hoặc trang Thẻ mới trong những môi trường có độ tin cậy thấp, đồng thời sẽ gỡ bỏ các tiện ích đó nếu đã cài đặt.
-
-Nếu một tiện ích bị ảnh hưởng được cập nhật để không còn ghi đè các chế độ cài đặt này thì <ph name="PRODUCT_NAME" /> sẽ tự động cài đặt tiện ích đó trong vòng 7 ngày.
-
-Đây là chính sách tạm thời và sẽ bị loại bỏ trong một bản phát hành sau này.</translation>
 <translation id="3345323903592385588">Thứ tự hiển thị cấu hình máy ảo trong trình cài đặt. Khi bạn chỉ định nhiều cấu hình máy ảo thì cấu hình có giá trị display_order nhỏ nhất sẽ hiển thị ở đầu danh sách. Giá trị mặc định là 0.</translation>
 <translation id="3349823333182687926">Nếu đặt chính sách này thì bạn có thể thiết lập danh sách các mẫu URL được phép chụp Thẻ và Cửa sổ.
 

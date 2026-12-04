@@ -3986,23 +3986,6 @@ Esta política não afeta as versões do <ph name="PRODUCT_NAME" /> em que a con
       Se a política não for definida, o serviço de proxy do sistema não estará disponível.</translation>
 <translation id="3341649870321644698">Ativar o "Modo sem distrações" com "Somente sons de foco".</translation>
 <translation id="334231891933432876">Desconectar o usuário assim que a conta perder a autenticação</translation>
-<translation id="3344546660724331957">Controla se as extensões instaladas por políticas (instaladas à força ou recomendadas) que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova guia são permitidas em ambientes de baixa confiança.
-
-Esta política só se aplica a ambientes de baixa confiança, como dispositivos em que as políticas são configuradas localmente sem gerenciamento de domínio ou nuvem. Os ambientes de alta confiança não são afetados:
-
-No <ph name="MS_WIN_NAME" />, esta política não está disponível em instâncias associadas a um domínio do <ph name="MS_AD_NAME" />, associadas ao <ph name="MS_AAD_NAME" /> ou registradas no <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-No <ph name="MAC_OS_NAME" />, esta política não está disponível em instâncias gerenciadas por MDM, associadas a um domínio via MCX ou registradas no <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-As extensões instaladas por políticas que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova guia vão continuar ativadas nessas instâncias de alta confiança.
-
-Quando definido como Ativado, o <ph name="PRODUCT_NAME" /> vai permitir que extensões instaladas por políticas que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova guia sejam instaladas e permaneçam ativadas em ambientes de baixa confiança.
-
-Quando definido como Desativado ou não configurado, o <ph name="PRODUCT_NAME" /> vai impedir que extensões instaladas por políticas que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova guia sejam instaladas em ambientes de baixa confiança e vai removê-las se já estiverem instaladas.
-
-Se uma extensão afetada for atualizada para não substituir mais essas configurações, o <ph name="PRODUCT_NAME" /> vai instalá-la automaticamente em até sete dias.
-
-Esta política é temporária e será removida em uma versão futura.</translation>
 <translation id="3345323903592385588">A ordem em que a configuração da VM será mostrada no instalador. Quando várias configurações de VM são especificadas, aquela com o menor valor de display_order é mostrada no início da lista. O padrão é zero.</translation>
 <translation id="3349823333182687926">Se a política for definida, será possível configurar uma lista de padrões de URL que podem usar a captura de janela e de guia.
 

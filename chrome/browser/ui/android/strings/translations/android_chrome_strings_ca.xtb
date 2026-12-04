@@ -579,6 +579,7 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="3232754137068452469">Aplicació web</translation>
 <translation id="3236059992281584593">Queda 1 minut</translation>
 <translation id="3237087289225714896">Precàrrega estàndard:</translation>
+<translation id="3242123554343253302">Afegeix un perfil de Chrome</translation>
 <translation id="3243650379537999343">Dibuixa</translation>
 <translation id="3244271242291266297">MM</translation>
 <translation id="3245429137663807393">Si també comparteixes els informes d'ús de Chrome, aquests informes inclouen els URL que visites</translation>
@@ -1404,6 +1405,7 @@ Per exemple, és possible que alguns llocs web responguin a aquesta sol·licitud
 <translation id="6411219469806822692">No es pot pujar més. Prova de començar des de més amunt a la pàgina.</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />, pestanya multiseleccionada</translation>
 <translation id="641643625718530986">Imprimeix…</translation>
+<translation id="6421842534761702437">Selecciona Només quan facis clic a <ph name="EXTENSION_NAME" /> en aquest menú per canviar la manera com un lloc web pot accedir a les teves dades.</translation>
 <translation id="6433501201775827830">Tria el motor de cerca</translation>
 <translation id="6434309073475700221">Descarta els canvis</translation>
 <translation id="6435307030888827407">Continua sense iniciar la sessió</translation>

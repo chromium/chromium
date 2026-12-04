@@ -3927,23 +3927,6 @@ Bu politika, "Masaüstünden arama yapın" ayarının bulunmadığı <ph name="P
       Politika ayarlanmazsa System-proxy hizmeti kullanılamaz.</translation>
 <translation id="3341649870321644698">Konsantrasyon modunu yalnızca odaklanma sesleri kullanılacak şekilde etkinleştir.</translation>
 <translation id="334231891933432876">Hesabının kimlik doğrulaması geçersiz hale gelir gelmez kullanıcının oturumunu kapat</translation>
-<translation id="3344546660724331957">Varsayılan arama motorunu veya yeni sekme sayfası ayarlarını geçersiz kılan, politika ile yüklenen uzantılara (zorunlu yüklenen veya önerilen) düşük güven düzeyine sahip ortamlarda izin verilip verilmeyeceğini kontrol eder.
-
-Bu politika yalnızca düşük güven düzeyine sahip ortamlarda (ör. politikaların alan veya bulut yönetimi olmadan yerel olarak yapılandırıldığı cihazlar) geçerlidir. Yüksek güven düzeyine sahip ortamlar etkilenmez:
-
-<ph name="MS_WIN_NAME" /> işletim sisteminde bu politika bir <ph name="MS_AD_NAME" /> veya <ph name="MS_AAD_NAME" /> alan adına katılmış ya da <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" /> öğesine kaydolmuş örneklerde kullanılamaz.
-
-<ph name="MAC_OS_NAME" /> işletim sisteminde bu politika MDM üzerinden yönetilen, MCX aracılığıyla bir alan adına katılmış veya <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" /> öğesine kaydolmuş örneklerde kullanılamaz.
-
-Varsayılan arama motorunu veya yeni sekme sayfası ayarlarını geçersiz kılan, politika ile yüklenen uzantılar, bu yüksek güven düzeyine sahip örneklerde etkin kalır.
-
-Etkin değerine ayarlanırsa <ph name="PRODUCT_NAME" />, varsayılan arama motorunu veya yeni sekme sayfası ayarlarını geçersiz kılan, politika ile yüklenen uzantıların, düşük güven düzeyine sahip ortamlarda yüklenmesine ve etkin kalmasına izin verir.
-
-Devre dışı değerine ayarlanırsa veya yapılandırılmazsa <ph name="PRODUCT_NAME" />, varsayılan arama motorunu veya yeni sekme sayfası ayarlarını geçersiz kılan, politika ile yüklenen uzantıların düşük güven düzeyine sahip ortamlara yüklenmesini engeller ve zaten yüklüyse bunları kaldırır.
-
-Etkilenen bir uzantı, artık bu ayarları geçersiz kılmayacak şekilde güncellenirse <ph name="PRODUCT_NAME" />, uzantıyı 7 gün içinde otomatik olarak yükler.
-
-Bu politika geçicidir ve gelecekteki bir sürümde kaldırılacaktır.</translation>
 <translation id="3345323903592385588">Sanal makine yapılandırmasının yükleyicide gösterileceği sıra. Birden fazla sanal makine yapılandırması belirtildiğinde, listenin başında en küçük display_order değerine sahip olan yapılandırma gösterilir. Varsayılan değer sıfırdır.</translation>
 <translation id="3349823333182687926">Politikayı ayarlamak, Pencere ve Sekme Yakalama işlevini kullanabilen URL kalıpları için bir liste yapmanıza olanak tanır.
 

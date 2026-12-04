@@ -725,6 +725,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1798726622311813209">Karty kredytowe i debetowe</translation>
 <translation id="1802687198411089702">Strona nie odpowiada. Możesz zaczekać lub ją zamknąć.</translation>
 <translation id="1803287124763873748">Zalogować się na telefonie?</translation>
+<translation id="1803357771926359311">Może to mieć wpływ na historię czatów lub ustawienia.</translation>
 <translation id="1803531841600994172">Język docelowy tłumaczenia</translation>
 <translation id="1803703903842028149">Karty kredytowe i debetowe oraz numery IBAN</translation>
 <translation id="180441032496361123">Kliknij, aby włączyć sieć <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -784,6 +785,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1851551847729706116">Udostępniam <ph name="TAB_NAME" /> tej karcie</translation>
 <translation id="1854180393107901205">Zatrzymaj przesyłanie</translation>
 <translation id="1857044401921988155">Gdy klikniesz Zapisz, ta grupa kart stanie się folderem zakładek i zostanie usunięta z grup na wszystkich urządzeniach</translation>
+<translation id="1858652634014471688">Obecnie to rozszerzenie może uzyskiwać dostęp do Twoich danych w tej witrynie tylko wtedy, gdy klikniesz jego ikonę</translation>
 <translation id="1859294693760125695">Już mnie to nie interesuje</translation>
 <translation id="1859339856433307593">Hasło do tego konta jest już zapisane w usłudze <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Ten folder jest pusty</translation>
@@ -1006,6 +1008,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="2114326799768592691">Załaduj ponownie &amp;ramkę</translation>
 <translation id="2115808389282428160">Nie zezwalaj stronom na dostęp do innych aplikacji i usług na tym urządzeniu</translation>
 <translation id="2116619964159595185">Witryny łączą się z urządzeniami Bluetooth na przykład po to, żeby skonfigurować lub zsynchronizować niskoenergetyczne moduły beacon, inteligentne żarówki albo monitory stanu zdrowia lub aktywności fizycznej</translation>
+<translation id="2117418736479959999">Kliknij ikonę rozszerzeń, aby nimi zarządzać</translation>
 <translation id="2118594521750010466">Napraw teraz</translation>
 <translation id="2119602978828978573">Obsługiwane języki napisów na żywo</translation>
 <translation id="2120639962942052471">Zablokowano uprawnienie: <ph name="PERMISSION" /></translation>
@@ -1695,6 +1698,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="2871029453856004998">Ta aplikacja może być niebezpieczna i została zablokowana przez Google</translation>
 <translation id="2871733351037274014">Wstępnie wczytuj strony</translation>
 <translation id="2871813825302180988">To konto jest już używane na tym urządzeniu.</translation>
+<translation id="2872736500963950098">Twoja organizacja zaktualizowała zasady dotyczące Gemini Enterprise w Chrome</translation>
 <translation id="2874939134665556319">Poprzedni utwór</translation>
 <translation id="2875698561019555027">(Strony błędów Chrome)</translation>
 <translation id="2876369937070532032">Gdy Twoje bezpieczeństwo jest zagrożone, wysyła do Google adresy URL odwiedzanych stron</translation>
@@ -3312,6 +3316,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="4593021220803146968">&amp;Przejdź do strony <ph name="URL" /></translation>
 <translation id="4593962599442730215">Zmień ustawienia</translation>
 <translation id="4595560905247879544">Aplikacje i rozszerzenia może zmieniać tylko menedżer (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Może to mieć wpływ na historię czatu lub ustawienia</translation>
 <translation id="4598345735110653698">Zarządzaj kluczami dostępu</translation>
 <translation id="4600978165652322776">Wystąpił błąd sieci. Sprawdź połączenie z internetem i ustawienia sieci.</translation>
 <translation id="4601095002996233687">Szczegółowe skanowanie w poszukiwaniu podejrzanych pobranych plików.</translation>
@@ -3430,6 +3435,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="4715631922189108923">Edytuj nazwę użytkownika</translation>
 <translation id="47158868804223727">Kliknij nazwę grupy, aby ją rozwinąć lub zwinąć</translation>
 <translation id="471759229191973607">Zmień motyw</translation>
+<translation id="4721436080211542611">Twoja organizacja zaktualizowała zasady dotyczące Gemini Enterprise w Chrome i wymaga ponownego uruchomienia przeglądarki, aby można było kontynuować.</translation>
 <translation id="4722332387043141878">Strony zwykle używają dostępnych na urządzeniu czujników ruchu i światła do obsługi funkcji takich jak rzeczywistość wirtualna czy śledzenie aktywności</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Usuń grupę}few{Usuń grupy}many{Usuń grupy}other{Usuń grupy}}</translation>
 <translation id="4722735765955348426">Hasło użytkownika <ph name="USERNAME" /></translation>
@@ -3619,6 +3625,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="490375751687810070">Pionowo</translation>
 <translation id="4906679076183257864">Przywróć domyślne</translation>
 <translation id="4907129260985716018">Wybierz, kiedy to rozszerzenie może odczytywać i zmieniać dane witryny</translation>
+<translation id="4908893273698037926">Kliknij „Tylko wtedy, gdy klikniesz rozszerzenie”, aby zobaczyć wszystkie opcje uprawnień</translation>
 <translation id="4912643508233590958">Wyjścia z nieaktywności</translation>
 <translation id="4913209098186576320">Ten plik może być niebezpieczny<ph name="LINE_BREAK" />Sprawdzanie trwa dłużej niż zwykle…</translation>
 <translation id="4915961947098019832">Zezwolono na wyświetlanie obrazów</translation>
@@ -4230,6 +4237,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="5616571005307953937">Najstarsza</translation>
 <translation id="561698261642843490">Zamykanie Firefoksa</translation>
 <translation id="5616991717083739666">Przypnij grupę do paska zakładek</translation>
+<translation id="5617102698820048861">Niektóre rozszerzenia mogą wymagać stałego dostępu, aby działać zgodnie z oczekiwaniami. W każdej chwili możesz to zmienić.</translation>
 <translation id="561748693926762192">Synchronizuj grupy kart</translation>
 <translation id="5620163320393916465">Brak zapisanych haseł</translation>
 <translation id="5620540760831960151">Na tę listę wpływają zasady <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4546,6 +4554,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="5990386583461751448">Przetłumaczona</translation>
 <translation id="5991039386730545918">Wybrany motyw kolorystyczny strony jest używany tylko wtedy, gdy włączony jest wysoki kontrast systemu</translation>
 <translation id="5992652489368666106">Bez obramowania</translation>
+<translation id="599463189994396731">Tutaj będą widoczne pliki, które otworzysz lub które zostaną Ci udostępnione</translation>
 <translation id="5996490984199062729">Twój profil nie został skonfigurowany</translation>
 <translation id="5997337190805127100">Więcej informacji o uprawnieniach dostępu do stron</translation>
 <translation id="5997562608469198702">Pokaż szczegóły: <ph name="MODEL_CATEGORY" /></translation>
@@ -4886,6 +4895,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="6379228010899751161">Potwierdź swoją tożsamość, aby móc zawsze używać haseł na koncie <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Nie, kontynuuj pracę w tym profilu</translation>
 <translation id="6380618366311601172">Gemini nie będzie w stanie wykonywać zadań, które wymagają zalogowania się na <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Zarządzaj dostępem do danych w przypadku tego rozszerzenia</translation>
 <translation id="6383382161803538830">Tryb czytania jest niedostępny na tej stronie</translation>
 <translation id="638418309848716977">Obsługiwane linki</translation>
 <translation id="6384275966486438344">Zmiana ustawień wyszukiwania na: <ph name="SEARCH_HOST" /></translation>
@@ -6381,6 +6391,8 @@ Przechowuj plik klucza w bezpiecznym miejscu. Będzie on potrzebny do utworzenia
 <translation id="8000020256436988724">Pasek narzędzi</translation>
 <translation id="800117767980299235">Notatka głosowa</translation>
 <translation id="8001561107130904792">Udostępnianie zawartości strony</translation>
+<translation id="8001891211663742263">Otwórz menu rozszerzeń</translation>
+<translation id="8001985815636144092">Wybierz, jak ma uzyskiwać dostęp do Twoich danych</translation>
 <translation id="8002597610026749658">Chrome może tworzyć napisy w tych językach</translation>
 <translation id="8004092996156083991">Jeśli Twoje hasła zostaną przejęte, damy Ci znać.</translation>
 <translation id="8004582292198964060">Przeglądarka</translation>
@@ -6446,6 +6458,7 @@ Przechowuj plik klucza w bezpiecznym miejscu. Będzie on potrzebny do utworzenia
 <translation id="8053390638574070785">Załaduj ponownie tę stronę</translation>
 <translation id="8054517699425078995">Pliki tego typu mogą wyrządzić szkody na urządzeniu. Czy mimo to chcesz zachować plik <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Dostępne w przypadku konkretnych stron z filmami</translation>
+<translation id="8056380829138945153">Pokaż Obiektyw Google i tryb AI</translation>
 <translation id="8058655154417507695">Rok utraty ważności</translation>
 <translation id="8058859727260002063">Zmieniono na <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Przeskakuje</translation>
@@ -7169,6 +7182,7 @@ Mogą one obejmować informacje o zainstalowanym oprogramowaniu, plikach, przeg
 <translation id="8845001906332463065">Uzyskaj pomoc</translation>
 <translation id="8846132060409673887">Odczytywanie producenta i modelu tego komputera</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Określ, kiedy rozszerzenie <ph name="EXTENSION_NAME" /> może mieć dostęp do Twoich danych</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> z <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumenty funkcji interfejsu API</translation>
 <translation id="8853586775156634952">Ta karta zostanie zapisana tylko na tym urządzeniu</translation>
@@ -7380,6 +7394,7 @@ Mogą one obejmować informacje o zainstalowanym oprogramowaniu, plikach, przeg
 <translation id="9084064520949870008">Otwórz jako okno</translation>
 <translation id="9084383457260170045">Izolowane aplikacje internetowe mogą prosić o możliwość sterowania czytnikami kart inteligentnych</translation>
 <translation id="9085256200913095638">Powiel wybraną kartę</translation>
+<translation id="9087278630667466898">Brak plików</translation>
 <translation id="9088234649737575428">Wtyczka <ph name="PLUGIN_NAME" /> została zablokowana przez zasady przedsiębiorstwa</translation>
 <translation id="90885733430013283">Identyfikator SSID sieci Wi-Fi</translation>
 <translation id="9088578317174654338">Plansza dolna Gemini została zamknięta.</translation>

@@ -3990,23 +3990,6 @@ Esta política no tiene efecto en las versiones de <ph name="PRODUCT_NAME" /> en
       Si no se establece la política, no estará disponible el servicio de proxy del sistema.</translation>
 <translation id="3341649870321644698">Habilitar el Modo sin distracciones con sonidos del Modo sin distracciones únicamente.</translation>
 <translation id="334231891933432876">Cerrar la sesión del usuario en cuanto se anule la autenticación de su cuenta</translation>
-<translation id="3344546660724331957">Controla si se permiten en entornos de baja confianza las extensiones instaladas (de forma forzosa o recomendadas) mediante políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña.
-
-Esta política solo se aplica a entornos de baja confianza (como dispositivos en los que las políticas se configuran de forma local sin administración de dominio o de la nube). Los entornos de alta confianza no se ven afectados:
-
-En <ph name="MS_WIN_NAME" />, esta política no está disponible en instancias que están vinculadas a un dominio de <ph name="MS_AD_NAME" />, a <ph name="MS_AAD_NAME" /> o inscritas en <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-En <ph name="MAC_OS_NAME" />, esta política no está disponible en instancias administradas con MDM, vinculadas a un dominio a través de MCX o inscritas en <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Las extensiones instaladas mediante políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña permanecerán habilitadas en estas instancias de alta confianza.
-
-Si habilitas la política, <ph name="PRODUCT_NAME" /> permitirá que las extensiones instaladas mediante políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña se instalen y permanezcan habilitadas en entornos de baja confianza.
-
-Si se inhabilita o no se configura, <ph name="PRODUCT_NAME" /> impedirá que las extensiones instaladas mediante políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña se instalen en entornos de baja confianza, y las quitará si ya están instaladas.
-
-Si se actualiza una extensión afectada para que ya no anule estos parámetros de configuración, <ph name="PRODUCT_NAME" /> la instalará automáticamente en un plazo de 7 días.
-
-Esta es una política temporal y se quitará en una versión futura.</translation>
 <translation id="3345323903592385588">El orden en el que se mostrará la configuración de VM en el instalador. Cuando especificas varias configuraciones de VM, la que tiene el valor de display_order más pequeño aparece en la parte superior de la lista. El valor predeterminado es cero.</translation>
 <translation id="3349823333182687926">Si estableces la política, podrás especificar una lista de patrones de las URL que pueden usar la captura de pestañas y ventanas.
 

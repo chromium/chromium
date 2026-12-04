@@ -579,6 +579,7 @@ Din krypterade data kan endast läsas av en person som har din lösenfras. Löse
 <translation id="3232754137068452469">Webbapp</translation>
 <translation id="3236059992281584593">1 minut kvar</translation>
 <translation id="3237087289225714896">Standardförinläsning:</translation>
+<translation id="3242123554343253302">Lägg till Chrome-profil</translation>
 <translation id="3243650379537999343">Rita</translation>
 <translation id="3244271242291266297">MM</translation>
 <translation id="3245429137663807393">Om du även delar Chrome-användningsrapporter ingår webbadresserna du besöker i dessa rapporter</translation>
@@ -1405,6 +1406,7 @@ Vissa webbplatser kan till exempel svara på begäran genom att visa annonser so
 <translation id="6411219469806822692">Markeringen kan inte utökas mer i riktning uppåt. Testa att börja någonstans högre upp på sidan.</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />, flik som har valts flera gånger</translation>
 <translation id="641643625718530986">Skriv ut …</translation>
+<translation id="6421842534761702437">Välj Endast när du klickar under <ph name="EXTENSION_NAME" /> i den här menyn om du vill ändra hur en webbplats får åtkomst till din data.</translation>
 <translation id="6433501201775827830">Välj sökmotor</translation>
 <translation id="6434309073475700221">Släng</translation>
 <translation id="6435307030888827407">Förbli utloggad</translation>

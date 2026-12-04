@@ -3308,6 +3308,13 @@ Para las cookies de dominios que no coincidan con los patrones indicados, o para
 
 Esta política se eliminará en el futuro.</translation>
 <translation id="2989404644164421834">Volver a cargar páginas</translation>
+<translation id="2990959334161447095">Si se habilita esta política, la UI de controles de reproducción multimedia estará disponible para las sesiones de <ph name="PRODUCT_NAME" /> iniciadas por otros dispositivos en la red local.
+
+      Si se inhabilita esta política, la UI de controles de reproducción multimedia no estará disponible para las sesiones de <ph name="PRODUCT_NAME" /> iniciadas por otros dispositivos en la red local.
+
+      Si no se define esta política, la UI de controles de reproducción multimedia estará disponible de forma predeterminada para las sesiones de <ph name="PRODUCT_NAME" /> iniciadas por otros dispositivos en la red local, excepto para los usuarios de empresa en <ph name="PRODUCT_OS_NAME" />, donde estará inhabilitada de forma predeterminada.
+
+      Si se inhabilita la política <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" />, el valor de esta política no tendrá efecto, ya que se inhabilitará toda la funcionalidad de <ph name="PRODUCT_NAME" />.</translation>
 <translation id="299127280603727143">Un grupo de políticas relacionadas con los ajustes de acceso a la red local.  Consulta https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Esta política controla si los usuarios pueden instalar aplicaciones web mediante el navegador.
 Si habilitas esta política o no la configuras, los usuarios podrán instalar aplicaciones web mediante el navegador.
@@ -3854,23 +3861,6 @@ Esta política no tiene ningún efecto en las versiones de <ph name="PRODUCT_NAM
       Si no se establece esta política, el servicio de proxy del sistema no estará disponible.</translation>
 <translation id="3341649870321644698">Habilitar el modo Sin distracciones con solo sonidos de concentración</translation>
 <translation id="334231891933432876">Cerrar la sesión del usuario cuando su cuenta deje de estar autenticada</translation>
-<translation id="3344546660724331957">Controla si se permiten las extensiones instaladas por políticas (instalación forzada o recomendada) que anulan la configuración del buscador predeterminado o de la página Nueva pestaña en entornos de baja confianza.
-
-Esta política solo se aplica a entornos de baja confianza (como dispositivos en los que las políticas se configuran de forma local sin gestión de dominios ni de la nube). Los entornos de alta confianza no se ven afectados:
-
-En <ph name="MS_WIN_NAME" />, esta política no está disponible en instancias que estén vinculadas a un dominio de <ph name="MS_AD_NAME" /> o a <ph name="MS_AAD_NAME" />, o que se hayan registrado en <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-En <ph name="MAC_OS_NAME" />, esta política no está disponible en instancias que se gestionen mediante MDM, que estén vinculadas a un dominio a través de MCX o que se hayan registrado en <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
-
-Las extensiones instaladas por políticas que anulen la configuración del buscador predeterminado o de la página Nueva pestaña seguirán habilitadas en estas instancias de alta confianza.
-
-Si se habilita, <ph name="PRODUCT_NAME" /> permitirá que las extensiones instaladas por políticas que anulen la configuración del buscador predeterminado o de la página Nueva pestaña se instalen y permanezcan habilitadas en entornos de baja confianza.
-
-Si se inhabilita o no se configura, <ph name="PRODUCT_NAME" /> impedirá que se instalen en entornos de baja confianza las extensiones instaladas por políticas que anulen la configuración del buscador predeterminado o de la página Nueva pestaña, y las eliminará si ya se han instalado.
-
-Si se actualiza una extensión afectada para que deje de anular estos ajustes, <ph name="PRODUCT_NAME" /> la instalará automáticamente en un plazo de 7 días.
-
-Esta política es temporal y se eliminará en una versión futura.</translation>
 <translation id="3345323903592385588">El orden en el que se mostrará la configuración de VM en el instalador. Si se especifican varias configuraciones de VM, la que tenga el valor de display_order más bajo se mostrará al principio de la lista. El valor predeterminado es cero.</translation>
 <translation id="3349823333182687926">Si se define la política, se podrá definir una lista de los patrones de URL que pueden usar la captura de ventanas y pestañas.
 
@@ -5200,6 +5190,9 @@ Si también se ha definido <ph name="DOH_TEMPLATES_POLICY_NAME" />, se prefiere 
 Los dominios deben tener el formato de un nombre de dominio completo (FQDN) o de sufijos de dominio especificados con un comodín especial ("*") a modo de prefijo.
 
 Los dominios con un formato incorrecto se ignorarán.</translation>
+<translation id="4238444187386513363">Si se asigna el valor All (0) a esta política o no se le asigna ningún valor, los usuarios podrán importar, eliminar y editar los ajustes de confianza y las restricciones de los certificados AC importados por los usuarios mediante Certificate Manager. Los usuarios no pueden cambiar los ajustes de confianza de los certificados integrados (Chrome Root Store). Si se asigna el valor None (2) a esta política, los usuarios podrán ver los certificados AC, pero no gestionarlos.
+
+La opción UserOnly (1) está obsoleta y se comporta igual que All (0).</translation>
 <translation id="4238777612788632629">Reiniciar rápidamente si está obsoleto</translation>
 <translation id="4239692047060622956">Esta política controla si la función de historial del portapapeles de <ph name="PRODUCT_OS_NAME" /> está habilitada.
 
@@ -7263,6 +7256,7 @@ Varias políticas indican orígenes que afectan a las solicitudes al dispositivo
 
       Si no se define esta política o se deja vacía, el usuario visualiza el mensaje predeterminado de vencimiento de las actualizaciones automáticas en ambos casos.
       El mensaje de vencimiento de las actualizaciones automáticas debe ser texto sin ningún tipo de formato. No se permiten etiquetas.</translation>
+<translation id="5446194691429257819">Permitir que los usuarios gestionen los certificados de usuario (obsoleto)</translation>
 <translation id="544654037134815017">Esta política controla la visibilidad de las tarjetas en la página Nueva pestaña. Las tarjetas muestran puntos de entrada para lanzar contenido consultado frecuentemente por el usuario en función de sus hábitos de navegación.
 
       Si se habilita esta política, la página Nueva pestaña mostrará tarjetas si hay contenido disponible.

@@ -579,6 +579,7 @@ Seule une personne connaissant votre phrase secrète peut lire vos données chif
 <translation id="3232754137068452469">Application Web</translation>
 <translation id="3236059992281584593">1 minute restante</translation>
 <translation id="3237087289225714896">Préchargement standard :</translation>
+<translation id="3242123554343253302">Ajouter un profil Chrome</translation>
 <translation id="3243650379537999343">Dessin</translation>
 <translation id="3244271242291266297">MM</translation>
 <translation id="3245429137663807393">Si vous partagez aussi les rapports d'utilisation Chrome, ceux-ci incluent les URL que vous consultez</translation>
@@ -1404,6 +1405,7 @@ Par exemple, certains sites Web peuvent répondre à cette demande en diffusant 
 <translation id="6411219469806822692">Impossible d'aller plus haut. Essayez de commencer plus haut sur la page.</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />, onglet multisélectionné</translation>
 <translation id="641643625718530986">Imprimer…</translation>
+<translation id="6421842534761702437">Sélectionnez "Uniquement lorsque vous cliquez" sous <ph name="EXTENSION_NAME" /> dans ce menu pour modifier la façon dont un site peut accéder à vos données.</translation>
 <translation id="6433501201775827830">Sélectionnez votre moteur de recherche</translation>
 <translation id="6434309073475700221">Supprimer</translation>
 <translation id="6435307030888827407">Rester déconnecté</translation>

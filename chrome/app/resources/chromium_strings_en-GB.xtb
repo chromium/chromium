@@ -119,6 +119,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="2174917724755363426">Installation is not complete. Are you sure that you want to cancel?</translation>
 <translation id="2185166961232948079">Chromium – Network sign-in – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Update check error: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">When you use the same account in Chromium on all your devices, you can get more of your data and pick up where you left off.</translation>
 <translation id="2199210295479376551">Remove account from Chromium</translation>
 <translation id="2199625713624030299">Close Search in Chrome</translation>
 <translation id="2209877494277346829">Isolate Chromium from other apps</translation>
@@ -357,6 +358,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="4746050847053251315">Quit Chromium anyway?</translation>
 <translation id="4748217263233248895">A special security update for Chromium was just applied. Restart now and we'll restore your tabs.</translation>
 <translation id="4771701986670315895">You haven't visited recently. Chromium removed <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> and <ph name="COUNT" /> more.</translation>
+<translation id="4780594963498128279">Get more of your saved Chromium info</translation>
 <translation id="4786083865378785874">If Gemini in Chromium is open, the side panel stays open when creating new tabs</translation>
 <translation id="479167709087336770">This uses the same spell checker that's used in Google search. Text that you type in the browser is sent to Google. You can always change this behaviour in settings.</translation>
 <translation id="4814736265800133385">Use Chromium without an account</translation>
@@ -422,6 +424,7 @@ If this page isn't working as expected, try allowing optimisation.</translation>
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Share tab with Search}other{Share # tabs with Search}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Your administrator requires that you relaunch Chromium to apply an update. Your Isolated Window won't reopen.}other{Your administrator requires that you relaunch Chromium to apply an update. Your # Isolated Windows won't reopen.}}</translation>
 <translation id="5596627076506792578">More options</translation>
+<translation id="5602727230429365683">You're missing out on new features and security fixes. To update Chromium, use your package manager.</translation>
 <translation id="5608863008645990586">Switch to Gemini Enterprise managed by <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">An <ph name="IMPORTANT_UPDATE" /> is ready. You can relaunch now, or set Chromium to update the next time your screen remains on and unused for <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{A Chromium update is available}=1{A Chromium update is available}other{A Chromium update has been available for # days}}</translation>
@@ -454,6 +457,7 @@ If this page isn't working as expected, try allowing optimisation.</translation>
 <translation id="5924017743176219022">Connecting to the Internet…</translation>
 <translation id="5941711191222866238">Minimise</translation>
 <translation id="5953657885167112863">Make Chromium yours</translation>
+<translation id="5959107183803051449">You can always manage your account in Chromium from this menu.</translation>
 <translation id="5960071705175224773">Your settings were changed by an unknown app</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Your organisation closes Chromium automatically when it isn't used for one minute.}other{Your organisation closes Chromium automatically when it isn't used for # minutes.}}</translation>
 <translation id="5990360079535151574">From the 'Contextual tasks' button on the toolbar, you can reopen Contextual tasks to ask questions while you browse</translation>

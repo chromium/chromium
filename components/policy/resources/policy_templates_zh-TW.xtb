@@ -3210,6 +3210,13 @@ PAC 樣式的字串：
 
 這項政策將在日後移除。</translation>
 <translation id="2989404644164421834">重新載入頁面</translation>
+<translation id="2990959334161447095">如果啟用這項政策，由區域網路中其他裝置啟動的 <ph name="PRODUCT_NAME" /> 工作階段，將可使用媒體播放控制項 UI。
+
+      如果停用這項政策，由區域網路中其他裝置啟動的 <ph name="PRODUCT_NAME" /> 工作階段，將無法使用媒體播放控制項 UI。
+
+      如果未設定這項政策，針對由區域網路中其他裝置啟動的 <ph name="PRODUCT_NAME" /> 工作階段，系統預設會提供媒體播放控制項 UI；但 <ph name="PRODUCT_OS_NAME" /> 的企業版使用者除外，系統預設會停用該介面。
+
+      如果停用 <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> 政策，系統將完全停用 <ph name="PRODUCT_NAME" /> 功能，這項政策的值不會有任何作用。</translation>
 <translation id="299127280603727143">一組與區域網路存取權設定相關的政策，詳情請參閱 https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">這項政策可控管使用者是否能透過瀏覽器安裝網頁應用程式。
 如果啟用或未設定這項政策，使用者就能透過瀏覽器安裝網頁應用程式。
@@ -3733,23 +3740,6 @@ Microsoft Outlook 資訊卡需要額外的管理員設定。想進一步瞭解�
       如果不設定這項政策，將無法使用系統 Proxy 服務。</translation>
 <translation id="3341649870321644698">僅允許播放專注模式音效。</translation>
 <translation id="334231891933432876">在使用者帳戶驗證狀態失效時立即將使用者登出</translation>
-<translation id="3344546660724331957">控管在低信任環境中，是否允許透過政策安裝 (強制安裝或建議安裝) 且覆寫預設搜尋引擎或新分頁設定的擴充功能。
-
-這項政策僅適用於低信任環境 (例如在裝置本機設定政策，而非透過網域或雲端管理)。高信任環境不受影響：
-
-如果 <ph name="MS_WIN_NAME" /> 上的執行個體加入 <ph name="MS_AD_NAME" /> 網域或 <ph name="MS_AAD_NAME" />，或者註冊 <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />，這項政策就不適用。
-
-如果 <ph name="MAC_OS_NAME" /> 上的執行個體透過行動裝置管理 (MDM) 軟體管理、透過 MCX 加入網域，或已註冊 <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />，這項政策就不適用。
-
-在這類高信任執行個體中，透過政策安裝且會覆寫預設搜尋引擎或新分頁設定的擴充功能，仍會保持啟用狀態。
-
-如果設為啟用，<ph name="PRODUCT_NAME" /> 會允許在低信任環境中透過政策安裝擴充功能，並保持啟用狀態；這類擴充功能會覆寫預設搜尋引擎或新分頁設定。
-
-如果設為停用或未設定，<ph name="PRODUCT_NAME" /> 會禁止在低信任環境中透過政策安裝擴充功能，防止其覆寫預設搜尋引擎或新分頁設定，並移除已安裝的這類擴充功能。
-
-如果受影響的擴充功能經更新後不再覆寫這些設定，<ph name="PRODUCT_NAME" /> 會在 7 天內自動完成安裝。
-
-這項政策僅是暫時性措施，將在日後版本中移除。</translation>
 <translation id="3345323903592385588">VM 設定在安裝程式中的顯示順序。如果指定多組 VM 設定，display_order 值最小的設定會顯示在清單頂端。預設值為零。</translation>
 <translation id="3349823333182687926">你可以透過這項政策設定網址模式清單，指定可以使用視窗和分頁擷取功能的網站。
 
@@ -5048,6 +5038,9 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 網域格式應為完整網域名稱 (FQDN)，或使用特殊萬用字元「*」，在前面標註的網域字尾。
 
 系統會忽略格式不正確的網域。</translation>
+<translation id="4238444187386513363">如果將這項政策設為「All」(0) 或不設定，使用者就能透過「憑證管理員」，匯入、移除及編輯所匯入 CA 憑證的信任設定和限制條件。使用者無法變更內建 (Chrome Root Store) 憑證的信任設定。如果設為「None」(2)，使用者只能查看 CA 憑證，無法進行管理。
+
+「UserOnly」(1) 選項已淘汰，其運作方式與「All」(0) 相同。</translation>
 <translation id="4238777612788632629">如果過時就快速重新啟動</translation>
 <translation id="4239692047060622956">這項政策可控管是否啟用 <ph name="PRODUCT_OS_NAME" /> 剪貼簿記錄功能。
 
@@ -7057,6 +7050,7 @@ Attribution Reporting API 已淘汰，因此這項政策已在 <ph name="PRODUCT
 
       如果不設定這項政策或設為空白，系統會在以上兩種情況中，向使用者顯示預設的自動更新期限訊息。
       自動更新期限訊息必須是不包含任何格式設定的純文字，而且不可有任何標記。</translation>
+<translation id="5446194691429257819">允許使用者管理使用者憑證 (已淘汰)</translation>
 <translation id="544654037134815017">這項政策可控管新分頁上的卡片顯示設定。卡片會根據使用者的瀏覽行為，針對使用者經常造訪的網站，顯示可啟動這類網站的進入點。
 
       如果將這項政策設為啟用，且系統可以取得與卡片相關的網頁內容，新分頁就會顯示卡片。
