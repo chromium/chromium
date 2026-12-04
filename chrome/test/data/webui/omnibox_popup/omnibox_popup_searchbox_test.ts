@@ -165,7 +165,6 @@ suite('OmniboxPopupSearchboxTest', function() {
       composeboxShowContextMenuDescription: false,
       addContext: 'Add tabs and more',
       contextButtonShapeIsOblong: false,
-      contextualMenuUsePecApi: true,
       omniboxSearchOrTypeUrlPlaceholder: 'Search $1 or type a URL',
       omniboxAskOrTypeUrlPlaceholder: 'Ask $1 or type a URL',
     });
@@ -5559,7 +5558,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        loadTimeData.overrideValues({
          omniboxAimPopupEnabled: true,
          hideClassicContextButton: false,
-         contextualMenuUsePecApi: true,
          searchboxLayoutMode: 'TallBottomContext',
          composeboxShowChip: true,
        });
@@ -5594,7 +5592,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        loadTimeData.overrideValues({
          omniboxAimPopupEnabled: true,
          hideClassicContextButton: false,
-         contextualMenuUsePecApi: true,
          composeboxShowContextMenuDescription: true,
          searchboxLayoutMode: 'TallBottomContext',
        });
@@ -5630,7 +5627,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
          hideClassicContextButton: true,
-         contextualMenuUsePecApi: true,
        });
        localSearchbox = document.createElement('omnibox-popup-searchbox');
        localSearchbox.dropdownIsVisible = true;
@@ -5719,7 +5715,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
          hideClassicContextButton: false,
-         contextualMenuUsePecApi: true,
          searchboxLayoutMode: 'TallBottomContext',
        });
        localSearchbox = document.createElement('omnibox-popup-searchbox');
@@ -5753,7 +5748,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
          hideClassicContextButton: false,
-         contextualMenuUsePecApi: true,
          searchboxLayoutMode: 'TallBottomContext',
        });
        localSearchbox = document.createElement('omnibox-popup-searchbox');
@@ -6763,7 +6757,6 @@ suite('OmniboxPopupSearchboxTest', function() {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
      hideClassicContextButton: false,
-     contextualMenuUsePecApi: true,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: false,
      composeboxShowLensIcon: true,
@@ -6798,7 +6791,6 @@ suite('OmniboxPopupSearchboxTest', function() {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
      hideClassicContextButton: false,
-     contextualMenuUsePecApi: true,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: true,
      composeboxShowLensIcon: false,
@@ -6833,7 +6825,6 @@ suite('OmniboxPopupSearchboxTest', function() {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
      hideClassicContextButton: false,
-     contextualMenuUsePecApi: true,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: true,
      composeboxShowCurrentTabChip: true,
@@ -6914,7 +6905,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
          hideClassicContextButton: false,
-         contextualMenuUsePecApi: true,
          searchboxLayoutMode: 'TallBottomContext',
        });
        const localSearchbox = document.createElement('omnibox-popup-searchbox');
@@ -7055,7 +7045,6 @@ suite('OmniboxPopupSearchboxTest', function() {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
      hideClassicContextButton: false,
-     contextualMenuUsePecApi: true,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: false,
      composeboxShowLensIcon: true,
@@ -7136,7 +7125,6 @@ suite('OmniboxPopupSearchboxTest', function() {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
      hideClassicContextButton: false,
-     contextualMenuUsePecApi: true,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: true,
      composeboxShowLensIcon: false,
@@ -7220,7 +7208,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
          hideClassicContextButton: false,
-         contextualMenuUsePecApi: true,
          searchboxLayoutMode: 'TallBottomContext',
          composeboxShowChip: true,
          composeboxShowCurrentTabChip: true,

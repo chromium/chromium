@@ -134,7 +134,6 @@ suite('ContextualTasksComposeboxTest', () => {
     mockTimer = new MockTimer();
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       contextManagementInComposeboxEnabled: false,
       enableComposeboxJumpFix: false,
@@ -1463,7 +1462,6 @@ suite('ContextualTasksComposeboxForkSmokeTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       enableComposeboxJumpFix: false,
       composeboxShowTypedSuggest: true,
@@ -1572,7 +1570,6 @@ suite('ContextualTasksComposeboxForkBasicInputTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       enableComposeboxJumpFix: false,
       composeboxShowTypedSuggest: true,
@@ -1869,7 +1866,6 @@ suite('ContextualTasksComposeboxForkDropdownTest', () => {
     mockTimer = new MockTimer();
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       enableComposeboxJumpFix: false,
       composeboxShowTypedSuggest: true,
@@ -2242,7 +2238,6 @@ suite('ContextualTasksComposeboxForkContextMenuTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       contextManagementInComposeboxEnabled: false,
       enableComposeboxJumpFix: false,
@@ -2636,7 +2631,6 @@ suite('ContextualTasksComposeboxResizeTest', () => {
     mockTimer = new MockTimer();
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       enableComposeboxJumpFix: false,
       composeboxShowTypedSuggest: true,
@@ -2769,7 +2763,6 @@ suite('ContextualTasksComposeboxForkGlowTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       enableComposeboxJumpFix: false,
       composeboxShowTypedSuggest: true,
@@ -2874,7 +2867,6 @@ suite('ContextualTasksComposeboxForkErrorScrimTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       composeboxSmartTabSharingVisible: false,
       enableComposeboxJumpFix: false,
       composeboxShowTypedSuggest: true,
@@ -3059,7 +3051,6 @@ function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
           document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
           loadTimeData.overrideValues({
-            contextualMenuUsePecApi: true,
             composeboxSmartTabSharingVisible: false,
             enableComposeboxJumpFix: false,
             composeboxShowTypedSuggest: true,

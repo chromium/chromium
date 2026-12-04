@@ -35,7 +35,7 @@ import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {TestSearchboxBrowserProxy} from './test_searchbox_browser_proxy.js';
+import {createDefaultInputState, TestSearchboxBrowserProxy} from './test_searchbox_browser_proxy.js';
 
 function getInputValue(
     inputElement: HTMLInputElement|HTMLTextAreaElement|HTMLElement): string {
@@ -2317,6 +2317,12 @@ suite('OmniboxEverywhereComposeboxTest', () => {
 
   test(
       'clicking contextEntrypoint triggers showContextActionMenu', async () => {
+        composebox.inputState = {
+          ...createDefaultInputState(),
+          allowedInputTypes: [InputType.kLensImage],
+        };
+        await microtasksFinished();
+
         const entrypoint =
             composebox.shadowRoot
                 .querySelector<ContextualEntrypointButtonElement>(
@@ -2850,6 +2856,12 @@ suite('OmniboxEverywhereComposeboxTest', () => {
   });
 
   test('aligns plus button and submit button in bottomControls', async () => {
+    composebox.inputState = {
+      ...createDefaultInputState(),
+      allowedInputTypes: [InputType.kLensImage],
+    };
+    await microtasksFinished();
+
     const bottomControls =
         composebox.shadowRoot.querySelector<HTMLElement>('#bottomControls');
     assertTrue(!!bottomControls);
@@ -2979,7 +2991,6 @@ suite('OmniboxEverywhereAppTest', () => {
       searchboxLayoutMode: 'normal',
       caretAnimationEnabled: true,
       composeboxAnimationDisabled: false,
-      contextualMenuUsePecApi: true,
       contextButtonShapeIsOblong: false,
       contextManagementInComposeboxEnabled: false,
       searchboxCr23Theming: true,

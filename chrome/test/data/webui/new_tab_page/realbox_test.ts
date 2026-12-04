@@ -99,7 +99,6 @@ suite('NewTabPageRealboxTabsTest', () => {
 
   suiteSetup(() => {
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       isLensSearchbox: false,
       reportMetrics: true,
       searchboxCyclingPlaceholders: false,
@@ -195,7 +194,6 @@ suite('NewTabPageRealboxNextTest', () => {
 
   suiteSetup(() => {
     loadTimeData.overrideValues({
-      contextualMenuUsePecApi: true,
       isLensSearchbox: false,
       reportMetrics: true,
       searchboxCyclingPlaceholders: false,
@@ -379,7 +377,6 @@ suite('NewTabPageRealboxNextTest', () => {
         realbox.shadowRoot.querySelector<ContextualEntrypointAndMenuElement>(
             '#context');
     assertTrue(!!entrypointAndMenu);
-    assertTrue(entrypointAndMenu.usePecApi);
     assertTrue(!!entrypointAndMenu.shadowRoot.querySelector(
         'cr-composebox-contextual-entrypoint-button'));
 

@@ -46,7 +46,6 @@ suite('AimAppTest', function() {
       omniboxAimWebUIShadowEnabled: false,
       composeboxSmartTabSharingVisible: false,
       contextManagementInComposeboxEnabled: false,
-      contextualMenuUsePecApi: true,
     });
   });
 
@@ -55,7 +54,6 @@ suite('AimAppTest', function() {
     loadTimeData.overrideValues({
       voiceSearchCoherenceComposeboxesEnabled: false,
       voiceSearchCoherenceCobrowsingComposeboxEnabled: false,
-      contextualMenuUsePecApi: true,
     });
   });
   // TODO(crbug.com/479888362): Disabled by gardener due to failure without
@@ -551,7 +549,6 @@ suite('AimAppTest', function() {
     loadTimeData.overrideValues({
       composeboxSmartComposeEnabled: true,
       caretAnimationEnabled: false,
-      contextualMenuUsePecApi: true,
       searchboxLayoutMode: 'TallBottomContext',
       contextButtonShapeIsOblong: true,
       webuiOmniboxSimplificationEnabled: true,
@@ -581,7 +578,6 @@ suite('AimAppTest', function() {
     assertTrue(composebox.showVoiceSearch);
     assertFalse(composebox.disableVoiceSearchAnimation);
     assertFalse(composebox.showMenuOnClick);
-    assertTrue(composebox.usePecApi);
     assertTrue(composebox.smartComposeEnabled);
     assertTrue(composebox.composeboxNoFlickerSuggestionsFix);
 

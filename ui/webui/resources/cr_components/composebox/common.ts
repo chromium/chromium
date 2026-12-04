@@ -714,11 +714,7 @@ export function recordInputTypeShown(
   recordContextualElementShownMetric(composeboxSource, popupType, contextType);
 }
 
-export function hasAllowedInputs(
-    inputState: InputState|null, usePecApi: boolean): boolean {
-  if (!usePecApi) {
-    return true;
-  }
+export function hasAllowedInputs(inputState: InputState|null): boolean {
   return !!inputState &&
       (inputState.allowedModels.length > 0 ||
        inputState.allowedTools.length > 0 ||

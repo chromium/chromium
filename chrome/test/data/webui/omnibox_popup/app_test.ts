@@ -404,7 +404,6 @@ suite('AppTest', function() {
 
     test('DisallowedInputsHidesEntrypoint', async () => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
-      loadTimeData.overrideValues({contextualMenuUsePecApi: true});
       localApp = document.createElement('omnibox-popup-app');
       document.body.appendChild(localApp);
 

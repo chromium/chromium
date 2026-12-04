@@ -33,7 +33,7 @@ export function getHtml(this: ContextualTasksInnerComposeboxElement) {
           this.onSmartTabSharingActiveChanged}"
       @share-tabs-flyout-open-changed="${this.onShareTabsFlyoutOpenChanged}"
       @request-tab-suggestions-load="${this.onRequestTabSuggestionsLoad}"
-      .inputState="${this.inputState}" .usePecApi="${this.usePecApi}"
+      .inputState="${this.inputState}"
       .smartTabSharingActive="${this.smartTabSharingActive}"
       .smartTabSharingVisible="${this.smartTabSharingVisible}"
       .shareTabsFlyoutOpen="${this.shareTabsFlyoutOpen}"

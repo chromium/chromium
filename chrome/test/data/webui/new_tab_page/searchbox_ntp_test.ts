@@ -52,7 +52,6 @@ async function setupRealboxTest(): Promise<{
   testMetricsReporterProxy: TestMock<BrowserProxyImpl>,
 }> {
   loadTimeData.overrideValues({
-    contextualMenuUsePecApi: true,
     isLensSearchbox: false,
     searchboxCyclingPlaceholders: false,
     searchboxDefaultIcon: 'search.svg',

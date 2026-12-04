@@ -34,7 +34,7 @@ export function getHtml(this: ComposeboxElement) {
             this.onSmartTabSharingActiveChanged}"
         @share-tabs-flyout-open-changed="${this.onShareTabsFlyoutOpenChanged}"
         @request-tab-suggestions-load="${this.onRequestTabSuggestionsLoad}"
-        .inputState="${this.inputState}" .usePecApi="${this.usePecApi}"
+        .inputState="${this.inputState}"
         .smartTabSharingActive="${this.smartTabSharingActive}"
         .smartTabSharingVisible="${this.smartTabSharingVisible}"
         .shareTabsFlyoutOpen="${this.shareTabsFlyoutOpen}"
@@ -56,7 +56,7 @@ export function getHtml(this: ComposeboxElement) {
         .energyEffectAnimationEnabled="${this.energyEffectAnimationEnabled}">
     </cr-composebox-contextual-entrypoint-and-menu>
   ` : html`
-    ${hasAllowedInputs(this.inputState, this.usePecApi) ? html`
+    ${hasAllowedInputs(this.inputState) ? html`
       <cr-composebox-contextual-entrypoint-button id="contextEntrypoint"
           part="composebox-entrypoint"
           exportparts="context-menu-entrypoint-icon, entrypoint-button"

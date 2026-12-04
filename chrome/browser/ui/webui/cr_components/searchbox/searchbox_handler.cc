@@ -564,8 +564,6 @@ base::DictValue SearchboxHandler::GetProfileIndependentWebUIDataSourceDict(
            base::FeatureList::IsEnabled(
                features::kWebuiBrowserVirtualFocusNavigation));
 
-  dict.Set("contextualMenuUsePecApi",
-           base::FeatureList::IsEnabled(omnibox::kAimUsePecApi));
   dict.Set(
       "useSearchboxConfigIconIds",
       base::FeatureList::IsEnabled(omnibox::kAimUseSearchboxConfigIconIds));

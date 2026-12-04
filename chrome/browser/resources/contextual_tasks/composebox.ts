@@ -203,8 +203,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   private forceSkipSubmitGlifAnimation_: boolean = false;
   protected readonly caretAnimationsEnabled_: boolean =
       loadTimeData.getBoolean('caretAnimationEnabled');
-  protected readonly usePecApi_: boolean =
-      loadTimeData.getBoolean('contextualMenuUsePecApi');
   protected readonly smartTabSharingVisible_: boolean =
       loadTimeData.getBoolean('composeboxSmartTabSharingVisible');
   protected readonly contextManagementInComposeboxEnabled_: boolean =

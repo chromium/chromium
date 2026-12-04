@@ -69,7 +69,6 @@ export interface ContextualTasksInnerComposeboxInterface {
   showLensButton: boolean;
   showVoiceSearch: boolean;
   readonly updateComplete: Promise<boolean>;
-  usePecApi: boolean;
 
   clearAllInputs(
       querySubmitted: boolean, shouldBlockAutoSuggestedTabs: boolean): void;

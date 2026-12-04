@@ -85,7 +85,6 @@ export function setupComposeboxTest(): ComposeboxTestElement {
       'composeboxImageFileTypes':
           'image/avif,image/bmp,image/jpeg,image/png,image/webp,image/heif,image/heic',
       'composeboxAttachmentFileTypes': '.pdf,application/pdf',
-      'contextualMenuUsePecApi': true,
       'composeboxSmartTabSharingVisible': false,
       'contextManagementInComposeboxEnabled': false,
       'searchboxComposePlaceholder': 'Placeholder',
@@ -145,7 +144,6 @@ export function createComposeboxElement(
     properties: Partial<NtpComposeboxElement> = {}) {
   testProxy.element = document.createElement('ntp-composebox');
   Object.assign(testProxy.element, {
-    usePecApi: loadTimeData.getBoolean('contextualMenuUsePecApi'),
     smartTabSharingVisible:
         loadTimeData.getBoolean('composeboxSmartTabSharingVisible'),
     contextManagementInComposeboxEnabled:

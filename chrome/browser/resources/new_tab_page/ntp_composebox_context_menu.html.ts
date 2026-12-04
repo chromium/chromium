@@ -28,8 +28,7 @@ export function getHtml(this: NtpComposeboxElement) {
       @share-tabs-flyout-open-changed="${this.onShareTabsFlyoutOpenChanged}"
       @request-tab-suggestions-load="${this.onRequestTabSuggestionsLoad}"
       .shareTabsFlyoutOpen="${this.shareTabsFlyoutOpen}"
-      .inputState="${this.inputState}" .usePecApi="${this.usePecApi}"
-      .recentTabId="${this.recentTabId}"
+      .inputState="${this.inputState}" .recentTabId="${this.recentTabId}"
       .smartTabSharingActive="${this.smartTabSharingActive}"
       .contextManagementInComposeboxEnabled="${
           this.contextManagementInComposeboxEnabled}"

@@ -132,7 +132,7 @@ ${this.errorMessage ? html`
             part="context-menu-and-tools"
             @mousedown="${this.onContextMenuContainerMousedown}"
             @click="${this.onContextMenuContainerClick}">
-          ${hasAllowedInputs(this.inputState, this.usePecApi) ? html`
+          ${hasAllowedInputs(this.inputState) ? html`
             <cr-composebox-contextual-entrypoint-button id="contextEntrypoint"
                 part="composebox-entrypoint"
                 exportparts="context-menu-entrypoint-icon, entrypoint-button"

@@ -58,7 +58,6 @@ ${this.isSidePanel && this.enableNativeZeroStateSuggestions ? html`
       .clearAllInputsWhenSubmittingQuery="${
           this.clearAllInputsWhenSubmittingQuery_}"
       .queryZpsOnLoad="${false}" .showVoiceSearch="${true}"
-      .usePecApi="${this.usePecApi_}"
       .smartTabSharingVisible="${this.smartTabSharingVisible_}"
       .contextManagementInComposeboxEnabled="${
           this.contextManagementInComposeboxEnabled_}"
