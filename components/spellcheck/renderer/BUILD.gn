@@ -8,6 +8,8 @@ source_set("renderer") {
   sources = [
     "custom_dictionary_engine.cc",
     "custom_dictionary_engine.h",
+    "document_custom_dictionary.cc",
+    "document_custom_dictionary.h",
     "spellcheck.cc",
     "spellcheck.h",
     "spellcheck_language.cc",
@@ -43,7 +45,10 @@ source_set("renderer") {
     ]
   }
 
-  public_deps = [ "//components/spellcheck:buildflags" ]
+  public_deps = [
+    "//components/spellcheck:buildflags",
+    "//third_party/abseil-cpp:absl",
+  ]
   deps = [
     "//base:i18n",
     "//components/spellcheck/common",
@@ -64,6 +69,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "custom_dictionary_engine_unittest.cc",
+    "document_custom_dictionary_unittest.cc",
     "empty_local_interface_provider.cc",
     "empty_local_interface_provider.h",
     "spellcheck_provider_test.cc",
@@ -91,6 +97,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/spellcheck/common",
     "//ipc",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/blink/public:blink",
     "//third_party/icu",

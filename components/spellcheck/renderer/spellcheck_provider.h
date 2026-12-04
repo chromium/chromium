@@ -6,7 +6,6 @@
 #define COMPONENTS_SPELLCHECK_RENDERER_SPELLCHECK_PROVIDER_H_
 
 #include <memory>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -15,6 +14,7 @@
 #include "build/build_config.h"
 #include "components/spellcheck/common/spellcheck.mojom.h"
 #include "components/spellcheck/common/spelling_marker.h"
+#include "components/spellcheck/renderer/document_custom_dictionary.h"
 #include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -92,10 +92,10 @@ class SpellCheckProvider : public content::RenderFrameObserver,
   // Returns the SpellCheckHost.
   spellcheck::mojom::SpellCheckHost& GetSpellCheckHost();
 
-  // The per-document custom dictionary word set supplied by the
+  // The per-document custom dictionary supplied by the
   // SpellCheckCustomDictionary web API.
-  const std::set<std::u16string>& document_custom_words() const {
-    return document_custom_words_;
+  const DocumentCustomDictionary& document_custom_dictionary() const {
+    return document_custom_dictionary_;
   }
 
  private:
@@ -145,8 +145,8 @@ class SpellCheckProvider : public content::RenderFrameObserver,
   void OnDictionaryUpdated(const std::vector<blink::WebString>& words_added);
 
   // If the misspelled span [offset, offset+length) of |word| matches an entry
-  // in |document_custom_words_|, clears |offset|/|length| so the word counts
-  // as correctly spelled.
+  // in |document_custom_dictionary_|, clears |offset|/|length| so the word
+  // counts as correctly spelled.
   void ApplyDocumentCustomWords(const std::u16string& word,
                                 size_t& offset,
                                 size_t& length) const;
@@ -208,11 +208,9 @@ class SpellCheckProvider : public content::RenderFrameObserver,
   // Dictionary updated observer.
   std::unique_ptr<DictionaryUpdateObserverImpl> dictionary_update_observer_;
 
-  // Live per-document word set supplied by the SpellCheckCustomDictionary web
-  // API. Maintained on every platform: its size enforces
-  // kMaxDocumentCustomDictionaryWords, and because additions and removals both
-  // move the size, the cap bounds the resident set rather than lifetime churn.
-  std::set<std::u16string> document_custom_words_;
+  // Live per-document custom dictionary supplied by the
+  // SpellCheckCustomDictionary web API. Maintained on every platform.
+  DocumentCustomDictionary document_custom_dictionary_;
 
 #if BUILDFLAG(IS_WIN) && BUILDFLAG(USE_BROWSER_SPELLCHECKER)
   std::unordered_map<int, HybridSpellCheckRequestInfo> hybrid_requests_info_;

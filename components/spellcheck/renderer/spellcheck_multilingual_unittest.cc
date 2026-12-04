@@ -133,10 +133,9 @@ class MultilingualSpellCheckTest : public testing::TestWithParam<bool> {
       const std::u16string& input,
       const std::vector<SpellCheckResult>& expected) {
     std::vector<blink::WebTextCheckingResult> results;
-    const std::set<std::u16string>& document_custom_words =
-        provider_->document_custom_words();
     spellcheck_->SpellCheckParagraph(input, provider_->GetSpellCheckHost(),
-                                     &results, &document_custom_words);
+                                     &results,
+                                     &provider_->document_custom_dictionary());
 
     EXPECT_EQ(expected.size(), results.size());
     size_t size = std::min(results.size(), expected.size());

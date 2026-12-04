@@ -5,6 +5,8 @@
 #include "components/spellcheck/renderer/spellcheck_provider.h"
 
 #include <algorithm>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -14,7 +16,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_macros.h"
-#include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/spellcheck/common/spellcheck.mojom.h"
@@ -264,12 +265,12 @@ void SpellCheckProvider::DidCreateNewDocument() {
   // with no custom words. Record the outgoing document's word count for
   // documents that actually used the API, so the per-document cap can be
   // revisited with real-world data.
-  if (!document_custom_words_.empty()) {
+  if (!document_custom_dictionary_.empty()) {
     UMA_HISTOGRAM_COUNTS_100000(
         "Spellcheck.DocumentCustomDictionary.WordCount",
-        static_cast<int>(document_custom_words_.size()));
+        static_cast<int>(document_custom_dictionary_.size()));
   }
-  document_custom_words_.clear();
+  document_custom_dictionary_.Clear();
 }
 
 void SpellCheckProvider::FocusedElementChanged(
@@ -394,12 +395,13 @@ void SpellCheckProvider::RequestCheckingOfText(
 void SpellCheckProvider::ApplyDocumentCustomWords(const std::u16string& word,
                                                   size_t& offset,
                                                   size_t& length) const {
-  // An optimization to avoid a substring allocation and set lookup
-  // on this per-word path; behavior is unchanged if it is removed.
-  if (length == 0 || document_custom_words_.empty()) {
+  // An optimization to avoid a dictionary lookup on this per-word path;
+  // behavior is unchanged if it is removed.
+  if (length == 0 || document_custom_dictionary_.empty()) {
     return;
   }
-  if (document_custom_words_.contains(word.substr(offset, length))) {
+  if (document_custom_dictionary_.Contains(
+          std::u16string_view(word).substr(offset, length))) {
     offset = 0;
     length = 0;
   }
@@ -407,36 +409,17 @@ void SpellCheckProvider::ApplyDocumentCustomWords(const std::u16string& word,
 
 std::vector<WebString> SpellCheckProvider::GetSpellCheckCustomDictionaryWords()
     const {
-  // |document_custom_words_| is ordered, so the result is already sorted.
-  return base::ToVector(document_custom_words_, &WebString::FromUtf16);
+  return base::ToVector(document_custom_dictionary_.GetWords(),
+                        &WebString::FromUtf16);
 }
 
 void SpellCheckProvider::SpellCheckCustomDictionaryChanged(
     const std::vector<std::string>& words_added,
     const std::vector<std::string>& words_removed) {
-  // Enforce the per-document word-count cap and per-word length limit at the
-  // API entry point. document_custom_words_ is the live set, so the cap bounds
-  // the resident set rather than lifetime churn.
-  for (const std::string& word : words_removed) {
-    document_custom_words_.erase(base::UTF8ToUTF16(word));
-  }
-
-  std::vector<std::string> effective_added;
-  effective_added.reserve(words_added.size());
-  for (const std::string& word : words_added) {
-    if (word.size() > spellcheck::kMaxDocumentCustomDictionaryWordBytes) {
-      continue;
-    }
-    if (document_custom_words_.size() >=
-        spellcheck::kMaxDocumentCustomDictionaryWords) {
-      // Once the cap is reached every later word would be rejected.
-      break;
-    }
-    // Below the cap: insert once and forward only words that were actually new.
-    if (document_custom_words_.insert(base::UTF8ToUTF16(word)).second) {
-      effective_added.push_back(word);
-    }
-  }
+  // The dictionary enforces the per-document word-count cap and per-word
+  // length limit, and returns only the words that were actually added.
+  std::vector<std::string> effective_added =
+      document_custom_dictionary_.Update(words_added, words_removed);
 
   // The word set belongs to this frame's document, so update only this frame.
   // Notifying through |spellcheck_| would reach every frame in the renderer
@@ -469,7 +452,8 @@ void SpellCheckProvider::OnRespondSpellingService(
   spellcheck_->CreateTextCheckingResults(
       SpellCheck::USE_HUNSPELL_FOR_GRAMMAR, GetSpellCheckHost(),
       /*line_offset=*/0, line, results, &textcheck_results,
-      document_custom_words_.empty() ? nullptr : &document_custom_words_);
+      document_custom_dictionary_.empty() ? nullptr
+                                          : &document_custom_dictionary_);
   base::WeakPtr<SpellCheckProvider> weak_this = weak_factory_.GetWeakPtr();
   completion->DidFinishCheckingText(textcheck_results);
   // Applying spellcheck markers updates style and layout, which can
@@ -527,7 +511,8 @@ void SpellCheckProvider::OnRespondTextCheck(
   spellcheck_->CreateTextCheckingResults(
       result_filter, GetSpellCheckHost(),
       /*line_offset=*/0, line, results, &textcheck_results,
-      document_custom_words_.empty() ? nullptr : &document_custom_words_);
+      document_custom_dictionary_.empty() ? nullptr
+                                          : &document_custom_dictionary_);
 
 #if BUILDFLAG(IS_WIN) && BUILDFLAG(USE_BROWSER_SPELLCHECKER)
   if (request_info != hybrid_requests_info_.end()) {
@@ -597,10 +582,10 @@ bool SpellCheckProvider::SatisfyRequestFromCache(
 void SpellCheckProvider::OnDestruct() {
   // Capture the final word count for documents that used the API but were
   // torn down without a follow-on navigation (e.g., the frame was removed).
-  if (!document_custom_words_.empty()) {
+  if (!document_custom_dictionary_.empty()) {
     UMA_HISTOGRAM_COUNTS_100000(
         "Spellcheck.DocumentCustomDictionary.WordCount",
-        static_cast<int>(document_custom_words_.size()));
+        static_cast<int>(document_custom_dictionary_.size()));
   }
   delete this;
 }
