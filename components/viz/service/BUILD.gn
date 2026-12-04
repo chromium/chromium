@@ -733,6 +733,11 @@ viz_source_set("unit_tests") {
     "//ui/gl",
   ]
 
+  if (enable_vulkan) {
+    sources += [ "display_embedder/skia_output_device_vulkan_unittest.cc" ]
+    deps += [ "//gpu/vulkan" ]
+  }
+
   if (use_ozone) {
     sources += [
       "display/overlay_combination_cache_unittest.cc",

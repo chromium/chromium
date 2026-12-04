@@ -151,14 +151,9 @@ void SkiaOutputDeviceVulkan::Present(
   }
 
   if (!is_new_swap_chain_) [[likely]] {
-    auto image_index = vulkan_surface_->swap_chain()->current_image_index();
-    for (size_t i = 0; i < damage_of_images_.size(); ++i) {
-      if (i == image_index) [[unlikely]] {
-        damage_of_images_[i] = gfx::Rect();
-      } else {
-        damage_of_images_[i].Union(rect);
-      }
-    }
+    UpdateImageDamage(rect,
+                      vulkan_surface_->swap_chain()->current_image_index(),
+                      damage_of_images_);
   }
 
   if (!rect.IsEmpty()) [[likely]] {
@@ -394,5 +389,24 @@ SkiaOutputDeviceVulkan::SkSurfaceSizePair::SkSurfaceSizePair() = default;
 SkiaOutputDeviceVulkan::SkSurfaceSizePair::SkSurfaceSizePair(
     const SkSurfaceSizePair& other) = default;
 SkiaOutputDeviceVulkan::SkSurfaceSizePair::~SkSurfaceSizePair() = default;
+
+// static
+void SkiaOutputDeviceVulkan::UpdateImageDamage(
+    const gfx::Rect& present_rect,
+    size_t presented_image_index,
+    base::span<gfx::Rect> damage_of_images) {
+  // An empty rect means the frame is not presented, so the acquired image
+  // keeps its accumulated damage.
+  if (present_rect.IsEmpty()) {
+    return;
+  }
+  for (size_t i = 0; i < damage_of_images.size(); ++i) {
+    if (i == presented_image_index) [[unlikely]] {
+      damage_of_images[i] = gfx::Rect();
+    } else {
+      damage_of_images[i].Union(present_rect);
+    }
+  }
+}
 
 }  // namespace viz

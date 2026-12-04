@@ -9,11 +9,13 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "components/viz/service/display_embedder/skia_output_device.h"
+#include "components/viz/service/viz_service_export.h"
 #include "gpu/ipc/common/surface_handle.h"
 #include "gpu/vulkan/vulkan_swap_chain.h"
 
@@ -24,7 +26,8 @@ class VulkanContextProvider;
 
 namespace viz {
 
-class SkiaOutputDeviceVulkan final : public SkiaOutputDevice {
+class VIZ_SERVICE_EXPORT SkiaOutputDeviceVulkan final
+    : public SkiaOutputDevice {
  public:
   SkiaOutputDeviceVulkan(
       base::PassKey<SkiaOutputDeviceVulkan>,
@@ -58,6 +61,14 @@ class SkiaOutputDeviceVulkan final : public SkiaOutputDevice {
   SkSurface* BeginPaint(
       std::vector<GrBackendSemaphore>* end_semaphores) override;
   void EndPaint() override;
+
+  // Accumulates `present_rect` into the pending damage of every swapchain
+  // image except the presented one, whose damage is reset. An empty
+  // `present_rect` means no image is presented, so all pending damage is
+  // preserved.
+  static void UpdateImageDamage(const gfx::Rect& present_rect,
+                                size_t presented_image_index,
+                                base::span<gfx::Rect> damage_of_images);
 
  private:
   struct SkSurfaceSizePair {
