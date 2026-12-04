@@ -52,7 +52,6 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/language/core/browser/pref_names.h"
@@ -100,9 +99,8 @@ class HelpAppIntegrationTest : public SystemWebAppIntegrationTest {
   HelpAppIntegrationTest()
       : https_server_{std::make_unique<net::EmbeddedTestServer>(
             net::EmbeddedTestServer::TYPE_HTTPS)} {
-    scoped_feature_list_.InitWithFeatures(
-        {features::kReleaseNotesNotificationAllChannels},
-        {::features::kWebAppInstallDialog});
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kReleaseNotesNotificationAllChannels);
     https_server()->AddDefaultHandlers(GetChromeTestDataDir());
   }
 
@@ -735,7 +733,7 @@ IN_PROC_BROWSER_TEST_P(HelpAppIntegrationTest,
   navigation_observer.StartWatchingNewWebContents();
 
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey(),
-                                       "WebAppSimpleInstallDialog");
+                                       "WebAppInstallFlowDialog");
 
   // Script that tells the Help App to call the
   // OpenUrlInBrowserAndTriggerInstallDialog Mojo function.

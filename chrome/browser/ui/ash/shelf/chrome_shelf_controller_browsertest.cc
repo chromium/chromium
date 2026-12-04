@@ -125,7 +125,6 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/extensions/manifest_handlers/app_launch_info.h"
 #include "chrome/common/pref_names.h"
@@ -353,10 +352,7 @@ class ShelfPlatformAppBrowserTest : public extensions::PlatformAppBrowserTest {
 
 class ShelfAppBrowserTest : public extensions::ExtensionBrowserTest {
  protected:
-  ShelfAppBrowserTest() {
-    scoped_feature_list_.InitAndDisableFeature(
-        ::features::kWebAppInstallDialog);
-  }
+  ShelfAppBrowserTest() = default;
   ShelfAppBrowserTest(const ShelfAppBrowserTest&) = delete;
   ShelfAppBrowserTest& operator=(const ShelfAppBrowserTest&) = delete;
   ~ShelfAppBrowserTest() override = default;
@@ -472,9 +468,6 @@ class ShelfAppBrowserTest : public extensions::ExtensionBrowserTest {
   }
 
   raw_ptr<ChromeShelfController, DanglingUntriaged> controller_ = nullptr;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 class ShelfAppBrowserTestNoDefaultBrowser : public ShelfAppBrowserTest {
@@ -2605,7 +2598,7 @@ IN_PROC_BROWSER_TEST_F(ShelfWebAppBrowserTest,
   browser_observer.Wait();
 
   ash::ShelfID shelf_id(app_id);
-  EXPECT_FALSE(ChromeShelfController::instance()->IsPinned(shelf_id));
+  EXPECT_TRUE(ChromeShelfController::instance()->IsPinned(shelf_id));
   EXPECT_EQ(
       shelf_id,
       ChromeShelfController::instance()->shelf_model()->active_shelf_id());

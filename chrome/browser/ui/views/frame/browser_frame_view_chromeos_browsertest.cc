@@ -468,9 +468,7 @@ namespace {
 class WebAppFrameViewChromeOSTest
     : public TopChromeMdParamTest<ChromeOSBrowserUITest> {
  public:
-  WebAppFrameViewChromeOSTest() {
-    scoped_feature_list_.InitAndEnableFeature(::features::kWebAppInstallDialog);
-  }
+  WebAppFrameViewChromeOSTest() = default;
   WebAppFrameViewChromeOSTest(const WebAppFrameViewChromeOSTest&) = delete;
   WebAppFrameViewChromeOSTest& operator=(const WebAppFrameViewChromeOSTest&) =
       delete;
@@ -609,7 +607,6 @@ class WebAppFrameViewChromeOSTest
   }
 
  private:
-  base::test::ScopedFeatureList scoped_feature_list_;
   // For mocking a secure site.
   net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
   content::ContentMockCertVerifier cert_verifier_;
