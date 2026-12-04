@@ -41,6 +41,8 @@ BASE_DECLARE_FEATURE(kCheckWebAppExistenceAsync);
 
 BASE_DECLARE_FEATURE(kWebAppLaunchHandlerUserActivation);
 
+BASE_DECLARE_FEATURE(kWebAppSharedWebContentsNavigationThrottle);
+
 }  // namespace features
 }  // namespace webapps
 

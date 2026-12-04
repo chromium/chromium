@@ -359,6 +359,7 @@
 #include "components/version_info/version_info.h"
 #include "components/web_distiller/core/url_constants.h"
 #include "components/web_distiller/core/web_distiller_switches.h"
+#include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_app_id.h"
 #include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/browser/browser_accessibility_state.h"
@@ -4584,6 +4585,12 @@ bool ChromeContentBrowserClient::CanCreateWindow(
       privileged->HandleWindowCreation(opener, target_url, disposition,
                                        features);
     }
+    return false;
+  }
+
+  // Background WebContents governed by WebAppUrlLoader's persistent navigation
+  // policy must not open popups or related windows (e.g. via window.open()).
+  if (webapps::WebAppUrlLoader::HasPersistentNavigationPolicy(web_contents)) {
     return false;
   }
 

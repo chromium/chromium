@@ -106,7 +106,10 @@ underlying `PartitionedLock`s:
   uninstalling all apps. It blocks all `AppLock` operations.
 - **`SharedWebContentsLock`**: Acquires an exclusive lock on the shared
   `WebContents` used for background tasks like fetching manifests or installing
-  apps.
+  apps. This shared `WebContents` is delegate-free, reset via
+  `WebAppUrlLoader::PrepareForLoad()`, and enables
+  `WebAppUrlLoader::EnablePersistentNavigationPolicy()` (see
+  [`web_app_url_loader.h`](../../../../components/webapps/browser/web_contents/web_app_url_loader.h)).
 - **`SharedWebContentsWithAppLock`**: A combination of `SharedWebContentsLock`
   and `AppLock`, for operations that need exclusive access to both the shared
   `WebContents` and specific apps.

@@ -14,13 +14,22 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
+#include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
 #include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace webapps {
 namespace {
@@ -336,13 +345,311 @@ TEST_F(WebAppUrlLoaderTest, RecordsHistogram) {
 
 TEST_F(WebAppUrlLoaderTest, RecordsPrepareForLoadHistogram) {
   base::HistogramTester histogram_tester;
-  base::test::TestFuture<void> future;
+  base::test::TestFuture<WebAppUrlLoader::Result> future;
   loader().PrepareForLoad(web_contents(), future.GetCallback());
   web_contents_tester().CommitPendingNavigation();
-  EXPECT_TRUE(future.Wait());
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future.Get());
   EXPECT_THAT(histogram_tester.GetAllSamples(
                   "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
               BucketsAre(Bucket(WebAppUrlLoader::Result::kUrlLoaded, 1)));
+}
+
+TEST_F(WebAppUrlLoaderTest, PrepareForLoad_SkipsReloadOnlyAfterValidReset) {
+  base::HistogramTester histogram_tester;
+  const GURL url{"https://example.com"};
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded,
+            LoadUrl(/*desired=*/url, /*actual=*/url));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
+              BucketsAre(Bucket(WebAppUrlLoader::Result::kUrlLoaded, 1)));
+
+  scoped_refptr<content::SiteInstance> initial_site_instance =
+      main_rfh()->GetSiteInstance();
+
+  // PrepareForLoad on a non-about:blank page resets to opaque about:blank in a
+  // new browsing instance.
+  base::test::TestFuture<WebAppUrlLoader::Result> future1;
+  loader().PrepareForLoad(web_contents(), future1.GetCallback());
+  ASSERT_NE(nullptr, web_contents()->GetController().GetPendingEntry());
+  web_contents_tester().CommitPendingNavigation();
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future1.Get());
+  EXPECT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  EXPECT_FALSE(initial_site_instance->IsRelatedSiteInstance(
+      main_rfh()->GetSiteInstance()));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
+              BucketsAre(Bucket(WebAppUrlLoader::Result::kUrlLoaded, 2)));
+
+  // Calling PrepareForLoad again while on a clean PrepareForLoad-committed
+  // about:blank with no pending navigation skips the reload.
+  base::test::TestFuture<WebAppUrlLoader::Result> future2;
+  loader().PrepareForLoad(web_contents(), future2.GetCallback());
+  EXPECT_EQ(nullptr, web_contents()->GetController().GetPendingEntry());
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future2.Get());
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
+              BucketsAre(Bucket(WebAppUrlLoader::Result::kUrlLoaded, 2)));
+
+  // An inherited non-opaque about:blank document (e.g. renderer-initiated from
+  // example.com) must not skip PrepareForLoad.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             url);
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL(url::kAboutBlankURL), main_rfh())
+      ->Commit();
+  ASSERT_EQ(GURL(url::kAboutBlankURL), web_contents()->GetLastCommittedURL());
+  ASSERT_FALSE(main_rfh()->GetLastCommittedOrigin().opaque());
+
+  base::test::TestFuture<WebAppUrlLoader::Result> future3;
+  loader().PrepareForLoad(web_contents(), future3.GetCallback());
+  ASSERT_NE(nullptr, web_contents()->GetController().GetPendingEntry());
+  web_contents_tester().CommitPendingNavigation();
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future3.Get());
+  EXPECT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
+              BucketsAre(Bucket(WebAppUrlLoader::Result::kUrlLoaded, 3)));
+}
+
+class ThrottleForwardingContentBrowserClient
+    : public content::ContentBrowserClient {
+ public:
+  void CreateThrottlesForNavigation(
+      content::NavigationThrottleRegistry& registry) override {
+    WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(registry);
+  }
+
+  void CreateThrottlesForCommitWithoutUrlLoader(
+      content::NavigationThrottleRegistry& registry) override {
+    WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(registry);
+  }
+};
+
+TEST_F(WebAppUrlLoaderTest,
+       PrepareForLoad_RejectsRendererInitiatedAboutBlankDuringReset) {
+  ThrottleForwardingContentBrowserClient browser_client;
+  content::ScopedContentBrowserClientSetting scoped_client(&browser_client);
+  WebAppUrlLoader::EnablePersistentNavigationPolicy(web_contents());
+
+  const GURL url{"https://example.com"};
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded,
+            LoadUrl(/*desired=*/url, /*actual=*/url));
+
+  base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
+  loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
+
+  // Commit the browser-initiated about:blank while keeping it loading so the
+  // LoaderTask for PrepareForLoad remains active waiting for DidFinishLoad.
+  {
+    auto sim = content::NavigationSimulator::CreateFromPending(
+        web_contents()->GetController());
+    sim->SetKeepLoading(true);
+    sim->Commit();
+  }
+  EXPECT_FALSE(prepare_future.IsReady());
+
+  // A renderer-initiated about:blank navigation during PrepareForLoad receives
+  // handle data and is canceled by the throttle without setting
+  // redirect_blocked, so PrepareForLoad ignores it and completes.
+  auto renderer_sim = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(url::kAboutBlankURL), main_rfh());
+  renderer_sim->Commit();
+  EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+            renderer_sim->GetLastThrottleCheckResult().action());
+  EXPECT_FALSE(prepare_future.IsReady());
+
+  web_contents_tester().TestDidFinishLoad(GURL(url::kAboutBlankURL));
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, prepare_future.Get());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       PrepareForLoad_ThrottlesRendererInitiatedAboutBlankWithoutPolicy) {
+  ThrottleForwardingContentBrowserClient browser_client;
+  content::ScopedContentBrowserClientSetting scoped_client(&browser_client);
+
+  const GURL url{"https://example.com"};
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded,
+            LoadUrl(/*desired=*/url, /*actual=*/url));
+
+  base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
+  loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
+
+  {
+    auto sim = content::NavigationSimulator::CreateFromPending(
+        web_contents()->GetController());
+    sim->SetKeepLoading(true);
+    sim->Commit();
+  }
+  EXPECT_FALSE(prepare_future.IsReady());
+
+  auto renderer_sim = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(url::kAboutBlankURL), main_rfh());
+  renderer_sim->Commit();
+  EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+            renderer_sim->GetLastThrottleCheckResult().action());
+  EXPECT_FALSE(prepare_future.IsReady());
+
+  web_contents_tester().TestDidFinishLoad(GURL(url::kAboutBlankURL));
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, prepare_future.Get());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       PrepareForLoad_FailsWhenNavigationCommitsAfterPrepareBeforeCallback) {
+  base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
+  loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
+
+  // Commit PrepareForLoad's about:blank completely so the cleanup callback is
+  // queued with Result::kUrlLoaded.
+  {
+    auto prepare_sim = content::NavigationSimulator::CreateFromPending(
+        web_contents()->GetController());
+    ASSERT_TRUE(prepare_sim);
+    prepare_sim->Commit();
+  }
+  EXPECT_FALSE(prepare_future.IsReady());
+
+  // Commit a second opaque about:blank before the queued callback runs so the
+  // URL/origin stay about:blank/opaque and kRedirectedUrlLoaded can only come
+  // from the committed prepare page no longer matching the primary page.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL(url::kAboutBlankURL));
+  EXPECT_EQ(GURL(url::kAboutBlankURL), web_contents()->GetLastCommittedURL());
+  EXPECT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  EXPECT_EQ(WebAppUrlLoader::Result::kRedirectedUrlLoaded,
+            prepare_future.Get());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       PrepareForLoad_NoOpFailsWhenNavigationCommitsBeforeCallback) {
+  {
+    base::test::TestFuture<WebAppUrlLoader::Result> initial_prepare;
+    loader().PrepareForLoad(web_contents(), initial_prepare.GetCallback());
+    web_contents_tester().CommitPendingNavigation();
+    ASSERT_EQ(WebAppUrlLoader::Result::kUrlLoaded, initial_prepare.Get());
+  }
+
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<WebAppUrlLoader::Result> no_op_prepare;
+  loader().PrepareForLoad(web_contents(), no_op_prepare.GetCallback());
+  EXPECT_EQ(nullptr, web_contents()->GetController().GetPendingEntry());
+  EXPECT_FALSE(no_op_prepare.IsReady());
+
+  // Commit a new opaque about:blank before the posted no-op callback runs.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL(url::kAboutBlankURL));
+  EXPECT_EQ(WebAppUrlLoader::Result::kRedirectedUrlLoaded, no_op_prepare.Get());
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
+              IsEmpty());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       PrepareForLoad_NoOpFailsWhenWebContentsDestroyedBeforeCallback) {
+  {
+    base::test::TestFuture<WebAppUrlLoader::Result> initial_prepare;
+    loader().PrepareForLoad(web_contents(), initial_prepare.GetCallback());
+    web_contents_tester().CommitPendingNavigation();
+    ASSERT_EQ(WebAppUrlLoader::Result::kUrlLoaded, initial_prepare.Get());
+  }
+
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<WebAppUrlLoader::Result> no_op_prepare;
+  loader().PrepareForLoad(web_contents(), no_op_prepare.GetCallback());
+  EXPECT_EQ(nullptr, web_contents()->GetController().GetPendingEntry());
+  EXPECT_FALSE(no_op_prepare.IsReady());
+
+  DeleteContents();
+  EXPECT_EQ(WebAppUrlLoader::Result::kFailedWebContentsDestroyed,
+            no_op_prepare.Get());
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
+              IsEmpty());
+}
+
+TEST_F(WebAppUrlLoaderTest, LoadUrl_ShortCircuitsOnPrepareForLoadFailure) {
+  class TargetUrlObserver : public content::WebContentsObserver {
+   public:
+    TargetUrlObserver(content::WebContents* web_contents, const GURL& target)
+        : content::WebContentsObserver(web_contents), target_(target) {}
+
+    void DidStartNavigation(
+        content::NavigationHandle* navigation_handle) override {
+      if (navigation_handle->GetURL() == target_) {
+        saw_target_navigation_ = true;
+      }
+    }
+
+    bool saw_target_navigation() const { return saw_target_navigation_; }
+
+   private:
+    const GURL target_;
+    bool saw_target_navigation_ = false;
+  };
+
+  base::HistogramTester histogram_tester;
+  const GURL url{"https://example.com"};
+  TargetUrlObserver observer(web_contents(), url);
+
+  base::test::TestFuture<WebAppUrlLoader::Result> result;
+  loader().LoadUrl(url, web_contents(), WebAppUrlLoader::UrlComparison::kExact,
+                   result.GetCallback());
+
+  // Fast-forward so PrepareForLoad times out before committing about:blank.
+  task_environment()->FastForwardBy(
+      WebAppUrlLoader::kSecondsToWaitForWebContentsLoad);
+
+  EXPECT_EQ(WebAppUrlLoader::Result::kFailedPageTookTooLong, result.Get());
+  EXPECT_FALSE(observer.saw_target_navigation());
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
+      BucketsAre(Bucket(WebAppUrlLoader::Result::kFailedPageTookTooLong, 1)));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Webapp.WebAppUrlLoaderResult"),
+      BucketsAre(Bucket(WebAppUrlLoader::Result::kFailedPageTookTooLong, 1)));
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       LoadUrlInternal_BrowserInitiatedDoesNotSetInitiatorOrigin) {
+  class InitiatorOriginObserver : public content::WebContentsObserver {
+   public:
+    InitiatorOriginObserver(content::WebContents* web_contents,
+                            const GURL& target_url)
+        : content::WebContentsObserver(web_contents), target_url_(target_url) {}
+
+    void DidStartNavigation(
+        content::NavigationHandle* navigation_handle) override {
+      if (navigation_handle->IsInPrimaryMainFrame() &&
+          navigation_handle->GetURL() == target_url_) {
+        saw_target_navigation_ = true;
+        initiator_origin_ = navigation_handle->GetInitiatorOrigin();
+      }
+    }
+
+    bool saw_target_navigation() const { return saw_target_navigation_; }
+    const std::optional<url::Origin>& initiator_origin() const {
+      return initiator_origin_;
+    }
+
+   private:
+    const GURL target_url_;
+    bool saw_target_navigation_ = false;
+    std::optional<url::Origin> initiator_origin_;
+  };
+
+  const GURL url{"https://example.com"};
+  InitiatorOriginObserver observer(web_contents(), url);
+
+  base::test::TestFuture<WebAppUrlLoader::Result> result;
+  loader().LoadUrl(url, web_contents(), WebAppUrlLoader::UrlComparison::kExact,
+                   result.GetCallback());
+  CommitPrepareForLoadAndWaitForPendingTarget();
+
+  EXPECT_TRUE(observer.saw_target_navigation());
+  EXPECT_FALSE(observer.initiator_origin().has_value());
+
+  web_contents_tester().CommitPendingNavigation();
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, result.Get());
 }
 
 TEST_F(WebAppUrlLoaderTest, RecordsHistogramOnWebContentsDestroyed) {

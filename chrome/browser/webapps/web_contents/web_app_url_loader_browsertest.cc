@@ -19,9 +19,12 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -287,36 +290,54 @@ IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest, Http500ErrorWithoutContent) {
 
 IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest, Hung) {
   ASSERT_TRUE(embedded_test_server()->Start());
-  auto task_runner = base::MakeRefCounted<base::TestMockTimeTaskRunner>();
-  base::TestMockTimeTaskRunner::ScopedContext scoped_context(task_runner);
-
   WebAppUrlLoader loader;
-  std::optional<UrlResult> result;
 
-  loader.LoadUrl(embedded_test_server()->GetURL("/hung"), web_contents(),
-                 UrlComparison::kExact,
-                 base::BindLambdaForTesting([&](UrlResult r) { result = r; }));
-  // Forward the clock so that |loader| times out first load of about:blank.
-  // It is unclear why this load also needs to time out, and can't just load
-  // correctly.
-  task_runner->FastForwardBy(
-    webapps::WebAppUrlLoader::kSecondsToWaitForWebContentsLoad);
-  task_runner->RunUntilIdle();
+  // Prepare the WebContents for load using the real task runner before
+  // switching to TestMockTimeTaskRunner so the target /hung load starts
+  // cleanly and its timeout is tested deterministically.
+  {
+    base::RunLoop prepare_run_loop;
+    std::optional<UrlResult> prepare_result;
+    loader.PrepareForLoad(web_contents(),
+                          base::BindLambdaForTesting([&](UrlResult r) {
+                            prepare_result = r;
+                            prepare_run_loop.Quit();
+                          }));
+    prepare_run_loop.Run();
+    ASSERT_EQ(UrlResult::kUrlLoaded, prepare_result);
+  }
 
-  // Run all pending tasks. The URL should still be loading now.
-  EXPECT_TRUE(web_contents()->IsLoading());
-  task_runner->RunUntilIdle();
-  EXPECT_TRUE(web_contents()->IsLoading());
+  auto task_runner = base::MakeRefCounted<base::TestMockTimeTaskRunner>();
+  {
+    base::TestMockTimeTaskRunner::ScopedContext scoped_context(task_runner);
 
-  // The callback didn't run yet because the site is still loading.
-  EXPECT_FALSE(result.has_value());
+    std::optional<UrlResult> result;
+    loader.LoadUrl(
+        embedded_test_server()->GetURL("/hung"), web_contents(),
+        UrlComparison::kExact,
+        base::BindLambdaForTesting([&](UrlResult r) { result = r; }));
 
-  // Forward the clock so that |loader| times out.
-  task_runner->FastForwardBy(
-    webapps::WebAppUrlLoader::kSecondsToWaitForWebContentsLoad);
-  task_runner->RunUntilIdle();
-  ASSERT_TRUE(result);
-  EXPECT_EQ(UrlResult::kFailedPageTookTooLong, result.value());
+    // Run the posted no-op PrepareForLoad callback so LoadUrlInternal starts
+    // loading /hung.
+    task_runner->RunUntilIdle();
+    EXPECT_TRUE(web_contents()->IsLoading());
+
+    // The callback didn't run yet because the site is still loading.
+    EXPECT_FALSE(result.has_value());
+
+    // Forward the clock so that |loader| times out.
+    task_runner->FastForwardBy(
+        webapps::WebAppUrlLoader::kSecondsToWaitForWebContentsLoad);
+    task_runner->RunUntilIdle();
+    ASSERT_TRUE(result);
+    EXPECT_EQ(UrlResult::kFailedPageTookTooLong, result.value());
+  }
+
+  // Destroy `web_contents_` before `task_runner` is released so observers
+  // (such as `RedirectChainDetector`'s `DelayedChainHandler`) flush while
+  // delayed timers posted to `task_runner` are still valid, while any new
+  // teardown tasks post to the real main-thread task runner.
+  ResetWebContents();
 }
 
 IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest, WebContentsDestroyed) {
@@ -457,6 +478,167 @@ IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest, PrepareForLoad_RecordResultMetric) {
   histograms.ExpectTotalCount(kPrepareForLoadResultHistogramName, 2);
   histograms.ExpectBucketCount(kPrepareForLoadResultHistogramName,
                                UrlResult::kUrlLoaded, 2);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest,
+                       PersistentPolicy_BlocksPostLoadLocationReplace) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebAppUrlLoader::EnablePersistentNavigationPolicy(web_contents());
+
+  const GURL title1_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  {
+    std::optional<UrlResult> result;
+    base::RunLoop run_loop;
+    WebAppUrlLoader loader;
+    loader.LoadUrl(title1_url, web_contents(), UrlComparison::kExact,
+                   base::BindLambdaForTesting([&](UrlResult r) {
+                     result = r;
+                     run_loop.Quit();
+                   }));
+    run_loop.Run();
+    ASSERT_EQ(UrlResult::kUrlLoaded, result);
+  }
+
+  const GURL cross_origin_url =
+      embedded_test_server()->GetURL("b.test", "/title2.html");
+  content::TestNavigationManager nav_manager(web_contents(), cross_origin_url);
+  content::ExecuteScriptAsyncWithoutUserGesture(
+      web_contents(),
+      content::JsReplace("location.replace($1);", cross_origin_url));
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+
+  EXPECT_FALSE(nav_manager.was_committed());
+  EXPECT_EQ(title1_url, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest, PersistentPolicy_BlocksWindowOpen) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebAppUrlLoader::EnablePersistentNavigationPolicy(web_contents());
+  ASSERT_EQ(UrlResult::kUrlLoaded,
+            LoadUrlAndWait(UrlComparison::kExact, "/title1.html"));
+
+  EXPECT_EQ(false, content::EvalJs(web_contents(),
+                                   "!!window.open('/title2.html', '_blank');"));
+  EXPECT_EQ(false,
+            content::EvalJs(web_contents(), "!!window.open('', '_blank');"));
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest,
+                       PersistentPolicy_DisablesBFCacheAndBlocksHistoryBack) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebAppUrlLoader::EnablePersistentNavigationPolicy(web_contents());
+
+  const GURL url1 = embedded_test_server()->GetURL("a.test", "/title1.html");
+  {
+    std::optional<UrlResult> result;
+    base::RunLoop run_loop;
+    WebAppUrlLoader loader;
+    loader.LoadUrl(url1, web_contents(), UrlComparison::kExact,
+                   base::BindLambdaForTesting([&](UrlResult r) {
+                     result = r;
+                     run_loop.Quit();
+                   }));
+    run_loop.Run();
+    ASSERT_EQ(UrlResult::kUrlLoaded, result);
+  }
+
+  content::RenderFrameHostWrapper rfh1_wrapper(
+      web_contents()->GetPrimaryMainFrame());
+
+  const GURL url2 = embedded_test_server()->GetURL("b.test", "/title2.html");
+  {
+    std::optional<UrlResult> result;
+    base::RunLoop run_loop;
+    WebAppUrlLoader loader;
+    loader.LoadUrl(url2, web_contents(), UrlComparison::kExact,
+                   base::BindLambdaForTesting([&](UrlResult r) {
+                     result = r;
+                     run_loop.Quit();
+                   }));
+    run_loop.Run();
+    ASSERT_EQ(UrlResult::kUrlLoaded, result);
+  }
+  EXPECT_TRUE(rfh1_wrapper.WaitUntilRenderFrameDeleted());
+
+  const int current_index =
+      web_contents()->GetController().GetCurrentEntryIndex();
+  int url1_index = -1;
+  for (int i = 0; i < current_index; ++i) {
+    if (web_contents()->GetController().GetEntryAtIndex(i)->GetURL() == url1) {
+      url1_index = i;
+    }
+  }
+  ASSERT_GE(url1_index, 0);
+
+  content::TestNavigationManager nav_manager(web_contents(), url1);
+  content::ExecuteScriptAsyncWithoutUserGesture(
+      web_contents(),
+      base::StringPrintf("history.go(%d);", url1_index - current_index));
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+  EXPECT_FALSE(nav_manager.was_committed());
+  EXPECT_EQ(url2, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    WebAppUrlLoaderTest,
+    PersistentPolicy_BlocksAboutBlankAndSubframeTopLocationAboutBlank) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebAppUrlLoader::EnablePersistentNavigationPolicy(web_contents());
+  ASSERT_EQ(UrlResult::kUrlLoaded,
+            LoadUrlAndWait(UrlComparison::kExact, "/title1.html"));
+
+  const GURL initial_url = web_contents()->GetLastCommittedURL();
+
+  // Subframes (such as <iframe srcdoc>) remain out of the main-frame throttle
+  // scope and load normally.
+  EXPECT_EQ("subframe", content::EvalJs(web_contents(), R"(
+    new Promise(resolve => {
+      const iframe = document.createElement('iframe');
+      iframe.srcdoc = '<p id="s">subframe</p>';
+      iframe.onload = () => {
+        resolve(iframe.contentDocument.getElementById('s').textContent);
+      };
+      document.body.appendChild(iframe);
+    });
+  )"));
+
+  // Main-frame navigation to about:blank is canceled uncommitted.
+  {
+    content::TestNavigationManager nav_manager(web_contents(),
+                                               GURL("about:blank"));
+    content::ExecuteScriptAsyncWithoutUserGesture(
+        web_contents(), "location.replace('about:blank');");
+    ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+    EXPECT_FALSE(nav_manager.was_committed());
+    EXPECT_EQ(initial_url, web_contents()->GetLastCommittedURL());
+  }
+
+  // Subframe navigating top.location = 'about:blank' is canceled uncommitted.
+  {
+    content::TestNavigationManager nav_manager(web_contents(),
+                                               GURL("about:blank"));
+    content::ExecuteScriptAsyncWithoutUserGesture(web_contents(), R"(
+      const iframe = document.querySelector('iframe');
+      iframe.contentWindow.eval("top.location = 'about:blank';");
+    )");
+    ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+    EXPECT_FALSE(nav_manager.was_committed());
+    EXPECT_EQ(initial_url, web_contents()->GetLastCommittedURL());
+    EXPECT_FALSE(web_contents()
+                     ->GetPrimaryMainFrame()
+                     ->GetLastCommittedOrigin()
+                     .opaque());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest,
+                       PersistentPolicy_AllowsActiveLoadUrlSameOriginRedirect) {
+  SetupRedirect("/test-redirect", "/test-redirect-new-path");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebAppUrlLoader::EnablePersistentNavigationPolicy(web_contents());
+  EXPECT_EQ(UrlResult::kUrlLoaded,
+            LoadUrlAndWait(UrlComparison::kSameOrigin, "/test-redirect"));
 }
 
 }  // namespace webapps

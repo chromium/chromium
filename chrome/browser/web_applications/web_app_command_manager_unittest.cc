@@ -11,6 +11,7 @@
 #include "base/barrier_callback.h"
 #include "base/barrier_closure.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/queue.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -30,10 +31,12 @@
 #include "chrome/browser/web_applications/locks/shared_web_contents_lock.h"
 #include "chrome/browser/web_applications/locks/shared_web_contents_with_app_lock.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
+#include "chrome/browser/web_applications/test/fake_web_contents_manager.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/common/chrome_features.h"
+#include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_observer_test_utils.h"
@@ -658,6 +661,78 @@ TEST_F(WebAppCommandManagerTest, DestroySharedWebContentsOnShutdown) {
     EXPECT_FALSE(manager().web_contents_for_testing());
   }
   EXPECT_FALSE(command_ptr);
+}
+
+class WebAppCommandManagerPrepareForLoadFailureTest : public WebAppTest {
+ public:
+  WebAppCommandManager& manager() {
+    return WebAppProvider::GetForTest(profile())->command_manager();
+  }
+
+  void SetUp() override {
+    WebAppTest::SetUp();
+    fake_web_contents_manager().SetPrepareForLoadCallback(
+        base::BindLambdaForTesting([this](content::WebContents*) {
+          if (prepare_results_.empty()) {
+            return webapps::WebAppUrlLoaderResult::kUrlLoaded;
+          }
+          webapps::WebAppUrlLoaderResult result = prepare_results_.front();
+          prepare_results_.pop();
+          return result;
+        }));
+    test::AwaitStartWebAppProviderAndSubsystems(profile());
+  }
+
+  void TearDown() override {
+    manager().Shutdown();
+    WebAppTest::TearDown();
+  }
+
+ protected:
+  base::queue<webapps::WebAppUrlLoaderResult> prepare_results_;
+};
+
+TEST_F(WebAppCommandManagerPrepareForLoadFailureTest,
+       PrepareForLoadFailureAbortsCommandAndReleasesLock) {
+  prepare_results_.push(webapps::WebAppUrlLoaderResult::kRedirectedUrlLoaded);
+  prepare_results_.push(webapps::WebAppUrlLoaderResult::kUrlLoaded);
+
+  base::test::TestFuture<void> command1_done;
+  auto command1 =
+      std::make_unique<StrictMock<MockCommand<SharedWebContentsLock>>>(
+          SharedWebContentsLockDescription(), command1_done.GetCallback());
+  base::WeakPtr<MockCommand<SharedWebContentsLock>> command1_ptr =
+      command1->AsWeakPtr();
+
+  {
+    testing::InSequence in_sequence;
+    EXPECT_CALL(*command1_ptr, StartAfterStoringLock()).Times(0);
+    EXPECT_CALL(*command1_ptr, OnDestruction()).Times(1);
+    manager().ScheduleCommand(std::move(command1));
+    manager().AwaitAllCommandsCompleteForTesting();
+  }
+  EXPECT_TRUE(command1_done.IsReady());
+  EXPECT_FALSE(command1_ptr);
+  EXPECT_TRUE(manager().lock_manager().IsSharedWebContentsLockFree());
+
+  // Verify the SharedWebContentsLock is not deadlocked: a subsequent command
+  // can acquire the lock and run once PrepareForLoad succeeds.
+  base::test::TestFuture<void> command2_done;
+  auto command2 =
+      std::make_unique<StrictMock<MockCommand<SharedWebContentsLock>>>(
+          SharedWebContentsLockDescription(), command2_done.GetCallback());
+  base::WeakPtr<MockCommand<SharedWebContentsLock>> command2_ptr =
+      command2->AsWeakPtr();
+  {
+    testing::InSequence in_sequence;
+    EXPECT_CALL(*command2_ptr, StartAfterStoringLock()).WillOnce([&]() {
+      command2_ptr->CallCompleteAndSelfDestruct(CommandResult::kSuccess);
+    });
+    EXPECT_CALL(*command2_ptr, OnDestruction()).Times(1);
+    manager().ScheduleCommand(std::move(command2));
+    ASSERT_TRUE(command2_done.Wait());
+  }
+  EXPECT_FALSE(command2_ptr);
 }
 
 }  // namespace

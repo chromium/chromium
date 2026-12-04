@@ -109,9 +109,15 @@ class FakeWebContentsManager::FakeUrlLoader : public webapps::WebAppUrlLoader {
   }
 
   void PrepareForLoad(content::WebContents* web_contents,
-                      base::OnceClosure callback) override {
+                      ResultCallback callback) override {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CHECK(manager_);
+    webapps::WebAppUrlLoaderResult result =
+        manager_->prepare_for_load_callback_
+            ? manager_->prepare_for_load_callback_.Run(web_contents)
+            : webapps::WebAppUrlLoaderResult::kUrlLoaded;
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, std::move(callback));
+        FROM_HERE, base::BindOnce(std::move(callback), result));
   }
 
  private:
@@ -557,6 +563,11 @@ bool FakeWebContentsManager::HasPageState(const GURL& gurl) {
 void FakeWebContentsManager::TrackLoadUrlCalls(
     LoadUrlTracker load_url_tracker) {
   load_url_tracker_ = std::move(load_url_tracker);
+}
+
+void FakeWebContentsManager::SetPrepareForLoadCallback(
+    PrepareForLoadCallback prepare_for_load_callback) {
+  prepare_for_load_callback_ = std::move(prepare_for_load_callback);
 }
 
 base::WeakPtr<FakeWebContentsManager> FakeWebContentsManager::GetWeakPtr() {

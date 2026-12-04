@@ -17,7 +17,8 @@ thoroughly tested to make sure it performs as expected with a real
 
 The `WebContentsManager` is owned by the `WebAppProvider`. In production code,
 it should not be accessed directly. Instead, it is accessed through a lock that
-is acquired by a `WebAppCommand` (or via a callback scheduled via the `WebAppCommandScheduler`). The lock is then used to access the
+is acquired by a `WebAppCommand` (or via a callback scheduled via the
+`WebAppCommandScheduler`). The lock is then used to access the
 `WebContentsManager`.
 
 See the [`locks`](../locks/README.md) and [`commands`](../commands/README.md)
@@ -33,13 +34,17 @@ used to fake out the `WebContents` dependency.
 The `WebContentsManager` is the main class in this directory. It is a factory
 that is responsible for creating the following classes:
 
--   **`WebAppDataRetriever`**: Retrieves the `WebAppInstallInfo` from a
-    `WebContents`, checks for installability, and can be used to retrieve all
-    icons.
--   **`WebAppIconDownloader`**: Downloads the icons for a web app from a
-    `WebContents`.
--   **`WebAppUrlLoader`**: Loads a URL in a `WebContents`. This class lives in
-    [`//components/webapps/browser/web_contents/`](../../../components/webapps/browser/web_contents/).
+- **`WebAppDataRetriever`**: Retrieves the `WebAppInstallInfo` from a
+  `WebContents`, checks for installability, and can be used to retrieve all
+  icons.
+- **`WebAppIconDownloader`**: Downloads the icons for a web app from a
+  `WebContents`.
+- **`WebAppUrlLoader`**: Loads a URL in a `WebContents`. This class lives in
+  [`//components/webapps/browser/web_contents/`](../../../components/webapps/browser/web_contents/).
+  It provides clean-state `PrepareForLoad()` resets, active-load `UrlComparison`
+  throttling, and an opt-in persistent navigation policy for delegate-free
+  background `WebContents` (see
+  [`web_app_url_loader.h`](../../../../components/webapps/browser/web_contents/web_app_url_loader.h)).
 
 ### Testing (for developers of the system)
 
@@ -52,9 +57,9 @@ See `web_app_data_retriever_unittest.cc` and
 
 ## Relevant Context
 
-*   **Files:**
-    *   `//chrome/browser/web_applications/web_contents/web_contents_manager.h`
-    *   `//chrome/browser/web_applications/web_contents/web_app_data_retriever.h`
-    *   `//chrome/browser/web_applications/web_contents/web_app_icon_downloader.h`
-    *   `//chrome/browser/web_applications/test/fake_web_contents_manager.h`
-    *   `//components/webapps/browser/web_contents/web_app_url_loader.h`
+- **Files:**
+  - `//chrome/browser/web_applications/web_contents/web_contents_manager.h`
+  - `//chrome/browser/web_applications/web_contents/web_app_data_retriever.h`
+  - `//chrome/browser/web_applications/web_contents/web_app_icon_downloader.h`
+  - `//chrome/browser/web_applications/test/fake_web_contents_manager.h`
+  - `//components/webapps/browser/web_contents/web_app_url_loader.h`

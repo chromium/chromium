@@ -308,6 +308,8 @@ void CreateAndAddChromeThrottlesForNavigation(
     // NavigationThrottleRegistry::AddThrottle().
     page_load_metrics::MetricsNavigationThrottle::CreateAndAdd(registry);
 
+    webapps::WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(registry);
+
     // Appends the X-Geo header to the navigation request if needed.
     if (auto throttle =
             GeolocationNavigationThrottle::MaybeCreateThrottleFor(registry)) {
@@ -633,8 +635,6 @@ void CreateAndAddChromeThrottlesForNavigation(
 
   web_distiller::DistillerReferrerThrottle::MaybeCreateAndAdd(registry);
 
-  webapps::WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(registry);
-
   glic::GlicNavigationThrottle::MaybeCreateAndAdd(registry);
   glic::GlicShareLinkNavigationThrottle::MaybeCreateAndAdd(registry);
   glic::GlicGuestNavigationThrottle::MaybeCreateAndAdd(registry);
@@ -656,6 +656,8 @@ void CreateAndAddChromeThrottlesForCommitWithoutUrlLoader(
   // navigations that commit without a URL loader (e.g. a subframe navigating
   // the main frame to about:blank), which never reach WillStartRequest().
   pwc::PwcNavigationThrottle::MaybeCreateAndAdd(registry);
+
+  webapps::WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(registry);
 
   glic::GlicGuestNavigationThrottle::MaybeCreateAndAdd(registry);
 

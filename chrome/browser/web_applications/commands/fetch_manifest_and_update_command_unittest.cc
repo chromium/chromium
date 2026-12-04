@@ -11,6 +11,7 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_result.h"
 #include "chrome/browser/web_applications/commands/manifest_silent_update_command.h"
@@ -30,6 +31,7 @@
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
+#include "components/webapps/browser/features.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
@@ -324,7 +326,20 @@ TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringIconFetch) {
       FetchManifestAndUpdateResult::kPrimaryPageChanged, 1);
 }
 
-TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedBeforeIconFetch) {
+class FetchManifestAndUpdateThrottleDisabledTest
+    : public FetchManifestAndUpdateTest {
+ public:
+  FetchManifestAndUpdateThrottleDisabledTest() {
+    disable_throttle_.InitAndDisableFeature(
+        webapps::features::kWebAppSharedWebContentsNavigationThrottle);
+  }
+
+ private:
+  base::test::ScopedFeatureList disable_throttle_;
+};
+
+TEST_F(FetchManifestAndUpdateThrottleDisabledTest,
+       PrimaryPageChangedBeforeIconFetch) {
   ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
 
   const GURL kNewIconUrl("https://victim.example/action?delete=1");
@@ -362,7 +377,8 @@ TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedBeforeIconFetch) {
   ExpectInstalledIconsUnchanged(app_id);
 }
 
-TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringLockUpgrade) {
+TEST_F(FetchManifestAndUpdateThrottleDisabledTest,
+       PrimaryPageChangedDuringLockUpgrade) {
   ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
 
   const GURL kNewIconUrl("https://victim.example/action?delete=1");
@@ -431,7 +447,8 @@ TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringLockUpgrade) {
   ExpectInstalledIconsUnchanged(app_id);
 }
 
-TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringManifestUpdateJob) {
+TEST_F(FetchManifestAndUpdateThrottleDisabledTest,
+       PrimaryPageChangedDuringManifestUpdateJob) {
   ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
 
   const GURL kNewIconUrl("https://victim.example/action?delete=1");
@@ -517,7 +534,8 @@ TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringManifestUpdateJob) {
   ExpectInstalledIconsUnchanged(app_id);
 }
 
-TEST_F(FetchManifestAndUpdateTest, CrossOriginCommittedOriginOnLoadRejected) {
+TEST_F(FetchManifestAndUpdateThrottleDisabledTest,
+       CrossOriginCommittedOriginOnLoadRejected) {
   ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
 
   bool manifest_fetched = false;

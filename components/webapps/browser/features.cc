@@ -69,5 +69,10 @@ BASE_FEATURE(kCheckWebAppExistenceAsync, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebAppLaunchHandlerUserActivation,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for enforcing persistent navigation policy on shared WebContents
+// managed by WebAppCommandManager.
+BASE_FEATURE(kWebAppSharedWebContentsNavigationThrottle,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace features
 }  // namespace webapps

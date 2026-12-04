@@ -140,7 +140,8 @@ class WebAppCommand : public internal::CommandWithLock<LockType> {
   // Binds the `args_for_shutdown` provided in constructor with the callback,
   // and returns the result. This is called from the WebAppCommandManager during
   // shutdown to call all of the callbacks of uncompleted commands with the
-  // appropriate shutdown values.
+  // appropriate shutdown values, and also if `PrepareForLoad()` fails before
+  // command start.
   base::OnceClosure TakeCallbackWithShutdownArgs(
       base::PassKey<WebAppCommandManager>) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(

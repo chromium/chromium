@@ -16,6 +16,8 @@
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
+#include "base/strings/to_string.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/pass_key.h"
 #include "base/values.h"
@@ -132,11 +134,51 @@ void WebAppCommandManager::StartCommand(
   if (command->ShouldPrepareWebContentsBeforeStart(
           base::PassKey<WebAppCommandManager>())) {
     CHECK(shared_web_contents_);
-    url_loader_->PrepareForLoad(shared_web_contents_.get(),
-                                std::move(start_command));
+    // Shared-WebContents commands that never call `LoadUrl()` (e.g.,
+    // `GeneratedIconFixCommand`, `WebInstallFromManifestCommand`) still need a
+    // clean opaque `about:blank` page; `WebAppUrlLoader` records that state on
+    // `shared_web_contents_` so `LoadUrl()` callers take the no-op fast path.
+    url_loader_->PrepareForLoad(
+        shared_web_contents_.get(),
+        base::BindOnce(&WebAppCommandManager::OnWebContentsPreparedForCommand,
+                       weak_ptr_factory_reset_on_shutdown_.GetWeakPtr(),
+                       command, std::move(start_command)));
   } else {
     std::move(start_command).Run();
   }
+}
+
+void WebAppCommandManager::OnWebContentsPreparedForCommand(
+    base::WeakPtr<internal::CommandBase> command,
+    base::OnceClosure start_command,
+    webapps::WebAppUrlLoaderResult result) {
+  // Bound to `weak_ptr_factory_reset_on_shutdown_`, which is invalidated in
+  // `Shutdown()` when `is_in_shutdown_` is set to true.
+  CHECK(!is_in_shutdown_);
+
+  if (!command) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&WebAppCommandManager::ClearSharedWebContentsIfUnused,
+                       weak_ptr_factory_reset_on_shutdown_.GetWeakPtr()));
+    return;
+  }
+
+  if (result == webapps::WebAppUrlLoaderResult::kUrlLoaded) {
+    std::move(start_command).Run();
+    return;
+  }
+
+  base::OnceClosure callback = command->TakeCallbackWithShutdownArgs(PassKey());
+  CHECK(!callback.is_null());
+  AddValueToLog(base::Value(base::StrCat({"PrepareForLoad failed for command ",
+                                          base::ToString(command->id()), ": ",
+                                          base::ToString(result)})));
+  // Release the SharedWebContentsLock held inside `start_command` before
+  // `CompleteCommand()` erases `command`, schedules
+  // `ClearSharedWebContentsIfUnused()`, and invokes `callback`.
+  start_command.Reset();
+  CompleteCommand(command.get(), std::move(callback));
 }
 
 void WebAppCommandManager::Shutdown() {
@@ -259,6 +301,12 @@ void WebAppCommandManager::OnCommandComplete(
   // Note: Calling this function does NOT mean that the command has been
   // started, as commands can call `CompleteAndSelfDestruct` at any time
   // after being scheduled.
+  CompleteCommand(command, std::move(completion_callback));
+}
+
+void WebAppCommandManager::CompleteCommand(
+    internal::CommandBase* command,
+    base::OnceClosure completion_callback) {
   CHECK(command);
   AddCommandToLog(*command);
 
@@ -318,6 +366,8 @@ content::WebContents* WebAppCommandManager::EnsureWebContentsCreated() {
   if (!shared_web_contents_) {
     shared_web_contents_ = content::WebContents::Create(
         content::WebContents::CreateParams(profile_));
+    webapps::WebAppUrlLoader::EnablePersistentNavigationPolicy(
+        shared_web_contents_.get());
     web_app::CreateWebAppInstallTabHelpers(shared_web_contents_.get());
     if (on_web_contents_created_for_testing_) {
       std::move(on_web_contents_created_for_testing_).Run();

@@ -25,6 +25,7 @@
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/web_applications/commands/internal/callback_command.h"
 #include "chrome/browser/web_applications/external_install_options.h"
@@ -58,11 +59,13 @@
 #include "components/services/app_service/public/cpp/app_launch_params.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/services/app_service/public/cpp/icon_info.h"
+#include "components/webapps/browser/features.h"
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_app_id.h"
 #include "components/webapps/common/web_page_metadata.mojom.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "net/http/http_status_code.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -1390,7 +1393,20 @@ TEST_F(ExternalAppResolutionCommandTest,
                   webapps::WebappInstallSource::EXTERNAL_POLICY, 1)));
 }
 
-TEST_F(ExternalAppResolutionCommandTest, CrossOriginCommittedOriginRejected) {
+class ExternalAppResolutionCommandThrottleDisabledTest
+    : public ExternalAppResolutionCommandTest {
+ public:
+  ExternalAppResolutionCommandThrottleDisabledTest() {
+    disable_throttle_.InitAndDisableFeature(
+        webapps::features::kWebAppSharedWebContentsNavigationThrottle);
+  }
+
+ private:
+  base::test::ScopedFeatureList disable_throttle_;
+};
+
+TEST_F(ExternalAppResolutionCommandThrottleDisabledTest,
+       CrossOriginCommittedOriginRejected) {
   base::HistogramTester tester;
   const GURL kCrossOriginUrl("https://other-origin.com/path/index.html");
   ExternalInstallOptions install_options(
@@ -1432,7 +1448,7 @@ TEST_F(ExternalAppResolutionCommandDeathTest,
       /*placeholder_app_id=*/std::nullopt, base::DoNothing()));
 }
 
-TEST_F(ExternalAppResolutionCommandTest,
+TEST_F(ExternalAppResolutionCommandThrottleDisabledTest,
        FallbackFetchesIconsWhenAboutBlankLoadedSafely) {
   const GURL kFallbackIconUrl("https://example.com/fallback_icon.png");
   ExternalInstallOptions install_options(
@@ -1458,6 +1474,8 @@ TEST_F(ExternalAppResolutionCommandTest,
         if (load_url_params.url == GURL(url::kAboutBlankURL)) {
           content::NavigationSimulator::NavigateAndCommitFromBrowser(
               web_contents, GURL(url::kAboutBlankURL));
+          EXPECT_EQ(GURL(url::kAboutBlankURL),
+                    web_contents->GetLastCommittedURL());
         }
       }));
 
@@ -1565,7 +1583,7 @@ TEST_F(ExternalAppResolutionCommandTest,
   EXPECT_FALSE(icon_fetched);
 }
 
-TEST_F(ExternalAppResolutionCommandTest,
+TEST_F(ExternalAppResolutionCommandThrottleDisabledTest,
        FallbackSkipsGetIconsWhenCrossOriginCommitted) {
   const GURL kFallbackIconUrl("https://example.com/fallback_icon.png");
   const GURL kVictimUrl("https://victim.example/landing.html");

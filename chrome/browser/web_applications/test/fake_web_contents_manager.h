@@ -153,6 +153,16 @@ class FakeWebContentsManager : public WebContentsManager {
   // `WebAppUrlLoader`s created by this class.
   void TrackLoadUrlCalls(LoadUrlTracker load_url_tracker);
 
+  using PrepareForLoadCallback =
+      base::RepeatingCallback<webapps::WebAppUrlLoaderResult(
+          content::WebContents* web_contents)>;
+
+  // Specify a `base::RepeatingCallback` that is invoked when
+  // `WebAppUrlLoader::PrepareForLoad` is called on a loader created by this
+  // class. Its return value is posted asynchronously to the caller's callback.
+  void SetPrepareForLoadCallback(
+      PrepareForLoadCallback prepare_for_load_callback);
+
   base::WeakPtr<FakeWebContentsManager> GetWeakPtr();
 
  private:
@@ -161,6 +171,7 @@ class FakeWebContentsManager : public WebContentsManager {
   class FakeWebAppDataRetriever;
 
   LoadUrlTracker load_url_tracker_ = base::DoNothing();
+  PrepareForLoadCallback prepare_for_load_callback_;
 
   std::map<GURL, FakeIconState> icon_state_;
   std::map<GURL, FakePageState> page_state_;

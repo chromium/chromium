@@ -17,6 +17,7 @@ content::WebContents& WithSharedWebContentsResources::shared_web_contents()
     const {
   CHECK(lock_manager_);
   CHECK(shared_web_contents_);
+  CHECK(!shared_web_contents_->IsBeingDestroyed());
   return *shared_web_contents_;
 }
 

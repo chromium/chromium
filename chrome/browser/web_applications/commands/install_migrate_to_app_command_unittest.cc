@@ -11,6 +11,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/locks/shared_web_contents_with_app_lock.h"
@@ -31,6 +32,7 @@
 #include "chrome/browser/web_applications/web_app_registry_update.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
+#include "components/webapps/browser/features.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "content/public/browser/web_contents.h"
@@ -299,7 +301,20 @@ TEST_F(InstallMigrateToAppCommandTest, SuccessInstallSameSiteCrossOrigin) {
             proto::InstallState::SUGGESTED_FROM_MIGRATION);
 }
 
-TEST_F(InstallMigrateToAppCommandTest, PrimaryPageChangedDuringLockUpgrade) {
+class InstallMigrateToAppCommandThrottleDisabledTest
+    : public InstallMigrateToAppCommandTest {
+ public:
+  InstallMigrateToAppCommandThrottleDisabledTest() {
+    disable_throttle_.InitAndDisableFeature(
+        webapps::features::kWebAppSharedWebContentsNavigationThrottle);
+  }
+
+ private:
+  base::test::ScopedFeatureList disable_throttle_;
+};
+
+TEST_F(InstallMigrateToAppCommandThrottleDisabledTest,
+       PrimaryPageChangedDuringLockUpgrade) {
   InstallSourceApp();
   webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);
   SetupTargetPageState(kTargetManifestId.value(), kSourceManifestId.value());
@@ -370,7 +385,7 @@ TEST_F(InstallMigrateToAppCommandTest, PrimaryPageChangedDuringLockUpgrade) {
       InstallMigrateToAppResult::kUserNavigated, 1);
 }
 
-TEST_F(InstallMigrateToAppCommandTest,
+TEST_F(InstallMigrateToAppCommandThrottleDisabledTest,
        CrossOriginCommittedOriginOnLoadRejected) {
   InstallSourceApp();
   webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);
@@ -419,7 +434,7 @@ TEST_F(InstallMigrateToAppCommandTest,
       InstallMigrateToAppResult::kUserNavigated, 1);
 }
 
-TEST_F(InstallMigrateToAppCommandTest,
+TEST_F(InstallMigrateToAppCommandThrottleDisabledTest,
        PrimaryPageChangedDuringMigrationTargetInstallJob) {
   InstallSourceApp();
   webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);

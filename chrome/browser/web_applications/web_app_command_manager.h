@@ -34,7 +34,8 @@ class WebContents;
 
 namespace webapps {
 class WebAppUrlLoader;
-}
+enum class WebAppUrlLoaderResult;
+}  // namespace webapps
 
 namespace web_app {
 class WebAppProvider;
@@ -116,6 +117,14 @@ class WebAppCommandManager {
 
   void StartCommand(base::WeakPtr<internal::CommandBase> command,
                     base::OnceClosure start_command);
+
+  void OnWebContentsPreparedForCommand(
+      base::WeakPtr<internal::CommandBase> command,
+      base::OnceClosure start_command,
+      webapps::WebAppUrlLoaderResult result);
+
+  void CompleteCommand(internal::CommandBase* command,
+                       base::OnceClosure completion_callback);
 
   content::WebContents* EnsureWebContentsCreated();
 
