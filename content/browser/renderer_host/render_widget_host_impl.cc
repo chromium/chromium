@@ -3972,13 +3972,23 @@ void RenderWidgetHostImpl::OnWheelEventAck(
     const input::MouseWheelEventWithLatencyInfo& wheel_event,
     blink::mojom::InputEventResultSource ack_source,
     blink::mojom::InputEventResultState ack_result) {
-  if (!IsHidden() && view_) {
-    if (ack_result != blink::mojom::InputEventResultState::kConsumed &&
-        delegate_ && delegate_->HandleWheelEvent(wheel_event.event)) {
+  if (IsHidden() || !view_) {
+    return;
+  }
+  if (ack_result != blink::mojom::InputEventResultState::kConsumed &&
+      delegate_) {
+    const auto weak_this = weak_factory_.GetWeakPtr();
+    const bool handled = delegate_->HandleWheelEvent(wheel_event.event);
+    // HandleWheelEvent() can show browser UI (e.g. the zoom bubble) that
+    // closes a popup and deletes `this`, or destroys `view_`.
+    if (!weak_this || !view_) {
+      return;
+    }
+    if (handled) {
       ack_result = blink::mojom::InputEventResultState::kConsumed;
     }
-    view_->WheelEventAck(wheel_event.event, ack_result);
   }
+  view_->WheelEventAck(wheel_event.event, ack_result);
 }
 
 bool RenderWidgetHostImpl::IsIgnoringWebInputEvents(
