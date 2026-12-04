@@ -31,8 +31,8 @@
 #include "base/uuid.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/bidi_mapper/features.h"
 #include "components/bidi_mapper/host/bidi_mapper_ui.h"
-#include "components/bidi_mapper/host/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_observer.h"
@@ -98,6 +98,9 @@ class TestClient : public BidiMapperHost::Client {
   void DestroyHost() { host_.reset(); }
 
   bool is_closed() const { return is_closed_; }
+  const std::optional<FailureReason>& close_reason() const {
+    return close_reason_;
+  }
   const std::vector<base::DictValue>& events() const { return events_; }
 
   bool WaitUntilStarted() { return !start_outcome_.Get().has_value(); }
@@ -140,7 +143,7 @@ class TestClient : public BidiMapperHost::Client {
     start_outcome_.SetValue(reason);
   }
 
-  void OnMessage(const std::string& message) override {
+  void OnMessage(std::string message) override {
     base::DictValue dict = ParseJsonDict(message);
     if (std::optional<int> id = dict.FindInt("id")) {
       responses_[*id] = std::move(dict);
@@ -149,7 +152,10 @@ class TestClient : public BidiMapperHost::Client {
     }
   }
 
-  void OnClosed() override { is_closed_ = true; }
+  void OnClosed(std::optional<FailureReason> reason) override {
+    is_closed_ = true;
+    close_reason_ = reason;
+  }
 
   std::unique_ptr<BidiMapperHost> host_;
   base::test::TestFuture<std::optional<FailureReason>> start_outcome_;
@@ -157,6 +163,7 @@ class TestClient : public BidiMapperHost::Client {
   std::map<int, base::DictValue> responses_;
   std::vector<base::DictValue> events_;
   bool is_closed_ = false;
+  std::optional<FailureReason> close_reason_;
 };
 
 // Returns the error code of the response to a BiDi command, or an empty string
@@ -411,6 +418,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Session) {
   base::DictValue end = client.SendCommand("session.end");
   EXPECT_EQ(GetError(end), "");
   EXPECT_TRUE(client.WaitUntilClosed());
+  EXPECT_EQ(client.close_reason(), std::nullopt);
   EXPECT_THAT(GetMapperWebContents(), IsEmpty());
 }
 
@@ -494,6 +502,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, TwoHosts) {
   // Ending a session does not affect the other one.
   EXPECT_EQ(GetError(first.SendCommand("session.end")), "");
   EXPECT_TRUE(first.WaitUntilClosed());
+  EXPECT_EQ(first.close_reason(), std::nullopt);
   EXPECT_THAT(GetMapperWebContents(), SizeIs(1));
   EXPECT_FALSE(second.is_closed());
   EXPECT_EQ(CountElements(second, *context, "title"), 1);
@@ -623,6 +632,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, ClosedWhenMapperCrashes) {
   watcher.Wait();
 
   EXPECT_TRUE(client.WaitUntilClosed());
+  EXPECT_EQ(client.close_reason(), BidiMapperHost::FailureReason::kFailed);
   EXPECT_THAT(GetMapperWebContents(), IsEmpty());
   client.DestroyHost();
 }
@@ -644,6 +654,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, ClosedWhenMapperIsNavigated) {
       content::NavigationController::LoadURLParams(
           embedded_test_server()->GetURL("/title1.html")));
   EXPECT_TRUE(client.WaitUntilClosed());
+  EXPECT_EQ(client.close_reason(), BidiMapperHost::FailureReason::kFailed);
   EXPECT_THAT(GetMapperWebContents(), IsEmpty());
 
   // The clients of the mapper were detached while its document was still the
@@ -670,6 +681,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, ClosedWhenDetached) {
 
   content::DevToolsAgentHost::DetachAllClients();
   EXPECT_TRUE(client.WaitUntilClosed());
+  EXPECT_EQ(client.close_reason(), BidiMapperHost::FailureReason::kFailed);
   EXPECT_THAT(GetMapperWebContents(), IsEmpty());
 
   // DevTools took the connection of the mapper document away when it detached
@@ -693,6 +705,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest,
       R"({"id":100,"method":"session.status","params":{}})");
 
   EXPECT_TRUE(client.WaitUntilClosed());
+  EXPECT_EQ(client.close_reason(), BidiMapperHost::FailureReason::kFailed);
 }
 
 // Runs all tasks already queued on the current SequencedTaskRunner.
@@ -794,7 +807,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, DestroyedInClientCallbacks) {
       Destroy();
     }
 
-    void OnMessage(const std::string& message) override {
+    void OnMessage(std::string message) override {
       ASSERT_TRUE(host_);
       base::DictValue dict = ParseJsonDict(message);
       std::optional<int> id = dict.FindInt("id");
@@ -808,9 +821,10 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, DestroyedInClientCallbacks) {
       }
     }
 
-    void OnClosed() override {
+    void OnClosed(std::optional<FailureReason> reason) override {
       ASSERT_TRUE(host_);
       EXPECT_EQ(destroy_point_, DestroyPoint::kOnClosed);
+      EXPECT_FALSE(reason.has_value());
       Destroy();
     }
 

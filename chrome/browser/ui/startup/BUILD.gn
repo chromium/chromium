@@ -197,7 +197,7 @@ source_set("impl") {
   public_deps = [ "//ui/base/unowned_user_data" ]
 
   if (enable_bidi_mapper) {
-    deps += [ "//components/bidi_mapper/host:features" ]
+    deps += [ "//components/bidi_mapper:features" ]
   }
 
   if (!is_android) {
@@ -569,7 +569,7 @@ if (!is_android) {
       "//url",
     ]
     if (enable_bidi_mapper) {
-      deps += [ "//components/bidi_mapper/host:features" ]
+      deps += [ "//components/bidi_mapper:features" ]
     }
     if (use_ozone) {
       deps += [ "//ui/ozone" ]

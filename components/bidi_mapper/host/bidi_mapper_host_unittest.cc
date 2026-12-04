@@ -5,7 +5,7 @@
 #include "components/bidi_mapper/host/bidi_mapper_host.h"
 
 #include "base/test/scoped_feature_list.h"
-#include "components/bidi_mapper/host/features.h"
+#include "components/bidi_mapper/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace bidi_mapper {

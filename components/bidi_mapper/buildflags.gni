@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-declare_args() {
-  # Enables the bundled WebDriver BiDi mapper and its host.
-  enable_bidi_mapper = !is_android && !is_ios && !is_fuchsia
-}
+# Enables the bundled WebDriver BiDi mapper and its host. Derived from the
+# target OS (not overridable) so BUILDFLAG(ENABLE_BIDI_MAPPER) stays aligned
+# with desktop platform lists (e.g. extension feature definitions).
+enable_bidi_mapper = !is_android && !is_ios && !is_fuchsia

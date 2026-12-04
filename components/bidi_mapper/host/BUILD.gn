@@ -7,15 +7,6 @@ import("//ui/webui/resources/tools/minify_js.gni")
 
 assert(enable_bidi_mapper)
 
-source_set("features") {
-  sources = [
-    "features.cc",
-    "features.h",
-  ]
-
-  public_deps = [ "//base" ]
-}
-
 minify_js("minify_bidimapper") {
   deps = [ "//third_party/chromium-bidi/src:mapper_bundle" ]
   input_dir = get_label_info("//third_party/chromium-bidi/src:mapper_bundle",
@@ -41,7 +32,7 @@ static_library("host") {
   ]
 
   deps = [
-    ":features",
+    "//components/bidi_mapper:features",
     "//components/resources:components_resources_grit",
     "//content/public/common",
     "//url",
@@ -53,9 +44,9 @@ source_set("unit_tests") {
   sources = [ "bidi_mapper_host_unittest.cc" ]
 
   deps = [
-    ":features",
     ":host",
     "//base/test:test_support",
+    "//components/bidi_mapper:features",
     "//testing/gtest",
   ]
 }
@@ -71,10 +62,10 @@ source_set("browser_tests") {
   ]
 
   deps = [
-    ":features",
     ":host",
     "//base",
     "//base/test:test_support",
+    "//components/bidi_mapper:features",
     "//components/resources:components_resources_grit",
     "//content/public/browser",
     "//content/public/common",

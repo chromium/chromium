@@ -910,8 +910,8 @@ if (!is_android) {
     if (enable_bidi_mapper) {
       sources += [ "bidi_mapper_host_browsertest.cc" ]
       deps += [
+        "//components/bidi_mapper:features",
         "//components/bidi_mapper/host",
-        "//components/bidi_mapper/host:features",
       ]
     }
 

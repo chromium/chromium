@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/bidi_mapper/host/features.h"
+#include "components/bidi_mapper/features.h"
+
+#include "base/feature_list.h"
 
 namespace bidi_mapper::features {
 

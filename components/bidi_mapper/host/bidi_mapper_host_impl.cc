@@ -21,9 +21,9 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
+#include "components/bidi_mapper/features.h"
 #include "components/bidi_mapper/host/bidi_mapper_host.h"
 #include "components/bidi_mapper/host/bidi_mapper_ui.h"
-#include "components/bidi_mapper/host/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host.h"
@@ -514,7 +514,8 @@ void BidiMapperHostImpl::Close(std::optional<FailureReason> failure_reason) {
     PostToClient(base::BindOnce(&Client::OnFailed, base::Unretained(client_),
                                 failure_reason.value()));
   } else if (previous_state == State::kRunning) {
-    PostToClient(base::BindOnce(&Client::OnClosed, base::Unretained(client_)));
+    PostToClient(base::BindOnce(&Client::OnClosed, base::Unretained(client_),
+                                failure_reason));
   }
 }
 

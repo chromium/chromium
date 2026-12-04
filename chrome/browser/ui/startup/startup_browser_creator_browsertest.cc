@@ -143,7 +143,7 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_BIDI_MAPPER)
-#include "components/bidi_mapper/host/features.h"
+#include "components/bidi_mapper/features.h"
 #endif
 
 #if !BUILDFLAG(IS_CHROMEOS)

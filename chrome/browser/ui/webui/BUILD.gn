@@ -1101,7 +1101,7 @@ if (!is_android) {
       ]
 
       if (enable_bidi_mapper) {
-        deps += [ "//components/bidi_mapper/host:features" ]
+        deps += [ "//components/bidi_mapper:features" ]
       }
 
       if (enable_ttc_debug_tools) {

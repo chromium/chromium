@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -42,9 +43,14 @@ class BidiMapperHost {
  public:
   enum class FailureReason {
     // The embedder does not allow attaching to the mapper over the DevTools
-    // protocol, e.g. because DevTools are disabled by policy.
+    // protocol during startup, e.g. because DevTools are disabled by policy.
+    // Currently only reported via OnFailed(); runtime DevTools detachment
+    // (e.g. if DevTools are disabled while running) reports kFailed via
+    // OnClosed().
     kNotAllowed,
-    // The mapper could not be loaded or started.
+    // The mapper could not be loaded or started, or was closed unexpectedly
+    // after startup (e.g. it crashed, was navigated away, was detached from
+    // DevTools, or encountered a protocol error).
     kFailed,
   };
 
@@ -60,12 +66,13 @@ class BidiMapperHost {
     virtual void OnFailed(FailureReason reason) = 0;
 
     // Receives the BiDi messages sent by the remote end, as JSON text.
-    virtual void OnMessage(const std::string& message) = 0;
+    virtual void OnMessage(std::string message) = 0;
 
     // Called at most once, when a host that was started stops working: the
-    // BiDi session ended, or the mapper crashed or was closed. A closed host
-    // does nothing; it can only be destroyed.
-    virtual void OnClosed() = 0;
+    // BiDi session ended (`reason` is std::nullopt), or the mapper crashed or
+    // was closed unexpectedly (`reason` is set). A closed host does nothing; it
+    // can only be destroyed.
+    virtual void OnClosed(std::optional<FailureReason> reason) = 0;
   };
 
   // Returns true if hosts can be created (features::kChromeDriverExtensionApi

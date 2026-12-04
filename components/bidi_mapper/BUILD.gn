@@ -9,3 +9,13 @@ buildflag_header("buildflags") {
   header = "buildflags.h"
   flags = [ "ENABLE_BIDI_MAPPER=$enable_bidi_mapper" ]
 }
+
+if (enable_bidi_mapper) {
+  source_set("features") {
+    sources = [
+      "features.cc",
+      "features.h",
+    ]
+    public_deps = [ "//base" ]
+  }
+}

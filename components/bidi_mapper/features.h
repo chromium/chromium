@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_BIDI_MAPPER_HOST_FEATURES_H_
-#define COMPONENTS_BIDI_MAPPER_HOST_FEATURES_H_
+#ifndef COMPONENTS_BIDI_MAPPER_FEATURES_H_
+#define COMPONENTS_BIDI_MAPPER_FEATURES_H_
 
 #include "base/feature_list.h"
 
@@ -13,4 +13,4 @@ BASE_DECLARE_FEATURE(kChromeDriverExtensionApi);
 
 }  // namespace bidi_mapper::features
 
-#endif  // COMPONENTS_BIDI_MAPPER_HOST_FEATURES_H_
+#endif  // COMPONENTS_BIDI_MAPPER_FEATURES_H_
