@@ -19,8 +19,11 @@ namespace ttc {
 // Detects deictic words ("this", "that", "here", "there", "these", "those" in
 // English) in a stream of speech recognition hypotheses. Each newly detected
 // word starts a slot with a unique id so callers can pair it with a pointer
-// position. A final hypothesis settles the current segment; the next
-// hypothesis begins a new segment.
+// position. If a later hypothesis in the same segment removes, replaces, or
+// extends a word, its slot is retracted; a slot survives when its position
+// shifts due to words inserted or removed earlier in the utterance. A final
+// hypothesis settles the current segment; the next hypothesis begins a new
+// segment.
 class DeicticWordDetector {
  public:
   struct Detection {
@@ -41,6 +44,9 @@ class DeicticWordDetector {
     ~Update();
 
     std::vector<Detection> detected;
+    // Slot ids reported by earlier calls in the same segment whose words were
+    // removed, replaced, or extended. Each slot id is retracted at most once.
+    std::vector<uint64_t> retracted_slot_ids;
   };
 
   // Returns whether `locale` (a BCP-47 tag such as "en-US" or "en") has a
@@ -61,7 +67,8 @@ class DeicticWordDetector {
   Update ProcessHypothesis(std::string_view text, bool is_final);
 
   // Clears state for the current unsettled segment (for example, when the
-  // recognizer restarts mid-utterance or monitoring stops).
+  // recognizer restarts mid-utterance or monitoring stops). Any unsettled slots
+  // are dropped without being reported in `retracted_slot_ids`.
   void Reset();
 
  private:
@@ -73,6 +80,7 @@ class DeicticWordDetector {
 
   const base::raw_span<const std::string_view> words_;
   uint64_t next_slot_id_ = 1;
+  std::vector<std::string> last_tokens_;
   std::vector<ActiveSlot> active_slots_;
 };
 

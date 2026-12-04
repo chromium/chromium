@@ -8,6 +8,7 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -53,6 +54,38 @@ std::vector<std::string> Tokenize(std::string_view text) {
   return tokens;
 }
 
+// Boundaries of the unchanged prefix and suffix between two token sequences.
+// Everything in `[common_prefix, old_suffix_start)` in the previous hypothesis
+// was replaced by `[common_prefix, new_suffix_start)` in the new hypothesis.
+struct UnchangedTokenBoundaries {
+  size_t common_prefix = 0;
+  size_t old_suffix_start = 0;
+  size_t new_suffix_start = 0;
+};
+
+UnchangedTokenBoundaries FindUnchangedBoundaries(
+    base::span<const std::string> old_tokens,
+    base::span<const std::string> new_tokens) {
+  size_t common_prefix = 0;
+  while (common_prefix < old_tokens.size() &&
+         common_prefix < new_tokens.size() &&
+         old_tokens[common_prefix] == new_tokens[common_prefix]) {
+    ++common_prefix;
+  }
+  size_t common_suffix = 0;
+  while (common_suffix < old_tokens.size() - common_prefix &&
+         common_suffix < new_tokens.size() - common_prefix &&
+         old_tokens[old_tokens.size() - 1 - common_suffix] ==
+             new_tokens[new_tokens.size() - 1 - common_suffix]) {
+    ++common_suffix;
+  }
+  return {
+      .common_prefix = common_prefix,
+      .old_suffix_start = old_tokens.size() - common_suffix,
+      .new_suffix_start = new_tokens.size() - common_suffix,
+  };
+}
+
 }  // namespace
 
 DeicticWordDetector::Update::Update() = default;
@@ -82,13 +115,46 @@ DeicticWordDetector::Update DeicticWordDetector::ProcessHypothesis(
     return update;
   }
 
-  const std::vector<std::string> tokens = Tokenize(text);
+  std::vector<std::string> tokens = Tokenize(text);
 
-  std::erase_if(active_slots_, [&tokens](const ActiveSlot& slot) {
-    return slot.token_index >= tokens.size() ||
-           tokens[slot.token_index] != slot.word;
-  });
+  // Reconcile previously detected slots against the revised hypothesis.
+  // Aligning the unchanged prefix and suffix handles one contiguous changed
+  // region, letting a slot survive (with its index shifted) if words were
+  // inserted or removed earlier in the utterance, while still retracting a
+  // full rewrite (e.g. "this is nice" -> "no wait this").
+  const UnchangedTokenBoundaries bounds =
+      FindUnchangedBoundaries(last_tokens_, tokens);
 
+  std::vector<ActiveSlot> surviving_slots;
+  surviving_slots.reserve(active_slots_.size());
+  for (ActiveSlot& slot : active_slots_) {
+    if (slot.token_index < bounds.common_prefix) {
+      // Token is in the unchanged prefix; keep it at the same index.
+      surviving_slots.push_back(slot);
+      continue;
+    }
+    if (slot.token_index >= bounds.old_suffix_start) {
+      // Token is in the unchanged suffix; shift its index by the net number of
+      // tokens inserted or removed before it.
+      slot.token_index = (slot.token_index - bounds.old_suffix_start) +
+                         bounds.new_suffix_start;
+      surviving_slots.push_back(slot);
+      continue;
+    }
+    if (slot.token_index < bounds.new_suffix_start &&
+        tokens[slot.token_index] == slot.word) {
+      // Token is inside the revised middle region, but the same deictic word is
+      // still at the same position (for example, surrounding words changed).
+      surviving_slots.push_back(slot);
+      continue;
+    }
+    // The word was removed or replaced (for example, "there" -> "therefore").
+    update.retracted_slot_ids.push_back(slot.slot_id);
+  }
+  active_slots_ = std::move(surviving_slots);
+
+  // Detect any deictic words in the new hypothesis that are not already
+  // tracked by a surviving slot at that token index.
   for (size_t i = 0; i < tokens.size(); ++i) {
     const auto it = std::ranges::find(words_, tokens[i]);
     if (it == words_.end()) {
@@ -103,6 +169,8 @@ DeicticWordDetector::Update DeicticWordDetector::ProcessHypothesis(
     update.detected.push_back({.slot_id = slot_id, .word = tokens[i]});
   }
 
+  last_tokens_ = std::move(tokens);
+
   if (is_final) {
     Reset();
   }
@@ -110,6 +178,7 @@ DeicticWordDetector::Update DeicticWordDetector::ProcessHypothesis(
 }
 
 void DeicticWordDetector::Reset() {
+  last_tokens_.clear();
   active_slots_.clear();
 }
 
