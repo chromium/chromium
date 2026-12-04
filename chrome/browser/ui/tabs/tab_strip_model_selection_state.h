@@ -117,10 +117,14 @@ class TabStripModelSelectionState final {
   // `model_` member to be non null.
   const ui::ListSelectionModel& GetListSelectionModel() const;
 
+  // Sets the owning `TabStripModel` back-pointer (which may be null before or
+  // after this call) and clears the cached `list_selection_model_` when the
+  // pointer changes.
+  void SetModel(base::PassKey<TabStripModel>, TabStripModel* model);
+
   // Helper functions to update the `list_selection_model_` member,
   // which is a ListSelectionModel representation of the current
   // selection model. Requires `model_` to be non null.
-  void SetModel(base::PassKey<TabStripModel>, TabStripModel* model);
   void InvalidateListSelectionModel(base::PassKey<TabStripModel>) const;
   void UpdateListSelectionModel(base::PassKey<TabStripModel>) const;
 

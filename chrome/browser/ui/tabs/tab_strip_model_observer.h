@@ -232,6 +232,10 @@ struct TabStripSelectionChange {
 
   bool active_tab_changed() const;
 
+  // Returns true if selected tabs were removed or if the active tab handle,
+  // anchor tab handle, or set of selected tab handles changed. Returns false
+  // when only tab indices shift (e.g., moving a tab or removing an unselected
+  // tab).
   bool selection_changed() const {
     return selected_tabs_were_removed ||
            old_state.active_tab_handle() != new_state.active_tab_handle() ||
