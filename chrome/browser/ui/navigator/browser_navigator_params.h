@@ -100,6 +100,19 @@ struct NavigateParams {
   void FillNavigateParamsFromOpenURLParams(
       const content::OpenURLParams& params);
 
+  // Returns true if this navigation targets `target_contents`'s primary main
+  // frame, mirroring
+  // `NavigationControllerImpl::GetTargetFrameTreeNodeForNavigation()`:
+  // - If `frame_tree_node_id` is non-null, returns whether it matches the
+  //   primary main frame's `FrameTreeNodeId` (`frame_name` is ignored).
+  // - If `frame_tree_node_id` is null and `frame_name` is non-empty, searches
+  //   the primary `FrameTree` (excluding inner frame trees) for a frame with
+  //   that name; returns false if a subframe matches, and true if the primary
+  //   main frame matches or no frame matches (which falls back to the primary
+  //   main frame).
+  // - If both are unset, returns true.
+  bool TargetsPrimaryMainFrameOf(content::WebContents& target_contents) const;
+
   // The URL/referrer to be loaded. Ignored if |contents_to_insert| is non-NULL.
   GURL url;
   content::Referrer referrer;
