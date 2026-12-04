@@ -353,7 +353,7 @@ DiscardableSharedMemoryManager::AllocateLockedDiscardableMemory(
                                         new_id, &region);
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory(std::move(region)));
-  if (!memory->Map(size_in_bytes)) {
+  if (!memory->Map(size)) {
     base::TerminateBecauseOutOfMemory(size_in_bytes);
   }
   // Close file descriptor to avoid running out.
@@ -511,7 +511,7 @@ void DiscardableSharedMemoryManager::AllocateLockedDiscardableSharedMemory(
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  if (!memory->CreateAndMap(size)) {
+  if (!memory->CreateAndMap(base::ByteSize(size))) {
     *shared_memory_region = base::UnsafeSharedMemoryRegion();
     return;
   }

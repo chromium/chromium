@@ -56,7 +56,7 @@ class TestClientDiscardableSharedMemoryManager
     // Like the real IPC, only sizes that fit in a uint32_t can be requested.
     EXPECT_TRUE(base::IsValueInRangeForNumericType<uint32_t>(size));
     auto shared_memory = std::make_unique<base::DiscardableSharedMemory>();
-    if (!shared_memory->CreateAndMap(size)) {
+    if (!shared_memory->CreateAndMap(base::ByteSize(size))) {
       return nullptr;
     }
     return shared_memory;

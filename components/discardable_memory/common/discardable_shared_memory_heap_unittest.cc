@@ -6,8 +6,10 @@
 
 #include <inttypes.h>
 #include <stddef.h>
+
 #include <utility>
 
+#include "base/byte_size.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/discardable_shared_memory.h"
@@ -40,7 +42,7 @@ TEST(DiscardableSharedMemoryHeapTest, Basic) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(memory_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(memory_size)));
 
   // Create new span for memory.
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> new_span(
@@ -87,7 +89,7 @@ TEST(DiscardableSharedMemoryHeapTest, SplitAndMerge) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(memory_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(memory_size)));
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> new_span(
       heap.Grow(std::move(memory), memory_size,
                 next_discardable_shared_memory_id++, base::BindOnce(NullTask)));
@@ -144,7 +146,7 @@ TEST(DiscardableSharedMemoryHeapTest, MergeSingleBlockSpan) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(memory_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(memory_size)));
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> new_span(
       heap.Grow(std::move(memory), memory_size,
                 next_discardable_shared_memory_id++, base::BindOnce(NullTask)));
@@ -169,7 +171,7 @@ TEST(DiscardableSharedMemoryHeapTest, Grow) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory1(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory1->CreateAndMap(block_size));
+  ASSERT_TRUE(memory1->CreateAndMap(base::ByteSize(block_size)));
   heap.MergeIntoFreeLists(heap.Grow(std::move(memory1), block_size,
                                     next_discardable_shared_memory_id++,
                                     base::BindOnce(NullTask)));
@@ -185,7 +187,7 @@ TEST(DiscardableSharedMemoryHeapTest, Grow) {
   // Grow free lists using new memory.
   std::unique_ptr<base::DiscardableSharedMemory> memory2(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory2->CreateAndMap(block_size));
+  ASSERT_TRUE(memory2->CreateAndMap(base::ByteSize(block_size)));
   heap.MergeIntoFreeLists(heap.Grow(std::move(memory2), block_size,
                                     next_discardable_shared_memory_id++,
                                     base::BindOnce(NullTask)));
@@ -208,7 +210,7 @@ TEST(DiscardableSharedMemoryHeapTest, ReleaseFreeMemory) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(block_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(block_size)));
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> span =
       heap.Grow(std::move(memory), block_size,
                 next_discardable_shared_memory_id++, base::BindOnce(NullTask));
@@ -237,7 +239,7 @@ TEST(DiscardableSharedMemoryHeapTest, ReleasePurgedMemory) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(block_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(block_size)));
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> span =
       heap.Grow(std::move(memory), block_size,
                 next_discardable_shared_memory_id++, base::BindOnce(NullTask));
@@ -267,7 +269,7 @@ TEST(DiscardableSharedMemoryHeapTest, Slack) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(memory_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(memory_size)));
   heap.MergeIntoFreeLists(heap.Grow(std::move(memory), memory_size,
                                     next_discardable_shared_memory_id++,
                                     base::BindOnce(NullTask)));
@@ -300,7 +302,7 @@ TEST(DiscardableSharedMemoryHeapTest, DeletedCallback) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(block_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(block_size)));
   bool deleted = false;
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> span = heap.Grow(
       std::move(memory), block_size, next_discardable_shared_memory_id++,
@@ -320,7 +322,7 @@ TEST(DiscardableSharedMemoryHeapTest, CreateMemoryAllocatorDumpTest) {
 
   std::unique_ptr<base::DiscardableSharedMemory> memory(
       new base::DiscardableSharedMemory);
-  ASSERT_TRUE(memory->CreateAndMap(block_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(block_size)));
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> span =
       heap.Grow(std::move(memory), block_size,
                 next_discardable_shared_memory_id++, base::BindOnce(NullTask));
@@ -370,7 +372,7 @@ TEST(DiscardableSharedMemoryHeapTest, OnMemoryDumpTest) {
   }
 
   auto memory = std::make_unique<base::DiscardableSharedMemory>();
-  ASSERT_TRUE(memory->CreateAndMap(block_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(block_size)));
   auto span =
       heap.Grow(std::move(memory), block_size,
                 next_discardable_shared_memory_id++, base::BindOnce(NullTask));
@@ -420,7 +422,7 @@ TEST(DiscardableSharedMemoryHeapTest, DetailedDumpsDontContainRedundantData) {
   size_t block_size = base::GetPageSize();
 
   auto memory = std::make_unique<base::DiscardableSharedMemory>();
-  ASSERT_TRUE(memory->CreateAndMap(block_size));
+  ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(block_size)));
   auto span = heap.Grow(std::move(memory), block_size, 1, base::DoNothing());
 
   base::trace_event::ProcessMemoryDump pmd(args);

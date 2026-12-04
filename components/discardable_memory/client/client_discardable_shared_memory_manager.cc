@@ -590,7 +590,7 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableSharedMemory(
 
   auto memory =
       std::make_unique<base::DiscardableSharedMemory>(std::move(region));
-  if (!memory->Map(size)) {
+  if (!memory->Map(base::ByteSize(size))) {
     discardable_memory_ipc_error_cause.Set("client side");
     discardable_memory_ipc_requested_size.Set(base::NumberToString(size));
     return nullptr;

@@ -12,6 +12,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/byte_size.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/discardable_shared_memory.h"
@@ -40,7 +41,7 @@ TEST(DiscardableSharedMemoryHeapTest, SearchFreeLists) {
   for (size_t i = 0; i < kSegments; ++i) {
     std::unique_ptr<base::DiscardableSharedMemory> memory(
         new base::DiscardableSharedMemory);
-    ASSERT_TRUE(memory->CreateAndMap(segment_size));
+    ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(segment_size)));
     heap.MergeIntoFreeLists(heap.Grow(std::move(memory), segment_size,
                                       next_discardable_shared_memory_id++,
                                       base::BindOnce(NullTask)));
