@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "ash/ash_export.h"
-#include "ash/login/login_screen_controller.h"
 #include "ash/login/ui/login_data_dispatcher.h"
 #include "ash/public/cpp/image_downloader.h"
 #include "ash/public/cpp/image_util.h"
