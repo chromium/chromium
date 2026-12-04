@@ -191,17 +191,12 @@ struct FulfillForPlane {
   FulfillForPlane() = default;
   FulfillForPlane(const FulfillForPlane&) = default;
   FulfillForPlane& operator=(const FulfillForPlane&) = default;
-  ~FulfillForPlane() = default;
 
   explicit FulfillForPlane(ImageContextImpl* context, int plane_index = 0)
       : context_(context), plane_index_(plane_index) {}
 
   raw_ptr<ImageContextImpl, AcrossTasksDanglingUntriaged> context_ = nullptr;
   int plane_index_ = 0;
-  // Keeps the backing's Ganesh backend texture alive until CleanUp() is
-  // invoked after Skia finishes all GPU work referencing this promise image.
-  scoped_refptr<gpu::SkiaImageRepresentation::GaneshTextureHolder>
-      ganesh_texture_holder_;
 };
 
 sk_sp<GrPromiseImageTexture> FulfillGanesh(void* fulfill) {
@@ -212,15 +207,9 @@ sk_sp<GrPromiseImageTexture> FulfillGanesh(void* fulfill) {
   int plane_index = fulfill_for_plane->plane_index_;
   CHECK(promise_textures.empty() ||
         plane_index < static_cast<int>(promise_textures.size()));
-  if (promise_textures.empty()) {
-    return nullptr;
-  }
-  const auto& holders = fulfill_for_plane->context_->ganesh_texture_holders();
-  if (!holders.empty()) {
-    CHECK_LT(plane_index, static_cast<int>(holders.size()));
-    fulfill_for_plane->ganesh_texture_holder_ = holders[plane_index];
-  }
-  return sk_ref_sp(promise_textures[plane_index].get());
+  return promise_textures.empty()
+             ? nullptr
+             : sk_ref_sp(promise_textures[plane_index].get());
 }
 
 std::tuple<skgpu::graphite::BackendTexture, void*> FulfillGraphite(

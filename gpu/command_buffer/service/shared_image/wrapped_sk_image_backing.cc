@@ -9,7 +9,6 @@
 
 #include "base/feature.h"
 #include "base/logging.h"
-#include "base/memory/weak_ptr.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
@@ -18,6 +17,7 @@
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/compound_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
+#include "gpu/command_buffer/service/skia_utils.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/ipc/common/gpu_client_ids.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -33,8 +33,6 @@
 #include "third_party/skia/include/core/SkSurfaceProps.h"
 #include "third_party/skia/include/core/SkTextureCompressionType.h"
 #include "third_party/skia/include/gpu/GpuTypes.h"
-#include "third_party/skia/include/gpu/ganesh/GrBackendSurface.h"
-#include "third_party/skia/include/gpu/ganesh/GrDirectContext.h"
 #include "third_party/skia/include/gpu/ganesh/SkImageGanesh.h"
 #include "third_party/skia/include/gpu/ganesh/SkSurfaceGanesh.h"
 #include "third_party/skia/include/private/chromium/GrPromiseImageTexture.h"
@@ -167,11 +165,6 @@ class WrappedSkImageBacking::SkiaImageRepresentationImpl
     wrapped_sk_image()->EndAccess(/*readonly=*/true);
   }
 
-  std::vector<scoped_refptr<GaneshTextureHolder>> GetGaneshTextureHolders()
-      override {
-    return wrapped_sk_image()->GetGaneshTextureHolders();
-  }
-
   bool SupportsMultipleConcurrentReadAccess() override { return true; }
 
  private:
@@ -181,72 +174,6 @@ class WrappedSkImageBacking::SkiaImageRepresentationImpl
 
   std::vector<sk_sp<SkSurface>> write_surfaces_;
   scoped_refptr<SharedContextState> context_state_;
-};
-
-class WrappedSkImageBacking::TextureHolder
-    : public SkiaImageRepresentation::GaneshTextureHolder {
- public:
-  TextureHolder(GrBackendTexture backend_texture,
-                base::WeakPtr<SharedContextState> context_state,
-                scoped_refptr<base::SingleThreadTaskRunner> task_runner)
-      : GaneshTextureHolder(std::move(backend_texture)),
-        promise_texture_(GrPromiseImageTexture::Make(texture_)),
-        context_state_(std::move(context_state)),
-        task_runner_(std::move(task_runner)) {}
-
-  TextureHolder(const TextureHolder&) = delete;
-  TextureHolder& operator=(const TextureHolder&) = delete;
-
-  const sk_sp<GrPromiseImageTexture>& promise_texture() const {
-    return promise_texture_;
-  }
-
-  static std::pair<void (*)(void*), void*> MakeReleaseProc(
-      const scoped_refptr<TextureHolder>& holder) {
-    auto release_proc = [](void* context) {
-      static_cast<TextureHolder*>(context)->Release();
-    };
-    return {release_proc, scoped_refptr<TextureHolder>(holder).release()};
-  }
-
- private:
-  ~TextureHolder() override {
-    auto destroy_resources = [](base::WeakPtr<SharedContextState> context_state,
-                                GrBackendTexture backend_texture,
-                                sk_sp<GrPromiseImageTexture> promise_texture) {
-      std::optional<ScopedRestoreCurrentGLContext> restore_context;
-      if (context_state && context_state->IsUsingGL() &&
-          !context_state->context_lost()) {
-        restore_context.emplace();
-        context_state->MakeCurrent(nullptr);
-      }
-      promise_texture.reset();
-      if (backend_texture.isValid() && context_state &&
-          context_state->gr_context()) {
-        context_state->gr_context()->deleteBackendTexture(backend_texture);
-      }
-    };
-
-    // A cross-thread release callback or representation destruction can drop
-    // the last reference on a thread other than the one that created the
-    // texture (e.g. the DrDC CompositorGpuThread). Destroy the Skia backend
-    // texture on the thread where it was created.
-    if (task_runner_ && !task_runner_->BelongsToCurrentThread()) {
-      task_runner_->PostTask(
-          FROM_HERE,
-          base::BindOnce(destroy_resources, std::move(context_state_),
-                         std::move(texture_), std::move(promise_texture_)));
-    } else {
-      destroy_resources(std::move(context_state_), std::move(texture_),
-                        std::move(promise_texture_));
-    }
-  }
-
-  sk_sp<GrPromiseImageTexture> promise_texture_;
-  // WeakPtr to avoid a reference cycle: SharedContextState owns GrDirectContext
-  // whose Skia release/finished callbacks retain TextureHolder.
-  base::WeakPtr<SharedContextState> context_state_;
-  scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 };
 
 WrappedSkImageBacking::WrappedSkImageBacking(
@@ -285,36 +212,35 @@ WrappedSkImageBacking::~WrappedSkImageBacking() {
   DCHECK(!is_write_in_progress_);
   DCHECK_EQ(reads_in_progress_, 0u);
 
-  auto destroy_resources =
-      [](scoped_refptr<SharedContextState> context_state,
-         std::vector<scoped_refptr<TextureHolder>> textures) {
-        ScopedRestoreCurrentGLContext restore_context;
-        context_state->MakeCurrent(nullptr);
+  auto destroy_resources = [](scoped_refptr<SharedContextState> context_state,
+                              std::vector<TextureHolder> textures) {
+    ScopedRestoreCurrentGLContext restore_context;
+    context_state->MakeCurrent(nullptr);
 
-        for (auto& texture : textures) {
-          // Note that if we fail to initialize this backing, `texture` or its
-          // `promise_texture` could be null while the backing is destroyed
-          // after a failed init.
-          if (texture && texture->promise_texture()) {
-            context_state->EraseCachedSkSurface(
-                texture->promise_texture().get());
-          }
-        }
+    for (auto& texture : textures) {
+      // Note that if we fail to initialize this backing, |promise_texture|
+      // will not be created and hence could be null while backing is
+      // destroyed after a failed init.
+      if (texture.promise_texture) {
+        context_state->EraseCachedSkSurface(texture.promise_texture.get());
+        texture.promise_texture.reset();
+      }
 
-        // Release the backing's references to `textures` while `context_state`
-        // is current and before `context_state` is potentially destroyed.
-        textures.clear();
+      if (texture.backend_texture.isValid()) {
+        DeleteGrBackendTexture(context_state.get(), &texture.backend_texture);
+      }
+    }
 
-        if (!context_state->context_lost()) {
-          context_state->set_need_context_state_reset(true);
-        }
-      };
+    if (!context_state->context_lost()) {
+      context_state->set_need_context_state_reset(true);
+    }
+  };
 
   // Since the representation from this backing can be created on either gpu
   // main or drdc thread, the last representation ref and hence the backing
   // could be destroyed in any thread irrespective of the thread it was
-  // created on. Hence we need to ensure that the resources and `context_state_`
-  // are destroyed on the thread they were created on with the context current.
+  // created on. Hence we need to ensure that the resources are destroyed on
+  // the thread they were created on.
   if (task_runner_ && !task_runner_->BelongsToCurrentThread()) {
     task_runner_->PostTask(
         FROM_HERE, base::BindOnce(destroy_resources, std::move(context_state_),
@@ -338,26 +264,11 @@ bool WrappedSkImageBacking::Initialize(const std::string& debug_label) {
   int num_planes = format().NumberOfPlanes();
   textures_.resize(num_planes);
   for (int plane = 0; plane < num_planes; ++plane) {
+    auto& texture = textures_[plane];
     gfx::Size plane_size = format().GetPlaneSize(plane, size());
 
     constexpr GrRenderable is_renderable = GrRenderable::kYes;
     constexpr GrProtected is_protected = GrProtected::kNo;
-    GrBackendTexture backend_texture =
-        context_state_->gr_context()->createBackendTexture(
-            plane_size.width(), plane_size.height(), GetSkColorType(plane),
-            skgpu::Mipmapped::kNo, is_renderable, is_protected,
-            GetLabel(debug_label));
-
-    if (!backend_texture.isValid()) {
-      DLOG(ERROR) << "createBackendTexture() failed with SkColorType:"
-                  << GetSkColorType(plane);
-      textures_.clear();
-      return false;
-    }
-
-    auto holder = base::MakeRefCounted<TextureHolder>(
-        std::move(backend_texture), context_state_->GetWeakPtr(), task_runner_);
-
 #if DCHECK_IS_ON() && !BUILDFLAG(IS_LINUX)
     // Blue for single-planar and magenta-ish for multi-planar.
     SkColor4f fallback_color =
@@ -370,16 +281,11 @@ bool WrappedSkImageBacking::Initialize(const std::string& debug_label) {
     // linux-blink-ref bots cannot share the same baseline for webtest.
     // So remove this color for this call for dcheck on build for now.
     // TODO(crbug.com/40227119): add it back.
-    auto [finished_proc, finished_context] =
-        TextureHolder::MakeReleaseProc(holder);
-    if (!context_state_->gr_context()->updateBackendTexture(
-            holder->texture(), GetSkColorType(plane), fallback_color,
-            finished_proc, finished_context)) {
-      DLOG(ERROR) << "updateBackendTexture() failed with SkColorType:"
-                  << GetSkColorType(plane);
-      textures_.clear();
-      return false;
-    }
+    texture.backend_texture =
+        context_state_->gr_context()->createBackendTexture(
+            plane_size.width(), plane_size.height(), GetSkColorType(plane),
+            fallback_color, skgpu::Mipmapped::kNo, is_renderable, is_protected,
+            nullptr, nullptr, GetLabel(debug_label));
 
     // Call above has write operation to clear the texture, so it requires the
     // submit before texture can be accessed on the different thread.
@@ -387,9 +293,23 @@ bool WrappedSkImageBacking::Initialize(const std::string& debug_label) {
       auto* gr_context = context_state_->gr_context();
       gr_context->submit();
     }
+
+#else
+    texture.backend_texture =
+        context_state_->gr_context()->createBackendTexture(
+            plane_size.width(), plane_size.height(), GetSkColorType(plane),
+            skgpu::Mipmapped::kNo, is_renderable, is_protected,
+            GetLabel(debug_label));
 #endif
 
-    textures_[plane] = std::move(holder);
+    if (!texture.backend_texture.isValid()) {
+      DLOG(ERROR) << "createBackendTexture() failed with SkColorType:"
+                  << GetSkColorType(plane);
+      return false;
+    }
+
+    texture.promise_texture =
+        GrPromiseImageTexture::Make(texture.backend_texture);
   }
 
   return true;
@@ -409,7 +329,8 @@ bool WrappedSkImageBacking::InitializeWithData(
   }
   context_state_->set_need_context_state_reset(true);
 
-  scoped_refptr<TextureHolder> holder;
+  textures_.resize(1);
+
   {
     std::optional<gpu::raster::GrShaderCache::ScopedCacheUse> cache_use;
     // ScopedCacheUse is used to avoid the empty/invalid client id DCHECKS
@@ -420,57 +341,33 @@ bool WrappedSkImageBacking::InitializeWithData(
     // right choice.
     context_state_->UseShaderCache(cache_use, gpu::kDisplayCompositorClientId);
     if (format().IsCompressed()) {
-      GrBackendTexture backend_texture =
+      textures_[0].backend_texture =
           context_state_->gr_context()->createCompressedBackendTexture(
               size().width(), size().height(),
               SkTextureCompressionType::kETC1_RGB8, pixels.data(),
               pixels.size(), skgpu::Mipmapped::kNo, GrProtected::kNo);
-      if (!backend_texture.isValid()) {
-        return false;
-      }
-      holder = base::MakeRefCounted<TextureHolder>(std::move(backend_texture),
-                                                   context_state_->GetWeakPtr(),
-                                                   task_runner_);
-      if (context_state_->GrContextIsVulkan()) {
-        auto [finished_proc, finished_context] =
-            TextureHolder::MakeReleaseProc(holder);
-        GrFlushInfo flush_info;
-        flush_info.fFinishedProc = finished_proc;
-        flush_info.fFinishedContext = finished_context;
-        context_state_->gr_context()->flush(flush_info);
-      }
     } else {
       auto info = AsSkImageInfo();
       if (pixels.size() != info.computeMinByteSize()) {
         DLOG(ERROR) << "Invalid initial pixel data size";
         return false;
       }
-      GrBackendTexture backend_texture =
-          context_state_->gr_context()->createBackendTexture(
-              size().width(), size().height(), info.colorType(),
-              skgpu::Mipmapped::kNo, GrRenderable::kYes, GrProtected::kNo,
-              GetLabel(debug_label));
-      if (!backend_texture.isValid()) {
-        return false;
-      }
-      holder = base::MakeRefCounted<TextureHolder>(std::move(backend_texture),
-                                                   context_state_->GetWeakPtr(),
-                                                   task_runner_);
       SkPixmap pixmap(info, pixels.data(), info.minRowBytes());
-      auto [finished_proc, finished_context] =
-          TextureHolder::MakeReleaseProc(holder);
-      if (!context_state_->gr_context()->updateBackendTexture(
-              holder->texture(), pixmap, kTopLeft_GrSurfaceOrigin,
-              finished_proc, finished_context)) {
-        return false;
-      }
+      textures_[0].backend_texture =
+          context_state_->gr_context()->createBackendTexture(
+              pixmap, GrRenderable::kYes, GrProtected::kNo, nullptr, nullptr,
+              GetLabel(debug_label));
     }
+  }
+
+  if (!textures_[0].backend_texture.isValid()) {
+    return false;
   }
 
   SetCleared();
 
-  textures_.resize(1);
-  textures_[0] = std::move(holder);
+  textures_[0].promise_texture =
+      GrPromiseImageTexture::Make(textures_[0].backend_texture);
 
   // Note that if the backing is meant to be thread safe (when DrDc and Vulkan
   // is enabled), we need to do additional submit here in order to send the
@@ -524,14 +421,9 @@ bool WrappedSkImageBacking::UploadFromMemory(
 
   bool updated = true;
   for (size_t i = 0; i < textures_.size(); ++i) {
-    auto [finished_proc, finished_context] =
-        TextureHolder::MakeReleaseProc(textures_[i]);
-    if (!context_state->gr_context()->updateBackendTexture(
-            textures_[i]->texture(), &pixmaps[i],
-            /*numLevels=*/1, finished_proc, finished_context)) {
-      updated = false;
-      break;
-    }
+    updated = updated && context_state->gr_context()->updateBackendTexture(
+                             textures_[i].backend_texture, &pixmaps[i],
+                             /*numLevels=*/1, nullptr, nullptr);
   }
 
   if (is_thread_safe()) {
@@ -566,12 +458,10 @@ bool WrappedSkImageBacking::ReadbackToMemory(
 
   bool read = true;
   for (size_t i = 0; i < textures_.size(); ++i) {
-    auto [release_proc, release_context] =
-        TextureHolder::MakeReleaseProc(textures_[i]);
     auto sk_image = SkImages::BorrowTextureFrom(
-        context_state->gr_context(), textures_[i]->texture(), surface_origin(),
-        GetSkColorType(i), alpha_type(), color_space().ToSkColorSpace(),
-        release_proc, release_context);
+        context_state->gr_context(), textures_[i].backend_texture,
+        surface_origin(), GetSkColorType(i), alpha_type(),
+        color_space().ToSkColorSpace());
     if (!sk_image) {
       read = false;
       break;
@@ -639,21 +529,10 @@ WrappedSkImageBacking::GetPromiseTextures() {
   std::vector<sk_sp<GrPromiseImageTexture>> promise_textures;
   promise_textures.reserve(textures_.size());
   for (auto& texture : textures_) {
-    DCHECK(texture->promise_texture());
-    promise_textures.push_back(texture->promise_texture());
+    DCHECK(texture.promise_texture);
+    promise_textures.push_back(texture.promise_texture);
   }
   return promise_textures;
-}
-
-std::vector<scoped_refptr<SkiaImageRepresentation::GaneshTextureHolder>>
-WrappedSkImageBacking::GetGaneshTextureHolders() {
-  std::vector<scoped_refptr<SkiaImageRepresentation::GaneshTextureHolder>>
-      holders;
-  holders.reserve(textures_.size());
-  for (auto& texture : textures_) {
-    holders.push_back(texture);
-  }
-  return holders;
 }
 
 bool WrappedSkImageBacking::BeginAccess(bool readonly) {
@@ -717,45 +596,34 @@ std::vector<sk_sp<SkSurface>> WrappedSkImageBacking::GetSkSurfaces(
       // Note that we are using |promise_texture| as a key to the cache below
       // since it is safe to do so. |promise_texture| is not destroyed until we
       // remove the entry from the cache.
-      DCHECK(texture->promise_texture());
+      DCHECK(texture.promise_texture);
       auto surface =
-          context_state_->GetCachedSkSurface(texture->promise_texture().get());
+          context_state_->GetCachedSkSurface(texture.promise_texture.get());
       if (!surface || final_msaa_count != surface_msaa_count_ ||
           surface_props != surface->props()) {
-        auto [release_proc, release_context] =
-            TextureHolder::MakeReleaseProc(texture);
         surface = SkSurfaces::WrapBackendTexture(
-            context_state_->gr_context(), texture->texture(), surface_origin(),
-            final_msaa_count, GetSkColorType(plane),
-            color_space().ToSkColorSpace(), &surface_props, release_proc,
-            release_context);
+            context_state_->gr_context(), texture.backend_texture,
+            surface_origin(), final_msaa_count, GetSkColorType(plane),
+            color_space().ToSkColorSpace(), &surface_props);
         if (!surface) {
           LOG(ERROR) << "MakeFromBackendTexture() failed.";
-          context_state_->EraseCachedSkSurface(
-              texture->promise_texture().get());
+          context_state_->EraseCachedSkSurface(texture.promise_texture.get());
           return {};
         }
-        context_state_->CacheSkSurface(texture->promise_texture().get(),
-                                       surface);
+        context_state_->CacheSkSurface(texture.promise_texture.get(), surface);
       }
       surfaces.push_back(std::move(surface));
     }
     surface_msaa_count_ = final_msaa_count;
   } else {
-    // If we're going to use surface on a SharedContextState that is different
-    // from the one we used to create textures, we can't cache SkSurfaces, so
-    // just create them always. Retain the TextureHolder via the surface release
-    // proc so the underlying backend texture is not destroyed before Skia has
-    // submitted and finished all GPU work referencing this surface on
-    // `context_state`.
+    // If we're are going to use surface on a SharedContextState that is
+    // different from the one we used to create textures, we can't cache
+    // SkSurfaces, so just create them always.
     for (int plane = 0; plane < format().NumberOfPlanes(); ++plane) {
-      auto [release_proc, release_context] =
-          TextureHolder::MakeReleaseProc(textures_[plane]);
       auto surface = SkSurfaces::WrapBackendTexture(
-          context_state->gr_context(), textures_[plane]->texture(),
+          context_state->gr_context(), textures_[plane].backend_texture,
           surface_origin(), final_msaa_count, GetSkColorType(plane),
-          color_space().ToSkColorSpace(), &surface_props, release_proc,
-          release_context);
+          color_space().ToSkColorSpace(), &surface_props);
       if (!surface) {
         LOG(ERROR) << "MakeFromBackendTexture() failed.";
         return {};
@@ -778,5 +646,13 @@ WrappedSkImageBacking::ProduceSkiaGanesh(
   return std::make_unique<SkiaImageRepresentationImpl>(
       manager, this, tracker, std::move(context_state));
 }
+
+WrappedSkImageBacking::TextureHolder::TextureHolder() = default;
+WrappedSkImageBacking::TextureHolder::TextureHolder(TextureHolder&& other) =
+    default;
+WrappedSkImageBacking::TextureHolder&
+WrappedSkImageBacking::TextureHolder::operator=(TextureHolder&& other) =
+    default;
+WrappedSkImageBacking::TextureHolder::~TextureHolder() = default;
 
 }  // namespace gpu

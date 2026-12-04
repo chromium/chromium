@@ -9,13 +9,11 @@
 #include <vector>
 
 #include "base/containers/span.h"
-#include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/pass_key.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
-#include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "third_party/skia/include/core/SkAlphaType.h"
 #include "third_party/skia/include/core/SkColorType.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
@@ -75,7 +73,16 @@ class WrappedSkImageBacking : public ClearTrackingSharedImageBacking {
 
  private:
   class SkiaImageRepresentationImpl;
-  class TextureHolder;
+
+  struct TextureHolder {
+    TextureHolder();
+    TextureHolder(TextureHolder&& other);
+    TextureHolder& operator=(TextureHolder&& other);
+    ~TextureHolder();
+
+    GrBackendTexture backend_texture;
+    sk_sp<GrPromiseImageTexture> promise_texture;
+  };
 
   SkColorType GetSkColorType(int plane_index);
   std::vector<sk_sp<SkSurface>> GetSkSurfaces(
@@ -83,8 +90,6 @@ class WrappedSkImageBacking : public ClearTrackingSharedImageBacking {
       const SkSurfaceProps& surface_props,
       scoped_refptr<SharedContextState> context_state);
   std::vector<sk_sp<GrPromiseImageTexture>> GetPromiseTextures();
-  std::vector<scoped_refptr<SkiaImageRepresentation::GaneshTextureHolder>>
-  GetGaneshTextureHolders();
 
   // Called by representations from begin access functions. Returns true if
   // access is allowed or false if access must fail. A corresponding EndAccess()
@@ -98,7 +103,7 @@ class WrappedSkImageBacking : public ClearTrackingSharedImageBacking {
 
   scoped_refptr<SharedContextState> context_state_;
 
-  std::vector<scoped_refptr<TextureHolder>> textures_;
+  std::vector<TextureHolder> textures_;
   int surface_msaa_count_ = 0;
   const bool enforce_exclusive_access_;
   bool is_write_in_progress_ GUARDED_BY(lock_) = false;

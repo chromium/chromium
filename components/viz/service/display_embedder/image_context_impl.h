@@ -66,11 +66,6 @@ class ImageContextImpl final : public ExternalUseClient::ImageContext {
       const {
     return promise_image_textures_;
   }
-  const std::vector<
-      scoped_refptr<gpu::SkiaImageRepresentation::GaneshTextureHolder>>&
-  ganesh_texture_holders() const {
-    return ganesh_texture_holders_;
-  }
   const std::vector<skgpu::graphite::BackendTexture>& graphite_textures()
       const {
     return graphite_textures_;
@@ -141,8 +136,6 @@ class ImageContextImpl final : public ExternalUseClient::ImageContext {
   // The |promise_image_textures| are used for fulfilling the promise images.
   // They are used on GPU thread.
   std::vector<raw_ptr<GrPromiseImageTexture>> promise_image_textures_;
-  std::vector<scoped_refptr<gpu::SkiaImageRepresentation::GaneshTextureHolder>>
-      ganesh_texture_holders_;
 
   // Graphite backend textures used for fulfilling Graphite promise images.
   // Owned by the shared image representation / scoped access.

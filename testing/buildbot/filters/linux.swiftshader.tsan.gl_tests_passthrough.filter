@@ -6,7 +6,6 @@
 -ExternalVkImageBackingFactoryWithFormatTest.InitialPixelUpload*/*
 -ExternalVkImageBackingFactoryWithFormatTest.ReadbackToMemory/*
 -ExternalVkImageBackingFactoryWithFormatTest.Upload/*
--WrappedSkImageBackingDrDcVulkanTest.*
 
 # crbug.com/329482486
 -TranslatorVariants/EXTBlendFuncExtendedDrawTest.ESSL1FragColor/0
