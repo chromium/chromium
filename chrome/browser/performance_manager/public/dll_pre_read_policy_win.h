@@ -10,6 +10,10 @@
 #include "base/files/drive_info.h"
 #include "base/time/time.h"
 
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
+
 namespace performance_manager {
 
 // Posts a task to a background thread to asynchronously determine whether the
@@ -22,8 +26,10 @@ namespace performance_manager {
 // prefetched.
 void InitializeDllPrereadPolicy();
 
-// Returns true if a child process should pre-read its main DLL.
-bool ShouldPreReadDllInChild();
+// Returns true if a child process should pre-read its main DLL. When
+// `suppress_during_startup` is true, suppresses pre-reading during the initial
+// startup window (for callers whose DLL was already pre-read by the browser).
+bool ShouldPreReadDllInChild(bool suppress_during_startup);
 
 // Whether enough time has passed since the browser process was launched,
 // meaning that users in `kNoPreReadMainDllStartup should prefetch once more.
@@ -34,8 +40,10 @@ bool StartupPrefetchTimeoutElapsed(base::TimeTicks now);
 // highest liklihood of exceedingly fast performance.
 bool IsFixedSsd(const std::optional<base::DriveInfo>& info);
 
-// Set whether the chrome DLL is on a fixed SSD for testing purposes.
-void SetChromeDllOnSsdForTesting(bool on_fixed_ssd);
+// Overrides whether the chrome DLL is considered to reside on a fixed SSD for
+// testing, restoring the previous state when the returned runner is destroyed.
+[[nodiscard]] base::ScopedClosureRunner SetChromeDllOnSsdForTesting(
+    bool on_fixed_ssd);
 
 }  // namespace performance_manager
 

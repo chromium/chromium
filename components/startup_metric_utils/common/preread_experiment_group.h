@@ -17,6 +17,11 @@ enum class PrereadExperimentGroup : int32_t {
   kParallel,
   // Control group: Prereading is done synchronously.
   kSynchronous,
+  // Separate renderer binary: prereads main DLL then renderer DLL in parallel.
+  kSeparateParallel,
+  // Separate renderer binary: prereads main DLL synchronously, then renderer
+  // DLL in parallel.
+  kSeparateSyncBrowser,
 };
 
 }  // namespace startup_metric_utils

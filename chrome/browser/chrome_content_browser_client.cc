@@ -494,6 +494,10 @@
 #include "chrome/installer/util/isolation_support.h"
 #include "chrome/services/util_win/public/mojom/util_win.mojom.h"
 #include "components/app_launch_prefetch/app_launch_prefetch.h"
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+#include "components/startup_metric_utils/common/preread_experiment_group.h"
+#include "components/startup_metric_utils/common/startup_metric_utils.h"
+#endif
 #include "content/public/browser/tracing_service.h"
 #include "sandbox/win/src/sandbox_policy.h"
 #elif BUILDFLAG(IS_MAC)
@@ -1413,6 +1417,47 @@ void MaybeAppendSecureOriginsAllowlistSwitch(base::CommandLine* cmdline) {
   }
 }
 
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) && \
+    (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
+#if BUILDFLAG(IS_WIN)
+bool IsInSeparateRendererPrereadArm() {
+  const startup_metric_utils::PrereadExperimentGroup group =
+      startup_metric_utils::GetCommon().preread_group();
+  return group ==
+             startup_metric_utils::PrereadExperimentGroup::kSeparateParallel ||
+         group ==
+             startup_metric_utils::PrereadExperimentGroup::kSeparateSyncBrowser;
+}
+#endif  // BUILDFLAG(IS_WIN)
+
+// Returns true if renderer processes should use the separate renderer binary.
+// On Windows, `PrereadExperimentGroup` controls default enrollment (baseline
+// arms stay on `chrome.dll` unless `SeparateRendererBinary` is overridden on
+// the command line, while separate-renderer arms use `chrome_renderer.dll`
+// unless disabled via Finch or the command line). Check `preread_group()`
+// before `FeatureList::IsEnabled()` so non-separate arms do not activate the
+// `kSeparateRendererBinary` field trial.
+// TODO(crbug.com/592021137): Pass `--enable-features=SeparateRendererBinary` in
+// `tools/pgo/generate_profile.py` when `--separate-renderer-pgo` is enabled so
+// Windows PGO runs do not depend on `MachineGuid` cohort bucketing.
+bool ShouldUseSeparateRendererBinary() {
+#if BUILDFLAG(IS_WIN)
+  base::FeatureList* const feature_list = base::FeatureList::GetInstance();
+  if (feature_list->IsFeatureOverriddenFromCommandLine(
+          features::kSeparateRendererBinary.name)) {
+    return feature_list->IsFeatureOverriddenFromCommandLine(
+        features::kSeparateRendererBinary.name,
+        base::FeatureList::OVERRIDE_ENABLE_FEATURE);
+  }
+  return IsInSeparateRendererPrereadArm() &&
+         base::FeatureList::IsEnabled(features::kSeparateRendererBinary);
+#else
+  return base::FeatureList::IsEnabled(features::kSeparateRendererBinary);
+#endif
+}
+#endif  // BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) &&
+        // (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
+
 #if BUILDFLAG(IS_WIN)
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) || \
     (!defined(COMPONENT_BUILD) && !defined(ADDRESS_SANITIZER))
@@ -1449,8 +1494,7 @@ void SelectAndAppendRendererModuleSwitches(
     }
   }
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
-  if (IsLaunchedFromChromeExe() &&
-      base::FeatureList::IsEnabled(features::kSeparateRendererBinary)) {
+  if (IsLaunchedFromChromeExe() && ShouldUseSeparateRendererBinary()) {
     command_line.AppendSwitch(switches::kSeparateRendererBinary);
   }
 #endif
@@ -3374,7 +3418,16 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
 #endif
 
 #if BUILDFLAG(IS_WIN)
-  if (!performance_manager::ShouldPreReadDllInChild()) {
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+  const bool suppress_child_preread_during_startup =
+      process_type == switches::kRendererProcess &&
+      command_line->HasSwitch(switches::kSeparateRendererBinary) &&
+      IsInSeparateRendererPrereadArm();
+#else
+  constexpr bool suppress_child_preread_during_startup = false;
+#endif
+  if (!performance_manager::ShouldPreReadDllInChild(
+          suppress_child_preread_during_startup)) {
     command_line->AppendSwitch(switches::kNoPreReadMainDll);
   }
 #endif
@@ -5716,7 +5769,7 @@ ChromeContentBrowserClient::GetRendererSandboxPolicyExtension(
   }
 
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
-  if (base::FeatureList::IsEnabled(features::kSeparateRendererBinary)) {
+  if (ShouldUseSeparateRendererBinary()) {
     return RendererSandboxPolicyExtension{
         .extra_dll = GetModulePath(chrome::kRendererDll),
     };
@@ -9314,7 +9367,7 @@ base::FilePath ChromeContentBrowserClient::GetChildProcessPath(
       }
     }
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
-    if (base::FeatureList::IsEnabled(features::kSeparateRendererBinary)) {
+    if (ShouldUseSeparateRendererBinary()) {
       CHECK(no_zygote)
           << "--no-zygote is required when running separate renderer binary";
       base::FilePath child_path;

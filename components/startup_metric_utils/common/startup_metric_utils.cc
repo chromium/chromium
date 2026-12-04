@@ -83,6 +83,12 @@ base::TimeTicks CommonStartupMetricRecorder::MainEntryPointTicks() const {
   return chrome_main_entry_ticks_;
 }
 
+base::AutoReset<base::TimeTicks>
+CommonStartupMetricRecorder::SetChromeMainEntryTimeForTesting(
+    base::TimeTicks ticks) {
+  return base::AutoReset<base::TimeTicks>(&chrome_main_entry_ticks_, ticks);
+}
+
 base::TimeTicks CommonStartupMetricRecorder::StartupTimeToTimeTicks(
     base::Time time) {
   // First get a base which represents the same point in time in both units.

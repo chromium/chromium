@@ -5169,6 +5169,7 @@ source_set("core_unit_tests") {
     ]
     deps += [
       ":chrome_process_singleton",
+      "//chrome/browser/performance_manager",
       "//chrome/browser/shortcuts",
       "//chrome/browser/web_applications",
       "//chrome/browser/win:chrome_process_finder",
@@ -5176,6 +5177,7 @@ source_set("core_unit_tests") {
       "//chrome/install_static:install_static_util",
       "//chrome/installer/util:with_no_strings",
       "//components/app_launch_prefetch",
+      "//components/startup_metric_utils",
       "//components/webui/flags",
       "//components/webui/flags:switches",
     ]

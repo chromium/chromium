@@ -690,6 +690,49 @@ class ChromeBrowserMainExtraPartsThreadNotifier final
   base::OnceClosure threads_ready_closure_;
 };
 
+#if BUILDFLAG(IS_WIN)
+// Returns the `ParallelPreReadFileMainDllWin` synthetic trial group name for
+// this client, or an empty view if the client should not be enrolled.
+// Also activates any field trials associated with `SeparateRendererBinary`
+// when the client is in the `kSeparateParallel` or `kSeparateSyncBrowser`
+// groups.
+std::string_view DetermineParallelPreReadExperimentGroup() {
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+  // Withhold enrollment symmetrically across all arms when
+  // `SeparateRendererBinary` is explicitly overridden on the command line.
+  if (base::FeatureList::GetInstance()->IsFeatureOverriddenFromCommandLine(
+          features::kSeparateRendererBinary.name)) {
+    return {};
+  }
+#endif
+  switch (startup_metric_utils::GetCommon().preread_group()) {
+    case startup_metric_utils::PrereadExperimentGroup::kParallel:
+      return "Enabled";
+    case startup_metric_utils::PrereadExperimentGroup::kSynchronous:
+      return "Control";
+    // Skip enrollment when `kSeparateRendererBinary` is disabled via the
+    // variations framework (kill-switch) so clients running renderers on
+    // `chrome.dll` are not reported under `Separate_*`.
+    case startup_metric_utils::PrereadExperimentGroup::kSeparateParallel:
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+      if (base::FeatureList::IsEnabled(features::kSeparateRendererBinary)) {
+        return "Separate_Parallel";
+      }
+#endif
+      return {};
+    case startup_metric_utils::PrereadExperimentGroup::kSeparateSyncBrowser:
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+      if (base::FeatureList::IsEnabled(features::kSeparateRendererBinary)) {
+        return "Separate_SyncBrowser";
+      }
+#endif
+      return {};
+    case startup_metric_utils::PrereadExperimentGroup::kUnknown:
+      return {};
+  }
+}
+#endif  // BUILDFLAG(IS_WIN)
+
 }  // namespace
 
 // ChromeBrowserMainParts::ProfileInitManager ----------------------------------
@@ -959,17 +1002,11 @@ void ChromeBrowserMainParts::StartMetricsRecording() {
 
   // Enroll the client in the ParallelPreReadFileMainDllWin synthetic trial
   // if eligible.
-  switch (startup_metric_utils::GetCommon().preread_group()) {
-    case startup_metric_utils::PrereadExperimentGroup::kParallel:
-      ChromeMetricsServiceAccessor::RegisterSyntheticFieldTrial(
-          "ParallelPreReadFileMainDllWin", "Enabled");
-      break;
-    case startup_metric_utils::PrereadExperimentGroup::kSynchronous:
-      ChromeMetricsServiceAccessor::RegisterSyntheticFieldTrial(
-          "ParallelPreReadFileMainDllWin", "Control");
-      break;
-    case startup_metric_utils::PrereadExperimentGroup::kUnknown:
-      break;
+  if (std::string_view preread_group =
+          DetermineParallelPreReadExperimentGroup();
+      !preread_group.empty()) {
+    ChromeMetricsServiceAccessor::RegisterSyntheticFieldTrial(
+        "ParallelPreReadFileMainDllWin", preread_group);
   }
 
 #endif  // BUILDFLAG(IS_WIN)

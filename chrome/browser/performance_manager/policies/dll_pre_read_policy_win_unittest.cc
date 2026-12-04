@@ -4,8 +4,11 @@
 
 #include "chrome/browser/performance_manager/public/dll_pre_read_policy_win.h"
 
+#include "base/auto_reset.h"
 #include "base/files/drive_info.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_features.h"
 #include "components/performance_manager/public/performance_manager.h"
@@ -35,15 +38,16 @@ TEST(DllPreReadPolicyTest, TestIsFixedSsd) {
 }
 
 TEST(DllPreReadPolicyTest, ShouldPrefetch) {
-  SetChromeDllOnSsdForTesting(false);
+  const base::ScopedClosureRunner reset_ssd =
+      SetChromeDllOnSsdForTesting(false);
 
-  EXPECT_TRUE(ShouldPreReadDllInChild());
+  EXPECT_TRUE(ShouldPreReadDllInChild(/*suppress_during_startup=*/false));
 }
 
 TEST(DllPreReadPolicyTest, FixedSsdShouldNotPrefetch) {
-  SetChromeDllOnSsdForTesting(true);
+  const base::ScopedClosureRunner reset_ssd = SetChromeDllOnSsdForTesting(true);
 
-  EXPECT_FALSE(ShouldPreReadDllInChild());
+  EXPECT_FALSE(ShouldPreReadDllInChild(/*suppress_during_startup=*/false));
 }
 
 TEST(DllPreReadPolicyTest, StartupPrefetch) {
@@ -56,7 +60,35 @@ TEST(DllPreReadPolicyTest, StartupPrefetch) {
 
 TEST(DllPreReadPolicyTest, NoPreReadMainDll) {
   base::test::ScopedFeatureList list(features::kNoPreReadMainDll);
-  EXPECT_FALSE(ShouldPreReadDllInChild());
+  EXPECT_FALSE(ShouldPreReadDllInChild(/*suppress_during_startup=*/false));
+}
+
+TEST(DllPreReadPolicyTest, SuppressDuringStartupOnNonSsd) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  const base::ScopedClosureRunner reset_ssd =
+      SetChromeDllOnSsdForTesting(false);
+
+  // Before `ChromeMain` entry time is recorded, startup suppression is active.
+  {
+    const base::AutoReset<base::TimeTicks> entry_override =
+        startup_metric_utils::GetCommon().SetChromeMainEntryTimeForTesting(
+            base::TimeTicks());
+    EXPECT_TRUE(ShouldPreReadDllInChild(/*suppress_during_startup=*/false));
+    EXPECT_FALSE(ShouldPreReadDllInChild(/*suppress_during_startup=*/true));
+  }
+
+  // Within the 2-minute startup suppression window, child pre-read is skipped.
+  const base::AutoReset<base::TimeTicks> entry_override =
+      startup_metric_utils::GetCommon().SetChromeMainEntryTimeForTesting(
+          base::TimeTicks::Now());
+  EXPECT_TRUE(ShouldPreReadDllInChild(/*suppress_during_startup=*/false));
+  EXPECT_FALSE(ShouldPreReadDllInChild(/*suppress_during_startup=*/true));
+
+  // Once the 2-minute startup suppression window elapses, child pre-read
+  // resumes on seek-penalty drives.
+  task_environment.FastForwardBy(base::Minutes(3));
+  EXPECT_TRUE(ShouldPreReadDllInChild(/*suppress_during_startup=*/true));
 }
 
 }  // namespace performance_manager

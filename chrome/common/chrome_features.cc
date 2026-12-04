@@ -1726,10 +1726,21 @@ const base::FeatureParam<base::TimeDelta> kSCTLogMaxIngestionRandomDelay{
 
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) && \
     (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
-// When enabled, renderer processes load chrome_renderer.dll (on Windows) or
-// launch the separate chrome_renderer executable (on Linux, which currently
-// requires --no-zygote; see crbug.com/552312254) instead of the main browser
+// Controls whether renderer processes load `chrome_renderer.dll` on Windows or
+// launch the separate `chrome_renderer` executable on Linux (which currently
+// requires `--no-zygote`; see crbug.com/552312254) instead of the main browser
 // binary.
+//
+// On Windows, default enrollment is controlled by `PrereadExperimentGroup`
+// (assigned in `chrome.exe` before `FeatureList` initialization) rather than
+// this feature: clients in the baseline arms (`kParallel`, `kSynchronous`,
+// `kUnknown`) do not use `chrome_renderer.dll` unless this feature is
+// force-enabled on the command line, while clients in the separate-renderer
+// arms (`kSeparateParallel`, `kSeparateSyncBrowser`) use `chrome_renderer.dll`
+// unless this feature is disabled via the variations framework (kill-switch) or
+// the command line. Do not query this feature directly; use
+// `ShouldUseSeparateRendererBinary()` in `chrome_content_browser_client.cc`
+// instead.
 BASE_FEATURE(kSeparateRendererBinary, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
