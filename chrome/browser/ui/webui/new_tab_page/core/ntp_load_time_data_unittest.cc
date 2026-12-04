@@ -13,11 +13,13 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -118,6 +120,7 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   EXPECT_EQ(dict.FindBool("modulesEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindBool("launchpadCanActOnWeb"), std::nullopt);
   EXPECT_EQ(dict.FindStr("userGivenName"), std::nullopt);
+  EXPECT_EQ(dict.FindBool("focusModeEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindString("backgroundColor"), nullptr);
   EXPECT_EQ(dict.FindString("backgroundImageUrl"), nullptr);
 }
@@ -143,6 +146,7 @@ TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {
   EXPECT_EQ(update.FindBool("modulesEnabled"), false);
   EXPECT_EQ(update.FindBool("launchpadCanActOnWeb"), false);
   EXPECT_EQ(update.FindStr("userGivenName"), "");
+  EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
 }
 
 TEST_F(NtpLoadTimeDataTest, UserGivenNameEmptyWithoutGivenName) {
@@ -219,4 +223,32 @@ TEST_F(NtpLoadTimeDataTest, WidgetPlatformEnabledWhenFeatureEnabled) {
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
   EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), true);
   EXPECT_NE(dict.FindString("presetMenuManageAction"), nullptr);
+}
+
+TEST_F(NtpLoadTimeDataTest,
+       FocusModeDisabledWhenFeatureDisabledEvenIfPrefEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(ntp_features::kNtpWidgetPlatform);
+  profile()->GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+
+  base::DictValue update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
+}
+
+TEST_F(NtpLoadTimeDataTest, FocusModeDisabledWhenPrefFalseAndFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list(ntp_features::kNtpWidgetPlatform);
+
+  base::DictValue update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
+}
+
+TEST_F(NtpLoadTimeDataTest, FocusModeEnabledWhenFeatureAndPrefEnabled) {
+  base::test::ScopedFeatureList feature_list(ntp_features::kNtpWidgetPlatform);
+  profile()->GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+
+  base::DictValue update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(update.FindBool("focusModeEnabled"), true);
 }

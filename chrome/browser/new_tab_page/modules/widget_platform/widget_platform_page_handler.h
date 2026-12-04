@@ -46,9 +46,10 @@ inline constexpr char kWidgetEnabledKey[] = "enabled";
 
 }  // namespace ntp
 
-// Handles Mojo requests for NTP widget platform layout and presets backed by
-// `ntp_prefs::kNtpWidgetPlatformPresets`. Observes pref changes so all open
-// NTP tabs and Customize Chrome side panels stay in sync.
+// Handles Mojo requests for NTP widget platform layout, presets (backed by
+// `ntp_prefs::kNtpWidgetPlatformPresets`), and Focus Mode (backed by
+// `ntp_prefs::kNtpFocusModeEnabled`). Observes pref changes so all open NTP
+// tabs and Customize Chrome side panels stay in sync.
 class WidgetPlatformPageHandler
     : public ntp::widget_platform::mojom::PageHandler {
  public:
@@ -75,11 +76,14 @@ class WidgetPlatformPageHandler
       const std::string& module_id,
       const std::optional<std::string>& insert_before_module_id) override;
   void SetActiveWidgetPreset(const std::string& preset_id) override;
+  void SetFocusModeEnabled(bool enabled) override;
+  void UpdateFocusModeEnabled() override;
 
  private:
   // Pushes the current `WidgetPlatformState` snapshot to `page_` without
   // modifying `pref_service_`.
   void PushWidgetPlatformState();
+  bool IsFocusModeEnabled() const;
 
   raw_ptr<PrefService> const pref_service_;
   std::set<std::string> eligible_module_ids_;

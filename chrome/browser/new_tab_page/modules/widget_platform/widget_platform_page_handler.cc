@@ -13,11 +13,13 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/values.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/search/ntp_features.h"
 
 namespace {
 
@@ -177,6 +179,10 @@ WidgetPlatformPageHandler::WidgetPlatformPageHandler(
       ntp_prefs::kNtpWidgetPlatformPresets,
       base::BindRepeating(&WidgetPlatformPageHandler::PushWidgetPlatformState,
                           base::Unretained(this)));
+  pref_change_registrar_.Add(
+      ntp_prefs::kNtpFocusModeEnabled,
+      base::BindRepeating(&WidgetPlatformPageHandler::UpdateFocusModeEnabled,
+                          base::Unretained(this)));
 }
 
 WidgetPlatformPageHandler::~WidgetPlatformPageHandler() = default;
@@ -273,6 +279,17 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
   pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
 }
 
+void WidgetPlatformPageHandler::SetFocusModeEnabled(bool enabled) {
+  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    return;
+  }
+  pref_service_->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, enabled);
+}
+
+void WidgetPlatformPageHandler::UpdateFocusModeEnabled() {
+  page_->SetFocusModeEnabled(IsFocusModeEnabled());
+}
+
 void WidgetPlatformPageHandler::PushWidgetPlatformState() {
   const base::DictValue& root =
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
@@ -296,4 +313,9 @@ void WidgetPlatformPageHandler::PushWidgetPlatformState() {
   }
 
   page_->SetWidgetPlatformState(std::move(state));
+}
+
+bool WidgetPlatformPageHandler::IsFocusModeEnabled() const {
+  return base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+         pref_service_->GetBoolean(ntp_prefs::kNtpFocusModeEnabled);
 }

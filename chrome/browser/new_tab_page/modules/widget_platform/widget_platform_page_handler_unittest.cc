@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
@@ -19,6 +20,7 @@
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/search/ntp_features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -51,6 +53,7 @@ class MockPage : public ntp::widget_platform::mojom::Page {
               SetWidgetPlatformState,
               (WidgetPlatformStatePtr state),
               (override));
+  MOCK_METHOD(void, SetFocusModeEnabled, (bool enabled), (override));
 
  private:
   mojo::Receiver<ntp::widget_platform::mojom::Page> receiver_{this};
@@ -98,6 +101,8 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
   void SetUp() override {
     prefs_.registry()->RegisterDictionaryPref(
         ntp_prefs::kNtpWidgetPlatformPresets);
+    prefs_.registry()->RegisterBooleanPref(ntp_prefs::kNtpFocusModeEnabled,
+                                           false);
     module_id_details_ = {
         ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId, 0),
         ntp::ModuleIdDetail(ntp_modules::kDriveModuleId, 0),
@@ -715,6 +720,74 @@ TEST_F(WidgetPlatformPageHandlerTest, SyncsChangesAcrossMultipleHandlers) {
       ElementsAre(
           MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
           MatchesLayoutItem(ntp_modules::kDriveModuleId, 2, 2, true)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       SetFocusModeEnabledIgnoredWhenFeatureDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitAndDisableFeature(ntp_features::kNtpWidgetPlatform);
+
+  EXPECT_CALL(*mock_page_, SetFocusModeEnabled).Times(0);
+  handler_->SetFocusModeEnabled(true);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(prefs_.GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       SetFocusModeEnabledUpdatesPrefAndNotifiesPage) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+
+  EXPECT_CALL(*mock_page_, SetFocusModeEnabled(true)).Times(1);
+  handler_->SetFocusModeEnabled(true);
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(prefs_.GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+
+  EXPECT_CALL(*mock_page_, SetFocusModeEnabled(false)).Times(1);
+  handler_->SetFocusModeEnabled(false);
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(prefs_.GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, UpdateFocusModeEnabled) {
+  {
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+
+    EXPECT_CALL(*mock_page_, SetFocusModeEnabled(false)).Times(1);
+    handler_->UpdateFocusModeEnabled();
+    task_environment_.RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+    EXPECT_CALL(*mock_page_, SetFocusModeEnabled(true)).Times(1);
+    prefs_.SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+    task_environment_.RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+    EXPECT_CALL(*mock_page_, SetFocusModeEnabled(true)).Times(1);
+    handler_->UpdateFocusModeEnabled();
+    task_environment_.RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  }
+
+  {
+    base::test::ScopedFeatureList features;
+    features.InitAndDisableFeature(ntp_features::kNtpWidgetPlatform);
+
+    EXPECT_CALL(*mock_page_, SetFocusModeEnabled(false)).Times(1);
+    handler_->UpdateFocusModeEnabled();
+    task_environment_.RunUntilIdle();
+  }
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, FocusModePrefChangeNotifiesPage) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+
+  EXPECT_CALL(*mock_page_, SetFocusModeEnabled(true)).Times(1);
+  prefs_.SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+  task_environment_.RunUntilIdle();
 }
 
 }  // namespace

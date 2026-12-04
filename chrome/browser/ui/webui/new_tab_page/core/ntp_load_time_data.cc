@@ -22,6 +22,7 @@
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/background/ntp_custom_background_service.h"
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
@@ -844,6 +845,10 @@ base::DictValue BuildNavigationLoadTimeData(
   update.Set("modulesEnabled",
              HasModulesEnabled(module_id_details,
                                IdentityManagerFactory::GetForProfile(profile)));
+  update.Set(
+      "focusModeEnabled",
+      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+          profile->GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
 
   // Used to split NTP request timing metrics by startup and non-startup loads.
   update.Set("ntpLoadDuringStartup",

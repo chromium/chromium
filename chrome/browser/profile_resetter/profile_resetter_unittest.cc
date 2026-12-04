@@ -1208,6 +1208,7 @@ TEST_F(ProfileResetterTest, ResetNTPCustomizationsTest) {
                  base::DictValue().Set("module", true));
   prefs->SetBoolean(ntp_prefs::kNtpAnimatedDoodlesEnabled, false);
   prefs->SetBoolean(ntp_prefs::kNtpDoodleMuralsEnabled, false);
+  prefs->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
   prefs->SetDict(prefs::kContextMenuAnimationState,
                  base::DictValue().Set("state", 1));
 
@@ -1224,6 +1225,7 @@ TEST_F(ProfileResetterTest, ResetNTPCustomizationsTest) {
       prefs->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict).empty());
   EXPECT_TRUE(prefs->GetBoolean(ntp_prefs::kNtpAnimatedDoodlesEnabled));
   EXPECT_TRUE(prefs->GetBoolean(ntp_prefs::kNtpDoodleMuralsEnabled));
+  EXPECT_FALSE(prefs->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
   EXPECT_TRUE(prefs->GetDict(prefs::kContextMenuAnimationState).empty());
 }
 

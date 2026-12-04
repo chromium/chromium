@@ -481,7 +481,9 @@ export class AppElement extends AppElementBase {
   protected accessor rhsWidth_: number|null = null;
   protected accessor activePresetId_: string = '';
   protected accessor presets_: PresetItem[] = [];
-  protected accessor focusModeEnabled_: boolean = false;
+  protected accessor focusModeEnabled_: boolean = this.widgetPlatformEnabled_ &&
+      loadTimeData.valueExists('focusModeEnabled') &&
+      loadTimeData.getBoolean('focusModeEnabled');
 
   private voiceSearchActivatedByKeyboard_: boolean = false;
   private accessor selectedCustomizeDialogPage_: string|null = null;
@@ -503,6 +505,7 @@ export class AppElement extends AppElementBase {
   private setCustomizeChromeSidePanelVisibilityListener_: number|null = null;
   private setWallpaperSearchButtonVisibilityListener_: number|null = null;
   private footerVisibilityUpdatedListener_: number|null = null;
+  private setFocusModeEnabledListenerId_: number|null = null;
   private eventTracker_: EventTracker = new EventTracker();
   private shouldPrintPerformance_: boolean = false;
   private backgroundImageLoadStartEpoch_: number = 0;
@@ -646,8 +649,13 @@ export class AppElement extends AppElementBase {
                                                   }));
               });
       this.widgetPlatformHandler_.updateWidgetPlatformState();
+      this.setFocusModeEnabledListenerId_ =
+          this.widgetPlatformCallbackRouter_.setFocusModeEnabled.addListener(
+              enabled => {
+                this.focusModeEnabled_ = enabled;
+              });
+      this.widgetPlatformHandler_.updateFocusModeEnabled();
     }
-
     // Open Customize Chrome if there are Customize Chrome URL params.
     if (this.showCustomize_) {
       this.setCustomizeChromeSidePanelVisible_(this.showCustomize_);
@@ -723,6 +731,11 @@ export class AppElement extends AppElementBase {
       this.widgetPlatformCallbackRouter_.removeListener(
           this.setWidgetPlatformStateListenerId_);
       this.setWidgetPlatformStateListenerId_ = null;
+    }
+    if (this.setFocusModeEnabledListenerId_ !== null) {
+      this.widgetPlatformCallbackRouter_?.removeListener(
+          this.setFocusModeEnabledListenerId_);
+      this.setFocusModeEnabledListenerId_ = null;
     }
     this.eventTracker_.removeAll();
   }
@@ -2018,6 +2031,7 @@ export class AppElement extends AppElementBase {
 
   protected onFocusModeChanged_(e: CustomEvent<{focusMode: boolean}>) {
     this.focusModeEnabled_ = e.detail.focusMode;
+    this.widgetPlatformHandler_?.setFocusModeEnabled(e.detail.focusMode);
   }
 
   private hasRealboxOverride(action?: FuseboxAction): boolean {

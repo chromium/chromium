@@ -6757,6 +6757,7 @@ suite('NewTabPageAppTest', () => {
   });
 
   suite('WidgetPlatform', () => {
+    let origFocusModeEnabled: boolean;
     let origModulesEnabled: boolean;
     let origBrowserPromosEnabled: boolean;
     let origShortcutsEnabled: boolean;
@@ -6768,6 +6769,9 @@ suite('NewTabPageAppTest', () => {
     let widgetPlatformCallbackRouterRemote: WidgetPlatformPageRemote;
 
     suiteSetup(() => {
+      origFocusModeEnabled = loadTimeData.valueExists('focusModeEnabled') ?
+          loadTimeData.getBoolean('focusModeEnabled') :
+          false;
       origModulesEnabled = loadTimeData.getBoolean('modulesEnabled');
       origBrowserPromosEnabled =
           loadTimeData.getBoolean('browserPromosEnabled');
@@ -6793,6 +6797,7 @@ suite('NewTabPageAppTest', () => {
     teardown(() => {
       loadTimeData.overrideValues({
         widgetPlatformEnabled: false,
+        focusModeEnabled: origFocusModeEnabled,
         modulesEnabled: origModulesEnabled,
         browserPromosEnabled: origBrowserPromosEnabled,
         shortcutsEnabled: origShortcutsEnabled,
@@ -7169,6 +7174,132 @@ suite('NewTabPageAppTest', () => {
             document.documentElement.style.removeProperty(
                 '--cr-animations-disabled');
           }
+        });
+
+    test('toggling focus mode notifies page handler', async () => {
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+      });
+      await recreateApp();
+
+      const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+          'ntp-focus-mode-toggle');
+      assertTrue(!!toggle);
+
+      toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                           '#focusButton')!.click();
+      await microtasksFinished();
+      assertEquals(
+          true, await widgetPlatformHandler.whenCalled('setFocusModeEnabled'));
+
+      toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                           '#startButton')!.click();
+      await microtasksFinished();
+
+      assertDeepEquals(
+          [true, false], widgetPlatformHandler.getArgs('setFocusModeEnabled'));
+    });
+
+    test(
+        'initializes in focus mode when widgetPlatformEnabled and ' +
+            'focusModeEnabled are true',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            focusModeEnabled: true,
+            modulesEnabled: true,
+            browserPromosEnabled: true,
+          });
+          ntpPromoHandler.browserPromoTypeResponse =
+              Promise.resolve({type: BrowserPromoType.kSimple});
+          document.documentElement.style.setProperty(
+              '--cr-animations-disabled', '1');
+          try {
+            assertEquals(
+                0,
+                widgetPlatformHandler.getCallCount('updateFocusModeEnabled'));
+            await recreateApp();
+
+            const modules =
+                app.shadowRoot.querySelector<HTMLElement>('#modules');
+            assertTrue(!!modules);
+            modules.dispatchEvent(
+                new CustomEvent('modules-loaded', {detail: 1}));
+            await microtasksFinished();
+
+            const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+                'ntp-focus-mode-toggle');
+            assertTrue(!!toggle);
+            assertTrue(toggle.focusMode);
+            assertStyle(modules, 'display', 'none');
+            assertFalse(!!app.shadowRoot.querySelector('individual-promos'));
+            assertEquals('0px -12px', getComputedStyle(app.$.logo).translate);
+            assertEquals(
+                1,
+                widgetPlatformHandler.getCallCount('updateFocusModeEnabled'));
+          } finally {
+            document.documentElement.style.removeProperty(
+                '--cr-animations-disabled');
+          }
+        });
+
+    test(
+        'stays in start mode and ignores sync when widgetPlatformEnabled is ' +
+            'false',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: false,
+            focusModeEnabled: true,
+          });
+          assertEquals(
+              0, widgetPlatformHandler.getCallCount('updateFocusModeEnabled'));
+          await recreateApp();
+
+          assertFalse(app.hasAttribute('focus-mode-enabled_'));
+          assertEquals(
+              0, widgetPlatformHandler.getCallCount('updateFocusModeEnabled'));
+
+          widgetPlatformCallbackRouterRemote.setFocusModeEnabled(true);
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertFalse(app.hasAttribute('focus-mode-enabled_'));
+        });
+
+    test(
+        'updates focus mode when page callback router sends ' +
+            'setFocusModeEnabled',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+
+          const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
+          assertTrue(!!modules);
+          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 1}));
+          await microtasksFinished();
+          assertNotStyle(modules, 'display', 'none');
+
+          const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+              'ntp-focus-mode-toggle');
+          assertTrue(!!toggle);
+          assertFalse(toggle.focusMode);
+
+          widgetPlatformCallbackRouterRemote.setFocusModeEnabled(true);
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertTrue(toggle.focusMode);
+          assertStyle(modules, 'display', 'none');
+
+          widgetPlatformCallbackRouterRemote.setFocusModeEnabled(false);
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertFalse(toggle.focusMode);
+          assertNotStyle(modules, 'display', 'none');
         });
   });
 });

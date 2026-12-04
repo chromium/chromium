@@ -90,6 +90,9 @@ inline constexpr char kNtpMostVisitedTileNavigationCount[] =
 inline constexpr char kNtpWidgetPlatformPresets[] =
     "ntp.widget_platform_presets";
 
+// Tracks whether the user has enabled Focus Mode on the NTP.
+inline constexpr char kNtpFocusModeEnabled[] = "ntp.focus_mode_enabled";
+
 }  // namespace ntp_prefs
 
 #endif  // CHROME_BROWSER_NEW_TAB_PAGE_PREFS_NTP_PREF_NAMES_H_

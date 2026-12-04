@@ -50,6 +50,11 @@ interface PageHandler {
 
   // Switches the active preset (persists `active_preset_id`).
   SetActiveWidgetPreset(string preset_id);
+
+  // Sets whether Focus Mode is enabled on the NTP.
+  SetFocusModeEnabled(bool enabled);
+  // Triggers a call to `Page.SetFocusModeEnabled()`.
+  UpdateFocusModeEnabled();
 };
 
 // WebUI-side interface pushed from the browser.
@@ -58,4 +63,7 @@ interface Page {
   // `ntp.widget_platform_presets` changes so all open NTP tabs and side panels
   // stay in sync.
   SetWidgetPlatformState(WidgetPlatformState state);
+  // Pushed on `UpdateFocusModeEnabled()` and whenever
+  // `ntp.focus_mode_enabled` changes so all open NTP tabs stay in sync.
+  SetFocusModeEnabled(bool enabled);
 };
