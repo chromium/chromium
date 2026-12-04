@@ -13,6 +13,7 @@
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
@@ -293,6 +294,9 @@ IN_PROC_BROWSER_TEST_F(GlicBackgroundModeManagerUiTest, HotkeyPressed) {
                                      1);
   histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kCustom,
                                      0);
+  histogram_tester.ExpectBucketCount("Glic.Consumer.Usage.Hotkey",
+                                     HotkeyUsage::kDefault, 1);
+  histogram_tester.ExpectTotalCount("Glic.Enterprise.Usage.Hotkey", 0);
 
   ui::Accelerator custom_hotkey(ui::VKEY_A, ui::EF_CONTROL_DOWN);
   RegisterLauncherHotkey(custom_hotkey);
@@ -304,6 +308,9 @@ IN_PROC_BROWSER_TEST_F(GlicBackgroundModeManagerUiTest, HotkeyPressed) {
                                      1);
   histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kCustom,
                                      1);
+  histogram_tester.ExpectBucketCount("Glic.Consumer.Usage.Hotkey",
+                                     HotkeyUsage::kCustom, 1);
+  histogram_tester.ExpectTotalCount("Glic.Enterprise.Usage.Hotkey", 0);
 }
 
 // In ChromeOS, we do not expect removing a user Profile during the user

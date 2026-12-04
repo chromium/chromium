@@ -1997,16 +1997,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </summary>
 </histogram>
 
-<histogram name="Glic.Usage.Hotkey" enum="GlicHotkeyUsage"
-    expires_after="2027-04-11">
-  <owner>erikchen@chromium.org</owner>
-  <owner>alimariam@google.com</owner>
-  <summary>
-    Records whether the user is using the default or custom hotkey. Recorded
-    when the user presses the hotkey.
-  </summary>
-</histogram>
-
 <histogram name="Glic.WarmingScheduler.SchedulingMethod"
     enum="GlicWarmingSchedulerSchedulingMethod" expires_after="2027-03-01">
   <owner>bryantchandler@chromium.org</owner>
@@ -4430,6 +4420,18 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     Records the source of the turn, including the UI mode (Side Panel or Floaty)
     and the input mode (Text or Audio). Recorded at the end of each turn. Scope:
     {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
+<histogram name="Glic{GlicProvider}.Usage.Hotkey" enum="GlicHotkeyUsage"
+    expires_after="2027-04-11">
+  <owner>andreaxg@google.com</owner>
+  <owner>erikchen@chromium.org</owner>
+  <owner>alimariam@google.com</owner>
+  <summary>
+    Records whether the user is using the default or custom hotkey. Recorded
+    when the user presses the hotkey. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

@@ -10,7 +10,6 @@
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
@@ -18,12 +17,15 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/common/glic_locked_fullscreen.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
@@ -207,10 +209,11 @@ void GlicBackgroundModeManager::HandleHotkey(
       const ui::Accelerator default_hotkey =
           LocalHotkeyManager::GetDefaultAccelerator(
               LocalHotkeyManager::Command::kPanelToggle);
-      base::UmaHistogramEnumeration("Glic.Usage.Hotkey",
-                                    accelerator == default_hotkey
-                                        ? glic::HotkeyUsage::kDefault
-                                        : glic::HotkeyUsage::kCustom);
+      GlicMetricReporter(
+          GlicProfileManager::GetInstance()->GetProfileForLaunch())
+          .RecordEnumeration("Usage.Hotkey", accelerator == default_hotkey
+                                                 ? glic::HotkeyUsage::kDefault
+                                                 : glic::HotkeyUsage::kCustom);
       break;
     }
   }

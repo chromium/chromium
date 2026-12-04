@@ -49,6 +49,17 @@ enum class GlicHotkeyScopeChange {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicHotkeyScopeChange)
 
+// Records whether the user pressed the default or a custom hotkey.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(HotkeyUsage)
+enum class HotkeyUsage {
+  kDefault = 0,
+  kCustom = 1,
+  kMaxValue = kCustom,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicHotkeyUsage)
+
 // Error types for when attempting to extract context from a tab.
 // LINT.IfChange(GlicGetContextFromTabError)
 enum class GlicGetContextFromTabError {

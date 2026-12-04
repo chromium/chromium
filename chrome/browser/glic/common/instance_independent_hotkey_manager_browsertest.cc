@@ -6,8 +6,10 @@
 
 #include <utility>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider.h"
@@ -19,9 +21,10 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/accelerators/command.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
@@ -97,6 +100,7 @@ IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
                        AcceleratorPressedLaunchesGlicInLocalScope) {
+  base::HistogramTester histogram_tester;
   EXPECT_TRUE(
       coordinator().GetHotkeyManagerForTesting()->CanHandleAccelerators());
 
@@ -104,8 +108,55 @@ IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
   // (launcher=true, global=false).
   TriggerHotkey(LocalHotkeyManager::Command::kPanelToggle);
 
-  // Verify that the panel actually opens.
+  // Verify that the panel actually opens and records default hotkey usage.
   ASSERT_OK(WaitForGlicOpen());
+  histogram_tester.ExpectUniqueSample("Glic.Usage.Hotkey",
+                                      HotkeyUsage::kDefault, 1);
+  histogram_tester.ExpectUniqueSample("Glic.Consumer.Usage.Hotkey",
+                                      HotkeyUsage::kDefault, 1);
+  histogram_tester.ExpectTotalCount("Glic.Enterprise.Usage.Hotkey", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    InstanceIndependentHotkeyManagerBrowserTest,
+    PanelToggleHotkeyRecordsUsageMetricForDefaultAndCustomHotkey) {
+  base::HistogramTester histogram_tester;
+
+  // Press the default hotkey to open and then close Glic.
+  TriggerHotkey(LocalHotkeyManager::Command::kPanelToggle);
+  ASSERT_OK(WaitForGlicOpen());
+  histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kDefault,
+                                     1);
+  histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kCustom,
+                                     0);
+
+  TriggerHotkey(LocalHotkeyManager::Command::kPanelToggle);
+  ASSERT_OK(WaitForGlicClose());
+  histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kDefault,
+                                     2);
+  histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kCustom,
+                                     0);
+
+  // Configure a custom panel toggle hotkey and verify kCustom is recorded.
+  const ui::Accelerator default_hotkey =
+      LocalHotkeyManager::GetDefaultAccelerator(
+          LocalHotkeyManager::Command::kPanelToggle);
+  const ui::Accelerator custom_hotkey(ui::VKEY_Y, default_hotkey.modifiers());
+  g_browser_process->local_state()->SetString(
+      prefs::kGlicLauncherHotkey,
+      ui::Command::AcceleratorToString(custom_hotkey));
+
+  TriggerHotkey(custom_hotkey);
+  ASSERT_OK(WaitForGlicOpen());
+  histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kDefault,
+                                     2);
+  histogram_tester.ExpectBucketCount("Glic.Usage.Hotkey", HotkeyUsage::kCustom,
+                                     1);
+  histogram_tester.ExpectBucketCount("Glic.Consumer.Usage.Hotkey",
+                                     HotkeyUsage::kDefault, 2);
+  histogram_tester.ExpectBucketCount("Glic.Consumer.Usage.Hotkey",
+                                     HotkeyUsage::kCustom, 1);
+  histogram_tester.ExpectTotalCount("Glic.Enterprise.Usage.Hotkey", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -165,16 +216,22 @@ IN_PROC_BROWSER_TEST_F(InstanceIndependentHotkeyManagerBrowserTest,
   if (!InstanceIndependentHotkeyManager::IsGlobalHotkeySupported()) {
     GTEST_SKIP() << "OS-global hotkeys aren't supported";
   }
+  base::HistogramTester histogram_tester;
   g_browser_process->local_state()->SetBoolean(
       prefs::kGlicHotkeyGlobalScopeEnabled, true);
 
   // Since global scope is enabled, the local manager should return false
-  // (pass-through).
+  // (pass-through) without emitting Glic.Usage.Hotkey.
   EXPECT_FALSE(coordinator().GetHotkeyManagerForTesting()->AcceleratorPressed(
       LocalHotkeyManager::Command::kPanelToggle));
+  EXPECT_FALSE(coordinator().GetHotkeyManagerForTesting()->AcceleratorPressed(
+      LocalHotkeyManager::Command::kPanelToggle,
+      LocalHotkeyManager::GetDefaultAccelerator(
+          LocalHotkeyManager::Command::kPanelToggle)));
 
-  // Verify that the panel is not showing.
+  // Verify that the panel is not showing and no hotkey usage was recorded.
   EXPECT_FALSE(coordinator().IsAnyPanelShowing());
+  histogram_tester.ExpectTotalCount("Glic.Usage.Hotkey", 0);
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -186,12 +243,18 @@ IN_PROC_BROWSER_TEST_F(
   if (InstanceIndependentHotkeyManager::IsGlobalHotkeySupported()) {
     GTEST_SKIP() << "OS-global hotkeys are supported";
   }
+  base::HistogramTester histogram_tester;
   g_browser_process->local_state()->SetBoolean(
       prefs::kGlicHotkeyGlobalScopeEnabled, true);
 
   TriggerHotkey(LocalHotkeyManager::Command::kPanelToggle);
 
   ASSERT_OK(WaitForGlicOpen());
+  histogram_tester.ExpectUniqueSample("Glic.Usage.Hotkey",
+                                      HotkeyUsage::kDefault, 1);
+  histogram_tester.ExpectUniqueSample("Glic.Consumer.Usage.Hotkey",
+                                      HotkeyUsage::kDefault, 1);
+  histogram_tester.ExpectTotalCount("Glic.Enterprise.Usage.Hotkey", 0);
 }
 #endif
 
@@ -329,6 +392,7 @@ IN_PROC_BROWSER_TEST_F(
   if (!InstanceIndependentHotkeyManager::IsGlobalHotkeySupported()) {
     GTEST_SKIP() << "OS-global hotkeys aren't supported";
   }
+  base::HistogramTester histogram_tester;
   g_browser_process->local_state()->SetBoolean(prefs::kGlicLauncherEnabled,
                                                true);
 
@@ -340,9 +404,10 @@ IN_PROC_BROWSER_TEST_F(
   // Hotkey is global and should not be handled locally.
   TriggerHotkey(LocalHotkeyManager::Command::kPanelToggle);
 
-  // Verify that the panel is not showing.
+  // Verify that the panel is not showing and no local usage metric was emitted.
   WaitForDuration(base::Milliseconds(300));
   EXPECT_FALSE(coordinator().IsAnyPanelShowing());
+  histogram_tester.ExpectTotalCount("Glic.Usage.Hotkey", 0);
 }
 #endif
 
@@ -409,6 +474,7 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     InstanceIndependentHotkeyManagerGeminiEnterpriseBrowserTest,
     AcceleratorPressedLaunchesGlicWhenGlobalScopeEnabled) {
+  base::HistogramTester histogram_tester;
   g_browser_process->local_state()->SetBoolean(prefs::kGlicLauncherEnabled,
                                                true);
 #if !BUILDFLAG(IS_ANDROID)
@@ -422,6 +488,11 @@ IN_PROC_BROWSER_TEST_F(
   TriggerHotkey(LocalHotkeyManager::Command::kPanelToggle);
 
   ASSERT_OK(WaitForGlicOpen());
+  histogram_tester.ExpectUniqueSample("Glic.Usage.Hotkey",
+                                      HotkeyUsage::kDefault, 1);
+  histogram_tester.ExpectUniqueSample("Glic.Enterprise.Usage.Hotkey",
+                                      HotkeyUsage::kDefault, 1);
+  histogram_tester.ExpectTotalCount("Glic.Consumer.Usage.Hotkey", 0);
 }
 
 #if !BUILDFLAG(IS_ANDROID)

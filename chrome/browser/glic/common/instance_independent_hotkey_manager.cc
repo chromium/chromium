@@ -13,11 +13,13 @@
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/common/application_hotkey_delegate.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
+#include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/widget/browser_conditions.h"
@@ -223,6 +225,17 @@ void InstanceIndependentHotkeyManager::RequestCaptureRegion() {
 
 bool InstanceIndependentHotkeyManager::AcceleratorPressed(
     LocalHotkeyManager::Command command) {
+  ui::Accelerator accelerator;
+  if (command == LocalHotkeyManager::Command::kPanelToggle &&
+      g_browser_process && g_browser_process->local_state()) {
+    accelerator = LocalHotkeyManager::GetConfigurableAccelerator(command);
+  }
+  return AcceleratorPressed(command, accelerator);
+}
+
+bool InstanceIndependentHotkeyManager::AcceleratorPressed(
+    LocalHotkeyManager::Command command,
+    const ui::Accelerator& accelerator) {
   switch (command) {
     case LocalHotkeyManager::Command::kPanelToggle: {
       // If the hotkey is scoped globally, let this local manager pass through
@@ -237,6 +250,15 @@ bool InstanceIndependentHotkeyManager::AcceleratorPressed(
       coordinator_->Toggle(GetActiveGlicEligibleBrowser(profile_),
                            /*prevent_close=*/false,
                            mojom::InvocationSource::kOsHotkey);
+      if (!accelerator.IsEmpty()) {
+        const ui::Accelerator default_hotkey =
+            LocalHotkeyManager::GetDefaultAccelerator(
+                LocalHotkeyManager::Command::kPanelToggle);
+        GlicMetricReporter(profile_).RecordEnumeration(
+            "Usage.Hotkey", accelerator == default_hotkey
+                                ? HotkeyUsage::kDefault
+                                : HotkeyUsage::kCustom);
+      }
       return true;
     }
 #if !BUILDFLAG(IS_ANDROID)

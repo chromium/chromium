@@ -43,16 +43,6 @@ class GlicBackgroundDelegate {
   virtual bool WouldToggleClose() const = 0;
 };
 
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-// LINT.IfChange(HotkeyUsage)
-enum class HotkeyUsage {
-  kDefault = 0,
-  kCustom = 1,
-  kMaxValue = kCustom,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicHotkeyUsage)
-
 // This is a global feature in the browser process that manages the
 // enabling/disabling of glic background mode. When background mode is enabled,
 // chrome is set to keep alive the browser process, so that this class can
