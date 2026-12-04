@@ -114,26 +114,41 @@ DOMViewTransition* ViewTransitionSupplement::StartTransition(
     const std::optional<Vector<String>>& types,
     const HeapVector<Member<ShadowRoot>>* shadow_roots,
     ExceptionState& exception_state) {
-  bool for_document = element.IsDocumentElement();
-  Document& document = element.GetDocument();
+  ViewTransition* active_transition = nullptr;
+  while (true) {
+    // Disallow script initiated transitions during a navigation initiated
+    // transition.
+    if (document_transition_ &&
+        !document_transition_->IsCreatedViaScriptAPI()) {
+      return ViewTransition::CreateSkipped(
+                 &element, callback,
+                 ViewTransition::PromiseResponse::kRejectAbort,
+                 ViewTransitionSkipReason::kNavigationTransitionActive, types)
+          ->GetScriptDelegate();
+    }
 
-  // Disallow script initiated transitions during a navigation initiated
-  // transition.
-  if (document_transition_ && !document_transition_->IsCreatedViaScriptAPI()) {
-    return ViewTransition::CreateSkipped(
-               &element, callback,
-               ViewTransition::PromiseResponse::kRejectAbort,
-               ViewTransitionSkipReason::kNavigationTransitionActive, types)
-        ->GetScriptDelegate();
-  }
+    active_transition = GetTransition(element);
+    if (active_transition) {
+      // Starting a view-transition skips the currently active view-transition.
+      active_transition->SkipTransition(
+          ViewTransition::PromiseResponse::kRejectAbort,
+          ViewTransitionSkipReason::kNewTransitionStarted);
+      if (&element.GetDocument() != document_) {
+        // If `element` moved to a different Document during SkipTransition(),
+        // skip the new transition rather than mutating this supplement or
+        // starting a transition on the new Document.
+        return ViewTransition::CreateSkipped(
+                   &element, callback,
+                   ViewTransition::PromiseResponse::kRejectInvalidState,
+                   ViewTransitionSkipReason::kUnsupportedCapture, types)
+            ->GetScriptDelegate();
+      }
+      // SkipTransition() can synchronously advance captured transitions and run
+      // their DOM callbacks, which may start another transition on `element`.
+      // Loop to re-check navigation and active transitions.
+      continue;
+    }
 
-  ViewTransition* active_transition = GetTransition(element);
-  if (active_transition) {
-    // Starting a view-transition skips the currently active view-transition.
-    active_transition->SkipTransition(
-        ViewTransition::PromiseResponse::kRejectAbort,
-        ViewTransitionSkipReason::kNewTransitionStarted);
-  } else {
     auto it = skipped_with_pending_dom_callback_.find(&element);
     if (it != skipped_with_pending_dom_callback_.end()) {
       // A recently skipped view transition might not have triggered its DOM
@@ -141,10 +156,15 @@ DOMViewTransition* ViewTransitionSupplement::StartTransition(
       // the new view-transition.
       active_transition = it->value;
     }
+    break;
   }
 
+  DCHECK_EQ(&element.GetDocument(), document_);
   DCHECK(!GetTransition(element))
       << "SkipTransition() should finish previously active view transition";
+
+  bool for_document = element.IsDocumentElement();
+  Document& document = element.GetDocument();
 
   // We need to be connected to a view to have a transition. Capability
   // elements cannot host view transitions.
