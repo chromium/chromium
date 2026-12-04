@@ -20,7 +20,7 @@ if (is_chrome_branded && enable_glic_internal_resources) {
       "--stamp",
       rebase_path(_stamp, root_build_dir),
     ]
-    args += rebase_path(inputs)
+    args += rebase_path(inputs, root_build_dir)
   }
 }
 
