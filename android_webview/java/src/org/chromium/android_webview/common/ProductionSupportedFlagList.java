@@ -1290,6 +1290,9 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 GpuFeatures.USE_STRONG_REF_TO_SHARED_IMAGE_INTERFACE,
                 "Allows ClientSharedImage to store a strong reference to SharedImageInterface."),
+        Flag.baseFeature(
+                BaseFeatures.USE_UTILITY_THREAD_GROUP,
+                "Runs USER_VISIBLE ThreadPool tasks on a separate utility thread group."),
         Flag.baseFeature("V8BaselineBatchCompilation"),
         Flag.baseFeature("V8ConcurrentSparkplug"),
         Flag.baseFeature(
@@ -1298,6 +1301,9 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 "V8Flag_code_cache_source_hash_sha256",
                 "Auto-generated flag for V8Flag_code_cache_source_hash_sha256."),
+        Flag.baseFeature("V8Flag_concurrent_maglev_high_priority_threads"),
+        Flag.baseFeature("V8Flag_concurrent_marking_high_priority_threads"),
+        Flag.baseFeature("V8Flag_concurrent_sparkplug_high_priority_threads"),
         Flag.baseFeature("V8Flag_enforce_global_heap_limit"),
         Flag.baseFeature("V8Flag_freeze_forces_marking_finalization"),
         Flag.baseFeature("V8Flag_homomorphic_ic"),
