@@ -5852,6 +5852,12 @@
       status: "stable",
     },
     {
+      // CHECK that a BlockNode isn't already being laid out further up on the
+      // stack when entering BlockNode::Layout(). See crbug.com/592731119
+      name: "ReentrantLayoutCheck",
+      status: "stable",
+    },
+    {
       public: true,
       name: "RegionCapture",
       status: {"Android": "experimental", "iOS": "", "default": "stable"},

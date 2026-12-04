@@ -761,7 +761,8 @@ const LayoutResult* BoxFragmentBuilder::ToBoxFragment(
       if (!IsBreakInside(previous_break_token)) {
         DisableLayoutSideEffectsScope nothing_happened_here;
         ConstraintSpace measure_space = space.CloneWithoutFragmentation();
-        const LayoutResult* measure_result = Node().Layout(measure_space);
+        const LayoutResult* measure_result =
+            Node().LayoutReentrant(measure_space);
         if (measure_result->Status() == LayoutResult::kSuccess) {
           LogicalFragment fragment(measure_space.GetWritingDirection(),
                                    measure_result->GetPhysicalFragment());

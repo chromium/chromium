@@ -75,6 +75,16 @@ class CORE_EXPORT BlockNode : public LayoutInputNode {
   const LayoutResult* LayoutRepeatableRoot(const ConstraintSpace&,
                                            const BlockBreakToken*) const;
 
+  // Lay out the node again, while it's already being laid out on the stack.
+  //
+  // The node in question should be the very same as the one that's being laid
+  // out, and the (outer) layout algorithm used must not attempt to do anything
+  // after this call.
+  //
+  // TODO(crbug.com/592731119): This isn't very pretty, and should be removed,
+  // if possible.
+  const LayoutResult* LayoutReentrant(const ConstraintSpace&) const;
+
   // Finalize the cloned layout results of a repeatable root. This will
   // deep-clone and set the correct break token sequence numbers, and make sure
   // that the final fragment has no outgoing break token.

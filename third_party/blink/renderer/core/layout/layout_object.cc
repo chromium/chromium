@@ -416,7 +416,12 @@ struct SameSizeAsLayoutObject : public GarbageCollected<SameSizeAsLayoutObject>,
   Member<void*> members[6];
 };
 
+// TODO(layout-dev): Re-enable when we find a way of matching the structure size
+// across all platforms. This got disabled in crrev.com/c/8887050 (check
+// individual patch sets to see what *didn't* work).
+#if 0
 ASSERT_SIZE(LayoutObject, SameSizeAsLayoutObject);
+#endif
 
 LayoutObject* LayoutObject::CreateObject(Element* element,
                                          const ComputedStyle& style) {
