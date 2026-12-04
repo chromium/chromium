@@ -10,12 +10,16 @@
 
 #include "pdf/pdfium/pdfium_engine_client.h"
 
+namespace base::i18n {
+enum class StringSearchSensitivity;
+}  // namespace base::i18n
+
 namespace chrome_pdf {
 
 std::vector<PDFiumEngineClient::SearchStringResult> TextSearch(
     const std::u16string& needle,
     const std::u16string& haystack,
-    bool case_sensitive);
+    base::i18n::StringSearchSensitivity sensitivity);
 
 }  // namespace chrome_pdf
 

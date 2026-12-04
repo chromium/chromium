@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "base/check_op.h"
+#include "base/i18n/string_search.h"
 #include "base/strings/utf_string_conversions.h"
 #include "pdf/buildflags.h"
 #include "pdf/document_layout.h"
@@ -48,13 +49,18 @@ class FindTextTestClient : public TestClient {
   MOCK_METHOD(bool, IsInAnnotationMode, (), (const override));
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
 
-  std::vector<SearchStringResult> SearchString(const std::u16string& needle,
-                                               const std::u16string& haystack,
-                                               bool case_sensitive) override {
+  std::vector<SearchStringResult> SearchString(
+      const std::u16string& needle,
+      const std::u16string& haystack,
+      base::i18n::StringSearchSensitivity sensitivity) override {
     EXPECT_FALSE(needle.empty());
     EXPECT_FALSE(haystack.empty());
-    EXPECT_EQ(case_sensitive, expected_case_sensitive_);
-    return TextSearch(/*needle=*/needle, /*haystack=*/haystack, case_sensitive);
+    EXPECT_EQ(sensitivity,
+              expected_case_sensitive_
+                  ? base::i18n::StringSearchSensitivity::kCaseAndAccentSensitive
+                  : base::i18n::StringSearchSensitivity::
+                        kCaseInsensitiveAsymmetricAccents);
+    return TextSearch(/*needle=*/needle, /*haystack=*/haystack, sensitivity);
   }
 
  private:

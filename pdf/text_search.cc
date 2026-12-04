@@ -29,9 +29,9 @@ std::u16string Normalize(std::u16string_view input) {
 std::vector<PDFiumEngineClient::SearchStringResult> TextSearch(
     const std::u16string& needle,
     const std::u16string& haystack,
-    bool case_sensitive) {
+    base::i18n::StringSearchSensitivity sensitivity) {
   base::i18n::RepeatingStringSearch searcher(
-      /*find_this=*/needle, /*in_this=*/haystack, case_sensitive);
+      /*find_this=*/needle, /*in_this=*/haystack, sensitivity);
   std::optional<std::u16string> normalized_search_text;
   if (blink::ContainsKanaLetters(needle)) {
     normalized_search_text = Normalize(needle);

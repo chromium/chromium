@@ -28,6 +28,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
+#include "base/i18n/string_search.h"
 #include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
@@ -1712,10 +1713,13 @@ void PDFiumEngine::SearchForFragment(
     int char_to_start_searching_from,
     int page_to_search,
     AddSearchResultCallback add_result_callback) {
-  SearchUsingICU(term, /*case_sensitive=*/false, /*first_search=*/false,
-                 char_to_start_searching_from, /*last_char_index_to_search=*/-1,
-                 page_to_search, page_to_search,
-                 std::move(add_result_callback));
+  // WICG Scroll-to-Text-Fragment requires primary-strength (symmetric)
+  // matching rather than asymmetric diacritic matching.
+  SearchUsingICU(term,
+                 base::i18n::StringSearchSensitivity::kIgnoreCaseAndAccents,
+                 /*first_search=*/false, char_to_start_searching_from,
+                 /*last_char_index_to_search=*/-1, page_to_search,
+                 page_to_search, std::move(add_result_callback));
 }
 
 bool PDFiumEngine::FindAndHighlightSearchTerms(
@@ -2760,11 +2764,16 @@ void PDFiumEngine::StartFind(const std::u16string& text, bool case_sensitive) {
   int current_page = next_page_to_search_;
 
   if (pages_[current_page]->available()) {
-    SearchUsingICU(text, case_sensitive, first_search,
-                   char_to_start_searching_from, last_char_index_to_search_,
-                   current_page, last_page_to_search_,
-                   base::BindRepeating(&PDFiumEngine::AddFindResult,
-                                       weak_factory_.GetWeakPtr()));
+    SearchUsingICU(
+        text,
+        case_sensitive
+            ? base::i18n::StringSearchSensitivity::kCaseAndAccentSensitive
+            : base::i18n::StringSearchSensitivity::
+                  kCaseInsensitiveAsymmetricAccents,
+        first_search, char_to_start_searching_from, last_char_index_to_search_,
+        current_page, last_page_to_search_,
+        base::BindRepeating(&PDFiumEngine::AddFindResult,
+                            weak_factory_.GetWeakPtr()));
 
     if (!IsPageVisible(current_page)) {
       pages_[current_page]->Unload();
@@ -2810,14 +2819,15 @@ void PDFiumEngine::StartFind(const std::u16string& text, bool case_sensitive) {
   }
 }
 
-void PDFiumEngine::SearchUsingICU(const std::u16string& term,
-                                  bool case_sensitive,
-                                  bool first_search,
-                                  int char_to_start_searching_from,
-                                  int last_char_index_to_search,
-                                  int current_page,
-                                  int last_page_to_search,
-                                  AddSearchResultCallback add_result_callback) {
+void PDFiumEngine::SearchUsingICU(
+    const std::u16string& term,
+    base::i18n::StringSearchSensitivity sensitivity,
+    bool first_search,
+    int char_to_start_searching_from,
+    int last_char_index_to_search,
+    int current_page,
+    int last_page_to_search,
+    AddSearchResultCallback add_result_callback) {
   DCHECK(!term.empty());
 
   // Various types of quotions marks need to be converted to the simple ASCII
@@ -2851,7 +2861,7 @@ void PDFiumEngine::SearchUsingICU(const std::u16string& term,
   FPDF_TEXTPAGE text_page = page->GetTextPage();
   std::vector<PDFiumEngineClient::SearchStringResult> results =
       client_->SearchString(adjusted_term, adjusted_page_text_data.page_text,
-                            case_sensitive);
+                            sensitivity);
   for (const PDFiumEngineClient::SearchStringResult& result : results) {
     // Need to convert from adjusted page text start to page text start, by
     // incrementing for all the characters adjusted before it in the string.

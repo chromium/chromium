@@ -22,6 +22,10 @@
 #include "ui/gfx/geometry/rect.h"
 #include "v8/include/v8-forward.h"
 
+namespace base::i18n {
+enum class StringSearchSensitivity;
+}  // namespace base::i18n
+
 namespace gfx {
 class Vector2d;
 }  // namespace gfx
@@ -156,7 +160,7 @@ class PDFiumEngineClient {
   virtual std::vector<SearchStringResult> SearchString(
       const std::u16string& needle,
       const std::u16string& haystack,
-      bool case_sensitive) = 0;
+      base::i18n::StringSearchSensitivity sensitivity) = 0;
 
   // Notifies the client that the document has finished loading.
   virtual void DocumentLoadComplete() {}

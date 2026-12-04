@@ -58,7 +58,7 @@ v8::Isolate* TestClient::GetIsolate() {
 std::vector<PDFiumEngineClient::SearchStringResult> TestClient::SearchString(
     const std::u16string& needle,
     const std::u16string& haystack,
-    bool case_sensitive) {
+    base::i18n::StringSearchSensitivity sensitivity) {
   return std::vector<SearchStringResult>();
 }
 

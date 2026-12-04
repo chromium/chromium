@@ -400,9 +400,10 @@ class PdfViewWebPlugin final : public PDFiumEngineClient,
                   base::span<const uint8_t> data) override;
   std::unique_ptr<UrlLoader> CreateUrlLoader() override;
   v8::Isolate* GetIsolate() override;
-  std::vector<SearchStringResult> SearchString(const std::u16string& needle,
-                                               const std::u16string& haystack,
-                                               bool case_sensitive) override;
+  std::vector<SearchStringResult> SearchString(
+      const std::u16string& needle,
+      const std::u16string& haystack,
+      base::i18n::StringSearchSensitivity sensitivity) override;
   void DocumentLoadComplete() override;
   void OnFirstContentPainted() override;
   void DocumentLoadFailed() override;

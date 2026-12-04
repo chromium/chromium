@@ -38,9 +38,10 @@ class TestClient : public PDFiumEngineClient {
   std::string GetURL() override;
   std::unique_ptr<UrlLoader> CreateUrlLoader() override;
   v8::Isolate* GetIsolate() override;
-  std::vector<SearchStringResult> SearchString(const std::u16string& needle,
-                                               const std::u16string& haystack,
-                                               bool case_sensitive) override;
+  std::vector<SearchStringResult> SearchString(
+      const std::u16string& needle,
+      const std::u16string& haystack,
+      base::i18n::StringSearchSensitivity sensitivity) override;
   bool IsPrintPreview() const override;
   SkColor GetBackgroundColor() const override;
   void SetSelectedText(const std::string& selected_text) override;

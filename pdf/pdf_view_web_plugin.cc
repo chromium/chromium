@@ -27,6 +27,7 @@
 #include "base/functional/callback.h"
 #include "base/i18n/char_iterator.h"
 #include "base/i18n/rtl.h"
+#include "base/i18n/string_search.h"
 #include "base/i18n/time_formatting.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -1478,10 +1479,11 @@ v8::Isolate* PdfViewWebPlugin::GetIsolate() {
 }
 
 std::vector<PDFiumEngineClient::SearchStringResult>
-PdfViewWebPlugin::SearchString(const std::u16string& needle,
-                               const std::u16string& haystack,
-                               bool case_sensitive) {
-  return TextSearch(/*needle=*/needle, /*haystack=*/haystack, case_sensitive);
+PdfViewWebPlugin::SearchString(
+    const std::u16string& needle,
+    const std::u16string& haystack,
+    base::i18n::StringSearchSensitivity sensitivity) {
+  return TextSearch(/*needle=*/needle, /*haystack=*/haystack, sensitivity);
 }
 
 void PdfViewWebPlugin::DocumentLoadComplete() {

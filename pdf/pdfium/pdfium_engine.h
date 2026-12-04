@@ -78,6 +78,10 @@
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom-forward.h"
 #endif
 
+namespace base::i18n {
+enum class StringSearchSensitivity;
+}  // namespace base::i18n
+
 namespace blink {
 class WebInputEvent;
 class WebKeyboardEvent;
@@ -975,7 +979,7 @@ class PDFiumEngine : public DocumentLoader::Client,
 
   // Search a page ourself using ICU.
   void SearchUsingICU(const std::u16string& term,
-                      bool case_sensitive,
+                      base::i18n::StringSearchSensitivity sensitivity,
                       bool first_search,
                       int char_to_start_searching_from,
                       int last_char_index_to_search,

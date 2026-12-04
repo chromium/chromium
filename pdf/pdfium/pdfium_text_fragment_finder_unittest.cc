@@ -7,6 +7,7 @@
 #include <string>
 
 #include "base/containers/span.h"
+#include "base/i18n/string_search.h"
 #include "pdf/pdfium/pdfium_engine.h"
 #include "pdf/pdfium/pdfium_test_base.h"
 #include "pdf/test/test_client.h"
@@ -25,12 +26,15 @@ class SearchStringTestClient : public TestClient {
   SearchStringTestClient& operator=(const SearchStringTestClient&) = delete;
   ~SearchStringTestClient() override = default;
 
-  std::vector<SearchStringResult> SearchString(const std::u16string& needle,
-                                               const std::u16string& haystack,
-                                               bool case_sensitive) override {
+  std::vector<SearchStringResult> SearchString(
+      const std::u16string& needle,
+      const std::u16string& haystack,
+      base::i18n::StringSearchSensitivity sensitivity) override {
     EXPECT_FALSE(needle.empty());
     EXPECT_FALSE(haystack.empty());
-    return TextSearch(/*needle=*/needle, /*haystack=*/haystack, case_sensitive);
+    EXPECT_EQ(sensitivity,
+              base::i18n::StringSearchSensitivity::kIgnoreCaseAndAccents);
+    return TextSearch(/*needle=*/needle, /*haystack=*/haystack, sensitivity);
   }
 };
 

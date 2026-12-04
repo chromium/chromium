@@ -18,6 +18,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/string_search.h"
 #include "base/i18n/tag_converters.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
@@ -6291,12 +6292,13 @@ class SearchStringTestClient : public TestClient {
   SearchStringTestClient& operator=(const SearchStringTestClient&) = delete;
   ~SearchStringTestClient() override = default;
 
-  std::vector<SearchStringResult> SearchString(const std::u16string& needle,
-                                               const std::u16string& haystack,
-                                               bool case_sensitive) override {
+  std::vector<SearchStringResult> SearchString(
+      const std::u16string& needle,
+      const std::u16string& haystack,
+      base::i18n::StringSearchSensitivity sensitivity) override {
     EXPECT_FALSE(needle.empty());
     EXPECT_FALSE(haystack.empty());
-    return TextSearch(/*needle=*/needle, /*haystack=*/haystack, case_sensitive);
+    return TextSearch(/*needle=*/needle, /*haystack=*/haystack, sensitivity);
   }
 
   MOCK_METHOD(void, ScrollToX, (int, bool), (override));

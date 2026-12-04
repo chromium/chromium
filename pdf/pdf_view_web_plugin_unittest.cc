@@ -16,6 +16,7 @@
 
 #include "base/containers/span.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/string_search.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -1961,15 +1962,49 @@ TEST_F(PdfViewWebPluginTest, SearchString) {
     static constexpr PDFiumEngineClient::SearchStringResult kExpectation[] = {
         {16, 3}};
     EXPECT_THAT(
-        plugin_->SearchString(kNeedle, kHaystack, /*case_sensitive=*/true),
+        plugin_->SearchString(
+            kNeedle, kHaystack,
+            base::i18n::StringSearchSensitivity::kCaseAndAccentSensitive),
         Pointwise(SearchStringResultEq(), kExpectation));
   }
   {
     static constexpr PDFiumEngineClient::SearchStringResult kExpectation[] = {
         {16, 3}, {41, 3}};
-    EXPECT_THAT(
-        plugin_->SearchString(kNeedle, kHaystack, /*case_sensitive=*/false),
-        Pointwise(SearchStringResultEq(), kExpectation));
+    EXPECT_THAT(plugin_->SearchString(kNeedle, kHaystack,
+                                      base::i18n::StringSearchSensitivity::
+                                          kCaseInsensitiveAsymmetricAccents),
+                Pointwise(SearchStringResultEq(), kExpectation));
+  }
+}
+
+TEST_F(PdfViewWebPluginTest, SearchStringDiacritics) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::i18n::kAsymmetricDiacriticStringSearch);
+  static constexpr char16_t kHaystack[] = u"cafe caf\u00e9 CAF\u00c9 caf\u00e8";
+
+  {
+    static constexpr PDFiumEngineClient::SearchStringResult kExpectation[] = {
+        {0, 4}, {5, 4}, {10, 4}, {15, 4}};
+    EXPECT_THAT(plugin_->SearchString(u"cafe", kHaystack,
+                                      base::i18n::StringSearchSensitivity::
+                                          kCaseInsensitiveAsymmetricAccents),
+                Pointwise(SearchStringResultEq(), kExpectation));
+  }
+  {
+    static constexpr PDFiumEngineClient::SearchStringResult kExpectation[] = {
+        {5, 4}, {10, 4}};
+    EXPECT_THAT(plugin_->SearchString(u"caf\u00e9", kHaystack,
+                                      base::i18n::StringSearchSensitivity::
+                                          kCaseInsensitiveAsymmetricAccents),
+                Pointwise(SearchStringResultEq(), kExpectation));
+  }
+  {
+    static constexpr PDFiumEngineClient::SearchStringResult kExpectation[] = {
+        {0, 4}, {5, 4}, {10, 4}, {15, 4}};
+    EXPECT_THAT(plugin_->SearchString(
+                    u"caf\u00e9", kHaystack,
+                    base::i18n::StringSearchSensitivity::kIgnoreCaseAndAccents),
+                Pointwise(SearchStringResultEq(), kExpectation));
   }
 }
 
