@@ -156,6 +156,14 @@ extern const base::FeatureParam<bool> kActorGetPointerToolUseSelection;
 // user to be pointing, so that they can see what the answer is about. Does
 // nothing on Android yet.
 extern const base::FeatureParam<bool> kActorGetPointerToolShowMark;
+// Whether the client listens on-device for deictic words ("this", "that", etc.)
+// and captures where the user pointed when each word was spoken.
+extern const base::FeatureParam<bool> kActorGetPointerToolSpeechCapture;
+// Look-back subtracted from a hypothesis's arrival time when the speech source
+// does not report audio timing (for example, Android's recognizer).
+extern const base::FeatureParam<base::TimeDelta> kActorGetPointerToolSpeechLag;
+// Maximum number of speech-triggered snapshots kept per turn.
+extern const base::FeatureParam<int> kActorGetPointerToolMaxSnapshots;
 
 // Enables the file upload tool, which lets the actor fulfill a page's file
 // chooser request with files downloaded from model-provided URLs instead of

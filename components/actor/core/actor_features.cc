@@ -166,6 +166,12 @@ const base::FeatureParam<bool> kActorGetPointerToolUseSelection{
     &kActorGetPointerTool, "use_selection", false};
 const base::FeatureParam<bool> kActorGetPointerToolShowMark{
     &kActorGetPointerTool, "show_mark", false};
+const base::FeatureParam<bool> kActorGetPointerToolSpeechCapture{
+    &kActorGetPointerTool, "speech_capture", false};
+const base::FeatureParam<base::TimeDelta> kActorGetPointerToolSpeechLag{
+    &kActorGetPointerTool, "speech_lag", base::Milliseconds(400)};
+const base::FeatureParam<int> kActorGetPointerToolMaxSnapshots{
+    &kActorGetPointerTool, "max_snapshots", 3};
 
 BASE_FEATURE(kGlicActorFileUploadTool, base::FEATURE_DISABLED_BY_DEFAULT);
 
