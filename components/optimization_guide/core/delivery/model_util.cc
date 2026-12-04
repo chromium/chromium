@@ -15,6 +15,8 @@
 #include "build/build_config.h"
 #include "components/optimization_guide/core/optimization_guide_switches.h"
 #include "components/optimization_guide/proto/models.pb.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace optimization_guide {
 
@@ -319,6 +321,10 @@ std::optional<proto::ModelInfo> ParseModelInfoFromFile(
   DCHECK(model_info.has_version());
   DCHECK(model_info.has_optimization_target());
   return model_info;
+}
+
+bool IsValidModelDownloadURL(const GURL& url) {
+  return url.is_valid() && url.SchemeIs(url::kHttpsScheme);
 }
 
 }  // namespace optimization_guide

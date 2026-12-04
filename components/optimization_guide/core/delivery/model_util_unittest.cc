@@ -12,6 +12,7 @@
 #include "base/strings/stringprintf.h"
 #include "components/optimization_guide/core/optimization_guide_switches.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace optimization_guide {
 
@@ -63,6 +64,20 @@ TEST(ModelUtilTest, PredictionModelVersionInKillSwitch) {
   EXPECT_FALSE(IsPredictionModelVersionInKillSwitch(
       test_killswitch_model_versions, proto::OPTIMIZATION_TARGET_PAGE_TOPICS,
       1));
+}
+
+TEST(ModelUtilTest, IsValidModelDownloadURL) {
+  EXPECT_TRUE(IsValidModelDownloadURL(GURL("https://example.com/model.crx3")));
+  EXPECT_FALSE(IsValidModelDownloadURL(GURL("http://example.com/model.crx3")));
+  EXPECT_FALSE(IsValidModelDownloadURL(GURL("file:///tmp/model.crx3")));
+  EXPECT_FALSE(IsValidModelDownloadURL(GURL("data:text/plain,model")));
+  EXPECT_FALSE(
+      IsValidModelDownloadURL(GURL("blob:https://example.com/model-id")));
+  EXPECT_FALSE(IsValidModelDownloadURL(
+      GURL("filesystem:https://example.com/temporary/model.crx3")));
+  EXPECT_FALSE(IsValidModelDownloadURL(GURL("wss://example.com/model.crx3")));
+  EXPECT_FALSE(IsValidModelDownloadURL(GURL("https://")));
+  EXPECT_FALSE(IsValidModelDownloadURL(GURL()));
 }
 
 }  // namespace optimization_guide
