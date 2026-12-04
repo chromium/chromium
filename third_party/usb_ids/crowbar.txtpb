@@ -8,6 +8,17 @@ upstream {
     }
   }
 }
+upstream {
+  version: "2026.11.25-1"
+  not_valid_until: "2026-12-16T23:58:21-08:00"
+  artifacts {
+    name: "usb.ids_2026.11.25-1_all.deb"
+    http {
+      url: "https://snapshot.debian.org/file/de63abe154514f6a4e569bf12aa9ccd1626136b6"
+      digest: "sha1:de63abe154514f6a4e569bf12aa9ccd1626136b6"
+    }
+  }
+}
 stages {
   input {
     unpack {}

@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  version: "android-17.0.0_r2"
+  not_valid_until: "2026-12-16T23:57:19-08:00"
+  artifacts {
+    git {
+      repository: "https://android.googlesource.com/platform/system/libprocinfo"
+      commit: "54cf7af5bbd9ac8613fe5101e955a02855943f7e"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

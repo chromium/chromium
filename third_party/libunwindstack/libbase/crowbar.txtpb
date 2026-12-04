@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  version: "android-17.0.0_r2"
+  not_valid_until: "2026-12-16T23:57:19-08:00"
+  artifacts {
+    git {
+      repository: "https://android.googlesource.com/platform/system/libbase"
+      commit: "fb6ac5c11eca32643491c8132575f33418d7f545"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  version: "v4.1.0"
+  not_valid_until: "2026-12-16T23:57:18-08:00"
+  artifacts {
+    git {
+      repository: "https://github.com/AOMediaCodec/iamf-tools"
+      commit: "e2d0adabee466aecbd19cff02cedaa28bf3d9e35"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

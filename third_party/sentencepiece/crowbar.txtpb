@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  version: "v0.2.3"
+  not_valid_until: "2026-12-16T23:58:20-08:00"
+  artifacts {
+    git {
+      repository: "https://github.com/google/sentencepiece"
+      commit: "eafd99cf3b8bfa5101c2c5f42aab2cc39947938d"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

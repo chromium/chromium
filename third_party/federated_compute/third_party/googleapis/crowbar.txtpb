@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  commit: "8f60d7781bea4ed71eac768811dc11e19f9bc6dd"
+  not_valid_until: "2026-12-16T23:57:18-08:00"
+  artifacts {
+    git {
+      repository: "https://chromium.googlesource.com/external/github.com/googleapis/googleapis"
+      commit: "8f60d7781bea4ed71eac768811dc11e19f9bc6dd"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  version: "android-17.0.0_r2"
+  not_valid_until: "2026-12-16T23:57:19-08:00"
+  artifacts {
+    git {
+      repository: "https://android.googlesource.com/platform/system/unwinding"
+      commit: "fe6374ed3fc8b7f137f04063c1b3292ee77d29f7"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

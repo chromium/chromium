@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  commit: "5ca1f68f480621e3143da091ea654879409c8d34"
+  not_valid_until: "2026-12-16T23:58:20-08:00"
+  artifacts {
+    git {
+      repository: "https://github.com/google/shell-encryption"
+      commit: "5ca1f68f480621e3143da091ea654879409c8d34"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

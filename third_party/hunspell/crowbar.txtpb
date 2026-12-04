@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  version: "v1.7.6"
+  not_valid_until: "2026-12-16T23:57:18-08:00"
+  artifacts {
+    git {
+      repository: "https://github.com/hunspell/hunspell"
+      commit: "15faca15532b34db3106d50f162e5edc2503d6d6"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }
