@@ -30,6 +30,7 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_broker_state.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/manifest_component_directory.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/test/scenario_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/test_manifest_asset_manager_component_state.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
@@ -2782,6 +2783,388 @@ INSTANTIATE_TEST_SUITE_P(
         }),
     [](const testing::TestParamInfo<DemandedInstallStagingSpaceTestCase>&
            info) { return std::string(info.param.name); });
+
+class ManifestAssetManagerMidSessionLowDiskTest
+    : public ManifestAssetManagerTest {
+ protected:
+  // Expires disk-space freshness (10s) and triggers a new
+  // `UpdateRegistrations()` disk check with `free_space`.
+  void TriggerDiskSpaceRefresh(base::ByteSize free_space) {
+    task_environment_.FastForwardBy(base::Seconds(11));
+    base::RunLoop run_loop;
+    component_state_.SetFreeDiskSpace(free_space);
+    component_state_.SetOnFreeDiskSpaceDelivered(run_loop.QuitClosure());
+    // Toggle an observed local-state pref so `PrefChangeRegistrar` fires
+    // `UpdateRegistrations()` (it only notifies when the value changes).
+    const bool current = local_state_.local_state().GetBoolean(
+        model_execution::prefs::localstate::
+            kOnDeviceAiAutoRemoveUnusedModelsEnabled);
+    local_state_.local_state().SetBoolean(
+        model_execution::prefs::localstate::
+            kOnDeviceAiAutoRemoveUnusedModelsEnabled,
+        !current);
+    run_loop.Run();
+  }
+
+  // Starts up with a single ready `nano_v3_gpu_component` asset and returns it.
+  DummyAsset StartupWithReadyAsset(
+      base::HistogramTester& histogram_tester,
+      base::ByteSize initial_free_space = base::GiB(25)) {
+    DummyAsset asset =
+        DummyAsset::For("compose").WithAssetId("nano_v3_gpu_component");
+    usage_tracker_.RaisePriority(asset.use_case,
+                                 UsageTracker::Priority::kUserBlocking);
+    component_state_.SetFreeDiskSpace(initial_free_space);
+    MakeAssetsInstallable(DummyManifest().Add(asset));
+    Startup();
+    EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return histogram_tester.GetBucketCount(
+                 "OptimizationGuide.OnDeviceModel.InstalledModel",
+                 OnDeviceBaseModel::kV3NanoGpu) > 0;
+    }));
+    return asset;
+  }
+};
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest,
+       DropAndRecoveryToRetainBandViaTimer) {
+  base::HistogramTester histogram_tester;
+  DummyAsset asset = StartupWithReadyAsset(histogram_tester);
+
+  // Normal sessions must do zero background disk-space polling.
+  const int calls_after_startup = component_state_.free_disk_space_call_count();
+  task_environment_.FastForwardBy(base::Minutes(30));
+  EXPECT_EQ(component_state_.free_disk_space_call_count(), calls_after_startup);
+
+  // Trigger a mid-session drop from 25 GiB to 4 GiB.
+  TriggerDiskSpaceRefresh(base::GiB(4));
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop",
+      ManifestAssetManager::MidSessionLowDiskDrop::kModelNotLoaded, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      0);
+
+  // While still <= 5 GiB, the first checkpoint (10m) polls read-only without
+  // emitting recovery or triggering extra registrations.
+  const int calls_after_drop = component_state_.free_disk_space_call_count();
+  const int registrations_after_drop =
+      component_state_.GetRegistrationCount(asset.public_key);
+  task_environment_.FastForwardBy(base::Minutes(10));
+  EXPECT_EQ(component_state_.free_disk_space_call_count(),
+            calls_after_drop + 1);
+  EXPECT_EQ(component_state_.GetRegistrationCount(asset.public_key),
+            registrations_after_drop);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      0);
+
+  // Next checkpoint is at 30m (20m later), so no poll happens at 20m.
+  task_environment_.FastForwardBy(base::Minutes(10));
+  EXPECT_EQ(component_state_.free_disk_space_call_count(),
+            calls_after_drop + 1);
+
+  // Disk recovers into the retain band (5 GiB, 20 GiB) without another
+  // `OnPriorityIncrease()`; the 30m checkpoint observes recovery and stops.
+  component_state_.SetFreeDiskSpace(base::GiB(12));
+  task_environment_.FastForwardBy(base::Minutes(10));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      ManifestAssetManager::MidSessionLowDiskRecoveryTime::kWithin30Minutes, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      0);
+
+  // Timer stops immediately upon entering `kRecovered`.
+  const int calls_after_recovery =
+      component_state_.free_disk_space_call_count();
+  task_environment_.FastForwardBy(base::Hours(24));
+  EXPECT_EQ(component_state_.free_disk_space_call_count(),
+            calls_after_recovery);
+
+  // Repeated oscillations within the same `kReady` episode must not emit
+  // additional drop or recovery samples.
+  TriggerDiskSpaceRefresh(base::GiB(4));
+  TriggerDiskSpaceRefresh(base::GiB(25));
+
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop", 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      0);
+}
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest, DropReportsModelLoaded) {
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  ScenarioBuilder(component_state_)
+      .AddBaseModel("model_A")
+      .AddUnsafeSolution("test", "model_A")
+      .Finish();
+
+  base::HistogramTester histogram_tester;
+  Startup();
+
+  // Create a live session so the base model remote is actively loaded in
+  // `ManifestSolutionFactory`.
+  base::test::TestFuture<ModelBrokerClient::CreateSessionResult> session_future;
+  model_broker_client_->CreateSession(mojom::OnDeviceFeature::kTest,
+                                      SessionConfigParams{},
+                                      session_future.GetCallback());
+  ModelBrokerClient::CreateSessionResult session = session_future.Take();
+  ASSERT_TRUE(session);
+
+  // Drop disk space below 5 GiB while keeping the session alive (idle timeout
+  // is 1m).
+  TriggerDiskSpaceRefresh(base::GiB(4));
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop",
+      ManifestAssetManager::MidSessionLowDiskDrop::kModelLoaded, 1);
+
+  // Release session so service idles out cleanly.
+  session.reset();
+  task_environment_.FastForwardBy(base::Minutes(2));
+}
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest, IgnoresStartupLowDisk) {
+  // First install the asset which persists across restarts.
+  base::HistogramTester initial_histogram_tester;
+  DummyAsset asset = StartupWithReadyAsset(initial_histogram_tester);
+  SimulateShutdown();
+
+  // Restart with deferred disk-space callbacks so `ManifestMonitor` observes
+  // > 5 GiB while `ManifestAssetManager`'s initial evaluation observes 4 GiB.
+  // This avoids loading the uninstall manifest on startup.
+  base::HistogramTester histogram_tester;
+  component_state_.SetDeferDiskSpaceCallbacks(true);
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  Startup();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return component_state_.pending_disk_space_checks() == 1u; }));
+  component_state_.RunPendingDiskSpaceCallbacks();
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return component_state_.pending_disk_space_checks() == 1u; }));
+  component_state_.SetFreeDiskSpace(base::GiB(4));
+  component_state_.SetDeferDiskSpaceCallbacks(false);
+  component_state_.RunPendingDiskSpaceCallbacks();
+
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(
+               "OptimizationGuide.OnDeviceModel.InstalledModel",
+               OnDeviceBaseModel::kV3NanoGpu) > 0;
+  }));
+
+  // With the retained asset `kReady`, refreshing at 4 GiB and then 25 GiB must
+  // not record a mid-session drop or recovery.
+  TriggerDiskSpaceRefresh(base::GiB(4));
+  TriggerDiskSpaceRefresh(base::GiB(25));
+  task_environment_.FastForwardBy(base::Minutes(20));
+
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop", 0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      0);
+}
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest, IgnoresNonReadyAsset) {
+  base::HistogramTester histogram_tester;
+  DummyAsset asset =
+      DummyAsset::For("compose").WithAssetId("nano_v3_gpu_component");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(
+               "OptimizationGuide.ModelExecution."
+               "OnDeviceModelInstalledAtRegistrationTime.V3NanoGpu",
+               false) == 1;
+  }));
+
+  TriggerDiskSpaceRefresh(base::GiB(4));
+
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop", 0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      0);
+}
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest, StopsPollingOnUninstall) {
+  base::HistogramTester histogram_tester;
+  DummyAsset asset = StartupWithReadyAsset(histogram_tester);
+
+  TriggerDiskSpaceRefresh(base::GiB(4));
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop", 1);
+
+  manifest_broker_state_->UninstallModels();
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+
+  const int calls_after_uninstall =
+      component_state_.free_disk_space_call_count();
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(base::Minutes(30));
+  EXPECT_EQ(component_state_.free_disk_space_call_count(),
+            calls_after_uninstall);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      0);
+}
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest,
+       RecoveryAtInstallBandThreshold) {
+  base::HistogramTester histogram_tester;
+  StartupWithReadyAsset(histogram_tester);
+
+  // Drop to the inclusive 5 GiB boundary and recover to the inclusive 20 GiB
+  // install-band boundary at the 10m checkpoint.
+  TriggerDiskSpaceRefresh(base::GiB(5));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop",
+      ManifestAssetManager::MidSessionLowDiskDrop::kModelNotLoaded, 1);
+
+  component_state_.SetFreeDiskSpace(base::GiB(20));
+  task_environment_.FastForwardBy(base::Minutes(10));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      ManifestAssetManager::MidSessionLowDiskRecoveryTime::kWithin10Minutes, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      0);
+}
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest,
+       LatchResetsAfterUninstallAndReinstall) {
+  base::HistogramTester histogram_tester;
+  DummyAsset asset = StartupWithReadyAsset(histogram_tester);
+
+  // Complete a drop and recovery in the first installed episode.
+  TriggerDiskSpaceRefresh(base::GiB(4));
+  component_state_.SetFreeDiskSpace(base::GiB(12));
+  task_environment_.FastForwardBy(base::Minutes(10));
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop", 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      ManifestAssetManager::MidSessionLowDiskRecoveryTime::kWithin10Minutes, 1);
+
+  // Uninstalling all ready components resets the latch.
+  manifest_broker_state_->UninstallModels();
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+
+  // Reinstall once sufficient disk space is available.
+  task_environment_.FastForwardBy(base::Seconds(11));
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  const int installed_before_reinstall = histogram_tester.GetBucketCount(
+      "OptimizationGuide.OnDeviceModel.InstalledModel",
+      OnDeviceBaseModel::kV3NanoGpu);
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(
+               "OptimizationGuide.OnDeviceModel.InstalledModel",
+               OnDeviceBaseModel::kV3NanoGpu) > installed_before_reinstall;
+  }));
+
+  // A second drop and recovery should be recorded in the new installed episode.
+  TriggerDiskSpaceRefresh(base::GiB(4));
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop",
+      ManifestAssetManager::MidSessionLowDiskDrop::kModelNotLoaded, 2);
+
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(base::Minutes(10));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "InstallBand",
+      ManifestAssetManager::MidSessionLowDiskRecoveryTime::kWithin10Minutes, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      1);
+}
+
+TEST_F(ManifestAssetManagerMidSessionLowDiskTest,
+       CheckpointBackoffScheduleAndOver24HoursRecovery) {
+  base::HistogramTester histogram_tester;
+  StartupWithReadyAsset(histogram_tester);
+
+  TriggerDiskSpaceRefresh(base::GiB(4));
+  const int calls_after_drop = component_state_.free_disk_space_call_count();
+
+  // Verify polls fire at exact checkpoints: 10m, 30m, 1h, 2h, 6h, 24h.
+  const base::TimeDelta step_deltas[] = {
+      base::Minutes(10), base::Minutes(20), base::Minutes(30),
+      base::Hours(1),    base::Hours(4),    base::Hours(18),
+  };
+  int expected_polls = 0;
+  for (base::TimeDelta step : step_deltas) {
+    task_environment_.FastForwardBy(step - base::Seconds(1));
+    EXPECT_EQ(component_state_.free_disk_space_call_count(),
+              calls_after_drop + expected_polls);
+    task_environment_.FastForwardBy(base::Seconds(1));
+    ++expected_polls;
+    EXPECT_EQ(component_state_.free_disk_space_call_count(),
+              calls_after_drop + expected_polls);
+  }
+
+  // After 24h, polls repeat every 24h. Recovering at 48h logs `kOver24Hours`.
+  task_environment_.FastForwardBy(base::Hours(23));
+  EXPECT_EQ(component_state_.free_disk_space_call_count(),
+            calls_after_drop + 6);
+
+  component_state_.SetFreeDiskSpace(base::GiB(12));
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(component_state_.free_disk_space_call_count(),
+            calls_after_drop + 7);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
+      "RetainBand",
+      ManifestAssetManager::MidSessionLowDiskRecoveryTime::kOver24Hours, 1);
+}
 
 }  // namespace
 }  // namespace optimization_guide

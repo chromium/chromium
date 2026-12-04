@@ -148,6 +148,29 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceBaseModelEnum) -->
 
+<!-- LINT.IfChange(OnDeviceModelMidSessionLowDiskDrop) -->
+
+<enum name="OnDeviceModelMidSessionLowDiskDrop">
+  <int value="0" label="ModelLoaded"/>
+  <int value="1" label="ModelNotLoaded"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h:OnDeviceModelMidSessionLowDiskDrop) -->
+
+<!-- LINT.IfChange(OnDeviceModelMidSessionLowDiskRecoveryTime) -->
+
+<enum name="OnDeviceModelMidSessionLowDiskRecoveryTime">
+  <int value="0" label="Within10Minutes"/>
+  <int value="1" label="Within30Minutes"/>
+  <int value="2" label="Within1Hour"/>
+  <int value="3" label="Within2Hours"/>
+  <int value="4" label="Within6Hours"/>
+  <int value="5" label="Within24Hours"/>
+  <int value="6" label="Over24Hours"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h:OnDeviceModelMidSessionLowDiskRecoveryTime) -->
+
 <enum name="OnDeviceModelPerformanceClass">
   <int value="0" label="Unknown"/>
   <int value="1" label="Error"/>

@@ -59,6 +59,49 @@ namespace {
 // Delay to give consumers time to unload the model before it's deleted.
 constexpr base::TimeDelta kUninstallDelay = base::Seconds(1);
 
+// Step delay before polling for the given recovery-time checkpoint (cumulative
+// checkpoints at 10m, 30m, 1h, 2h, 6h, 24h, then every 24h).
+base::TimeDelta GetLowDiskRecoveryPollDelay(
+    ManifestAssetManager::MidSessionLowDiskRecoveryTime bucket) {
+  using RecoveryTime = ManifestAssetManager::MidSessionLowDiskRecoveryTime;
+  switch (bucket) {
+    case RecoveryTime::kWithin10Minutes:
+      return base::Minutes(10);
+    case RecoveryTime::kWithin30Minutes:
+      return base::Minutes(20);
+    case RecoveryTime::kWithin1Hour:
+      return base::Minutes(30);
+    case RecoveryTime::kWithin2Hours:
+      return base::Hours(1);
+    case RecoveryTime::kWithin6Hours:
+      return base::Hours(4);
+    case RecoveryTime::kWithin24Hours:
+      return base::Hours(18);
+    case RecoveryTime::kOver24Hours:
+      return base::Hours(24);
+  }
+}
+
+ManifestAssetManager::MidSessionLowDiskRecoveryTime NextLowDiskRecoveryBucket(
+    ManifestAssetManager::MidSessionLowDiskRecoveryTime bucket) {
+  using RecoveryTime = ManifestAssetManager::MidSessionLowDiskRecoveryTime;
+  switch (bucket) {
+    case RecoveryTime::kWithin10Minutes:
+      return RecoveryTime::kWithin30Minutes;
+    case RecoveryTime::kWithin30Minutes:
+      return RecoveryTime::kWithin1Hour;
+    case RecoveryTime::kWithin1Hour:
+      return RecoveryTime::kWithin2Hours;
+    case RecoveryTime::kWithin2Hours:
+      return RecoveryTime::kWithin6Hours;
+    case RecoveryTime::kWithin6Hours:
+      return RecoveryTime::kWithin24Hours;
+    case RecoveryTime::kWithin24Hours:
+    case RecoveryTime::kOver24Hours:
+      return RecoveryTime::kOver24Hours;
+  }
+}
+
 // Whether `component_update_service` is currently downloading or installing an
 // update for `crx_id`. False if `component_update_service` is null or the
 // component is unknown.
@@ -581,6 +624,7 @@ void ManifestAssetManager::OnDiskSpaceEvaluated() {
               perfetto::Flow::FromPointer(this));
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   factory_->UpdateFreeDiskSpace(disk_space_status_.free_space());
+  UpdateMidSessionLowDiskState(disk_space_status_.free_space());
   UpdateRegistrations();
 }
 
@@ -613,6 +657,115 @@ void ManifestAssetManager::MaybeRecordDemandedInstallStagingFreeDiskSpace(
               free_space->InMiB());
         }
       }));
+}
+
+bool ManifestAssetManager::HasReadyComponent() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return std::ranges::any_of(ledger_.contexts(), [](const auto& entry) {
+    return entry.second.state() == ComponentState::kReady;
+  });
+}
+
+void ManifestAssetManager::OnReadyComponentStateChanged() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!HasReadyComponent()) {
+    low_disk_recovery_timer_.Stop();
+    mid_session_low_disk_state_ = MidSessionLowDiskState::kNotDropped;
+  }
+}
+
+void ManifestAssetManager::UpdateMidSessionLowDiskState(
+    std::optional<base::ByteSize> free_space) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!free_space.has_value()) {
+    return;
+  }
+
+  const std::optional<base::ByteSize> prev_free_space =
+      std::exchange(last_observed_free_disk_space_, *free_space);
+
+  if (!HasReadyComponent()) {
+    return;
+  }
+
+  const bool is_curr_too_low =
+      IsFreeDiskSpaceTooLowForOnDeviceModelInstall(*free_space);
+  const bool is_prev_too_low =
+      prev_free_space.has_value() &&
+      IsFreeDiskSpaceTooLowForOnDeviceModelInstall(*prev_free_space);
+
+  switch (mid_session_low_disk_state_) {
+    case MidSessionLowDiskState::kNotDropped: {
+      if (prev_free_space.has_value() && !is_prev_too_low && is_curr_too_low) {
+        const bool has_loaded_model = factory_->HasLoadedModel();
+        base::UmaHistogramEnumeration(
+            "OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop",
+            has_loaded_model ? MidSessionLowDiskDrop::kModelLoaded
+                             : MidSessionLowDiskDrop::kModelNotLoaded);
+        mid_session_low_disk_state_ =
+            MidSessionLowDiskState::kDroppedAwaitingRecovery;
+        ScheduleLowDiskRecoveryPoll(
+            MidSessionLowDiskRecoveryTime::kWithin10Minutes);
+      }
+      break;
+    }
+    case MidSessionLowDiskState::kDroppedAwaitingRecovery: {
+      if (!is_curr_too_low) {
+        const char* histogram_name =
+            IsFreeDiskSpaceSufficientForOnDeviceModelInstall(*free_space)
+                ? "OptimizationGuide.OnDeviceModel."
+                  "MidSessionLowDiskRecoveryTime.InstallBand"
+                : "OptimizationGuide.OnDeviceModel."
+                  "MidSessionLowDiskRecoveryTime.RetainBand";
+        base::UmaHistogramEnumeration(histogram_name,
+                                      pending_low_disk_recovery_bucket_);
+        mid_session_low_disk_state_ = MidSessionLowDiskState::kRecovered;
+        low_disk_recovery_timer_.Stop();
+      }
+      break;
+    }
+    case MidSessionLowDiskState::kRecovered:
+      break;
+  }
+}
+
+void ManifestAssetManager::ScheduleLowDiskRecoveryPoll(
+    MidSessionLowDiskRecoveryTime bucket) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(mid_session_low_disk_state_ ==
+         MidSessionLowDiskState::kDroppedAwaitingRecovery);
+  DCHECK(HasReadyComponent());
+
+  pending_low_disk_recovery_bucket_ = bucket;
+  low_disk_recovery_timer_.Start(
+      FROM_HERE, GetLowDiskRecoveryPollDelay(bucket), this,
+      &ManifestAssetManager::PollDiskSpaceForLowDiskRecovery);
+}
+
+void ManifestAssetManager::PollDiskSpaceForLowDiskRecovery() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(mid_session_low_disk_state_ ==
+         MidSessionLowDiskState::kDroppedAwaitingRecovery);
+  DCHECK(HasReadyComponent());
+  delegate_->GetFreeDiskSpace(
+      base::BindOnce(&ManifestAssetManager::OnLowDiskRecoveryPollEvaluated,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ManifestAssetManager::OnLowDiskRecoveryPollEvaluated(
+    std::optional<base::ByteSize> free_space) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (mid_session_low_disk_state_ !=
+          MidSessionLowDiskState::kDroppedAwaitingRecovery ||
+      low_disk_recovery_timer_.IsRunning()) {
+    return;
+  }
+  UpdateMidSessionLowDiskState(free_space);
+  if (mid_session_low_disk_state_ ==
+      MidSessionLowDiskState::kDroppedAwaitingRecovery) {
+    ScheduleLowDiskRecoveryPoll(
+        NextLowDiskRecoveryBucket(pending_low_disk_recovery_bucket_));
+  }
 }
 
 bool ManifestAssetManager::ShouldRetain(const ComponentContext& context) const {
@@ -778,6 +931,7 @@ void ManifestAssetManager::UpdateRegistrations() {
     if (!ShouldInstallOrRetain(context, component)) {
       if (context.NeedsCleanup()) {
         context.SetUninstalling(RecordUninstallReason(context, component));
+        OnReadyComponentStateChanged();
 
         keys_to_save.push_back(public_key);
         // Uninstall the component which will delete the model files, after a
@@ -797,6 +951,7 @@ void ManifestAssetManager::UpdateRegistrations() {
     if (context.state() == ComponentState::kNotRegistered ||
         context.requested_version() != component->target_version()) {
       context.SetRegistering(component->target_version());
+      OnReadyComponentStateChanged();
       keys_to_save.push_back(public_key);
       delegate_->RegisterOnDemandComponent(
           public_key, component->target_version(), context.asset_id());
@@ -858,6 +1013,7 @@ void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
   // The uninstall may have been requested by this manager or by something
   // else (e.g. the component updater unregistering the component).
   const bool was_installed = context->SetUninstallComplete();
+  OnReadyComponentStateChanged();
   ledger_.SaveContexts({public_key});
   const proto::OnDemandComponent* component =
       factory_->manifest().GetAssetByPublicKey(public_key);
@@ -887,6 +1043,7 @@ void ManifestAssetManager::InstallerRegistered(const std::string& public_key,
     context->SetReadySoon();
   } else {
     context->SetRegistered();
+    OnReadyComponentStateChanged();
   }
   base::UmaHistogramBoolean(
       "OptimizationGuide.ModelExecution."

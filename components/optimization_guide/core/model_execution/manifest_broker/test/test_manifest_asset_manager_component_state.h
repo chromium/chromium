@@ -133,6 +133,14 @@ class TestManifestAssetManagerComponentState final {
   }
   void RunPendingDiskSpaceCallbacks();
 
+  int free_disk_space_call_count() const { return free_disk_space_call_count_; }
+
+  // Invokes `callback` immediately after the next `GetFreeDiskSpace()` result
+  // is delivered to its caller.
+  void SetOnFreeDiskSpaceDelivered(base::OnceClosure callback) {
+    on_free_disk_space_delivered_ = std::move(callback);
+  }
+
   // If true, OnInstallerRegistered and OnAssetUninstalled will be deferred
   // instead of called immediately on registration/uninstallation.
   void SetDeferRegistrationCallbacks(bool defer) {
@@ -256,6 +264,8 @@ class TestManifestAssetManagerComponentState final {
   bool defer_disk_space_callbacks_ = false;
   std::vector<base::OnceCallback<void(std::optional<base::ByteSize>)>>
       pending_disk_space_callbacks_;
+  int free_disk_space_call_count_ = 0;
+  base::OnceClosure on_free_disk_space_delivered_;
   // The directories that we are pretending that the component updater has
   // installed, keyed by public key.
   absl::flat_hash_map<std::string, InstallableComponent> installed_components_;

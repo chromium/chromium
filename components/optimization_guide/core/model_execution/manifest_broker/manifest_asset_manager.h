@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/byte_size.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
@@ -23,6 +24,7 @@
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/version.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/optimization_guide/core/model_execution/component_download_observer.h"
@@ -94,6 +96,36 @@ class ManifestAssetManager : public UsageTracker::Observer,
     kMaxValue = kServiceError,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelUpdateAttemptOutcome)
+
+  // Whether an on-device model was actively loaded in memory when free disk
+  // space crossed into the low-disk band mid-session.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(OnDeviceModelMidSessionLowDiskDrop)
+  enum class MidSessionLowDiskDrop {
+    kModelLoaded = 0,
+    kModelNotLoaded = 1,
+    kMaxValue = kModelNotLoaded,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelMidSessionLowDiskDrop)
+
+  // Elapsed time bucket from a mid-session low-disk drop until free disk space
+  // recovers above the low-disk threshold (5 GiB). Buckets match the
+  // recovery polling checkpoints.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(OnDeviceModelMidSessionLowDiskRecoveryTime)
+  enum class MidSessionLowDiskRecoveryTime {
+    kWithin10Minutes = 0,
+    kWithin30Minutes = 1,
+    kWithin1Hour = 2,
+    kWithin2Hours = 3,
+    kWithin6Hours = 4,
+    kWithin24Hours = 5,
+    kOver24Hours = 6,
+    kMaxValue = kOver24Hours,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelMidSessionLowDiskRecoveryTime)
 
   // Constructs a ManifestAssetManager, and begins provide assets to the given
   // `factory`. `model_observers` (and other referenced objects) are retained
@@ -224,6 +256,21 @@ class ManifestAssetManager : public UsageTracker::Observer,
       const std::string& version,
       bool is_already_installed) const;
 
+  // 3-state latch tracking mid-session low-disk drops and same-session
+  // recoveries.
+  enum class MidSessionLowDiskState {
+    kNotDropped,
+    kDroppedAwaitingRecovery,
+    kRecovered,
+  };
+
+  bool HasReadyComponent() const;
+  void OnReadyComponentStateChanged();
+  void UpdateMidSessionLowDiskState(std::optional<base::ByteSize> free_space);
+  void ScheduleLowDiskRecoveryPoll(MidSessionLowDiskRecoveryTime bucket);
+  void PollDiskSpaceForLowDiskRecovery();
+  void OnLowDiskRecoveryPollEvaluated(std::optional<base::ByteSize> free_space);
+
   // Policy predicates governing component installation, retention, and
   // foreground updates.
   // Assuming the component is already registered for (or has installed) the
@@ -280,6 +327,28 @@ class ManifestAssetManager : public UsageTracker::Observer,
       asset_download_observers_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   DiskSpaceStatus disk_space_status_ GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // Most recent non-empty free disk space observation used to detect
+  // mid-session downward crossings into the low-disk band.
+  std::optional<base::ByteSize> last_observed_free_disk_space_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // Tracks the disk space state with respect to the model retain threshold.
+  // State is reset on browser restart or when all models are uninstalled.
+  MidSessionLowDiskState mid_session_low_disk_state_ GUARDED_BY_CONTEXT(
+      sequence_checker_) = MidSessionLowDiskState::kNotDropped;
+
+  // One-shot timer active strictly while `mid_session_low_disk_state_` is
+  // `kDroppedAwaitingRecovery`, polling at increasing checkpoints (10m, 30m,
+  // 1h, etc.) to detect post-drop disk space recovery.
+  base::OneShotTimer low_disk_recovery_timer_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  // Recovery-time bucket corresponding to the currently scheduled poll
+  // checkpoint (valid strictly while `mid_session_low_disk_state_` is
+  // `kDroppedAwaitingRecovery`).
+  MidSessionLowDiskRecoveryTime pending_low_disk_recovery_bucket_
+      GUARDED_BY_CONTEXT(sequence_checker_) =
+          MidSessionLowDiskRecoveryTime::kWithin10Minutes;
 
   // The solution factory to provide assets to. This provides the manifest.
   std::unique_ptr<ManifestSolutionFactory> factory_

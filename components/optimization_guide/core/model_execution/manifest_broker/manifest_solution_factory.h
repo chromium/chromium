@@ -141,6 +141,10 @@ class ManifestSolutionFactory {
   std::vector<std::pair<mojom::BrokerModelInfoPtr, base::FilePath>>
   GetBrokerModels() const;
 
+  // Returns whether any base model, adaptation, or postprocessed model
+  // currently has an active loaded model remote.
+  bool HasLoadedModel() const;
+
   const Manifest& manifest() const { return manifest_; }
 
  private:

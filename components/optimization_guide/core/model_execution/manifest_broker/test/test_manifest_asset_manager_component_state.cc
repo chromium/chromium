@@ -147,14 +147,26 @@ class TestManifestAssetManagerComponentState::DelegateImpl final
 
   void GetFreeDiskSpace(base::OnceCallback<void(std::optional<base::ByteSize>)>
                             callback) const override {
+    if (state_) {
+      state_->free_disk_space_call_count_++;
+    }
     if (state_ && state_->defer_disk_space_callbacks_) {
       state_->pending_disk_space_callbacks_.push_back(std::move(callback));
       return;
     }
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(std::move(callback),
-                       state_ ? state_->free_disk_space_ : base::ByteSize(0)));
+        base::BindOnce(
+            [](base::WeakPtr<TestManifestAssetManagerComponentState> state,
+               base::OnceCallback<void(std::optional<base::ByteSize>)> callback,
+               std::optional<base::ByteSize> free_space) {
+              std::move(callback).Run(free_space);
+              if (state && state->on_free_disk_space_delivered_) {
+                std::move(state->on_free_disk_space_delivered_).Run();
+              }
+            },
+            state_, std::move(callback),
+            state_ ? state_->free_disk_space_ : base::ByteSize(0)));
   }
 
   void GetStagingFreeDiskSpace(
@@ -206,6 +218,9 @@ class TestManifestAssetManagerComponentState::DelegateImpl final
 void TestManifestAssetManagerComponentState::RunPendingDiskSpaceCallbacks() {
   for (auto& callback : std::exchange(pending_disk_space_callbacks_, {})) {
     std::move(callback).Run(free_disk_space_);
+    if (on_free_disk_space_delivered_) {
+      std::move(on_free_disk_space_delivered_).Run();
+    }
   }
 }
 

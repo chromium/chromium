@@ -2055,6 +2055,45 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop"
+    enum="OnDeviceModelMidSessionLowDiskDrop" expires_after="2027-06-01">
+  <owner>zekunjiang@google.com</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records whether an on-device model was actively loaded in memory when free
+    disk space on the component install partition crossed from above the
+    low-disk threshold (5 GiB) to at or below it mid-session. Drops are detected
+    only when `ManifestAssetManager` evaluates disk space during registration
+    updates (not continuously). Emitted at most once per installed episode (any
+    period of time when at least one manifest component is installed that does
+    not span across browser restarts).
+  </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime.{Band}"
+    enum="OnDeviceModelMidSessionLowDiskRecoveryTime"
+    expires_after="2027-06-01">
+  <owner>zekunjiang@google.com</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records the elapsed time bucket from a mid-session low-disk drop until
+    {Band}, within the same installed episode after
+    `OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop` was emitted.
+    Post-drop recovery is detected both during registration updates and via
+    increasing background polling checkpoints (10m, 30m, 1h, 2h, 6h, 24h, then
+    every 24h) while awaiting recovery. Emitted at most once per installed
+    episode (any period of time when at least one manifest component is
+    installed that does not span across browser restarts).
+  </summary>
+  <token key="Band">
+    <variant name="InstallBand"
+        summary="free disk space recovers to at least 20 GiB"/>
+    <variant name="RetainBand"
+        summary="free disk space recovers above 5 GiB and below 20 GiB"/>
+  </token>
+</histogram>
+
 <histogram
     name="OptimizationGuide.OnDeviceModel.ModelBrokerConsumerWaitLatency"
     units="ms" expires_after="2027-04-14">

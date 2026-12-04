@@ -622,6 +622,24 @@ ManifestSolutionFactory::GetBrokerModels() const {
   return result;
 }
 
+bool ManifestSolutionFactory::HasLoadedModel() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const auto is_remote_loaded = [](const auto& remote) {
+    return remote.is_bound() && remote.is_connected();
+  };
+  const auto is_model_loaded = [&](const auto& entry) {
+    return is_remote_loaded(entry.second.remote_);
+  };
+  return std::ranges::any_of(
+             base_models_,
+             [&](const auto& entry) {
+               return is_remote_loaded(entry.second.remote_) ||
+                      is_remote_loaded(entry.second.decision_remote_);
+             }) ||
+         std::ranges::any_of(adaptations_, is_model_loaded) ||
+         std::ranges::any_of(postprocessed_models_, is_model_loaded);
+}
+
 std::optional<base::FilePath> ManifestSolutionFactory::ResolveFile(
     const proto::FileReference& file) const {
   auto it = assets_.find(file.asset_id());
