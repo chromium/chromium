@@ -2,17 +2,83 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {DisableModuleEvent, LaunchpadTaskData, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
-import {launchpadDescriptor, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
+import type {DisableModuleEvent, LaunchpadAction, LaunchpadSourceReference, LaunchpadTask, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
+import {launchpadDescriptor, LaunchpadTaskStatus, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
 import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_tab_page.js';
 import {getAnnouncerInstance} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+function createGmailRef(
+    messageUrl: string, subject = 'Mail'): LaunchpadSourceReference {
+  return {
+    gmail: {
+      messageUrl,
+      subject,
+    },
+  };
+}
+
+function createHistoryRef(
+    url: string, title = 'Page'): LaunchpadSourceReference {
+  return {
+    chromeHistoryEntry: {
+      url,
+      title,
+      visitTimestamp: {internalValue: 0n},
+    },
+  };
+}
+
+function createHumanAction(
+    targetUrl: string, label = 'Open link'): LaunchpadAction {
+  return {
+    label,
+    payload: {
+      humanAction: {targetUrl},
+    },
+  };
+}
+
+function createViewReferencesAction(
+    references: LaunchpadSourceReference[], label = ''): LaunchpadAction {
+  return {
+    label,
+    payload: {
+      viewReferencesAction: {references},
+    },
+  };
+}
+
+function createBrowserTaskAction(
+    targetUrl: string, actionPrompt: string,
+    label = 'Check-in'): LaunchpadAction {
+  return {
+    label,
+    payload: {
+      browserTaskAction: {targetUrl, actionPrompt},
+    },
+  };
+}
+
+function createTask(overrides: Partial<LaunchpadTask> = {}): LaunchpadTask {
+  return {
+    id: '1',
+    title: 'Default Task',
+    description: 'Default Description',
+    status: LaunchpadTaskStatus.kActive,
+    score: 0.5,
+    sourceReferences: [],
+    actions: [createHumanAction('https://example.com/action', 'Open')],
+    ...overrides,
+  };
+}
+
 suite('NewTabPageModulesLaunchpadWidgetTest', () => {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({launchpadCanActOnWeb: false});
     // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility
     // Linux builds (ATK < 2.50) do not hit a DCHECK in AXTree when layout
     // changes occur between announcements.
@@ -71,16 +137,18 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
   test(
       'renders task cards, populated greeting, and see more link', async () => {
+        loadTimeData.overrideValues({launchpadCanActOnWeb: true});
         const module = await createLaunchpadWidget();
-        const singleTask: LaunchpadTaskData[] = [
-          {
+        const singleTask: LaunchpadTask[] = [
+          createTask({
             id: '1',
             title: 'Check in for your flight from LAX-OGG',
             description:
                 'Qatar Airways QR 572, confirmation ABJE48, passport required',
-            ctaLabel: 'Check-in',
-            canAutoBrowse: true,
-          },
+            actions: [createBrowserTaskAction(
+                'https://example.com/checkin', 'Check in for flight QR 572',
+                'Check-in')],
+          }),
         ];
         module.tasks = singleTask;
         await microtasksFinished();
@@ -103,15 +171,16 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'See more Chrome Launchpad to-dos',
             module.$.taskList.$.seeMoreLink.getAttribute('aria-label'));
 
-        const tasks: LaunchpadTaskData[] = [
+        const tasks: LaunchpadTask[] = [
           ...singleTask,
-          {
+          createTask({
             id: '2',
             title: 'RSVP to Maya\'s birthday party',
             description: 'Saturday, June 7 at 6 PM',
-            ctaLabel: 'RSVP',
-            canAutoBrowse: true,
-          },
+            actions: [createBrowserTaskAction(
+                'https://example.com/rsvp', 'RSVP to Maya birthday party',
+                'RSVP')],
+          }),
         ];
         module.userName = 'Camille';
         module.tasks = tasks;
@@ -128,6 +197,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'ntp-launchpad-task-item');
         assertEquals(tasks.length, items.length);
 
+        const expectedLabels = ['Check-in', 'RSVP'];
         for (let i = 0; i < tasks.length; i++) {
           const item = items[i]!;
           const expected = tasks[i]!;
@@ -144,17 +214,16 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
               item.shadowRoot.querySelector<HTMLElement>('#autoBrowseButton');
           assertTrue(isVisible(autoBrowseButton));
           assertEquals(
-              'Use Chrome Autobrowse to complete task',
-              autoBrowseButton!.title);
+              'Complete this task agentically', autoBrowseButton!.title);
           assertEquals(
-              `Use Chrome Autobrowse to complete ${expected.title}`,
+              `Complete ${expected.title} agentically`,
               autoBrowseButton!.getAttribute('aria-label'));
           const autoBrowseIcon = autoBrowseButton!.querySelector('cr-icon');
           assertTrue(!!autoBrowseIcon);
           assertEquals('true', autoBrowseIcon.getAttribute('aria-hidden'));
 
           assertTrue(isVisible(item.$.ctaButton));
-          assertEquals(expected.ctaLabel, item.$.ctaButton.textContent.trim());
+          assertEquals(expectedLabels[i], item.$.ctaButton.textContent.trim());
           assertEquals(
               'title', item.$.ctaButton.getAttribute('aria-describedby'));
 
@@ -183,15 +252,16 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       });
 
   test('shows generating loading card while generating', async () => {
+    loadTimeData.overrideValues({launchpadCanActOnWeb: true});
     const module = await createLaunchpadWidget();
-    const tasks: LaunchpadTaskData[] = [
-      {
+    const tasks: LaunchpadTask[] = [
+      createTask({
         id: '1',
         title: 'Check in for your flight from LAX-OGG',
         description: 'Qatar Airways QR 572',
-        ctaLabel: 'Check-in',
-        canAutoBrowse: true,
-      },
+        actions: [createBrowserTaskAction(
+            'https://example.com/checkin', 'Check in for flight', 'Check-in')],
+      }),
     ];
     const announced =
         eventToPromise('cr-a11y-announcer-messages-sent', document.body);
@@ -282,77 +352,165 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         }
       });
 
-  test('hides autobrowse button when task does not support it', async () => {
+  test('renders structured action labels and autobrowse gating', async () => {
     const module = await createLaunchpadWidget();
-    const tasks: LaunchpadTaskData[] = [
-      {
-        id: '3',
+    const tasks: LaunchpadTask[] = [
+      createTask({
+        id: 'human-custom',
         title: 'Register Breville espresso machine recall',
         description:
             'Model 1G2G heating element recall, qualifies for free replacement',
-        ctaLabel: 'Register now',
-        canAutoBrowse: false,
-      },
+        actions: [createHumanAction(
+            'https://example.com/recall', '  Register now  ')],
+      }),
+      createTask({
+        id: 'human-default',
+        title: 'Pay electricity bill',
+        description: 'Due Friday',
+        actions: [createHumanAction('https://example.com/bill', '   ')],
+      }),
+      createTask({
+        id: 'refs-single',
+        title: 'Review single email',
+        actions: [createViewReferencesAction([
+          createGmailRef('https://mail.google.com/mail/u/0/#inbox/1'),
+          createHistoryRef('chrome://settings'),
+        ])],
+      }),
+      createTask({
+        id: 'refs-multi',
+        title: 'Plan trip',
+        actions: [createViewReferencesAction([
+          createGmailRef('https://mail.google.com/mail/u/0/#inbox/2'),
+          createHistoryRef('https://example.com/hotels'),
+          createHistoryRef('javascript:alert(1)'),
+        ])],
+      }),
+      createTask({
+        id: 'refs-custom',
+        title: 'Review sources',
+        actions: [createViewReferencesAction(
+            [
+              createHistoryRef('https://example.com/a'),
+              createHistoryRef('https://example.com/b'),
+            ],
+            'Open sources')],
+      }),
+      createTask({
+        id: 'browser-task',
+        title: 'Book apartment tour',
+        actions: [createBrowserTaskAction(
+            'https://example.com/tour', 'Book an apartment tour', '')],
+      }),
     ];
     module.tasks = tasks;
     await microtasksFinished();
 
     const items = module.$.taskList.shadowRoot.querySelectorAll(
         'ntp-launchpad-task-item');
-    assertEquals(1, items.length);
-    const item = items[0]!;
-    assertEquals(null, item.shadowRoot.querySelector('#autoBrowseButton'));
-    assertTrue(isVisible(item.$.taskActions));
-    assertTrue(isVisible(item.$.ctaButton));
-    assertEquals('Register now', item.$.ctaButton.textContent.trim());
+    assertEquals(6, items.length);
+
+    const expectedLabels = [
+      'Register now',
+      'Open tab',
+      'Open tab',
+      'Open tabs',
+      'Open sources',
+      'Open tab',
+    ];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!;
+      assertTrue(isVisible(item.$.taskActions));
+      assertTrue(isVisible(item.$.ctaButton));
+      assertEquals(expectedLabels[i], item.$.ctaButton.textContent.trim());
+      assertEquals(expectedLabels[i], item.$.ctaButton.title);
+      // With launchpadCanActOnWeb=false, autobrowse is hidden for all actions.
+      assertEquals(null, item.shadowRoot.querySelector('#autoBrowseButton'));
+    }
+
+    // With launchpadCanActOnWeb=true, only BrowserTaskAction shows autobrowse.
+    loadTimeData.overrideValues({launchpadCanActOnWeb: true});
+    const updatedTasks: LaunchpadTask[] = [
+      createTask({
+        id: 'human-with-ab-enabled',
+        title: 'Pay bill',
+        actions: [createHumanAction('https://example.com/bill', 'Pay')],
+      }),
+      createTask({
+        id: 'browser-with-ab-enabled',
+        title: 'Book apartment tour',
+        actions: [createBrowserTaskAction(
+            'https://example.com/tour', 'Book an apartment tour', 'Book')],
+      }),
+    ];
+    module.tasks = updatedTasks;
+    await microtasksFinished();
+
+    const updatedItems = module.$.taskList.shadowRoot.querySelectorAll(
+        'ntp-launchpad-task-item');
+    assertEquals(2, updatedItems.length);
+    assertEquals(
+        null, updatedItems[0]!.shadowRoot.querySelector('#autoBrowseButton'));
+    assertTrue(isVisible(
+        updatedItems[1]!.shadowRoot.querySelector('#autoBrowseButton')));
+    assertEquals('Book', updatedItems[1]!.$.ctaButton.textContent.trim());
   });
 
-  test('hides cta button when ctaLabel is empty', async () => {
+  test('hides taskActions when actions are empty or invalid', async () => {
+    loadTimeData.overrideValues({launchpadCanActOnWeb: true});
     const module = await createLaunchpadWidget();
-    const tasks: LaunchpadTaskData[] = [
-      {
-        id: '4',
-        title: 'Task with autobrowse only',
-        description: 'No primary CTA label',
-        ctaLabel: '',
-        canAutoBrowse: true,
-      },
-      {
-        id: '5',
-        title: 'Task without actions',
-        description: 'No primary CTA label or autobrowse',
-        ctaLabel: '',
-        canAutoBrowse: false,
-      },
+    const tasks: LaunchpadTask[] = [
+      createTask({id: 'empty', title: 'No actions', actions: []}),
+      createTask({
+        id: 'bad-human',
+        title: 'Bad human URL',
+        actions: [createHumanAction('javascript:alert(1)', 'Click')],
+      }),
+      createTask({
+        id: 'bad-refs',
+        title: 'Bad refs',
+        actions: [createViewReferencesAction([
+          createHistoryRef('chrome://settings'),
+        ])],
+      }),
+      createTask({
+        id: 'empty-prompt',
+        title: 'Empty browser task prompt',
+        actions:
+            [createBrowserTaskAction('https://example.com/ok', '   ', 'Run')],
+      }),
+      createTask({
+        id: 'bad-ab-url',
+        title: 'Bad browser task URL',
+        actions:
+            [createBrowserTaskAction('file:///etc/passwd', 'Run task', 'Run')],
+      }),
     ];
     module.tasks = tasks;
     await microtasksFinished();
 
     const items = module.$.taskList.shadowRoot.querySelectorAll(
         'ntp-launchpad-task-item');
-    assertEquals(2, items.length);
-
-    assertTrue(isVisible(items[0]!.$.taskActions));
-    assertTrue(isVisible(
-        items[0]!.shadowRoot.querySelector<HTMLElement>('#autoBrowseButton')));
-    assertFalse(isVisible(items[0]!.$.ctaButton));
-
-    assertFalse(isVisible(items[1]!.$.taskActions));
-    assertEquals(null, items[1]!.shadowRoot.querySelector('#autoBrowseButton'));
-    assertFalse(isVisible(items[1]!.$.ctaButton));
+    assertEquals(5, items.length);
+    for (const item of items) {
+      assertFalse(isVisible(item.$.taskActions));
+      assertEquals(null, item.shadowRoot.querySelector('#autoBrowseButton'));
+      assertFalse(isVisible(item.$.ctaButton));
+    }
   });
 
   test('preserves special characters in task title aria-labels', async () => {
+    loadTimeData.overrideValues({launchpadCanActOnWeb: true});
     const module = await createLaunchpadWidget();
     const title = '<CLOH< Check in & confirm';
-    const tasks: LaunchpadTaskData[] = [
-      {
+    const tasks: LaunchpadTask[] = [
+      createTask({
         id: '6',
         title,
         description: 'Details',
-        ctaLabel: 'Open',
-        canAutoBrowse: true,
-      },
+        actions: [createBrowserTaskAction(
+            'https://example.com/open', 'Check in & confirm', 'Open')],
+      }),
     ];
     module.tasks = tasks;
     await microtasksFinished();
@@ -365,7 +523,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         `Mark ${title} as complete`,
         item.$.completeButton.getAttribute('aria-label'));
     assertEquals(
-        `Use Chrome Autobrowse to complete ${title}`,
+        `Complete ${title} agentically`,
         autoBrowseButton.getAttribute('aria-label'));
     assertEquals(
         `More actions for ${title}`,
@@ -375,24 +533,26 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
   test(
       'adapts task card layout and reading flow across responsive widths',
       async () => {
+        loadTimeData.overrideValues({launchpadCanActOnWeb: true});
         const module = await createLaunchpadWidget();
-        const tasks: LaunchpadTaskData[] = [
-          {
+        const tasks: LaunchpadTask[] = [
+          createTask({
             id: '7',
             title: 'Book Grandview Complex apartment tour on Zillow',
             description: '2BR/2BA matches your saved filters, Fri 2:00 PM open',
-            ctaLabel:
-                'A very long localized call to action label that must truncate',
-            canAutoBrowse: true,
-          },
-          {
+            actions: [createBrowserTaskAction(
+                'https://example.com/zillow', 'Book apartment tour',
+                'A very long localized call to action label that must ' +
+                    'truncate')],
+          }),
+          createTask({
             id: '8',
             title: 'Check in for your flight from LAX-OGG',
             description: 'Qatar Airways QR 572, confirmation ABJE48',
-            ctaLabel:
-                'Another long localized call to action label that truncates',
-            canAutoBrowse: true,
-          },
+            actions: [createBrowserTaskAction(
+                'https://example.com/flight', 'Check in for flight',
+                'Another long localized call to action label that truncates')],
+          }),
         ];
         module.tasks = tasks;
         await microtasksFinished();

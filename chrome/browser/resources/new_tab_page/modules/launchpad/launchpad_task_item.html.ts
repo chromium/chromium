@@ -22,16 +22,16 @@ export function getHtml(this: LaunchpadTaskItemElement) {
     </div>
   </div>
   <div id="taskActions" ?hidden="${!this.hasTaskActions_()}">
-    ${this.task.canAutoBrowse ? html`
+    ${this.showAgentActuation_ ? html`
       <cr-button id="autoBrowseButton" class="tonal-button"
-          title="Use Chrome Autobrowse to complete task"
-          aria-label="Use Chrome Autobrowse to complete ${this.task.title}">
+          title="Complete this task agentically"
+          aria-label="Complete ${this.task.title} agentically">
         <cr-icon icon="launchpad:cursor-spark" aria-hidden="true"></cr-icon>
       </cr-button>
     ` : nothing}
     <cr-button id="ctaButton" class="tonal-button" aria-describedby="title"
-        title="${this.task.ctaLabel}" ?hidden="${!this.task.ctaLabel}">
-      <span id="ctaLabel">${this.task.ctaLabel}</span>
+        title="${this.ctaLabel_}" ?hidden="${!this.ctaLabel_}">
+      <span id="ctaLabel">${this.ctaLabel_}</span>
     </cr-button>
   </div>
   <cr-icon-button id="moreActionsButton" class="icon-more-vert no-overlap"

@@ -6,7 +6,8 @@ import './launchpad_task_item.js';
 
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {LaunchpadTaskData} from './launchpad_task_item.js';
+import type {LaunchpadTask} from '../../launchpad_types.mojom-webui.js';
+
 import {getCss} from './launchpad_task_list.css.js';
 import {getHtml} from './launchpad_task_list.html.js';
 
@@ -40,7 +41,7 @@ export class LaunchpadTaskListElement extends CrLitElement {
     };
   }
 
-  accessor tasks: LaunchpadTaskData[] = [];
+  accessor tasks: LaunchpadTask[] = [];
 
   protected onSeeMoreLinkClick_() {
     this.fire('usage');

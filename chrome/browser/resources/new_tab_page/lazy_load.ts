@@ -78,7 +78,6 @@ export {FileAction, FileSuggestionElement} from './modules/file_suggestion/file_
 export {microsoftFilesModuleDescriptor, MicrosoftFilesModuleElement} from './modules/file_suggestion/microsoft_files_module.js';
 export {MicrosoftFilesProxyImpl} from './modules/file_suggestion/microsoft_files_proxy.js';
 export {InfoDialogElement} from './modules/info_dialog.js';
-export type {LaunchpadTaskData} from './modules/launchpad/launchpad_task_item.js';
 export {LaunchpadTaskItemElement} from './modules/launchpad/launchpad_task_item.js';
 export {LaunchpadTaskListElement} from './modules/launchpad/launchpad_task_list.js';
 export {launchpadDescriptor, LaunchpadWidgetElement} from './modules/launchpad/launchpad_widget.js';

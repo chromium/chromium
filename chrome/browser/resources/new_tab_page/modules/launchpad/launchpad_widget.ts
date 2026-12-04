@@ -14,10 +14,10 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from '../../i18n_setup.js';
+import type {LaunchpadTask} from '../../launchpad_types.mojom-webui.js';
 import {ModuleDescriptor} from '../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../module_header.js';
 
-import type {LaunchpadTaskData} from './launchpad_task_item.js';
 import type {LaunchpadTaskListElement} from './launchpad_task_list.js';
 import {getCss} from './launchpad_widget.css.js';
 import {getHtml} from './launchpad_widget.html.js';
@@ -86,7 +86,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
    */
   accessor isRunningInitialGeneration: boolean = false;
   accessor lastUpdatedText: string = '';
-  accessor tasks: LaunchpadTaskData[] = [];
+  accessor tasks: LaunchpadTask[] = [];
   accessor userName: string = '';
 
   override updated(changedProperties: PropertyValues<this>) {
