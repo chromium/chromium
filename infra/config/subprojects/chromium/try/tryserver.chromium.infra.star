@@ -487,3 +487,22 @@ try_.builder(
     },
     service_account = "chromium-orchestrator@chops-service-accounts.iam.gserviceaccount.com",
 )
+
+try_.builder(
+    name = "rts-complement-trigger",
+    description_html = "Launches rts-complement-runner builds for the past 24 hours of CQ builds where RTS skipped tests, every night from 19:00 to 05:00 PT.",
+    executable = "recipe:chromium/rts_complement_trigger",
+    # 02:05 UTC (18:05 PST / 19:05 PDT). Relies on the recipe's 19:00-05:00 PT
+    # overnight window defaults.
+    schedule = "5 2 * * *",
+    builderless = True,
+    cores = 2,
+    os = os.LINUX_DEFAULT,
+    contact_team_email = "chrome-test-infra-mx@google.com",
+    # Covers up to ~11h until the 05:00 PT deadline (10h window + up to 1h DST
+    # sleep or fall-back hour) plus the runner's builder timeout (expiration +
+    # execution), since runners can't outlive the trigger.
+    execution_timeout = 19 * time.hour,
+    # Same account as the runner, it schedules them in this bucket.
+    service_account = "chromium-orchestrator@chops-service-accounts.iam.gserviceaccount.com",
+)

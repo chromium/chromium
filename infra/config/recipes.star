@@ -240,6 +240,10 @@ build_recipe(
 )
 
 build_recipe(
+    name = "recipe:chromium/rts_complement_trigger",
+)
+
+build_recipe(
     name = "recipe:chromium/universal_test_runner_test",
 )
 
