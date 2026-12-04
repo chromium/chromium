@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.ui.web_content_hairline;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,6 +69,7 @@ public class WebContentHairlineCoordinatorImplTest {
     private View mTopRightRoundedCorner;
     private View mBottomLeftRoundedCorner;
 
+    private WebContentHairlineContainer mHairlineContainer;
     private MarginLayoutParams mLayoutParams;
 
     @Before
@@ -87,6 +90,7 @@ public class WebContentHairlineCoordinatorImplTest {
 
         WebContentHairlineContainer hairlineContainer =
                 (WebContentHairlineContainer) parent.getChildAt(0);
+        mHairlineContainer = hairlineContainer;
         mLayoutParams = (MarginLayoutParams) hairlineContainer.getLayoutParams();
 
         mTopHairline = hairlineContainer.getTopHairline();
@@ -156,6 +160,52 @@ public class WebContentHairlineCoordinatorImplTest {
 
         assertEquals("Top margin should be updated to 0.", 0, mLayoutParams.topMargin);
         assertEquals(View.INVISIBLE, mTopHairline.getVisibility());
+    }
+
+    @Test
+    public void testControlsOffsetChangedSkipsMarginWhenNoSideUiShowing() {
+        BrowserControlsStateProvider.Observer controlsObserver = captureBrowserControlsObserver();
+        SideUiObserver sideUiObserver = captureSideUiObserver();
+
+        // No side UI showing: the margin isn't updated and no layout is requested.
+        when(mSideUiStateProvider.isAnySideUiShowing()).thenReturn(false);
+        when(mBrowserControlsStateProvider.getTopVisibleContentOffset()).thenReturn(50f);
+        clearLayoutRequest();
+        controlsObserver.onControlsOffsetChanged(0, 0, false, 0, 0, false, false, false);
+
+        assertEquals("Top margin should not be updated.", 0, mLayoutParams.topMargin);
+        assertFalse(mHairlineContainer.isLayoutRequested());
+        assertEquals(View.INVISIBLE, mTopHairline.getVisibility());
+
+        // Once a side UI shows, the margin catches up.
+        when(mSideUiStateProvider.isAnySideUiShowing()).thenReturn(true);
+        sideUiObserver.onSideUiSpecsChangeCompleted(
+                new SideUiSpecs(Map.of(AnchorSide.RIGHT, new SideUiSize(100, HeightType.TOOLBAR))),
+                UiUpdateRequest.getRequestForTesting(/* suppressAnimations= */ true));
+
+        assertEquals("Top margin should be updated.", 50, mLayoutParams.topMargin);
+        assertEquals(View.VISIBLE, mTopHairline.getVisibility());
+    }
+
+    @Test
+    public void testControlsOffsetChangedSkipsLayoutWhenMarginUnchanged() {
+        BrowserControlsStateProvider.Observer observer = captureBrowserControlsObserver();
+
+        when(mSideUiStateProvider.isAnySideUiShowing()).thenReturn(true);
+        when(mBrowserControlsStateProvider.getTopVisibleContentOffset()).thenReturn(50f);
+        observer.onControlsOffsetChanged(0, 0, false, 0, 0, false, false, false);
+        assertEquals(50, mLayoutParams.topMargin);
+
+        // Same offset again: no layout is requested.
+        clearLayoutRequest();
+        observer.onControlsOffsetChanged(0, 0, false, 0, 0, false, false, false);
+        assertFalse(mHairlineContainer.isLayoutRequested());
+
+        // New offset: the margin is updated and a layout is requested.
+        when(mBrowserControlsStateProvider.getTopVisibleContentOffset()).thenReturn(60f);
+        observer.onControlsOffsetChanged(0, 0, false, 0, 0, false, false, false);
+        assertEquals(60, mLayoutParams.topMargin);
+        assertTrue(mHairlineContainer.isLayoutRequested());
     }
 
     @Test
@@ -277,6 +327,12 @@ public class WebContentHairlineCoordinatorImplTest {
                 100 - HAIRLINE_HEIGHT,
                 mLayoutParams.topMargin);
         assertEquals(View.VISIBLE, mTopHairline.getVisibility());
+    }
+
+    /** Lays out the hairline container to clear any pending layout request. */
+    private void clearLayoutRequest() {
+        mHairlineContainer.layout(0, 0, 100, 100);
+        assertFalse(mHairlineContainer.isLayoutRequested());
     }
 
     private BrowserControlsStateProvider.Observer captureBrowserControlsObserver() {

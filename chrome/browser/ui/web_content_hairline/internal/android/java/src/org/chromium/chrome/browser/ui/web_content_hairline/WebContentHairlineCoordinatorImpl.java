@@ -128,17 +128,23 @@ import java.util.Set;
         }
 
         // Hides the top hairline, if needed.
+        boolean isAnySideUiShowing = sideUiStateProvider.isAnySideUiShowing();
         boolean hideTopHairline =
                 !ChromeFeatureList.sSidePanelTopHairlineRefactorAndroid.isEnabled()
                         || topVisibleContentOffset == 0
-                        || !sideUiStateProvider.isAnySideUiShowing();
+                        || !isAnySideUiShowing;
         webContentHairlineContainer
                 .getTopHairline()
                 .setVisibility(hideTopHairline ? View.INVISIBLE : View.VISIBLE);
 
-        // Adjusts the top margin based on how far the content is offset.
+        // Adjusts the top margin based on how far the content is offset. Setting the layout params
+        // requests a layout pass, and this runs on every browser controls offset change (e.g. each
+        // frame while scrolling), so skip it when the margin wouldn't change, or when no side UI is
+        // showing and all hairlines are hidden. The side UI observer re-runs this update once a
+        // side UI shows.
         MarginLayoutParams layoutParams =
                 (MarginLayoutParams) webContentHairlineContainer.getLayoutParams();
+        if (!isAnySideUiShowing || layoutParams.topMargin == topVisibleContentOffset) return;
         layoutParams.topMargin = topVisibleContentOffset;
         webContentHairlineContainer.setLayoutParams(layoutParams);
     }
