@@ -37,6 +37,9 @@ public class EmailVerificationBottomSheetCoordinator {
          * @param reason The reason/status corresponding to the dismissal.
          */
         void onUiDismissed(@EmailVerificationPermissionUiStatus int reason);
+
+        /** Called when the user clicks the settings link. */
+        void onSettingsLinkClicked();
     }
 
     private final EmailVerificationBottomSheetView mView;
@@ -48,6 +51,9 @@ public class EmailVerificationBottomSheetCoordinator {
      * @param context The context for this component.
      * @param title The title text of the bottom sheet.
      * @param description The description text of the bottom sheet.
+     * @param linkStart Start index (inclusive) of the clickable settings link in {@code
+     *     description}.
+     * @param linkEnd End index (exclusive) of the clickable settings link in {@code description}.
      * @param bottomSheetController The bottom sheet controller where this bottom sheet will be
      *     shown.
      * @param anchoredDialogCoordinator The anchored dialog coordinator where this bottom sheet will
@@ -58,6 +64,8 @@ public class EmailVerificationBottomSheetCoordinator {
             Context context,
             String title,
             String description,
+            int linkStart,
+            int linkEnd,
             BottomSheetController bottomSheetController,
             AnchoredDialogCoordinator anchoredDialogCoordinator,
             Delegate delegate) {
@@ -72,6 +80,8 @@ public class EmailVerificationBottomSheetCoordinator {
                         context,
                         title,
                         description,
+                        linkStart,
+                        linkEnd,
                         new EmailVerificationBottomSheetContent(
                                 mView.mContentView, mView.mScrollView),
                         uiController,

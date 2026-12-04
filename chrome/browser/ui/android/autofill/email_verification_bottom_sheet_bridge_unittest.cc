@@ -13,10 +13,12 @@
 #include "base/test/mock_callback.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/android/window_android.h"
+#include "ui/base/l10n/l10n_util.h"
 
 namespace autofill {
 
@@ -27,10 +29,28 @@ class TestEmailVerificationBottomSheetBridge
       content::WebContents* web_contents)
       : EmailVerificationBottomSheetBridge(web_contents) {}
 
+  const std::u16string& last_title() const { return last_title_; }
+  const std::u16string& last_description() const { return last_description_; }
+  int last_link_start() const { return last_link_start_; }
+  int last_link_end() const { return last_link_end_; }
+
  protected:
   // TODO(crbug.com/555673134): Avoid overriding protected methods in tests.
   void ShowJavaBottomSheet(const std::u16string& title,
-                           const std::u16string& description) override {}
+                           const std::u16string& description,
+                           int link_start,
+                           int link_end) override {
+    last_title_ = title;
+    last_description_ = description;
+    last_link_start_ = link_start;
+    last_link_end_ = link_end;
+  }
+
+ private:
+  std::u16string last_title_;
+  std::u16string last_description_;
+  int last_link_start_ = 0;
+  int last_link_end_ = 0;
 };
 
 class EmailVerificationBottomSheetBridgeTest
@@ -64,7 +84,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest, OnUiAccepted) {
   EXPECT_CALL(on_dismissed, Run).Times(0);
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted.Get(), on_dismissed.Get());
+                              on_accepted.Get(), on_dismissed.Get(),
+                              base::DoNothing());
   bridge_->OnUiAccepted(/*env=*/nullptr);
 
   // Accepting the prompt does not dismiss it.
@@ -88,7 +109,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest, OnUiDismissedDeclined) {
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kDeclined));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted.Get(), on_dismissed.Get());
+                              on_accepted.Get(), on_dismissed.Get(),
+                              base::DoNothing());
   bridge_->OnUiDismissed(
       /*env=*/nullptr,
       static_cast<int>(
@@ -107,7 +129,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest, OnUiDismissedUserAborted) {
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kUserAborted));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted.Get(), on_dismissed.Get());
+                              on_accepted.Get(), on_dismissed.Get(),
+                              base::DoNothing());
   bridge_->OnUiDismissed(
       /*env=*/nullptr,
       static_cast<int>(
@@ -126,7 +149,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest, OnUiDismissedTabGone) {
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kTabGone));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted.Get(), on_dismissed.Get());
+                              on_accepted.Get(), on_dismissed.Get(),
+                              base::DoNothing());
   bridge_->OnUiDismissed(
       /*env=*/nullptr,
       static_cast<int>(
@@ -144,7 +168,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest, OnUiDismissedOther) {
               Run(AutofillClient::EmailVerificationPermissionUiStatus::kOther));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted.Get(), on_dismissed.Get());
+                              on_accepted.Get(), on_dismissed.Get(),
+                              base::DoNothing());
   bridge_->OnUiDismissed(
       /*env=*/nullptr,
       static_cast<int>(
@@ -167,7 +192,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
               Run(AutofillClient::EmailVerificationPermissionUiStatus::kOther));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              base::DoNothing(), on_dismissed.Get());
+                              base::DoNothing(), on_dismissed.Get(),
+                              base::DoNothing());
   bridge_.reset();
 }
 
@@ -191,9 +217,11 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
                       kOverlappingPrompt));
 
   bridge_->RequestShowContent(u"google.com", u"user1@example.com",
-                              on_accepted1.Get(), on_dismissed1.Get());
+                              on_accepted1.Get(), on_dismissed1.Get(),
+                              base::DoNothing());
   bridge_->RequestShowContent(u"google.com", u"user2@example.com",
-                              on_accepted2.Get(), on_dismissed2.Get());
+                              on_accepted2.Get(), on_dismissed2.Get(),
+                              base::DoNothing());
   bridge_->OnUiAccepted(/*env=*/nullptr);
 
   testing::Mock::VerifyAndClearExpectations(&on_dismissed1);
@@ -221,13 +249,15 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
                       kOverlappingPrompt));
 
   bridge_->RequestShowContent(u"google.com", u"user1@example.com",
-                              on_accepted1.Get(), on_dismissed1.Get());
+                              on_accepted1.Get(), on_dismissed1.Get(),
+                              base::DoNothing());
   bridge_->OnUiAccepted(/*env=*/nullptr);
 
   // Requesting again while loading must reject callback2 with
   // kOverlappingPrompt.
   bridge_->RequestShowContent(u"google.com", u"user2@example.com",
-                              base::DoNothing(), on_dismissed2.Get());
+                              base::DoNothing(), on_dismissed2.Get(),
+                              base::DoNothing());
 
   testing::Mock::VerifyAndClearExpectations(&on_dismissed1);
   EXPECT_CALL(on_dismissed1,
@@ -257,7 +287,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
   EXPECT_CALL(on_dismissed1,
               Run(AutofillClient::EmailVerificationPermissionUiStatus::kOther));
   bridge->RequestShowContent(u"google.com", u"user@example.com",
-                             base::DoNothing(), on_dismissed1.Get());
+                             base::DoNothing(), on_dismissed1.Get(),
+                             base::DoNothing());
   bridge->Hide();
 
   // A second request should reconstruct the Java bridge and invoke it again.
@@ -267,7 +298,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
   EXPECT_CALL(on_dismissed2,
               Run(AutofillClient::EmailVerificationPermissionUiStatus::kOther));
   bridge->RequestShowContent(u"google.com", u"user@example.com",
-                             base::DoNothing(), on_dismissed2.Get());
+                             base::DoNothing(), on_dismissed2.Get(),
+                             base::DoNothing());
   bridge->Hide();
 }
 
@@ -282,7 +314,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
   EXPECT_CALL(on_dismissed,
               Run(AutofillClient::EmailVerificationPermissionUiStatus::kOther));
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              base::DoNothing(), on_dismissed.Get());
+                              base::DoNothing(), on_dismissed.Get(),
+                              base::DoNothing());
 }
 
 // Tests that OnUiDismissed invokes the dismissal callback passed to
@@ -299,7 +332,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest, OnUiDismissedAfterAccepted) {
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kUserAborted));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted.Get(), on_dismissed.Get());
+                              on_accepted.Get(), on_dismissed.Get(),
+                              base::DoNothing());
   bridge_->OnUiAccepted(/*env=*/nullptr);
   bridge_->OnUiDismissed(
       /*env=*/nullptr,
@@ -319,7 +353,8 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kDeclined));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted1.Get(), on_dismissed1.Get());
+                              on_accepted1.Get(), on_dismissed1.Get(),
+                              base::DoNothing());
   bridge_->OnUiDismissed(
       /*env=*/nullptr,
       static_cast<int>(
@@ -336,12 +371,73 @@ TEST_F(EmailVerificationBottomSheetBridgeTest,
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kAllowed));
 
   bridge_->RequestShowContent(u"google.com", u"user@example.com",
-                              on_accepted2.Get(), on_dismissed2.Get());
+                              on_accepted2.Get(), on_dismissed2.Get(),
+                              base::DoNothing());
   bridge_->OnUiAccepted(/*env=*/nullptr);
   bridge_->OnUiDismissed(
       /*env=*/nullptr,
       static_cast<int>(
           AutofillClient::EmailVerificationPermissionUiStatus::kAllowed));
+}
+
+// Tests that RequestShowContent formats the title and description and passes
+// an empty link range until the shared prompt body string adds the link.
+TEST_F(EmailVerificationBottomSheetBridgeTest,
+       ShowJavaBottomSheetFormatsDescriptionAndLinkRange) {
+  bridge_->RequestShowContent(u"google.com", u"user@example.com",
+                              base::DoNothing(), base::DoNothing(),
+                              base::DoNothing());
+
+  EXPECT_EQ(
+      bridge_->last_title(),
+      l10n_util::GetStringUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_TITLE));
+  EXPECT_EQ(bridge_->last_description(),
+            l10n_util::GetStringFUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY,
+                                       u"google.com", u"user@example.com"));
+  EXPECT_EQ(bridge_->last_link_start(), 0);
+  EXPECT_EQ(bridge_->last_link_end(), 0);
+}
+
+// Tests that OnSettingsLinkClicked invokes the repeating callback while shown.
+TEST_F(EmailVerificationBottomSheetBridgeTest,
+       OnSettingsLinkClickedInvokesCallback) {
+  base::MockCallback<base::RepeatingClosure> on_settings_link_clicked;
+  EXPECT_CALL(on_settings_link_clicked, Run).Times(2);
+
+  bridge_->RequestShowContent(u"google.com", u"user@example.com",
+                              base::DoNothing(), base::DoNothing(),
+                              on_settings_link_clicked.Get());
+  bridge_->OnSettingsLinkClicked(/*env=*/nullptr);
+  bridge_->OnSettingsLinkClicked(/*env=*/nullptr);
+}
+
+// Tests that OnSettingsLinkClicked safely handles a callback that synchronously
+// dismisses the sheet (e.g. navigating to settings in the same window).
+TEST_F(EmailVerificationBottomSheetBridgeTest,
+       OnSettingsLinkClickedHandlesReentrantDismissal) {
+  base::MockCallback<base::OnceCallback<void(
+      AutofillClient::EmailVerificationPermissionUiStatus)>>
+      on_dismissed;
+  EXPECT_CALL(
+      on_dismissed,
+      Run(AutofillClient::EmailVerificationPermissionUiStatus::kTabGone));
+
+  int click_count = 0;
+  bridge_->RequestShowContent(
+      u"google.com", u"user@example.com", base::DoNothing(), on_dismissed.Get(),
+      base::BindRepeating(
+          [](TestEmailVerificationBottomSheetBridge* bridge, int* click_count) {
+            ++(*click_count);
+            bridge->OnUiDismissed(
+                /*env=*/nullptr,
+                static_cast<int>(
+                    AutofillClient::EmailVerificationPermissionUiStatus::
+                        kTabGone));
+          },
+          bridge_.get(), &click_count));
+
+  bridge_->OnSettingsLinkClicked(/*env=*/nullptr);
+  EXPECT_EQ(click_count, 1);
 }
 
 }  // namespace autofill

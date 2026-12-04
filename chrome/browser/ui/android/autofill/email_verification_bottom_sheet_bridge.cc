@@ -10,6 +10,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
@@ -33,6 +34,7 @@ EmailVerificationBottomSheetBridge::~EmailVerificationBottomSheetBridge() {
         java_email_verification_bottom_sheet_bridge_);
   }
   on_accepted_callback_.Reset();
+  on_settings_link_clicked_callback_.Reset();
   if (on_dismissed_callback_) {
     // Report kOther rather than kViewDestroyedDirectly (which is Desktop-only
     // for Views widgets destroyed without Hide()), matching Java's destroy().
@@ -49,7 +51,8 @@ void EmailVerificationBottomSheetBridge::RequestShowContent(
     base::OnceClosure on_accepted_callback,
     base::OnceCallback<
         void(AutofillClient::EmailVerificationPermissionUiStatus)>
-        on_dismissed_callback) {
+        on_dismissed_callback,
+    base::RepeatingClosure on_settings_link_clicked_callback) {
   // If a bottom sheet is already active (either awaiting user decision or
   // displaying its loading spinner), reject the new request with
   // kOverlappingPrompt without disrupting the existing sheet.
@@ -73,6 +76,9 @@ void EmailVerificationBottomSheetBridge::RequestShowContent(
 
   on_accepted_callback_ = std::move(on_accepted_callback);
   on_dismissed_callback_ = std::move(on_dismissed_callback);
+  CHECK(on_settings_link_clicked_callback);
+  on_settings_link_clicked_callback_ =
+      std::move(on_settings_link_clicked_callback);
 
   JNIEnv* env = base::android::AttachCurrentThread();
   java_email_verification_bottom_sheet_bridge_ =
@@ -83,15 +89,18 @@ void EmailVerificationBottomSheetBridge::RequestShowContent(
       l10n_util::GetStringUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_TITLE);
   std::u16string description = l10n_util::GetStringFUTF16(
       IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_BODY, issuer, email);
-  ShowJavaBottomSheet(title, description);
+  ShowJavaBottomSheet(title, description, /*link_start=*/0, /*link_end=*/0);
 }
 
 void EmailVerificationBottomSheetBridge::ShowJavaBottomSheet(
     const std::u16string& title,
-    const std::u16string& description) {
+    const std::u16string& description,
+    int link_start,
+    int link_end) {
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_EmailVerificationBottomSheetBridge_requestShowContent(
-      env, java_email_verification_bottom_sheet_bridge_, title, description);
+      env, java_email_verification_bottom_sheet_bridge_, title, description,
+      link_start, link_end);
 }
 
 void EmailVerificationBottomSheetBridge::Hide() {
@@ -123,11 +132,18 @@ void EmailVerificationBottomSheetBridge::OnUiDismissed(JNIEnv* env,
     java_email_verification_bottom_sheet_bridge_.Reset();
   }
   on_accepted_callback_.Reset();
+  on_settings_link_clicked_callback_.Reset();
   if (on_dismissed_callback_) {
     std::move(on_dismissed_callback_)
         .Run(static_cast<AutofillClient::EmailVerificationPermissionUiStatus>(
             reason));
   }
+}
+
+void EmailVerificationBottomSheetBridge::OnSettingsLinkClicked(JNIEnv* env) {
+  CHECK(on_settings_link_clicked_callback_);
+  // TODO(crbug.com/590890540): Record settings-link click metrics.
+  on_settings_link_clicked_callback_.Run();
 }
 
 }  // namespace autofill

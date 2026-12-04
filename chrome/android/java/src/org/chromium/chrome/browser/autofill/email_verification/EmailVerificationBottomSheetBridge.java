@@ -58,11 +58,16 @@ public class EmailVerificationBottomSheetBridge
      *
      * @param title The title of the prompt.
      * @param description The formatted body description of the prompt.
+     * @param linkStart Start index (inclusive) of the clickable settings link in {@code
+     *     description}.
+     * @param linkEnd End index (exclusive) of the clickable settings link in {@code description}.
      */
     @CalledByNative
     public void requestShowContent(
             @JniType("std::u16string") String title,
-            @JniType("std::u16string") String description) {
+            @JniType("std::u16string") String description,
+            int linkStart,
+            int linkEnd) {
         if (mNativeBridge == null) {
             return;
         }
@@ -84,6 +89,8 @@ public class EmailVerificationBottomSheetBridge
                         mContext,
                         title,
                         description,
+                        linkStart,
+                        linkEnd,
                         mBottomSheetController,
                         mAnchoredDialogCoordinator,
                         /* delegate= */ this);
@@ -119,6 +126,13 @@ public class EmailVerificationBottomSheetBridge
         EmailVerificationBottomSheetBridgeJni.get().onUiDismissed(mNativeBridge, reason);
     }
 
+    /** Called when the user clicks the settings link. */
+    @Override
+    public void onSettingsLinkClicked() {
+        if (mNativeBridge == null) return;
+        EmailVerificationBottomSheetBridgeJni.get().onSettingsLinkClicked(mNativeBridge);
+    }
+
     @CalledByNative
     @VisibleForTesting
     /*package*/ void destroy() {
@@ -144,5 +158,7 @@ public class EmailVerificationBottomSheetBridge
         void onUiDismissed(
                 JniPtr<NativeEmailVerificationBottomSheetBridge> self,
                 @EmailVerificationPermissionUiStatus int reason);
+
+        void onSettingsLinkClicked(JniPtr<NativeEmailVerificationBottomSheetBridge> self);
     }
 }

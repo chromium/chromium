@@ -37,7 +37,7 @@ found in the LICENSE file.
           android:textAppearance="@style/TextAppearance.Headline.Primary"
           android:textAlignment="center" />
 
-      <org.chromium.ui.widget.TextViewWithLeading
+      <org.chromium.ui.widget.TextViewWithClickableSpans
           android:id="@+id/email_verification_description_text"
           android:layout_height="wrap_content"
           android:layout_width="match_parent"

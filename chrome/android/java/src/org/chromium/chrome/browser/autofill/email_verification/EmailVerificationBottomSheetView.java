@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
+import org.chromium.ui.widget.TextViewWithClickableSpans;
 
 /** View component for the email verification bottom sheet. */
 @NullMarked
@@ -31,8 +32,8 @@ import org.chromium.chrome.R;
     /** The title of the bottom sheet UI. */
     final TextView mTitle;
 
-    /** The text that describes what email verification does. */
-    final TextView mDescription;
+    /** The text that describes what email verification does, including a link to settings. */
+    final TextViewWithClickableSpans mDescription;
 
     /** The button that confirms/accepts email verification. */
     final Button mConfirmButton;

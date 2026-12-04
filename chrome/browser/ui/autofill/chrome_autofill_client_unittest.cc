@@ -1329,7 +1329,10 @@ class MockEmailVerificationBottomSheetBridge
 
   MOCK_METHOD(void,
               ShowJavaBottomSheet,
-              (const std::u16string& title, const std::u16string& description),
+              (const std::u16string& title,
+               const std::u16string& description,
+               int link_start,
+               int link_end),
               (override));
   MOCK_METHOD(void, HideJavaBottomSheet, (), (override));
 };

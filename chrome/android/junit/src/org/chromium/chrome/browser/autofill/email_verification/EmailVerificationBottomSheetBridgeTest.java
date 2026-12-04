@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.autofill.email_verification;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -15,6 +17,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.text.Spanned;
+import android.view.View;
 
 import org.jni_zero.JniRawPtr;
 import org.junit.After;
@@ -37,14 +41,19 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFacto
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.text.ChromeClickableSpan;
 
 /** Unit tests for {@link EmailVerificationBottomSheetBridge}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public final class EmailVerificationBottomSheetBridgeTest {
     private static final String TEST_TITLE = "Verify this email automatically?";
+    private static final String TEST_LINK_TEXT = "Learn more and manage in settings";
     private static final String TEST_DESCRIPTION =
             "While you're signed in, google.com can confirm test@example.com on supported sites so"
-                    + " you don't have to check your inbox";
+                    + " you don't have to check your inbox. "
+                    + TEST_LINK_TEXT;
+    private static final int TEST_LINK_START = TEST_DESCRIPTION.indexOf(TEST_LINK_TEXT);
+    private static final int TEST_LINK_END = TEST_LINK_START + TEST_LINK_TEXT.length();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -76,19 +85,34 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testRequestShowContent() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
 
         verify(mBottomSheetController)
                 .requestShowContent(
                         any(EmailVerificationBottomSheetContent.class), /* animate= */ eq(true));
         verify(mBridgeNatives).onUiShown(mMockPointer);
+
+        CharSequence description =
+                mBridge.getCoordinatorForTesting()
+                        .getPropertyModelForTesting()
+                        .get(EmailVerificationBottomSheetProperties.DESCRIPTION);
+        assertTrue(description instanceof Spanned);
+        Spanned spanned = (Spanned) description;
+        ChromeClickableSpan[] spans =
+                spanned.getSpans(0, spanned.length(), ChromeClickableSpan.class);
+        assertEquals(1, spans.length);
+        assertEquals(TEST_LINK_START, spanned.getSpanStart(spans[0]));
+        assertEquals(TEST_LINK_END, spanned.getSpanEnd(spans[0]));
+
+        spans[0].onClick(new View(mWindow.getContext().get()));
+        verify(mBridgeNatives).onSettingsLinkClicked(mMockPointer);
     }
 
     @Test
     public void testRequestShowContent_whenControllerFails_hidesContentAndDismisses() {
         when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(false);
 
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
 
         verify(mBottomSheetController)
                 .hideContent(
@@ -101,10 +125,10 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testRequestShowContent_whenAlreadyShowing_isNoOp() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         clearInvocations(mBottomSheetController, mBridgeNatives);
 
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
 
         verifyNoInteractions(mBottomSheetController);
         verifyNoInteractions(mBridgeNatives);
@@ -119,7 +143,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
         EmailVerificationBottomSheetBridge bridge =
                 new EmailVerificationBottomSheetBridge(mMockPointer, unattachedWindow);
 
-        bridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        bridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
 
         verify(mBridgeNatives)
                 .onUiDismissed(mMockPointer, EmailVerificationPermissionUiStatus.OTHER);
@@ -128,7 +152,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testHide() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         clearInvocations(mBridgeNatives);
         mBridge.hide();
 
@@ -143,7 +167,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testHide_afterAccepted() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         mBridge.getCoordinatorForTesting().getMediatorForTesting().onAccepted();
         clearInvocations(mBridgeNatives);
         mBridge.hide();
@@ -159,7 +183,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testDestroy() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         mBridge.destroy();
 
         verify(mBottomSheetController)
@@ -179,7 +203,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testDestroy_whenDestroyed() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
 
         mBridge.destroy();
         clearInvocations(mBottomSheetController);
@@ -222,12 +246,12 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testOnUiDismissed_clearsCoordinator() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         mBridge.onUiDismissed(EmailVerificationPermissionUiStatus.OTHER);
 
         // Coordinator should be cleared so subsequent requests can be shown.
         clearInvocations(mBottomSheetController, mBridgeNatives);
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         verify(mBottomSheetController)
                 .requestShowContent(
                         any(EmailVerificationBottomSheetContent.class), /* animate= */ eq(true));
@@ -235,7 +259,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testOnUiDismissed_callsNativeOnUiDismissedWithReason() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         clearInvocations(mBridgeNatives);
 
         mBridge.onUiDismissed(EmailVerificationPermissionUiStatus.USER_ABORTED);
@@ -245,11 +269,20 @@ public final class EmailVerificationBottomSheetBridgeTest {
 
     @Test
     public void testOnUiDismissed_doesNotCallNative_afterDestroy() {
-        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION);
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         clearInvocations(mBridgeNatives);
 
         mBridge.destroy();
         mBridge.onUiDismissed(EmailVerificationPermissionUiStatus.USER_ABORTED);
+
+        verifyNoInteractions(mBridgeNatives);
+    }
+
+    @Test
+    public void testOnSettingsLinkClicked_doesNotCallNative_afterDestroy() {
+        mBridge.destroy();
+
+        mBridge.onSettingsLinkClicked();
 
         verifyNoInteractions(mBridgeNatives);
     }

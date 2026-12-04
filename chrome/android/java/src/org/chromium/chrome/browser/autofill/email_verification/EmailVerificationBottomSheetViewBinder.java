@@ -16,6 +16,7 @@ import android.view.View;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
+import org.chromium.ui.UiUtils;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -28,6 +29,10 @@ import org.chromium.ui.modelutil.PropertyModel;
             view.mTitle.setText(model.get(TITLE));
         } else if (propertyKey == DESCRIPTION) {
             view.mDescription.setText(model.get(DESCRIPTION));
+            // TextViewWithClickableSpans enables long-clickable in init(); clear it so TalkBack
+            // does not expose plain descriptions without links as long-clickable.
+            view.mDescription.setLongClickable(false);
+            UiUtils.maybeSetLinkMovementMethod(view.mDescription);
         } else if (propertyKey == CONFIRM_BUTTON_LABEL) {
             view.mConfirmButton.setText(model.get(CONFIRM_BUTTON_LABEL));
         } else if (propertyKey == CANCEL_BUTTON_LABEL) {

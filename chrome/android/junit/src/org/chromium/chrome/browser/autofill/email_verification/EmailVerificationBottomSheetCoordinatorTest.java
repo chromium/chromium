@@ -16,6 +16,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.text.Spanned;
+import android.text.method.LinkMovementMethod;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -40,14 +42,19 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.text.ChromeClickableSpan;
 
 /** Unit tests for {@link EmailVerificationBottomSheetCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public final class EmailVerificationBottomSheetCoordinatorTest {
     private static final String TEST_TITLE = "Verify this email automatically?";
+    private static final String TEST_LINK_TEXT = "Learn more and manage in settings";
     private static final String TEST_DESCRIPTION =
             "While you're signed in, google.com can confirm test@example.com on supported sites so"
-                    + " you don't have to check your inbox";
+                    + " you don't have to check your inbox. "
+                    + TEST_LINK_TEXT;
+    private static final int TEST_LINK_START = TEST_DESCRIPTION.indexOf(TEST_LINK_TEXT);
+    private static final int TEST_LINK_END = TEST_LINK_START + TEST_LINK_TEXT.length();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -67,6 +74,8 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
                         mActivity,
                         TEST_TITLE,
                         TEST_DESCRIPTION,
+                        TEST_LINK_START,
+                        TEST_LINK_END,
                         mBottomSheetController,
                         mAnchoredDialogCoordinator,
                         mDelegate);
@@ -112,7 +121,8 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
         assertNotNull(model);
         assertEquals(TEST_TITLE, model.get(EmailVerificationBottomSheetProperties.TITLE));
         assertEquals(
-                TEST_DESCRIPTION, model.get(EmailVerificationBottomSheetProperties.DESCRIPTION));
+                TEST_DESCRIPTION,
+                model.get(EmailVerificationBottomSheetProperties.DESCRIPTION).toString());
         assertEquals(
                 mActivity.getString(R.string.autofill_email_verifier_prompt_verify),
                 model.get(EmailVerificationBottomSheetProperties.CONFIRM_BUTTON_LABEL));
@@ -128,6 +138,7 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
         TextView descView =
                 view.mContentView.findViewById(R.id.email_verification_description_text);
         assertEquals(TEST_DESCRIPTION, descView.getText().toString());
+        assertTrue(descView.getMovementMethod() instanceof LinkMovementMethod);
 
         Button confirmBtn = view.mContentView.findViewById(R.id.email_verification_confirm_button);
         assertEquals(
@@ -212,6 +223,46 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
     }
 
     @Test
+    public void testSettingsLinkClicked() {
+        EmailVerificationBottomSheetView view = mCoordinator.getViewForTesting();
+        TextView descView =
+                view.mContentView.findViewById(R.id.email_verification_description_text);
+        CharSequence text = descView.getText();
+        assertTrue(text instanceof Spanned);
+        Spanned spanned = (Spanned) text;
+        ChromeClickableSpan[] spans =
+                spanned.getSpans(0, spanned.length(), ChromeClickableSpan.class);
+        assertEquals(1, spans.length);
+        assertEquals(TEST_LINK_START, spanned.getSpanStart(spans[0]));
+        assertEquals(TEST_LINK_END, spanned.getSpanEnd(spans[0]));
+
+        spans[0].onClick(descView);
+
+        verify(mDelegate).onSettingsLinkClicked();
+    }
+
+    @Test
+    public void testEmptyLinkRange_disablesMovementMethodAndLongClick() {
+        EmailVerificationBottomSheetCoordinator coordinator =
+                new EmailVerificationBottomSheetCoordinator(
+                        mActivity,
+                        TEST_TITLE,
+                        TEST_DESCRIPTION,
+                        /* linkStart= */ 0,
+                        /* linkEnd= */ 0,
+                        mBottomSheetController,
+                        mAnchoredDialogCoordinator,
+                        mDelegate);
+
+        EmailVerificationBottomSheetView view = coordinator.getViewForTesting();
+        TextView descView =
+                view.mContentView.findViewById(R.id.email_verification_description_text);
+        assertEquals(TEST_DESCRIPTION, descView.getText().toString());
+        assertNull(descView.getMovementMethod());
+        assertFalse(descView.isLongClickable());
+    }
+
+    @Test
     @Config(qualifiers = "sw600dp")
     @EnableFeatures({ChromeFeatureList.ANDROID_SAVE_CARD_NON_BLOCKING_DIALOG})
     public void testRequestShowContent_onTablet_usesAnchoredDialog() {
@@ -222,6 +273,8 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
                         tabletActivity,
                         TEST_TITLE,
                         TEST_DESCRIPTION,
+                        TEST_LINK_START,
+                        TEST_LINK_END,
                         mBottomSheetController,
                         mAnchoredDialogCoordinator,
                         mDelegate);

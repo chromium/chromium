@@ -92,7 +92,8 @@ void EmailVerificationControllerAndroid::ShowPopupImpl(
 
   bottom_sheet_bridge_->RequestShowContent(
       base::UTF8ToUTF16(net::SchemefulSite(issuer_origin).Serialize()), email,
-      std::move(on_accepted), std::move(on_dismissed_callback));
+      std::move(on_accepted), std::move(on_dismissed_callback),
+      open_settings_callback());
 }
 
 void EmailVerificationControllerAndroid::HidePopupImpl() {

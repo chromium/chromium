@@ -16,7 +16,7 @@ public class EmailVerificationBottomSheetProperties {
     public static final ReadableObjectPropertyKey<String> TITLE = new ReadableObjectPropertyKey<>();
 
     /** The description explaining that the email will be confirmed automatically. */
-    public static final ReadableObjectPropertyKey<String> DESCRIPTION =
+    public static final ReadableObjectPropertyKey<CharSequence> DESCRIPTION =
             new ReadableObjectPropertyKey<>();
 
     /** The label on the confirm ("Verify") button. */

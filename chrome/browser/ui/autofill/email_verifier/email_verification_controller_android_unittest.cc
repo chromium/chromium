@@ -56,7 +56,10 @@ class MockEmailVerificationBottomSheetBridge
 
   MOCK_METHOD(void,
               ShowJavaBottomSheet,
-              (const std::u16string& title, const std::u16string& description),
+              (const std::u16string& title,
+               const std::u16string& description,
+               int link_start,
+               int link_end),
               (override));
   MOCK_METHOD(void, HideJavaBottomSheet, (), (override));
 };
@@ -394,6 +397,14 @@ TEST_F(EmailVerificationControllerAndroidTest,
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.PermissionUi.Status",
       AutofillClient::EmailVerificationPermissionUiStatus::kAllowed, 1);
+}
+
+TEST_F(EmailVerificationControllerAndroidTest,
+       BottomSheetSettingsLinkInvokesOpenSettingsCallback) {
+  ShowPopup();
+
+  EXPECT_CALL(open_settings_callback_, Run);
+  bridge_->OnSettingsLinkClicked(/*env=*/nullptr);
 }
 
 TEST_F(EmailVerificationControllerAndroidTest,
