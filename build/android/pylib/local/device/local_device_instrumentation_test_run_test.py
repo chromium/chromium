@@ -19,6 +19,7 @@ sys.path.append(
 from pylib.base import base_test_result
 from pylib.base import mock_environment
 from pylib.base import mock_test_instance
+from pylib.instrumentation import test_result as instr_test_result
 from pylib.local.device import local_device_instrumentation_test_run
 
 
@@ -720,6 +721,72 @@ class LocalDeviceInstrumentationTestRunTest(unittest.TestCase):
             '/host/coverage/dir',
             'com.example.MyTest_testFoo',
             as_root=False,
+        )
+
+    def test_PackSkippedWhenListedTests(self):
+        self._ti.GetRunDisabledFlag.return_value = False
+        skip1 = dict(create_test({}, 'A', 't1'), ignored_when_listed=True)
+        skip2 = dict(create_test({}, 'B', 't2'), ignored_when_listed=True)
+        skip3 = dict(create_test({}, 'C', 't3'), ignored_when_listed=True)
+        runs = create_test({}, 'D', 't4')
+        flags = dict(skip1, flags=['--foo'])
+        tests = [skip1, [skip2, skip3], runs, flags, [runs, skip1]]
+        packed = self._obj._PackSkippedWhenListedTests(tests)
+        self.assertEqual(
+            packed, [runs, flags, [runs, skip1], [skip1, skip2, skip3]]
+        )
+        self.assertIsInstance(
+            packed[-1],
+            local_device_instrumentation_test_run._SkippedWhenListedTests,
+        )
+        # Listing does not evaluate DisableIf the way --run-disabled does.
+        self._ti.GetRunDisabledFlag.return_value = True
+        self.assertEqual(self._obj._PackSkippedWhenListedTests(tests), tests)
+
+    def test_RunSkippedWhenListedTests_rerunsTestsThatRan(self):
+        skipped = create_test({}, 'A', 'skipped')
+        ran = create_test({}, 'B', 'ran')
+        assumed = create_test({}, 'C', 'assumed')
+        group = local_device_instrumentation_test_run._SkippedWhenListedTests(
+            [skipped, ran, assumed]
+        )
+        result = instr_test_result.InstrumentationTestResult
+        types = base_test_result.ResultType
+        assumption = result('C#assumed', types.SKIP, 0)
+        assumption.skipped_by_assumption = True
+        solo = {
+            'ran': result('B#ran', types.PASS, 0),
+            'assumed': result('C#assumed', types.PASS, 0),
+        }
+        packed_results = [
+            result('A#skipped', types.SKIP, 0),
+            result('B#ran', types.FAIL, 0),
+            assumption,
+        ]
+        with mock.patch.object(self._obj, '_RunTest') as run_test:
+            run_test.side_effect = lambda d, t: (
+                (packed_results, None)
+                if isinstance(t, list)
+                else ([solo[t['method']]], [t] if t is ran else None)
+            )
+            results, rerun = self._obj._RunSkippedWhenListedTests(
+                'device', group
+            )
+        self.assertEqual(rerun, [ran])
+        # BaseTestResult.__eq__ only compares names.
+        self.assertEqual(
+            [(r.GetName(), r.GetType()) for r in results],
+            [
+                ('A#skipped', types.SKIP),
+                ('B#ran', types.PASS),
+                ('C#assumed', types.PASS),
+            ],
+        )
+        self.assertEqual(
+            self._obj._GetTestsToRetry(
+                [group], base_test_result.TestRunResults()
+            ),
+            [skipped, ran, assumed],
         )
 
 

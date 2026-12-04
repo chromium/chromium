@@ -19,6 +19,8 @@ class InstrumentationTestResult(base_test_result.BaseTestResult):
           log: A string listing any errors.
         """
         super().__init__(full_name, test_type, dur, log)
+        # True if the test was skipped by an Assume rather than a SkipCheck.
+        self.skipped_by_assumption = False
         name_pieces = full_name.rsplit('#')
         if len(name_pieces) > 1:
             self._test_name = name_pieces[1]

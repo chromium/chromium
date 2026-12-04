@@ -175,7 +175,11 @@ _UNIT_TEST_MAX_GROUP_SIZE = 200
 # run.
 _NON_UNIT_TEST_MAX_GROUP_SIZE = 30
 
-_PICKLE_FORMAT_VERSION = 12
+_PICKLE_FORMAT_VERSION = 13
+
+
+class _SkippedWhenListedTests(list):
+    """Tests run in one invocation since SkipChecks skipped them when listed."""
 
 
 def _dict2list(d):
@@ -356,6 +360,7 @@ def _ParseTestListOutputFromChromiumListener(output):
                 {
                     'method': bundle['method'],
                     'annotations': json.loads(bundle['method_annotations']),
+                    'ignored': bundle.get('ignored') == 'true',
                 }
             )
         elif 'class' in bundle and 'current' in bundle:
@@ -1283,7 +1288,13 @@ class LocalDeviceInstrumentationTestRun(
         use_androidx_runner = (
             not use_dexdump and not ti.has_chromium_test_listener
         )
-        pickle_extras = (use_dexdump, use_androidx_runner and run_disabled)
+        pickle_extras = (
+            use_dexdump,
+            use_androidx_runner and run_disabled,
+            # Listed tests note which tests the device skips.
+            sorted(d.build_fingerprint for d in self._env.devices),
+            list(ti.flags),
+        )
         raw_tests, pickle_path = self._GetTestsFromPickle(pickle_extras)
 
         if raw_tests is None:
@@ -1330,7 +1341,41 @@ class LocalDeviceInstrumentationTestRun(
         tests = self._ApplyExternalSharding(
             tests, ti.external_shard_index, ti.total_external_shards
         )
-        return tests
+        return self._PackSkippedWhenListedTests(tests)
+
+    def _PackSkippedWhenListedTests(self, tests):
+        """Packs invocations whose tests were all skipped when listed.
+
+        Each `am instrument` costs ~1s even when SkipChecks skip all of its
+        tests. The runner's SkipChecks reported these tests as skipped when
+        listing them. This runs after sharding, so each shard runs the same
+        tests.
+        """
+        if self._test_instance.GetRunDisabledFlag():
+            # Listing does not pass --run-disabled, so DisableIf answers differ.
+            return tests
+        # Invocations that are not packed, and packs as
+        # (invocations, their tests).
+        unpacked, packs = [], []
+        for t in tests:
+            group = t if isinstance(t, list) else [t]
+            # Parameterized flags are set per invocation (see _RunTest), and
+            # listing did not see them.
+            if not all(
+                x.get('ignored_when_listed') and 'flags' not in x for x in group
+            ):
+                unpacked.append(t)
+            elif (
+                packs
+                and len(packs[-1][1]) + len(group)
+                <= _NON_UNIT_TEST_MAX_GROUP_SIZE
+            ):
+                packs[-1][0].append(t)
+                packs[-1][1].extend(group)
+            else:
+                packs.append(([t], _SkippedWhenListedTests(group)))
+        # Packing a single invocation would not save anything.
+        return unpacked + [p if len(o) > 1 else o[0] for o, p in packs]
 
     # override
     def GetTestsForListing(self):
@@ -1424,7 +1469,50 @@ class LocalDeviceInstrumentationTestRun(
         return instrumentation_test_instance.GetUniqueTestName(test)
 
     # override
+    def _GetTestsToRetry(self, tests, try_results):
+        # Retry tests of a pack one by one, in their own invocations.
+        tests = [
+            x
+            for t in tests
+            for x in (t if isinstance(t, _SkippedWhenListedTests) else [t])
+        ]
+        return super()._GetTestsToRetry(tests, try_results)
+
+    def _RunSkippedWhenListedTests(self, device, tests):
+        """Runs a pack of tests in one invocation.
+
+        The tests still run so that the device reports them as skipped, as it
+        does when they run in separate invocations. SkipChecks skip them
+        without running any test code. Listing is only a hint, so any test
+        that the device does not skip by a SkipCheck is rerun alone, and only
+        that result is kept.
+        """
+        results, _ = self._RunTest(device, list(tests))
+        # Only keep skips by SkipChecks: they happen before any test code runs,
+        # so they cannot depend on earlier tests in the pack. Assume skips
+        # happen after the test's rules and @Before ran here.
+        skipped = set(
+            r.GetName()
+            for r in results
+            if r.GetType() == base_test_result.ResultType.SKIP
+            and not r.skipped_by_assumption
+        )
+        results = [r for r in results if r.GetName() in skipped]
+        tests_to_rerun = []
+        for t in tests:
+            name = self._GetUniqueTestName(t)
+            if name not in skipped:
+                # E.g. a @Restriction(INTERNET) test listed while offline.
+                logging.warning('Rerunning not skipped test %s alone.', name)
+                solo_results, solo_rerun = self._RunTest(device, t)
+                results += solo_results
+                tests_to_rerun += solo_rerun or []
+        return results, tests_to_rerun or None
+
+    # override
     def _RunTest(self, device, test):
+        if isinstance(test, _SkippedWhenListedTests):
+            return self._RunSkippedWhenListedTests(device, test)
         extras = {_EXTRA_DISABLE_ANALYTICS: 'true'}
 
         if self._test_instance.GetRunDisabledFlag():

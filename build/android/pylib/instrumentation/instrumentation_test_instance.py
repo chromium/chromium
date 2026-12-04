@@ -233,6 +233,7 @@ def GenerateTestResults(
                 == instrumentation_parser.STATUS_CODE_ASSUMPTION_FAILURE
             ):
                 current_result.SetType(base_test_result.ResultType.SKIP)
+                current_result.skipped_by_assumption = True
             else:
                 if status_code not in (
                     instrumentation_parser.STATUS_CODE_ERROR,
@@ -1308,6 +1309,8 @@ class InstrumentationTestInstance(test_instance.TestInstance):
                         'annotations': annotations,
                     }
                 )
+                if method.get('ignored'):
+                    inflated_tests[-1]['ignored_when_listed'] = True
         return inflated_tests
 
     def _ParameterizeTestsWithFlags(self, tests):
