@@ -42,6 +42,7 @@ namespace {
 constexpr const char* kDisallowedFeatures[] = {
     // Manifest constants.
     extensions::manifest_keys::kAction,
+    extensions::manifest_keys::kAgent,
     extensions::manifest_keys::kApp,
     extensions::manifest_keys::kAutomation,
     extensions::manifest_keys::kBackForwardCache,

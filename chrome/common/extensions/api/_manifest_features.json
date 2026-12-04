@@ -7,6 +7,13 @@
 // well as feature.h, simple_feature.h, and feature_provider.h.
 
 {
+  "agent": {
+    "channel": "canary",
+    "extension_types": ["extension"],
+    "feature_flag": "ApiAgent",
+    "location": "unpacked",
+    "min_manifest_version": 3
+  },
   "app.linked_icons": {
     "channel": "stable",
     "extension_types": ["hosted_app"]

@@ -119,6 +119,8 @@ BASE_FEATURE(kApiDesktopAndroidNativeMessagingBypassExtensionAllowlist,
 
 BASE_FEATURE(kApiSidebar, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kApiAgent, base::FEATURE_DISABLED_BY_DEFAULT);
+
 ///////////////////////////////////////////////////////////////////////////////
 // Other Features
 ///////////////////////////////////////////////////////////////////////////////

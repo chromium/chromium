@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "build/build_config.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/common/extensions/api/omnibox/omnibox_handler.h"
 #include "chrome/common/extensions/api/side_panel/side_panel_info.h"
 #include "chrome/common/extensions/api/sidebar/sidebar_info.h"
@@ -26,6 +27,7 @@
 namespace extensions {
 
 void RegisterChromeManifestHandlers(ManifestHandlerRegistry* registry) {
+  registry->RegisterHandler(std::make_unique<AgentManifestHandler>());
   registry->RegisterHandler(std::make_unique<AppLaunchManifestHandler>());
   registry->RegisterHandler(std::make_unique<MinimumChromeVersionChecker>());
   registry->RegisterHandler(std::make_unique<NativelyConnectableHandler>());

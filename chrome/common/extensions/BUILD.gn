@@ -11,6 +11,7 @@ source_set("extensions") {
   # The files that can be included from other modules.
   public = [
     "activity_log_policy_util.h",
+    "api/agent/agent_info.h",
     "api/notifications/notification_style.h",
     "api/omnibox/omnibox_handler.h",
     "api/side_panel/side_panel_info.h",
@@ -33,6 +34,7 @@ source_set("extensions") {
   # Files that can only be included from here.
   sources = [
     "activity_log_policy_util.cc",
+    "api/agent/agent_info.cc",
     "api/notifications/notification_style.cc",
     "api/omnibox/omnibox_handler.cc",
     "api/side_panel/side_panel_info.cc",
@@ -146,6 +148,7 @@ source_set("unit_tests") {
     "manifest_handlers/settings_overrides_handler_unittest.cc",
     "manifest_handlers/theme_handler_unittest.cc",
     "manifest_handlers/theme_manifest_unittest.cc",
+    "manifest_tests/extension_manifests_agent_unittest.cc",
     "manifest_tests/extension_manifests_background_unittest.cc",
     "manifest_tests/extension_manifests_chromepermission_unittest.cc",
     "manifest_tests/extension_manifests_contentsecuritypolicy_unittest.cc",
