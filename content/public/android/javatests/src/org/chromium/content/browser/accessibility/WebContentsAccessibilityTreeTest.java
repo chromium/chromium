@@ -1634,10 +1634,8 @@ public class WebContentsAccessibilityTreeTest {
         performApgPatternThirdPartyTest("disclosure/examples/disclosure-faq.html");
     }
 
-    // TODO(crbug.com/545647752): disabled due to flakiness
     @Test
     @SmallTest
-    @DisabledTest(message = "b/545647752")
     public void test_ariaApgPatternThirdPartyDisclosureImageDescription() {
         performApgPatternThirdPartyTest("disclosure/examples/disclosure-image-description.html");
     }
