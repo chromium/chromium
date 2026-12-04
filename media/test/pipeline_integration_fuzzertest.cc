@@ -5,6 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/at_exit.h"
@@ -14,6 +17,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/no_destructor.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
@@ -27,7 +31,6 @@
 #include "media/test/pipeline_integration_test_base.h"
 #include "media/test/test_media_source.h"
 #include "testing/libfuzzer/libfuzzer_base_wrappers.h"
-#include "third_party/googletest/src/googletest/src/gtest-internal-inl.h"
 
 namespace {
 
@@ -268,14 +271,6 @@ DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(const base::span<const uint8_t> bytes) {
   static const base::NoDestructor<Environment> env;
   FuzzerVariant variant = PIPELINE_FUZZER_VARIANT;
 
-  // These tests use GoogleTest assertions without using the GoogleTest
-  // framework. While this is the case, tell GoogleTest's stack trace getter
-  // that GoogleTest is being left now so that there is a basis for traces
-  // collected upon assertion failure. TODO(crbug.com/40113640): use
-  // RUN_ALL_TESTS() and remove this code.
-  ::testing::internal::GetUnitTestImpl()
-      ->os_stack_trace_getter()
-      ->UponLeavingGTest();
   if (variant == SRC) {
     media::ProgressivePipelineIntegrationFuzzerTest test;
     test.RunTest(bytes);

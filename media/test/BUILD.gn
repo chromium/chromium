@@ -169,7 +169,6 @@ foreach(variant, pipeline_integration_fuzzer_variants) {
       "//base/test:test_support",
       "//media:test_support",
       "//testing/gmock",
-      "//testing/gtest",
       "//testing/libfuzzer:libfuzzer_base_wrappers",
       "//ui/gfx:test_support",
     ]
