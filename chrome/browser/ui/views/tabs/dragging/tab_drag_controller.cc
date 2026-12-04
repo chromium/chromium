@@ -367,7 +367,7 @@ class TabDragController::SourceTabStripEmptinessTracker
   }
 
   const raw_ptr<TabStripModel, AcrossTasksDanglingUntriaged> tab_strip_;
-  const raw_ptr<TabDragController, AcrossTasksDanglingUntriaged> parent_;
+  const raw_ptr<TabDragController> parent_;
 };
 
 class TabDragController::DraggedTabsClosedTracker
@@ -399,7 +399,7 @@ class TabDragController::DraggedTabsClosedTracker
   }
 
  private:
-  const raw_ptr<TabDragController, DanglingUntriaged> parent_;
+  const raw_ptr<TabDragController> parent_;
 };
 
 ///////////////////////////////////////////////////////////////////////////////

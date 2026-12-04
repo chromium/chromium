@@ -424,14 +424,13 @@ class TabContainer : public views::View,
   // the remove animation completes.
   views::ViewModelT<Tab> tabs_view_model_;
 
-  const raw_ref<TabContainerController, DanglingUntriaged> controller_;
+  const raw_ref<TabContainerController> controller_;
 
   const raw_ptr<TabHoverCardController, AcrossTasksDanglingUntriaged>
       hover_card_controller_;
 
   // May be nullptr in tests.
-  const raw_ptr<TabDragPositioningDelegateBase, DanglingUntriaged>
-      drag_position_delegate_;
+  const raw_ptr<TabDragPositioningDelegateBase> drag_position_delegate_;
 
   const raw_ref<TabSlotController> tab_slot_controller_;
 

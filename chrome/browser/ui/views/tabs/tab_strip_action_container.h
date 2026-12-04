@@ -118,7 +118,7 @@ class TabStripActionContainer : public views::View,
   // View where, if the mouse is currently over its bounds, the expansion state
   // will not change. Changes will be staged until after the mouse exits the
   // bounds of this View.
-  raw_ptr<View, DanglingUntriaged> locked_expansion_view_ = nullptr;
+  raw_ptr<View> locked_expansion_view_ = nullptr;
 
   // MouseWatcher is used to lock and unlock the expansion state of this
   // container.

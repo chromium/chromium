@@ -38,7 +38,7 @@ class TabSlotAnimationDelegate : public gfx::AnimationDelegate,
   TabSlotView* slot_view() { return slot_view_; }
 
  private:
-  const raw_ptr<TabContainer, DanglingUntriaged> tab_container_;
+  const raw_ptr<TabContainer> tab_container_;
   raw_ptr<TabSlotView, AcrossTasksDanglingUntriaged> slot_view_;
   base::ScopedObservation<views::View, views::ViewObserver> view_observation_{
       this};

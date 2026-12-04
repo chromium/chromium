@@ -1154,7 +1154,7 @@ class TabStrip::TabDragContextImpl : public TabDragContext,
     return tab_strip_->GetBrowserWindowInterface()->GetTabStripModel();
   }
 
-  const raw_ptr<TabStrip, DanglingUntriaged> tab_strip_;
+  const raw_ptr<TabStrip> tab_strip_;
 
   // Responsible for animating tabs during drag sessions.
   views::BoundsAnimator bounds_animator_;

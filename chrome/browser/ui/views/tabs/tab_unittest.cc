@@ -341,6 +341,8 @@ class TabContentsTest : public ChromeViewsTestBase {
 
   void TearDown() override {
     // All windows need to be closed before tear down.
+    controller_ = nullptr;
+    tab_strip_ = nullptr;
     widget_.reset();
 
     ChromeViewsTestBase::TearDown();
@@ -393,8 +395,8 @@ class TabContentsTest : public ChromeViewsTestBase {
   TestingProfile* profile() { return &profile_; }
 
   // Owned by TabStrip.
-  raw_ptr<FakeBaseTabStripController, DanglingUntriaged> controller_ = nullptr;
-  raw_ptr<TabStrip, DanglingUntriaged> tab_strip_ = nullptr;
+  raw_ptr<FakeBaseTabStripController> controller_ = nullptr;
+  raw_ptr<TabStrip> tab_strip_ = nullptr;
   std::unique_ptr<views::Widget> widget_;
 
   TestingProfile profile_;

@@ -153,6 +153,9 @@ class TabStripTestBase : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
+    controller_ = nullptr;
+    tab_strip_ = nullptr;
+    tab_strip_parent_ = nullptr;
     widget_.reset();
     ChromeViewsTestBase::TearDown();
   }
@@ -207,9 +210,9 @@ class TabStripTestBase : public ChromeViewsTestBase {
   }
 
   // Owned by TabStrip.
-  raw_ptr<FakeBaseTabStripController, DanglingUntriaged> controller_ = nullptr;
-  raw_ptr<TabStrip, DanglingUntriaged> tab_strip_ = nullptr;
-  raw_ptr<views::View, DanglingUntriaged> tab_strip_parent_ = nullptr;
+  raw_ptr<FakeBaseTabStripController> controller_ = nullptr;
+  raw_ptr<TabStrip> tab_strip_ = nullptr;
+  raw_ptr<views::View> tab_strip_parent_ = nullptr;
   std::unique_ptr<views::Widget> widget_;
 
   ui::MouseEvent dummy_event_ = ui::MouseEvent(ui::EventType::kMousePressed,

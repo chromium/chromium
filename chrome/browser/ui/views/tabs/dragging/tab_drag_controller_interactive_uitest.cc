@@ -1430,6 +1430,13 @@ class DetachToBrowserTabDragControllerTest
         prefs::kSplitViewDragAndDropEnabled, false);
   }
 
+#if BUILDFLAG(IS_CHROMEOS)
+  void TearDownOnMainThread() override {
+    root_ = nullptr;
+    TabDragControllerTest::TearDownOnMainThread();
+  }
+#endif
+
   InputSource input_source() override {
     return std::get<1>(GetParam()).contains("mouse")
                ? InputSource::INPUT_SOURCE_MOUSE
@@ -1620,7 +1627,7 @@ class DetachToBrowserTabDragControllerTest
   }
 
   // The root window for the event generator.
-  raw_ptr<aura::Window, DanglingUntriaged> root_ = nullptr;
+  raw_ptr<aura::Window> root_ = nullptr;
 #endif
 
  private:
