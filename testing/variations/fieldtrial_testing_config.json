@@ -19399,6 +19399,26 @@
             ]
         }
     ],
+    "SpareRendererForPrivilegedWebContents": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SpareRendererForPrivilegedWebContents"
+                    ]
+                }
+            ]
+        }
+    ],
     "SpdyHeadersToHttpResponseUseBuilder": [
         {
             "platforms": [
