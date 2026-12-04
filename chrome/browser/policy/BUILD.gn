@@ -343,6 +343,7 @@ source_set("policy_specific_browser_tests") {
     "test/certificate_transparency_policy_browsertest.cc",
     "test/default_file_system_read_guard_setting_policy_browsertest.cc",
     "test/disable_3d_apis_policy_browsertest.cc",
+    "test/file_system_access_policy_browsertest.cc",
     "test/file_system_read_ask_for_urls_policy_browsertest.cc",
     "test/file_system_write_guard_policy_browsertest.cc",
     "test/force_foreground_priority_for_urls_policy_browsertest.cc",
