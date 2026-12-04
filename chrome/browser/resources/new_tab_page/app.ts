@@ -952,7 +952,13 @@ export class AppElement extends AppElementBase {
             this.rhsWidth_ >= REALBOX_SECONDARY_SIDE_MIN_WIDTH_PX;
       });
     }
-    this.rhsWrapperResizeObserver_.observe(this.$.rhsWrapper);
+    // The border box is not affected by #rhsWrapper's horizontal scrollbar.
+    // When the RHS narrows, the shortcuts and modules can overflow and show the
+    // scrollbar until this observer passes a new width, which removes the
+    // scrollbar in the same frame. Without border-box, that would re-trigger
+    // this observer, causing a ResizeObserver loop error.
+    this.rhsWrapperResizeObserver_.observe(
+        this.$.rhsWrapper, {box: 'border-box'});
   }
 
   protected onRhsContentScroll_() {
@@ -1366,8 +1372,8 @@ export class AppElement extends AppElementBase {
 
   protected onVoiceSearchRecordingStopped_(e: CustomEvent<string>) {
     const query = e.detail;
-    const dialog = this.shadowRoot.querySelector<HTMLDialogElement>(
-        '#voiceSearchDialog');
+    const dialog =
+        this.shadowRoot.querySelector<HTMLDialogElement>('#voiceSearchDialog');
     if (dialog) {
       dialog.close();
     }
@@ -1452,8 +1458,7 @@ export class AppElement extends AppElementBase {
   }
 
   private onModulesLoadedChange_() {
-    if (this.modulesLoaded_ &&
-        loadTimeData.getBoolean('modulesEnabled')) {
+    if (this.modulesLoaded_ && loadTimeData.getBoolean('modulesEnabled')) {
       recordDuration(
           'NewTabPage.Modules.ShownTime', WindowProxy.getInstance().now());
     }
