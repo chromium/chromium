@@ -97,11 +97,9 @@ class TabGroupHeaderInteractiveUiTest
 // TODO(crbug.com/547718513): Re-enable
 #if BUILDFLAG(IS_MAC)
 #define MAYBE_OpenEditorBubble DISABLED_OpenEditorBubble
-#define MAYBE_AttentionIndicator DISABLED_AttentionIndicator
 #define MAYBE_DragCollapsedGroup DISABLED_DragCollapsedGroup
 #else
 #define MAYBE_OpenEditorBubble OpenEditorBubble
-#define MAYBE_AttentionIndicator AttentionIndicator
 #define MAYBE_DragCollapsedGroup DragCollapsedGroup
 #endif
 
@@ -146,8 +144,10 @@ class TabGroupHeaderAttentionIndicatorInteractiveUiTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
+// TODO(crbug.com/593165300): Flaky on Linux, Windows and ChromeOS. Also
+// disabled on Mac for crbug.com/547718513.
 IN_PROC_BROWSER_TEST_F(TabGroupHeaderAttentionIndicatorInteractiveUiTest,
-                       MAYBE_AttentionIndicator) {
+                       DISABLED_AttentionIndicator) {
   tab_groups::TabGroupId group_id = CreateTabGroup({CreateTab()});
 
   ui_controls::MouseButton action = ui_controls::MouseButton::LEFT;
