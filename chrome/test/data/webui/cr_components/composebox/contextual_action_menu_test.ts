@@ -1782,8 +1782,11 @@ suite('ContextualActionMenu', () => {
     const dialog = actionMenu.$.menu.getDialog();
     assertTrue(actionMenu.$.menu.open);
 
-    const expectedMaxHeight =
-        Math.min(DEFAULT_MAX_MENU_HEIGHT_PX, window.innerHeight - VIEWPORT_BUFFER_PX);
+    const expectedMaxHeight = Math.max(
+        MIN_MENU_HEIGHT_PX,
+        Math.min(
+            DEFAULT_MAX_MENU_HEIGHT_PX,
+            window.innerHeight - VIEWPORT_BUFFER_PX * 2));
     assertEquals(expectedMaxHeight, dialog.offsetHeight);
 
     const style = window.getComputedStyle(dialog);
