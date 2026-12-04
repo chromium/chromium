@@ -51,6 +51,7 @@
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/metrics/page_resource_monitor.h"
 #include "components/performance_manager/public/priority/priority_voting_system.h"
+#include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/performance_manager/public/user_tuning/tab_revisit_tracker.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -369,8 +370,6 @@ void ChromeBrowserMainExtraPartsPerformanceManager::PostCreateThreads() {
   profile_discard_opt_out_list_helper_ = std::make_unique<
       performance_manager::user_tuning::ProfileDiscardOptOutListHelper>();
 
-#if !BUILDFLAG(IS_ANDROID)
-
   // Only create the per-origin force foreground priority list helper if the
   // policy to force foreground priority for all tabs is disabled. If that
   // policy is enabled, the per-origin list is redundant.
@@ -381,6 +380,8 @@ void ChromeBrowserMainExtraPartsPerformanceManager::PostCreateThreads() {
         std::make_unique<performance_manager::user_tuning::
                              ProfileForceForegroundPriorityListHelper>();
   }
+
+#if !BUILDFLAG(IS_ANDROID)
 
   // Create the UserPerformanceTuningManager and BatterySaverMode here so that
   // early UI code can register observers, but only start them in
@@ -483,18 +484,16 @@ void ChromeBrowserMainExtraPartsPerformanceManager::PostMainMessageLoopRun() {
   page_live_state_data_helper_.reset();
   page_load_metrics_observer_.reset();
 
-#if BUILDFLAG(IS_ANDROID)
-  profile_discard_opt_out_list_helper_.reset();
-#else
+#if !BUILDFLAG(IS_ANDROID)
   battery_saver_mode_manager_.reset();
   user_performance_tuning_manager_.reset();
   performance_detection_manager_.reset();
-  profile_discard_opt_out_list_helper_.reset();
-  profile_force_foreground_priority_list_helper_.reset();
 
   if (battery_state_sampler_)
     battery_state_sampler_->Shutdown();
 #endif
+  profile_discard_opt_out_list_helper_.reset();
+  profile_force_foreground_priority_list_helper_.reset();
 
   // Releasing `performance_manager_lifetime_` will tear down the registry and
   // graph safely.

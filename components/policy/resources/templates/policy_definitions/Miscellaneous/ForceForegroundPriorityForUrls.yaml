@@ -26,6 +26,7 @@ schema:
     type: string
   type: array
 supported_on:
+- android:161-
 - chrome.*:149-
 - chrome_os:149-
 tags: []

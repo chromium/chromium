@@ -7,7 +7,10 @@
 #include <utility>
 
 #include "base/json/values_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
+#include "build/build_config.h"
+#include "components/performance_manager/public/features.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "content/public/test/browser_task_environment.h"
@@ -117,6 +120,35 @@ TEST_F(MemorySaverModePrefMigrationTest, MigrateMultiStateModePref) {
 
   EXPECT_EQ(pref_service_.GetInteger(kMemorySaverModeState),
             static_cast<int>(MemorySaverModeState::kEnabled));
+}
+
+TEST(ForceForegroundPriorityPrefTest, IsEnabledForAllTabs) {
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, local-state desktop prefs are not registered, so checking an
+  // unregistered `PrefService` must return false without crashing.
+  TestingPrefServiceSimple pref_service;
+  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+
+  base::test::ScopedFeatureList feature_list(
+      features::kForceForegroundPriorityForAllTabs);
+  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+#else
+  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(nullptr));
+
+  TestingPrefServiceSimple pref_service;
+  RegisterLocalStatePrefs(pref_service.registry());
+  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+
+  pref_service.SetBoolean(kForceForegroundPriorityForAllTabs, true);
+  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+
+  pref_service.SetBoolean(kForceForegroundPriorityForAllTabs, false);
+  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+
+  base::test::ScopedFeatureList feature_list(
+      features::kForceForegroundPriorityForAllTabs);
+  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+#endif
 }
 
 }  // namespace performance_manager::user_tuning::prefs

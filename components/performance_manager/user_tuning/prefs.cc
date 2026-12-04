@@ -10,8 +10,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/json/values_util.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/performance_manager/public/features.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -20,10 +22,19 @@
 namespace performance_manager::user_tuning::prefs {
 
 bool IsForceForegroundPriorityForAllTabsEnabled(PrefService* pref_service) {
-  return base::FeatureList::IsEnabled(
-             features::kForceForegroundPriorityForAllTabs) ||
-         (pref_service &&
-          pref_service->GetBoolean(kForceForegroundPriorityForAllTabs));
+  if (base::FeatureList::IsEnabled(
+          features::kForceForegroundPriorityForAllTabs)) {
+    return true;
+  }
+#if !BUILDFLAG(IS_ANDROID)
+  // `ForceForegroundPriorityForAllTabs` is not supported on Android and
+  // `RegisterLocalStatePrefs()` is not called for Android local state.
+  if (pref_service &&
+      pref_service->GetBoolean(kForceForegroundPriorityForAllTabs)) {
+    return true;
+  }
+#endif
+  return false;
 }
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
