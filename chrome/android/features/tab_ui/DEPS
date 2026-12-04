@@ -136,9 +136,6 @@ specific_include_rules = {
   "TabListMediator.*\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManager.java",
   ],
-  "TabOverflowMenuCoordinator\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinator.java",
-  ],
   "TabSearchOverlayCoordinator.*\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/app/tabmodel/ArchivedTabModelOrchestrator.java",

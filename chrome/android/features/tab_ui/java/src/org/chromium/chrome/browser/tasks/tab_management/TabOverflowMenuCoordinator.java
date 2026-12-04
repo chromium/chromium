@@ -32,7 +32,6 @@ import androidx.appcompat.content.res.AppCompatResources;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.RequiresNonNull;
-import org.chromium.chrome.browser.compositor.overlays.strip.TabGroupContextMenuCoordinator;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.InstanceInfo;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
@@ -143,7 +142,7 @@ public abstract class TabOverflowMenuCoordinator<T>
     }
 
     /**
-     * Implemented in {@link TabGroupContextMenuCoordinator} to initialize the custom view for the
+     * Implemented in {@code TabGroupContextMenuCoordinator} to initialize the custom view for the
      * tab group context menu. This method inflates necessary components, including the color picker
      * and group title text.
      *
@@ -404,7 +403,7 @@ public abstract class TabOverflowMenuCoordinator<T>
 
     /**
      * Resizes the menu if the menu holder is available. This is used to adjust the menu size when
-     * adding collaboration items for {@link TabGroupContextMenuCoordinator}.
+     * adding collaboration items for {@code TabGroupContextMenuCoordinator}.
      */
     protected void resizeMenu() {
         FlyoutController<TabOverflowMenuHolder<T>> controller =
