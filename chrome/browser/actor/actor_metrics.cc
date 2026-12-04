@@ -106,6 +106,16 @@ void RecordToolTimings(
   }
 }
 
+void RecordActorActActionCount(size_t action_count) {
+  base::UmaHistogramCounts100("Actor.ExecutionEngine.Act.ActionCount",
+                              action_count);
+}
+
+void RecordActorBundleSkippedWaits(size_t skipped_waits) {
+  base::UmaHistogramCounts100("Actor.ExecutionEngine.Bundle.SkippedWaits",
+                              skipped_waits);
+}
+
 void RecordActionResultCodeAfterSkippedWait(
     actor::mojom::ActionResultCode action_result_code) {
   base::UmaHistogramSparse(

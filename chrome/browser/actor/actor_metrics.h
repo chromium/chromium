@@ -54,6 +54,8 @@ void RecordToolTimings(
     base::TimeDelta execution_duration,
     std::optional<base::TimeDelta> page_stabilization_duration);
 
+void RecordActorActActionCount(size_t action_count);
+void RecordActorBundleSkippedWaits(size_t skipped_waits);
 void RecordActionResultCodeAfterSkippedWait(
     actor::mojom::ActionResultCode action_result_code);
 

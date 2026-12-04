@@ -315,6 +315,22 @@ chromium-metrics-reviews@google.com.
   <token key="UiEvent" variants="UiEvent"/>
 </histogram>
 
+<histogram name="Actor.ExecutionEngine.Act.ActionCount" units="actions"
+    expires_after="2027-05-01">
+  <owner>ndestin@google.com</owner>
+  <owner>weiguo@google.com</owner>
+  <owner>yuhengh@google.com</owner>
+  <owner>chrome-synapse-team@google.com</owner>
+  <summary>
+    Number of actions in an ExecutionEngine::Act() sequence, including any
+    enqueued follow-up actions. This is the planned sequence length, so it
+    includes actions that never ran because the sequence ended early. One Act()
+    sequence can contain several page-action bundles as well as non-page
+    actions. Recorded once when Act() completes, regardless of whether
+    ActorStabilizeOncePerBundle is enabled.
+  </summary>
+</histogram>
+
 <histogram name="Actor.ExecutionEngine.Action.ResultCode"
     enum="ActionResultCode" expires_after="2027-04-18">
   <owner>kmg@google.com</owner>
@@ -341,6 +357,21 @@ chromium-metrics-reviews@google.com.
     action when it completes or fails, so the two counts cannot be directly
     divided as a subset. Includes failures before tool invocation as well as
     cancellation and pause codes (for example kTaskPaused).
+  </summary>
+</histogram>
+
+<histogram name="Actor.ExecutionEngine.Bundle.SkippedWaits" units="waits"
+    expires_after="2027-05-01">
+  <owner>ndestin@google.com</owner>
+  <owner>weiguo@google.com</owner>
+  <owner>yuhengh@google.com</owner>
+  <owner>chrome-synapse-team@google.com</owner>
+  <summary>
+    Number of full page-stabilization waits avoided by coalescing consecutive
+    same-document page actions during an ExecutionEngine::Act() sequence. Only
+    recorded when ActorStabilizeOncePerBundle is enabled. Recorded once when
+    Act() completes, summed across all bundles in the sequence (0 when no waits
+    were coalesced).
   </summary>
 </histogram>
 

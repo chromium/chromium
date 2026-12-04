@@ -601,6 +601,10 @@ class ExecutionEngine : public ToolDelegate,
   // the bundle was still pending when the in-progress ToolRequest started.
   bool tool_request_started_after_skipped_wait_ = false;
 
+  // Number of ToolRequests in the current `Act()` call, including enqueued
+  // follow-ups.
+  size_t act_action_count_ = 0;
+
   // Manages the registration lifetime of this engine's OriginGatingChecker with
   // the OriginGatingService. Automatically unregisters the checker upon
   // destruction.

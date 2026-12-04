@@ -2644,6 +2644,79 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
   }
 }
 
+TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
+       ActionCountAndSkippedWaitsMetrics) {
+  // With the flag disabled, ActionCount is still recorded as a baseline but
+  // SkippedWaits isn't.
+  {
+    base::test::ScopedFeatureList disabled;
+    disabled.InitAndDisableFeature(kActorStabilizeOncePerBundle);
+    base::HistogramTester histograms;
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2))),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectUniqueSample("Actor.ExecutionEngine.Act.ActionCount", 2,
+                                  1);
+    histograms.ExpectTotalCount("Actor.ExecutionEngine.Bundle.SkippedWaits", 0);
+  }
+
+  // A bundle of 3 page actions skips the waits of the first 2.
+  {
+    base::HistogramTester histograms;
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2)),
+                             MakeBundleClickRequest(base::Seconds(3))),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectUniqueSample("Actor.ExecutionEngine.Act.ActionCount", 3,
+                                  1);
+    histograms.ExpectUniqueSample("Actor.ExecutionEngine.Bundle.SkippedWaits",
+                                  2, 1);
+  }
+
+  // ActionCount includes enqueued follow-ups. The action enqueuing a follow-up
+  // and the follow-up itself don't defer their waits, so none are skipped.
+  {
+    base::HistogramTester histograms;
+    fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+      task_->GetExecutionEngine().EnqueueFollowupAction(
+          MakeBundleClickRequest(base::Seconds(3)));
+    }));
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2))),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectUniqueSample("Actor.ExecutionEngine.Act.ActionCount", 3,
+                                  1);
+    histograms.ExpectUniqueSample("Actor.ExecutionEngine.Bundle.SkippedWaits",
+                                  0, 1);
+  }
+
+  // When action 2 fails, ActionCount still records the planned length, and the
+  // failed action doesn't count as a skipped wait.
+  {
+    base::HistogramTester histograms;
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(
+                                 base::Seconds(2),
+                                 /*supports_paint_stability=*/true,
+                                 mojom::ClickType::kLeftOnOccludedTarget),
+                             MakeBundleClickRequest(base::Seconds(3))),
+               result.GetCallback());
+    ASSERT_EQ(result.Get().size(), 2u);
+    EXPECT_FALSE(result.Get()[1].tool_result.Ok());
+    histograms.ExpectUniqueSample("Actor.ExecutionEngine.Act.ActionCount", 3,
+                                  1);
+    histograms.ExpectUniqueSample("Actor.ExecutionEngine.Bundle.SkippedWaits",
+                                  0, 1);
+  }
+}
+
 class ExecutionEngineNavigationGatingTest : public ExecutionEngineTest {
  public:
   ExecutionEngineNavigationGatingTest() {

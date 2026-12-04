@@ -101,6 +101,12 @@ class ToolController {
   // complete. Requires `HasPendingObservation()` and no settle already in
   // flight.
   void SettlePendingObservation(base::OnceClosure callback);
+
+  // Resets, or returns and resets, the number of page-stabilization waits
+  // skipped by deferring the observation of a tool into the next one.
+  void ResetSkippedWaitsCount();
+  size_t TakeSkippedWaitsCount();
+
   static std::string StateToString(State state);
 
  private:
@@ -188,6 +194,7 @@ class ToolController {
   std::optional<PendingObservation> pending_observation_;
   // The delayer currently being waited on by `SettlePendingObservation()`.
   std::unique_ptr<ObservationDelayController> settling_delayer_;
+  size_t skipped_waits_count_ = 0;
 
   // ActorTask indirectly owns `this`.
   raw_ptr<ActorTask> task_;

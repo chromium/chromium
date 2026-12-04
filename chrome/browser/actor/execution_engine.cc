@@ -1540,6 +1540,8 @@ void ExecutionEngine::Act(std::vector<std::unique_ptr<ToolRequest>>&& requests,
 
   act_callback_ = std::move(callback);
   observation_strategy_ = TabObservationStrategy();
+  act_action_count_ = requests.size();
+  tool_controller_->ResetSkippedWaitsCount();
 
   dispatchers_.push(std::make_unique<BaseDispatcher>(std::move(requests)));
   ProcessNextFromDispatcher();
@@ -2057,6 +2059,11 @@ void ExecutionEngine::CompleteActCall(
   }
 
   RecordActionResultCode(result_code);
+  RecordActorActActionCount(act_action_count_);
+  const size_t skipped_waits = tool_controller_->TakeSkippedWaitsCount();
+  if (base::FeatureList::IsEnabled(kActorStabilizeOncePerBundle)) {
+    RecordActorBundleSkippedWaits(skipped_waits);
+  }
   observation_strategy_.Lock();
   PostTaskForActCallback(std::move(act_callback_),
                          std::move(*completed_results_),
@@ -2287,6 +2294,7 @@ void ExecutionEngine::EnqueueFollowupAction(
   // of ToolRequests).
   CHECK(IsExecutingBaseDispatcher());
   action->SetAsFollowup(base::PassKey<ExecutionEngine>());
+  ++act_action_count_;
   // Follow-ups act on behalf of the in-progress action, so they inherit its
   // observation delay behavior.
   action->SetSkipObservationDelay(

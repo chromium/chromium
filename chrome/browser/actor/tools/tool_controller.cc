@@ -358,8 +358,16 @@ void ToolController::DidFinishToolInvoke(ToolResult tool_result) {
   pending_observation_->start_delay =
       std::max(pending_observation_->start_delay,
                observation_page_stability_config_.start_delay);
-  pending_observation_->requires_page_stabilization |=
+  const bool requires_page_stabilization =
       RequiresPageStabilization(*tool_result.deprecated_action_result());
+  // A wait was skipped if an earlier tool in the bundle deferred one and this
+  // tool needed one too.
+  if (pending_observation_->requires_page_stabilization &&
+      requires_page_stabilization && tool_result.Ok()) {
+    ++skipped_waits_count_;
+  }
+  pending_observation_->requires_page_stabilization |=
+      requires_page_stabilization;
 
   // Leave the observation pending if the next request continues the bundle,
   // i.e. the caller's predicate confirms it acts on the same document and the
@@ -443,6 +451,14 @@ bool ToolController::HasPendingObservation() const {
 bool ToolController::HasPendingStabilization() const {
   return pending_observation_ &&
          pending_observation_->requires_page_stabilization;
+}
+
+void ToolController::ResetSkippedWaitsCount() {
+  skipped_waits_count_ = 0;
+}
+
+size_t ToolController::TakeSkippedWaitsCount() {
+  return std::exchange(skipped_waits_count_, 0);
 }
 
 void ToolController::SettlePendingObservation(base::OnceClosure callback) {
