@@ -102,10 +102,6 @@ constexpr base::TimeDelta kLockFailTimeout =
 constexpr base::TimeDelta kPostLockFailTimeout =
     base::Seconds(2 * kTimeoutMultiplier);
 
-// Amount of time to wait for our post unlock animation before giving up.
-constexpr base::TimeDelta kPostUnlockFailTimeout =
-    base::Seconds(2 * kTimeoutMultiplier);
-
 // Additional time to wait after starting the fast-close shutdown animation
 // before actually requesting shutdown, to give the animation time to finish.
 constexpr base::TimeDelta kShutdownRequestDelay = base::Milliseconds(50);
@@ -597,9 +593,6 @@ void LockStateController::OnLockStateChanged(bool locked) {
       kPauseTimeout);
 
   if (locked) {
-    animating_unlock_ = false;
-    pb_pressed_during_unlock_ = false;
-    post_unlock_fail_timer_.Stop();
     StartPostLockAnimation();
 
     lock_fail_timer_.Stop();
@@ -708,9 +701,6 @@ void LockStateController::StartUnlockAnimationBeforeLockUIDestroyed(
 
 void LockStateController::StartUnlockAnimationAfterLockUIDestroyed() {
   VLOG(1) << "StartUnlockAnimationAfterLockUIDestroyed";
-  animating_unlock_ = true;
-  post_unlock_fail_timer_.Start(FROM_HERE, kPostUnlockFailTimeout, this,
-                                &LockStateController::OnPostUnlockFailTimeout);
   auto next_animation_starter = base::BindOnce(
       &LockStateController::UnlockAnimationAfterLockUIDestroyedFinished,
       weak_ptr_factory_.GetWeakPtr());
@@ -780,22 +770,13 @@ void LockStateController::PostLockAnimationFinished(bool aborted) {
     std::move(lock_screen_displayed_callback_).Run();
 }
 
-void LockStateController::OnPostUnlockFailTimeout() {
-  VLOG(1) << "OnPostUnlockFailTimeout";
-  UnlockAnimationAfterLockUIDestroyedFinished(/*aborted=*/true);
-}
-
 void LockStateController::UnlockAnimationAfterLockUIDestroyedFinished(
     bool aborted) {
   VLOG(1) << "UnlockAnimationAfterLockUIDestroyedFinished: aborted=" << aborted;
-  if (!animating_unlock_) {
-    return;
-  }
   animating_unlock_ = false;
-  post_unlock_fail_timer_.Stop();
   if (pb_pressed_during_unlock_) {
+    Shell::Get()->session_controller()->LockScreen();
     pb_pressed_during_unlock_ = false;
-    LockWithoutAnimation();
   } else {
     Shell::Get()->wallpaper_controller()->UpdateWallpaperBlurForLockState(
         false);

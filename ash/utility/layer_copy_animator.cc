@@ -85,22 +85,15 @@ void LayerCopyAnimator::MaybeStartAnimation(
 
 void LayerCopyAnimator::OnLayerCopied(
     std::unique_ptr<ui::LayerWithExternalTexture> new_layer) {
-  if (fail_) {
+  if (fail_)
     return;
-  }
 
-  if (!new_layer) {
+  if (!new_layer)
     fail_ = true;
-    if (animation_requested_) {
-      FinishAndDelete(/*abort=*/true);
-    }
-    return;
-  }
 
   copied_layer_ = std::move(new_layer);
-  if (animation_requested_) {
+  if (animation_requested_ && !fail_)
     RunAnimation();
-  }
 }
 
 void LayerCopyAnimator::OnLayerAnimationEnded(
@@ -119,11 +112,8 @@ void LayerCopyAnimator::OnWindowBoundsChanged(aura::Window* window,
                                               const gfx::Rect& new_bounds,
                                               ui::PropertyChangeReason reason) {
   fail_ = true;
-  if (copied_layer_) {
+  if (copied_layer_)
     copied_layer_->GetAnimator()->StopAnimating();
-  } else if (animation_requested_) {
-    FinishAndDelete(/*abort=*/true);
-  }
 }
 
 void LayerCopyAnimator::RunAnimation() {

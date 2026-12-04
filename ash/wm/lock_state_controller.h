@@ -169,7 +169,6 @@ class ASH_EXPORT LockStateController : public aura::WindowTreeHostObserver,
   void LockAnimationCancelled(bool aborted);
   void PreLockAnimationFinished(bool request_lock, bool aborted);
   void PostLockAnimationFinished(bool aborted);
-  void OnPostUnlockFailTimeout();
   void UnlockAnimationAfterLockUIDestroyedFinished(bool aborted);
 
   // Stores properties of UI that have to be temporarily modified while locking.
@@ -315,11 +314,6 @@ class ASH_EXPORT LockStateController : public aura::WindowTreeHostObserver,
   // Started when we call StartPostLockAnimation. When it fires, we assume
   // that our request got dropped.
   base::OneShotTimer post_lock_fail_timer_;
-
-  // Started when we call `StartUnlockAnimationAfterLockUIDestroyed()`. When it
-  // fires, we assume the unlock animation completion callback was dropped so
-  // `animating_unlock_` does not remain stuck.
-  base::OneShotTimer post_unlock_fail_timer_;
 
   // Started when a cancelable shutdown requested and the shutdown animation
   // triggered. When it fires, the real non-cancelable shutdown will start.

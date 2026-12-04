@@ -907,59 +907,6 @@ TEST_P(LockStateControllerAnimationTest, TestHiddenWallpaperLockUnlock) {
   ExpectUnlockedState("14");
 }
 
-// Tests that a stalled post-unlock animation times out and clears
-// `animating_unlock_` so subsequent `LockWithoutAnimation()` calls still lock
-// the screen.
-TEST_F(LockStateControllerTest,
-       PostUnlockAnimationTimeoutClearsAnimatingUnlock) {
-  LockScreen();
-  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
-  ExpectLockedState("locked");
-
-  SuccessfulAuthentication(nullptr);
-  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
-  UnlockScreen();
-  EXPECT_TRUE(lock_state_test_api_->is_animating_unlock());
-  EXPECT_TRUE(lock_state_test_api_->post_unlock_fail_timer_is_running());
-
-  // Simulate the unlock animation completion callback never firing.
-  lock_state_test_api_->trigger_post_unlock_fail_timeout();
-  EXPECT_FALSE(lock_state_test_api_->is_animating_unlock());
-  EXPECT_FALSE(lock_state_test_api_->post_unlock_fail_timer_is_running());
-
-  lock_state_controller_->LockWithoutAnimation();
-  GetSessionControllerClient()->FlushForTest();
-  EXPECT_TRUE(lock_state_test_api_->is_animating_lock());
-  EXPECT_TRUE(Shell::Get()->session_controller()->IsScreenLocked());
-}
-
-// Tests that calling `LockWithoutAnimation()` during the post-unlock animation
-// re-locks via `LockWithoutAnimation()` once the unlock animation finishes so
-// the post-lock animation completes normally.
-TEST_F(LockStateControllerTest,
-       LockWithoutAnimationDuringPostUnlockAnimationRelocks) {
-  LockScreen();
-  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
-  ExpectLockedState("locked");
-
-  SuccessfulAuthentication(nullptr);
-  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
-  UnlockScreen();
-  ASSERT_TRUE(lock_state_test_api_->is_animating_unlock());
-
-  lock_state_controller_->LockWithoutAnimation();
-  EXPECT_FALSE(Shell::Get()->session_controller()->IsScreenLocked());
-
-  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
-  GetSessionControllerClient()->FlushForTest();
-  EXPECT_FALSE(lock_state_test_api_->is_animating_unlock());
-  EXPECT_TRUE(lock_state_test_api_->is_animating_lock());
-  EXPECT_TRUE(Shell::Get()->session_controller()->IsScreenLocked());
-
-  Advance(SessionStateAnimator::ANIMATION_SPEED_IMMEDIATE);
-  EXPECT_FALSE(lock_state_test_api_->is_animating_lock());
-}
-
 // Tests the default behavior of disabling the touchscreen when the screen is
 // turned off due to user inactivity.
 TEST_F(LockStateControllerTest, DisableTouchscreenForScreenOff) {
