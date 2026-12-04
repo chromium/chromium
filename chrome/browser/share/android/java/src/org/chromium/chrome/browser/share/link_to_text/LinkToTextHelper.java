@@ -255,6 +255,16 @@ public class LinkToTextHelper {
     }
 
     /**
+     * Returns whether {@code rfh} is the current outermost primary main frame of {@code
+     * webContents} (excluding subframes and fenced frames).
+     */
+    public static boolean isOutermostMainFrame(
+            @Nullable WebContents webContents, @Nullable RenderFrameHost rfh) {
+        if (webContents == null || rfh == null) return false;
+        return rfh.equals(webContents.getMainFrame()) && rfh.isOutermostMainFrame();
+    }
+
+    /**
      * This checks that the URL has a text fragment selector (e.g: #:~:text=selector) attached.
      *
      * @param url The url which may include the text fragment.

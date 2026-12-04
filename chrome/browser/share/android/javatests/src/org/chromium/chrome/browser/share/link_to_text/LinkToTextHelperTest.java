@@ -10,9 +10,12 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mockito;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.content_public.browser.RenderFrameHost;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -62,5 +65,23 @@ public class LinkToTextHelperTest {
     public void hasTextFragment_URLWithNoTextSelector() {
         GURL url = new GURL(VISIBLE_URL);
         Assert.assertEquals(false, LinkToTextHelper.hasTextFragment(url));
+    }
+
+    @Test
+    public void isOutermostMainFrameTest() {
+        WebContents webContents = Mockito.mock(WebContents.class);
+        RenderFrameHost mainFrame = Mockito.mock(RenderFrameHost.class);
+        RenderFrameHost subframe = Mockito.mock(RenderFrameHost.class);
+        Mockito.when(webContents.getMainFrame()).thenReturn(mainFrame);
+        Mockito.when(mainFrame.isOutermostMainFrame()).thenReturn(true);
+        Mockito.when(subframe.isOutermostMainFrame()).thenReturn(false);
+
+        Assert.assertTrue(LinkToTextHelper.isOutermostMainFrame(webContents, mainFrame));
+        Assert.assertFalse(LinkToTextHelper.isOutermostMainFrame(webContents, subframe));
+        Assert.assertFalse(LinkToTextHelper.isOutermostMainFrame(webContents, null));
+        Assert.assertFalse(LinkToTextHelper.isOutermostMainFrame(null, mainFrame));
+
+        Mockito.when(mainFrame.isOutermostMainFrame()).thenReturn(false);
+        Assert.assertFalse(LinkToTextHelper.isOutermostMainFrame(webContents, mainFrame));
     }
 }
