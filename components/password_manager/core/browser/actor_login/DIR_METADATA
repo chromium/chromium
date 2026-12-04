@@ -1,0 +1,25 @@
+mixins: "//components/password_manager/COMMON_METADATA"
+
+agentic_review {
+  capability_groups {
+    path_expression: "components/password_manager/core/browser/actor_login/.*\\.(?:cc|h|mm)"
+    path_expression_exclusion: ".*(?:_test|_unittest|_browsertest|_interactive_uitest|_fuzzer)\\..*"
+    path_expression_exclusion: ".*/(?:mock|fake|stub)_.*"
+    content_patterns: "(?:mqls_?logger_?\\b|ActorLoginQualityLoggerInterface|AutomatedPasswordChangeCredentialFiller)"
+    rules: "components/password_manager/core/browser/actor_login/knowledge_base/do-not-mix-password-change-flows-into-shared-mqls.md"
+  }
+  capability_groups {
+    path_expression: "components/password_manager/core/browser/actor_login/.*\\.(?:cc|h|mm)"
+    path_expression_exclusion: ".*(?:_test|_unittest|_browsertest|_interactive_uitest|_fuzzer)\\..*"
+    path_expression_exclusion: ".*/(?:mock|fake|stub)_.*"
+    content_patterns: "(?:immediatelyAvailableToLogin|ActorLoginFormFinder)"
+    rules: "components/password_manager/core/browser/actor_login/knowledge_base/set-immediately-available-to-login-via-form-finder.md"
+  }
+  capability_groups {
+    path_expression: "components/password_manager/core/browser/actor_login/.*\\.(?:cc|h|mm)"
+    path_expression_exclusion: ".*(?:_test|_unittest|_browsertest|_interactive_uitest|_fuzzer)\\..*"
+    path_expression_exclusion: ".*/(?:mock|fake|stub)_.*"
+    content_patterns: "(?:AttemptLogin|GetLastCommittedOriginForMainFrame|SchemefulSite::IsSameSite|ActorLoginCredentialFiller)"
+    rules: "components/password_manager/core/browser/actor_login/knowledge_base/validate-tab-site-before-filling-credentials.md"
+  }
+}
