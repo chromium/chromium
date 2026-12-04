@@ -285,8 +285,12 @@ public class LinkToTextCoordinator implements TabObserver {
             return;
         }
 
-        if (assumeNonNull(mTab.getWebContents()).getMainFrame()
-                != mTab.getWebContents().getFocusedFrame()) {
+        WebContents webContents = assumeNonNull(mTab.getWebContents());
+        RenderFrameHost targetFrame =
+                mChromeShareExtras.getRenderFrameHost() != null
+                        ? mChromeShareExtras.getRenderFrameHost()
+                        : webContents.getFocusedFrame();
+        if (!LinkToTextHelper.isOutermostMainFrame(webContents, targetFrame)) {
             if (!LinkToTextBridge.supportsLinkGenerationInIframe(new GURL(mShareUrl))) {
                 completeRequestWithFailure(LinkGenerationError.I_FRAME);
                 return;

@@ -119,6 +119,10 @@ public class LinkToTextCoordinatorTest {
                             return new GURL((String) invocation.getArguments()[0]);
                         });
         doNothing().when(mShareCallback).showShareSheet(any(), any(), anyLong());
+        RenderFrameHost defaultMainFrame = Mockito.mock(RenderFrameHost.class);
+        when(defaultMainFrame.isOutermostMainFrame()).thenReturn(true);
+        when(mWebContents.getMainFrame()).thenReturn(defaultMainFrame);
+        when(mWebContents.getFocusedFrame()).thenReturn(defaultMainFrame);
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mTab.getWindowAndroid()).thenReturn(mWindow);
         when(mTab.getContext()).thenReturn(mActivity);
@@ -272,6 +276,32 @@ public class LinkToTextCoordinatorTest {
         // Check that histogram will be recorded correctly.
         verify(mLinkToTextBridge, times(1))
                 .logFailureMetrics(any(), eq(LinkGenerationError.BLOCK_LIST));
+    }
+
+    @Test
+    public void shareLinkToTextTest_SubframeInExtrasWithFocusedMainFrame_FailsWithIframeError() {
+        RenderFrameHost mainFrame = Mockito.mock(RenderFrameHost.class);
+        RenderFrameHost subframe = Mockito.mock(RenderFrameHost.class);
+        when(mainFrame.isOutermostMainFrame()).thenReturn(true);
+        when(mWebContents.getMainFrame()).thenReturn(mainFrame);
+        // Simulate subframe transferring focus to the main frame before Share is tapped.
+        when(mWebContents.getFocusedFrame()).thenReturn(mainFrame);
+
+        ChromeShareExtras subframeShareExtras =
+                new ChromeShareExtras.Builder().setRenderFrameHost(subframe).build();
+        mLinkToTextCoordinator.initLinkToTextCoordinator(
+                mTab,
+                mShareCallback,
+                subframeShareExtras,
+                SHARE_START_TIME,
+                VISIBLE_URL,
+                SELECTED_TEXT,
+                false);
+        mLinkToTextCoordinator.shareLinkToText();
+
+        checkShowsShareSheetWithNoLink();
+        verify(mLinkToTextBridge, times(1))
+                .logFailureMetrics(any(), eq(LinkGenerationError.I_FRAME));
     }
 
     @Test
@@ -565,6 +595,7 @@ public class LinkToTextCoordinatorTest {
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         RenderFrameHost renderFrameHost = Mockito.mock(RenderFrameHost.class);
+        when(renderFrameHost.isOutermostMainFrame()).thenReturn(true);
         when(mWebContents.getMainFrame()).thenReturn(renderFrameHost);
         when(mWebContents.getFocusedFrame()).thenReturn(renderFrameHost);
 
@@ -631,6 +662,7 @@ public class LinkToTextCoordinatorTest {
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         RenderFrameHost renderFrameHost = Mockito.mock(RenderFrameHost.class);
+        when(renderFrameHost.isOutermostMainFrame()).thenReturn(true);
         when(mWebContents.getMainFrame()).thenReturn(renderFrameHost);
         when(mWebContents.getFocusedFrame()).thenReturn(renderFrameHost);
 
@@ -654,6 +686,7 @@ public class LinkToTextCoordinatorTest {
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         RenderFrameHost renderFrameHost = Mockito.mock(RenderFrameHost.class);
+        when(renderFrameHost.isOutermostMainFrame()).thenReturn(true);
         when(mWebContents.getMainFrame()).thenReturn(renderFrameHost);
         when(mWebContents.getFocusedFrame()).thenReturn(renderFrameHost);
 
@@ -679,6 +712,7 @@ public class LinkToTextCoordinatorTest {
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         RenderFrameHost renderFrameHost = Mockito.mock(RenderFrameHost.class);
+        when(renderFrameHost.isOutermostMainFrame()).thenReturn(true);
         when(mWebContents.getMainFrame()).thenReturn(renderFrameHost);
         when(mWebContents.getFocusedFrame()).thenReturn(renderFrameHost);
 
@@ -706,6 +740,7 @@ public class LinkToTextCoordinatorTest {
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         RenderFrameHost renderFrameHost = Mockito.mock(RenderFrameHost.class);
+        when(renderFrameHost.isOutermostMainFrame()).thenReturn(true);
         when(mWebContents.getMainFrame()).thenReturn(renderFrameHost);
         when(mWebContents.getFocusedFrame()).thenReturn(renderFrameHost);
 
