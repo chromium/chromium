@@ -7,14 +7,46 @@
 #import <UIKit/UIKit.h>
 
 #import "base/check_op.h"
+#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/main_application_delegate.h"
 #import "ios/chrome/browser/shared/coordinator/scene/chrome_connection_options.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_activation_level.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state_observer.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+
+// Observer that records `window.rootViewController` when `SceneState`
+// transitions to `SceneActivationLevelDisconnected`.
+@interface SceneDisconnectTestObserver : NSObject <SceneStateObserver>
+
+// Whether `SceneActivationLevelDisconnected` was observed.
+@property(nonatomic, readonly) BOOL hasObservedDisconnect;
+
+// Value of `sceneState.window.rootViewController` when
+// `-sceneState:transitionedToActivationLevel:` was called for
+// `SceneActivationLevelDisconnected`.
+@property(nonatomic, readonly) UIViewController* rootViewControllerAtDisconnect;
+
+@end
+
+@implementation SceneDisconnectTestObserver
+
+#pragma mark - SceneStateObserver
+
+- (void)sceneState:(SceneState*)sceneState
+    transitionedToActivationLevel:(SceneActivationLevel)level {
+  if (level == SceneActivationLevelDisconnected) {
+    _hasObservedDisconnect = YES;
+    _rootViewControllerAtDisconnect = sceneState.window.rootViewController;
+  }
+}
+
+@end
 
 namespace {
 
@@ -79,10 +111,18 @@ class ScopedSceneDelegate {
 
   ~ScopedSceneDelegate() {
     @autoreleasepool {
-      [delegate_ sceneDidDisconnect:scene_];
+      Disconnect();
       delegate_.window.windowScene = nil;
       delegate_ = nil;
       scene_ = nil;
+    }
+  }
+
+  // Disconnects the scene if it is still connected. Safe to call explicitly
+  // before destruction (subsequent calls are no-ops).
+  void Disconnect() {
+    if (delegate_.sceneState) {
+      [delegate_ sceneDidDisconnect:scene_];
     }
   }
 
@@ -100,6 +140,34 @@ class ScopedSceneDelegate {
 class SceneDelegateTest : public PlatformTest {
  public:
   SceneDelegateTest() = default;
+
+ protected:
+  // Disconnects a scene with `kClearRootViewControllerAfterSceneDisconnect` set
+  // to `clear_after_disconnect`, verifying `window.rootViewController` during
+  // and after the `SceneActivationLevelDisconnected` transition.
+  void VerifySceneDidDisconnectOrder(bool clear_after_disconnect) {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatureState(
+        kClearRootViewControllerAfterSceneDisconnect, clear_after_disconnect);
+
+    ScopedSceneDelegate scoped_delegate(
+        OCMClassMock([UISceneConnectionOptions class]));
+    UIWindow* window = scoped_delegate.delegate().window;
+    UIViewController* root_view_controller = [[UIViewController alloc] init];
+    window.rootViewController = root_view_controller;
+
+    SceneDisconnectTestObserver* observer =
+        [[SceneDisconnectTestObserver alloc] init];
+    [scoped_delegate.delegate().sceneState addObserver:observer];
+
+    scoped_delegate.Disconnect();
+
+    EXPECT_TRUE(observer.hasObservedDisconnect);
+    EXPECT_EQ(observer.rootViewControllerAtDisconnect,
+              clear_after_disconnect ? root_view_controller : nil);
+    EXPECT_EQ(window.rootViewController, nil);
+    EXPECT_EQ(scoped_delegate.delegate().sceneState, nil);
+  }
 
  private:
   ScopedMainApplicationDelegateInstaller main_application_delegate_installer_;
@@ -178,4 +246,22 @@ TEST_F(SceneDelegateTest, TestInitialConnectionWithChromeOptionsSetsIntent) {
   ScopedSceneDelegate scoped_delegate(chrome_options);
 
   EXPECT_TRUE(scoped_delegate.delegate().sceneState.startupHadExternalIntent);
+}
+
+// Tests that `-sceneDidDisconnect:` transitions `sceneState.activationLevel` to
+// `SceneActivationLevelDisconnected` before clearing
+// `window.rootViewController` when
+// `kClearRootViewControllerAfterSceneDisconnect` is enabled.
+TEST_F(SceneDelegateTest,
+       SceneDidDisconnectClearsRootViewControllerAfterDisconnect) {
+  VerifySceneDidDisconnectOrder(/*clear_after_disconnect=*/true);
+}
+
+// Tests that `-sceneDidDisconnect:` clears `window.rootViewController` before
+// transitioning `sceneState.activationLevel` to
+// `SceneActivationLevelDisconnected` when
+// `kClearRootViewControllerAfterSceneDisconnect` is disabled.
+TEST_F(SceneDelegateTest,
+       SceneDidDisconnectClearsRootViewControllerBeforeDisconnect) {
+  VerifySceneDidDisconnectOrder(/*clear_after_disconnect=*/false);
 }

@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
+#import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/chrome/test/earl_grey/test_switches.h"
@@ -836,6 +837,57 @@ id<GREYMatcher> ManagedProfileCreationDataMigrationDisabledSubtitleMatcher() {
   GREYAssert(
       [[ChromeEarlGrey currentProfileName] isEqualToString:personalProfileName],
       @"Profile should have been switched back to personal");
+}
+
+// Tests that forgetting the managed account while Settings is presented
+// switches back to the personal profile without crashing during scene
+// disconnect (regression test for crbug.com/573292697).
+- (void)testProfileSwitchOnForgetManagedAccountWithSettingsOpen {
+  FakeSystemIdentity* const personalIdentity =
+      [FakeSystemIdentity fakeIdentity1];
+  [SigninEarlGrey addFakeIdentity:personalIdentity];
+
+  FakeSystemIdentity* const managedIdentity =
+      [FakeSystemIdentity fakeManagedIdentity];
+  [SigninEarlGrey addFakeIdentity:managedIdentity];
+
+  [SigninEarlGreyUI signinWithFakeIdentity:personalIdentity];
+  NSString* personalProfileName = [ChromeEarlGrey currentProfileName];
+
+  // Switch to the managed account, which triggers a switch to a new managed
+  // profile.
+  OpenAccountMenu();
+  [[EarlGrey
+      selectElementWithMatcher:AccountMenuSecondaryAccountsButtonMatcher()]
+      performAction:grey_tap()];
+  ConfirmEnterpriseOnboardingScreen();
+
+  // Decline the history sync promo and dismiss the signed-in snackbar.
+  [ChromeEarlGrey waitForMatcher:HistoryScreenMatcher()];
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
+      performAction:grey_tap()];
+  [SigninEarlGreyUI dismissSigninConfirmationSnackbarForIdentity:managedIdentity
+                                                   assertVisible:YES];
+
+  GREYAssert(![[ChromeEarlGrey currentProfileName]
+                 isEqualToString:personalProfileName],
+             @"Profile should NOT be personal");
+
+  // Present the Settings modal so a `UIPresentationController` is active when
+  // the scene disconnects during profile switching.
+  [ChromeEarlGreyUI openSettingsMenu];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::SettingsCollectionView()];
+
+  // Forget `managedIdentity` from the device while Settings is open, triggering
+  // a profile switch back to the personal profile.
+  [SigninEarlGrey forgetFakeIdentity:managedIdentity];
+
+  [ChromeEarlGrey waitForCurrentProfileName:personalProfileName];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:IdentityDiscMatcher()];
+  [SigninEarlGrey verifySignedInWithFakeIdentity:personalIdentity];
 }
 
 - (void)testProfileDeletedOnManagedAccountGone {
