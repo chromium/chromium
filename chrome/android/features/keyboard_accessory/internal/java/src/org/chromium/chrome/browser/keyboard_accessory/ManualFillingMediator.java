@@ -149,6 +149,9 @@ class ManualFillingMediator
     private @MonotonicNonNull KeyboardAccessoryCoordinator mKeyboardAccessory;
     private @MonotonicNonNull AccessorySheetCoordinator mAccessorySheet;
     private boolean mWaitingForFetch;
+    // Monotonic counter incremented on each state transition so an ongoing transition can abort if
+    // a re-entrant transition starts while data or observers update.
+    private int mTransitionId;
     private @Nullable ChromeActivity mActivity; // Used to control the keyboard.
     private @MonotonicNonNull TabModelSelectorTabModelObserver mTabModelObserver;
     private @MonotonicNonNull BottomSheetController mBottomSheetController;
@@ -642,15 +645,23 @@ class ManualFillingMediator
 
     /**
      * If preconditions for a state are met, enforce the state's properties and trigger its effects.
+     *
      * @param extensionState The {@link KeyboardExtensionState} to transition into.
      */
     private void transitionIntoState(@KeyboardExtensionState int extensionState) {
         if (!meetsStatePreconditions(extensionState)) return;
-        TraceEvent.begin("ManualFillingMediator#transitionIntoState");
-        updateStyleAndControlSpaceForState(extensionState);
-        enforceStateProperties(extensionState); // Triggers a relayout. Call after changing insets.
-        updateKeyboard(extensionState);
-        TraceEvent.end("ManualFillingMediator#transitionIntoState");
+        final int transitionId = ++mTransitionId;
+        try (TraceEvent unused = TraceEvent.scoped("ManualFillingMediator#transitionIntoState")) {
+            updateStyleAndControlSpaceForState(extensionState);
+            // Updating the bottom inset synchronously notifies viewport inset observers, which can
+            // trigger a re-entrant state transition (e.g. to HIDDEN). Abort if another transition
+            // has started so stale view/keyboard side effects aren't applied.
+            if (mTransitionId != transitionId) return;
+            // Triggers a relayout. Call after changing insets.
+            enforceStateProperties(extensionState, transitionId);
+            if (mTransitionId != transitionId) return;
+            updateKeyboard(extensionState);
+        }
     }
 
     /**
@@ -666,7 +677,6 @@ class ManualFillingMediator
                     mModel.set(KEYBOARD_EXTENSION_STATE, EXTENDING_KEYBOARD);
                     return false;
                 }
-                if (!mModel.get(SHOULD_EXTEND_KEYBOARD)) return true;
             // Intentional fallthrough.
             case EXTENDING_KEYBOARD:
                 if (!canExtendKeyboard() || mModel.get(SUPPRESSED_BY_BOTTOM_SHEET)) {
@@ -741,35 +751,43 @@ class ManualFillingMediator
                         ChromeFeatureList.AUTOFILL_ANDROID_KEYBOARD_ACCESSORY_DYNAMIC_POSITIONING);
     }
 
-    private void enforceStateProperties(@KeyboardExtensionState int extensionState) {
-        TraceEvent.begin("ManualFillingMediator#enforceStateProperties");
-        assert isInitialized();
-        if (requiresVisibleBar(extensionState)) {
-            mKeyboardAccessory.setHasStickyLastItem(shouldHaveStickyLastItem());
-            mKeyboardAccessory.setAnimateSuggestionsFromTop(shouldAnimateSuggestionsFromTop());
-            mKeyboardAccessory.show();
-        } else {
-            mKeyboardAccessory.dismiss();
-        }
-        if (requiresVisibleSheet(extensionState)) {
-            mAccessorySheet.show();
-            // TODO(crbug.com/40581202): Enable animation that works with sheet (if possible).
-            mKeyboardAccessory.skipClosingAnimationOnce();
-        } else if (requiresHiddenSheet(extensionState)) {
-            mKeyboardAccessory.closeActiveTab();
-            mAccessorySheet.hide();
-            // The compositor should relayout the view when the sheet is hidden. This is necessary
-            // to trigger events that rely on the relayout (like toggling the overview button):
-            var compositorViewHolder = mActivity.getCompositorViewHolderSupplier().get();
-            if (compositorViewHolder != null) {
-                // The CompositorViewHolder is null when the activity is in the process of being
-                // destroyed which also renders relayouting pointless.
-                ViewUtils.requestLayout(
-                        compositorViewHolder, "ManualFillingMediator.enforceStateProperties");
+    private void enforceStateProperties(
+            @KeyboardExtensionState int extensionState, int transitionId) {
+        try (TraceEvent unused =
+                TraceEvent.scoped("ManualFillingMediator#enforceStateProperties")) {
+            assert isInitialized();
+            if (requiresVisibleBar(extensionState)) {
+                mKeyboardAccessory.setHasStickyLastItem(shouldHaveStickyLastItem());
+                mKeyboardAccessory.setAnimateSuggestionsFromTop(shouldAnimateSuggestionsFromTop());
+                mKeyboardAccessory.show();
+            } else {
+                mKeyboardAccessory.dismiss();
             }
-            trySetA11yFocusOnWebContents();
+            // Bar visibility updates synchronously notify observers; abort if a newer transition
+            // started so we don't apply stale sheet updates.
+            if (mTransitionId != transitionId) return;
+            if (requiresVisibleSheet(extensionState)) {
+                mAccessorySheet.show();
+                if (mTransitionId != transitionId) return;
+                // TODO(crbug.com/40581202): Enable animation that works with sheet (if possible).
+                mKeyboardAccessory.skipClosingAnimationOnce();
+            } else if (requiresHiddenSheet(extensionState)) {
+                mKeyboardAccessory.closeActiveTab();
+                mAccessorySheet.hide();
+                if (mTransitionId != transitionId) return;
+                // The compositor should relayout the view when the sheet is hidden. This is
+                // necessary to trigger events that rely on the relayout (like toggling the overview
+                // button):
+                var compositorViewHolder = mActivity.getCompositorViewHolderSupplier().get();
+                if (compositorViewHolder != null) {
+                    // The CompositorViewHolder is null when the activity is in the process of being
+                    // destroyed which also renders relayouting pointless.
+                    ViewUtils.requestLayout(
+                            compositorViewHolder, "ManualFillingMediator.enforceStateProperties");
+                }
+                trySetA11yFocusOnWebContents();
+            }
         }
-        TraceEvent.end("ManualFillingMediator#enforceStateProperties");
     }
 
     private void updateKeyboard(@KeyboardExtensionState int extensionState) {
