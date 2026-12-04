@@ -378,18 +378,25 @@ public class TabItemPickerCoordinator {
         if (mShouldShowSelectTabsIph && !tabs.isEmpty()) {
             mTabListEditorCoordinator.maybeShowSelectTabsIph();
         }
+        selectPreselectedTabs(controller, mTabModelSelector);
+    }
+
+    /**
+     * Preselects any tabs from {@link #mPreselectedTabIds} that are still present in {@code
+     * tabModelSelector}, ignoring stale or closed tab IDs, and records them in {@link
+     * #mInitialSelectedTabIds}.
+     */
+    private void selectPreselectedTabs(
+            TabListEditorController controller, TabModelSelector tabModelSelector) {
         if (mPreselectedTabIds.isEmpty()) return;
-        Set<TabListEditorItemSelectionId> selectionSet = new HashSet<>();
         for (Integer id : mPreselectedTabIds) {
             if (id == null) continue;
-            @Nullable Tab tab = mTabModelSelector.getTabById(id);
+            Tab tab = tabModelSelector.getTabById(id);
             if (tab != null) {
-                var selectionId = TabListEditorItemSelectionId.createTabId(tab.getId());
-                selectionSet.add(selectionId);
-                mInitialSelectedTabIds.add(selectionId);
+                mInitialSelectedTabIds.add(TabListEditorItemSelectionId.createTabId(tab.getId()));
             }
         }
-        controller.selectTabs(selectionSet);
+        controller.selectTabs(new HashSet<>(mInitialSelectedTabIds));
     }
 
     private void notifyIphNewTabsSelected() {
