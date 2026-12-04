@@ -1,6 +1,9 @@
 include_rules = [
   # keep-sorted start
+  "+ios/chrome/browser/feature_engagement/model",
   "+ios/chrome/browser/promos_manager/coordinator",
   "+ios/chrome/browser/promos_manager/model",
+  "+ios/chrome/browser/segmentation_platform/model",
+  "+ios/chrome/browser/signin/model",
   # keep-sorted end
 ]

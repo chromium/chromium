@@ -74,7 +74,6 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/lens_overlay/ui:entry_point",
     "//ios/chrome/browser/location_bar/badge/coordinator",
     "//ios/chrome/browser/location_bar/badge/ui",
-    "//ios/chrome/browser/main/ui_bundled:default_browser_scene_agent",
     "//ios/chrome/browser/menu/ui_bundled",
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/ntp/model:util",
