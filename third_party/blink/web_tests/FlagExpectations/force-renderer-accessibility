@@ -105,3 +105,6 @@ crbug.com/475029697 external/wpt/webrtc/RTCRtpParameters-codec.html [ Failure Pa
 crbug.com/555242694 external/wpt/fedcm/fedcm-disconnect-iframe.sub.https.html [ Failure Pass ]
 crbug.com/555242694 external/wpt/fedcm/third-party-iframe/fedcm-third-party-iframe-active-mode.https.html [ Failure Pass ]
 crbug.com/555242694 external/wpt/fedcm/third-party-iframe/fedcm-third-party-iframe.https.html [ Failure Pass ]
+
+# DCHECK in LayoutText::GetTextBoxInfo() under --force-renderer-accessibility.
+crbug.com/591079666 external/wpt/editing/crashtests/insert-paragraph-after-lineboundary-with-inline-block-after-pseudo.html [ Crash ]
