@@ -25,6 +25,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
+import android.view.Menu;
+import android.view.View;
+import android.widget.PopupMenu;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -33,6 +36,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.SelectionActionMenuClientWrapper.DefaultItem;
@@ -423,6 +427,29 @@ public class SelectActionMenuHelperTest {
         assertEquals(1, menuItems.size());
         assertEquals(mDrawable, menuItems.get(0).getIcon(mContext));
         verify(resolveInfo).loadIcon(any());
+    }
+
+    @Test
+    @Feature({"TextInput"})
+    public void testGetMenuAsActionMode_noDuplicateEntries() {
+        Context context = RuntimeEnvironment.getApplication();
+        Menu menu = new PopupMenu(context, new View(context)).getMenu();
+        menu.add(Menu.NONE, 1, Menu.NONE, "HostAppItem");
+
+        PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
+        pendingMenu.addMenuItem(
+                new SelectionMenuItem.Builder("DelegateItem")
+                        .setId(100)
+                        .setGroupId(R.id.select_action_menu_delegate_items)
+                        .setOrderAndCategory(0, SelectionMenuItem.ItemGroupOffset.ASSIST_ITEMS)
+                        .build());
+
+        pendingMenu.getMenuAsActionMode(menu);
+        pendingMenu.getMenuAsActionMode(menu);
+
+        assertEquals(2, menu.size());
+        assertNotNull("Host app menu item should be preserved", menu.findItem(1));
+        assertNotNull("Delegate menu item should be present", menu.findItem(100));
     }
 
     private void setCapabilities(Set<@DefaultItem Integer> capabilities) {

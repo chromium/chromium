@@ -111,12 +111,13 @@ public class SelectActionMenuHelper {
     // Do not instantiate.
     private SelectActionMenuHelper() {}
 
-    /** Removes all the menu item groups potentially added using {@link #getMenuItems}. */
+    /** Removes all the menu item groups potentially added using {@link #populateMenuItems}. */
     public static void removeAllAddedGroupsFromMenu(Menu menu) {
         // Only remove action mode items we added. See more http://crbug.com/709878.
         menu.removeGroup(R.id.select_action_menu_default_items);
         menu.removeGroup(R.id.select_action_menu_assist_items);
         menu.removeGroup(R.id.select_action_menu_text_processing_items);
+        menu.removeGroup(R.id.select_action_menu_delegate_items);
         menu.removeGroup(android.R.id.textAssist);
     }
 
