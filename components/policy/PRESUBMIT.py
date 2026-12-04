@@ -17,6 +17,7 @@ from xml.parsers import expat  # noqa: E402
 sys.path.append(os.path.abspath('./resources'))
 from policy_templates import (  # noqa: E402
     GetPolicyTemplates,
+    GetPolicyTypeFromSchema,
     SENSITIVE_POLICY_NOTICES,
     SENSITIVE_POLICIES_WITH_MANUAL_NOTICE_PATTERN,
 )
@@ -101,12 +102,15 @@ def _SkipPresubmitChecks(input_api, files_watchlist):
 
 
 def _CheckerWasModified(input_api):
-    '''Returns True if the syntax checker file was modified.
+    '''Returns True if the syntax checker or policy templates script was
+    modified.
     Args:
       input_api
     '''
+    checker_paths = {_SYNTAX_CHECK_SCRIPT_PATH, _POLICY_TEMPLATES_SCRIPT_PATH}
     return any(
-        _SYNTAX_CHECK_SCRIPT_PATH == f for f in input_api.change.LocalPaths()
+        local_path in checker_paths
+        for local_path in input_api.change.LocalPaths()
     )
 
 
@@ -1043,6 +1047,7 @@ def CheckPolicyDefinitions(input_api, output_api):
             _MESSAGES_PATH,
             _POLICIES_DEFINITIONS_PATH,
             _SYNTAX_CHECK_SCRIPT_PATH,
+            _POLICY_TEMPLATES_SCRIPT_PATH,
             _COMMON_SCHEMAS_PATH,
             _PRESUBMIT_PATH,
         ],
@@ -1117,9 +1122,17 @@ def CheckDevicePolicies(input_api, output_api):
 
     root = input_api.change.RepositoryRoot()
     policy_changelist = _GetPolicyChangeList(input_api)
+    common_schemas = _GetCommonSchema(input_api)
+
+    def _IsExternalPolicy(policy):
+        try:
+            return GetPolicyTypeFromSchema(policy, common_schemas) == 'external'
+        except (NotImplementedError, KeyError, AttributeError):
+            return False
+
     if not any(
         policy_change['new_policy'].get('device_only', False)
-        or policy_change['new_policy']['type'] == 'external'
+        or _IsExternalPolicy(policy_change['new_policy'])
         for policy_change in policy_changelist
         if policy_change['new_policy'] != None  # noqa: E711
     ):

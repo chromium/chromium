@@ -68,5 +68,225 @@ class TestSensitivePolicyNoticeAppender(unittest.TestCase):
         self.assertEqual(policy['desc'], expected_desc)
 
 
+class TestGetPolicyTypeFromSchema(unittest.TestCase):
+    def testBooleanSchema(self):
+        policy = {'name': 'BoolPolicy', 'schema': {'type': 'boolean'}}
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'main')
+
+    def testIntegerSchema(self):
+        policy = {'name': 'IntPolicy', 'schema': {'type': 'integer'}}
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'int')
+
+    def testIntegerEnumSchema(self):
+        policy = {
+            'name': 'IntEnumPolicy',
+            'schema': {'type': 'integer', 'enum': [0, 1]},
+            'items': [
+                {'name': 'Zero', 'value': 0},
+                {'name': 'One', 'value': 1},
+            ],
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'int-enum')
+
+    def testStringSchema(self):
+        policy = {'name': 'StringPolicy', 'schema': {'type': 'string'}}
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'string')
+
+    def testStringEnumSchema(self):
+        policy = {
+            'name': 'StringEnumPolicy',
+            'schema': {'type': 'string', 'enum': ['a', 'b']},
+            'items': [
+                {'name': 'OptionA', 'value': 'a'},
+                {'name': 'OptionB', 'value': 'b'},
+            ],
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'string-enum')
+
+    def testArrayOfStringsSchema(self):
+        policy = {
+            'name': 'ListPolicy',
+            'schema': {'type': 'array', 'items': {'type': 'string'}},
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'list')
+
+    def testArrayOfStringEnumsSchema(self):
+        policy = {
+            'name': 'StringEnumListPolicy',
+            'schema': {
+                'type': 'array',
+                'items': {'type': 'string', 'enum': ['one', 'two']},
+            },
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'string-enum-list')
+
+    def testArrayOfObjectsWithPropertiesSchema(self):
+        policy = {
+            'name': 'ObjectListPolicy',
+            'schema': {
+                'type': 'array',
+                'items': {
+                    'type': 'object',
+                    'properties': {'key': {'type': 'string'}},
+                },
+            },
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'dict')
+
+    def testArrayOfObjectRefSchema(self):
+        common_schemas = {
+            'ItemObject': {
+                'type': 'object',
+                'properties': {'key': {'type': 'string'}},
+            },
+            'ItemString': {'type': 'string'},
+        }
+        object_ref_policy = {
+            'name': 'ObjectRefListPolicy',
+            'schema': {'type': 'array', 'items': {'$ref': 'ItemObject'}},
+        }
+        self.assertEqual(
+            pt.GetPolicyTypeFromSchema(object_ref_policy, common_schemas),
+            'dict',
+        )
+
+        string_ref_policy = {
+            'name': 'StringRefListPolicy',
+            'schema': {'type': 'array', 'items': {'$ref': 'ItemString'}},
+        }
+        self.assertEqual(
+            pt.GetPolicyTypeFromSchema(string_ref_policy, common_schemas),
+            'list',
+        )
+
+    def testObjectSchemaWithoutUrlAndHashIsDict(self):
+        policy = {
+            'name': 'DictPolicy',
+            'schema': {
+                'type': 'object',
+                'properties': {'foo': {'type': 'string'}},
+            },
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'dict')
+
+    def testAllowlistedObjectSchemaWithUrlAndHashIsDict(self):
+        policy = {
+            'name': 'PluginVmImage',
+            'schema': {
+                'type': 'object',
+                'properties': {
+                    'url': {'type': 'string'},
+                    'hash': {'type': 'string'},
+                },
+            },
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'dict')
+
+    def testObjectSchemaWithUrlAndHashIsExternal(self):
+        policy = {
+            'name': 'ExternalPolicy',
+            'schema': {
+                'type': 'object',
+                'properties': {
+                    'url': {'type': 'string'},
+                    'hash': {'type': 'string'},
+                },
+            },
+        }
+        self.assertEqual(pt.GetPolicyTypeFromSchema(policy), 'external')
+
+    def testTopLevelRefResolution(self):
+        common_schemas = {
+            'CommonBool': {'type': 'boolean'},
+        }
+        policy = {
+            'name': 'RefPolicy',
+            'schema': {'$ref': 'CommonBool'},
+        }
+        self.assertEqual(
+            pt.GetPolicyTypeFromSchema(policy, common_schemas), 'main'
+        )
+
+    def testMissingSchemaRaisesNotImplementedError(self):
+        with self.assertRaises(NotImplementedError):
+            pt.GetPolicyTypeFromSchema({'name': 'NoSchemaPolicy'})
+
+        with self.assertRaises(NotImplementedError):
+            pt.GetPolicyTypeFromSchema({})
+
+    def testUnknownTopLevelRefRaisesNotImplementedError(self):
+        with self.assertRaises(NotImplementedError):
+            pt.GetPolicyTypeFromSchema({'schema': {'$ref': 'UnknownRef'}}, {})
+
+    def testBuildPolicyTemplateDeducesType(self):
+        template_data = {
+            'policies': {
+                'policies': {1: 'RefArrayPolicy', 2: 'ExplicitTypePolicy'},
+                'atomic_groups': {},
+            },
+            'policy_definitions': {
+                'TestGroup': {
+                    'caption': 'Test Group',
+                    'desc': 'Test Group Description',
+                    'policies': {
+                        'RefArrayPolicy': {
+                            'schema': {
+                                'type': 'array',
+                                'items': {'$ref': 'CommonObject'},
+                            },
+                        },
+                        'ExplicitTypePolicy': {
+                            'type': 'main',
+                            'schema': {'type': 'boolean'},
+                        },
+                    },
+                    'policy_atomic_groups': {},
+                },
+            },
+            'common_schemas': {
+                'CommonObject': {
+                    'type': 'object',
+                    'properties': {'value': {'type': 'string'}},
+                },
+            },
+            'manual_device_policy_proto_map': {},
+            'legacy_device_policy_proto_map': {},
+            'messages': {},
+            'risk_tag_definitions': {},
+        }
+
+        built = pt._BuildPolicyTemplate(template_data)
+        policies_by_name = {
+            entry['name']: entry for entry in built['policy_definitions']
+        }
+        self.assertEqual(policies_by_name['RefArrayPolicy']['type'], 'dict')
+        self.assertEqual(policies_by_name['ExplicitTypePolicy']['type'], 'main')
+
+    def testBuildPolicyTemplateRaisesOnUnknownSchemaType(self):
+        template_data = {
+            'policies': {
+                'policies': {1: 'BadSchemaPolicy'},
+                'atomic_groups': {},
+            },
+            'policy_definitions': {
+                'TestGroup': {
+                    'caption': 'Test Group',
+                    'desc': 'Test Group Description',
+                    'policies': {
+                        'BadSchemaPolicy': {'schema': {'type': 'unknown'}},
+                    },
+                    'policy_atomic_groups': {},
+                },
+            },
+            'common_schemas': {},
+            'manual_device_policy_proto_map': {},
+            'legacy_device_policy_proto_map': {},
+            'messages': {},
+            'risk_tag_definitions': {},
+        }
+        with self.assertRaises(ValueError):
+            pt._BuildPolicyTemplate(template_data)
+
+
 if __name__ == '__main__':
     unittest.main()

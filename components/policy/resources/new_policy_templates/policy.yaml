@@ -176,21 +176,6 @@ features:
   # CloudPolicyOverridesPlatformPolicy).
   metapolicy_type: ''
 
-# Policy types:
-#   string: a string value
-#   int: an integer value
-#   int-enum: the user can select an integer value from a collection of items
-#   string-enum: the user can select a string value from a collection of items
-#   string-enum-list: the user can select a set of string values from a
-#                     collection of items
-#   main: a boolean value
-#   list: a list of string values. Using this for a list of JSON strings is now
-#         discouraged, because the dict is better for JSON.
-#   dict: perhaps should be named JSON. An arbitrarily complex object or array,
-#         nested objects/arrays, etc. The user defines the value with JSON.
-#   external: a policy that references external data. (Supported on ChromeOS only).
-type: main
-
 # This schema supports a subset of the JSON Schema standard
 # (https://json-schema.org/understanding-json-schema/index.html). For more
 # information see //components/policy/tools/schema_validator.py. This
@@ -201,8 +186,8 @@ type: main
 # of features supported by the python schema validator used during presubmit.
 
 # For many policies this is simply a type eg 'boolean' or 'string', but for
-# 'dict' policies this describes the types of not only the root object, but
-# also all of its descendants. This schema data is used to validate 'dict'
+# dictionary policies this describes the types of not only the root object, but
+# also all of its descendants. This schema data is used to validate dictionary
 # policies, if a SchemaValidatingPolicyHandler is configured appropriately in
 # configuration_policy_handler_list_factory.cc
 
@@ -231,15 +216,15 @@ type: main
 # ArcPolicy).
 schema:
   type: boolean
-# main policy example:
+# boolean policy example:
 #   schema:
 #     type: boolean
 #
-# int policy example:
+# integer policy example:
 #   schema:
 #     type: integer
 #
-# int-enum policy example
+# integer enum policy example:
 # schema:
 #   type: integer
 #   enum:
@@ -251,7 +236,7 @@ schema:
 #   schema:
 #     type: string
 #
-# string-enum policy example:
+# string enum policy example:
 #   schema:
 #     type: string
 #     enum:
@@ -259,13 +244,13 @@ schema:
 #     - enum-value-2
 #     - enum-value-3
 #
-# list policy example
+# list policy example:
 #   schema:
 #     items:
 #       type: string
 #     type: array
 #
-# string-enum-list policy example:
+# string enum list policy example:
 #   schema:
 #     type: array
 #     items:
@@ -275,7 +260,7 @@ schema:
 #       - enum-value-2
 #       - enum-value-3
 #
-# dict policy example
+# dictionary policy example:
 #  schema:
 #    type: object
 #    id: nestableObjectId
@@ -290,12 +275,12 @@ schema:
 #            $ref: nestableObjectId
 
 # Used to outline the behavior of each state the policy can take.
-# This field is only used for policies of type 'main', 'int-enum', or
-# 'string-enum'. For 'main' policies, it describes how the policy behaves when
+# This field is only used for boolean, integer enum, string enum, or string enum
+# list policies. For boolean policies, it describes how the policy behaves when
 # set to True or False, and whether the unset state is different from the
-# enabled/disabled states. For 'enum' policies, it lists all possible values
-# the policy can be set to along with a brief description, and each item must
-# also define a 'name' field.
+# enabled/disabled states. For enum policies, it lists all possible values the
+# policy can be set to along with a brief description, and each item must also
+# define a 'name' field.
 items:
 - caption: Use the Chrome Root Store.
   value: true
@@ -312,8 +297,8 @@ items:
 #   For example, this would be used for a boolean policy where unset means the
 #   user can turn the feature on and off, while a set policy will force the
 #   feature to always be on or off.
-# This field is only used for policies of type `int`, `main`, `string-enum` or
-# `int-enum`. Other policy types are assumed to have a default equal to an empty
+# This field is only used for boolean, integer, integer enum, or string enum
+# policies. Other policies are assumed to have a default equal to an empty
 # string or empty list.
 default: null
 
@@ -342,32 +327,32 @@ default_for_managed_devices_doc_only: null
 #  configuration files. Examples must cover the entire schema, i.e. use every
 #  defined property at least once.
 example_value: false
-# main policy example:
+# boolean policy example:
 #   example_value: false
 #
-# int policy example:
+# integer policy example:
 #   example_value: 2
 #
-# int-enum policy example
+# integer enum policy example:
 #   example_value: 0
 #
 # string policy example:
 #   example_value: stringvalue
 #
-# string-enum policy example:
+# string enum policy example:
 #   example_value: enum-value-1
 #
-# list policy example
+# list policy example:
 #   example_value:
 #   - item1
 #   - item2
 #
-# string-enum-list policy example:
+# string enum list policy example:
 #   example_value:
 #   - enum-value-1
 #   - enum-value-2
 #
-# dict policy example
+# dictionary policy example:
 #  example_value:
 #    name: some-name
 #    description: some-description
@@ -378,8 +363,8 @@ example_value: false
 #      description: child-description2
 
 # The maximal size of the external data that a policy can reference, in bytes.
-# This is mandatory for policies of type 'external' and is ignored for other
-# policy types.
+# This is mandatory when 'schema' is an 'object' with 'url' and 'hash'
+# properties and is ignored for other schemas.
 max_size: 123456
 
 # Each policy is tagged with risk tags that indicate potential privacy or
@@ -396,8 +381,8 @@ tags: []
 # A short, one-line summary of the item it applies to. Set when you want to have
 # more precise control of policy templates generation on Windows and Mac.
 # The difference from caption is that label always appears next to the entry
-# field where the value of the policy can be entered. 'main' policies on Windows
-# ignore this. Policies on Mac are using this instead of caption.
+# field where the value of the policy can be entered. Boolean policies on
+# Windows ignore this. Policies on Mac are using this instead of caption.
 # Note: This should not end with a punctuation mark.
 label: A short one line summary that may
   wrap to the next line

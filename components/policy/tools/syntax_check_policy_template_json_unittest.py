@@ -141,6 +141,115 @@ class SyntaxCheckPolicyTemplateUnittest(unittest.TestCase):
     checker_non_cros.CheckModifiedPolicies(non_cros_change_list, 1, {}, False)
     self.assertEqual(len(checker_non_cros.errors), 0)
 
+  def testPolicyWithoutTypeKeyPasses(self):
+    policy_list = [
+      {
+        'name': 'TestPolicyWithoutType',
+        'supported_on': ['chrome.*:1-'],
+        'schema': {'type': 'boolean'},
+        'desc': 'Enable or disable the feature.',
+        'features': {'per_profile': True, 'dynamic_refresh': True},
+        'caption': 'test caption',
+        'owners': ['test@chromium.org'],
+        'tags': [],
+        'items': [
+          {'value': False, 'caption': 'false caption'},
+          {'value': True, 'caption': 'true caption'},
+        ],
+        'example_value': True,
+        'default': False,
+      }
+    ]
+    self.do_test(policy_list)
+
+  def testIntPolicyWithIncompleteItemsErrors(self):
+    policy = {
+      'name': 'TestIntWithIncompleteItemsPolicy',
+      'supported_on': ['chrome.*:1-'],
+      'schema': {'type': 'integer', 'enum': [0, 1]},
+      'items': [
+        {'caption': 'Option 0', 'value': 0},
+        {'name': 'One', 'caption': 'Option 1'},
+      ],
+      'default': 0,
+      'desc': 'test desc',
+      'features': {'per_profile': True, 'dynamic_refresh': True},
+      'caption': 'test caption',
+      'owners': ['test@chromium.org'],
+      'tags': [],
+      'example_value': 1,
+    }
+    # Missing 'name' on the first item and missing 'value' on the second item
+    # each trigger a validation error.
+    self.do_test([policy], errors=2)
+
+  def testModifiedPolicyDeducedTypeChangeFails(self):
+    old_policy = {
+      'name': 'TestIntEnumPolicy',
+      'supported_on': ['chrome.*:1-'],
+      'schema': {'type': 'integer'},
+      'items': [
+        {'name': 'Zero', 'value': 0, 'caption': 'Zero'},
+        {'name': 'One', 'value': 1, 'caption': 'One'},
+      ],
+      'default': 0,
+      'desc': 'test desc',
+      'features': {'per_profile': True, 'dynamic_refresh': True},
+      'caption': 'test caption',
+      'owners': ['test@chromium.org'],
+      'tags': [],
+      'example_value': 1,
+    }
+    new_policy = {
+      'name': 'TestIntEnumPolicy',
+      'supported_on': ['chrome.*:1-'],
+      'schema': {'type': 'integer'},
+      'default': 0,
+      'desc': 'test desc',
+      'features': {'per_profile': True, 'dynamic_refresh': True},
+      'caption': 'test caption',
+      'owners': ['test@chromium.org'],
+      'tags': [],
+      'example_value': 1,
+    }
+    change_list = [
+      {
+        'policy': 'TestIntEnumPolicy',
+        'old_policy': old_policy,
+        'new_policy': new_policy,
+      }
+    ]
+
+    checker = syntax_check_policy_template_json.PolicyTemplateChecker()
+    checker.SetFeatures(['per_profile', 'dynamic_refresh'])
+    checker.CheckModifiedPolicies(change_list, 1, {}, False)
+    self.assertEqual(len(checker.errors), 1)
+    self.assertIn(
+      'Policy type changed from "int-enum" to "int"',
+      checker.errors[0],
+    )
+
+    # Bypassing compatibility check allows the change.
+    checker_bypass = syntax_check_policy_template_json.PolicyTemplateChecker()
+    checker_bypass.SetFeatures(['per_profile', 'dynamic_refresh'])
+    checker_bypass.CheckModifiedPolicies(change_list, 1, {}, True)
+    self.assertEqual(len(checker_bypass.errors), 0)
+
+  def testItemsNotAllowedOnListPolicy(self):
+    policy = {
+      'name': 'TestListWithItemsPolicy',
+      'supported_on': ['chrome.*:1-'],
+      'schema': {'type': 'array', 'items': {'type': 'string'}},
+      'items': [{'name': 'Foo', 'value': 'foo', 'caption': 'Foo'}],
+      'desc': 'test desc',
+      'features': {'per_profile': True, 'dynamic_refresh': True},
+      'caption': 'test caption',
+      'owners': ['test@chromium.org'],
+      'tags': [],
+      'example_value': ['foo'],
+    }
+    self.do_test([policy], errors=1)
+
 
 if __name__ == '__main__':
   unittest.main()

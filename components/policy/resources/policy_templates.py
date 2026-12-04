@@ -90,6 +90,83 @@ SENSITIVE_POLICIES_WITH_MANUAL_NOTICE_PATTERN = {
 }
 
 
+# List of policies which are type 'dict' but should be type 'external'
+# according to their schema. There are several reasons for such exceptions:
+# - The file being downloaded is large (on the order of GB)
+# - The downloaded file shouldn't be publicly accessible
+EXTERNAL_TYPE_MISMATCH_ALLOWLIST = ['PluginVmImage']
+
+
+def GetPolicyTypeFromSchema(policy, schemas_by_id=None):
+    '''Deduces the policy type string from the policy's schema and sibling
+    `items` field.
+
+    Args:
+      policy: Dictionary representing a single policy definition.
+      schemas_by_id: Optional dictionary mapping common schema IDs to schemas.
+
+    Raises:
+      NotImplementedError: If the policy has no schema or references an unknown
+        `$ref`.
+    '''
+    if schemas_by_id is None:
+        schemas_by_id = {}
+
+    schema = policy.get('schema')
+    if not schema:
+        raise NotImplementedError(
+            'Policy %s does not have a schema. A schema must be implemented '
+            'for all non-group type policies.' % policy.get('name')
+        )
+
+    if '$ref' in schema:
+        ref_name = schema['$ref']
+        if ref_name not in schemas_by_id:
+            raise NotImplementedError(
+                'Policy %s uses unknown $ref %s in schema. If you are '
+                'removing a $ref that is no longer used, please remove it in a '
+                'separate CL.' % (policy.get('name'), ref_name)
+            )
+        schema = schemas_by_id[ref_name]
+
+    schema_type = schema.get('type')
+    if schema_type == 'boolean':
+        return 'main'
+    elif schema_type == 'integer':
+        if policy.get('items'):
+            return 'int-enum'
+        return 'int'
+    elif schema_type == 'string':
+        if policy.get('items'):
+            return 'string-enum'
+        return 'string'
+    elif schema_type == 'array':
+        schema_items = schema.get('items')
+        if schema_items.get('type') == 'string' and schema_items.get('enum'):
+            return 'string-enum-list'
+        elif schema_items.get('type') == 'object' and schema_items.get(
+            'properties'
+        ):
+            return 'dict'
+        elif (
+            '$ref' in schema_items
+            and schemas_by_id[schema_items['$ref']].get('type') == 'object'
+        ):
+            return 'dict'
+        return 'list'
+    elif schema_type == 'object':
+        schema_properties = schema.get('properties')
+        if (
+            schema_properties
+            and schema_properties.get('url')
+            and schema_properties.get('hash')
+            and policy.get('name') not in EXTERNAL_TYPE_MISMATCH_ALLOWLIST
+        ):
+            return 'external'
+        return 'dict'
+    return None
+
+
 def _SubstituteSchemaRefNames(
     node, child_key, common_schema, parent_refs, refs_seen
 ):
@@ -285,13 +362,20 @@ def _BuildPolicyTemplate(data):
                 else:
                     _AppendSensitivePolicyNotices(policy)
 
-            policies.append(
-                {
-                    'id': policy_name_id[policy_name],
-                    'name': policy_name,
-                    **policy,
-                }
+            policy_dict = {
+                'id': policy_name_id[policy_name],
+                'name': policy_name,
+                **policy,
+            }
+            policy_type = GetPolicyTypeFromSchema(
+                policy_dict, data['common_schemas']
             )
+            if policy_type is None:
+                raise ValueError(
+                    f'Could not deduce policy type for {policy_name}'
+                )
+            policy_dict['type'] = policy_type
+            policies.append(policy_dict)
 
         for name, atomic_group in group['policy_atomic_groups'].items():
             atomic_groups.append(

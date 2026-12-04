@@ -120,7 +120,8 @@ A policy type provides more than 3 states for the admin to choose from.
 Example:
 [BrowserSignin](https://chromeenterprise.google/policies/#BrowserSignin)
 
-If multiple options can be chosen at the same time, use string-enum-list type.
+If multiple options can be chosen at the same time, use a list of string enum
+values.
 
 Example:
 [ExtensionAllowedTypes](https://chromeenterprise.google/policies/#ExtensionAllowedTypes)

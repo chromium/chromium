@@ -192,8 +192,8 @@ the change in the policy description.
 ### Any other modification
 
 In general, don't change policy semantics in a way that is incompatible with
-previous semantics. Some fields like `default`, `type` or `device_only` should
-never be updated after the launch.
+previous semantics. Some fields like `default`, `schema.type` or `device_only`
+should never be updated after the launch.
 
 However, if a modification is necessary, please update the policy description
 to mention the change with the versions and platforms.

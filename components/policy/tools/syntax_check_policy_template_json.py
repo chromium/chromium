@@ -18,7 +18,9 @@ _SRC_PATH = os.path.abspath(
   os.path.join(os.path.dirname(__file__), '..', '..', '..')
 )
 sys.path.append(os.path.join(_SRC_PATH, 'third_party'))
+sys.path.append(os.path.join(_SRC_PATH, 'components', 'policy', 'resources'))
 import pyyaml  # noqa: E402
+from policy_templates import GetPolicyTypeFromSchema  # noqa: E402
 
 # Matches all non-empty strings that contain no whitespaces.
 NO_WHITESPACE = re.compile('[^\s]+$')
@@ -340,11 +342,6 @@ class PolicyTypeProvider:
     # TODO(crbug.com/40166337): Persist the deduced schema types into a separate
     # file to further speed up the presubmit scripts.
     self._policy_types = {}
-    # List of policies which are type 'dict' but should be type 'external'
-    # according to their schema. There are several reasons for such exceptions:
-    # - The file being downloaded is large (on the order of GB)
-    # - The downloaded file shouldn't be publicly accessible
-    self._external_type_mismatch_allowlist = ['PluginVmImage']
 
   def GetPolicyType(self, policy, schemas_by_id={}):
     '''Gets the type of `policy` according to its schema.
@@ -363,71 +360,12 @@ class PolicyTypeProvider:
     policy_name = policy.get('name')
     if not policy_name or policy_name not in self._policy_types:
       return self._policy_types.setdefault(
-        policy_name, self._GetPolicyTypeFromSchema(policy, schemas_by_id)
+        policy_name, GetPolicyTypeFromSchema(policy, schemas_by_id)
       )
     return self._policy_types[policy_name]
 
   def _IsGroup(self, policy):
     return policy.get('type') == 'group'
-
-  def _GetPolicyTypeFromSchema(self, policy, schemas_by_id):
-    schema = policy.get('schema')
-    if not schema:
-      raise NotImplementedError(
-        'Policy %s does not have a schema. A schema must be implemented for '
-        'all non-group type policies.' % policy.get('name')
-      )
-
-    if '$ref' in schema:
-      if schema['$ref'] not in schemas_by_id:
-        raise NotImplementedError(
-          'Policy %s uses unknown $ref %s in schema. If you are '
-          'removing a $ref that is no longer used, please remove it in a '
-          'separate CL.' % (policy['name'], schema['$ref'])
-        )
-      schema = schemas_by_id[schema['$ref']]
-
-    schema_type = schema.get('type')
-    if schema_type == 'boolean':
-      return 'main'
-    elif schema_type == 'integer':
-      items = policy.get('items')
-      if items and all(
-        [item.get('name') and item.get('value') is not None for item in items]
-      ):
-        return 'int-enum'
-      return 'int'
-    elif schema_type == 'string':
-      items = policy.get('items')
-      if items and all(
-        [item.get('name') and item.get('value') is not None for item in items]
-      ):
-        return 'string-enum'
-      return 'string'
-    elif schema_type == 'array':
-      schema_items = schema.get('items')
-      if schema_items.get('type') == 'string' and schema_items.get('enum'):
-        return 'string-enum-list'
-      elif schema_items.get('type') == 'object' and schema_items.get(
-        'properties'
-      ):
-        return 'dict'
-      elif (
-        '$ref' in schema_items
-        and schemas_by_id[schema_items['$ref']].get('type') == 'object'
-      ):
-        return 'dict'
-      return 'list'
-    elif schema_type == 'object':
-      schema_properties = schema.get('properties')
-      if (
-        schema_properties
-        and schema_properties.get('url')
-        and schema_properties.get('hash')
-        and policy.get('name') not in self._external_type_mismatch_allowlist
-      ):
-        return 'external'
-      return 'dict'
 
 
 class PolicyTemplateChecker(object):
@@ -615,16 +553,17 @@ class PolicyTemplateChecker(object):
       self.has_schema_error = True
       return
 
-    policy_type_legacy = policy.get('type')
-    # TODO(crbug.com/40830265): Remove this check once 'type' is removed from
-    # policy_templates.
-    if policy_type != policy_type_legacy:
-      self._PolicyError(
-        f'Unexpected type. Type "{policy_type}" was expected based on the '
-        'schema.',
-        policy,
-        'type',
-      )
+    if 'type' in policy:
+      policy_type_legacy = policy.get('type')
+      # TODO(crbug.com/40830265): Remove this check once 'type' is removed from
+      # policy_templates.
+      if policy_type != policy_type_legacy:
+        self._PolicyError(
+          f'Unexpected type. Type "{policy_type}" was expected based on the '
+          'schema.',
+          policy,
+          'type',
+        )
 
     self._ValidateSchema(schema, 'schema', policy, schemas_by_id)
 
@@ -748,7 +687,12 @@ class PolicyTemplateChecker(object):
       else:
         acceptable_values = [x['value'] for x in policy['items']]
     elif policy_type in ('string-enum', 'int-enum'):
-      acceptable_values = [None] + [x['value'] for x in policy['items']]
+      items = policy.get('items')
+      if not isinstance(items, list):
+        return
+      acceptable_values = [None] + [
+        x['value'] for x in items if isinstance(x, dict) and 'value' in x
+      ]
     else:
       raise NotImplementedError('Unimplemented policy type: %s' % policy_type)
 
@@ -757,17 +701,29 @@ class PolicyTemplateChecker(object):
         f'Default value is not one of {acceptable_values}', policy, 'default'
       )
 
-  def _NeedsItems(self, policy):
-    return not policy.get(
-      'deprecated', False
-    ) and self.policy_type_provider.GetPolicyType(policy) in (
+  def _SupportsItems(self, policy):
+    return self.policy_type_provider.GetPolicyType(policy) in (
       'main',
       'int-enum',
       'string-enum',
       'string-enum-list',
     )
 
+  def _NeedsItems(self, policy):
+    return not policy.get('deprecated', False) and self._SupportsItems(policy)
+
+  def _CheckUnsupportedItems(self, policy):
+    if 'items' in policy and not self._SupportsItems(policy):
+      policy_type = self.policy_type_provider.GetPolicyType(policy)
+      self._PolicyError(
+        f'"items" is not supported for policy type "{policy_type}".',
+        policy,
+        'items',
+      )
+
   def _CheckItems(self, policy, current_version):
+    self._CheckUnsupportedItems(policy)
+
     if not self._NeedsItems(policy):
       return
 
@@ -1475,7 +1431,15 @@ class PolicyTemplateChecker(object):
       if policy_type == 'external':
         # Each policy referencing external data must specify a maximum data
         # size.
-        self._CheckContains(policy, 'max_size', int)
+        if 'max_size' not in policy:
+          self._PolicyError(
+            'Policy schema has "url" and "hash" properties, so it is treated '
+            'as type "external" and must specify an integer "max_size" (in '
+            'bytes).',
+            policy,
+          )
+        else:
+          self._CheckContains(policy, 'max_size', int)
       elif 'max_size' in policy:
         self._PolicyError(
           '"max_size" is used for non external policies.', policy, 'max_size'
@@ -1867,10 +1831,26 @@ class PolicyTemplateChecker(object):
 
       self.schema_compatible_errors = []
       if policy_change['old_policy'] is not None:
-        old_schema = policy_change['old_policy']['schema']
+        old_policy = policy_change['old_policy']
+        old_schema = old_policy['schema']
         self._CheckSchemasAreCompatible(
           [policy['name']], old_schema, policy['schema'], schemas_by_id
         )
+        try:
+          old_policy_type = GetPolicyTypeFromSchema(old_policy, schemas_by_id)
+          new_policy_type = GetPolicyTypeFromSchema(policy, schemas_by_id)
+        except (NotImplementedError, KeyError, AttributeError):
+          old_policy_type = None
+          new_policy_type = None
+        if (
+          old_policy_type is not None
+          and new_policy_type is not None
+          and old_policy_type != new_policy_type
+        ):
+          self._SchemaCompatibleError(
+            f'Policy type changed from "{old_policy_type}" to '
+            f'"{new_policy_type}" (deduced from "schema" and "items").'
+          )
 
       if self.schema_compatible_errors:
         schema_compatible_error_message = '\n  '.join(
