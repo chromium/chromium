@@ -212,18 +212,18 @@ void TriggerPostOpeningAction(id<TabOpening> tab_opener,
   SceneState* sceneState = self.sceneState;
   CHECK(sceneState);
 
-  [self recordMetrics];
-
   if (!self.isColdStart) {
     NSSet* URLContextSet = [NSSet setWithObject:_URLContext];
     // If the SystemIdentityManager handles the URL context, return early to
-    // avoid opening the URL twice.
+    // avoid opening the URL twice or recording external launch metrics.
     if (GetApplicationContext()
             ->GetSystemIdentityManager()
             ->HandleSessionOpenURLContexts(sceneState.scene, URLContextSet)) {
       return;
     }
   }
+
+  [self recordMetrics];
   [self handleCommandWithSceneState:sceneState];
 }
 
