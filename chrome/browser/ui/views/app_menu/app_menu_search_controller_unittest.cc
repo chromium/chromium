@@ -12,8 +12,10 @@
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
@@ -116,6 +118,74 @@ TEST_F(AppMenuSearchControllerTest, InitializeSearchIndexOnlyOnce) {
 #if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_CHECK_DEATH(controller_->InitializeSearchIndex());
 #endif
+}
+
+TEST_F(AppMenuSearchControllerTest, InitializeSearchIndexRecordsMetrics) {
+  menu_root_->AddChild(actions::ActionItem::Builder()
+                           .SetActionId(kActionNewTab)
+                           .SetText(u"New Tab")
+                           .Build());
+  menu_root_->AddChild(actions::ActionItem::Builder()
+                           .SetActionId(kActionPrint)
+                           .SetText(u"Print")
+                           .Build());
+  // Disabled items are excluded from the corpus.
+  menu_root_->AddChild(actions::ActionItem::Builder()
+                           .SetActionId(kActionRestoreTab)
+                           .SetText(u"Restore Tab")
+                           .SetEnabled(false)
+                           .Build());
+
+  base::HistogramTester histogram_tester;
+  controller_->InitializeSearchIndex();
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.CorpusSize", 2, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.IndexInitializationTime",
+      base::TimeTicks::IsHighResolution() ? 1 : 0);
+}
+
+TEST_F(AppMenuSearchControllerTest,
+       InitializeSearchIndexRecordsZeroCorpusSizeWhenEmpty) {
+  base::HistogramTester histogram_tester;
+  controller_->InitializeSearchIndex();
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.CorpusSize", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.IndexInitializationTime",
+      base::TimeTicks::IsHighResolution() ? 1 : 0);
+}
+
+TEST_F(AppMenuSearchControllerTest, SearchRecordsQueryLatencyForValidQueries) {
+  menu_root_->AddChild(actions::ActionItem::Builder()
+                           .SetActionId(kActionNewTab)
+                           .SetText(u"New Tab")
+                           .Build());
+  controller_->InitializeSearchIndex();
+
+  base::HistogramTester histogram_tester;
+  EXPECT_NE(controller_->Search(u"New"), nullptr);
+  EXPECT_NE(controller_->Search(u"zzzzz"), nullptr);
+
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.QueryLatency",
+      base::TimeTicks::IsHighResolution() ? 2 : 0);
+}
+
+TEST_F(AppMenuSearchControllerTest,
+       SearchDoesNotRecordQueryLatencyBelowMinQueryLength) {
+  menu_root_->AddChild(actions::ActionItem::Builder()
+                           .SetActionId(kActionNewTab)
+                           .SetText(u"New Tab")
+                           .Build());
+  controller_->InitializeSearchIndex();
+
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(controller_->Search(u""), nullptr);
+  EXPECT_EQ(controller_->Search(u"N"), nullptr);
+  EXPECT_EQ(controller_->Search(u"  N  "), nullptr);
+
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.QueryLatency", 0);
 }
 
 TEST_F(AppMenuSearchControllerTest, FlattenHierarchyFiltering) {
