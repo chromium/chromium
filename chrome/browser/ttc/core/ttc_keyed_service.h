@@ -27,7 +27,7 @@ class EnterprisePolicyChecker;
 namespace content {
 class BrowserContext;
 class WebContents;
-}
+}  // namespace content
 
 namespace ttc {
 

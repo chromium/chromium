@@ -59,6 +59,7 @@ void HotlManager::RequestConfirmation(const HotlConfirmationArgs& args,
   }
   CHECK(!validator_);
   ++confirmation_id_;
+  answer_queued_ = false;
   session_controller_->GetJournal().Log(
       "TtcHotlConfirmationRequested",
       actor::JournalDetailsBuilder()
@@ -76,9 +77,11 @@ void HotlManager::RequestConfirmation(const HotlConfirmationArgs& args,
 }
 
 void HotlManager::AnswerConfirmationAsync(bool approved) {
-  if (!validator_) {
+  if (!validator_ || answer_queued_) {
     return;
   }
+  answer_queued_ = true;
+  validator_->StopListening();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&HotlManager::AnswerConfirmation,
                                 weak_ptr_factory_.GetWeakPtr(),
@@ -133,6 +136,7 @@ void HotlManager::AnswerConfirmation(uint64_t confirmation_id, bool approved) {
 
 void HotlManager::OnConfirmationResolved(HotlValidator::ResultCallback callback,
                                          HotlValidator::Result result) {
+  answer_queued_ = false;
   validator_.reset();
   observers_.Notify(&HotlObserver::OnHotlConfirmationEnded);
   std::move(callback).Run(result);
@@ -142,6 +146,7 @@ void HotlManager::CancelPendingConfirmation(std::string_view reason) {
   if (!validator_) {
     return;
   }
+  answer_queued_ = false;
   session_controller_->GetJournal().Log(
       "TtcHotlConfirmationCancelled",
       actor::JournalDetailsBuilder().Add("reason", reason).Build());

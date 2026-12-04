@@ -60,7 +60,6 @@ bool TtcConfirmationView::Show() {
   const std::optional<gfx::Rect> bounds = ComputeHighlightScreenBounds();
   if (!bounds) {
     StopObserving();
-    delegate_->AnswerHotlConfirmationAsync(/*approved=*/false);
     return false;
   }
 
@@ -129,6 +128,12 @@ bool TtcConfirmationView::Show() {
   // for this inactive rect-anchored bubble.
   bubble_widget_->ShowInactive();
   return true;
+}
+
+void TtcConfirmationView::Close() {
+  if (bubble_widget_) {
+    bubble_widget_->Close();
+  }
 }
 
 void TtcConfirmationView::OnViewVisibleBoundsChanged(

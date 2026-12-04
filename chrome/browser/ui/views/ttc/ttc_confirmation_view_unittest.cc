@@ -205,8 +205,7 @@ TEST_F(TtcConfirmationViewTest, EmptyOffscreenOrHiddenAnchorFailsClosed) {
 
   anchor_widget_->Hide();
   EXPECT_FALSE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
-  EXPECT_THAT(delegate_.decisions(),
-              ElementsAre(false, false, false, false, false, false));
+  EXPECT_THAT(delegate_.decisions(), IsEmpty());
 }
 
 TEST_F(TtcConfirmationViewTest, YesNoAndEscapeResolveOnceAndCloseWidgets) {
@@ -262,10 +261,7 @@ TEST_F(TtcConfirmationViewTest, DelegateCanDestroyViewSynchronously) {
   anchor_view_->SetVisible(false);
   EXPECT_EQ(view_, nullptr);
   anchor_view_->SetVisible(true);
-
-  EXPECT_FALSE(ShowPrompt(gfx::Rect()));
-  EXPECT_EQ(view_, nullptr);
-  EXPECT_THAT(delegate_.decisions(), ElementsAre(true, false, false, false));
+  EXPECT_THAT(delegate_.decisions(), ElementsAre(true, false, false));
 }
 
 TEST_F(TtcConfirmationViewTest, DestroyingViewResolvesNothing) {
@@ -274,6 +270,17 @@ TEST_F(TtcConfirmationViewTest, DestroyingViewResolvesNothing) {
   view_.reset();
 
   EXPECT_THAT(delegate_.decisions(), IsEmpty());
+}
+
+TEST_F(TtcConfirmationViewTest, CloseClosesWidgetsAndDeniesOnce) {
+  ASSERT_TRUE(ShowPrompt(gfx::Rect(10, 10, 50, 20)));
+
+  view_->Close();
+  view_->Close();
+
+  EXPECT_EQ(view_->bubble_widget_for_testing(), nullptr);
+  EXPECT_EQ(view_->highlight_widget_for_testing(), nullptr);
+  EXPECT_THAT(delegate_.decisions(), ElementsAre(false));
 }
 
 TEST_F(TtcConfirmationViewTest, FollowsWindowAncestorAndAnchorBoundsChanges) {

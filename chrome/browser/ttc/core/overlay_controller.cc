@@ -10,8 +10,10 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "build/build_config.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/browser/ttc/core/hotl/hotl_confirmation_args.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
@@ -19,10 +21,12 @@
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/ttc/pointer_mark.h"
+#include "chrome/browser/ui/views/ttc/ttc_confirmation_view.h"
 #include "chrome/browser/ui/views/ttc/ttc_view.h"
 #include "chrome/browser/ui/views/ttc/ttc_view_delegate.h"
 #include "chrome/browser/ui/views/ttc/ttc_voice_plate.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/accelerator_manager.h"
@@ -61,6 +65,20 @@ views::View* GetAnchorView(BrowserWindowInterface* browser) {
   auto* browser_elements = BrowserElementsViews::From(browser);
   return browser_elements ? browser_elements->GetView(kTopContainerElementId)
                           : nullptr;
+}
+
+views::View* GetConfirmedContentsView(ProfileBrowserCollection* browsers,
+                                      BrowserWindowInterface* anchored_browser,
+                                      tabs::TabInterface* tab) {
+  if (!browsers || !anchored_browser ||
+      browsers->GetLastActiveBrowser() != anchored_browser || !tab ||
+      anchored_browser->GetActiveTabInterface() != tab) {
+    return nullptr;
+  }
+  auto* browser_elements = BrowserElementsViews::From(anchored_browser);
+  return browser_elements
+             ? browser_elements->RetrieveView(kActiveContentsWebViewRetrievalId)
+             : nullptr;
 }
 
 }  // namespace
@@ -151,7 +169,49 @@ void OverlayController::ShowPointerMarks(base::span<const gfx::Point> points) {
   }
 }
 
+bool OverlayController::ShowConfirmation(const HotlConfirmationArgs& args) {
+  HideConfirmation();
+
+  tabs::TabInterface* tab = args.tab.Get();
+  views::View* contents_view = GetConfirmedContentsView(
+      browser_collection_observation_.GetSource(), anchored_browser_, tab);
+  if (!contents_view) {
+    return false;
+  }
+
+  auto confirmation = std::make_unique<TtcConfirmationView>(
+      *contents_view, *delegate_, args.target_bounds);
+  if (!confirmation->Show()) {
+    return false;
+  }
+
+  confirmation_ = std::move(confirmation);
+  auto cancel = base::BindRepeating(&OverlayController::CancelConfirmation,
+                                    base::Unretained(this));
+  tab_will_deactivate_subscription_ = tab->RegisterWillDeactivate(
+      base::IgnoreArgs<tabs::TabInterface*>(cancel));
+  tab_will_detach_subscription_ = tab->RegisterWillDetach(
+      base::IgnoreArgs<tabs::TabInterface*, tabs::TabInterface::DetachReason>(
+          cancel));
+  tab_will_discard_subscription_ = tab->RegisterWillDiscardContents(
+      base::IgnoreArgs<tabs::TabInterface*, content::WebContents*,
+                       content::WebContents*>(std::move(cancel)));
+  Observe(tab->GetContents());
+  return true;
+}
+
+void OverlayController::HideConfirmation() {
+  tab_will_deactivate_subscription_ = {};
+  tab_will_detach_subscription_ = {};
+  tab_will_discard_subscription_ = {};
+  Observe(nullptr);
+  confirmation_.reset();
+}
+
 void OverlayController::OnBrowserActivated(BrowserWindowInterface* browser) {
+  if (browser != anchored_browser_) {
+    CancelConfirmation();
+  }
   // TTC follows the user's tabbed window, which supplies page context and
   // tools, so app and popup windows don't take the views.
   if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
@@ -164,6 +224,7 @@ void OverlayController::OnBrowserClosed(BrowserWindowInterface* browser) {
   if (browser != anchored_browser_) {
     return;
   }
+  CancelConfirmation();
 
   // A normal exit marks every window delete-scheduled before any of them
   // closes, so FindTabbedBrowser() skips them. Other shutdown paths, such as
@@ -192,6 +253,23 @@ void OverlayController::OnBrowserClosed(BrowserWindowInterface* browser) {
   }
 }
 
+void OverlayController::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (navigation_handle->IsInPrimaryMainFrame() &&
+      navigation_handle->HasCommitted()) {
+    CancelConfirmation();
+  }
+}
+
+void OverlayController::PrimaryMainFrameRenderProcessGone(
+    base::TerminationStatus status) {
+  CancelConfirmation();
+}
+
+void OverlayController::WebContentsDestroyed() {
+  CancelConfirmation();
+}
+
 void OverlayController::MoveToWindow(BrowserWindowInterface* browser) {
   views::View* anchor_view = GetAnchorView(browser);
   if (!anchor_view) {
@@ -216,9 +294,9 @@ void OverlayController::MoveToWindow(BrowserWindowInterface* browser) {
   fullscreen_subscription_ =
       ExclusiveAccessManager::From(browser)
           ->fullscreen_controller()
-          ->RegisterOnFullscreenStateChanged(base::BindRepeating(
-              &OverlayController::OnFullscreenStateChanged,
-              base::Unretained(this)));
+          ->RegisterOnFullscreenStateChanged(
+              base::BindRepeating(&OverlayController::OnFullscreenStateChanged,
+                                  base::Unretained(this)));
 }
 
 void OverlayController::CreateViews(views::View* anchor_view) {
@@ -243,6 +321,15 @@ void OverlayController::OnFullscreenStateChanged() {
       ShouldRenderOverWebContents(anchored_browser_));
 }
 
+void OverlayController::CancelConfirmation() {
+  if (!confirmation_) {
+    return;
+  }
+  std::unique_ptr<TtcConfirmationView> confirmation = std::move(confirmation_);
+  HideConfirmation();
+  confirmation->Close();
+}
+
 views::FocusManager* OverlayController::GetVoicePlateFocusManager() {
   views::Widget* const widget =
       voice_plate_ ? voice_plate_->GetWidget() : nullptr;
@@ -260,5 +347,4 @@ void OverlayController::UnregisterHotkeysFromVoicePlate() {
     registration->UnregisterFrom(GetVoicePlateFocusManager());
   }
 }
-
 }  // namespace ttc

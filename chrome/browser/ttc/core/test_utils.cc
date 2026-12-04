@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ttc/core/test_utils.h"
 
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/test_timeouts.h"
@@ -55,6 +56,10 @@ bool FakeSessionViewDelegate::CanSaveDebugTrace() const {
 void FakeSessionViewDelegate::SaveDebugTrace() {}
 
 void FakeSessionViewDelegate::AnswerHotlConfirmationAsync(bool approved) {}
+
+SessionJournal& FakeSessionViewDelegate::GetJournal() {
+  NOTREACHED();
+}
 
 void TinyWait() {
   base::RunLoop run_loop;

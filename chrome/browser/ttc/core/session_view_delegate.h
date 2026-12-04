@@ -12,6 +12,8 @@ class Profile;
 
 namespace ttc {
 
+class SessionJournal;
+
 class SessionViewDelegate {
  public:
   virtual ~SessionViewDelegate() = default;
@@ -54,6 +56,9 @@ class SessionViewDelegate {
   // Resolves the pending HOTL confirmation asynchronously. Does nothing if no
   // confirmation is pending.
   virtual void AnswerHotlConfirmationAsync(bool approved) = 0;
+
+  // Returns the session journal.
+  virtual SessionJournal& GetJournal() = 0;
 };
 
 }  // namespace ttc

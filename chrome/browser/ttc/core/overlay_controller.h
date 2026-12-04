@@ -12,14 +12,20 @@
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/process/kill.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/voice/hotkeys/hotkey_registration_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 
 class BrowserWindowInterface;
 class Profile;
+
+namespace content {
+class NavigationHandle;
+}  // namespace content
 
 namespace gfx {
 class Point;
@@ -38,6 +44,8 @@ class Widget;
 
 namespace ttc {
 
+struct HotlConfirmationArgs;
+class TtcConfirmationView;
 class TtcView;
 class TtcViewDelegate;
 class TtcVoicePlate;
@@ -45,7 +53,8 @@ class TtcVoicePlate;
 // Owns the TTC views shown on top of the browser window and keeps them in the
 // tabbed browser window the user is currently working in.
 class OverlayController : public BrowserCollectionObserver,
-                          public voice::HotkeyRegistrationDelegate {
+                          public voice::HotkeyRegistrationDelegate,
+                          public content::WebContentsObserver {
  public:
   OverlayController(Profile& profile, TtcViewDelegate& delegate);
   ~OverlayController() override;
@@ -58,6 +67,12 @@ class OverlayController : public BrowserCollectionObserver,
   // get_pointer tool took them to be pointing. They are in DIPs relative to
   // the top left of the active tab's contents in the window the views are in.
   void ShowPointerMarks(base::span<const gfx::Point> points);
+
+  // Shows a confirmation prompt pinned to `args.tab` if that tab is active
+  // in `anchored_browser_` and `args.target_bounds` is visible. Otherwise
+  // returns false without answering via `delegate_`.
+  bool ShowConfirmation(const HotlConfirmationArgs& args);
+  void HideConfirmation();
 
   // BrowserCollectionObserver:
   void OnBrowserActivated(BrowserWindowInterface* browser) override;
@@ -73,6 +88,12 @@ class OverlayController : public BrowserCollectionObserver,
       const ui::Accelerator& accelerator,
       ui::AcceleratorTarget& target) override;
 
+  // content::WebContentsObserver:
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override;
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override;
+  void WebContentsDestroyed() override;
   const std::vector<std::unique_ptr<views::Widget>>& pointer_marks_for_testing()
       const {
     return pointer_marks_;
@@ -82,9 +103,9 @@ class OverlayController : public BrowserCollectionObserver,
   class HotkeyRegistration;
 
   void MoveToWindow(BrowserWindowInterface* browser);
-
   void CreateViews(views::View* anchor_view);
   void OnFullscreenStateChanged();
+  void CancelConfirmation();
 
   // Returns the voice plate's FocusManager, or null if there's none.
   views::FocusManager* GetVoicePlateFocusManager();
@@ -106,6 +127,13 @@ class OverlayController : public BrowserCollectionObserver,
 
   // Owned by `views_`; null iff `views_` is empty.
   raw_ptr<TtcVoicePlate> voice_plate_ = nullptr;
+
+  // Ephemeral per-prompt confirmation UI, kept outside `views_` so it is never
+  // moved across tabs or windows.
+  std::unique_ptr<TtcConfirmationView> confirmation_;
+  base::CallbackListSubscription tab_will_deactivate_subscription_;
+  base::CallbackListSubscription tab_will_detach_subscription_;
+  base::CallbackListSubscription tab_will_discard_subscription_;
 
   // The marks of the latest ShowPointerMarks() call, in `anchored_browser_`.
   // They may have faded out.

@@ -49,9 +49,13 @@ class TtcConfirmationView : public views::ViewObserver,
   ~TtcConfirmationView() override;
 
   // Shows the highlight and bubble if `target_bounds` is visible inside
-  // `anchor_view`, returning true. Otherwise denies via `delegate` and returns
-  // false. May be called at most once.
+  // `anchor_view`, returning true. Otherwise returns false without answering
+  // `delegate`. May be called at most once.
   bool Show();
+
+  // Closes the bubble if open, invoking `OnBubbleClosed()` synchronously to
+  // answer false via `delegate`.
+  void Close();
 
   // views::ViewObserver:
   void OnViewVisibleBoundsChanged(views::View* observed_view) override;

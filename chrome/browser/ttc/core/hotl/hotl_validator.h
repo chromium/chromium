@@ -77,6 +77,11 @@ class HotlValidator {
   // after the confirmation has already resolved.
   void Answer(bool approved);
 
+  // Stops speech recognition and the timeout while keeping `callback_` pending
+  // for a queued `Answer()` call. Must not be called after the confirmation has
+  // already resolved.
+  void StopListening();
+
  private:
   enum class Source {
     kButton,

@@ -66,6 +66,7 @@ class FakeSessionViewDelegate : public SessionViewDelegate {
   bool CanSaveDebugTrace() const override;
   void SaveDebugTrace() override;
   void AnswerHotlConfirmationAsync(bool approved) override;
+  SessionJournal& GetJournal() override;
 
  private:
   raw_ptr<Profile> profile_ = nullptr;

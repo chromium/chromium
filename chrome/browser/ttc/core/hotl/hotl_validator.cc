@@ -108,6 +108,12 @@ void HotlValidator::Answer(bool approved) {
   Resolve(approved ? Result::kApproved : Result::kDenied, Source::kButton);
 }
 
+void HotlValidator::StopListening() {
+  CHECK(callback_);
+  StopSpeech();
+  timeout_.Stop();
+}
+
 void HotlValidator::StartSpeech(
     std::unique_ptr<HotlSpeechRecognizer> recognizer,
     std::string_view locale) {

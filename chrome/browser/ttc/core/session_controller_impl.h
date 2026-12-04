@@ -69,13 +69,13 @@ class SessionControllerImpl : public SessionController,
   Profile* GetProfile() override;
   void EndSessionAsync() override;
   SessionLifecycle GetSessionLifecycle() const override;
+  SessionJournalImpl& GetJournal() override;
 
   // SessionController implementation:
   void AddObserver(SessionController::Observer* observer) override;
   void RemoveObserver(SessionController::Observer* observer) override;
   void SendTextInput(const std::string& text) override;
   void OnError(ErrorCode error) override;
-  SessionJournalImpl& GetJournal() override;
   DebugSink* GetDebugSink() override;
   void SetSessionLifecycle(SessionLifecycle lifecycle) override;
   void SetSessionId(const std::string& session_id) override;

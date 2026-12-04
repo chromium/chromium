@@ -54,8 +54,8 @@ class HotlManager : public SessionController::Observer {
   void RequestConfirmation(const HotlConfirmationArgs& args,
                            HotlValidator::ResultCallback callback);
 
-  // Resolves the pending confirmation asynchronously. Does nothing if no
-  // confirmation is pending.
+  // Resolves the pending confirmation asynchronously. Stops speech listening
+  // immediately and ignores subsequent calls until a new confirmation starts.
   void AnswerConfirmationAsync(bool approved);
 
   bool HasPendingConfirmation() const { return validator_ != nullptr; }
@@ -84,6 +84,7 @@ class HotlManager : public SessionController::Observer {
   ValidatorFactory validator_factory_for_testing_;
   std::unique_ptr<HotlValidator> validator_;
   uint64_t confirmation_id_ = 0;
+  bool answer_queued_ = false;
 
   base::ScopedObservation<SessionController, SessionController::Observer>
       session_observation_{this};

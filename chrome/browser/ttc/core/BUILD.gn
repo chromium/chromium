@@ -370,6 +370,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "click_link_policy_unittest.cc",
+    "hotl/hotl_manager_unittest.cc",
     "hotl/hotl_transcript_matcher_unittest.cc",
     "hotl/hotl_validator_unittest.cc",
     "open_url_policy_unittest.cc",
@@ -638,6 +639,8 @@ if (!is_android) {
       "//base/test:test_support",
       "//chrome/app:command_ids",
       "//chrome/app:generated_resources",
+      "//chrome/browser/actor",
+      "//chrome/browser/actor:test_support",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui:browser_actions",
       "//chrome/browser/ui:browser_commands",
@@ -657,6 +660,7 @@ if (!is_android) {
       "//chrome/test:test_support",
       "//chrome/test/interaction",
       "//components/actor/core:features",
+      "//components/actor/core:journal",
       "//components/keyed_service/core",
       "//components/prefs",
       "//components/tabs:public",

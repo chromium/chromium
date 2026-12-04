@@ -19,6 +19,8 @@
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/voice/hotkeys/application_hotkey_registration_delegate.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/journal_details_builder.h"
+#include "components/ttc/app/public/session_journal.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -121,6 +123,22 @@ void SessionViewImpl::OnPointerLocationsReported(
   if (actor::kActorGetPointerToolShowMark.Get()) {
     overlay_controller_->ShowPointerMarks(points);
   }
+}
+
+void SessionViewImpl::OnHotlConfirmationRequested(
+    const HotlConfirmationArgs& args) {
+  const bool shown = overlay_controller_->ShowConfirmation(args);
+  delegate().GetJournal().Log(
+      "TtcHotlPromptShown",
+      actor::JournalDetailsBuilder().Add("shown", shown).Build());
+  if (!shown) {
+    delegate().AnswerHotlConfirmationAsync(/*approved=*/false);
+  }
+}
+
+void SessionViewImpl::OnHotlConfirmationEnded() {
+  overlay_controller_->HideConfirmation();
+  delegate().GetJournal().Log("TtcHotlPromptHidden", {});
 }
 
 void SessionViewImpl::EndSessionAsync() {
