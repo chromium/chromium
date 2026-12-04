@@ -17,8 +17,13 @@
 #include "base/threading/platform_thread.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "build/blink_buildflags.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_APPLE)
+#include <mach/mach.h>
+#endif
 
 namespace base {
 namespace {
@@ -309,5 +314,59 @@ TEST_F(WaitableEventTest, NegativeTimeout) {
   EXPECT_TRUE(ev.TimedWait(Milliseconds(-10)));
   EXPECT_LT(TimeTicks::Now() - start_time, Milliseconds(1));
 }
+
+// Signaling an already-signaled manual-reset event must not queue a second
+// signal: one Reset() has to clear the event.
+TEST_F(WaitableEventTest, ManualResetAfterMultipleSignals) {
+  WaitableEvent event(WaitableEvent::ResetPolicy::MANUAL,
+                      WaitableEvent::InitialState::NOT_SIGNALED);
+
+  event.Signal();
+  event.Signal();
+  event.Reset();
+  EXPECT_FALSE(event.IsSignaled());
+  EXPECT_FALSE(event.TimedWait(Milliseconds(10)));
+}
+
+// Signaling an already-signaled auto-reset event must release only one wait.
+TEST_F(WaitableEventTest, AutoResetAfterMultipleSignals) {
+  WaitableEvent event(WaitableEvent::ResetPolicy::AUTOMATIC,
+                      WaitableEvent::InitialState::NOT_SIGNALED);
+
+  event.Signal();
+  event.Signal();
+  EXPECT_TRUE(event.TimedWait(Milliseconds(10)));
+  EXPECT_FALSE(event.TimedWait(Milliseconds(10)));
+}
+
+#if BUILDFLAG(IS_APPLE) && (!BUILDFLAG(IS_IOS) || !BUILDFLAG(USE_BLINK))
+// On Apple platforms a Signal() on an already-signaled event is a Mach send
+// that times out. The send right the kernel hands back must be destroyed, or
+// every such event leaves a dead name in the task's IPC space.
+TEST_F(WaitableEventTest, RedundantSignalsDoNotLeakPortNames) {
+  auto count_port_names = [] {
+    mach_port_name_array_t names = nullptr;
+    mach_port_type_array_t types = nullptr;
+    mach_msg_type_number_t names_count = 0;
+    mach_msg_type_number_t types_count = 0;
+    kern_return_t kr = mach_port_names(mach_task_self(), &names, &names_count,
+                                       &types, &types_count);
+    EXPECT_EQ(kr, KERN_SUCCESS);
+    vm_deallocate(mach_task_self(), reinterpret_cast<vm_address_t>(names),
+                  names_count * sizeof(*names));
+    vm_deallocate(mach_task_self(), reinterpret_cast<vm_address_t>(types),
+                  types_count * sizeof(*types));
+    return names_count;
+  };
+
+  const mach_msg_type_number_t names_before = count_port_names();
+  for (int i = 0; i < 1000; ++i) {
+    WaitableEvent event;
+    event.Signal();
+    event.Signal();
+  }
+  EXPECT_LT(count_port_names(), names_before + 100);
+}
+#endif  // BUILDFLAG(IS_APPLE) && (!BUILDFLAG(IS_IOS) || !BUILDFLAG(USE_BLINK))
 
 }  // namespace base

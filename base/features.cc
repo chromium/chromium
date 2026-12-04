@@ -29,6 +29,7 @@
 
 #if !BUILDFLAG(IS_IOS) || !BUILDFLAG(USE_BLINK)
 #include "base/message_loop/message_pump_kqueue.h"
+#include "base/synchronization/waitable_event.h"
 #endif
 
 #endif
@@ -294,6 +295,7 @@ void Init() {
 // Kqueue is not used for ios blink.
 #if !BUILDFLAG(IS_IOS) || !BUILDFLAG(USE_BLINK)
   MessagePumpKqueue::InitializeFeatures();
+  WaitableEvent::InitializeFeatures();
 #endif
 
 #endif

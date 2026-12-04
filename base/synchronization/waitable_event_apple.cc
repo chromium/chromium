@@ -7,11 +7,13 @@
 #include <mach/mach.h>
 #include <sys/event.h>
 
+#include <atomic>
 #include <limits>
 #include <memory>
 
 #include "base/apple/mach_logging.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/files/scoped_file.h"
 #include "base/notreached.h"
 #include "base/posix/eintr_wrapper.h"
@@ -22,12 +24,35 @@
 
 namespace base {
 
+namespace {
+
+// Kill switch for applying a queue limit of one to the Mach port that backs
+// each WaitableEvent. Without MPO_QLIMIT, mach_port_construct() ignores
+// `mpl_qlimit` and the port keeps the default queue limit.
+BASE_FEATURE(kWaitableEventMachPortQueueLimit, FEATURE_ENABLED_BY_DEFAULT);
+
+// Caches the state of `kWaitableEventMachPortQueueLimit`. Events constructed
+// before the FeatureList is initialized use the default state.
+std::atomic_bool g_use_queue_limit = true;
+
+}  // namespace
+
+// static
+void WaitableEvent::InitializeFeatures() {
+  g_use_queue_limit.store(
+      FeatureList::IsEnabled(kWaitableEventMachPortQueueLimit),
+      std::memory_order_relaxed);
+}
+
 WaitableEvent::WaitableEvent(ResetPolicy reset_policy,
                              InitialState initial_state)
     : policy_(reset_policy),
       signal_estimate_(initial_state == InitialState::SIGNALED) {
   mach_port_options_t options{};
   options.flags = MPO_INSERT_SEND_RIGHT;
+  if (g_use_queue_limit.load(std::memory_order_relaxed)) {
+    options.flags |= MPO_QLIMIT;
+  }
   options.mpl.mpl_qlimit = 1;
 
   mach_port_t name;
@@ -61,6 +86,12 @@ void WaitableEvent::SignalImpl() {
                /*rcv_size=*/0, /*rcv_name=*/MACH_PORT_NULL, /*timeout=*/0,
                /*notify=*/MACH_PORT_NULL);
   MACH_CHECK(kr == KERN_SUCCESS || kr == MACH_SEND_TIMED_OUT, kr) << "mach_msg";
+  if (kr == MACH_SEND_TIMED_OUT) {
+    // The kernel returns the copied send right to this task when the send
+    // fails. Destroy it so that each redundant Signal() does not leave an
+    // extra user reference on the port name.
+    mach_msg_destroy(&msg.header);
+  }
 }
 
 bool WaitableEvent::IsSignaled() const {

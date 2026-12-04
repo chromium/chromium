@@ -81,6 +81,11 @@ class BASE_EXPORT WaitableEvent {
 
   ~WaitableEvent();
 
+#if BUILDFLAG(IS_APPLE) && (!BUILDFLAG(IS_IOS) || !BUILDFLAG(USE_BLINK))
+  // Initializes features for this class. See `base::features::Init()`.
+  static void InitializeFeatures();
+#endif
+
   // Put the event in the un-signaled state.
   void Reset();
 
