@@ -1266,6 +1266,7 @@ void NewTabPageHandler::Fetch(const GURL& url,
             "String identifiying todays doodle or promo and token identifying "
             "a single interaction session. Data does not contain PII."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://www.google.com/"
         }
         policy {
           cookies_allowed: NO
