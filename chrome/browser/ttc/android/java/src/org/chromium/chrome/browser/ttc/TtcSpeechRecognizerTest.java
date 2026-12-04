@@ -10,9 +10,11 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
@@ -47,6 +49,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link TtcSpeechRecognizer}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -55,25 +58,41 @@ public class TtcSpeechRecognizerTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private TtcSpeechRecognizer.Listener mListener;
-    @Mock private SpeechRecognizer mSpeechRecognizer;
     @Mock private TtcAudioPipeWriter mPipeWriter;
     @Mock private ParcelFileDescriptor mReadFd;
 
+    private final List<SpeechRecognizer> mCreatedRecognizers = new ArrayList<>();
     private TtcSpeechRecognizer mRecognizer;
 
     @Before
     public void setUp() {
+        mCreatedRecognizers.clear();
         mRecognizer =
-                new TtcSpeechRecognizer(mListener, () -> mSpeechRecognizer, () -> mPipeWriter);
+                new TtcSpeechRecognizer(
+                        mListener,
+                        () -> {
+                            SpeechRecognizer recognizer = mock(SpeechRecognizer.class);
+                            mCreatedRecognizers.add(recognizer);
+                            return recognizer;
+                        },
+                        () -> mPipeWriter);
+    }
+
+    private SpeechRecognizer latestRecognizer() {
+        return mCreatedRecognizers.get(mCreatedRecognizers.size() - 1);
+    }
+
+    private RecognitionListener captureListener(SpeechRecognizer recognizer) {
+        ArgumentCaptor<RecognitionListener> captor =
+                ArgumentCaptor.forClass(RecognitionListener.class);
+        verify(recognizer).setRecognitionListener(captor.capture());
+        return captor.getValue();
     }
 
     private RecognitionListener startAndCaptureListener() {
         when(mPipeWriter.getReadFd()).thenReturn(mReadFd);
         mRecognizer.start("en-US");
-        ArgumentCaptor<RecognitionListener> captor =
-                ArgumentCaptor.forClass(RecognitionListener.class);
-        verify(mSpeechRecognizer).setRecognitionListener(captor.capture());
-        return captor.getValue();
+        return captureListener(latestRecognizer());
     }
 
     private static Bundle resultBundle(String text) {
@@ -88,7 +107,7 @@ public class TtcSpeechRecognizerTest {
         RecognitionListener sessionListener = startAndCaptureListener();
 
         ArgumentCaptor<Intent> captor = ArgumentCaptor.forClass(Intent.class);
-        verify(mSpeechRecognizer).startListening(captor.capture());
+        verify(latestRecognizer()).startListening(captor.capture());
 
         Intent intent = captor.getValue();
         assertEquals(RecognizerIntent.ACTION_RECOGNIZE_SPEECH, intent.getAction());
@@ -149,14 +168,20 @@ public class TtcSpeechRecognizerTest {
     }
 
     @Test
-    public void testPipeWriteFailureEndsSessionAndReportsUnavailable() {
+    public void testPipeWriteFailureResetsSegmentAndRestarts() {
         startAndCaptureListener();
+        SpeechRecognizer firstRecognizer = latestRecognizer();
         when(mPipeWriter.write(any())).thenReturn(false);
 
         mRecognizer.pushAudio(new byte[] {1, 2});
         verify(mPipeWriter).close();
-        verify(mSpeechRecognizer).destroy();
-        verify(mListener).onUnavailable();
+        verify(firstRecognizer).destroy();
+        verify(mListener).onSegmentReset();
+        verify(mListener, never()).onUnavailable();
+
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(2, mCreatedRecognizers.size());
+        verify(latestRecognizer()).startListening(any());
     }
 
     @Test
@@ -169,13 +194,14 @@ public class TtcSpeechRecognizerTest {
         verify(mListener).onUnavailable();
 
         when(mPipeWriter.getReadFd()).thenReturn(mReadFd);
-        doThrow(new SecurityException("denied")).when(mSpeechRecognizer).startListening(any());
+        SpeechRecognizer failingRecognizer = mock(SpeechRecognizer.class);
+        doThrow(new SecurityException("denied")).when(failingRecognizer).startListening(any());
         TtcSpeechRecognizer.Listener secListener = mock(TtcSpeechRecognizer.Listener.class);
         TtcSpeechRecognizer secRecognizer =
-                new TtcSpeechRecognizer(secListener, () -> mSpeechRecognizer, () -> mPipeWriter);
+                new TtcSpeechRecognizer(secListener, () -> failingRecognizer, () -> mPipeWriter);
         secRecognizer.start("en-US");
         verify(mPipeWriter).close();
-        verify(mSpeechRecognizer).destroy();
+        verify(failingRecognizer).destroy();
         verify(secListener, never()).onUnavailable();
         ShadowLooper.idleMainLooper();
         verify(secListener).onUnavailable();
@@ -196,6 +222,7 @@ public class TtcSpeechRecognizerTest {
     @Test
     public void testRestartSuppressesStalePostedUnavailable() {
         when(mPipeWriter.getReadFd()).thenReturn(mReadFd);
+        SpeechRecognizer secondRecognizer = mock(SpeechRecognizer.class);
         SpeechRecognizer[] next = {null};
         TtcSpeechRecognizer recognizer =
                 new TtcSpeechRecognizer(mListener, () -> next[0], () -> mPipeWriter);
@@ -203,57 +230,31 @@ public class TtcSpeechRecognizerTest {
         // First start fails synchronously and posts onUnavailable().
         recognizer.start("en-US");
         // Second start succeeds before the posted task runs.
-        next[0] = mSpeechRecognizer;
+        next[0] = secondRecognizer;
         recognizer.start("en-US");
         ShadowLooper.idleMainLooper();
 
         verify(mListener, never()).onUnavailable();
-        verify(mSpeechRecognizer, never()).destroy();
-        verify(mSpeechRecognizer).startListening(any());
+        verify(secondRecognizer, never()).destroy();
+        verify(secondRecognizer).startListening(any());
     }
 
     @Test
     public void testErrorEndsSessionAndReportsUnavailable() {
         RecognitionListener sessionListener = startAndCaptureListener();
+        SpeechRecognizer firstRecognizer = latestRecognizer();
         sessionListener.onError(SpeechRecognizer.ERROR_AUDIO);
 
         verify(mPipeWriter).close();
-        verify(mSpeechRecognizer).destroy();
+        verify(firstRecognizer).destroy();
         verify(mListener).onUnavailable();
-    }
-
-    @Test
-    public void testOnResultsAndEndOfSegmentedSessionReportUnavailable() {
-        RecognitionListener sessionListener = startAndCaptureListener();
-        sessionListener.onResults(resultBundle("final words"));
-
-        verify(mPipeWriter).close();
-        verify(mSpeechRecognizer).destroy();
-        verify(mListener).onHypothesis("final words", true);
-        verify(mListener).onUnavailable();
-
-        SpeechRecognizer secondRecognizer = mock(SpeechRecognizer.class);
-        TtcAudioPipeWriter secondPipe = mock(TtcAudioPipeWriter.class);
-        TtcSpeechRecognizer.Listener secondListener = mock(TtcSpeechRecognizer.Listener.class);
-        when(secondPipe.getReadFd()).thenReturn(mReadFd);
-        TtcSpeechRecognizer second =
-                new TtcSpeechRecognizer(secondListener, () -> secondRecognizer, () -> secondPipe);
-        second.start("en-US");
-        ArgumentCaptor<RecognitionListener> captor =
-                ArgumentCaptor.forClass(RecognitionListener.class);
-        verify(secondRecognizer).setRecognitionListener(captor.capture());
-
-        captor.getValue().onEndOfSegmentedSession();
-        verify(secondPipe).close();
-        verify(secondRecognizer).destroy();
-        verify(secondListener).onUnavailable();
     }
 
     @Test
     @Config(sdk = Build.VERSION_CODES.S_V2)
     public void testUnavailableBeforeTiramisu() {
         mRecognizer.start("en-US");
-        verify(mSpeechRecognizer, never()).startListening(any());
+        assertEquals(0, mCreatedRecognizers.size());
         verify(mListener, never()).onUnavailable();
         ShadowLooper.idleMainLooper();
         verify(mListener).onUnavailable();
@@ -262,9 +263,10 @@ public class TtcSpeechRecognizerTest {
     @Test
     public void testStopClosesSessionAndSuppressesStaleCallbacks() {
         RecognitionListener sessionListener = startAndCaptureListener();
+        SpeechRecognizer firstRecognizer = latestRecognizer();
         mRecognizer.stop();
         verify(mPipeWriter).close();
-        verify(mSpeechRecognizer).destroy();
+        verify(firstRecognizer).destroy();
 
         sessionListener.onReadyForSpeech(new Bundle());
         sessionListener.onPartialResults(resultBundle("this"));
@@ -299,5 +301,135 @@ public class TtcSpeechRecognizerTest {
                         TtcSpeechRecognizer.RECOGNITION_PACKAGE,
                         "com.google.android.tts.GoogleTTSRecognitionService"),
                 TtcSpeechRecognizer.findRecognitionService(context));
+    }
+
+    @Test
+    public void testRestartsOnSegmentedSessionEndAndRetryableErrors() {
+        RecognitionListener firstListener = startAndCaptureListener();
+        assertEquals(1, mCreatedRecognizers.size());
+
+        firstListener.onEndOfSegmentedSession();
+        verify(mListener, times(1)).onSegmentReset();
+        // Not restarted before the delay expires.
+        ShadowLooper.idleMainLooper(
+                TtcSpeechRecognizer.RESTART_DELAY_MS - 1, TimeUnit.MILLISECONDS);
+        assertEquals(1, mCreatedRecognizers.size());
+
+        ShadowLooper.idleMainLooper(1, TimeUnit.MILLISECONDS);
+        assertEquals(2, mCreatedRecognizers.size());
+        RecognitionListener secondListener = captureListener(latestRecognizer());
+
+        // Stale callbacks from the previous session's listener are ignored after restart.
+        firstListener.onPartialResults(resultBundle("stale"));
+        firstListener.onError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE);
+        verify(mListener, never()).onHypothesis(anyString(), anyBoolean());
+        verify(mListener, never()).onUnavailable();
+
+        // Duplicate teardown callback on the same session listener only schedules one restart.
+        secondListener.onError(SpeechRecognizer.ERROR_NO_MATCH);
+        secondListener.onEndOfSegmentedSession();
+        verify(mListener, times(2)).onSegmentReset();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(3, mCreatedRecognizers.size());
+        RecognitionListener listener = captureListener(latestRecognizer());
+
+        listener.onError(SpeechRecognizer.ERROR_SPEECH_TIMEOUT);
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(4, mCreatedRecognizers.size());
+        listener = captureListener(latestRecognizer());
+
+        listener.onError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY);
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(5, mCreatedRecognizers.size());
+        listener = captureListener(latestRecognizer());
+
+        listener.onError(SpeechRecognizer.ERROR_SERVER_DISCONNECTED);
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(6, mCreatedRecognizers.size());
+        verify(mListener, times(5)).onSegmentReset();
+        verify(mListener, never()).onUnavailable();
+    }
+
+    @Test
+    public void testOnResultsRestartsUnlessStoppedInCallback() {
+        RecognitionListener listener = startAndCaptureListener();
+        listener.onResults(resultBundle("look here"));
+        verify(mListener).onHypothesis("look here", true);
+        verify(mListener, times(1)).onSegmentReset();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(2, mCreatedRecognizers.size());
+
+        // Stopping inside onHypothesis cancels the restart via the generation check.
+        RecognitionListener secondListener = captureListener(latestRecognizer());
+        doAnswer(
+                        invocation -> {
+                            mRecognizer.stop();
+                            return null;
+                        })
+                .when(mListener)
+                .onHypothesis("stop now", true);
+        secondListener.onResults(resultBundle("stop now"));
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(2, mCreatedRecognizers.size());
+        verify(mListener, times(1)).onSegmentReset();
+    }
+
+    @Test
+    public void testRestartBudgetRefillsAfterNonEmptyHypothesis() {
+        RecognitionListener listener = startAndCaptureListener();
+        for (int i = 0; i < TtcSpeechRecognizer.MAX_RESTARTS + 2; i++) {
+            listener.onPartialResults(resultBundle("this"));
+            listener.onEndOfSegmentedSession();
+            ShadowLooper.idleMainLooper(
+                    TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+            listener = captureListener(latestRecognizer());
+        }
+        assertEquals(TtcSpeechRecognizer.MAX_RESTARTS + 3, mCreatedRecognizers.size());
+        verify(mListener, never()).onUnavailable();
+    }
+
+    @Test
+    public void testRestartLimitReportsUnavailable() {
+        RecognitionListener listener = startAndCaptureListener();
+        for (int i = 0; i < TtcSpeechRecognizer.MAX_RESTARTS; i++) {
+            listener.onEndOfSegmentedSession();
+            ShadowLooper.idleMainLooper(
+                    TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+            listener = captureListener(latestRecognizer());
+        }
+        assertEquals(TtcSpeechRecognizer.MAX_RESTARTS + 1, mCreatedRecognizers.size());
+        verify(mListener, never()).onUnavailable();
+
+        // One more session end exhausts the budget and reports unavailable.
+        listener.onEndOfSegmentedSession();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(TtcSpeechRecognizer.MAX_RESTARTS + 1, mCreatedRecognizers.size());
+        verify(mListener).onUnavailable();
+    }
+
+    @Test
+    public void testPermanentErrorsReportUnavailableWithoutRestart() {
+        RecognitionListener listener = startAndCaptureListener();
+        listener.onError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE);
+        verify(mListener, times(1)).onUnavailable();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(1, mCreatedRecognizers.size());
+
+        mRecognizer.start("en-US");
+        listener = captureListener(latestRecognizer());
+        listener.onError(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED);
+        verify(mListener, times(2)).onUnavailable();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(2, mCreatedRecognizers.size());
+    }
+
+    @Test
+    public void testStopCancelsPendingRestart() {
+        RecognitionListener listener = startAndCaptureListener();
+        listener.onEndOfSegmentedSession();
+        mRecognizer.stop();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(1, mCreatedRecognizers.size());
+        verify(mListener, never()).onUnavailable();
     }
 }

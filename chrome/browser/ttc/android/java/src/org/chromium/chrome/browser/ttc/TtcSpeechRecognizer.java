@@ -43,10 +43,14 @@ class TtcSpeechRecognizer {
     static final String EXTRA_UNSTABLE_TEXT = "android.speech.extra.UNSTABLE_TEXT";
 
     @VisibleForTesting static final String EXTRA_FINAL_RESULT = "final_result";
+    @VisibleForTesting static final int MAX_RESTARTS = 5;
+    @VisibleForTesting static final long RESTART_DELAY_MS = 200;
     @VisibleForTesting static final int SAMPLE_RATE_HZ = 16000;
 
     interface Listener {
         void onHypothesis(String text, boolean isFinal);
+
+        void onSegmentReset();
 
         void onUnavailable();
     }
@@ -57,6 +61,8 @@ class TtcSpeechRecognizer {
 
     private boolean mActive;
     private int mGeneration;
+    private int mRestartsRemaining;
+    private @Nullable String mLocale;
     private @Nullable SpeechRecognizer mRecognizer;
     private @Nullable TtcAudioPipeWriter mPipeWriter;
 
@@ -83,6 +89,8 @@ class TtcSpeechRecognizer {
         endSession();
         mGeneration++;
         mActive = true;
+        mLocale = locale;
+        mRestartsRemaining = MAX_RESTARTS;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             postUnavailable();
             return;
@@ -99,7 +107,7 @@ class TtcSpeechRecognizer {
         }
         if (!writer.write(pcm)) {
             endSession();
-            notifyUnavailable();
+            scheduleRestart();
         }
     }
 
@@ -107,6 +115,7 @@ class TtcSpeechRecognizer {
     void stop() {
         ThreadUtils.assertOnUiThread();
         mActive = false;
+        mLocale = null;
         mGeneration++;
         endSession();
     }
@@ -219,7 +228,40 @@ class TtcSpeechRecognizer {
             return;
         }
         mActive = false;
+        mLocale = null;
         mListener.onUnavailable();
+    }
+
+    private void scheduleRestart() {
+        if (!mActive || mLocale == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+        if (mRestartsRemaining <= 0) {
+            notifyUnavailable();
+            return;
+        }
+        int generation = mGeneration;
+        mListener.onSegmentReset();
+        if (!mActive || mGeneration != generation || mLocale == null) {
+            return;
+        }
+        mRestartsRemaining--;
+        String locale = mLocale;
+        PostTask.postDelayedTask(
+                TaskTraits.UI_DEFAULT,
+                () -> {
+                    if (mActive && mGeneration == generation) {
+                        startSession(locale);
+                    }
+                },
+                RESTART_DELAY_MS);
+    }
+
+    private static boolean isRestartableError(int error) {
+        return error == SpeechRecognizer.ERROR_NO_MATCH
+                || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED;
     }
 
     private void deliverResult(@Nullable Bundle bundle, boolean isFinal) {
@@ -229,6 +271,9 @@ class TtcSpeechRecognizer {
         String text = firstString(bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
         if (!isFinal) {
             text += firstString(bundle.getStringArrayList(EXTRA_UNSTABLE_TEXT));
+        }
+        if (!text.isEmpty()) {
+            mRestartsRemaining = MAX_RESTARTS;
         }
         if (isFinal || !text.isEmpty()) {
             mListener.onHypothesis(text, isFinal);
@@ -293,7 +338,7 @@ class TtcSpeechRecognizer {
             endSession();
             deliverResult(results, /* isFinal= */ true);
             if (mGeneration == generation) {
-                notifyUnavailable();
+                scheduleRestart();
             }
         }
 
@@ -303,7 +348,7 @@ class TtcSpeechRecognizer {
                 return;
             }
             endSession();
-            notifyUnavailable();
+            scheduleRestart();
         }
 
         @Override
@@ -312,7 +357,11 @@ class TtcSpeechRecognizer {
                 return;
             }
             endSession();
-            notifyUnavailable();
+            if (isRestartableError(error)) {
+                scheduleRestart();
+            } else {
+                notifyUnavailable();
+            }
         }
 
         @Override
