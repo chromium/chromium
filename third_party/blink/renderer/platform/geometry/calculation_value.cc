@@ -7,6 +7,7 @@
 #include "base/memory/values_equivalent.h"
 #include "third_party/blink/renderer/platform/geometry/blend.h"
 #include "third_party/blink/renderer/platform/geometry/calculation_expression_node.h"
+#include "third_party/blink/renderer/platform/wtf/math_extras.h"
 #include "third_party/blink/renderer/platform/wtf/size_assertions.h"
 
 namespace blink {
@@ -53,8 +54,8 @@ float CalculationValue::Evaluate(float max_value,
 }
 
 bool CalculationValue::operator==(const CalculationValue& other) const {
-  return value_.pixels == other.value_.pixels &&
-         value_.percent == other.value_.percent &&
+  return EqualsPreservingZeroSign(value_.pixels, other.value_.pixels) &&
+         EqualsPreservingZeroSign(value_.percent, other.value_.percent) &&
          base::ValuesEquivalent(expression_, other.expression_) &&
          is_non_negative_ == other.is_non_negative_;
 }
