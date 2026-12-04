@@ -21,7 +21,6 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.background_sync.BackgroundSyncBackgroundTaskScheduler.BackgroundSyncTask;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -237,7 +236,7 @@ public final class PeriodicBackgroundSyncTest {
                 () -> {
                     // TODO (https://crbug.com/40680929):  Add incognito mode tests.
                     SiteEngagementService.getForBrowserContext(
-                                    ProfileManager.getLastUsedRegularProfile())
+                                    mActivityTestRule.getProfile(/* incognito= */ false))
                             .resetBaseScoreForUrl(url, engagement);
                 });
     }
