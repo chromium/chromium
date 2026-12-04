@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.browser_controls;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
@@ -67,7 +68,7 @@ public class TopControlsStackerUnitTest {
 
         private final String mName;
         private final @TopControlType int mType;
-        private final @ScrollBehavior int mScrollBehavior;
+        private @ScrollBehavior int mScrollBehavior;
         private final boolean mContributesToTotalHeight;
         private int mHeight;
         private @TopControlVisibility int mVisibility;
@@ -1855,5 +1856,84 @@ public class TopControlsStackerUnitTest {
                 /* isVisibilityForced= */ false);
         opaqueTopScalp.assertOffset(0).assertAtResting(true);
         toolbar.assertOffset(24).assertAtResting(true);
+    }
+
+    @Test
+    public void testTopScalp_OffsetTagRestoredOnScrollBehaviorAndVisibilityChange() {
+        BrowserControlsOffsetTagsInfo offsetTagsInfo = new BrowserControlsOffsetTagsInfo();
+        mTopControlsStacker.onOffsetTagsInfoChanged(
+                new BrowserControlsOffsetTagsInfo(),
+                offsetTagsInfo,
+                BrowserControlsState.BOTH,
+                false);
+
+        TestLayer topScalp = TestLayer.topScalpLayer();
+        TestLayer toolbar = TestLayer.toolbarLayer();
+        mTopControlsStacker.addControl(topScalp);
+        mTopControlsStacker.addControl(toolbar);
+        mTopControlsStacker.requestLayerUpdateSync(false);
+
+        assertControlsHeight(124, 24);
+        topScalp.assertHasNoOffsetTags();
+        toolbar.assertHasOffsetTags(offsetTagsInfo);
+
+        // Move toolbar to bottom (HIDDEN in top stacker) and allow TOP_SCALP to scroll.
+        topScalp.mScrollBehavior = ScrollBehavior.DEFAULT_SCROLLABLE;
+        toolbar.mVisibility = TopControlVisibility.HIDDEN;
+        mTopControlsStacker.requestLayerUpdateSync(false);
+
+        assertControlsHeight(24, 0);
+        topScalp.assertHasOffsetTags(offsetTagsInfo);
+
+        // Hide TOP_SCALP while scrollable, then show it again.
+        topScalp.mVisibility = TopControlVisibility.HIDDEN;
+        mTopControlsStacker.requestLayerUpdateSync(false);
+
+        assertControlsHeight(0, 0);
+
+        topScalp.mVisibility = TopControlVisibility.VISIBLE;
+        mTopControlsStacker.requestLayerUpdateSync(false);
+
+        assertControlsHeight(24, 0);
+        topScalp.assertHasOffsetTags(offsetTagsInfo);
+
+        // Move toolbar back to top (VISIBLE) and pin TOP_SCALP again.
+        topScalp.mScrollBehavior = ScrollBehavior.NEVER_SCROLLABLE;
+        toolbar.mVisibility = TopControlVisibility.VISIBLE;
+        mTopControlsStacker.requestLayerUpdateSync(false);
+
+        assertControlsHeight(124, 24);
+        topScalp.assertHasNoOffsetTags();
+        toolbar.assertHasOffsetTags(offsetTagsInfo);
+    }
+
+    @Test
+    public void testUpdateLayerVisibilitiesAndSizes() {
+        TestLayer topScalp = TestLayer.topScalpLayer();
+        TestLayer toolbar = TestLayer.toolbarLayer();
+        mTopControlsStacker.addControl(topScalp);
+        mTopControlsStacker.addControl(toolbar);
+        mTopControlsStacker.requestLayerUpdateSync(false);
+        assertControlsHeight(124, 24);
+        topScalp.assertOffset(0);
+        toolbar.assertOffset(24);
+        reset(mBrowserControlsSizer);
+
+        // Hide toolbar and make TOP_SCALP scrollable; updateLayerVisibilitiesAndSizes() should
+        // update visible heights without mutating BrowserControlsSizer or layer y-offsets until
+        // requestLayerUpdateSync() commits the update.
+        topScalp.mScrollBehavior = ScrollBehavior.DEFAULT_SCROLLABLE;
+        toolbar.mVisibility = TopControlVisibility.HIDDEN;
+        mTopControlsStacker.updateLayerVisibilitiesAndSizes();
+
+        assertEquals(24, mTopControlsStacker.getVisibleTopControlsTotalHeight());
+        assertEquals(0, mTopControlsStacker.getVisibleTopControlsMinHeight());
+        toolbar.assertOffset(24);
+        verify(mBrowserControlsSizer, never()).setTopControlsHeight(anyInt(), anyInt());
+
+        mTopControlsStacker.requestLayerUpdateSync(false);
+        assertControlsHeight(24, 0);
+        topScalp.assertOffset(0);
+        toolbar.assertOffset(-100);
     }
 }

@@ -299,6 +299,19 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
         }
     }
 
+    /**
+     * Recalculates layer visibilities and sizes without mutating top controls height or actually
+     * repositioning layers. A call to this method must be followed by a call to {@link
+     * #requestLayerUpdateSync(boolean)} in the same stack frame to avoid inconsistency between
+     * TopControlsStacker's state and the state of individual layers. This is useful if you need to
+     * mutate browser controls height(s) *before* TopControlsStacker, e.g. animating a simultaneous
+     * top and bottom height change.
+     */
+    public void updateLayerVisibilitiesAndSizes() {
+        recalculateHeights();
+        recalculateLayerRestingOffsets();
+    }
+
     @VisibleForTesting
     void updateLayersInternally(boolean animate, boolean shouldUpdateOffsets) {
         if (mIsUpdatingLayers) {

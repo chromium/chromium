@@ -614,7 +614,6 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
 
         if (newControlsPosition == mCurrentPosition.get()) return;
 
-        int newTopHeight;
         int controlContainerHeight = mControlContainer.getToolbarHeight();
         if (animatingToTop || animatingToBottom) {
             // Position observers may resize bottom layers (e.g. the bottom bar's top padding).
@@ -627,14 +626,12 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
         }
 
         if (newControlsPosition == ControlsPosition.TOP) {
-            newTopHeight = mBrowserControlsSizer.getTopControlsHeight() + controlContainerHeight;
             updateLayerVisibility(animatingToTop);
             mControlContainer.getView().setTranslationY(0);
             mToolbarProgressBarContainer.setTranslationY(0);
         } else {
             maybeForceBottomToolbarLayoutUpdateAndCapture(ntpShowing);
 
-            newTopHeight = mBrowserControlsSizer.getTopControlsHeight() - controlContainerHeight;
             updateLayerVisibility(animatingToBottom);
             CoordinatorLayout.LayoutParams progressBarLayoutParams =
                     (LayoutParams) mToolbarProgressBarContainer.getLayoutParams();
@@ -644,6 +641,7 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
             mToolbarProgressBarContainer.setLayoutParams(progressBarLayoutParams);
         }
 
+        mTopControlsStacker.updateLayerVisibilitiesAndSizes();
         mBottomControlsStacker.updateLayerVisibilitiesAndSizes();
         if (animatingToTop || animatingToBottom) {
             mBrowserControlsSizer.setAnimateBrowserControlsHeightChanges(true);
@@ -655,8 +653,8 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
 
         mBrowserControlsSizer.setControlsPosition(
                 newControlsPosition,
-                newTopHeight,
-                mBrowserControlsSizer.getTopControlsMinHeight(),
+                mTopControlsStacker.getVisibleTopControlsTotalHeight(),
+                mTopControlsStacker.getVisibleTopControlsMinHeight(),
                 // If animating to top, set the initial offset of the animation to fully hide the
                 // toolbar. This is negative since it's relative to the top of the content.
                 animatingToTop
@@ -673,6 +671,7 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
 
         // Commit the new layer sizes and visibilities we calculated above to avoid inconsistency.
         mBottomControlsStacker.requestLayerUpdate(false);
+        mTopControlsStacker.requestLayerUpdateSync(false);
         CoordinatorLayout.LayoutParams hairlineLayoutParams =
                 mControlContainer.mutateHairlineLayoutParams();
         hairlineLayoutParams.anchorGravity =

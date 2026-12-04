@@ -2276,6 +2276,7 @@ public class ToolbarManager
                         mHomeButtonCoordinator,
                         topControlsStacker,
                         mBrowserControlsSizer,
+                        mToolbarPositionSupplier,
                         () ->
                                 IncognitoTabHostUtils.getActiveIncognitoHostCount(
                                         profileSupplier.get()),

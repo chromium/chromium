@@ -9,8 +9,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +42,7 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.cc.input.BrowserControlsState;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
@@ -157,6 +162,8 @@ public class TopToolbarCoordinatorUnitTest {
             ObservableSuppliers.alwaysTrue();
     private final MonotonicObservableSupplier<Profile> mProfileSupplier =
             ObservableSuppliers.createMonotonic();
+    private final SettableNonNullObservableSupplier<@ControlsPosition Integer>
+            mToolbarPositionSupplier = ObservableSuppliers.createNonNull(ControlsPosition.TOP);
 
     private Activity mActivity;
     private OmniboxResourceProvider mOmniboxResourceProvider;
@@ -227,6 +234,7 @@ public class TopToolbarCoordinatorUnitTest {
                         mHomeButtonCoordinator,
                         mTopControlsStacker,
                         mBrowserControlsVisibilityManager,
+                        mToolbarPositionSupplier,
                         /* incognitoWindowCountSupplier= */ () -> 0,
                         mProfileSupplier,
                         mOmniboxStubSupplier,
@@ -528,11 +536,81 @@ public class TopToolbarCoordinatorUnitTest {
     public void testGetTopControlVisibility() {
         when(mBrowserControlsVisibilityManager.getControlsPosition())
                 .thenReturn(ControlsPosition.TOP);
+        mToolbarPositionSupplier.set(ControlsPosition.TOP);
         assertEquals(TopControlVisibility.VISIBLE, mCoordinator.getTopControlVisibility());
 
+        // Toolbar position supplier updates before BrowserControlsVisibilityManager during
+        // position switches, so getTopControlVisibility() must reflect mToolbarPositionSupplier.
+        mToolbarPositionSupplier.set(ControlsPosition.BOTTOM);
+        assertEquals(TopControlVisibility.HIDDEN, mCoordinator.getTopControlVisibility());
+
+        // Reverse BOTTOM -> TOP Phase 1 transient state: BrowserControlsVisibilityManager still
+        // reports BOTTOM while mToolbarPositionSupplier has already switched to TOP.
         when(mBrowserControlsVisibilityManager.getControlsPosition())
                 .thenReturn(ControlsPosition.BOTTOM);
-        assertEquals(TopControlVisibility.HIDDEN, mCoordinator.getTopControlVisibility());
+        mToolbarPositionSupplier.set(ControlsPosition.TOP);
+        assertEquals(TopControlVisibility.VISIBLE, mCoordinator.getTopControlVisibility());
+    }
+
+    @Test
+    public void testUpdateOffsetTag() {
+        mCoordinator.setOverlayCoordinatorForTesting(mOverlayCoordinator);
+        BrowserControlsOffsetTagsInfo offsetTagsInfo = new BrowserControlsOffsetTagsInfo();
+
+        when(mBrowserControlsVisibilityManager.getControlsPosition())
+                .thenReturn(ControlsPosition.TOP);
+        mToolbarPositionSupplier.set(ControlsPosition.TOP);
+        mCoordinator.updateOffsetTag(offsetTagsInfo);
+        verify(mOverlayCoordinator).setOffsetTagInfo(offsetTagsInfo);
+
+        clearInvocations(mOverlayCoordinator);
+
+        // Ignore top-stacker offset tag updates once mToolbarPositionSupplier flips to BOTTOM, even
+        // before BrowserControlsVisibilityManager updates its position.
+        mToolbarPositionSupplier.set(ControlsPosition.BOTTOM);
+        mCoordinator.updateOffsetTag(null);
+        mCoordinator.updateOffsetTag(offsetTagsInfo);
+        verify(mOverlayCoordinator, never()).setOffsetTagInfo(any());
+
+        // Reverse BOTTOM -> TOP Phase 1 transient state: BrowserControlsVisibilityManager still
+        // reports BOTTOM while mToolbarPositionSupplier has already switched to TOP.
+        when(mBrowserControlsVisibilityManager.getControlsPosition())
+                .thenReturn(ControlsPosition.BOTTOM);
+        mToolbarPositionSupplier.set(ControlsPosition.TOP);
+        mCoordinator.updateOffsetTag(offsetTagsInfo);
+        verify(mOverlayCoordinator).setOffsetTagInfo(offsetTagsInfo);
+    }
+
+    @Test
+    public void testCaptureSizeAndHeightAnimationIgnoredWhenPositionBottom() {
+        mCoordinator.setOverlayCoordinatorForTesting(mOverlayCoordinator);
+        setUpVisibleRestingControls();
+        when(mBrowserControlsVisibilityManager.getContentOffset()).thenReturn(150);
+        when(mBrowserControlsVisibilityManager.getControlsPosition())
+                .thenReturn(ControlsPosition.TOP);
+
+        mToolbarPositionSupplier.set(ControlsPosition.TOP);
+        mCoordinator.onCaptureSizeUpdated();
+        verify(mOverlayCoordinator).setYOffset(0);
+
+        clearInvocations(mOverlayCoordinator);
+        mCoordinator.prepForHeightAdjustmentAnimation(0);
+        verify(mOverlayCoordinator).setOffsetTagInfo(null);
+        verify(mOverlayCoordinator).setYOffset(0);
+
+        clearInvocations(mOverlayCoordinator, mTopControlsStacker);
+
+        // During two-phase TOP -> BOTTOM transitions (e.g. synchronous bottom capture layout before
+        // BrowserControlsVisibilityManager updates its position), capture size and top control
+        // layer callbacks must be ignored once mToolbarPositionSupplier flips to BOTTOM.
+        mToolbarPositionSupplier.set(ControlsPosition.BOTTOM);
+        mCoordinator.onCaptureSizeUpdated();
+        mCoordinator.prepForHeightAdjustmentAnimation(0);
+        mCoordinator.onBrowserControlsOffsetUpdate(0, /* reachRestingPosition= */ true);
+        mCoordinator.onTopControlLayerHeightChanged(100, 0);
+        verify(mOverlayCoordinator, never()).setOffsetTagInfo(any());
+        verify(mOverlayCoordinator, never()).setYOffset(anyFloat());
+        verify(mTopControlsStacker, never()).isLayerAtBottom(anyInt());
     }
 
     @Test
@@ -628,6 +706,7 @@ public class TopToolbarCoordinatorUnitTest {
                 mHomeButtonCoordinator,
                 mTopControlsStacker,
                 mBrowserControlsVisibilityManager,
+                mToolbarPositionSupplier,
                 /* incognitoWindowCountSupplier= */ () -> 0,
                 mProfileSupplier,
                 mOmniboxStubSupplier,

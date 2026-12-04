@@ -11,7 +11,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -34,6 +36,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -403,6 +406,15 @@ public class ToolbarPositionControllerTest {
                 new BottomControlsStacker(mBrowserControlsSizer, mContext, mWindowAndroid);
         mBrowserControlsSizer.setControlsPosition(
                 ControlsPosition.TOP, TOOLBAR_HEIGHT, 0, 0, 0, 0, 0);
+        when(mTopControlsStacker.getVisibleTopControlsTotalHeight())
+                .thenAnswer(
+                        inv ->
+                                mBrowserControlsSizer.getTopControlsMinHeight()
+                                        + (mToolbarPosition.get() == ControlsPosition.TOP
+                                                ? TOOLBAR_HEIGHT
+                                                : 0));
+        when(mTopControlsStacker.getVisibleTopControlsMinHeight())
+                .thenAnswer(inv -> mBrowserControlsSizer.getTopControlsMinHeight());
         mControlContainerLayoutParams.gravity = Gravity.START | Gravity.TOP;
         boolean animatedProgressBarEnabled =
                 ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
@@ -1738,5 +1750,170 @@ public class ToolbarPositionControllerTest {
                     heightsSeenByObserver.add(mBrowserControlsSizer.getBottomControlsHeight());
                 });
         return heightsSeenByObserver;
+    }
+
+    @Test
+    @Config(qualifiers = "sw400dp")
+    public void testPositionChange_syncsTopControlsStackerWithNonScrollableTopScalp() {
+        int scalpHeight = 24;
+        // Seed pre-switch topControlsMinHeight to 0 (stale relative to scalpHeight) to verify
+        // setControlsPosition() propagates newTopMinHeight from mTopControlsStacker.
+        mBrowserControlsSizer.setControlsPosition(
+                ControlsPosition.TOP,
+                TOOLBAR_HEIGHT + scalpHeight,
+                /* newTopControlsMinHeight= */ 0,
+                0,
+                0,
+                0,
+                0);
+        AtomicInteger expectedPreSwitchPosition = new AtomicInteger(ControlsPosition.TOP);
+        AtomicInteger syncedPosition = new AtomicInteger(-1);
+        stubTwoPhaseTopScalpStacker(
+                scalpHeight, scalpHeight, expectedPreSwitchPosition, syncedPosition);
+
+        // Non-animated switch to BOTTOM (via Settings) from resting offset (0).
+        AddressBarPreference.setToolbarPositionAndSource(ToolbarPositionAndSource.BOTTOM_SETTINGS);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        InOrder inOrder = inOrder(mTopControlsStacker);
+        inOrder.verify(mTopControlsStacker).updateLayerVisibilitiesAndSizes();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsTotalHeight();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsMinHeight();
+        inOrder.verify(mTopControlsStacker).requestLayerUpdateSync(false);
+        assertEquals(ControlsPosition.BOTTOM, mBrowserControlsSizer.getControlsPosition());
+        assertEquals(scalpHeight, mBrowserControlsSizer.getTopControlsHeight());
+        assertEquals(scalpHeight, mBrowserControlsSizer.getTopControlsMinHeight());
+        assertEquals(0, mBrowserControlsSizer.getTopControlOffset());
+
+        // Animated switch back to TOP (via long press) starts at -TOOLBAR_HEIGHT.
+        expectedPreSwitchPosition.set(ControlsPosition.BOTTOM);
+        syncedPosition.set(-1);
+        clearInvocations(mTopControlsStacker);
+        setUserToolbarAnchorPreference(/* showToolbarOnTop= */ true);
+
+        inOrder = inOrder(mTopControlsStacker);
+        inOrder.verify(mTopControlsStacker).updateLayerVisibilitiesAndSizes();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsTotalHeight();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsMinHeight();
+        inOrder.verify(mTopControlsStacker).requestLayerUpdateSync(false);
+        assertEquals(ControlsPosition.TOP, mBrowserControlsSizer.getControlsPosition());
+        assertEquals(TOOLBAR_HEIGHT + scalpHeight, mBrowserControlsSizer.getTopControlsHeight());
+        assertEquals(scalpHeight, mBrowserControlsSizer.getTopControlsMinHeight());
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsSizer.getTopControlOffset());
+
+        // Non-animated switch to BOTTOM and back to TOP (via Settings) keeps resting offset (0).
+        mBrowserControlsSizer.setControlsPosition(
+                ControlsPosition.TOP, TOOLBAR_HEIGHT + scalpHeight, scalpHeight, 0, 0, 0, 0);
+        expectedPreSwitchPosition.set(ControlsPosition.TOP);
+        syncedPosition.set(-1);
+        AddressBarPreference.setToolbarPositionAndSource(ToolbarPositionAndSource.BOTTOM_SETTINGS);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(ControlsPosition.BOTTOM, mBrowserControlsSizer.getControlsPosition());
+        assertEquals(scalpHeight, mBrowserControlsSizer.getTopControlsHeight());
+        assertEquals(scalpHeight, mBrowserControlsSizer.getTopControlsMinHeight());
+        assertEquals(0, mBrowserControlsSizer.getTopControlOffset());
+
+        expectedPreSwitchPosition.set(ControlsPosition.BOTTOM);
+        syncedPosition.set(-1);
+        clearInvocations(mTopControlsStacker);
+        AddressBarPreference.setToolbarPositionAndSource(ToolbarPositionAndSource.TOP_SETTINGS);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        inOrder = inOrder(mTopControlsStacker);
+        inOrder.verify(mTopControlsStacker).updateLayerVisibilitiesAndSizes();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsTotalHeight();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsMinHeight();
+        inOrder.verify(mTopControlsStacker).requestLayerUpdateSync(false);
+        assertEquals(ControlsPosition.TOP, mBrowserControlsSizer.getControlsPosition());
+        assertEquals(TOOLBAR_HEIGHT + scalpHeight, mBrowserControlsSizer.getTopControlsHeight());
+        assertEquals(scalpHeight, mBrowserControlsSizer.getTopControlsMinHeight());
+        assertEquals(0, mBrowserControlsSizer.getTopControlOffset());
+    }
+
+    @Test
+    @Config(qualifiers = "sw400dp")
+    public void testPositionChange_syncsTopControlsStackerWithScrollableTopScalp() {
+        int scalpHeight = 24;
+        mBrowserControlsSizer.setControlsPosition(
+                ControlsPosition.TOP, TOOLBAR_HEIGHT + scalpHeight, 0, 0, 0, 0, 0);
+        AtomicInteger expectedPreSwitchPosition = new AtomicInteger(ControlsPosition.TOP);
+        AtomicInteger syncedPosition = new AtomicInteger(-1);
+        stubTwoPhaseTopScalpStacker(
+                scalpHeight, /* minHeight= */ 0, expectedPreSwitchPosition, syncedPosition);
+
+        // Animated switch to BOTTOM (via long press) starting from visible top offset (0).
+        setUserToolbarAnchorPreference(/* showToolbarOnTop= */ false);
+
+        InOrder inOrder = inOrder(mTopControlsStacker);
+        inOrder.verify(mTopControlsStacker).updateLayerVisibilitiesAndSizes();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsTotalHeight();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsMinHeight();
+        inOrder.verify(mTopControlsStacker).requestLayerUpdateSync(false);
+        assertEquals(ControlsPosition.BOTTOM, mBrowserControlsSizer.getControlsPosition());
+        assertEquals(scalpHeight, mBrowserControlsSizer.getTopControlsHeight());
+        assertEquals(0, mBrowserControlsSizer.getTopControlsMinHeight());
+        assertEquals(0, mBrowserControlsSizer.getTopControlOffset());
+        assertEquals(TOOLBAR_HEIGHT, mBrowserControlsSizer.getBottomControlOffset());
+
+        // Animated switch back to TOP (via long press) starts at -TOOLBAR_HEIGHT.
+        mBrowserControlsSizer.setControlsPosition(
+                ControlsPosition.BOTTOM, scalpHeight, 0, 0, TOOLBAR_HEIGHT, 0, 0);
+        expectedPreSwitchPosition.set(ControlsPosition.BOTTOM);
+        syncedPosition.set(-1);
+        clearInvocations(mTopControlsStacker);
+        setUserToolbarAnchorPreference(/* showToolbarOnTop= */ true);
+
+        inOrder = inOrder(mTopControlsStacker);
+        inOrder.verify(mTopControlsStacker).updateLayerVisibilitiesAndSizes();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsTotalHeight();
+        inOrder.verify(mTopControlsStacker).getVisibleTopControlsMinHeight();
+        inOrder.verify(mTopControlsStacker).requestLayerUpdateSync(false);
+        assertEquals(ControlsPosition.TOP, mBrowserControlsSizer.getControlsPosition());
+        assertEquals(TOOLBAR_HEIGHT + scalpHeight, mBrowserControlsSizer.getTopControlsHeight());
+        assertEquals(0, mBrowserControlsSizer.getTopControlsMinHeight());
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsSizer.getTopControlOffset());
+    }
+
+    private void stubTwoPhaseTopScalpStacker(
+            int scalpHeight,
+            int minHeight,
+            AtomicInteger expectedPreSwitchPosition,
+            AtomicInteger syncedPosition) {
+        doAnswer(
+                        inv -> {
+                            assertEquals(
+                                    expectedPreSwitchPosition.get(),
+                                    mBrowserControlsSizer.getControlsPosition());
+                            syncedPosition.set(mToolbarPosition.get());
+                            return null;
+                        })
+                .when(mTopControlsStacker)
+                .updateLayerVisibilitiesAndSizes();
+        when(mTopControlsStacker.getVisibleTopControlsTotalHeight())
+                .thenAnswer(
+                        inv -> {
+                            int pos = syncedPosition.get();
+                            assertTrue(pos != -1);
+                            return pos == ControlsPosition.TOP
+                                    ? TOOLBAR_HEIGHT + scalpHeight
+                                    : scalpHeight;
+                        });
+        when(mTopControlsStacker.getVisibleTopControlsMinHeight()).thenReturn(minHeight);
+        doAnswer(
+                        inv -> {
+                            int pos = syncedPosition.get();
+                            int expectedHeight =
+                                    pos == ControlsPosition.TOP
+                                            ? TOOLBAR_HEIGHT + scalpHeight
+                                            : scalpHeight;
+                            assertEquals(pos, mBrowserControlsSizer.getControlsPosition());
+                            assertEquals(
+                                    expectedHeight, mBrowserControlsSizer.getTopControlsHeight());
+                            assertEquals(
+                                    minHeight, mBrowserControlsSizer.getTopControlsMinHeight());
+                            return null;
+                        })
+                .when(mTopControlsStacker)
+                .requestLayerUpdateSync(false);
     }
 }
