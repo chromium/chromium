@@ -247,7 +247,7 @@ WebFramesManagerImpl& WebStateImpl::GetWebFramesManagerImpl(
   DCHECK_NE(world, ContentWorld::kAllContentWorlds);
 
   if (!managers_[world]) {
-    managers_[world] = base::WrapUnique(new WebFramesManagerImpl());
+    managers_[world] = base::WrapUnique(new WebFramesManagerImpl(world));
   }
   return *managers_[world].get();
 }

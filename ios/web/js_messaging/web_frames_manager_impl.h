@@ -6,6 +6,7 @@
 #define IOS_WEB_JS_MESSAGING_WEB_FRAMES_MANAGER_IMPL_H_
 
 #import <map>
+#import <memory>
 
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
@@ -13,11 +14,13 @@
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 
 namespace web {
+enum class ContentWorld;
 class WebFrame;
+class WebFramesManagerTreeDetails;
 
 class WebFramesManagerImpl : public WebFramesManager {
  public:
-  explicit WebFramesManagerImpl();
+  explicit WebFramesManagerImpl(ContentWorld content_world);
   ~WebFramesManagerImpl() override;
 
   WebFramesManagerImpl(const WebFramesManagerImpl&) = delete;
@@ -41,9 +44,15 @@ class WebFramesManagerImpl : public WebFramesManager {
   WebFrame* GetMainWebFrame() override;
   WebFrame* GetFrameWithId(const std::string& frame_id) override;
 
+  // Returns tree details for this manager, or nullptr if disabled.
+  WebFramesManagerTreeDetails* GetFrameTreeDetails();
+
  private:
   // List of pointers to all web frames.
   std::map<std::string, std::unique_ptr<WebFrame>> web_frames_;
+
+  // Frame tree details for managing tree hierarchy and parent-child tokens.
+  std::unique_ptr<WebFramesManagerTreeDetails> frame_tree_details_;
 
   // Reference to the current main web frame.
   raw_ptr<WebFrame> main_web_frame_ = nullptr;
