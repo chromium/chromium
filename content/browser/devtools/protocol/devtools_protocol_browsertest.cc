@@ -2250,7 +2250,8 @@ class SitePerProcessWaitForDebuggerCancelledNavigationTest
   // DevTools throttle cancels the navigation synchronously once it is resumed,
   // which destroys the iframe target and its sessions. Returns the session id
   // of the iframe target.
-  std::string StartPausedIframeNavigationThatIsCancelledOnResume() {
+  std::string StartPausedIframeNavigationThatIsCancelledOnResume(
+      bool flatten = true) {
     EXPECT_TRUE(embedded_test_server()->Start());
     EXPECT_TRUE(NavigateToURL(
         shell(), embedded_test_server()->GetURL("a.test", "/title1.html")));
@@ -2259,7 +2260,7 @@ class SitePerProcessWaitForDebuggerCancelledNavigationTest
     base::DictValue auto_attach_params;
     auto_attach_params.Set("autoAttach", true);
     auto_attach_params.Set("waitForDebuggerOnStart", true);
-    auto_attach_params.Set("flatten", true);
+    auto_attach_params.Set("flatten", flatten);
     SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
 
     throttle_inserter_ = std::make_unique<TestNavigationThrottleInserter>(
@@ -2301,6 +2302,16 @@ class SitePerProcessWaitForDebuggerCancelledNavigationTest
         ->child_at(0);
   }
 
+  void WaitForDetachedFromTarget(const std::string& session_id) {
+    WaitForMatchingNotification(
+        "Target.detachedFromTarget",
+        base::BindRepeating(
+            [](const std::string& session_id, const base::DictValue& params) {
+              return params.FindStr("sessionId") == session_id;
+            },
+            session_id));
+  }
+
  private:
   std::unique_ptr<TestNavigationThrottleInserter> throttle_inserter_;
 };
@@ -2315,6 +2326,33 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessWaitForDebuggerCancelledNavigationTest,
   detach_params.Set("sessionId", session_id);
   EXPECT_TRUE(
       SendCommandSync("Target.detachFromTarget", std::move(detach_params)));
+  EXPECT_FALSE(child()->navigation_request());
+  EXPECT_FALSE(child()->current_frame_host()->IsCrossProcessSubframe());
+}
+
+IN_PROC_BROWSER_TEST_F(SitePerProcessWaitForDebuggerCancelledNavigationTest,
+                       RunIfWaitingForDebugger) {
+  const std::string session_id =
+      StartPausedIframeNavigationThatIsCancelledOnResume();
+
+  SendSessionCommand("Runtime.runIfWaitingForDebugger", base::DictValue(),
+                     session_id, /*wait=*/false);
+  WaitForDetachedFromTarget(session_id);
+  EXPECT_FALSE(child()->navigation_request());
+  EXPECT_FALSE(child()->current_frame_host()->IsCrossProcessSubframe());
+}
+
+IN_PROC_BROWSER_TEST_F(SitePerProcessWaitForDebuggerCancelledNavigationTest,
+                       RunIfWaitingForDebuggerNotFlattened) {
+  const std::string session_id =
+      StartPausedIframeNavigationThatIsCancelledOnResume(/*flatten=*/false);
+
+  base::DictValue params;
+  params.Set("sessionId", session_id);
+  params.Set("message",
+             R"({"id": 1, "method": "Runtime.runIfWaitingForDebugger"})");
+  EXPECT_TRUE(SendCommandSync("Target.sendMessageToTarget", std::move(params)));
+  WaitForDetachedFromTarget(session_id);
   EXPECT_FALSE(child()->navigation_request());
   EXPECT_FALSE(child()->current_frame_host()->IsCrossProcessSubframe());
 }

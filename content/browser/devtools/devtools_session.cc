@@ -563,7 +563,13 @@ void DevToolsSession::DispatchProtocolMessageInternal(
       crdtp::SpanEquals(crdtp::SpanFrom(kResumeMethod),
                         dispatchable.Method())) {
     if (runtime_resume_) {
+      base::WeakPtr<DevToolsSession> weak_this = weak_factory_.GetWeakPtr();
       std::move(runtime_resume_).Run();
+      // Resuming can finish a navigation synchronously and destroy this
+      // session along with its target.
+      if (!weak_this) {
+        return;
+      }
     }
     if (browser_only_) {
       DispatchProtocolMessageToClient(

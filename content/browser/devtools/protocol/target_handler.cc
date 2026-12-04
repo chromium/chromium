@@ -639,11 +639,14 @@ class TargetHandler::Session : public DevToolsAgentHostClient {
     worker_throttle_ = std::move(worker_throttle);
   }
 
+  // Resuming a navigation may finish it synchronously and destroy `this`
+  // (through AgentHostClosed()), so `this` must not be used after `Clear()`.
   void ResumeIfThrottled() {
-    if (throttle_) {
-      throttle_->Clear();
+    scoped_refptr<DevToolsThrottleHandle> worker_throttle =
+        std::move(worker_throttle_);
+    if (Throttle* throttle = std::exchange(throttle_, nullptr)) {
+      throttle->Clear();
     }
-    worker_throttle_.reset();
   }
 
   void SendMessageToAgentHost(base::span<const uint8_t> message) {
@@ -661,7 +664,11 @@ class TargetHandler::Session : public DevToolsAgentHostClient {
       const std::string* method;
       if (value && (method = value->FindString(kMethod)) &&
           *method == kResumeMethod) {
+        base::WeakPtr<Session> weak_this = weak_factory_.GetWeakPtr();
         ResumeIfThrottled();
+        if (!weak_this) {
+          return;
+        }
       }
     }
 
@@ -760,6 +767,7 @@ class TargetHandler::Session : public DevToolsAgentHostClient {
   // different TargetAttachers. We don't want a pointer here,
   // because a session may survive the source AutoAttacher.
   uintptr_t auto_attacher_id_ = 0;
+  base::WeakPtrFactory<Session> weak_factory_{this};
 };
 
 void TargetHandler::Throttle::CleanupPointers() {
