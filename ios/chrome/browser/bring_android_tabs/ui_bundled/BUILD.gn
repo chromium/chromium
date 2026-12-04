@@ -166,6 +166,7 @@ source_set("eg2_tests") {
     "//components/sync/base",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/authentication/test:eg_test_support+eg2",
+    "//ios/chrome/browser/first_run/public:constants",
     "//ios/chrome/browser/first_run/test:eg_test_support+eg2",
     "//ios/chrome/browser/safari_data_import/test:eg_test_support+eg2",
     "//ios/chrome/browser/shared/public/features",

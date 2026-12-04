@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/bring_android_tabs/ui_bundled/bring_android_tabs_app_interface.h"
 #import "ios/chrome/browser/bring_android_tabs/ui_bundled/bring_android_tabs_test_session.h"
 #import "ios/chrome/browser/bring_android_tabs/ui_bundled/constants.h"
+#import "ios/chrome/browser/first_run/public/first_run_constants.h"
 #import "ios/chrome/browser/first_run/test/first_run_app_interface.h"
 #import "ios/chrome/browser/safari_data_import/test/safari_data_import_earl_grey_ui.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -78,6 +79,18 @@ void SignInViaFREWithHistorySyncEnabled(BOOL enable_history_sync) {
                             : chrome_test_util::ButtonStackSecondaryButton());
   }
   // Default browser promo dismissal.
+  id<GREYMatcher> default_browser_matcher = grey_anyOf(
+      grey_accessibilityID(
+          first_run::kFirstRunDefaultBrowserScreenAccessibilityIdentifier),
+      grey_accessibilityID(
+          first_run::
+              kFirstRunDefaultBrowserAndroidSwitcherScreenAccessibilityIdentifier),
+      grey_accessibilityID(
+          first_run::
+              kFirstRunAnimatedDefaultBrowserScreenAccessibilityIdentifier),
+      nil);
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:default_browser_matcher];
   TapPromoStyleButton(chrome_test_util::ButtonStackSecondaryButton());
   // If Safari import landing sheet is displayed, dismiss it.
   DismissSafariDataImportEntryPoint(/*verify_visibility=*/false);

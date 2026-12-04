@@ -39,8 +39,8 @@
           first_run::kFirstRunDefaultBrowserScreenAccessibilityIdentifier)),
       chrome_test_util::ButtonStackSecondaryButton(), nil);
 
-  [[[EarlGrey selectElementWithMatcher:buttonMatcher]
-      assertWithMatcher:grey_notNil()] performAction:grey_tap()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:buttonMatcher];
+  [[EarlGrey selectElementWithMatcher:buttonMatcher] performAction:grey_tap()];
 }
 
 + (void)dismissDefaultBrowserAndRemainingScreens {
@@ -241,11 +241,10 @@
 
 - (void)verifyDefaultBrowserIsDisplayedWithScreenIntent:
     (FREDefaultBrowserIntent)screenIntent {
-  [[EarlGrey
-      selectElementWithMatcher:
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
           grey_accessibilityID(
-              first_run::kFirstRunDefaultBrowserScreenAccessibilityIdentifier)]
-      assertWithMatcher:grey_notNil()];
+              first_run::kFirstRunDefaultBrowserScreenAccessibilityIdentifier)];
   NSArray* disclaimerStrings = nil;
   switch (screenIntent) {
     case FREDefaultBrowserIntent::kRegular:
@@ -330,11 +329,10 @@
 }
 
 - (void)verifyDefaultBrowserIsDisplayed {
-  [[EarlGrey
-      selectElementWithMatcher:
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
           grey_accessibilityID(
-              first_run::kFirstRunDefaultBrowserScreenAccessibilityIdentifier)]
-      assertWithMatcher:grey_sufficientlyVisible()];
+              first_run::kFirstRunDefaultBrowserScreenAccessibilityIdentifier)];
 }
 
 @end
