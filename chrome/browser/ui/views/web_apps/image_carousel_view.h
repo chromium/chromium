@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_WEB_APPS_IMAGE_CAROUSEL_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_WEB_APPS_IMAGE_CAROUSEL_VIEW_H_
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,11 +45,21 @@ class ImageCarouselView : public views::View {
   void AddedToWidget() override;
   void Layout(PassKey) override;
 
+  views::BoxLayoutView* image_inner_container_for_testing() {
+    return image_inner_container_;
+  }
+  views::View* leading_button_for_testing() { return leading_button_; }
+  views::View* trailing_button_for_testing() { return trailing_button_; }
+  views::BoundsAnimator* bounds_animator_for_testing() {
+    return bounds_animator_.get();
+  }
+
  private:
-  void OnScreenshotFetched(int index,
+  void OnScreenshotFetched(size_t index,
                            SkBitmap bitmap,
                            std::optional<std::u16string> label);
   void OnScrollButtonClicked(ButtonType button_type);
+  void UpdateScrollButtonVisibility();
 
   int GetScaledWidthBasedOnThrobberHeight(const gfx::Size& size);
   int GetFullThrobberHeight();
@@ -63,7 +74,6 @@ class ImageCarouselView : public views::View {
   raw_ptr<views::View> trailing_button_container_ = nullptr;
   int image_carousel_full_width_ = 0;
   int image_padding_ = 0;
-  bool trailing_button_visibility_set_up_ = false;
   base::WeakPtrFactory<ImageCarouselView> weak_ptr_factory_{this};
 };
 

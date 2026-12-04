@@ -4,14 +4,17 @@
 
 #include "chrome/browser/ui/views/web_apps/image_carousel_view.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/web_apps/web_app_views_utils.h"
 #include "chrome/browser/ui/web_applications/web_app_dialogs.h"
@@ -52,7 +55,6 @@ DEFINE_ELEMENT_IDENTIFIER_VALUE(kDetailedInstallDialogImageContainer);
 
 namespace {
 
-constexpr int kSpacingBetweenImages = 8;
 constexpr int kThrobberDiameterValue = 50;
 constexpr int kThrobberVerticalSpacing = 65;
 
@@ -143,6 +145,8 @@ ImageCarouselView::ImageCarouselView(
     base::WeakPtr<WebAppScreenshotFetcher> fetcher,
     gfx::Insets inner_container_insets)
     : fetcher_(fetcher) {
+  CHECK(fetcher_);
+  CHECK(!fetcher_->GetScreenshotSizes().empty());
   SetUseDefaultFillLayout(true);
 
   image_padding_ = ChromeLayoutProvider::Get()->GetDistanceMetric(
@@ -153,6 +157,7 @@ ImageCarouselView::ImageCarouselView(
       image_container_->AddChildView(std::make_unique<views::BoxLayoutView>());
   image_inner_container_->SetCrossAxisAlignment(
       views::BoxLayout::CrossAxisAlignment::kCenter);
+  image_inner_container_->SetBetweenChildSpacing(image_padding_);
   if (!inner_container_insets.IsEmpty()) {
     image_inner_container_->SetInsideBorderInsets(inner_container_insets);
   }
@@ -176,8 +181,6 @@ ImageCarouselView::ImageCarouselView(
     throbber_container_view->AddChildView(std::move(throbber));
     throbber_container_view->SetBorder(views::CreateSolidBorder(
         /*thickness=*/1, ui::kColorSysSecondaryContainer));
-    throbber_container_view->SetProperty(
-        views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, image_padding_));
     image_inner_container_->AddChildView(std::move(throbber_container_view));
   }
 
@@ -218,7 +221,11 @@ ImageCarouselView::ImageCarouselView(
 ImageCarouselView::~ImageCarouselView() = default;
 
 void ImageCarouselView::AddedToWidget() {
-  for (size_t i = 0; i < fetcher_->GetScreenshotSizes().size(); i++) {
+  if (!fetcher_) {
+    return;
+  }
+  const size_t screenshot_count = fetcher_->GetScreenshotSizes().size();
+  for (size_t i = 0; i < screenshot_count; ++i) {
     fetcher_->GetScreenshot(
         i, base::BindOnce(&ImageCarouselView::OnScreenshotFetched,
                           weak_ptr_factory_.GetWeakPtr(), i));
@@ -226,25 +233,24 @@ void ImageCarouselView::AddedToWidget() {
 }
 
 void ImageCarouselView::OnScreenshotFetched(
-    int index,
+    size_t index,
     SkBitmap bitmap,
     std::optional<std::u16string> label) {
-  CHECK(index < static_cast<int>(image_inner_container_->children().size()));
-  if (bitmap.drawsNothing()) {
+  CHECK_LT(index, image_inner_container_->children().size());
+  views::Widget* widget = GetWidget();
+  if (bitmap.drawsNothing() || !widget) {
     return;
   }
 
   float current_scale =
       display::Screen::Get()
-          ->GetPreferredScaleFactorForView(GetWidget()->GetNativeView())
+          ->GetPreferredScaleFactorForView(widget->GetNativeView())
           .value_or(1.0f);
 
   auto image_view = std::make_unique<views::ImageView>();
   ui::ImageModel screenshot = ui::ImageModel::FromImageSkia(
       gfx::ImageSkia::CreateFromBitmap(bitmap, current_scale));
   image_view->SetImage(screenshot);
-  image_view->SetProperty(views::kMarginsKey,
-                          gfx::Insets::TLBR(0, 0, 0, image_padding_));
 
   const gfx::Size current_image_size(screenshot.GetImage().Width(),
                                      screenshot.GetImage().Height());
@@ -263,51 +269,68 @@ void ImageCarouselView::OnScreenshotFetched(
 }
 
 void ImageCarouselView::Layout(PassKey) {
-  image_container_->SetBounds(0, 0, width(), height());
+  image_carousel_full_width_ =
+      image_inner_container_->GetPreferredSize().width();
 
-  if (!trailing_button_visibility_set_up_) {
-    image_carousel_full_width_ =
-        image_inner_container_->GetPreferredSize().width();
-    trailing_button_->SetVisible(image_carousel_full_width_ > width());
-    trailing_button_visibility_set_up_ = true;
+  if (image_container_->size() != size() || image_container_->needs_layout()) {
+    const int prior_target_x =
+        bounds_animator_->GetTargetBounds(image_inner_container_).x();
+    bounds_animator_->Cancel();
+    image_container_->SetBounds(0, 0, width(), height());
+
+    const int clamped_x = std::clamp(
+        prior_target_x, std::min(0, width() - image_carousel_full_width_), 0);
+    if (clamped_x != image_inner_container_->bounds().x()) {
+      image_inner_container_->SetX(clamped_x);
+    }
   }
 
-  leading_button_container_->SetBounds(
-      kSpacingBetweenImages, 0, web_app::kIconSize, GetFullThrobberHeight());
+  UpdateScrollButtonVisibility();
+
+  leading_button_container_->SetBounds(image_padding_, 0, web_app::kIconSize,
+                                       GetFullThrobberHeight());
 
   trailing_button_container_->SetBounds(
-      width() - kSpacingBetweenImages - web_app::kIconSize, 0,
-      web_app::kIconSize, GetFullThrobberHeight());
+      width() - image_padding_ - web_app::kIconSize, 0, web_app::kIconSize,
+      GetFullThrobberHeight());
 }
 
 void ImageCarouselView::OnScrollButtonClicked(ButtonType button_type) {
-  CHECK(image_inner_container_->children().size(), base::NotFatalUntil::M162);
+  CHECK(!image_inner_container_->children().empty());
 
   int image_width =
       image_inner_container_->children().front()->bounds().width() +
       image_padding_;
+  CHECK_GT(image_width, 0);
   int container_width = image_container_->bounds().width();
 
-  int delta = image_width * (container_width / image_width);
+  int delta = image_width * std::max(1, container_width / image_width);
 
   if (button_type == ButtonType::kTrailing) {
     delta = -delta;
   }
 
-  const gfx::Rect& bounds = image_inner_container_->bounds();
+  const gfx::Rect bounds =
+      bounds_animator_->GetTargetBounds(image_inner_container_);
   int x = bounds.x() + delta;
 
-  x = std::min(x, 0);
-  x = std::max(x, (container_width - image_carousel_full_width_));
-
-  leading_button_->SetVisible(x < 0);
-
-  trailing_button_->SetVisible(x + image_carousel_full_width_ >
-                               container_width);
+  x = std::clamp(x, std::min(0, container_width - image_carousel_full_width_),
+                 0);
 
   bounds_animator_->AnimateViewTo(
       image_inner_container_,
       gfx::Rect(x, bounds.y(), bounds.width(), bounds.height()));
+
+  UpdateScrollButtonVisibility();
+}
+
+void ImageCarouselView::UpdateScrollButtonVisibility() {
+  const int current_x =
+      bounds_animator_->GetTargetBounds(image_inner_container_).x();
+  const int container_width = image_container_->bounds().width();
+  leading_button_->SetVisible(current_x < 0);
+  trailing_button_->SetVisible(current_x + image_carousel_full_width_ >
+                               container_width);
 }
 
 int ImageCarouselView::GetScaledWidthBasedOnThrobberHeight(
