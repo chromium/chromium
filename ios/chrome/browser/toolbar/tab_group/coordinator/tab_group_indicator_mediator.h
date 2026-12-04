@@ -7,6 +7,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "components/tab_groups/tab_group_id.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state_observer.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_mutator.h"
 
@@ -68,6 +69,10 @@ class WebStateList;
 
 // Disconnects the mediator.
 - (void)disconnect;
+
+// Returns the active tab group if its identifier matches `groupID`, or
+// `nullptr` otherwise.
+- (const TabGroup*)activeTabGroupWithID:(tab_groups::TabGroupId)groupID;
 
 // Ungroups `tabGroup` if it is still the active non-shared group.
 - (void)ungroupTabGroup:(const TabGroup*)tabGroup;

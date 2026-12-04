@@ -10,6 +10,7 @@ source_set("coordinator") {
     "tab_group_indicator_mediator.mm",
     "tab_group_indicator_mediator_delegate.h",
   ]
+  public_deps = [ "//components/tab_groups" ]
   deps = [
     "//base",
     "//components/collaboration/public",
@@ -67,13 +68,13 @@ source_set("unit_tests") {
     "//components/saved_tab_groups/public",
     "//components/saved_tab_groups/test_support",
     "//components/sync/base",
+    "//components/tab_groups",
     "//ios/chrome/browser/fullscreen/model",
     "//ios/chrome/browser/share_kit/model:test_support",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
-    "//ios/chrome/browser/tab_switcher/ui_bundled:tab_group_confirmation",
     "//ios/chrome/browser/toolbar/tab_group/ui",
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/browser/url_loading/model:test_support",
@@ -81,6 +82,5 @@ source_set("unit_tests") {
     "//ios/web/public/test",
     "//testing/gmock",
     "//testing/gtest",
-    "//third_party/ocmock",
   ]
 }

@@ -3,5 +3,6 @@ include_rules = [
   "+ios/chrome/browser/menu/ui_bundled",
   "+ios/chrome/browser/saved_tab_groups/ui/face_pile_providing.h",
   "+ios/chrome/browser/share_kit/model/sharing_state.h",
+  "+ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h",
   # keep-sorted end
 ]

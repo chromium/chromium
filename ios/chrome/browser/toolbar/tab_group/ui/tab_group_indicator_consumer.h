@@ -7,6 +7,9 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
+#import "components/tab_groups/tab_group_id.h"
 #import "ios/chrome/browser/share_kit/model/sharing_state.h"
 
 @class TabGroupColorPalette;
@@ -14,6 +17,10 @@
 
 // TabGroupIndicator Consumer interface.
 @protocol TabGroupIndicatorConsumer <NSObject>
+
+// Sets the identifier of the displayed tab group, or `std::nullopt` if no
+// group is active.
+- (void)setTabGroupID:(std::optional<tab_groups::TabGroupId>)groupID;
 
 // Sets the `groupTitle` and the `tabGroupColorPalette` to be displayed in the
 // view.

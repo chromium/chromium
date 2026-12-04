@@ -4,15 +4,20 @@
 
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_view.h"
 
+#import <optional>
+
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/strings/sys_string_conversions.h"
+#import "components/tab_groups/tab_group_id.h"
 #import "ios/chrome/browser/menu/ui_bundled/action_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/ui/face_pile_providing.h"
 #import "ios/chrome/browser/share_kit/model/sharing_state.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/color_palette/tab_group_color_palette.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
+#import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_action_commands.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_constants.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_mutator.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_height_delegate.h"
@@ -39,6 +44,7 @@ NSString* const kDestructiveActionsMenuIdentifier =
 
 @implementation TabGroupIndicatorView {
   // Stores the tab group informations.
+  std::optional<tab_groups::TabGroupId> _tabGroupID;
   NSString* _groupTitle;
   TabGroupColorPalette* _tabGroupColorPalette;
 
@@ -93,6 +99,14 @@ NSString* const kDestructiveActionsMenuIdentifier =
 
 #pragma mark - TabGroupIndicatorConsumer
 
+- (void)setTabGroupID:(std::optional<tab_groups::TabGroupId>)groupID {
+  if (_tabGroupID == groupID) {
+    return;
+  }
+  _tabGroupID = groupID;
+  [_menuButton.contextMenuInteraction dismissMenu];
+  [self configureMenuButton];
+}
 
 - (void)setTabGroupTitle:(NSString*)groupTitle
     tabGroupColorPalette:(TabGroupColorPalette*)tabGroupColorPalette {
@@ -108,11 +122,18 @@ NSString* const kDestructiveActionsMenuIdentifier =
 }
 
 - (void)setShareAvailable:(BOOL)shareAvailable {
+  if (_shareAvailable == shareAvailable) {
+    return;
+  }
   _shareAvailable = shareAvailable;
+  [_menuButton.contextMenuInteraction dismissMenu];
   [self configureMenuButton];
 }
 
 - (void)setSharingState:(SharingState)state {
+  if (_sharingState != state) {
+    [_menuButton.contextMenuInteraction dismissMenu];
+  }
   _sharingState = state;
   [self configureMenuButton];
 }
@@ -217,6 +238,7 @@ NSString* const kDestructiveActionsMenuIdentifier =
 // Configures the menu of `menuButton`.
 - (void)configureMenuButton {
   __weak __typeof(self) weakSelf = self;
+  std::optional<tab_groups::TabGroupId> groupID = _tabGroupID;
   MenuScenarioHistogram scenario =
       _displayedOnNTP ? kMenuScenarioHistogramTabGroupIndicatorNTPEntry
                       : kMenuScenarioHistogramTabGroupIndicatorEntry;
@@ -256,9 +278,11 @@ NSString* const kDestructiveActionsMenuIdentifier =
                  [weakSelf.mutator addNewTabInGroup];
                }]];
   if (_sharingState == SharingState::kNotShared) {
-    [editActions addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
-                   [weakSelf.mutator ungroup];
-                 }]];
+    [editActions
+        addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
+          [weakSelf requestTabGroupAction:TabGroupActionType::kUngroupTabGroup
+                                  groupID:groupID];
+        }]];
   }
   [menuElements addObject:[UIMenu menuWithTitle:@""
                                           image:nil
@@ -276,21 +300,27 @@ NSString* const kDestructiveActionsMenuIdentifier =
       case SharingState::kNotShared: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteTabGroupWithBlock:^{
-              [weakSelf.mutator deleteGroup];
+              [weakSelf
+                  requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
+                                groupID:groupID];
             }]];
         break;
       }
       case SharingState::kShared: {
         [destructiveActions
             addObject:[actionFactory actionToLeaveSharedTabGroupWithBlock:^{
-              [weakSelf.mutator leaveSharedGroup];
+              [weakSelf
+                  requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
+                                groupID:groupID];
             }]];
         break;
       }
       case SharingState::kSharedAndOwned: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteSharedTabGroupWithBlock:^{
-              [weakSelf.mutator deleteSharedGroup];
+              [weakSelf requestTabGroupAction:TabGroupActionType::
+                                                  kDeleteSharedTabGroup
+                                      groupID:groupID];
             }]];
         break;
       }
@@ -304,6 +334,17 @@ NSString* const kDestructiveActionsMenuIdentifier =
                              children:[destructiveActions copy]]];
 
   _menuButton.menu = [UIMenu menuWithChildren:[menuElements copy]];
+}
+
+// Forwards `actionType` for `groupID` to `tabGroupIndicatorActionHandler` if
+// `groupID` is set.
+- (void)requestTabGroupAction:(TabGroupActionType)actionType
+                      groupID:(std::optional<tab_groups::TabGroupId>)groupID {
+  if (!groupID) {
+    return;
+  }
+  [self.tabGroupIndicatorActionHandler requestTabGroupAction:actionType
+                                                     groupID:*groupID];
 }
 
 // Sets the constraints of the view.

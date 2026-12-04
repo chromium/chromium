@@ -26,18 +26,6 @@
 // Closes the current group.
 - (void)closeGroup;
 
-// Ungroups the current group after confirmation.
-- (void)ungroup;
-
-// Deletes the current group after confirmation.
-- (void)deleteGroup;
-
-// Deletes the current shared group after confirmation.
-- (void)deleteSharedGroup;
-
-// Leaves the current shared group after confirmation.
-- (void)leaveSharedGroup;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_TOOLBAR_TAB_GROUP_UI_TAB_GROUP_INDICATOR_MUTATOR_H_

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_mediator.h"
 
+#import <optional>
+
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/scoped_observation.h"
@@ -31,7 +33,6 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/color_palette/tab_group_color_palette.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_sync_service_observer_bridge.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_mediator_delegate.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_consumer.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
@@ -138,6 +139,7 @@ using tab_groups::SharingState;
     _webStateList->AddObserver(_webStateListObserver.get());
     if (const TabGroup* currentTabGroup = [self currentTabGroup]) {
       _currentTabGroup = currentTabGroup->GetWeakPtr();
+      [_consumer setTabGroupID:currentTabGroup->tab_group_id()];
     }
 
     BOOL shareAvailable = shareKitService && shareKitService->IsSupported();
@@ -164,6 +166,14 @@ using tab_groups::SharingState;
   _fullscreenBrowserAgent = nullptr;
   _tracker = nullptr;
   _URLLoader = nullptr;
+}
+
+- (const TabGroup*)activeTabGroupWithID:(tab_groups::TabGroupId)groupID {
+  const TabGroup* tabGroup = [self currentTabGroup];
+  if (!tabGroup || tabGroup->tab_group_id() != groupID) {
+    return nullptr;
+  }
+  return tabGroup;
 }
 
 - (void)ungroupTabGroup:(const TabGroup*)tabGroup {
@@ -219,6 +229,10 @@ using tab_groups::SharingState;
   if (activeGroupChanged) {
     _currentTabGroup =
         currentTabGroup ? currentTabGroup->GetWeakPtr() : nullptr;
+    [_consumer
+        setTabGroupID:currentTabGroup
+                          ? std::make_optional(currentTabGroup->tab_group_id())
+                          : std::nullopt];
     if (hadPreviousGroup) {
       [self.delegate dismissTabGroupConfirmation];
     }
@@ -308,48 +322,6 @@ using tab_groups::SharingState;
     return;
   }
   [self closeTabGroup:tabGroup andDeleteGroup:NO];
-}
-
-- (void)ungroup {
-  const TabGroup* tabGroup = [self currentTabGroup];
-  if (![self isActiveLocalTabGroup:tabGroup]) {
-    return;
-  }
-  [self.delegate
-      showTabGroupIndicatorConfirmationForAction:TabGroupActionType::
-                                                     kUngroupTabGroup
-                                           group:tabGroup->GetWeakPtr()];
-}
-
-- (void)deleteGroup {
-  const TabGroup* tabGroup = [self currentTabGroup];
-  if (![self isActiveLocalTabGroup:tabGroup]) {
-    return;
-  }
-  [self.delegate
-      showTabGroupIndicatorConfirmationForAction:TabGroupActionType::
-                                                     kDeleteTabGroup
-                                           group:tabGroup->GetWeakPtr()];
-}
-
-- (void)deleteSharedGroup {
-  const TabGroup* tabGroup = [self currentTabGroup];
-  if (![self isActiveSharedTabGroup:tabGroup]) {
-    return;
-  }
-  [self.delegate
-      startLeaveOrDeleteSharedGroup:tabGroup->GetWeakPtr()
-                          forAction:TabGroupActionType::kDeleteSharedTabGroup];
-}
-
-- (void)leaveSharedGroup {
-  const TabGroup* tabGroup = [self currentTabGroup];
-  if (![self isActiveSharedTabGroup:tabGroup]) {
-    return;
-  }
-  [self.delegate
-      startLeaveOrDeleteSharedGroup:tabGroup->GetWeakPtr()
-                          forAction:TabGroupActionType::kLeaveSharedTabGroup];
 }
 
 #pragma mark - SceneStateObserver

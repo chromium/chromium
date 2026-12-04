@@ -15,6 +15,7 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_app_interface.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_constants.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_eg_utils.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/test/query_title_server_util.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -593,6 +594,49 @@ void CreateSharedGroupAndOpenMenu(
                                  }];
   bool groupsLeaved = [groupsLeavedCheck waitWithTimeout:10];
   GREYAssertTrue(groupsLeaved, @"Failed to leave the shared group");
+}
+
+// Tests that the tab group indicator menu is dismissed when the active tab
+// group changes.
+- (void)testTabGroupIndicatorMenuDismissedWhenActiveGroupChanges {
+  if ([ChromeEarlGrey isIPadIdiom]) {
+    EARL_GREY_TEST_SKIPPED(@"On iPad, the tab group indicator is not displayed "
+                           @"if the tab strip is visible.");
+  }
+
+  // Create two tabs.
+  [ChromeEarlGrey loadURL:GetQueryTitleURL(self.testServer, kTab1Title)];
+  [ChromeEarlGrey openNewTab];
+  [ChromeEarlGrey loadURL:GetQueryTitleURL(self.testServer, kTab2Title)];
+
+  // Create two separate tab groups in the Tab Grid.
+  [ChromeEarlGreyUI openTabGrid];
+  chrome_test_util::CreateTabGroupAtIndex(0, @"Group 1", /*first_group=*/true);
+  chrome_test_util::CreateTabGroupAtIndex(1, @"Group 2", /*first_group=*/false);
+
+  // Close the Tab Grid; tab at index 1 ("Group 2") is active.
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::TabGridDoneButton()]
+      performAction:grey_tap()];
+
+  // Open the tab group indicator menu for "Group 2".
+  [[EarlGrey
+      selectElementWithMatcher:TabGroupIndicatorViewMatcherWithGroupTitle(
+                                   @"Group 2")] performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:MenuButtonMatcher(
+                                              IDS_IOS_CONTENT_CONTEXT_UNGROUP)];
+
+  // Programmatically switch to the tab in "Group 1" without tapping the UI so
+  // menu dismissal must be triggered by the active-group change.
+  [ChromeEarlGrey selectTabAtIndex:0];
+
+  // Verify the indicator updated to "Group 1" and the menu was dismissed.
+  [[EarlGrey
+      selectElementWithMatcher:TabGroupIndicatorViewMatcherWithGroupTitle(
+                                   @"Group 1")]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      MenuButtonMatcher(IDS_IOS_CONTENT_CONTEXT_UNGROUP)];
 }
 
 @end
