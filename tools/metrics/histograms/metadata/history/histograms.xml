@@ -107,9 +107,9 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="History.BrowsingHistoryResult.DuplicateVisitsCount"
     units="visits" expires_after="2027-04-04">
-  <owner>zalmashni@google.com</owner>
-  <owner>rainhard@chromium.org</owner>
+  <owner>aisulu@google.com</owner>
   <owner>azamatmz@google.com</owner>
+  <owner>chrome-browser-privacy-team@google.com</owner>
   <component>1456716</component>
   <summary>
     Recorded whenever history data is queried for display on chrome://history
@@ -129,9 +129,9 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="History.BrowsingHistoryResult.DuplicateVisitsCount2"
     units="visits" expires_after="2027-04-04">
-  <owner>zalmashni@google.com</owner>
-  <owner>rainhard@chromium.org</owner>
+  <owner>aisulu@google.com</owner>
   <owner>azamatmz@google.com</owner>
+  <owner>chrome-browser-privacy-team@google.com</owner>
   <component>1456716</component>
   <summary>
     Recorded on Desktop each time BrowsingHistoryService returns a batch of
@@ -2112,8 +2112,8 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="HistoryPage.TimePeriodFilterSelected"
     enum="HistoryTimePeriodOptionId" expires_after="2027-05-06">
-  <owner>zalmashni@google.com</owner>
-  <owner>rainhard@chromium.org</owner>
+  <owner>aisulu@google.com</owner>
+  <owner>azamatmz@google.com</owner>
   <owner>chrome-browser-privacy-team@google.com</owner>
   <summary>
     Records the time period option the user selected in the time period filter

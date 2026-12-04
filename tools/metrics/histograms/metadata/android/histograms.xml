@@ -2923,8 +2923,8 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="Android.HistoryPage.TimePeriodFilterSelected"
     enum="HistoryTimePeriodOptionId" expires_after="2027-05-06">
-  <owner>zalmashni@google.com</owner>
-  <owner>rainhard@chromium.org</owner>
+  <owner>aisulu@google.com</owner>
+  <owner>azamatmz@google.com</owner>
   <owner>chrome-browser-privacy-team@google.com</owner>
   <summary>
     Records the time period option the user selected in the time period filter
