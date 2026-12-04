@@ -273,6 +273,7 @@ chromium-metrics-reviews@google.com.
       summary="Off-cycle fullscreen default browser promo."/>
   <variant name="DefaultBrowserRemindMeLater"
       summary="Remind me later for default browser."/>
+  <variant name="DeferredFirstRun" summary="Deferred First Run."/>
   <variant name="DockingPromo" summary="Docking Promo."/>
   <variant name="EphemeralTheme" summary="Home (NTP) ephemeral theme promo."/>
   <variant name="FullscreenSignin" summary="Fullscreen sign-in promo."/>

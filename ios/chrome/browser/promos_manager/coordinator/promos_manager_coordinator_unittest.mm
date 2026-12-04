@@ -7,18 +7,26 @@
 #import <Foundation/Foundation.h>
 
 #import "base/apple/foundation_util.h"
+#import "base/feature_list.h"
+#import "base/metrics/field_trial.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_feature_list.h"
+#import "base/values.h"
+#import "components/prefs/pref_service.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/app/application_delegate/fake_startup_information.h"
 #import "ios/chrome/app/profile/profile_init_stage.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
 #import "ios/chrome/browser/default_browser/promo/post_restore/public/metrics.h"
+#import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/promos_manager/coordinator/bannered_promo_view_provider.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_coordinator+Testing.h"
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_action_handler.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
@@ -430,6 +438,76 @@ TEST_F(PromosManagerCoordinatorTest, AlertPromoActionAfterStopIsIgnored) {
   TapAlertAction(alert.actions[1]);
   histogram_tester.ExpectTotalCount(
       post_restore_default_browser::kPromptActionHistogramName, 0);
+}
+
+// Tests that `Promo::DeferredFirstRun` is registered when
+// `prefs::kFirstRunDeferredScreens` is non-empty and FRE ablation is enabled.
+TEST_F(PromosManagerCoordinatorTest,
+       RegistersDeferredFirstRunPromoWhenDeferredScreensNonEmpty) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(first_run::kFREAblation);
+
+  base::ListValue deferred_screens;
+  deferred_screens.Append(1);
+  GetApplicationContext()->GetLocalState()->SetList(
+      prefs::kFirstRunDeferredScreens, std::move(deferred_screens));
+
+  CreatePromosManagerCoordinator();
+
+  OCMExpect([mock_promos_manager_handler_ showDeferredFirstRunPromo]);
+  PromoDisplayData promo_display_data = {
+      .promo = promos_manager::Promo::DeferredFirstRun, .was_forced = true};
+  [coordinator_ displayPromo:promo_display_data];
+
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+}
+
+// Tests that `Promo::DeferredFirstRun` is not registered and the `kFREAblation`
+// trial stays inactive when `prefs::kFirstRunDeferredScreens` is empty, even if
+// FRE ablation is enabled.
+TEST_F(PromosManagerCoordinatorTest,
+       DoesNotRegisterDeferredFirstRunPromoWhenDeferredScreensEmpty) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{first_run::kFREAblation,
+        {{first_run::kFREAblationParam,
+          first_run::kFREAblationParamSkipAllExceptSignInAndChoice}}}},
+      {});
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(first_run::kFREAblation);
+  ASSERT_NE(trial, nullptr);
+
+  CreatePromosManagerCoordinator();
+
+  OCMReject([mock_promos_manager_handler_ showDeferredFirstRunPromo]);
+  PromoDisplayData promo_display_data = {
+      .promo = promos_manager::Promo::DeferredFirstRun, .was_forced = true};
+  [coordinator_ displayPromo:promo_display_data];
+
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+}
+
+// Tests that `Promo::DeferredFirstRun` is not registered when FRE ablation is
+// disabled, even if `prefs::kFirstRunDeferredScreens` is non-empty.
+TEST_F(PromosManagerCoordinatorTest,
+       DoesNotRegisterDeferredFirstRunPromoWhenFREAblationDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(first_run::kFREAblation);
+
+  base::ListValue deferred_screens;
+  deferred_screens.Append(1);
+  GetApplicationContext()->GetLocalState()->SetList(
+      prefs::kFirstRunDeferredScreens, std::move(deferred_screens));
+
+  CreatePromosManagerCoordinator();
+
+  OCMReject([mock_promos_manager_handler_ showDeferredFirstRunPromo]);
+  PromoDisplayData promo_display_data = {
+      .promo = promos_manager::Promo::DeferredFirstRun, .was_forced = true};
+  [coordinator_ displayPromo:promo_display_data];
+
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
 }
 
 // TODO(crbug.com/40241101): Add unit tests for promoWasDisplayed being

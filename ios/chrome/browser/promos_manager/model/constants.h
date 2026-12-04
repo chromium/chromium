@@ -55,7 +55,9 @@ enum class Promo {
   LevelUp = 23,                      // Level Up fullscreen opt-in promo.
   EphemeralTheme = 24,               // Home (NTP) ephemeral theme promo.
   AccountSwitching = 25,  // Smart account switching fullscreen promo.
-  kMaxValue = AccountSwitching,
+  DeferredFirstRun = 26,  // FRE screens that were deferred for display in
+                          // FREAblation experiment.
+  kMaxValue = DeferredFirstRun,
 };
 // LINT.ThenChange(
 //   /ios/chrome/browser/promos_manager/model/constants.cc,

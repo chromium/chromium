@@ -1720,3 +1720,77 @@ TEST_F(FeatureEngagementTest, TestGeminiLiveNewBadge_StopsAfterLiveUsed) {
   EXPECT_FALSE(tracker->ShouldTriggerHelpUI(
       feature_engagement::kIPHiOSGeminiLiveNewBadgeFeature));
 }
+
+// Tests that `kIPHiOSDeferredFirstRunFeature` is available 7 days after First
+// Run completes. After the promo triggers successfully, it updates
+// `HasEverTriggered` to true within its trigger window.
+TEST_F(FeatureEngagementTest,
+       TestDeferredFirstRunPromo_TriggersAfterSevenDays) {
+  base::ScopedMockClockOverride scoped_clock;
+  scoped_clock.Advance(base::Time::UnixEpoch() - base::Time());
+  feature_engagement::test::ScopedIphFeatureList list;
+  list.InitAndEnableFeatures(
+      {feature_engagement::kIPHiOSDeferredFirstRunFeature,
+       feature_engagement::kiOSFullscreenPromosGroup});
+
+  std::unique_ptr<feature_engagement::Tracker> tracker =
+      feature_engagement::CreateTestTracker();
+  tracker->AddOnInitializedCallback(BoolArgumentQuitClosure());
+  run_loop_.Run();
+
+  // Recording `kIOSFirstRunComplete` as the beginning for 7-day cooldown
+  // counting.
+  tracker->NotifyEvent(feature_engagement::events::kIOSFirstRunComplete);
+
+  // Should not trigger before 7 days have elapsed since First Run.
+  scoped_clock.Advance(base::Days(6));
+  EXPECT_FALSE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDeferredFirstRunFeature));
+
+  // Should be eligible once 7 days have elapsed. Triggering the promo then
+  // marks it as triggered within its window.
+  scoped_clock.Advance(base::Days(1));
+  EXPECT_TRUE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDeferredFirstRunFeature));
+  EXPECT_FALSE(tracker->HasEverTriggered(
+      feature_engagement::kIPHiOSDeferredFirstRunFeature,
+      /*from_window=*/true));
+  EXPECT_TRUE(tracker->ShouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDeferredFirstRunFeature));
+  tracker->Dismissed(feature_engagement::kIPHiOSDeferredFirstRunFeature);
+  EXPECT_TRUE(tracker->HasEverTriggered(
+      feature_engagement::kIPHiOSDeferredFirstRunFeature,
+      /*from_window=*/true));
+}
+
+// Tests that `kIPHiOSDeferredFirstRunFeature` stops triggering once the
+// `kIOSDeferredFirstRunComplete` event is recorded.
+TEST_F(FeatureEngagementTest,
+       TestDeferredFirstRunPromo_StopsAfterDeferredFirstRunComplete) {
+  base::ScopedMockClockOverride scoped_clock;
+  scoped_clock.Advance(base::Time::UnixEpoch() - base::Time());
+  feature_engagement::test::ScopedIphFeatureList list;
+  list.InitAndEnableFeatures(
+      {feature_engagement::kIPHiOSDeferredFirstRunFeature,
+       feature_engagement::kiOSFullscreenPromosGroup});
+
+  std::unique_ptr<feature_engagement::Tracker> tracker =
+      feature_engagement::CreateTestTracker();
+  tracker->AddOnInitializedCallback(BoolArgumentQuitClosure());
+  run_loop_.Run();
+
+  // The promo can be shown 7 days after First Run completes. Checks with
+  // `WouldTriggerHelpUI` so the promo is not actually triggered, which would
+  // make the fullscreen promos group block it for the rest of the test.
+  tracker->NotifyEvent(feature_engagement::events::kIOSFirstRunComplete);
+  scoped_clock.Advance(base::Days(7));
+  EXPECT_TRUE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDeferredFirstRunFeature));
+
+  // Recording `kIOSDeferredFirstRunComplete` prevents the promo from
+  // triggering.
+  tracker->NotifyEvent(
+      feature_engagement::events::kIOSDeferredFirstRunComplete);
+  EXPECT_FALSE(tracker->ShouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDeferredFirstRunFeature));
+}

@@ -16,6 +16,7 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/values.h"
 #import "components/crash/core/common/crash_key.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
@@ -38,6 +39,7 @@
 #import "ios/chrome/browser/default_browser/promo/tailored/ui/made_for_ios_default_browser_promo_view_provider.h"
 #import "ios/chrome/browser/default_browser/promo/tailored/ui/stay_safe_default_browser_promo_view_provider.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/first_run/coordinator/deferred_first_run_promo_display_handler.h"
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/home_customization/coordinator/home_customization_ephemeral_theme_promo_display_handler.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service.h"
@@ -60,6 +62,7 @@
 #import "ios/chrome/browser/promos_manager/public/utils.h"
 #import "ios/chrome/browser/safari_data_import/coordinator/safari_data_import_reminder_promo_display_handler.h"
 #import "ios/chrome/browser/safari_data_import/model/features.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -578,7 +581,6 @@
   _displayHandlerPromos[promos_manager::Promo::CredentialProviderExtension] =
       [[CredentialProviderPromoDisplayHandler alloc] init];
 
-
   // Default browser promo handler.
   _displayHandlerPromos[promos_manager::Promo::DefaultBrowser] =
       [[DefaultBrowserPromoDisplayHandler alloc] init];
@@ -620,6 +622,17 @@
     _displayHandlerPromos[promos_manager::Promo::LevelUp] =
         [[LevelUpPromoDisplayHandler alloc]
             initWithLevelUpCommandsHandler:levelUpHandler];
+  }
+
+  // Deferred First Run promo handler. Check `kFirstRunDeferredScreens` before
+  // `IsFREAblationEnabled()` to avoid activating the trial for users without
+  // deferred screens.
+  PrefService* localState = GetApplicationContext()->GetLocalState();
+  CHECK(localState);
+  if (!localState->GetList(prefs::kFirstRunDeferredScreens).empty() &&
+      first_run::IsFREAblationEnabled()) {
+    _displayHandlerPromos[promos_manager::Promo::DeferredFirstRun] =
+        [[DeferredFirstRunPromoDisplayHandler alloc] init];
   }
 
   // Ephemeral theme promo handler.

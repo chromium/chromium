@@ -181,6 +181,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHiOSDefaultBrowserBannerPromoFeature,
     &kIPHiOSDefaultBrowserOffCyclePromoFeature,
     &kIPHiOSDefaultBrowserOverflowMenuBadgeFeature,
+    &kIPHiOSDeferredFirstRunFeature,
     &kIPHiOSDockingPromoEligibilityFeature,
     &kIPHiOSDockingPromoFeature,
     &kIPHiOSDownloadAutoDeletionFeature,

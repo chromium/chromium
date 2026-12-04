@@ -604,6 +604,8 @@ should be able to be added at any place in this file.
       summary="For iOSDefaultBrowserSettingsBadge feature"/>
   <variant name="_iOSDefaultBrowserVideoPromoTrigger"
       summary="For iOSDefaultBrowserVideoPromoTrigger feature"/>
+  <variant name="_iOSDeferredFirstRunFeature"
+      summary="For iOSDeferredFirstRunFeature feature."/>
   <variant name="_iOSDockingPromoFeature"
       summary="For iOSDockingPromo feature"/>
   <variant name="_iOSDockingPromoRemindMeLaterFeature"

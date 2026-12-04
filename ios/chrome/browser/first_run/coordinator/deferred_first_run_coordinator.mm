@@ -8,14 +8,18 @@
 
 #import <optional>
 
+#import "base/check.h"
 #import "base/check_op.h"
 #import "base/notreached.h"
 #import "base/values.h"
+#import "components/feature_engagement/public/event_constants.h"
+#import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
 #import "components/prefs/scoped_user_pref_update.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "ios/chrome/browser/authentication/history_sync/coordinator/history_sync_coordinator.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_context_style.h"
+#import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/animated_lens/coordinator/animated_lens_promo_coordinator.h"
 #import "ios/chrome/browser/first_run/best_features/coordinator/best_features_screen_coordinator.h"
 #import "ios/chrome/browser/first_run/default_browser/coordinator/default_browser_screen_coordinator.h"
@@ -53,7 +57,8 @@ std::optional<ScreenType> DeferredScreenTypeFromInt(int raw_value) {
 
 // Pops and returns the next valid deferrable `ScreenType` from
 // `prefs::kFirstRunDeferredScreens` in `local_state`, or returns
-// `ScreenType::kStepsCompleted` when none remain.
+// `ScreenType::kStepsCompleted` when none remain. Invalid entries are removed
+// from the pref, so it is empty exactly when no valid screen remains.
 ScreenType PopNextDeferredScreen(PrefService* local_state) {
   if (!local_state ||
       local_state->GetList(prefs::kFirstRunDeferredScreens).empty()) {
@@ -61,17 +66,15 @@ ScreenType PopNextDeferredScreen(PrefService* local_state) {
   }
   ScopedListPrefUpdate update(local_state, prefs::kFirstRunDeferredScreens);
   base::ListValue& list = update.Get();
-  while (!list.empty()) {
-    std::optional<int> raw_value = list.front().GetIfInt();
-    list.erase(list.begin());
-    if (raw_value.has_value()) {
-      if (std::optional<ScreenType> type =
-              DeferredScreenTypeFromInt(*raw_value)) {
-        return *type;
-      }
-    }
+  list.EraseIf([](const base::Value& entry) {
+    return !entry.is_int() || !DeferredScreenTypeFromInt(entry.GetInt());
+  });
+  if (list.empty()) {
+    return ScreenType::kStepsCompleted;
   }
-  return ScreenType::kStepsCompleted;
+  const ScreenType type = *DeferredScreenTypeFromInt(list.front().GetInt());
+  list.erase(list.begin());
+  return type;
 }
 
 }  // namespace
@@ -187,14 +190,25 @@ ScreenType PopNextDeferredScreen(PrefService* local_state) {
 // Pops the next deferred screen from `LocalState` and presents it, or finishes
 // the flow on `ScreenType::kStepsCompleted`.
 - (void)presentNextScreen {
-  ScreenType type =
-      PopNextDeferredScreen(GetApplicationContext()->GetLocalState());
+  PrefService* localState = GetApplicationContext()->GetLocalState();
+  CHECK(localState);
+  ScreenType type = PopNextDeferredScreen(localState);
   if (type == ScreenType::kStepsCompleted) {
     [self finishDeferredFirstRun];
     return;
   }
   [_navigationController setNavigationBarHidden:YES animated:NO];
   _childCoordinator = [self createChildCoordinatorWithScreenType:type];
+  // Notifies before `-start`: a child coordinator can skip itself
+  // synchronously during `-start`, which finishes the flow and stops and
+  // releases `self`, so `self.profile` must not be accessed afterwards.
+  if (localState->GetList(prefs::kFirstRunDeferredScreens).empty()) {
+    feature_engagement::Tracker* tracker =
+        feature_engagement::TrackerFactory::GetForProfile(self.profile);
+    CHECK(tracker);
+    tracker->NotifyEvent(
+        feature_engagement::events::kIOSDeferredFirstRunComplete);
+  }
   [_childCoordinator start];
 }
 

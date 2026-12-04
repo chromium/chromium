@@ -185,6 +185,7 @@ const char kIOSSafariImportRemindMeLater[] =
 const char kIOSPageActionMenuIPHTrigger[] = "page_action_menu_iph_trigger";
 const char kIOSPageActionMenuIPHUsed[] = "page_action_menu_iph_used";
 const char kIOSFirstRunComplete[] = "ios_first_run_complete";
+const char kIOSDeferredFirstRunComplete[] = "ios_deferred_first_run_complete";
 const char kIOSFREBadgeHoldbackPeriodElapsed[] =
     "ios_fre_badge_holdback_period_elapsed";
 const char kIOSReaderModeUsed[] = "ios_reader_mode_used";

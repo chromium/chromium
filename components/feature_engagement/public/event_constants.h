@@ -359,6 +359,10 @@ extern const char kIOSSafariImportRemindMeLater[];
 // Event fired when the First Run Experience (FRE) is completed on iOS.
 extern const char kIOSFirstRunComplete[];
 
+// Event fired when all deferred First Run Experience (FRE) screens have been
+// shown on iOS.
+extern const char kIOSDeferredFirstRunComplete[];
+
 // Event fired after the quiet period following FRE completion has elapsed.
 extern const char kIOSFREBadgeHoldbackPeriodElapsed[];
 

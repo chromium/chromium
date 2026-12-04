@@ -774,6 +774,29 @@ std::optional<FeatureConfig> GetCustomConfig(const base::Feature* feature) {
         events::kIOSFirstRunComplete, Comparator(LESS_THAN, 1), /*window=*/4,
         /*storage=*/kMaxStoragePeriod));
     return config;
+  } else if (kIPHiOSDeferredFirstRunFeature.name == feature->name) {
+    FeatureConfig config;
+    config.valid = true;
+    config.availability = kAlwaysAvailable;
+    config.session_rate = kNoRestrictions;
+    config.storage_type = StorageType::DEVICE;
+    config.groups.push_back(kiOSFullscreenPromosGroup.name);
+
+    // The IPH cannot be triggered once all deferred screens have been shown.
+    config.used = EventConfig(
+        events::kIOSDeferredFirstRunComplete, Comparator(LESS_THAN, 1),
+        /*window=*/kMaxWindowPeriod, /*storage=*/kMaxStoragePeriod);
+
+    // The IPH can be triggered unlimited times.
+    config.trigger =
+        EventConfig("deferred_first_run_promo_trigger", kAlwaysTrueRelaxed,
+                    /*window=*/kMaxWindowPeriod, /*storage=*/kMaxStoragePeriod);
+
+    // Available 7 days after user completes first run.
+    config.event_configs.insert(EventConfig(
+        events::kIOSFirstRunComplete, Comparator(LESS_THAN, 1), /*window=*/7,
+        /*storage=*/kMaxStoragePeriod));
+    return config;
   } else {
     return std::nullopt;
   }

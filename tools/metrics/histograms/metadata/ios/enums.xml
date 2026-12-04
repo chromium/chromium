@@ -1940,6 +1940,7 @@ chromium-metrics-reviews@google.com.
   <int value="23" label="LevelUp"/>
   <int value="24" label="Ephemeral theme promo"/>
   <int value="25" label="Smart account switching fullscreen promo"/>
+  <int value="26" label="Deferred first run"/>
 </enum>
 
 <!-- LINT.ThenChange(/ios/chrome/browser/promos_manager/model/constants.h:Promo) -->

@@ -954,6 +954,9 @@ constexpr base::FeatureParam<int> kIPHiOSDefaultBrowserOffCyclePromoCooldown{
     &kIPHiOSDefaultBrowserOffCyclePromoFeature,
     /*name=*/"cooldown-days",
     /*default_value=*/10 * 365};
+BASE_FEATURE(kIPHiOSDeferredFirstRunFeature,
+             "IPH_iOSDeferredFirstRunFeature",
+             base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kIPHiOSReminderNotificationsOverflowMenuBubbleFeature,
              "IPH_iOSReminderNotificationsOverflowMenuBubbleFeature",
              base::FEATURE_ENABLED_BY_DEFAULT);

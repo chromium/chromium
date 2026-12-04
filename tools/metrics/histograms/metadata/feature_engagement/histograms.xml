@@ -413,6 +413,8 @@ chromium-metrics-reviews@google.com.
   <variant name="IPH_iOSDefaultBrowserVideoPromoTrigger"
       summary="(obsolete) notifying that the conditions to show the default
                browser video promo have been met."/>
+  <variant name="IPH_iOSDeferredFirstRunFeature"
+      summary="Showing the deferred FRE screens on iOS."/>
   <variant name="IPH_iOSDockingPromo"
       summary="Showing the Docking Promo on iOS"/>
   <variant name="IPH_iOSDownloadAutoDeletion"

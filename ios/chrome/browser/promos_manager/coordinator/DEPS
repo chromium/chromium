@@ -10,6 +10,7 @@ include_rules = [
   "+ios/chrome/browser/default_browser/model/utils.h",
   "+ios/chrome/browser/docking_promo/coordinator/docking_promo_display_handler.h",
   "+ios/chrome/browser/feature_engagement/model/tracker_factory.h",
+  "+ios/chrome/browser/first_run/coordinator/deferred_first_run_promo_display_handler.h",
   "+ios/chrome/browser/first_run/public/features.h",
   "+ios/chrome/browser/home_customization/coordinator",
   "+ios/chrome/browser/home_customization/model",

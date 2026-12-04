@@ -104,6 +104,10 @@ std::optional<Promo> PromoForName(std::string_view promo) {
     return promos_manager::Promo::AccountSwitching;
   }
 
+  if (promo == "promos_manager::Promo::DeferredFirstRun") {
+    return promos_manager::Promo::DeferredFirstRun;
+  }
+
   return std::nullopt;
 }
 
@@ -155,6 +159,8 @@ std::string_view ShortNameForPromo(Promo promo) {
       return "EphemeralTheme";
     case promos_manager::Promo::AccountSwitching:
       return "AccountSwitching";
+    case promos_manager::Promo::DeferredFirstRun:
+      return "DeferredFirstRun";
   }
 }
 
