@@ -29,6 +29,11 @@ void ScheduleDelegateDeletion(std::unique_ptr<WidgetDelegate> delegate) {
       FROM_HERE, std::move(delegate));
 }
 
+struct DeferredTeardown {
+  std::unique_ptr<WidgetDelegate> owned_delegate;
+  std::unique_ptr<Widget> widget;
+};
+
 }  // namespace
 
 ScopedWidget::ScopedWidget() = default;
@@ -151,8 +156,37 @@ ScopedWidget ScopedWidget::AdoptWithUnownedDelegate(
                std::move(on_close));
 }
 
-void ScopedWidget::Close(Widget::ClosedReason reason) {
-  if (!widget_ || in_close_callback_ || pending_close_reason_.has_value()) {
+void ScopedWidget::Close(Widget::ClosedReason reason, bool call_callback) {
+  if (!widget_) {
+    return;
+  }
+
+  if (!call_callback) {
+    on_close_.Reset();
+    in_close_callback_ = false;
+    pending_close_reason_.reset();
+    weak_ptr_factory_.InvalidateWeakPtrs();
+
+    DeferredTeardown teardown{std::move(owned_delegate_), std::move(widget_)};
+
+    const Widget::ClosedReason effective_reason =
+        reason != Widget::ClosedReason::kUnspecified
+            ? reason
+            : teardown.widget->closed_reason();
+    teardown.widget->CloseWithReason(effective_reason);
+
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](DeferredTeardown pending) {
+              pending.widget.reset();
+              ScheduleDelegateDeletion(std::move(pending.owned_delegate));
+            },
+            std::move(teardown)));
+    return;
+  }
+
+  if (in_close_callback_ || pending_close_reason_.has_value()) {
     return;
   }
 

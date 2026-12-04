@@ -29,9 +29,11 @@ namespace views {
 // destroyed so it always outlives the widget. When a View-derived delegate is
 // passed to `Create`, the widget's View tree takes ownership of it instead.
 //
-// To dismiss the widget while the owner stays alive, call `Close` to close it
-// asynchronously on a fresh task. Destroying this handle closes and destroys
-// the widget immediately without running `on_close`.
+// To dismiss the widget while the owner stays alive, call `Close`. Pass
+// `call_callback = false` to clear this handle, close the window immediately
+// without running `on_close`, and defer destruction to a subsequent task.
+// Destroying this handle closes and destroys the widget immediately without
+// running `on_close`.
 class VIEWS_EXPORT ScopedWidget {
  public:
   using OnCloseCallback = Widget::ClosedCallback;
@@ -89,9 +91,12 @@ class VIEWS_EXPORT ScopedWidget {
       std::unique_ptr<Widget> widget,
       OnCloseCallback on_close = base::DoNothing());
 
-  // Posts a non-nestable task to close the widget with `reason`. Cancelled if
-  // this `ScopedWidget` is destroyed or the widget closes first.
-  void Close(Widget::ClosedReason reason = Widget::ClosedReason::kUnspecified);
+  // Closes the widget with `reason`. When `call_callback` is true, posts a
+  // non-nestable task to close the widget and run `on_close`. When false,
+  // clears this handle and closes the window immediately without running
+  // `on_close`, deferring widget destruction to a non-nestable task.
+  void Close(Widget::ClosedReason reason = Widget::ClosedReason::kUnspecified,
+             bool call_callback = true);
 
   Widget* get() const { return widget_.get(); }
   Widget& operator*() const { return *widget_; }
