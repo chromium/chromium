@@ -34,6 +34,10 @@ public class BottomSheetToolbarView {
     public BottomSheetToolbarView(Context context) {
         mToolbarView = LayoutInflater.from(context).inflate(R.layout.sheet_tab_toolbar, null);
 
+        // TODO(crbug.com/553514361): Remove this once sheet_tab_toolbar.xml has drag_handlebar
+        // completely removed after all shared consumers (e.g. EphemeralTab) are migrated.
+        mToolbarView.findViewById(R.id.drag_handlebar).setVisibility(View.GONE);
+
         FadingShadowView shadow = mToolbarView.findViewById(R.id.shadow);
         shadow.init(context.getColor(R.color.toolbar_shadow_color), FadingShadow.POSITION_TOP);
     }

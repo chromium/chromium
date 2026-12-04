@@ -82,6 +82,11 @@ public class MerchantTrustBottomSheetContent implements BottomSheetContent {
     }
 
     @Override
+    public boolean showHandlebar() {
+        return true;
+    }
+
+    @Override
     public float getHalfHeightRatio() {
         return HALF_HEIGHT_RATIO;
     }

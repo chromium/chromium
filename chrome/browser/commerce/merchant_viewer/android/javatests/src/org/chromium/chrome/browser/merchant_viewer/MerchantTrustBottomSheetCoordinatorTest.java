@@ -7,13 +7,16 @@ package org.chromium.chrome.browser.merchant_viewer;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.test.filters.SmallTest;
 
@@ -49,6 +52,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.thinwebview.ThinWebView;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.ui.base.IntentRequestTracker;
+import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.test.util.BlankUiTestActivity;
@@ -69,9 +73,13 @@ public class MerchantTrustBottomSheetCoordinatorTest {
 
     @Mock private BottomSheetController mMockBottomSheetController;
 
+    @Mock private BottomSheetController mMockDesktopBottomSheetController;
+
     @Mock private MerchantTrustMetrics mMockMetrics;
 
     @Mock private MerchantTrustBottomSheetMediator mMockMediator;
+
+    @Mock private MerchantTrustBottomSheetMediator mMockDesktopMediator;
 
     @Mock private Runnable mMockOnBottomSheetDismissed;
 
@@ -81,6 +89,8 @@ public class MerchantTrustBottomSheetCoordinatorTest {
 
     private static final String TEST_SHEET_TITLE = "Test Title";
     private static final int CONTAINER_HEIGHT = 1000;
+    private static final float PHONE_HANDLEBAR_PADDING_TOP_DP = 6f;
+    private static final float HANDLEBAR_DRAWABLE_HEIGHT_DP = 4f;
 
     private View mDecorView;
     private WindowAndroid mWindowAndroid;
@@ -139,13 +149,90 @@ public class MerchantTrustBottomSheetCoordinatorTest {
         verify(mMockBottomSheetController, times(1))
                 .requestShowContent(mSheetContentCaptor.capture(), eq(true));
 
-        // A layout change of the decor view resizes the web view to the container.
+        // A layout change of the decor view resizes the web view to the container, minus the
+        // built-in handlebar height.
+        BlankUiTestActivity activity = sActivityTestRule.getActivity();
         View webView = mSheetContentCaptor.getValue().getContentView();
-        int height = webView.getLayoutParams().height;
-        int growth = (int) (CONTAINER_HEIGHT * MerchantTrustBottomSheetContent.FULL_HEIGHT_RATIO);
+        assertEquals(0, webView.getLayoutParams().height);
+        int phoneHandlebarHeightPx =
+                ViewUtils.dpToPx(activity, PHONE_HANDLEBAR_PADDING_TOP_DP)
+                        + ViewUtils.dpToPx(activity, HANDLEBAR_DRAWABLE_HEIGHT_DP);
+        int expectedHeight =
+                (int) (CONTAINER_HEIGHT * MerchantTrustBottomSheetContent.FULL_HEIGHT_RATIO)
+                        - phoneHandlebarHeightPx;
         when(mMockBottomSheetController.getContainerHeight()).thenReturn(CONTAINER_HEIGHT);
         ThreadUtils.runOnUiThreadBlocking(() -> mDecorView.layout(0, 0, 1, 1));
-        assertEquals(height + growth, webView.getLayoutParams().height);
+        assertEquals(expectedHeight, webView.getLayoutParams().height);
+        assertEquals(0, ((ViewGroup.MarginLayoutParams) webView.getLayoutParams()).topMargin);
+    }
+
+    @Test
+    @SmallTest
+    public void testBuiltInHandlebar() {
+        MerchantTrustBottomSheetContent sheetContent = mSheetContentCaptor.getValue();
+        assertTrue(sheetContent.showHandlebar());
+        View legacyHandlebar = sheetContent.getToolbarView().findViewById(R.id.drag_handlebar);
+        assertNotNull(legacyHandlebar);
+        assertEquals(View.GONE, legacyHandlebar.getVisibility());
+    }
+
+    @Test
+    @SmallTest
+    public void testThinWebViewHeight_DesktopHandlebar() {
+        BlankUiTestActivity activity = sActivityTestRule.getActivity();
+        when(mMockDesktopBottomSheetController.isLargeFormFactorUiEnabled(notNull()))
+                .thenReturn(true);
+        when(mMockDesktopBottomSheetController.getContainerHeight()).thenReturn(CONTAINER_HEIGHT);
+        View desktopDecorView = ThreadUtils.runOnUiThreadBlocking(() -> new View(activity));
+        MerchantTrustBottomSheetCoordinator coordinator =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                new MerchantTrustBottomSheetCoordinator(
+                                        activity,
+                                        mWindowAndroid,
+                                        mMockDesktopBottomSheetController,
+                                        desktopDecorView,
+                                        mMockMetrics,
+                                        IntentRequestTracker.createFromActivity(activity),
+                                        ObservableSuppliers.createNonNull(mProfile)));
+        coordinator.setMediatorForTesting(mMockDesktopMediator);
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            coordinator.requestOpenSheet(
+                                    TEST_URL, TEST_SHEET_TITLE, mMockOnBottomSheetDismissed));
+            ArgumentCaptor<MerchantTrustBottomSheetContent> contentCaptor =
+                    ArgumentCaptor.forClass(MerchantTrustBottomSheetContent.class);
+            verify(mMockDesktopBottomSheetController)
+                    .requestShowContent(contentCaptor.capture(), eq(true));
+
+            int desktopPaddingPx =
+                    activity.getResources()
+                            .getDimensionPixelSize(
+                                    R.dimen.bottom_sheet_handlebar_padding_vertical_desktop);
+            int desktopHandlebarHeightPx =
+                    2 * desktopPaddingPx + ViewUtils.dpToPx(activity, HANDLEBAR_DRAWABLE_HEIGHT_DP);
+            View webView = contentCaptor.getValue().getContentView();
+            int expectedInitialHeight =
+                    (int) (CONTAINER_HEIGHT * MerchantTrustBottomSheetContent.FULL_HEIGHT_RATIO)
+                            - desktopHandlebarHeightPx;
+            assertEquals(expectedInitialHeight, webView.getLayoutParams().height);
+            assertEquals(0, ((ViewGroup.MarginLayoutParams) webView.getLayoutParams()).topMargin);
+
+            int resizedContainerHeight = CONTAINER_HEIGHT + 200;
+            when(mMockDesktopBottomSheetController.getContainerHeight())
+                    .thenReturn(resizedContainerHeight);
+            ThreadUtils.runOnUiThreadBlocking(() -> desktopDecorView.layout(0, 0, 1, 1));
+            int expectedResizedHeight =
+                    (int)
+                                    (resizedContainerHeight
+                                            * MerchantTrustBottomSheetContent.FULL_HEIGHT_RATIO)
+                            - desktopHandlebarHeightPx;
+            assertEquals(expectedResizedHeight, webView.getLayoutParams().height);
+            assertEquals(0, ((ViewGroup.MarginLayoutParams) webView.getLayoutParams()).topMargin);
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(coordinator::destroySheet);
+        }
     }
 
     @Test
