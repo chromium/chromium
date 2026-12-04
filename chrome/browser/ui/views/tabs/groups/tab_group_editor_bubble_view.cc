@@ -380,8 +380,8 @@ void TabGroupEditorBubbleView::OnTabGroupChanged(const TabGroupChange& change) {
     return;
   }
 
-  const tab_groups::TabGroupVisualData* new_visuals =
-      change.GetVisualsChange()->new_visuals;
+  const tab_groups::TabGroupVisualData& new_visuals =
+      *change.GetVisualsChange()->new_visuals;
 
   const std::optional<int> selected_color =
       color_selector_->GetSelectedElement();
@@ -389,7 +389,7 @@ void TabGroupEditorBubbleView::OnTabGroupChanged(const TabGroupChange& change) {
   const bool color_changed =
       !selected_color.has_value() ||
       static_cast<int>(colors_.size()) <= selected_color.value() ||
-      colors_[selected_color.value()].first != new_visuals->color();
+      colors_[selected_color.value()].first != new_visuals.color();
 
   if (color_changed) {
     const std::optional<size_t> index = GetIndexOf(color_selector_);
@@ -398,10 +398,10 @@ void TabGroupEditorBubbleView::OnTabGroupChanged(const TabGroupChange& change) {
     color_selector_ = AddChildViewAt(BuildColorPicker(), index.value());
   }
 
-  const bool text_changed = title_field_->GetText() != new_visuals->title();
+  const bool text_changed = title_field_->GetText() != new_visuals.title();
 
   if (text_changed) {
-    title_field_->SetText(new_visuals->title());
+    title_field_->SetText(new_visuals.title());
   }
 }
 

@@ -2880,11 +2880,10 @@ void TabStripModel::ChangeTabGroupVisuals(
     bool is_customized) {
   TabGroup* tab_group = group_model_->GetTabGroup(group_id);
 
-  // Move current visuals to old_visuals before updating
-  tab_groups::TabGroupVisualData old_visuals = *tab_group->visual_data();
+  // Copy the current visuals before they are overwritten below.
   TabGroupChange::VisualsChange visuals;
-  visuals.old_visuals = &old_visuals;
-  visuals.new_visuals = &visual_data;
+  visuals.old_visuals = *tab_group->visual_data();
+  visuals.new_visuals = visual_data;
 
   tab_group->SetVisualData(visual_data, is_customized);
   NotifyTabGroupVisualsChanged(group_id, visuals);

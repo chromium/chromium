@@ -177,6 +177,12 @@ TabGroupChange::TabGroupChange(TabStripModel* model,
 TabGroupChange::~TabGroupChange() = default;
 
 TabGroupChange::VisualsChange::VisualsChange() = default;
+
+TabGroupChange::VisualsChange::VisualsChange(const VisualsChange&) = default;
+
+TabGroupChange::VisualsChange& TabGroupChange::VisualsChange::operator=(
+    const VisualsChange&) = default;
+
 TabGroupChange::VisualsChange::~VisualsChange() = default;
 
 TabGroupChange::CreateChange::CreateChange(

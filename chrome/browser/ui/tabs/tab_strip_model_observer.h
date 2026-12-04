@@ -283,9 +283,16 @@ struct TabGroupChange {
   // The TabGroupVisualData that was changed at the specified group.
   struct VisualsChange : public Delta {
     VisualsChange();
+
+    VisualsChange(const VisualsChange&);
+    VisualsChange& operator=(const VisualsChange&);
+
     ~VisualsChange() override;
-    raw_ptr<const tab_groups::TabGroupVisualData> old_visuals = nullptr;
-    raw_ptr<const tab_groups::TabGroupVisualData> new_visuals = nullptr;
+
+    // Copies of the group's visuals before and after the change. Both are
+    // empty for the placeholder change sent when a group is first created.
+    std::optional<tab_groups::TabGroupVisualData> old_visuals;
+    std::optional<tab_groups::TabGroupVisualData> new_visuals;
   };
 
   struct CreateChange : public Delta {

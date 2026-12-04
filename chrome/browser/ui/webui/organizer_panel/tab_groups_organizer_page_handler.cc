@@ -451,7 +451,7 @@ void TabGroupsOrganizerPageHandler::OnTabGroupChanged(
           TabGroupChange::TabGroupCreationReason::kInsertedFromAnotherTabstrip;
   const bool is_visuals_changed =
       change.type == TabGroupChange::kVisualsChanged &&
-      change.GetVisualsChange()->new_visuals;
+      change.GetVisualsChange()->new_visuals.has_value();
   if (!is_reattached && !is_visuals_changed) {
     return;
   }
