@@ -40,8 +40,9 @@ ScreenType PopNextDeferredFirstRunScreen(PrefService& local_state,
 // `ScreenType::kHistorySync` when signed out or already opted in,
 // `ScreenType::kDefaultBrowserPromo` when Chrome is likely already the default
 // browser, or Lens promos when disabled or after Lens has been opened since
-// First Run). Notifies `tracker` of `kIOSDeferredFirstRunComplete` when this
-// empties the pref.
+// First Run). Records why each ineligible screen was removed to
+// `IOS.DeferredFirstRun.ScreenRemoved`. Notifies `tracker` of
+// `kIOSDeferredFirstRunComplete` when this empties the pref.
 void RemoveIneligibleDeferredFirstRunScreens(
     PrefService& local_state,
     PrefService& profile_prefs,

@@ -8,6 +8,14 @@ namespace first_run {
 
 const char kFirstRunStageHistogram[] = "FirstRun.Stage";
 
+const char kDeferredFirstRunStageHistogram[] = "IOS.DeferredFirstRun.Stage";
+
+const char kDeferredFirstRunDaysSinceFirstRunWhenShownHistogram[] =
+    "IOS.DeferredFirstRun.DaysSinceFirstRunWhenShown";
+
+const char kDeferredFirstRunScreenRemovedHistogram[] =
+    "IOS.DeferredFirstRun.ScreenRemoved";
+
 const char kDefaultBrowserPromoSegmentationResultHistogram[] =
     "IOS.FirstRun.DefaultBrowserPromo.SegmentationResult";
 

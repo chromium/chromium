@@ -671,6 +671,20 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/default_browser/default_status/model/default_status_types.h:DefaultStatusRetention) -->
 
+<!-- LINT.IfChange(IOSDeferredFirstRunScreenRemovedReason) -->
+
+<enum name="IOSDeferredFirstRunScreenRemovedReason">
+  <int value="0" label="History Sync: Not signed in"/>
+  <int value="1" label="History Sync: Already opted in"/>
+  <int value="2" label="History Sync: Forbidden by policies"/>
+  <int value="3" label="History Sync: Declined too often"/>
+  <int value="4" label="Default Browser: Already default browser"/>
+  <int value="5" label="Lens Promo: Feature disabled"/>
+  <int value="6" label="Lens Promo: Lens already opened"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/first_run/model/first_run_metrics.h:IOSDeferredFirstRunScreenRemovedReason) -->
+
 <enum name="IOSDeleteAllSavedCredentialsActions">
   <int value="0" label="User confirmed delete all saved credentials"/>
   <int value="1" label="User cancelled delete all saved credentials"/>

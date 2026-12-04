@@ -11,6 +11,7 @@
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/field_trial.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "base/values.h"
@@ -23,6 +24,7 @@
 #import "ios/chrome/browser/authentication/history_sync/model/history_sync_utils.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
+#import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -44,6 +46,9 @@
 #import "ui/base/device_form_factor.h"
 
 namespace {
+
+using first_run::DeferredFirstRunScreenRemovedReason;
+using first_run::kDeferredFirstRunScreenRemovedHistogram;
 
 // Unit tests for `deferred_first_run_util`.
 class DeferredFirstRunUtilTest : public PlatformTest {
@@ -125,6 +130,7 @@ class DeferredFirstRunUtilTest : public PlatformTest {
 
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  base::HistogramTester histogram_tester_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
   // Fails tests on any event that is not explicitly expected, so that
@@ -142,6 +148,8 @@ TEST_F(DeferredFirstRunUtilTest, NoOpWhenPrefEmpty) {
 
   EXPECT_FALSE(local_state()->HasPrefPath(prefs::kFirstRunDeferredScreens));
   EXPECT_THAT(GetDeferredScreens(), ::testing::IsEmpty());
+  histogram_tester_.ExpectTotalCount(kDeferredFirstRunScreenRemovedHistogram,
+                                     0);
 }
 
 // Tests that `kHistorySync` is removed when the user is signed out.
@@ -153,6 +161,9 @@ TEST_F(DeferredFirstRunUtilTest, RemovesHistorySyncWhenSignedOut) {
 
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kDefaultBrowserPromo));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kHistorySyncNotSignedIn, 1);
 }
 
 // Tests that `kHistorySync` is removed when History & Tabs sync is already
@@ -169,6 +180,9 @@ TEST_F(DeferredFirstRunUtilTest, RemovesHistorySyncWhenAlreadyOptedIn) {
 
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kDefaultBrowserPromo));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kHistorySyncAlreadyOptedIn, 1);
 }
 
 // Tests that `kHistorySync` is removed when sync is disabled by enterprise
@@ -183,6 +197,9 @@ TEST_F(DeferredFirstRunUtilTest, RemovesHistorySyncWhenForbiddenByPolicy) {
 
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kDefaultBrowserPromo));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kHistorySyncForbiddenByPolicies, 1);
 }
 
 // Tests that `kHistorySync` is removed when optional History Sync prompts were
@@ -197,6 +214,9 @@ TEST_F(DeferredFirstRunUtilTest, RemovesHistorySyncWhenDeclinedTooOften) {
 
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kDefaultBrowserPromo));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kHistorySyncDeclinedTooOften, 1);
 }
 
 // Tests that `kHistorySync` is kept when the user is signed in and has not
@@ -209,6 +229,8 @@ TEST_F(DeferredFirstRunUtilTest, KeepsHistorySyncWhenEligible) {
 
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kHistorySync));
+  histogram_tester_.ExpectTotalCount(kDeferredFirstRunScreenRemovedHistogram,
+                                     0);
 }
 
 // Tests that `kDefaultBrowserPromo` is removed when Chrome is likely already
@@ -220,11 +242,16 @@ TEST_F(DeferredFirstRunUtilTest, FiltersDefaultBrowserBasedOnLikelyDefault) {
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kDefaultBrowserPromo,
                                      ScreenType::kBestFeatures));
+  histogram_tester_.ExpectTotalCount(kDeferredFirstRunScreenRemovedHistogram,
+                                     0);
 
   LogOpenHTTPURLFromExternalURL();
   PruneDeferredScreens();
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kBestFeatures));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kDefaultBrowserAlreadyDefault, 1);
 }
 
 // Tests that `kLensInteractivePromo` is removed when its feature is disabled.
@@ -238,6 +265,9 @@ TEST_F(DeferredFirstRunUtilTest, RemovesInteractiveLensWhenFeatureDisabled) {
 
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kBestFeatures));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kLensPromoFeatureDisabled, 1);
 }
 
 // Tests that `kLensInteractivePromo` is kept when enabled on iPhone and Lens
@@ -257,11 +287,16 @@ TEST_F(DeferredFirstRunUtilTest,
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kLensInteractivePromo,
                                      ScreenType::kBestFeatures));
+  histogram_tester_.ExpectTotalCount(kDeferredFirstRunScreenRemovedHistogram,
+                                     0);
 
   local_state()->SetTime(prefs::kLensLastOpened, base::Time::Now());
   PruneDeferredScreens();
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kBestFeatures));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kLensAlreadyOpened, 1);
 }
 
 // Tests that `kLensInteractivePromo` is removed when
@@ -282,6 +317,9 @@ TEST_F(DeferredFirstRunUtilTest,
 
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kBestFeatures));
+  histogram_tester_.ExpectUniqueSample(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kLensAlreadyOpened, 1);
 }
 
 // Tests that `kLensAnimatedPromo` is kept when enabled and Lens has not been
@@ -304,6 +342,9 @@ TEST_F(DeferredFirstRunUtilTest,
     PruneDeferredScreens();
     EXPECT_THAT(GetDeferredScreens(),
                 ::testing::ElementsAre(ScreenType::kBestFeatures));
+    histogram_tester_.ExpectUniqueSample(
+        kDeferredFirstRunScreenRemovedHistogram,
+        DeferredFirstRunScreenRemovedReason::kLensAlreadyOpened, 1);
   }
 
   local_state()->ClearPref(prefs::kLensLastOpened);
@@ -314,6 +355,9 @@ TEST_F(DeferredFirstRunUtilTest,
   PruneDeferredScreens();
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kBestFeatures));
+  histogram_tester_.ExpectBucketCount(
+      kDeferredFirstRunScreenRemovedHistogram,
+      DeferredFirstRunScreenRemovedReason::kLensPromoFeatureDisabled, 1);
 }
 
 // Tests `HasDeferredFirstRunScreens` (including with a null `local_state`) and

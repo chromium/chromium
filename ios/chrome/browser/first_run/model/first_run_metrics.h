@@ -16,6 +16,41 @@ namespace first_run {
 // Histogram for first run stage. Related to `enum FirstRunStage`.
 extern const char kFirstRunStageHistogram[];
 
+// Histograms for the post-First Run deferred screen sequence (`kFREAblation`).
+extern const char kDeferredFirstRunStageHistogram[];
+extern const char kDeferredFirstRunDaysSinceFirstRunWhenShownHistogram[];
+extern const char kDeferredFirstRunScreenRemovedHistogram[];
+
+// Reason a deferred First Run screen was pruned from
+// `prefs::kFirstRunDeferredScreens` without being shown. Logged to
+// `IOS.DeferredFirstRun.ScreenRemoved` as
+// `IOSDeferredFirstRunScreenRemovedReason`.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(IOSDeferredFirstRunScreenRemovedReason)
+enum class DeferredFirstRunScreenRemovedReason {
+  // `ScreenType::kHistorySync` removed because no primary account is signed in.
+  kHistorySyncNotSignedIn = 0,
+  // `ScreenType::kHistorySync` removed because History & Tabs sync is already
+  // enabled.
+  kHistorySyncAlreadyOptedIn = 1,
+  // `ScreenType::kHistorySync` removed because sync, or the History or Tabs
+  // sync type, is disabled by enterprise policy.
+  kHistorySyncForbiddenByPolicies = 2,
+  // `ScreenType::kHistorySync` removed because optional History Sync prompts
+  // were declined too recently or too often.
+  kHistorySyncDeclinedTooOften = 3,
+  // `ScreenType::kDefaultBrowserPromo` removed because Chrome is likely already
+  // the default browser.
+  kDefaultBrowserAlreadyDefault = 4,
+  // Lens promo removed because its feature variation is no longer enabled.
+  kLensPromoFeatureDisabled = 5,
+  // Lens promo removed because Lens or Lens Overlay was already opened.
+  kLensAlreadyOpened = 6,
+  kMaxValue = kLensAlreadyOpened,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSDeferredFirstRunScreenRemovedReason)
+
 // Histograms for the Default Browser promo device switcher segmentation result
 // and latency during First Run.
 extern const char kDefaultBrowserPromoSegmentationResultHistogram[];

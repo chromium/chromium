@@ -23,6 +23,7 @@ source_set("deferred_first_run_util") {
     "deferred_first_run_util.mm",
   ]
   deps = [
+    ":model",
     "//base",
     "//components/feature_engagement/public",
     "//components/prefs",
@@ -40,6 +41,7 @@ source_set("unit_tests") {
   sources = [ "deferred_first_run_util_unittest.mm" ]
   deps = [
     ":deferred_first_run_util",
+    ":model",
     "//base",
     "//base/test:test_support",
     "//components/feature_engagement/public",

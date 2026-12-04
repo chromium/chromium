@@ -6,10 +6,15 @@
 
 #import <UIKit/UIKit.h>
 
+#import <optional>
+
 #import "base/check.h"
 #import "base/check_deref.h"
 #import "base/check_op.h"
+#import "base/files/file.h"
+#import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
+#import "base/time/time.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "ios/chrome/browser/authentication/history_sync/coordinator/history_sync_coordinator.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_context_style.h"
@@ -19,6 +24,8 @@
 #import "ios/chrome/browser/first_run/default_browser/coordinator/default_browser_screen_coordinator.h"
 #import "ios/chrome/browser/first_run/interactive_lens/coordinator/interactive_lens_promo_coordinator.h"
 #import "ios/chrome/browser/first_run/model/deferred_first_run_util.h"
+#import "ios/chrome/browser/first_run/model/first_run.h"
+#import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/first_run_screen_delegate.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
@@ -41,8 +48,12 @@
   UINavigationController* _navigationController;
   // Currently presented child screen coordinator.
   ChromeCoordinator* _childCoordinator;
+  // `YES` once `_childCoordinator` has finished `-start` without skipping.
+  BOOL _childScreenStarted;
   // `YES` while the coordinator is running between `-start` and `-stop`.
   BOOL _started;
+  // `YES` while a presented deferred flow has not yet completed or aborted.
+  BOOL _flowPresented;
   // `YES` once the flow has notified `promosUIHandler` and requested dismissal.
   BOOL _finished;
 }
@@ -95,6 +106,8 @@
 }
 
 - (void)stop {
+  // A flow that is still presented at this point was stopped externally.
+  [self recordFlowOutcome:first_run::kFirstRunInterrupted];
   [self stopChildCoordinator];
   if (_started) {
     _started = NO;
@@ -123,6 +136,20 @@
 - (void)historySyncCoordinator:(HistorySyncCoordinator*)historySyncCoordinator
                     withResult:(HistorySyncResult)result {
   CHECK_EQ(_childCoordinator, historySyncCoordinator);
+  // Ignore results reported synchronously before `-start` finishes (e.g., when
+  // `HistorySyncCoordinator` auto-skips with `kAlreadyOptedIn`), and any other
+  // result where the screen closed without an answer.
+  if (_childScreenStarted) {
+    if (result == HistorySyncResult::kSuccess) {
+      base::UmaHistogramEnumeration(
+          first_run::kDeferredFirstRunStageHistogram,
+          first_run::kHistorySyncScreenCompletionWithSync);
+    } else if (result == HistorySyncResult::kUserCanceled) {
+      base::UmaHistogramEnumeration(
+          first_run::kDeferredFirstRunStageHistogram,
+          first_run::kHistorySyncScreenCompletionWithoutSync);
+    }
+  }
   [self firstRunScreenCoordinatorWantsToBeStopped:historySyncCoordinator];
 }
 
@@ -130,16 +157,27 @@
 
 - (void)presentationControllerDidDismiss:
     (UIPresentationController*)presentationController {
+  [self recordFlowOutcome:first_run::kFirstRunInterrupted];
   [self finishDeferredFirstRun];
 }
 
 #pragma mark - Private
 
-// Presents `_navigationController` if the coordinator did not already stop
-// synchronously during `-start`.
+// Presents `_navigationController` and records the start of the flow, unless
+// the flow already finished synchronously during `-start`.
 - (void)presentNavigationControllerIfNeeded {
-  if (!_navigationController) {
+  if (!_navigationController || _finished) {
     return;
+  }
+  _flowPresented = YES;
+  base::UmaHistogramEnumeration(first_run::kDeferredFirstRunStageHistogram,
+                                first_run::kStart);
+  // There is no First Run time to measure from if the sentinel is missing.
+  if (std::optional<base::File::Info> sentinelInfo =
+          FirstRun::GetSentinelInfo()) {
+    base::UmaHistogramCounts100(
+        first_run::kDeferredFirstRunDaysSinceFirstRunWhenShownHistogram,
+        (base::Time::Now() - sentinelInfo->creation_time).InDays());
   }
   _navigationController.presentationController.delegate = self;
   [_navigationController setNavigationBarHidden:YES animated:NO];
@@ -156,12 +194,71 @@
       CHECK_DEREF(
           feature_engagement::TrackerFactory::GetForProfile(self.profile)));
   if (type == ScreenType::kStepsCompleted) {
+    [self recordFlowOutcome:first_run::kComplete];
     [self finishDeferredFirstRun];
     return;
   }
   [_navigationController setNavigationBarHidden:YES animated:NO];
-  _childCoordinator = [self createChildCoordinatorWithScreenType:type];
-  [_childCoordinator start];
+  ChromeCoordinator* childCoordinator =
+      [self createChildCoordinatorWithScreenType:type];
+  _childCoordinator = childCoordinator;
+  __weak __typeof(self) weakSelf = self;
+  [childCoordinator start];
+  // A child coordinator (e.g., `BestFeaturesScreenCoordinator`) can skip
+  // synchronously during `-start`, advancing or tearing down `self` before
+  // `-start` returns. Only record the screen's start stage if it remained the
+  // active child coordinator.
+  [weakSelf recordScreenStartForType:type ifActiveCoordinator:childCoordinator];
+}
+
+// Records the start stage for `type` if `coordinator` is still the active
+// child coordinator after `-start`.
+- (void)recordScreenStartForType:(ScreenType)type
+             ifActiveCoordinator:(ChromeCoordinator*)coordinator {
+  if (_finished || _childCoordinator != coordinator) {
+    return;
+  }
+  _childScreenStarted = YES;
+  using enum ScreenType;
+  first_run::FirstRunStage stage;
+  switch (type) {
+    case kHistorySync:
+      stage = first_run::kHistorySyncScreenStart;
+      break;
+    case kDefaultBrowserPromo:
+      stage = first_run::kDefaultBrowserScreenStart;
+      break;
+    case kBestFeatures:
+      stage = first_run::kBestFeaturesExperienceStart;
+      break;
+    case kLensInteractivePromo:
+      stage = first_run::kInteractiveLensStart;
+      break;
+    case kLensAnimatedPromo:
+      stage = first_run::kAnimatedLensPromoStart;
+      break;
+    case kSignIn:
+    case kChoice:
+    case kSyncedSetUp:
+    case kGuidedTour:
+    case kSafariImport:
+    case kStepsCompleted:
+      NOTREACHED();
+  }
+  base::UmaHistogramEnumeration(first_run::kDeferredFirstRunStageHistogram,
+                                stage);
+}
+
+// Records `stage` as the outcome of the presented flow. Does nothing if the
+// flow was never presented or if its outcome was already recorded, so that each
+// `kStart` is matched by at most one `kComplete` or `kFirstRunInterrupted`.
+- (void)recordFlowOutcome:(first_run::FirstRunStage)stage {
+  if (!_flowPresented) {
+    return;
+  }
+  _flowPresented = NO;
+  base::UmaHistogramEnumeration(first_run::kDeferredFirstRunStageHistogram,
+                                stage);
 }
 
 // Creates the child coordinator corresponding to `type`.
@@ -221,6 +318,7 @@
 
 // Stops the active child coordinator.
 - (void)stopChildCoordinator {
+  _childScreenStarted = NO;
   [_childCoordinator stop];
   _childCoordinator = nil;
 }

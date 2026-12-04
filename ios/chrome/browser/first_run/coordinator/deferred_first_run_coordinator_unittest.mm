@@ -16,13 +16,18 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/threading/thread_restrictions.h"
 #import "base/values.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/prefs/pref_service.h"
+#import "components/signin/public/base/signin_metrics.h"
+#import "components/startup_metric_utils/browser/startup_metric_utils.h"
+#import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/first_run/model/first_run.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
@@ -35,7 +40,10 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/common/ui/promo_style/promo_style_view_controller.h"
@@ -136,6 +144,31 @@ class DeferredFirstRunCoordinatorTest : public PlatformTest {
     coordinator_.promosUIHandler = mock_promos_ui_handler_;
   }
 
+  // Starts `coordinator_` with an eligible deferred `kHistorySync` screen,
+  // which requires a signed-in user who has not enabled History Sync, and
+  // returns the presented History Sync view controller, or nil if it is not
+  // presented.
+  PromoStyleViewController* StartWithHistorySyncScreen() {
+    FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+    FakeSystemIdentityManager::FromSystemIdentityManager(
+        GetApplicationContext()->GetSystemIdentityManager())
+        ->AddIdentity(identity);
+    AuthenticationServiceFactory::GetForProfile(profile_)->SignIn(
+        identity, signin_metrics::AccessPoint::kStartPage);
+    static_cast<syncer::TestSyncService*>(
+        SyncServiceFactory::GetForProfile(profile_))
+        ->GetUserSettings()
+        ->SetSelectedTypes(/*sync_everything=*/false, {});
+    SetDeferredScreens({ScreenType::kHistorySync});
+    CreateCoordinator();
+    [coordinator_ start];
+    UINavigationController* presented_nav_controller =
+        base::apple::ObjCCast<UINavigationController>(
+            base_view_controller_.presentedViewController);
+    return base::apple::ObjCCast<PromoStyleViewController>(
+        presented_nav_controller.topViewController);
+  }
+
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -225,6 +258,20 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectTotalCount(first_run::kFirstRunStageHistogram, 0);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kBestFeaturesExperienceStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kAnimatedLensPromoStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kComplete, 1);
+  histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
+                                     4);
+  histogram_tester_.ExpectTotalCount(
+      first_run::kDeferredFirstRunDaysSinceFirstRunWhenShownHistogram, 0);
 }
 
 // Tests that swiping down to dismiss mid-sequence preserves any screens not yet
@@ -265,6 +312,13 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kLensAnimatedPromo));
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kFirstRunInterrupted, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kComplete, 0);
 }
 
 // Tests that swiping down to dismiss on the last deferred screen still notifies
@@ -332,6 +386,10 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   EXPECT_EQ(base_view_controller_.presentedViewController, nil);
   EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+  histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
+                                     0);
+  histogram_tester_.ExpectTotalCount(
+      first_run::kDeferredFirstRunDaysSinceFirstRunWhenShownHistogram, 0);
 }
 
 // Tests that when the only deferred screen (`kHistorySync`) is no longer
@@ -393,10 +451,13 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   EXPECT_EQ(base_view_controller_.presentedViewController, nil);
   EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+  histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
+                                     0);
 }
 
 // Tests that stopping `DeferredFirstRunCoordinator` externally while a screen
-// is active still notifies `promosUIHandler` once.
+// is active still notifies `promosUIHandler` once and records
+// `kFirstRunInterrupted`.
 TEST_F(DeferredFirstRunCoordinatorTest,
        ExternalStopNotifiesPromosUIHandlerOnce) {
   SetDeferredScreens({ScreenType::kBestFeatures});
@@ -413,6 +474,9 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   [coordinator_ stop];
   coordinator_ = nil;
   EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kFirstRunInterrupted, 1);
 }
 
 // Tests that non-deferrable `ScreenType` values, out-of-range integers, and
@@ -515,6 +579,137 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   [first_screen_vc.delegate didTapPrimaryActionButton];
   EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunScreenRemovedHistogram,
+      first_run::DeferredFirstRunScreenRemovedReason::kHistorySyncNotSignedIn,
+      1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunScreenRemovedHistogram,
+      first_run::DeferredFirstRunScreenRemovedReason::
+          kDefaultBrowserAlreadyDefault,
+      1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kHistorySyncScreenStart, 0);
+}
+
+// Tests that accepting the deferred `kHistorySync` screen records its
+// `IOS.DeferredFirstRun.Stage` buckets, and that
+// `IOS.DeferredFirstRun.DaysSinceFirstRunWhenShown` is recorded when the First
+// Run sentinel exists.
+TEST_F(DeferredFirstRunCoordinatorTest,
+       RecordsHistorySyncAcceptedStagesAndDaysSinceFirstRunWhenShown) {
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    ASSERT_EQ(FirstRun::CreateSentinel(/*error=*/nullptr),
+              startup_metric_utils::FirstRunSentinelCreationResult::kSuccess);
+  }
+  PromoStyleViewController* history_sync_vc = StartWithHistorySyncScreen();
+  ASSERT_NE(history_sync_vc, nil);
+
+  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
+      .andDo(^(NSInvocation* invocation) {
+        [coordinator_ stop];
+        coordinator_ = nil;
+      });
+
+  [history_sync_vc.delegate didTapPrimaryActionButton];
+
+  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+  histogram_tester_.ExpectTotalCount(first_run::kFirstRunStageHistogram, 0);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kHistorySyncScreenStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kHistorySyncScreenCompletionWithSync, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kComplete, 1);
+  histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
+                                     4);
+  histogram_tester_.ExpectUniqueSample(
+      first_run::kDeferredFirstRunDaysSinceFirstRunWhenShownHistogram, 0, 1);
+}
+
+// Tests that declining the deferred `kHistorySync` screen records
+// `kHistorySyncScreenCompletionWithoutSync` to `IOS.DeferredFirstRun.Stage`.
+TEST_F(DeferredFirstRunCoordinatorTest, RecordsHistorySyncDeclinedStage) {
+  PromoStyleViewController* history_sync_vc = StartWithHistorySyncScreen();
+  ASSERT_NE(history_sync_vc, nil);
+
+  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
+      .andDo(^(NSInvocation* invocation) {
+        [coordinator_ stop];
+        coordinator_ = nil;
+      });
+
+  [history_sync_vc.delegate didTapSecondaryActionButton];
+
+  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kHistorySyncScreenCompletionWithoutSync, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kHistorySyncScreenCompletionWithSync, 0);
+}
+
+// Tests that when `HistorySyncCoordinator` auto-skips mid-flow because History
+// Sync became enabled after `-start` ran, neither its start nor its completion
+// stage is recorded to `IOS.DeferredFirstRun.Stage`.
+TEST_F(DeferredFirstRunCoordinatorTest,
+       DoesNotRecordHistorySyncStagesWhenAutoSkippedMidFlow) {
+  FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+  FakeSystemIdentityManager::FromSystemIdentityManager(
+      GetApplicationContext()->GetSystemIdentityManager())
+      ->AddIdentity(identity);
+  AuthenticationServiceFactory::GetForProfile(profile_)->SignIn(
+      identity, signin_metrics::AccessPoint::kStartPage);
+  syncer::TestSyncService* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_));
+  sync_service->GetUserSettings()->SetSelectedTypes(/*sync_everything=*/false,
+                                                    {});
+  SetDeferredScreens({ScreenType::kBestFeatures, ScreenType::kHistorySync});
+  CreateCoordinator();
+  [coordinator_ start];
+
+  UINavigationController* presented_nav_controller =
+      base::apple::ObjCCast<UINavigationController>(
+          base_view_controller_.presentedViewController);
+  ASSERT_NE(presented_nav_controller, nil);
+  PromoStyleViewController* first_screen_vc =
+      base::apple::ObjCCastStrict<PromoStyleViewController>(
+          presented_nav_controller.topViewController);
+  ASSERT_NE(first_screen_vc, nil);
+
+  sync_service->GetUserSettings()->SetSelectedTypes(/*sync_everything=*/true,
+                                                    {});
+  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
+      .andDo(^(NSInvocation* invocation) {
+        [coordinator_ stop];
+        coordinator_ = nil;
+      });
+
+  [first_screen_vc.delegate didTapPrimaryActionButton];
+
+  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram,
+      first_run::kBestFeaturesExperienceStart, 1);
+  histogram_tester_.ExpectBucketCount(
+      first_run::kDeferredFirstRunStageHistogram, first_run::kComplete, 1);
+  histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
+                                     3);
 }
 
 }  // namespace

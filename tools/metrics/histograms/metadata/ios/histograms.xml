@@ -2292,6 +2292,42 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.DeferredFirstRun.DaysSinceFirstRunWhenShown" units="days"
+    expires_after="2027-05-16">
+  <owner>cheickcisse@google.com</owner>
+  <owner>bling-mony-pod@google.com</owner>
+  <summary>
+    Records the number of days elapsed since First Run when the deferred First
+    Run promo sequence is presented on iOS. Recorded once per deferred flow
+    presentation when the First Run sentinel timestamp is available.
+  </summary>
+</histogram>
+
+<histogram name="IOS.DeferredFirstRun.ScreenRemoved"
+    enum="IOSDeferredFirstRunScreenRemovedReason" expires_after="2027-05-16">
+  <owner>cheickcisse@google.com</owner>
+  <owner>bling-mony-pod@google.com</owner>
+  <summary>
+    Records the reason a deferred First Run screen was pruned from
+    prefs::kFirstRunDeferredScreens without being shown. Recorded once per
+    removed screen when evaluating eligibility before promo registration or
+    before presenting the deferred First Run flow.
+  </summary>
+</histogram>
+
+<histogram name="IOS.DeferredFirstRun.Stage" enum="FirstRunStageResult"
+    expires_after="2027-05-16">
+  <owner>cheickcisse@google.com</owner>
+  <owner>bling-mony-pod@google.com</owner>
+  <summary>
+    Records flow-level stages (start, completion, interruption), per-screen
+    start stages, and History Sync completion stages for the post-First Run
+    deferred screen sequence on iOS without polluting FirstRun.Stage.
+    FirstRunInterrupted is recorded both when the flow is externally stopped and
+    when the user swipes to dismiss the modal sheet.
+  </summary>
+</histogram>
+
 <histogram name="IOS.Desktop.Promo.TotalImpressionsLimitHit" enum="Boolean"
     expires_after="2027-05-09">
   <owner>hiramahmood@google.com</owner>

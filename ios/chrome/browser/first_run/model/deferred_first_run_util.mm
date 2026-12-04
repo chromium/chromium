@@ -7,6 +7,7 @@
 #import <optional>
 #import <utility>
 
+#import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
 #import "base/time/time.h"
 #import "base/values.h"
@@ -16,12 +17,15 @@
 #import "components/prefs/scoped_user_pref_update.h"
 #import "ios/chrome/browser/authentication/history_sync/model/history_sync_utils.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
+#import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 
 namespace {
+
+using first_run::DeferredFirstRunScreenRemovedReason;
 
 // Converts `value`, an entry of `prefs::kFirstRunDeferredScreens`, into its
 // corresponding deferrable `ScreenType`, or `std::nullopt` if invalid.
@@ -56,30 +60,64 @@ bool HasOpenedLensSinceFirstRun(const PrefService& local_state) {
          !local_state.GetTime(prefs::kLensOverlayLastPresented).is_null();
 }
 
-// Returns true if `type` is still eligible to be presented in the deferred
-// First Run sequence.
-bool IsDeferredScreenEligible(ScreenType type,
-                              const PrefService& local_state,
-                              PrefService& profile_prefs,
-                              syncer::SyncService& sync_service,
-                              AuthenticationService& authentication_service) {
+// Returns the reason `ScreenType::kHistorySync` should be removed from the
+// deferred First Run sequence given `skip_reason`, or `std::nullopt` if it is
+// still eligible to be presented.
+std::optional<DeferredFirstRunScreenRemovedReason> GetHistorySyncRemovalReason(
+    history_sync::HistorySyncSkipReason skip_reason) {
+  switch (skip_reason) {
+    case history_sync::HistorySyncSkipReason::kNone:
+      return std::nullopt;
+    case history_sync::HistorySyncSkipReason::kNotSignedIn:
+      return DeferredFirstRunScreenRemovedReason::kHistorySyncNotSignedIn;
+    case history_sync::HistorySyncSkipReason::kAlreadyOptedIn:
+      return DeferredFirstRunScreenRemovedReason::kHistorySyncAlreadyOptedIn;
+    case history_sync::HistorySyncSkipReason::kSyncForbiddenByPolicies:
+      return DeferredFirstRunScreenRemovedReason::
+          kHistorySyncForbiddenByPolicies;
+    case history_sync::HistorySyncSkipReason::kDeclinedTooOften:
+      return DeferredFirstRunScreenRemovedReason::kHistorySyncDeclinedTooOften;
+  }
+}
+
+// Returns the reason `type` should be removed from the deferred First Run
+// sequence, or `std::nullopt` if `type` is still eligible to be presented.
+std::optional<DeferredFirstRunScreenRemovedReason>
+GetDeferredScreenRemovalReason(ScreenType type,
+                               const PrefService& local_state,
+                               PrefService& profile_prefs,
+                               syncer::SyncService& sync_service,
+                               AuthenticationService& authentication_service) {
   using enum ScreenType;
   switch (type) {
     case kHistorySync:
-      return history_sync::GetSkipReason(&sync_service, &authentication_service,
-                                         &profile_prefs,
-                                         /*isOptional=*/true) ==
-             history_sync::HistorySyncSkipReason::kNone;
+      return GetHistorySyncRemovalReason(history_sync::GetSkipReason(
+          &sync_service, &authentication_service, &profile_prefs,
+          /*isOptional=*/true));
     case kDefaultBrowserPromo:
-      return !IsChromeLikelyDefaultBrowser();
+      if (IsChromeLikelyDefaultBrowser()) {
+        return DeferredFirstRunScreenRemovedReason::
+            kDefaultBrowserAlreadyDefault;
+      }
+      return std::nullopt;
     case kLensInteractivePromo:
-      return IsBestOfAppLensInteractivePromoEnabled() &&
-             !HasOpenedLensSinceFirstRun(local_state);
+      if (!IsBestOfAppLensInteractivePromoEnabled()) {
+        return DeferredFirstRunScreenRemovedReason::kLensPromoFeatureDisabled;
+      }
+      if (HasOpenedLensSinceFirstRun(local_state)) {
+        return DeferredFirstRunScreenRemovedReason::kLensAlreadyOpened;
+      }
+      return std::nullopt;
     case kLensAnimatedPromo:
-      return IsBestOfAppLensAnimatedPromoEnabled() &&
-             !HasOpenedLensSinceFirstRun(local_state);
+      if (!IsBestOfAppLensAnimatedPromoEnabled()) {
+        return DeferredFirstRunScreenRemovedReason::kLensPromoFeatureDisabled;
+      }
+      if (HasOpenedLensSinceFirstRun(local_state)) {
+        return DeferredFirstRunScreenRemovedReason::kLensAlreadyOpened;
+      }
+      return std::nullopt;
     case kBestFeatures:
-      return true;
+      return std::nullopt;
     case kSignIn:
     case kChoice:
     case kSyncedSetUp:
@@ -151,9 +189,16 @@ void RemoveIneligibleDeferredFirstRunScreens(
   base::ListValue eligible_screens;
   for (const base::Value& entry : current_list) {
     const std::optional<ScreenType> type = DeferredScreenTypeFromValue(entry);
-    if (type.has_value() &&
-        IsDeferredScreenEligible(*type, local_state, profile_prefs,
-                                 sync_service, authentication_service)) {
+    if (!type.has_value()) {
+      continue;
+    }
+    std::optional<DeferredFirstRunScreenRemovedReason> removal_reason =
+        GetDeferredScreenRemovalReason(*type, local_state, profile_prefs,
+                                       sync_service, authentication_service);
+    if (removal_reason.has_value()) {
+      base::UmaHistogramEnumeration(
+          first_run::kDeferredFirstRunScreenRemovedHistogram, *removal_reason);
+    } else {
       eligible_screens.Append(static_cast<int>(*type));
     }
   }
