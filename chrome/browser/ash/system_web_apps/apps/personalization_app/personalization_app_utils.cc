@@ -59,9 +59,20 @@ bool CanAccessMantaFeaturesWithoutMinorRestrictions(Profile* profile) {
 }
 
 constexpr auto kSeaPenTextInputSupportedLanguages =
-    base::MakeFixedFlatSet<std::string_view>({"en", "fr", "de", "ja", "es",
-                                              "nl", "it", "sv", "nb", "da",
-                                              "fi", "pt"});
+    base::MakeFixedFlatSet<base::i18n::LanguageTag>({
+        base::i18n::GetKnownLanguageTag("en"),
+        base::i18n::GetKnownLanguageTag("fr"),
+        base::i18n::GetKnownLanguageTag("de"),
+        base::i18n::GetKnownLanguageTag("ja"),
+        base::i18n::GetKnownLanguageTag("es"),
+        base::i18n::GetKnownLanguageTag("nl"),
+        base::i18n::GetKnownLanguageTag("it"),
+        base::i18n::GetKnownLanguageTag("sv"),
+        base::i18n::GetKnownLanguageTag("nb"),
+        base::i18n::GetKnownLanguageTag("da"),
+        base::i18n::GetKnownLanguageTag("fi"),
+        base::i18n::GetKnownLanguageTag("pt"),
+    });
 
 }  // namespace
 
@@ -137,11 +148,12 @@ bool CanSeeWallpaperOrPersonalizationApp(Profile* profile) {
 
 bool IsSystemInSupportedLanguage(
     const base::i18n::LanguageTag& application_locale) {
-  const std::string_view language = application_locale.language_subtag();
+  const base::i18n::LanguageTag language =
+      application_locale.WithLanguageSubtagOnly();
   if (ash::features::IsSeaPenTextInputTranslationEnabled()) {
     return kSeaPenTextInputSupportedLanguages.contains(language);
   }
-  return language == "en";
+  return language == base::i18n::GetKnownLanguageTag("en");
 }
 
 bool IsEligibleForSeaPen(
