@@ -32,12 +32,10 @@
 #import "ios/chrome/browser/enterprise/signals/model/ios_user_permission_service_factory.h"
 #import "ios/chrome/browser/policy/model/browser_management_service.h"
 #import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
-#import "ios/chrome/browser/policy/model/browser_policy_connector_ios.h"
 #import "ios/chrome/browser/policy/model/reporting/cloud_profile_reporting_service_factory_ios.h"
 #import "ios/chrome/browser/policy/model/reporting/cloud_profile_reporting_service_ios.h"
 #import "ios/chrome/browser/policy/model/reporting/reporting_delegate_factory_ios.h"
 #import "ios/chrome/browser/policy/model/reporting/reporting_util.h"
-#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 ConnectorsInternalsPageHandler::ConnectorsInternalsPageHandler(
@@ -132,13 +130,7 @@ void ConnectorsInternalsPageHandler::GetClientCertificateState(
   }
 
   client_certificates::CertificateProvisioningService* browser_service =
-      nullptr;
-  BrowserPolicyConnectorIOS* connector =
-      GetApplicationContext()->GetBrowserPolicyConnector();
-  if (connector && connector->chrome_browser_cloud_management_controller()) {
-    browser_service = connector->chrome_browser_cloud_management_controller()
-                          ->GetCertificateProvisioningService();
-  }
+      GetBrowserCertificateProvisioningServiceForProfile(profile_);
 
   std::move(callback).Run(
       enterprise_connectors::utils::CreateClientCertificateState(

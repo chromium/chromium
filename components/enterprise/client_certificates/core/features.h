@@ -25,6 +25,14 @@ BASE_DECLARE_FEATURE(kClientCertCommonNameAttribute);
 // identity validation are enabled.
 bool IsClientCertCommonNameAttributeEnabled();
 
+// Controls whether browser-level managed client certificates are disabled in
+// off-the-record (e.g. Incognito) profiles.
+BASE_DECLARE_FEATURE(kDisableBrowserClientCertificatesInIncognito);
+
+// Returns true if browser-level managed client certificates are disabled in
+// off-the-record profiles.
+bool AreBrowserClientCertificatesDisabledInIncognito();
+
 #if BUILDFLAG(IS_WIN)
 // Controls whether Windows TPM keys are blocked from
 // being used if they are not compatible with TLS 1.3.

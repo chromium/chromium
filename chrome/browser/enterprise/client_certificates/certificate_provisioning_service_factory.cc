@@ -12,6 +12,7 @@
 #include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/enterprise/client_certificates/cert_utils.h"
 #include "chrome/browser/enterprise/client_certificates/certificate_store_factory.h"
 #include "chrome/browser/enterprise/client_certificates/profile_context_delegate.h"
 #include "chrome/browser/enterprise/core/dependency_factory_impl.h"
@@ -28,7 +29,6 @@
 #include "components/enterprise/client_certificates/core/key_upload_client.h"
 #include "components/enterprise/client_certificates/core/profile_cloud_management_delegate.h"
 #include "components/enterprise/core/dependency_factory.h"
-#include "components/enterprise/isolated_mode/isolated_mode_features.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
@@ -65,14 +65,8 @@ CertificateProvisioningServiceFactory::GetForProfile(Profile* profile) {
 }
 
 CertificateProvisioningServiceFactory::CertificateProvisioningServiceFactory()
-    : ProfileKeyedServiceFactory(
-          "CertificateProvisioningService",
-          base::FeatureList::IsEnabled(
-              enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2)
-              ? ProfileSelections::Builder()
-                    .WithIsolatedMode(ProfileSelection::kRedirectedToOriginal)
-                    .Build()
-              : ProfileSelections::BuildForRegularProfile()) {
+    : ProfileKeyedServiceFactory("CertificateProvisioningService",
+                                 CreateClientCertProfileSelections()) {
   DependsOn(CertificateStoreFactory::GetInstance());
   DependsOn(enterprise::ProfileIdServiceFactory::GetInstance());
 #if !BUILDFLAG(IS_CHROMEOS)

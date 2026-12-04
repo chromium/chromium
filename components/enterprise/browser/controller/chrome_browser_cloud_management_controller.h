@@ -286,9 +286,20 @@ class ChromeBrowserCloudManagementController
   // feature flag isn't enabled.
   enterprise_connectors::DeviceTrustKeyManager* GetDeviceTrustKeyManager();
 
-  // Returns a client certificate provisioning service.
+  // Returns the browser-scoped client certificate provisioning service,
+  // creating it via the delegate if needed. Profile-scoped callers should use
+  // the platform's `GetBrowserCertificateProvisioningServiceForProfile()`
+  // helper instead so off-the-record and non-regular profile checks are
+  // enforced.
   client_certificates::CertificateProvisioningService*
   GetCertificateProvisioningService();
+
+  // Overrides the client certificate provisioning service for testing. Passing
+  // `nullptr` clears the override so a subsequent
+  // `GetCertificateProvisioningService()` call recreates it via the delegate.
+  void SetCertificateProvisioningServiceForTesting(
+      std::unique_ptr<client_certificates::CertificateProvisioningService>
+          certificate_provisioning_service);
 
   // Sets the SharedURLLoaderFactory that this will be used to make requests to
   // GAIA.

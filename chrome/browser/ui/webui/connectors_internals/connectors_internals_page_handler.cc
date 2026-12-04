@@ -49,9 +49,7 @@
 #endif  // BUILDFLAG(IS_MAC)
 
 #if !BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/policy/chrome_browser_policy_connector.h"
-#include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
+#include "chrome/browser/enterprise/client_certificates/cert_utils.h"
 #endif
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
@@ -122,9 +120,8 @@ void ConnectorsInternalsPageHandler::GetClientCertificateState(
   // Browser-level (machine) certificate provisioning is driven by the Chrome
   // Browser Cloud Management controller, which does not exist on ChromeOS.
   browser_certificate_provisioning_service =
-      g_browser_process->browser_policy_connector()
-          ->chrome_browser_cloud_management_controller()
-          ->GetCertificateProvisioningService();
+      client_certificates::GetBrowserCertificateProvisioningServiceForProfile(
+          profile_);
 #endif  // !BUILDFLAG(IS_CHROMEOS)
   std::move(callback).Run(utils::CreateClientCertificateState(
       browser_certificate_provisioning_service,

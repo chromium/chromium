@@ -32,8 +32,18 @@ source_set("unit_tests") {
   ]
 
   if (!is_chromeos) {
-    sources += [ "browser_context_delegate_unittest.cc" ]
-    deps += [ "//components/enterprise:test_support" ]
+    sources += [
+      "browser_context_delegate_unittest.cc",
+      "cert_utils_unittest.cc",
+    ]
+    deps += [
+      "//chrome/browser/policy",
+      "//components/enterprise",
+      "//components/enterprise:test_support",
+      "//components/enterprise/client_certificates/core:test_support",
+      "//components/enterprise/isolated_mode",
+      "//components/enterprise/isolated_mode:test_support",
+    ]
   }
 
   if (is_chromeos) {

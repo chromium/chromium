@@ -55,13 +55,10 @@
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#include "chrome/browser/browser_process.h"
+#include "chrome/browser/enterprise/client_certificates/cert_utils.h"
 #include "chrome/browser/enterprise/client_certificates/certificate_provisioning_service_factory.h"
-#include "chrome/browser/policy/chrome_browser_policy_connector.h"
-#include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
 #include "components/enterprise/client_certificates/core/certificate_provisioning_service.h"
 #include "components/enterprise/client_certificates/core/client_certificates_service.h"
-#include "components/enterprise/client_certificates/core/features.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -204,10 +201,8 @@ std::unique_ptr<ClientCertStoreLoader> CreateProvisionedClientCertLoader(
   }
 
   client_certificates::CertificateProvisioningService*
-      browser_provisioning_service =
-          g_browser_process->browser_policy_connector()
-              ->chrome_browser_cloud_management_controller()
-              ->GetCertificateProvisioningService();
+      browser_provisioning_service = client_certificates::
+          GetBrowserCertificateProvisioningServiceForProfile(profile);
 
   if (!profile_provisioning_service && !browser_provisioning_service) {
     return nullptr;
@@ -299,6 +294,7 @@ class ClientCertSource : public CertificateManagerPageHandler::CertSource {
   // Refresh list of cached certificates and run `callback` when done.
   void RefreshCachedCertificateList(base::OnceClosure callback) {
     if (!loader_) {
+      certs_.emplace();
       std::move(callback).Run();
       return;
     }

@@ -17,10 +17,16 @@
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/device_signals/core/browser/pref_names.h"
+#import "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
 #import "components/enterprise/browser/controller/fake_browser_dm_token_storage.h"
 #import "components/enterprise/browser/reporting/common_pref_names.h"
 #import "components/enterprise/browser/reporting/reporting_features.h"
+#import "components/enterprise/client_certificates/core/certificate_provisioning_service.h"
+#import "components/enterprise/client_certificates/core/features.h"
+#import "components/enterprise/client_certificates/ios/certificate_provisioning_service_ios.h"
+#import "components/enterprise/client_certificates/ios/mock_certificate_provisioning_service_ios.h"
 #import "components/enterprise/connectors/connectors_internals.mojom.h"
+#import "components/enterprise/connectors/core/connectors_internals_utils.h"
 #import "components/enterprise/device_trust/core/attestation/attestation_service.h"
 #import "components/enterprise/device_trust/core/common_types.h"
 #import "components/enterprise/device_trust/core/device_trust_connector_service.h"
@@ -51,6 +57,7 @@
 #import "mojo/public/cpp/bindings/remote.h"
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #import "services/network/test/test_url_loader_factory.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -156,6 +163,17 @@ class FakeDeviceTrustService
  private:
   bool is_enabled_;
 };
+
+std::unique_ptr<client_certificates::CertificateProvisioningServiceIOS>
+CreateEnabledBrowserCertificateProvisioningService() {
+  auto service = std::make_unique<testing::NiceMock<
+      client_certificates::MockCertificateProvisioningServiceIOS>>();
+  client_certificates::CertificateProvisioningService::Status status(
+      /*is_provisioning=*/false);
+  status.is_policy_enabled = true;
+  ON_CALL(*service, GetCurrentStatus()).WillByDefault(testing::Return(status));
+  return service;
+}
 
 class ConnectorsInternalsPageHandlerTest : public PlatformTest {
  public:
@@ -571,19 +589,73 @@ TEST_F(ConnectorsInternalsPageHandlerTest, DeleteDeviceTrustKey) {
   EXPECT_TRUE(future.Wait());
 }
 
-// Tests that GetClientCertificateState returns client certificate state for
-// a profile.
+// Tests that `GetClientCertificateState()` exposes browser-level client
+// certificate state for a regular profile.
 TEST_F(ConnectorsInternalsPageHandlerTest,
        GetClientCertificateState_WithProfile) {
+  TestingApplicationContext::GetGlobal()
+      ->GetBrowserPolicyConnector()
+      ->chrome_browser_cloud_management_controller()
+      ->SetCertificateProvisioningServiceForTesting(
+          CreateEnabledBrowserCertificateProvisioningService());
+
   base::test::TestFuture<connectors_internals::mojom::ClientCertificateStatePtr>
       future;
   page_handler_->GetClientCertificateState(future.GetCallback());
-  auto state = future.Take();
+  connectors_internals::mojom::ClientCertificateStatePtr state = future.Take();
+
+  ASSERT_TRUE(state);
+  EXPECT_EQ(
+      state->policy_enabled_levels,
+      std::vector<std::string>({enterprise_connectors::utils::kBrowserLevel}));
+  EXPECT_TRUE(state->managed_browser_identity.is_null());
+  EXPECT_TRUE(state->managed_profile_identity.is_null());
+}
+
+// Tests that `GetClientCertificateState()` omits browser-level client
+// certificates for an off-the-record profile by default, and includes them
+// when `kDisableBrowserClientCertificatesInIncognito` is disabled.
+TEST_F(ConnectorsInternalsPageHandlerTest,
+       GetClientCertificateState_OffTheRecordProfile) {
+  TestingApplicationContext::GetGlobal()
+      ->GetBrowserPolicyConnector()
+      ->chrome_browser_cloud_management_controller()
+      ->SetCertificateProvisioningServiceForTesting(
+          CreateEnabledBrowserCertificateProvisioningService());
+
+  ProfileIOS* otr_profile = profile_->GetOffTheRecordProfile();
+  ASSERT_TRUE(otr_profile);
+
+  mojo::Remote<connectors_internals::mojom::PageHandler> otr_page_handler;
+  ConnectorsInternalsPageHandler otr_handler(
+      otr_page_handler.BindNewPipeAndPassReceiver(), otr_profile);
+
+  base::test::TestFuture<connectors_internals::mojom::ClientCertificateStatePtr>
+      future;
+  otr_page_handler->GetClientCertificateState(future.GetCallback());
+  connectors_internals::mojom::ClientCertificateStatePtr state = future.Take();
 
   ASSERT_TRUE(state);
   EXPECT_TRUE(state->policy_enabled_levels.empty());
   EXPECT_TRUE(state->managed_browser_identity.is_null());
   EXPECT_TRUE(state->managed_profile_identity.is_null());
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      client_certificates::features::
+          kDisableBrowserClientCertificatesInIncognito);
+
+  base::test::TestFuture<connectors_internals::mojom::ClientCertificateStatePtr>
+      flag_disabled_future;
+  otr_page_handler->GetClientCertificateState(
+      flag_disabled_future.GetCallback());
+  connectors_internals::mojom::ClientCertificateStatePtr flag_disabled_state =
+      flag_disabled_future.Take();
+
+  ASSERT_TRUE(flag_disabled_state);
+  EXPECT_EQ(
+      flag_disabled_state->policy_enabled_levels,
+      std::vector<std::string>({enterprise_connectors::utils::kBrowserLevel}));
 }
 
 // Tests that GetClientCertificateState handles a null profile gracefully.

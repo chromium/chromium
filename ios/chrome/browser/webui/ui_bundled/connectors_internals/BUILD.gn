@@ -33,7 +33,6 @@ source_set("connectors_internals") {
     "//ios/chrome/browser/enterprise/signals/model",
     "//ios/chrome/browser/policy/model",
     "//ios/chrome/browser/policy/model:cloud_profile_reporting",
-    "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/web/public",
@@ -51,7 +50,11 @@ source_set("unit_tests") {
     "//components/device_signals/core/browser",
     "//components/enterprise",
     "//components/enterprise:test_support",
+    "//components/enterprise/client_certificates/core",
+    "//components/enterprise/client_certificates/ios",
+    "//components/enterprise/client_certificates/ios:test_support",
     "//components/enterprise/connectors:mojom",
+    "//components/enterprise/connectors/core",
     "//components/enterprise/device_trust/core",
     "//components/enterprise/device_trust/core:device_trust_connector_service",
     "//components/enterprise/device_trust/core:device_trust_service",
@@ -73,6 +76,7 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//services/network:test_support",
     "//services/network/public/cpp",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 }

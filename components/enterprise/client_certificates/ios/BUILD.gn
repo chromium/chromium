@@ -37,6 +37,22 @@ source_set("ios") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  configs += [ "//components/enterprise:extra_warnings" ]
+
+  sources = [
+    "mock_certificate_provisioning_service_ios.cc",
+    "mock_certificate_provisioning_service_ios.h",
+  ]
+
+  public_deps = [
+    ":ios",
+    "//base",
+    "//testing/gmock",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   configs += [ "//components/enterprise:extra_warnings" ]

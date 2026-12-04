@@ -9,6 +9,7 @@
 
 #import "base/functional/bind.h"
 #import "components/enterprise/client_certificates/core/dm_server_client.h"
+#import "components/enterprise/client_certificates/core/features.h"
 #import "components/enterprise/client_certificates/core/key_upload_client.h"
 #import "components/enterprise/client_certificates/core/profile_cloud_management_delegate.h"
 #import "components/enterprise/client_certificates/ios/certificate_provisioning_service_ios.h"
@@ -19,9 +20,46 @@
 #import "ios/chrome/browser/enterprise/identifiers/profile_id_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/signals/model/ios_user_permission_service_factory.h"
 #import "ios/chrome/browser/policy/model/browser_policy_connector_ios.h"
+#import "ios/chrome/browser/policy/model/chrome_browser_cloud_management_controller_ios.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+
+namespace {
+
+bool IsBrowserCertificateProvisioningAllowedForProfile(
+    const ProfileIOS* profile) {
+  if (!profile) {
+    return false;
+  }
+
+  if (profile->IsOffTheRecord() &&
+      client_certificates::features::
+          AreBrowserClientCertificatesDisabledInIncognito()) {
+    return false;
+  }
+
+  return true;
+}
+
+}  // namespace
+
+client_certificates::CertificateProvisioningServiceIOS*
+GetBrowserCertificateProvisioningServiceForProfile(const ProfileIOS* profile) {
+  if (!IsBrowserCertificateProvisioningAllowedForProfile(profile)) {
+    return nullptr;
+  }
+
+  BrowserPolicyConnectorIOS* connector =
+      GetApplicationContext()->GetBrowserPolicyConnector();
+  if (!connector || !connector->chrome_browser_cloud_management_controller()) {
+    return nullptr;
+  }
+
+  return static_cast<client_certificates::CertificateProvisioningServiceIOS*>(
+      connector->chrome_browser_cloud_management_controller()
+          ->GetCertificateProvisioningService());
+}
 
 namespace client_certificates {
 

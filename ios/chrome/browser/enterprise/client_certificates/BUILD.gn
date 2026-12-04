@@ -80,6 +80,7 @@ source_set("unit_tests") {
   sources = [
     "browser_context_delegate_ios_unittest.mm",
     "certificate_provisioning_service_factory_ios_unittest.mm",
+    "client_certificates_service_ios_factory_unittest.mm",
     "client_certificates_service_ios_unittest.mm",
     "lazy_unexportable_private_key_factory_unittest.mm",
     "profile_context_delegate_ios_unittest.mm",
@@ -87,16 +88,19 @@ source_set("unit_tests") {
 
   deps = [
     ":client_certificates",
+    ":util",
     "//base",
     "//base/test:test_support",
     "//components/content_settings/core/browser",
     "//components/device_signals/core/browser",
     "//components/device_signals/core/browser:test_support",
+    "//components/enterprise",
     "//components/enterprise:test_support",
     "//components/enterprise/browser/identifiers",
     "//components/enterprise/client_certificates/core",
     "//components/enterprise/client_certificates/core:test_support",
     "//components/enterprise/client_certificates/ios",
+    "//components/enterprise/client_certificates/ios:test_support",
     "//components/keyed_service/core",
     "//components/policy/core/common",
     "//components/prefs:test_support",
@@ -106,6 +110,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/enterprise/signals/model",
     "//ios/chrome/browser/policy/model",
     "//ios/chrome/browser/shared/model/application_context",
+    "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
@@ -115,6 +120,7 @@ source_set("unit_tests") {
     "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
   ]
 
   frameworks = [ "Foundation.framework" ]

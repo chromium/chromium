@@ -32,6 +32,18 @@
 #include "components/enterprise/net/core/mock_enterprise_proxy_service.h"
 #endif
 
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/policy/chrome_browser_policy_connector.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
+#include "components/enterprise/client_certificates/core/certificate_provisioning_service.h"
+#include "components/enterprise/client_certificates/core/features.h"
+#include "components/enterprise/client_certificates/core/mock_certificate_provisioning_service.h"
+#include "components/enterprise/connectors/core/connectors_internals_utils.h"
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 namespace enterprise_connectors {
 
 namespace {
@@ -246,6 +258,100 @@ TEST_F(ConnectorsInternalsPageHandlerTest, GetDeviceTrustState_NoService) {
   EXPECT_TRUE(state->policy_enabled_levels.empty());
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(ConnectorsInternalsPageHandlerTest,
+       GetClientCertificateState_RegularProfile) {
+  auto browser_service = std::make_unique<
+      NiceMock<client_certificates::MockCertificateProvisioningService>>();
+  client_certificates::CertificateProvisioningService::Status enabled_status(
+      /*is_provisioning=*/false);
+  enabled_status.is_policy_enabled = true;
+  ON_CALL(*browser_service, GetCurrentStatus())
+      .WillByDefault(Return(enabled_status));
+
+  policy::ChromeBrowserCloudManagementController* controller =
+      TestingBrowserProcess::GetGlobal()
+          ->browser_policy_connector()
+          ->chrome_browser_cloud_management_controller();
+  controller->SetCertificateProvisioningServiceForTesting(
+      std::move(browser_service));
+  base::ScopedClosureRunner reset_provisioning_service(
+      base::BindOnce(&policy::ChromeBrowserCloudManagementController::
+                         SetCertificateProvisioningServiceForTesting,
+                     base::Unretained(controller), nullptr));
+
+  base::test::TestFuture<connectors_internals::mojom::ClientCertificateStatePtr>
+      future;
+  page_handler_->GetClientCertificateState(future.GetCallback());
+  connectors_internals::mojom::ClientCertificateStatePtr state = future.Take();
+
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->policy_enabled_levels,
+            std::vector<std::string>({utils::kBrowserLevel}));
+  EXPECT_TRUE(state->managed_browser_identity.is_null());
+  EXPECT_TRUE(state->managed_profile_identity.is_null());
+}
+
+TEST_F(ConnectorsInternalsPageHandlerTest,
+       GetClientCertificateState_OffTheRecordProfile) {
+  auto browser_service = std::make_unique<
+      NiceMock<client_certificates::MockCertificateProvisioningService>>();
+  client_certificates::CertificateProvisioningService::Status enabled_status(
+      /*is_provisioning=*/false);
+  enabled_status.is_policy_enabled = true;
+  ON_CALL(*browser_service, GetCurrentStatus())
+      .WillByDefault(Return(enabled_status));
+
+  policy::ChromeBrowserCloudManagementController* controller =
+      TestingBrowserProcess::GetGlobal()
+          ->browser_policy_connector()
+          ->chrome_browser_cloud_management_controller();
+  controller->SetCertificateProvisioningServiceForTesting(
+      std::move(browser_service));
+  base::ScopedClosureRunner reset_provisioning_service(
+      base::BindOnce(&policy::ChromeBrowserCloudManagementController::
+                         SetCertificateProvisioningServiceForTesting,
+                     base::Unretained(controller), nullptr));
+
+  Profile* otr_profile =
+      profile_.GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(otr_profile);
+
+  mojo::Remote<connectors_internals::mojom::PageHandler> otr_page_handler;
+  ConnectorsInternalsPageHandler otr_handler(
+      otr_page_handler.BindNewPipeAndPassReceiver(), otr_profile);
+
+  base::test::TestFuture<connectors_internals::mojom::ClientCertificateStatePtr>
+      future;
+  otr_page_handler->GetClientCertificateState(future.GetCallback());
+  connectors_internals::mojom::ClientCertificateStatePtr state = future.Take();
+
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->policy_enabled_levels.empty());
+  EXPECT_TRUE(state->managed_browser_identity.is_null());
+  EXPECT_TRUE(state->managed_profile_identity.is_null());
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        client_certificates::features::
+            kDisableBrowserClientCertificatesInIncognito);
+
+    base::test::TestFuture<
+        connectors_internals::mojom::ClientCertificateStatePtr>
+        flag_disabled_future;
+    otr_page_handler->GetClientCertificateState(
+        flag_disabled_future.GetCallback());
+    connectors_internals::mojom::ClientCertificateStatePtr flag_disabled_state =
+        flag_disabled_future.Take();
+
+    ASSERT_TRUE(flag_disabled_state);
+    EXPECT_EQ(flag_disabled_state->policy_enabled_levels,
+              std::vector<std::string>({utils::kBrowserLevel}));
+  }
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 

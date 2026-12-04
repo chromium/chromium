@@ -10,6 +10,14 @@
 #import "components/enterprise/client_certificates/ios/certificate_provisioning_service_ios.h"
 #import "ios/chrome/browser/shared/model/profile/typed_profile_keyed_service_factory_ios.h"
 
+class ProfileIOS;
+
+// Returns the browser-scoped `CertificateProvisioningServiceIOS` if `profile`
+// is non-null and allowed to use browser-level client certificates, or
+// `nullptr` otherwise.
+client_certificates::CertificateProvisioningServiceIOS*
+GetBrowserCertificateProvisioningServiceForProfile(const ProfileIOS* profile);
+
 namespace client_certificates {
 
 class CertificateProvisioningServiceFactoryIOS final

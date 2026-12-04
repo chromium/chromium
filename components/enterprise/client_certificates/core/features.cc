@@ -20,6 +20,14 @@ bool IsClientCertCommonNameAttributeEnabled() {
   return base::FeatureList::IsEnabled(kClientCertCommonNameAttribute);
 }
 
+BASE_FEATURE(kDisableBrowserClientCertificatesInIncognito,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool AreBrowserClientCertificatesDisabledInIncognito() {
+  return base::FeatureList::IsEnabled(
+      kDisableBrowserClientCertificatesInIncognito);
+}
+
 #if BUILDFLAG(IS_WIN)
 BASE_FEATURE(kWindowsSoftwareKeysEnabled, base::FEATURE_ENABLED_BY_DEFAULT);
 
