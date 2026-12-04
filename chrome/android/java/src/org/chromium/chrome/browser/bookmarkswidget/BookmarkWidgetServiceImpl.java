@@ -86,8 +86,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Impl {
     private static final String TAG = "BookmarkWidget";
     private static final String ACTION_CHANGE_FOLDER_SUFFIX = ".CHANGE_FOLDER";
-    private static final String PREF_CURRENT_FOLDER = "bookmarkswidget.current_folder";
-    private static final String EXTRA_FOLDER_ID = "folderId";
+    @VisibleForTesting static final String PREF_CURRENT_FOLDER = "bookmarkswidget.current_folder";
+    @VisibleForTesting static final String EXTRA_FOLDER_ID = "folderId";
 
     @UiThread
     @Override
@@ -115,12 +115,38 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
         if (preferences != null) preferences.edit().clear().apply();
     }
 
+    private static boolean isActiveWidgetId(int widgetId) {
+        if (widgetId < 0) return false;
+        Context context = ContextUtils.getApplicationContext();
+        AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
+        if (appWidgetManager == null) return false;
+        int[] activeWidgetIds =
+                appWidgetManager.getAppWidgetIds(BookmarkWidgetProvider.getComponentName(context));
+        if (activeWidgetIds == null) return false;
+        for (int activeId : activeWidgetIds) {
+            if (activeId == widgetId) return true;
+        }
+        return false;
+    }
+
+    static @Nullable BookmarkId parseBookmarkId(@Nullable String bookmarkIdString) {
+        if (TextUtils.isEmpty(bookmarkIdString)) {
+            return null;
+        }
+        BookmarkId bookmarkId = BookmarkId.getBookmarkIdFromString(bookmarkIdString);
+        if (bookmarkId.getId() < 0 || !bookmarkId.toString().equals(bookmarkIdString)) {
+            return null;
+        }
+        return bookmarkId;
+    }
+
     static void changeFolder(Intent intent) {
         int widgetId = IntentUtils.safeGetIntExtra(intent, AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
-        String serializedFolder = IntentUtils.safeGetStringExtra(intent, EXTRA_FOLDER_ID);
-        if (widgetId >= 0 && serializedFolder != null) {
+        BookmarkId folderId =
+                parseBookmarkId(IntentUtils.safeGetStringExtra(intent, EXTRA_FOLDER_ID));
+        if (folderId != null && isActiveWidgetId(widgetId)) {
             SharedPreferences prefs = getWidgetState(widgetId);
-            prefs.edit().putString(PREF_CURRENT_FOLDER, serializedFolder).apply();
+            prefs.edit().putString(PREF_CURRENT_FOLDER, folderId.toString()).apply();
             redrawWidget(widgetId);
         }
     }

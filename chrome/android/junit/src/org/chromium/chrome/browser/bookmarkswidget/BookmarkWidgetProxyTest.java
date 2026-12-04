@@ -9,8 +9,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -18,20 +23,69 @@ import android.os.Build;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 
+import com.google.android.apps.chrome.appwidget.bookmarks.BookmarkThumbnailWidgetProvider;
+
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.bookmarks.BookmarkModel;
+import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
+import org.chromium.chrome.browser.firstrun.FirstRunStatus;
+import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.webapps.ShortcutSource;
+import org.chromium.url.GURL;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public class BookmarkWidgetProxyTest {
+    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+
+    @Mock private Profile mProfile;
+    @Mock private BookmarkModel mMockBookmarkModel;
+    @Mock private ChromeBrowserInitializer mChromeBrowserInitializer;
+
+    private FakeBookmarkModel mBookmarkModel;
+    private BookmarkId mHttpsBookmarkId;
+    private BookmarkId mHttpBookmarkId;
+
+    @Before
+    public void setUp() {
+        when(mChromeBrowserInitializer.isFullBrowserInitialized()).thenReturn(true);
+        ChromeBrowserInitializer.setForTesting(mChromeBrowserInitializer);
+        ProfileManager.setLastUsedProfileForTesting(mProfile);
+        mBookmarkModel = FakeBookmarkModel.createModel();
+        BookmarkModel.setInstanceForTesting(mBookmarkModel);
+        mHttpsBookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getMobileFolderId(),
+                        /* index= */ 0,
+                        "Google",
+                        new GURL("https://www.google.com/"));
+        mHttpBookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getMobileFolderId(),
+                        /* index= */ 1,
+                        "Example",
+                        new GURL("http://example.com/path"));
+    }
+
     @Test
     public void testCreateBookmarkProxyLaunchIntent_NotTrusted() {
         Context context = ApplicationProvider.getApplicationContext();
@@ -56,8 +110,10 @@ public class BookmarkWidgetProxyTest {
 
     @Test
     public void testOnCreate_SafeHttpsUrl_TrustedAndSanitized() {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
-        intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, "42");
+        // The upper case host checks that the model's canonical URL is forwarded.
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://WWW.GOOGLE.COM"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         intent.putExtra("attacker_extra_key", "attacker_extra_value");
 
         BookmarkWidgetProxy activity =
@@ -68,7 +124,7 @@ public class BookmarkWidgetProxyTest {
         assertEquals(
                 ChromeLauncherActivity.class.getName(), nextIntent.getComponent().getClassName());
         assertEquals(Intent.ACTION_VIEW, nextIntent.getAction());
-        assertEquals(Uri.parse("https://www.google.com"), nextIntent.getData());
+        assertEquals(Uri.parse("https://www.google.com/"), nextIntent.getData());
         assertTrue(nextIntent.hasCategory(Intent.CATEGORY_BROWSABLE));
         assertEquals(
                 ShortcutSource.BOOKMARK_NAVIGATOR_WIDGET,
@@ -77,7 +133,8 @@ public class BookmarkWidgetProxyTest {
                 nextIntent.getBooleanExtra(
                         WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, false));
         assertEquals(
-                "42", nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                mHttpsBookmarkId.toString(),
+                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertNull(
                 "Attacker injected extras should not be propagated.",
                 nextIntent.getStringExtra("attacker_extra_key"));
@@ -90,6 +147,8 @@ public class BookmarkWidgetProxyTest {
     @Test
     public void testOnCreate_SafeHttpUrl_Trusted() {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com/path"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -99,6 +158,9 @@ public class BookmarkWidgetProxyTest {
                 ChromeLauncherActivity.class.getName(), nextIntent.getComponent().getClassName());
         assertEquals(Intent.ACTION_VIEW, nextIntent.getAction());
         assertEquals(Uri.parse("http://example.com/path"), nextIntent.getData());
+        assertEquals(
+                mHttpBookmarkId.toString(),
+                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(
                 "HTTP URL should have trusted extras attached.",
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
@@ -108,6 +170,8 @@ public class BookmarkWidgetProxyTest {
     @Test
     public void testOnCreate_EmptyUrl_LaunchesChromeMain() {
         Intent intent = new Intent();
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -123,12 +187,17 @@ public class BookmarkWidgetProxyTest {
         assertTrue(
                 "Empty bookmark launch should have trusted extras attached.",
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertNull(
+                "Bookmark ID extra should be stripped from empty launches.",
+                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(activity.isFinishing());
     }
 
     @Test
     public void testOnCreate_AboutBlank_Trusted() {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("about:blank"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -139,6 +208,9 @@ public class BookmarkWidgetProxyTest {
         assertTrue(
                 "about:blank URL should have trusted extras attached.",
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertNull(
+                "Bookmark ID extra should be stripped from about:blank launches.",
+                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(activity.isFinishing());
     }
 
@@ -162,6 +234,8 @@ public class BookmarkWidgetProxyTest {
     public void testOnCreate_ChromeNativeBookmarks_Trusted() {
         Intent intent =
                 new Intent(Intent.ACTION_VIEW, Uri.parse("chrome-native://bookmarks/folder/1"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -172,6 +246,9 @@ public class BookmarkWidgetProxyTest {
         assertTrue(
                 "chrome-native bookmarks URL should have trusted extras attached.",
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertNull(
+                "Bookmark ID extra should be stripped from chrome-native:// launches.",
+                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(activity.isFinishing());
     }
 
@@ -386,6 +463,250 @@ public class BookmarkWidgetProxyTest {
                 "http URL without a host should not trigger ChromeLauncherActivity.");
     }
 
+    @Test
+    public void testOnCreate_RejectedHttpUrls_NotLaunched() {
+        assertUrlIgnoredWithBookmarkId(
+                "https://attacker.example/transfer",
+                "999",
+                "Unbookmarked HTTPS URL should not trigger ChromeLauncherActivity with trusted"
+                        + " extras.");
+        assertUrlIgnored(
+                "http://example.com/path",
+                "HTTP URL without EXTRA_PAGE_TRANSITION_BOOKMARK_ID should not trigger"
+                        + " ChromeLauncherActivity.");
+        assertUrlIgnoredWithBookmarkId(
+                "https://www.google.com/",
+                mHttpBookmarkId.toString(),
+                "HTTP(S) URL whose bookmark ID belongs to a different URL should not trigger"
+                        + " ChromeLauncherActivity.");
+        assertUrlIgnoredWithBookmarkId(
+                "https://www.google.com/",
+                mBookmarkModel.getMobileFolderId().toString(),
+                "HTTP(S) URL referencing a folder bookmark ID should not trigger"
+                        + " ChromeLauncherActivity.");
+        assertUrlIgnoredWithBookmarkId(
+                "https://www.google.com/",
+                "not-a-bookmark-id",
+                "HTTP(S) URL with malformed bookmark ID should not trigger"
+                        + " ChromeLauncherActivity.");
+        assertUrlIgnoredWithBookmarkId(
+                "https://attacker.example/reading",
+                new BookmarkId(999L, BookmarkType.READING_LIST).toString(),
+                "Unbookmarked URL with a Reading List ID should not trigger"
+                        + " ChromeLauncherActivity.");
+    }
+
+    @Test
+    public void testOnCreate_PartnerAndReadingListBookmarks_Trusted() {
+        BookmarkId partnerId =
+                mBookmarkModel.addPartnerBookmarkItem("Partner", new GURL("https://partner.test/"));
+        BookmarkId readingListId =
+                mBookmarkModel.addToReadingList(
+                        mBookmarkModel.getDefaultReadingListFolder(),
+                        "Article",
+                        new GURL("https://reading.test/article"));
+
+        for (BookmarkId bookmarkId : new BookmarkId[] {partnerId, readingListId}) {
+            String url = mBookmarkModel.getBookmarkById(bookmarkId).getUrl().getSpec();
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId.toString());
+
+            BookmarkWidgetProxy activity =
+                    Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+            Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(nextIntent);
+            assertEquals(Uri.parse(url), nextIntent.getData());
+            assertEquals(
+                    bookmarkId.toString(),
+                    nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+            assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
+            assertTrue(activity.isFinishing());
+        }
+    }
+
+    @Test
+    public void testOnCreate_ReadingListShiftedId_BookmarkedUrl_LaunchesTrustedWithoutBookmarkId() {
+        BookmarkId firstReadingListId =
+                mBookmarkModel.addToReadingList(
+                        mBookmarkModel.getDefaultReadingListFolder(),
+                        "First",
+                        new GURL("https://reading.test/first"));
+        mBookmarkModel.addToReadingList(
+                mBookmarkModel.getDefaultReadingListFolder(),
+                "Second",
+                new GURL("https://reading.test/second"));
+        BookmarkId missingReadingListId = new BookmarkId(999L, BookmarkType.READING_LIST);
+
+        for (BookmarkId shiftedId : new BookmarkId[] {missingReadingListId, firstReadingListId}) {
+            Intent intent =
+                    new Intent(Intent.ACTION_VIEW, Uri.parse("https://reading.test/second"));
+            intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, shiftedId.toString());
+
+            BookmarkWidgetProxy activity =
+                    Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+            Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(nextIntent);
+            assertEquals(Uri.parse("https://reading.test/second"), nextIntent.getData());
+            assertNull(nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+            assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
+            assertTrue(activity.isFinishing());
+        }
+    }
+
+    @Test
+    public void testOnCreate_ChangeFolder_InactiveWidgetId_Ignored() {
+        int inactiveWidgetId = 9876;
+        BookmarkWidgetServiceImpl.deleteWidgetState(inactiveWidgetId);
+
+        Intent intent = new Intent(BookmarkWidgetServiceImpl.getChangeFolderAction());
+        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, inactiveWidgetId);
+        intent.putExtra(
+                BookmarkWidgetServiceImpl.EXTRA_FOLDER_ID,
+                mBookmarkModel.getMobileFolderId().toString());
+
+        BookmarkWidgetProxy activity =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+        assertNull(
+                "changeFolder with inactive widgetId should not write widgetState prefs.",
+                BookmarkWidgetServiceImpl.getWidgetState(inactiveWidgetId)
+                        .getString(BookmarkWidgetServiceImpl.PREF_CURRENT_FOLDER, null));
+        assertTrue(activity.isFinishing());
+    }
+
+    @Test
+    public void testOnCreate_ChangeFolder_MalformedFolderId_Ignored() {
+        Context context = ApplicationProvider.getApplicationContext();
+        int activeWidgetId =
+                Shadows.shadowOf(AppWidgetManager.getInstance(context))
+                        .createWidget(
+                                BookmarkThumbnailWidgetProvider.class, R.layout.bookmark_widget);
+        BookmarkWidgetServiceImpl.deleteWidgetState(activeWidgetId);
+
+        Intent intent = new Intent(BookmarkWidgetServiceImpl.getChangeFolderAction());
+        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, activeWidgetId);
+        intent.putExtra(BookmarkWidgetServiceImpl.EXTRA_FOLDER_ID, "../../evil-folder");
+
+        BookmarkWidgetProxy activity =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+        assertNull(
+                "changeFolder with malformed folderId should not write widgetState prefs.",
+                BookmarkWidgetServiceImpl.getWidgetState(activeWidgetId)
+                        .getString(BookmarkWidgetServiceImpl.PREF_CURRENT_FOLDER, null));
+        assertTrue(activity.isFinishing());
+    }
+
+    @Test
+    public void testOnCreate_ChangeFolder_ActiveWidgetAndValidFolder_UpdatesPrefs() {
+        Context context = ApplicationProvider.getApplicationContext();
+        int activeWidgetId =
+                Shadows.shadowOf(AppWidgetManager.getInstance(context))
+                        .createWidget(
+                                BookmarkThumbnailWidgetProvider.class, R.layout.bookmark_widget);
+        BookmarkWidgetServiceImpl.deleteWidgetState(activeWidgetId);
+        String mobileFolderId = mBookmarkModel.getMobileFolderId().toString();
+
+        Intent intent = new Intent(BookmarkWidgetServiceImpl.getChangeFolderAction());
+        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, activeWidgetId);
+        intent.putExtra(BookmarkWidgetServiceImpl.EXTRA_FOLDER_ID, mobileFolderId);
+
+        BookmarkWidgetProxy activity =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+        assertEquals(
+                mobileFolderId,
+                BookmarkWidgetServiceImpl.getWidgetState(activeWidgetId)
+                        .getString(BookmarkWidgetServiceImpl.PREF_CURRENT_FOLDER, null));
+        assertTrue(activity.isFinishing());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_BrowserOrProfileNotInitialized_LaunchesUntrustedView() {
+        FirstRunStatus.setFirstRunFlowComplete(true);
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        // Full browser initialization not finished.
+        when(mChromeBrowserInitializer.isFullBrowserInitialized()).thenReturn(false);
+        BookmarkWidgetProxy activity =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+        assertUntrustedViewLaunch(
+                Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
+        assertTrue(activity.isFinishing());
+
+        // Browser initialized, but no profile yet.
+        when(mChromeBrowserInitializer.isFullBrowserInitialized()).thenReturn(true);
+        ProfileManager.resetForTesting();
+        activity = Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+        assertUntrustedViewLaunch(
+                Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
+        assertTrue(activity.isFinishing());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_BookmarkModelNotLoaded_LaunchesUntrustedView() {
+        when(mMockBookmarkModel.isBookmarkModelLoaded()).thenReturn(false);
+        BookmarkModel.setInstanceForTesting(mMockBookmarkModel);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        BookmarkWidgetProxy activity =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertUntrustedViewLaunch(
+                Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
+        assertTrue(activity.isFinishing());
+    }
+
+    @Test
+    public void
+            testOnCreate_ColdStart_FirstRunNotComplete_LaunchesUntrustedMainWithoutNativeInit() {
+        ProfileManager.resetForTesting();
+        FirstRunStatus.setFirstRunFlowComplete(false);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        BookmarkWidgetProxy activity =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+        Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        assertNotNull(nextIntent);
+        assertEquals(
+                ChromeLauncherActivity.class.getName(), nextIntent.getComponent().getClassName());
+        assertEquals(Intent.ACTION_MAIN, nextIntent.getAction());
+        assertTrue(nextIntent.hasCategory(Intent.CATEGORY_LAUNCHER));
+        assertNull(nextIntent.getData());
+        assertNull(nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+        assertFalse(
+                "Pre-FRE fallback launch should not attach trusted intent extras.",
+                IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertTrue(activity.isFinishing());
+    }
+
+    private static void assertUntrustedViewLaunch(@Nullable Intent nextIntent, String expectedUrl) {
+        assertNotNull(nextIntent);
+        assertEquals(
+                ChromeLauncherActivity.class.getName(), nextIntent.getComponent().getClassName());
+        assertEquals(Intent.ACTION_VIEW, nextIntent.getAction());
+        assertEquals(Uri.parse(expectedUrl), nextIntent.getData());
+        assertTrue(nextIntent.hasCategory(Intent.CATEGORY_BROWSABLE));
+        assertNull(nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+        assertFalse(nextIntent.hasExtra(WebappConstants.EXTRA_SOURCE));
+        assertFalse(nextIntent.hasExtra(WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB));
+        assertFalse(
+                "Fallback launch should not attach trusted intent extras.",
+                IntentUtils.isTrustedIntentFromSelf(nextIntent));
+    }
+
     private void assertUrlLaunchesTrusted(String url, String message) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         BookmarkWidgetProxy activity =
@@ -402,7 +723,15 @@ public class BookmarkWidgetProxyTest {
     }
 
     private void assertUrlIgnored(String url, String message) {
+        assertUrlIgnoredWithBookmarkId(url, /* bookmarkId= */ null, message);
+    }
+
+    private void assertUrlIgnoredWithBookmarkId(
+            String url, @Nullable String bookmarkId, String message) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        if (bookmarkId != null) {
+            intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId);
+        }
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 

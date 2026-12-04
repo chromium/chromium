@@ -141,11 +141,8 @@ public class BookmarkWidgetProvider extends AppWidgetProvider {
         return widthDp < ICONS_ONLY_THRESHOLD_WIDTH_DP;
     }
 
-    /**
-     * Build {@link ComponentName} describing this specific
-     * {@link AppWidgetProvider}
-     */
-    private static ComponentName getComponentName(Context context) {
+    /** Build {@link ComponentName} describing this specific {@link AppWidgetProvider} */
+    static ComponentName getComponentName(Context context) {
         return new ComponentName(context, BookmarkThumbnailWidgetProvider.class);
     }
 }

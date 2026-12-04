@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.bookmarkswidget;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -16,11 +18,19 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
+import org.chromium.chrome.browser.firstrun.FirstRunFlowSequencer;
+import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.components.bookmarks.BookmarkItem;
+import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.webapps.ShortcutSource;
 import org.chromium.content_public.common.ContentUrlConstants;
+import org.chromium.url.GURL;
 
 import java.util.Locale;
 import java.util.Set;
@@ -48,65 +58,169 @@ public class BookmarkWidgetProxy extends Activity {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Intent intent = getIntent();
+        handleIntent(getIntent());
+    }
 
+    private void handleIntent(Intent intent) {
         if (BookmarkWidgetServiceImpl.getChangeFolderAction().equals(intent.getAction())) {
             BookmarkWidgetServiceImpl.changeFolder(intent);
-        } else {
-            Uri data = intent.getData();
-            if (isSafeBookmarkUrl(data)) {
-                // The outbound intent is built from scratch rather than by reusing or forwarding
-                // the incoming one. The incoming intent is attacker-reachable, and its extras
-                // include URL sources that IntentHandler consults at a higher priority than the
-                // data URI, which would bypass the validation above. Only the fields explicitly
-                // copied below cross this boundary.
-                Intent view;
-                if (data == null || Uri.EMPTY.equals(data)) {
-                    view = new Intent(this, ChromeLauncherActivity.class);
-                    view.setAction(Intent.ACTION_MAIN);
-                    view.addCategory(Intent.CATEGORY_LAUNCHER);
-                } else {
-                    view = new Intent(Intent.ACTION_VIEW, data);
-                    view.setClass(this, ChromeLauncherActivity.class);
-                    view.addCategory(Intent.CATEGORY_BROWSABLE);
-                }
-
-                view.putExtra(
-                        WebappConstants.EXTRA_SOURCE, ShortcutSource.BOOKMARK_NAVIGATOR_WIDGET);
-                view.putExtra(WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, true);
-
-                String bookmarkId =
-                        IntentUtils.safeGetStringExtra(
-                                intent, IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID);
-                if (bookmarkId != null) {
-                    view.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId);
-                }
-
-                IntentUtils.addTrustedIntentExtras(view);
-                startActivity(this, view);
-            } else {
-                Log.w(TAG, "Ignoring untrusted or unsafe bookmark widget URL: " + data);
-            }
+            finish();
+            return;
         }
 
+        Uri data = intent.getData();
+        if (!isSafeBookmarkUrl(data)) {
+            Log.w(TAG, "Ignoring untrusted or unsafe bookmark widget URL: " + data);
+            finish();
+            return;
+        }
+
+        if (isHttpOrHttpsUri(data)) {
+            assertNonNull(data);
+            handleHttpBookmarkLaunch(intent, data);
+            return;
+        }
+
+        // Non-http(s) paths stay synchronous and pure Java, and never propagate
+        // EXTRA_PAGE_TRANSITION_BOOKMARK_ID.
+        Intent view = buildLaunchIntent(data, /* bookmarkId= */ null);
+        startActivity(this, view);
         finish();
     }
 
-    private static boolean isSafeBookmarkUrl(@Nullable Uri data) {
+    private void handleHttpBookmarkLaunch(Intent intent, Uri data) {
+        BookmarkId bookmarkId =
+                BookmarkWidgetServiceImpl.parseBookmarkId(
+                        IntentUtils.safeGetStringExtra(
+                                intent, IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+        if (bookmarkId == null) {
+            Log.w(TAG, "Ignoring bookmark widget URL with missing or invalid bookmark ID.");
+            finish();
+            return;
+        }
+
+        ChromeBrowserInitializer initializer = ChromeBrowserInitializer.getInstance();
+        if (!initializer.isFullBrowserInitialized() || !ProfileManager.isInitialized()) {
+            if (FirstRunFlowSequencer.checkIfFirstRunIsNecessary(
+                    /* preferLightweightFre= */ false, /* isCct= */ false)) {
+                Log.w(
+                        TAG,
+                        "Launching untrusted main intent before First Run Experience completes.");
+                startActivity(this, createLauncherIntent(/* data= */ null));
+                finish();
+                return;
+            }
+            Log.w(
+                    TAG,
+                    "Browser or ProfileManager not initialized; launching bookmark widget URL"
+                            + " untrusted.");
+            launchUntrustedViewAndFinish(data);
+            return;
+        }
+
+        GURL targetUrl = new GURL(data.toString());
+        if (GURL.isEmptyOrInvalid(targetUrl)) {
+            Log.w(TAG, "Ignoring invalid bookmark widget URL.");
+            finish();
+            return;
+        }
+
+        BookmarkModel bookmarkModel =
+                BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
+        if (!bookmarkModel.isBookmarkModelLoaded()) {
+            Log.w(TAG, "BookmarkModel not loaded; launching bookmark widget URL untrusted.");
+            launchUntrustedViewAndFinish(data);
+            return;
+        }
+
+        validateAndLaunchBookmark(bookmarkModel, bookmarkId, targetUrl);
+    }
+
+    private void validateAndLaunchBookmark(
+            BookmarkModel bookmarkModel, BookmarkId bookmarkId, GURL targetUrl) {
+        BookmarkItem item = bookmarkModel.getBookmarkById(bookmarkId);
+        if (item != null && !item.isFolder() && targetUrl.equals(item.getUrl())) {
+            Intent view =
+                    buildLaunchIntent(Uri.parse(item.getUrl().getSpec()), bookmarkId.toString());
+            startActivity(this, view);
+        } else if (bookmarkId.getType() == BookmarkType.READING_LIST
+                && bookmarkModel.isBookmarked(targetUrl)) {
+            // Reading List IDs are assigned from an in-memory counter that resets on restart, so
+            // cached widget rows can hold a stale r<N> ID. IntentHandler ignores non-NORMAL IDs,
+            // so validate by URL and omit EXTRA_PAGE_TRANSITION_BOOKMARK_ID.
+            Intent view = buildLaunchIntent(Uri.parse(targetUrl.getSpec()), /* bookmarkId= */ null);
+            startActivity(this, view);
+        } else {
+            // Unlike cold-start or unloaded-model fallback (which launches an untrusted view
+            // because validation could not complete), a definitive model mismatch intentionally
+            // fails closed.
+            Log.w(TAG, "Ignoring unverified bookmark widget URL.");
+        }
+        finish();
+    }
+
+    private void launchUntrustedViewAndFinish(Uri data) {
+        startActivity(this, createLauncherIntent(data));
+        finish();
+    }
+
+    private Intent buildLaunchIntent(@Nullable Uri data, @Nullable String bookmarkId) {
+        Intent view = createLauncherIntent(data);
+
+        view.putExtra(WebappConstants.EXTRA_SOURCE, ShortcutSource.BOOKMARK_NAVIGATOR_WIDGET);
+        view.putExtra(WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, true);
+
+        if (bookmarkId != null) {
+            view.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId);
+        }
+
+        IntentUtils.addTrustedIntentExtras(view);
+        return view;
+    }
+
+    private Intent createLauncherIntent(@Nullable Uri data) {
+        // The outbound intent is built from scratch rather than by reusing or forwarding the
+        // incoming Intent. Attacker-supplied extras include URL sources that IntentHandler
+        // consults at a higher priority than the data URI, bypassing caller validation. Only the
+        // validated data URI (and, in buildLaunchIntent(), bookmarkId) crosses this boundary.
         if (data == null || Uri.EMPTY.equals(data)) {
-            return true;
+            Intent main = new Intent(this, ChromeLauncherActivity.class);
+            main.setAction(Intent.ACTION_MAIN);
+            main.addCategory(Intent.CATEGORY_LAUNCHER);
+            return main;
+        }
+        Intent view = new Intent(Intent.ACTION_VIEW, data);
+        view.setClass(this, ChromeLauncherActivity.class);
+        view.addCategory(Intent.CATEGORY_BROWSABLE);
+        return view;
+    }
+
+    private static boolean isHttpOrHttpsUri(@Nullable Uri data) {
+        if (data == null || Uri.EMPTY.equals(data)) {
+            return false;
         }
         String scheme = data.getScheme();
         if (scheme == null) {
             return false;
         }
         String lowerScheme = scheme.toLowerCase(Locale.US);
+        return UrlConstants.HTTP_SCHEME.equals(lowerScheme)
+                || UrlConstants.HTTPS_SCHEME.equals(lowerScheme);
+    }
 
-        if (UrlConstants.HTTP_SCHEME.equals(lowerScheme)
-                || UrlConstants.HTTPS_SCHEME.equals(lowerScheme)) {
+    private static boolean isSafeBookmarkUrl(@Nullable Uri data) {
+        if (data == null || Uri.EMPTY.equals(data)) {
+            return true;
+        }
+        if (isHttpOrHttpsUri(data)) {
             String host = data.getHost();
             return host != null && !host.isEmpty();
         }
+        String scheme = data.getScheme();
+        if (scheme == null) {
+            return false;
+        }
+        String lowerScheme = scheme.toLowerCase(Locale.US);
 
         if (UrlConstants.CHROME_NATIVE_SCHEME.equals(lowerScheme)) {
             return isSafeChromeNativeUri(data);
