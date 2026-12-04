@@ -8,6 +8,7 @@
 
 #import <array>
 #import <map>
+#import <optional>
 
 #import "base/check.h"
 #import "base/strings/stringprintf.h"
@@ -49,41 +50,46 @@ const char kPreloadWebStateGroup[] = "PreloadGroup";
 
 }  // namespace
 
-@implementation CrashReporterParameterSetter
+@implementation CrashReporterParameterSetter {
+  // The crash key index whose URL was most recently synced to
+  // PreviousSessionInfo, or std::nullopt if none is currently synced.
+  std::optional<int> _lastSyncedIndex;
+}
+
 - (void)removeReportParameter:(NSNumber*)key pending:(BOOL)pending {
   int index = key.intValue;
-  DCHECK(index < kNumberOfURLsToSend);
+  DCHECK(index >= 0 && index < kNumberOfURLsToSend);
   if (pending) {
     pending_url_crash_keys[index].Clear();
   } else {
     url_crash_keys[index].Clear();
-    if (index == 0) {
-      // Only sync (and clear) the first non-pending URL to PreviousSessionInfo.
+    if (_lastSyncedIndex == index) {
+      _lastSyncedIndex.reset();
       [[PreviousSessionInfo sharedInstance]
           removeReportParameterForKey:crash_helper::kPreviousSessionURLKey];
     }
   }
 }
+
 - (void)setReportParameterURL:(const GURL&)URL
                        forKey:(NSNumber*)key
                       pending:(BOOL)pending {
   int index = key.intValue;
-  DCHECK(index < kNumberOfURLsToSend);
+  DCHECK(index >= 0 && index < kNumberOfURLsToSend);
   if (pending) {
     pending_url_crash_keys[index].Set(URL.spec());
   } else {
     url_crash_keys[index].Set(URL.spec());
-    if (index == 0) {
-      // Only sync (and clear) the first non-pending URL to PreviousSessionInfo.
-      // Only save it when the user consented to crash reporting;
-      // `crash_helper::SetEnabled` clears it when consent is revoked. The crash
-      // key above needs no such check, because Crashpad checks consent before
-      // uploading.
-      if (crash_helper::common::UserEnabledUploading()) {
-        [[PreviousSessionInfo sharedInstance]
-            setReportParameterValue:base::SysUTF8ToNSString(URL.spec())
-                             forKey:crash_helper::kPreviousSessionURLKey];
-      }
+    // Sync the most recently committed URL from any slot to
+    // PreviousSessionInfo. Only save it when the user consented to crash
+    // reporting; `crash_helper::SetEnabled` clears it when consent is revoked.
+    // The crash key above needs no such check, because Crashpad checks consent
+    // before uploading.
+    if (crash_helper::common::UserEnabledUploading()) {
+      [[PreviousSessionInfo sharedInstance]
+          setReportParameterValue:base::SysUTF8ToNSString(URL.spec())
+                           forKey:crash_helper::kPreviousSessionURLKey];
+      _lastSyncedIndex = index;
     }
   }
 }

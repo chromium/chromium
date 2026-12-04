@@ -417,10 +417,12 @@ class CrashReporterParameterSetterTest : public PlatformTest {
 
   // Removes the parameters that the tests set.
   void RemoveAllParameters() {
-    for (NSNumber* key in @[ @0, @1 ]) {
+    for (NSNumber* key in @[ @0, @1, @2 ]) {
       [setter_ removeReportParameter:key pending:NO];
       [setter_ removeReportParameter:key pending:YES];
     }
+    [[PreviousSessionInfo sharedInstance]
+        removeReportParameterForKey:crash_helper::kPreviousSessionURLKey];
   }
 
   const bool original_consent_;
@@ -442,16 +444,65 @@ TEST_F(CrashReporterParameterSetterTest, SavesURLWithConsent) {
   EXPECT_FALSE(SavedPreviousSessionURL());
 }
 
-// Tests that only the first non-pending URL is saved to PreviousSessionInfo.
-TEST_F(CrashReporterParameterSetterTest, OnlySavesFirstCommittedURL) {
+// Tests that pending URLs are not saved to PreviousSessionInfo.
+TEST_F(CrashReporterParameterSetterTest, DoesNotSavePendingURL) {
   crash_helper::common::SetUserEnabledUploading(true);
 
-  [setter_ setReportParameterURL:GURL("https://pending.test/")
+  for (NSNumber* key in @[ @0, @1, @2 ]) {
+    [setter_ setReportParameterURL:GURL("https://pending.test/")
+                            forKey:key
+                           pending:YES];
+  }
+  EXPECT_FALSE(SavedPreviousSessionURL());
+}
+
+// Tests that the most recently committed URL from any slot is saved to
+// PreviousSessionInfo.
+TEST_F(CrashReporterParameterSetterTest, SavesLatestCommittedURLAcrossSlots) {
+  crash_helper::common::SetUserEnabledUploading(true);
+
+  [setter_ setReportParameterURL:GURL("https://first.test/")
                           forKey:@0
-                         pending:YES];
+                         pending:NO];
+  EXPECT_NSEQ(@"https://first.test/", SavedPreviousSessionURL());
+
   [setter_ setReportParameterURL:GURL("https://second.test/")
                           forKey:@1
                          pending:NO];
+  EXPECT_NSEQ(@"https://second.test/", SavedPreviousSessionURL());
+
+  [setter_ setReportParameterURL:GURL("https://third.test/")
+                          forKey:@2
+                         pending:NO];
+  EXPECT_NSEQ(@"https://third.test/", SavedPreviousSessionURL());
+}
+
+// Tests that removing a slot only clears PreviousSessionInfo if that slot
+// wrote the saved URL.
+TEST_F(CrashReporterParameterSetterTest, RemovingNonActiveSlotKeepsSavedURL) {
+  crash_helper::common::SetUserEnabledUploading(true);
+
+  [setter_ setReportParameterURL:GURL("https://first.test/")
+                          forKey:@0
+                         pending:NO];
+  [setter_ setReportParameterURL:GURL("https://second.test/")
+                          forKey:@1
+                         pending:NO];
+  ASSERT_NSEQ(@"https://second.test/", SavedPreviousSessionURL());
+
+  // Closing the first window does not clear the second window's URL.
+  [setter_ removeReportParameter:@0 pending:NO];
+  EXPECT_NSEQ(@"https://second.test/", SavedPreviousSessionURL());
+
+  // Subsequent navigations in the second window still update
+  // PreviousSessionInfo.
+  [setter_ setReportParameterURL:GURL("https://second-updated.test/")
+                          forKey:@1
+                         pending:NO];
+  EXPECT_NSEQ(@"https://second-updated.test/", SavedPreviousSessionURL());
+
+  // Closing the second window clears the saved URL.
+  [setter_ removeReportParameter:@1 pending:NO];
   EXPECT_FALSE(SavedPreviousSessionURL());
 }
 
@@ -460,8 +511,10 @@ TEST_F(CrashReporterParameterSetterTest, OnlySavesFirstCommittedURL) {
 TEST_F(CrashReporterParameterSetterTest, DoesNotSaveURLWithoutConsent) {
   crash_helper::common::SetUserEnabledUploading(false);
 
-  [setter_ setReportParameterURL:GURL("https://without-consent.test/")
-                          forKey:@0
-                         pending:NO];
+  for (NSNumber* key in @[ @0, @1 ]) {
+    [setter_ setReportParameterURL:GURL("https://without-consent.test/")
+                            forKey:key
+                           pending:NO];
+  }
   EXPECT_FALSE(SavedPreviousSessionURL());
 }
