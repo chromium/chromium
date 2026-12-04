@@ -418,7 +418,11 @@ MouseEvent::MouseEvent(const PlatformEvent& native_event)
   latency()->AddLatencyNumberWithTimestamp(
       INPUT_EVENT_LATENCY_ORIGINAL_COMPONENT, time_stamp());
   latency()->AddLatencyNumber(INPUT_EVENT_LATENCY_UI_COMPONENT);
+#if !BUILDFLAG(IS_OZONE)
+  // On Ozone, PlatformEvent is already a ui::Event* whose click-count flags are
+  // copied via EventFlagsFromNative() and finalized by each Ozone event source.
   InitializeNative();
+#endif
 }
 
 MouseEvent::MouseEvent(EventType type,

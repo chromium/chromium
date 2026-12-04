@@ -311,6 +311,63 @@ TEST(EventTest, SynthesizeClickCountDisabled) {
 #endif  // BUILDFLAG(IS_OZONE)
 }
 
+#if BUILDFLAG(IS_OZONE)
+// Verifies that on Ozone, wrapping an existing MouseEvent via PlatformEvent
+// preserves its click count instead of recomputing it from the process-global
+// last_click_event_.
+TEST(EventTest, OzonePlatformEventPreservesClickCount) {
+  absl::Cleanup reset_last_click = [] { MouseEvent::ResetLastClickForTest(); };
+  MouseEvent::ResetLastClickForTest();
+
+  const gfx::Point point(10, 10);
+  const base::TimeTicks time1 = base::TimeTicks::Now();
+  const base::TimeTicks time2 = time1 + base::Milliseconds(50);
+  const base::TimeTicks time3 = time2 + base::Seconds(2);
+
+  // Seed last_click_event_ with a recent press at `point`.
+  MouseEvent prior_press(EventType::kMousePressed, point, point, time1,
+                         EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  prior_press.InitializeNative();
+  EXPECT_EQ(1, prior_press.GetClickCount());
+
+  // Wrapping a new single-click press at the same point within the double-click
+  // interval preserves click count 1 rather than synthesizing a double click.
+  MouseEvent single_press(EventType::kMousePressed, point, point, time2,
+                          EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  MouseEvent wrapped_single(static_cast<PlatformEvent>(&single_press));
+  EXPECT_EQ(1, wrapped_single.GetClickCount());
+
+  // Wrapping an event with click count 2 preserves EF_IS_DOUBLE_CLICK even
+  // outside the double-click interval.
+  MouseEvent double_press(EventType::kMousePressed, point, point, time3,
+                          EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  double_press.SetClickCount(2);
+  MouseEvent wrapped_double(static_cast<PlatformEvent>(&double_press));
+  EXPECT_EQ(2, wrapped_double.GetClickCount());
+
+  MouseEvent double_release(EventType::kMouseReleased, point, point, time3,
+                            EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  double_release.SetClickCount(2);
+  MouseEvent wrapped_release(static_cast<PlatformEvent>(&double_release));
+  EXPECT_EQ(2, wrapped_release.GetClickCount());
+
+  // Wrapping an event with click count 3 preserves EF_IS_TRIPLE_CLICK even
+  // outside the double-click interval.
+  MouseEvent triple_press(EventType::kMousePressed, point, point, time3,
+                          EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  triple_press.SetClickCount(3);
+  MouseEvent wrapped_triple(static_cast<PlatformEvent>(&triple_press));
+  EXPECT_EQ(3, wrapped_triple.GetClickCount());
+
+  MouseEvent triple_release(EventType::kMouseReleased, point, point, time3,
+                            EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  triple_release.SetClickCount(3);
+  MouseEvent wrapped_triple_release(
+      static_cast<PlatformEvent>(&triple_release));
+  EXPECT_EQ(3, wrapped_triple_release.GetClickCount());
+}
+#endif  // BUILDFLAG(IS_OZONE)
+
 TEST(EventTest, KeyEvent) {
   ui::ScopedKeyboardLayout keyboard_layout(ui::KEYBOARD_LAYOUT_ENGLISH_US);
 
