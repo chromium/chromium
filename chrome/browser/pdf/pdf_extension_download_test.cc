@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
 #include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -246,6 +248,7 @@ class PDFExtensionSaveInBlocksTest : public PDFExtensionTestBase,
 
   // PDFExtensionTestBase:
   void TearDownOnMainThread() override {
+    dialog_factory_.reset();
     if (!IsPdfUseShowSaveFilePickerEnabled()) {
       test_options_auto_reset_.reset();
       test_options_.reset();
@@ -299,9 +302,7 @@ class PDFExtensionSaveInBlocksTest : public PDFExtensionTestBase,
 
   void SetAutoSelectSavePath(const base::FilePath& save_path) {
     if (IsPdfUseShowSaveFilePickerEnabled()) {
-      ui::SelectFileDialog::SetFactory(
-          std::make_unique<content::FakeSelectFileDialogFactory>(
-              std::vector<base::FilePath>{save_path}));
+      dialog_factory_.emplace(std::vector<base::FilePath>{save_path});
     } else {
       FileSystemChooseEntryFunction::RegisterTempExternalFileSystemForTest(
           save_path.BaseName().MaybeAsASCII(), save_path.DirName());
@@ -326,6 +327,7 @@ class PDFExtensionSaveInBlocksTest : public PDFExtensionTestBase,
   std::unique_ptr<
       base::AutoReset<const FileSystemChooseEntryFunction::TestOptions*>>
       test_options_auto_reset_;
+  std::optional<content::ScopedSelectFileDialogFactory> dialog_factory_;
 };
 
 IN_PROC_BROWSER_TEST_P(PDFExtensionSaveInBlocksTest, BasicUsingContextMenu) {

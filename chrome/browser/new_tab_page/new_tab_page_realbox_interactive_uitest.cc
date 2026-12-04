@@ -269,7 +269,6 @@ class NtpRealboxUiTestBase
   ~NtpRealboxUiTestBase() override = default;
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
     SearchboxInteractiveTestMixin<
         WebUiInteractiveTestMixin<InteractiveBrowserTest>>::TearDownOnMainThread();
   }
@@ -630,9 +629,8 @@ IN_PROC_BROWSER_TEST_P(NtpRealboxUploadInteractiveTest,
   base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir);
   base::FilePath file_path = test_data_dir.AppendASCII(GetParam().file_name);
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   RunTestSequence(
       // Open NTP.
@@ -1269,9 +1267,8 @@ IN_PROC_BROWSER_TEST_F(NtpRealboxDefaultExperienceInteractiveTest,
   base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir);
   base::FilePath file_path = test_data_dir.AppendASCII(kImageFileName);
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   RunTestSequence(
       // Open the New Tab Page (NTP).

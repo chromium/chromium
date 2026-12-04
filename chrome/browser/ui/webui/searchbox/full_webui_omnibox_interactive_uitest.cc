@@ -1607,8 +1607,7 @@ class FullWebUIOmniboxInteractiveTest
     modal_dialog_delegate_.reset();
     file_dialog_stand_in_widget_.reset();
     file_dialog_stand_in_delegate_.reset();
-    file_dialog_factory_ = nullptr;
-    ui::SelectFileDialog::SetFactory(nullptr);
+    file_dialog_factory_.reset();
     FullWebUIOmniboxInteractiveTestBase::TearDownOnMainThread();
   }
 
@@ -1843,9 +1842,7 @@ class FullWebUIOmniboxInteractiveTest
 
   // Makes `ui::SelectFileDialog` create fake dialogs.
   void RegisterFakeFileDialogFactory() {
-    // Registering a factory destroys the previous one.
-    file_dialog_factory_ = nullptr;
-    file_dialog_factory_ = ui::FakeSelectFileDialog::RegisterFactory();
+    file_dialog_factory_.emplace();
     file_dialog_factory_->SetOpenCallback(base::DoNothing());
   }
 
@@ -2393,8 +2390,7 @@ class FullWebUIOmniboxInteractiveTest
   base::test::ScopedFeatureList feature_list_;
   bool browser_painted_as_inactive_ = false;
   base::CallbackListSubscription paint_as_active_subscription_;
-  // Owned by `ui::SelectFileDialog`, once registered.
-  raw_ptr<ui::FakeSelectFileDialog::Factory> file_dialog_factory_ = nullptr;
+  std::optional<ui::FakeSelectFileDialog::ScopedFactory> file_dialog_factory_;
   // The bubble standing in for a native file dialog. The delegate must outlive
   // the widget, so it's declared first.
   std::unique_ptr<views::BubbleDialogDelegate> file_dialog_stand_in_delegate_;

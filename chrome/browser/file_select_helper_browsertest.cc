@@ -22,10 +22,6 @@ class FileSelectHelperBrowserTest : public InProcessBrowserTest {
     ASSERT_TRUE(embedded_test_server()->Start());
   }
 
-  void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
-    InProcessBrowserTest::TearDownOnMainThread();
-  }
 };
 
 // A file chooser requested by a tab that is not the active tab must not be
@@ -47,10 +43,9 @@ IN_PROC_BROWSER_TEST_F(FileSelectHelperBrowserTest, NoDialogForBackgroundTab) {
   ASSERT_NE(background_contents,
             browser()->tab_strip_model()->GetActiveWebContents());
 
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   bool dialog_opened = false;
-  factory->SetOpenCallback(base::BindRepeating(
+  factory.SetOpenCallback(base::BindRepeating(
       [](bool* opened) { *opened = true; }, &dialog_opened));
 
   // Request a file chooser from the background tab. ExecJs supplies a user
@@ -63,7 +58,7 @@ IN_PROC_BROWSER_TEST_F(FileSelectHelperBrowserTest, NoDialogForBackgroundTab) {
   content::RunAllTasksUntilIdle();
 
   EXPECT_FALSE(dialog_opened);
-  EXPECT_FALSE(factory->GetLastDialog());
+  EXPECT_FALSE(factory.GetLastDialog());
 }
 
 // Verifies that subsequent file picker dialogs can be opened. This was added
@@ -77,32 +72,31 @@ IN_PROC_BROWSER_TEST_F(FileSelectHelperBrowserTest, MultipleFilePickers) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/file_input.html")));
 
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
 
   // Open the file picker dialog
   bool dialog_opened_1 = false;
-  factory->SetOpenCallback(base::BindRepeating(
+  factory.SetOpenCallback(base::BindRepeating(
       [](bool* opened) { *opened = true; }, &dialog_opened_1));
   EXPECT_TRUE(
       ExecJs(web_contents, "document.getElementById('fileinput').click();"));
   ASSERT_TRUE(base::test::RunUntil([&]() { return dialog_opened_1; }));
 
   // Cancel it
-  ui::FakeSelectFileDialog* dialog_1 = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* dialog_1 = factory.GetLastDialog();
   ASSERT_TRUE(dialog_1);
   dialog_1->CallFileSelectionCanceled();
 
   // Open a second dialog
   bool dialog_opened_2 = false;
-  factory->SetOpenCallback(base::BindRepeating(
+  factory.SetOpenCallback(base::BindRepeating(
       [](bool* opened) { *opened = true; }, &dialog_opened_2));
   EXPECT_TRUE(
       ExecJs(web_contents, "document.getElementById('fileinput').click();"));
   ASSERT_TRUE(base::test::RunUntil([&]() { return dialog_opened_2; }));
 
   // Retrieve the second dialog and cancel it too.
-  ui::FakeSelectFileDialog* dialog_2 = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* dialog_2 = factory.GetLastDialog();
   ASSERT_TRUE(dialog_2);
   dialog_2->CallFileSelectionCanceled();
 }

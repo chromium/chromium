@@ -398,9 +398,8 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionJSTest, ViewerFilePicker) {
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
   base::FilePath save_path = temp_dir.GetPath().AppendASCII("saved.pdf");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{save_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{save_path});
   RunTestsInJsModule("viewer_file_picker_test.js", "test.pdf");
 }
 

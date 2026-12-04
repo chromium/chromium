@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/location_bar/omnibox_popup_file_selector.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/auto_reset.h"
 #include "base/files/file_util.h"
@@ -53,12 +54,12 @@ class OmniboxPopupFileSelectorBrowserTest : public InProcessBrowserTest {
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
-    auto* factory = ui::FakeSelectFileDialog::RegisterFactory();
-    factory->SetOpenCallback(base::DoNothing());
+    dialog_factory_.emplace();
+    dialog_factory_->SetOpenCallback(base::DoNothing());
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
     InProcessBrowserTest::TearDownOnMainThread();
   }
 
@@ -69,6 +70,7 @@ class OmniboxPopupFileSelectorBrowserTest : public InProcessBrowserTest {
   base::AutoReset<bool> create_popup_webui_on_demand_ =
       omnibox::SetCreatePopupWebUIOnDemandForTesting(false);
   base::test::ScopedFeatureList scoped_feature_list_;
+  std::optional<ui::FakeSelectFileDialog::ScopedFactory> dialog_factory_;
 };
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorBrowserTest,
@@ -241,8 +243,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorBrowserTest,
                        ImageDialogIncludesHeifExtensions) {
-  auto* factory = ui::FakeSelectFileDialog::RegisterFactory();
-  factory->SetOpenCallback(base::DoNothing());
+  ui::FakeSelectFileDialog::ScopedFactory factory;
+  factory.SetOpenCallback(base::DoNothing());
   auto* omnibox_controller = BrowserWindow::FromBrowser(browser())
                                  ->GetLocationBar()
                                  ->GetOmniboxController();
@@ -255,7 +257,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorBrowserTest,
       /*is_image=*/true, &mock_edit_model, std::nullopt,
       /*was_ai_mode_open=*/false);
 
-  ui::FakeSelectFileDialog* dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* dialog = factory.GetLastDialog();
   ASSERT_TRUE(dialog);
   ASSERT_EQ(dialog->file_types().extensions.size(), 1u);
   const auto& extensions = dialog->file_types().extensions[0];
@@ -557,17 +559,18 @@ class OmniboxPopupFileSelectorAimBrowserTest : public InProcessBrowserTest {
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
-    auto* factory = ui::FakeSelectFileDialog::RegisterFactory();
-    factory->SetOpenCallback(base::DoNothing());
+    dialog_factory_.emplace();
+    dialog_factory_->SetOpenCallback(base::DoNothing());
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
     InProcessBrowserTest::TearDownOnMainThread();
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+  std::optional<ui::FakeSelectFileDialog::ScopedFactory> dialog_factory_;
 };
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupFileSelectorAimBrowserTest,
@@ -619,17 +622,18 @@ class OmniboxPopupFileSelectorClassicWebuiBrowserTest
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
-    auto* factory = ui::FakeSelectFileDialog::RegisterFactory();
-    factory->SetOpenCallback(base::DoNothing());
+    dialog_factory_.emplace();
+    dialog_factory_->SetOpenCallback(base::DoNothing());
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
     InProcessBrowserTest::TearDownOnMainThread();
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+  std::optional<ui::FakeSelectFileDialog::ScopedFactory> dialog_factory_;
 };
 
 IN_PROC_BROWSER_TEST_F(

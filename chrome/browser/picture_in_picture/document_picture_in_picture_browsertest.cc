@@ -140,10 +140,6 @@ class DocumentPipTuckingBrowserTest : public DocumentPipLifecycleBrowserTest {
 #endif
   }
 
-  void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
-    DocumentPipLifecycleBrowserTest::TearDownOnMainThread();
-  }
 
  protected:
   bool WaitForWindowToBeTucked(views::Widget* widget) {
@@ -888,9 +884,9 @@ IN_PROC_BROWSER_TEST_P(DocumentPipTuckingBrowserTest,
   views::test::WidgetVisibleWaiter(widget).Wait();
   const gfx::Rect original_bounds = widget->GetWindowBoundsInScreen();
 
-  auto* factory = ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   base::test::TestFuture<void> dialog_opened;
-  factory->SetOpenCallback(dialog_opened.GetRepeatingCallback());
+  factory.SetOpenCallback(dialog_opened.GetRepeatingCallback());
   ASSERT_TRUE(content::ExecJs(OpenerWebContents(), R"(
     window.pickerResult = window.showOpenFilePicker().then(
         () => 'selected', error => error.name);
@@ -899,8 +895,8 @@ IN_PROC_BROWSER_TEST_P(DocumentPipTuckingBrowserTest,
   ASSERT_TRUE(dialog_opened.Wait());
 
   EXPECT_TRUE(WaitForWindowToBeTucked(widget));
-  ASSERT_TRUE(factory->GetLastDialog());
-  factory->GetLastDialog()->CallFileSelectionCanceled();
+  ASSERT_TRUE(factory.GetLastDialog());
+  factory.GetLastDialog()->CallFileSelectionCanceled();
   EXPECT_EQ("AbortError", EvalJs(OpenerWebContents(), "window.pickerResult"));
   EXPECT_TRUE(base::test::RunUntil(
       [&] { return widget->GetWindowBoundsInScreen() == original_bounds; }));

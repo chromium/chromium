@@ -4098,12 +4098,11 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
 IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
                        HandleFileUpload_PassesUploadDestinationCaller) {
   content::SelectFileDialogParams dialog_params;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::CancellingSelectFileDialogFactory>(
           &dialog_params));
 
   handler_->HandleFileUpload(/*is_image=*/false);
-  ui::SelectFileDialog::SetFactory(nullptr);
 
   EXPECT_EQ(dialog_params.type, ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE);
   ASSERT_TRUE(dialog_params.caller.has_value());

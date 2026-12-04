@@ -3556,7 +3556,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest,
   ASSERT_TRUE(upload_dir.CreateUniqueTempDir());
   ASSERT_TRUE(
       base::WriteFile(upload_dir.GetPath().AppendASCII("file.txt"), "data"));
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FolderUploadSelectFileDialogFactory>(
           upload_dir.GetPath()));
 
@@ -3577,7 +3577,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest,
   }
   base::RunLoop().RunUntilIdle();
   manager->RemoveObserver(&dialog_observer);
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 }  // namespace

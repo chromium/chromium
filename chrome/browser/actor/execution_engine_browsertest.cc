@@ -909,7 +909,7 @@ IN_PROC_BROWSER_TEST_P(ExecutionEngineFileSystemAccessApiBrowserTest,
                        FilePickerForFileSystemAccessApiBlocked) {
   const base::FilePath test_file = CreateTestFile("");
 
-  ::ui::SelectFileDialog::SetFactory(
+  ::ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<SelectPredeterminedFileDialogFactory>(
           std::vector<base::FilePath>{test_file}));
   ASSERT_TRUE(ui_test_utils::NavigateToURL(

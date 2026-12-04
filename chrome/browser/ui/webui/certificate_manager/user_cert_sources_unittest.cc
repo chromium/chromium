@@ -65,10 +65,6 @@ class FakeCertificateManagerPage
 
 class UserCertSourcesUnitTest : public ChromeRenderViewHostTestHarness {
  public:
-  void TearDown() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
-    ChromeRenderViewHostTestHarness::TearDown();
-  }
 
   void AddCertToDB(scoped_refptr<net::X509Certificate> cert) {
     net::ServerCertificateDatabaseService* server_cert_service =
@@ -136,10 +132,9 @@ TEST_F(UserCertSourcesUnitTest, TestGetCertificateInfos) {
 
 TEST_F(UserCertSourcesUnitTest, TestImportCertificate) {
   ASSERT_EQ(GetAllCertsFromDB().size(), 0u);
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_future;
@@ -158,7 +153,7 @@ TEST_F(UserCertSourcesUnitTest, TestImportCertificate) {
   source.ImportCertificate(web_contents()->GetWeakPtr(),
                            import_future.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
       net::GetTestCertsDirectory().AppendASCII("google.single.pem"), "pem"));
@@ -182,10 +177,9 @@ TEST_F(UserCertSourcesUnitTest, TestImportCertificate) {
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(UserCertSourcesUnitTest, TestImportCertificateNotAllowedByPref) {
   ASSERT_EQ(GetAllCertsFromDB().size(), 0u);
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_future;
@@ -208,10 +202,9 @@ TEST_F(UserCertSourcesUnitTest, TestImportCertificateNotAllowedByPref) {
 
 TEST_F(UserCertSourcesUnitTest, TestImportNonExistantCertificate) {
   ASSERT_EQ(GetAllCertsFromDB().size(), 0u);
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_future;
@@ -223,7 +216,7 @@ TEST_F(UserCertSourcesUnitTest, TestImportNonExistantCertificate) {
   source.ImportCertificate(web_contents()->GetWeakPtr(),
                            import_future.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
       net::GetTestCertsDirectory().AppendASCII("doesnt.exist.pem"), "pem"));
@@ -236,10 +229,9 @@ TEST_F(UserCertSourcesUnitTest, TestImportNonExistantCertificate) {
 
 TEST_F(UserCertSourcesUnitTest, TestCancelImportDialog) {
   ASSERT_EQ(GetAllCertsFromDB().size(), 0u);
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_future;
@@ -251,7 +243,7 @@ TEST_F(UserCertSourcesUnitTest, TestCancelImportDialog) {
   source.ImportCertificate(web_contents()->GetWeakPtr(),
                            import_future.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   fake_file_select_dialog->CallFileSelectionCanceled();
 
@@ -262,10 +254,9 @@ TEST_F(UserCertSourcesUnitTest, TestCancelImportDialog) {
 
 TEST_F(UserCertSourcesUnitTest, TestImportMultipleCertificatesFails) {
   ASSERT_EQ(GetAllCertsFromDB().size(), 0u);
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_future;
@@ -277,7 +268,7 @@ TEST_F(UserCertSourcesUnitTest, TestImportMultipleCertificatesFails) {
   source.ImportCertificate(web_contents()->GetWeakPtr(),
                            import_future.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
       net::GetTestCertsDirectory().AppendASCII("redundant-server-chain.pem"),

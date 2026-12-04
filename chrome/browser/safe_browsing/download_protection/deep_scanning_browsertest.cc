@@ -74,6 +74,7 @@
 #include "services/network/public/mojom/data_pipe_getter.mojom.h"
 #include "services/network/test/test_utils.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_pref_names.h"
@@ -1997,7 +1998,7 @@ class FileSystemAccessDeepScanningBrowserTest
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
 
     // Have file save path automatically selected by picker.
-    ui::SelectFileDialog::SetFactory(
+    dialog_factory_.emplace(
         std::make_unique<SelectPredeterminedFileDialogFactory>(
             std::vector<base::FilePath>{GetTestFilePath()}));
 
@@ -2007,7 +2008,7 @@ class FileSystemAccessDeepScanningBrowserTest
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
     DownloadDeepScanningBrowserTestBase::TearDownOnMainThread();
   }
 
@@ -2033,6 +2034,9 @@ class FileSystemAccessDeepScanningBrowserTest
 
  protected:
   base::ScopedTempDir temp_dir_;
+
+ private:
+  std::optional<ui::ScopedSetSelectFileDialogFactory> dialog_factory_;
 };
 
 // For FSA writes that trigger a block deep scan verdict, write should be

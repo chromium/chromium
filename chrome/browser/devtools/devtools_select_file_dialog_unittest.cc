@@ -27,7 +27,6 @@ class DevToolsSelectFileDialogTest : public content::RenderViewHostTestHarness {
   void SetUp() override { content::RenderViewHostTestHarness::SetUp(); }
 
   void TearDown() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
     content::RenderViewHostTestHarness::TearDown();
   }
 };
@@ -35,7 +34,7 @@ class DevToolsSelectFileDialogTest : public content::RenderViewHostTestHarness {
 TEST_F(DevToolsSelectFileDialogTest, SelectFileCanceledCallback) {
   base::RunLoop run_loop;
   content::SelectFileDialogParams params;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::CancellingSelectFileDialogFactory>(&params));
   base::MockCallback<DevToolsSelectFileDialog::CanceledCallback> cb;
   EXPECT_CALL(cb, Run()).Times(1).WillOnce([&] { run_loop.Quit(); });
@@ -52,7 +51,7 @@ TEST_F(DevToolsSelectFileDialogTest, SelectFileSelectedCallback) {
   base::RunLoop run_loop;
   content::SelectFileDialogParams params;
   const base::FilePath test_path = base::FilePath::FromASCII("test.txt");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_path}, &params));
 
@@ -74,7 +73,7 @@ TEST_F(DevToolsSelectFileDialogTest,
   content::SelectFileDialogParams params;
   const base::FilePath test_path = base::FilePath::FromASCII("test.html");
   const base::FilePath default_path = base::FilePath::FromASCII("default.html");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_path}, &params));
 
@@ -101,7 +100,7 @@ TEST_F(DevToolsSelectFileDialogTest,
       base::FilePath::FromASCII("Trace-20261019T154233.json.gz");
   const base::FilePath default_path =
       base::FilePath::FromASCII("Trace-20261019T154233.json.gz");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_path}, &params));
 
@@ -128,7 +127,7 @@ TEST_F(DevToolsSelectFileDialogTest,
       base::FilePath::FromASCII("www.paulirish.com-20261019T154354.har");
   const base::FilePath default_path =
       base::FilePath::FromASCII("www.paulirish.com-20261019T154354.har");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_path}, &params));
 

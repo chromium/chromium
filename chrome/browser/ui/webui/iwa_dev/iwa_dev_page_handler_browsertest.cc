@@ -111,7 +111,6 @@ class IwaDevHandlerBrowserTest
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
     web_app::IsolatedWebAppBrowserTestHarness::TearDownOnMainThread();
   }
 
@@ -344,11 +343,10 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
  protected:
   base::expected<std::string, mojo_base::mojom::ErrorPtr>
   CallSelectLocalWebBundle(std::optional<base::FilePath> path) {
-    ui::FakeSelectFileDialog::Factory* factory =
-        ui::FakeSelectFileDialog::RegisterFactory();
+    ui::FakeSelectFileDialog::ScopedFactory factory;
 
     base::test::TestFuture<void> dialog_opened_future;
-    factory->SetOpenCallback(dialog_opened_future.GetRepeatingCallback());
+    factory.SetOpenCallback(dialog_opened_future.GetRepeatingCallback());
 
     base::test::TestFuture<
         base::expected<std::string, mojo_base::mojom::ErrorPtr>>
@@ -362,7 +360,7 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
           "Timed out waiting for file dialog to open."));
     }
 
-    ui::FakeSelectFileDialog* fake_dialog = factory->GetLastDialog();
+    ui::FakeSelectFileDialog* fake_dialog = factory.GetLastDialog();
     if (!fake_dialog) {
       ADD_FAILURE() << "fake_dialog is nullptr.";
       return base::unexpected(mojo_base::mojom::Error::New(
@@ -389,11 +387,10 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
   base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
   CallSelectAndUpdateAppFromLocalWebBundle(const std::string& app_id,
                                            std::optional<base::FilePath> path) {
-    ui::FakeSelectFileDialog::Factory* factory =
-        ui::FakeSelectFileDialog::RegisterFactory();
+    ui::FakeSelectFileDialog::ScopedFactory factory;
 
     base::test::TestFuture<void> dialog_opened_future;
-    factory->SetOpenCallback(dialog_opened_future.GetRepeatingCallback());
+    factory.SetOpenCallback(dialog_opened_future.GetRepeatingCallback());
 
     base::test::TestFuture<
         base::expected<std::monostate, mojo_base::mojom::ErrorPtr>>
@@ -408,7 +405,7 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
           "Timed out waiting for file dialog to open."));
     }
 
-    ui::FakeSelectFileDialog* fake_dialog = factory->GetLastDialog();
+    ui::FakeSelectFileDialog* fake_dialog = factory.GetLastDialog();
     if (!fake_dialog) {
       ADD_FAILURE() << "fake_dialog is nullptr.";
       return base::unexpected(mojo_base::mojom::Error::New(

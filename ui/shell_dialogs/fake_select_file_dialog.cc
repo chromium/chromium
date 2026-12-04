@@ -6,39 +6,42 @@
 
 #include <string_view>
 
+#include "base/memory/raw_ref.h"
 #include "ui/shell_dialogs/select_file_policy.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "url/gurl.h"
 
 namespace ui {
 
-FakeSelectFileDialog::Factory::Factory() = default;
-FakeSelectFileDialog::Factory::~Factory() = default;
+class FakeSelectFileDialog::ScopedFactory::FactoryImpl final
+    : public SelectFileDialogFactory {
+ public:
+  explicit FactoryImpl(ScopedFactory& owner) : owner_(owner) {}
 
-ui::SelectFileDialog* FakeSelectFileDialog::Factory::Create(
-    ui::SelectFileDialog::Listener* listener,
-    std::unique_ptr<ui::SelectFilePolicy> policy) {
-  FakeSelectFileDialog* dialog =
-      new FakeSelectFileDialog(opened_callback_, listener, std::move(policy));
-  last_dialog_ = dialog->GetWeakPtr();
-  return dialog;
-}
+  SelectFileDialog* Create(SelectFileDialog::Listener* listener,
+                           std::unique_ptr<SelectFilePolicy> policy) override {
+    auto* dialog = new FakeSelectFileDialog(owner_->opened_callback_, listener,
+                                            std::move(policy));
+    owner_->last_dialog_ = dialog->GetWeakPtr();
+    return dialog;
+  }
 
-FakeSelectFileDialog* FakeSelectFileDialog::Factory::GetLastDialog() const {
+ private:
+  const raw_ref<ScopedFactory> owner_;
+};
+
+FakeSelectFileDialog::ScopedFactory::ScopedFactory()
+    : registration_(std::make_unique<FactoryImpl>(*this)) {}
+FakeSelectFileDialog::ScopedFactory::~ScopedFactory() = default;
+
+FakeSelectFileDialog* FakeSelectFileDialog::ScopedFactory::GetLastDialog()
+    const {
   return last_dialog_.get();
 }
 
-void FakeSelectFileDialog::Factory::SetOpenCallback(
+void FakeSelectFileDialog::ScopedFactory::SetOpenCallback(
     base::RepeatingClosure callback) {
   opened_callback_ = callback;
-}
-
-// static
-FakeSelectFileDialog::Factory* FakeSelectFileDialog::RegisterFactory() {
-  auto factory = std::make_unique<Factory>();
-  Factory* result = factory.get();
-  ui::SelectFileDialog::SetFactory(std::move(factory));
-  return result;
 }
 
 FakeSelectFileDialog::FakeSelectFileDialog(

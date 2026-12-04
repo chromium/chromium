@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/passwords/settings/password_export_controller.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -27,6 +28,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "url/gurl.h"
@@ -184,9 +186,7 @@ class PasswordExportControllerTest : public ChromeRenderViewHostTestHarness {
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
     ASSERT_TRUE(directory_.CreateUniqueTempDir());
-    // SelectFileDialog::SetFactory is responsible for freeing the memory
-    // associated with a new factory.
-    ui::SelectFileDialog::SetFactory(
+    dialog_factory_.emplace(
         std::make_unique<TestSelectFileDialogFactory>(temp_file_path()));
     controller_ = std::make_unique<PasswordExportController>(
         presenter(),
@@ -221,6 +221,7 @@ class PasswordExportControllerTest : public ChromeRenderViewHostTestHarness {
       &affiliation_service_, store_,
       /*account_store=*/nullptr};
   base::ScopedTempDir directory_;
+  std::optional<ui::ScopedSetSelectFileDialogFactory> dialog_factory_;
 };
 
 TEST_F(PasswordExportControllerTest, PasswordExport) {
@@ -255,7 +256,7 @@ TEST_F(PasswordExportControllerTest, ExportInProgressPreventsSubsequentExport) {
 }
 
 TEST_F(PasswordExportControllerTest, CancelExportFileSelection) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeCancellingSelectFileDialogFactory>());
 
   std::unique_ptr<MockPasswordManagerExporter> mock_password_manager_exporter =

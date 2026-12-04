@@ -76,6 +76,7 @@
 #include "ui/color/color_provider.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 
@@ -1002,7 +1003,7 @@ TEST_F(CustomizeChromePageHandlerTest, ChooseLocalCustomBackgroundSuccess) {
   base::MockCallback<
       CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
       callback;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<TestSelectFileDialogFactory>(false));
   EXPECT_CALL(callback, Run(_)).Times(1).WillOnce(SaveArg<0>(&success));
   EXPECT_CALL(mock_ntp_custom_background_service_,
@@ -1021,7 +1022,7 @@ TEST_F(CustomizeChromePageHandlerTest, ChooseLocalCustomBackgroundCancel) {
   base::MockCallback<
       CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
       callback;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<TestSelectFileDialogFactory>(true));
   EXPECT_CALL(callback, Run(_)).Times(1).WillOnce(SaveArg<0>(&success));
   ASSERT_EQ(0, user_action_tester().GetActionCount(
@@ -1237,7 +1238,7 @@ TEST_P(CustomizeChromePageHandlerWallpaperSearchTest,
   base::MockCallback<
       CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
       callback;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<TestSelectFileDialogFactory>(false));
 
   if (WallpaperSearchEnabled()) {

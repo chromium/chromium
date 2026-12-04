@@ -804,12 +804,11 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, MAYBE_SavePageAsMHTML) {
       base::BindRepeating(&DownloadStoredProperly, url, full_file_name, -1,
                           history::DownloadState::COMPLETE));
 
-  FakeSelectFileDialog::Factory* select_file_dialog_factory =
-      FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory select_file_dialog_factory;
   // Save page and run until the fake select file dialog opens.
   {
     base::RunLoop run_loop;
-    select_file_dialog_factory->SetOpenCallback(run_loop.QuitClosure());
+    select_file_dialog_factory.SetOpenCallback(run_loop.QuitClosure());
     chrome::SavePage(browser());
     run_loop.Run();
   }
@@ -817,17 +816,17 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, MAYBE_SavePageAsMHTML) {
 // On ChromeOS, the default should be MHTML.
 #if BUILDFLAG(IS_CHROMEOS)
   ASSERT_EQ("mhtml",
-            select_file_dialog_factory->GetLastDialog()->default_extension());
+            select_file_dialog_factory.GetLastDialog()->default_extension());
 #else
   ASSERT_EQ("html",
-            select_file_dialog_factory->GetLastDialog()->default_extension());
+            select_file_dialog_factory.GetLastDialog()->default_extension());
 #endif
 
   // Save the file as MHTML. Run until save completes.
   base::RunLoop run_loop;
   content::SavePackageFinishedObserver observer(
       browser()->GetProfile()->GetDownloadManager(), run_loop.QuitClosure());
-  ASSERT_TRUE(select_file_dialog_factory->GetLastDialog()->CallFileSelected(
+  ASSERT_TRUE(select_file_dialog_factory.GetLastDialog()->CallFileSelected(
       full_file_name, "mhtml"));
   run_loop.Run();
 
@@ -1869,21 +1868,18 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest,
   };
 
   SavePackageFilePicker::SetShouldPromptUser(true);
-  FakeSelectFileDialog::Factory* dialog_factory =
-      FakeSelectFileDialog::RegisterFactory();
-  base::ScopedClosureRunner reset_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
+  ui::FakeSelectFileDialog::ScopedFactory dialog_factory;
 
   base::RunLoop run_loop;
-  dialog_factory->SetOpenCallback(run_loop.QuitClosure());
+  dialog_factory.SetOpenCallback(run_loop.QuitClosure());
   chrome::SavePage(browser());
   run_loop.Run();
 
   EXPECT_EQ("rejected", request_fullscreen());
   EXPECT_FALSE(web_contents->IsFullscreen());
 
-  ASSERT_NE(nullptr, dialog_factory->GetLastDialog());
-  dialog_factory->GetLastDialog()->CallFileSelectionCanceled();
+  ASSERT_NE(nullptr, dialog_factory.GetLastDialog());
+  dialog_factory.GetLastDialog()->CallFileSelectionCanceled();
 
   EXPECT_EQ("entered", request_fullscreen());
 }

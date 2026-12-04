@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,13 +62,11 @@ class GlicFilePickerBrowserTest : public GlicBrowserTest {
     test_file_ = temp_dir_.GetPath().AppendASCII("test.txt");
     ASSERT_TRUE(base::WriteFile(test_file_, "hello from file picker"));
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<content::FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{test_file_}));
+    dialog_factory_.emplace(std::vector<base::FilePath>{test_file_});
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
     {
       base::ScopedAllowBlockingForTesting allow_blocking;
       EXPECT_TRUE(temp_dir_.Delete());
@@ -78,6 +77,9 @@ class GlicFilePickerBrowserTest : public GlicBrowserTest {
  protected:
   base::ScopedTempDir temp_dir_;
   base::FilePath test_file_;
+
+ private:
+  std::optional<content::ScopedSelectFileDialogFactory> dialog_factory_;
 };
 
 #if !BUILDFLAG(IS_ANDROID)

@@ -182,7 +182,6 @@ class ClientCertSourceWritableUnitTest
   }
 
   void TearDown() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
     cert_source_.reset();
 #if BUILDFLAG(IS_CHROMEOS)
     kcer::KcerFactoryAsh::ClearNssTokenMapForTesting();
@@ -380,8 +379,7 @@ TEST_P(ClientCertSourceWritableUnitTest,
       ash::prefs::kNssChapsDualWrittenCertsExist));
 #endif
 
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
 
   std::string client_1_hash_hex =
       GetTestCertHash(net::GetTestCertsDirectory().AppendASCII("client_1.pem"));
@@ -394,15 +392,14 @@ TEST_P(ClientCertSourceWritableUnitTest,
     fake_page_->set_mocked_import_password("chrome");
 
     base::test::TestFuture<void> select_file_dialog_opened_waiter;
-    factory->SetOpenCallback(
+    factory.SetOpenCallback(
         select_file_dialog_opened_waiter.GetRepeatingCallback());
 
     base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
         import_waiter;
     DoImport(import_waiter.GetCallback());
     EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-    ui::FakeSelectFileDialog* fake_file_select_dialog =
-        factory->GetLastDialog();
+    ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
     ASSERT_TRUE(fake_file_select_dialog);
     ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
         net::GetTestCertsDirectory().AppendASCII("client_1.p12"), "p12"));
@@ -618,21 +615,20 @@ TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12NotAllowedByPolicy) {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12PasswordWrong) {
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
 
   // Wrong password for the client_1.p12 file.
   fake_page_->set_mocked_import_password("wrong");
 
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
 
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_waiter;
   DoImport(import_waiter.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
       net::GetTestCertsDirectory().AppendASCII("client_1.p12"), "p12"));
@@ -647,22 +643,21 @@ TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12PasswordWrong) {
 }
 
 TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12PasswordEntryCancelled) {
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
 
   // Returning nullopt to the password entry callback signals the password
   // entry dialog was closed/cancelled without entering a password.
   fake_page_->set_mocked_import_password(std::nullopt);
 
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
 
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_waiter;
   DoImport(import_waiter.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
       net::GetTestCertsDirectory().AppendASCII("client_1.p12"), "p12"));
@@ -673,18 +668,17 @@ TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12PasswordEntryCancelled) {
 }
 
 TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12FileNotFound) {
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
 
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
 
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_waiter;
   DoImport(import_waiter.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
       base::FilePath("non-existant-file-name"), "p12"));
@@ -699,18 +693,17 @@ TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12FileNotFound) {
 }
 
 TEST_P(ClientCertSourceWritableUnitTest, ImportPkcs12FileSelectionCancelled) {
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
 
   base::test::TestFuture<void> select_file_dialog_opened_waiter;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       select_file_dialog_opened_waiter.GetRepeatingCallback());
 
   base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
       import_waiter;
   DoImport(import_waiter.GetCallback());
   EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-  ui::FakeSelectFileDialog* fake_file_select_dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
   ASSERT_TRUE(fake_file_select_dialog);
   fake_file_select_dialog->CallFileSelectionCanceled();
 
@@ -724,22 +717,20 @@ TEST_P(ClientCertSourceWritableUnitTest,
   // A certificate is required to be present for the delete dialog to display,
   // so import the test cert first.
   {
-    ui::FakeSelectFileDialog::Factory* factory =
-        ui::FakeSelectFileDialog::RegisterFactory();
+    ui::FakeSelectFileDialog::ScopedFactory factory;
 
     // The correct password for the client_1.p12 file.
     fake_page_->set_mocked_import_password("chrome");
 
     base::test::TestFuture<void> select_file_dialog_opened_waiter;
-    factory->SetOpenCallback(
+    factory.SetOpenCallback(
         select_file_dialog_opened_waiter.GetRepeatingCallback());
 
     base::test::TestFuture<certificate_manager::mojom::ActionResultPtr>
         import_waiter;
     DoImport(import_waiter.GetCallback());
     EXPECT_TRUE(select_file_dialog_opened_waiter.Wait());
-    ui::FakeSelectFileDialog* fake_file_select_dialog =
-        factory->GetLastDialog();
+    ui::FakeSelectFileDialog* fake_file_select_dialog = factory.GetLastDialog();
     ASSERT_TRUE(fake_file_select_dialog);
     ASSERT_TRUE(fake_file_select_dialog->CallFileSelected(
         net::GetTestCertsDirectory().AppendASCII("client_1.p12"), "p12"));

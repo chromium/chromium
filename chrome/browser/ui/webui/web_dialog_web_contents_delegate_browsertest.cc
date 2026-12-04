@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -166,10 +165,7 @@ IN_PROC_BROWSER_TEST_F(WebDialogWebContentsDelegateTest, DetachTest) {
 
 IN_PROC_BROWSER_TEST_F(WebDialogWebContentsDelegateTest,
                        RunFileChooserCanceledForUnsuitableProfileTest) {
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
-  base::ScopedClosureRunner factory_reset_runner(
-      base::BindOnce(&ui::SelectFileDialog::SetFactory, nullptr));
+  ui::FakeSelectFileDialog::ScopedFactory factory;
 
   // Use a non-primary OTR profile, which does not allow browser windows and
   // therefore is also unsuitable for file selection dialogs.
@@ -183,7 +179,7 @@ IN_PROC_BROWSER_TEST_F(WebDialogWebContentsDelegateTest,
   TestWebContentsDelegate delegate(otr_profile);
 
   base::RunLoop run_loop;
-  factory->SetOpenCallback(run_loop.QuitClosure());
+  factory.SetOpenCallback(run_loop.QuitClosure());
   auto listener =
       base::MakeRefCounted<TestFileSelectListener>(run_loop.QuitClosure());
   delegate.RunFileChooser(web_contents->GetPrimaryMainFrame(), listener,
@@ -191,7 +187,7 @@ IN_PROC_BROWSER_TEST_F(WebDialogWebContentsDelegateTest,
   run_loop.Run();
 
   EXPECT_TRUE(listener->canceled());
-  EXPECT_EQ(nullptr, factory->GetLastDialog());
+  EXPECT_EQ(nullptr, factory.GetLastDialog());
 }
 
 }  // namespace

@@ -19,30 +19,23 @@ namespace ui {
 
 // A test fake SelectFileDialog. Usage:
 //
-// FakeSelectFileDialog::Factory* factory =
-//   FakeSelectFileDialog::RegisterFactory();
-// factory->SetOpenCallback(open_callback);
+// FakeSelectFileDialog::ScopedFactory factory;
+// factory.SetOpenCallback(open_callback);
 //
 // Now calls to SelectFileDialog::Create() will create a |FakeSelectFileDialog|,
 // and open_callback is invoked when the dialog is opened.
 //
-// Once the dialog is opened, use factory->GetLastDialog() to access the dialog
+// Once the dialog is opened, use factory.GetLastDialog() to access the dialog
 // to query file information and select a file.
 class FakeSelectFileDialog : public SelectFileDialog {
  public:
-  // A |FakeSelectFileDialog::Factory| which creates |FakeSelectFileDialog|
-  // instances.
-  class Factory : public SelectFileDialogFactory {
+  // Installs a factory that creates fake dialogs for the lifetime of the scope.
+  class ScopedFactory {
    public:
-    Factory();
-    ~Factory() override;
-    Factory(const Factory&) = delete;
-    Factory& operator=(const Factory&) = delete;
-
-    // SelectFileDialog::Factory.
-    ui::SelectFileDialog* Create(
-        ui::SelectFileDialog::Listener* listener,
-        std::unique_ptr<ui::SelectFilePolicy> policy) override;
+    ScopedFactory();
+    ~ScopedFactory();
+    ScopedFactory(const ScopedFactory&) = delete;
+    ScopedFactory& operator=(const ScopedFactory&) = delete;
 
     // Returns the last opened dialog, or null if one has not been opened yet.
     FakeSelectFileDialog* GetLastDialog() const;
@@ -51,15 +44,11 @@ class FakeSelectFileDialog : public SelectFileDialog {
     void SetOpenCallback(base::RepeatingClosure callback);
 
    private:
+    class FactoryImpl;
     base::RepeatingClosure opened_callback_;
     base::WeakPtr<FakeSelectFileDialog> last_dialog_;
+    ScopedSetSelectFileDialogFactory registration_;
   };
-
-  // Creates a |Factory| and registers it with |SelectFileDialog::SetFactory|,
-  // which owns the new factory. This factory will create new
-  // |FakeSelectFileDialog| instances upon calls to
-  // |SelectFileDialog::Create()|.
-  static Factory* RegisterFactory();
 
   FakeSelectFileDialog(const base::RepeatingClosure& opened,
                        Listener* listener,

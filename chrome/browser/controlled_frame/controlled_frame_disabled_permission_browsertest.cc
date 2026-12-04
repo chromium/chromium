@@ -141,9 +141,6 @@ class ControlledFrameDisabledPermissionSerialTest
     context()->SetPortManagerForTesting(std::move(port_manager));
   }
 
-  void TearDownOnMainThread() override {
-    ControlledFrameDisabledPermissionTest::TearDownOnMainThread();
-  }
 
   device::FakeSerialPortManager& port_manager() { return port_manager_; }
   SerialChooserContext* context() {
@@ -363,7 +360,7 @@ IN_PROC_BROWSER_TEST_P(ControlledFrameDisabledPermissionFileSystemAccessTest,
 
   const base::FilePath test_file = CreateTestFile();
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<SelectPredeterminedFileDialogFactory>(
           std::vector<base::FilePath>{test_file}));
 

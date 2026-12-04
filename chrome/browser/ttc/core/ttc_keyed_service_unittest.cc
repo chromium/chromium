@@ -150,7 +150,8 @@ TEST_F(TtcKeyedServiceUnitTest, SavingDebugTraceNeedsInMemoryJournal) {
 // Android, where dogfood clients are only known once the accounts are.
 TEST_F(TtcKeyedServiceUnitTest, SavesDebugTraceOnceInMemoryJournalEnabled) {
   bool dialog_opened = false;
-  ui::FakeSelectFileDialog::RegisterFactory()->SetOpenCallback(
+  ui::FakeSelectFileDialog::ScopedFactory factory;
+  factory.SetOpenCallback(
       base::BindLambdaForTesting([&] { dialog_opened = true; }));
   base::test::ScopedFeatureList in_memory_journal(kTtcInMemoryJournal);
 
@@ -160,7 +161,6 @@ TEST_F(TtcKeyedServiceUnitTest, SavesDebugTraceOnceInMemoryJournalEnabled) {
   EXPECT_TRUE(dialog_opened);
 
   service_->EndSession();
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 TEST_F(TtcKeyedServiceUnitTest, StartSession) {

@@ -45,6 +45,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "url/gurl.h"
@@ -227,9 +228,7 @@ class PasswordImportControllerTest : public ChromeRenderViewHostTestHarness {
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
     ASSERT_TRUE(directory_.CreateUniqueTempDir());
-    // SelectFileDialog::SetFactory is responsible for freeing the memory
-    // associated with a new factory.
-    ui::SelectFileDialog::SetFactory(
+    dialog_factory_.emplace(
         std::make_unique<TestSelectFileDialogFactory>(temp_file_path()));
     controller_ = std::make_unique<PasswordImportController>(presenter());
 
@@ -307,10 +306,11 @@ class PasswordImportControllerTest : public ChromeRenderViewHostTestHarness {
       /*account_store=*/nullptr};
   base::ScopedTempDir directory_;
   MockImportFileDeletion import_file_deletion_callback_;
+  std::optional<ui::ScopedSetSelectFileDialogFactory> dialog_factory_;
 };
 
 TEST_F(PasswordImportControllerTest, ImportDismissedOnCanceledFileSelection) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeCancellingSelectFileDialogFactory>());
 
   base::test::TestFuture<password_manager::ImportResults> future;
@@ -461,7 +461,7 @@ TEST_F(PasswordImportControllerTest, StartingNewImportResetsFinishedImporter) {
   ASSERT_EQ(first_import_future.Get().status,
             password_manager::ImportResults::Status::SUCCESS);
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeCancellingSelectFileDialogFactory>());
   base::test::TestFuture<password_manager::ImportResults> second_import_future;
   controller().Import(web_contents(),

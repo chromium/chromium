@@ -29,8 +29,8 @@ class OmniboxEverywhereFileSelectorTest : public ChromeViewsTestBase {
 
   void SetUp() override {
     ChromeViewsTestBase::SetUp();
-    auto* factory = ui::FakeSelectFileDialog::RegisterFactory();
-    factory->SetOpenCallback(base::BindRepeating(
+    dialog_factory_.emplace();
+    dialog_factory_->SetOpenCallback(base::BindRepeating(
         [](int* count) { ++(*count); }, &dialog_opened_count_));
     widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
     widget_->SetBounds(gfx::Rect(0, 0, 600, 420));
@@ -39,7 +39,7 @@ class OmniboxEverywhereFileSelectorTest : public ChromeViewsTestBase {
 
   void TearDown() override {
     widget_.reset();
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
     ChromeViewsTestBase::TearDown();
   }
 
@@ -64,6 +64,7 @@ class OmniboxEverywhereFileSelectorTest : public ChromeViewsTestBase {
   int opened_count_ = 0;
   int closed_count_ = 0;
   int canceled_count_ = 0;
+  std::optional<ui::FakeSelectFileDialog::ScopedFactory> dialog_factory_;
 };
 
 #if BUILDFLAG(IS_MAC)

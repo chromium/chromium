@@ -1598,7 +1598,7 @@ IN_PROC_BROWSER_TEST_P(
                    ->IsPictureInPictureForceTucked());
 
   base::test::TestFuture<base::OnceClosure> picker_shown;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<TuckingTestSelectFileDialogFactory>(
           picker_shown.GetCallback()));
 
@@ -1618,7 +1618,6 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_TRUE(result.ExtractError().find("aborted") != std::string::npos)
       << result;
 
-  ui::SelectFileDialog::SetFactory(nullptr);
 
   // The pip window should be tucked once, and now it's back to non-tucked
   // state.

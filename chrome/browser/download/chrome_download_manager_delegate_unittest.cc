@@ -3884,11 +3884,8 @@ TEST_F(ChromeDownloadManagerDelegateTest, ChooseSavePath_AndroidDesktop) {
          download::features::kEnableDownloadSaveAsSystemFileDialog},
         {});
 
-    ui::FakeSelectFileDialog::Factory* factory =
-        ui::FakeSelectFileDialog::RegisterFactory();
-    factory->SetOpenCallback(base::DoNothing());
-    base::ScopedClosureRunner reset_factory(
-        base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
+    ui::FakeSelectFileDialog::ScopedFactory factory;
+    factory.SetOpenCallback(base::DoNothing());
 
     base::test::TestFuture<content::SavePackagePathPickedParams,
                            content::SavePackageDownloadCreatedCallback>
@@ -3896,7 +3893,7 @@ TEST_F(ChromeDownloadManagerDelegateTest, ChooseSavePath_AndroidDesktop) {
     delegate()->ChooseSavePath(
         web_contents(), suggested_path, FILE_PATH_LITERAL("html"),
         /*can_save_as_complete=*/true, future.GetCallback());
-    ui::FakeSelectFileDialog* dialog = factory->GetLastDialog();
+    ui::FakeSelectFileDialog* dialog = factory.GetLastDialog();
     ASSERT_NE(nullptr, dialog);
     dialog->CallFileSelectionCanceled();
   }
@@ -3927,11 +3924,8 @@ TEST_F(ChromeDownloadManagerDelegateTest, ChooseSavePath_AndroidDesktop) {
 
 TEST_F(ChromeDownloadManagerDelegateTest,
        DownloadFilePicker_DropsFullscreenForSecurity) {
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
-  factory->SetOpenCallback(base::DoNothing());
-  base::ScopedClosureRunner reset_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
+  ui::FakeSelectFileDialog::ScopedFactory factory;
+  factory.SetOpenCallback(base::DoNothing());
 
   std::unique_ptr<download::MockDownloadItem> download_item =
       CreateActiveDownloadItem(1);
@@ -3952,8 +3946,8 @@ TEST_F(ChromeDownloadManagerDelegateTest,
       future;
   DownloadFilePicker::ShowFilePicker(download_item.get(), suggested_path,
                                      future.GetCallback());
-  ASSERT_NE(nullptr, factory->GetLastDialog());
-  factory->GetLastDialog()->CallFileSelectionCanceled();
+  ASSERT_NE(nullptr, factory.GetLastDialog());
+  factory.GetLastDialog()->CallFileSelectionCanceled();
   EXPECT_EQ(DownloadConfirmationResult::CANCELED, future.Get<0>());
 
   // If exiting fullscreen destroys WebContents, the picker cancels cleanly.

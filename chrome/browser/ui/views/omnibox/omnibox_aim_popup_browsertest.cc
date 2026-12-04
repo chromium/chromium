@@ -116,10 +116,6 @@ class OmniboxAimPopupBrowserTest : public InProcessBrowserTest {
         "us");
   }
 
-  void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
-    InProcessBrowserTest::TearDownOnMainThread();
-  }
 
   void SetUpInProcessBrowserTestFixture() override {
     create_services_subscription_ =
@@ -531,10 +527,9 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimPopupKeepOpenBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !location_bar()->in_popup_state_transition(); }));
   // Register FakeSelectFileDialog factory so OmniboxPopupFileSelector uses it.
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   bool dialog_opened = false;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       base::BindLambdaForTesting([&]() { dialog_opened = true; }));
 
   OmniboxPopupFileSelector* file_selector =
@@ -571,7 +566,7 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimPopupKeepOpenBrowserTest,
               OmniboxPopupState::kAim);
 
     // Simulate cancelling the file chooser dialog.
-    ui::FakeSelectFileDialog* dialog = factory->GetLastDialog();
+    ui::FakeSelectFileDialog* dialog = factory.GetLastDialog();
     ASSERT_TRUE(dialog);
     dialog->CallFileSelectionCanceled();
 
@@ -636,7 +631,7 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimPopupKeepOpenBrowserTest,
               OmniboxPopupState::kNone);
 
     // Simulate cancelling the file chooser dialog.
-    ui::FakeSelectFileDialog* dialog = factory->GetLastDialog();
+    ui::FakeSelectFileDialog* dialog = factory.GetLastDialog();
     ASSERT_TRUE(dialog);
     dialog->CallFileSelectionCanceled();
 
@@ -660,10 +655,9 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimPopupKeepOpenBrowserTest,
       [&]() { return !location_bar()->in_popup_state_transition(); }));
 
   // Register FakeSelectFileDialog factory so OmniboxPopupFileSelector uses it.
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   bool dialog_opened = false;
-  factory->SetOpenCallback(
+  factory.SetOpenCallback(
       base::BindLambdaForTesting([&]() { dialog_opened = true; }));
 
   OmniboxPopupFileSelector* file_selector =
@@ -718,7 +712,7 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimPopupKeepOpenBrowserTest,
   // multi-file dialog with `include_all_files = true` and leaves
   // `file_types.extensions` empty when `kLensSendRawFileMediaTypes` is enabled,
   // so `CallMultiFilesSelected` works regardless of that feature state.
-  ui::FakeSelectFileDialog* dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* dialog = factory.GetLastDialog();
   ASSERT_TRUE(dialog);
   dialog->CallMultiFilesSelected({file_path});
 

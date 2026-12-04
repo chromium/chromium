@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/ash/network_ui/onc_import_message_handler.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -71,7 +72,7 @@ class OncImportMessageHandlerTest : public testing::Test {
     web_contents_ = web_contents_factory_.CreateWebContents(profile_);
     web_ui_.set_web_contents(web_contents_);
 
-    fake_factory_ = ui::FakeSelectFileDialog::RegisterFactory();
+    fake_factory_.emplace();
     fake_factory_->SetOpenCallback(base::DoNothing());
 
     auto handler = std::make_unique<OncImportMessageHandler>(
@@ -83,8 +84,7 @@ class OncImportMessageHandlerTest : public testing::Test {
 
   void TearDown() override {
     ui::DeviceDataManager::DeleteInstance();
-    fake_factory_ = nullptr;
-    ui::SelectFileDialog::SetFactory(nullptr);
+    fake_factory_.reset();
   }
 
  protected:
@@ -95,7 +95,7 @@ class OncImportMessageHandlerTest : public testing::Test {
   raw_ptr<content::WebContents> web_contents_;
   content::TestWebUI web_ui_;
   raw_ptr<OncImportMessageHandler> handler_;
-  raw_ptr<ui::FakeSelectFileDialog::Factory> fake_factory_;
+  std::optional<ui::FakeSelectFileDialog::ScopedFactory> fake_factory_;
 };
 
 TEST_F(OncImportMessageHandlerTest, ImportONCCanceled) {

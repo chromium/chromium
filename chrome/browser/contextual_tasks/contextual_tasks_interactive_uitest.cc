@@ -269,7 +269,7 @@ class ContextualTasksInteractiveUiTestBase
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
+    dialog_factory_.reset();
     ContextualTasksInteractiveTestBase::TearDownOnMainThread();
   }
 
@@ -1061,6 +1061,9 @@ class ContextualTasksInteractiveUiTestBase
  private:
   gfx::ScopedAnimationDurationScaleMode disable_animations_{
       gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION};
+
+ protected:
+  std::optional<content::ScopedSelectFileDialogFactory> dialog_factory_;
 };
 
 // TestLensSearchController that can use the real LensQueryFlowRouter (and real
@@ -1851,9 +1854,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
   base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir);
   base::FilePath file_path = test_data_dir.AppendASCII("download.pdf");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
 
@@ -1907,9 +1909,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
   base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir);
   base::FilePath file_path = test_data_dir.AppendASCII("handbag.png");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
 
@@ -2031,9 +2032,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
   base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir);
   base::FilePath file_path = test_data_dir.AppendASCII("download.pdf");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
 
@@ -2074,9 +2074,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
   base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir);
   base::FilePath file_path = test_data_dir.AppendASCII("handbag.png");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
 
@@ -2149,9 +2148,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
 
       // 3. Set factory for PDF and upload PDF
       Do(base::BindLambdaForTesting([&]() {
-        ui::SelectFileDialog::SetFactory(
-            std::make_unique<content::FakeSelectFileDialogFactory>(
-                std::vector<base::FilePath>{pdf_path}));
+        dialog_factory_.emplace(std::vector<base::FilePath>{pdf_path});
       })),
       ForceClickAddContextEntrypoint(kSidePanelId),
       ForceClickMenuButton(kSidePanelId, "fileUpload"),
@@ -2160,9 +2157,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
 
       // 4. Set factory for Image 1 and upload Image 1
       Do(base::BindLambdaForTesting([&]() {
-        ui::SelectFileDialog::SetFactory(
-            std::make_unique<content::FakeSelectFileDialogFactory>(
-                std::vector<base::FilePath>{image_path}));
+        dialog_factory_.emplace(std::vector<base::FilePath>{image_path});
       })),
       ForceClickAddContextEntrypoint(kSidePanelId),
       ForceClickMenuButton(kSidePanelId, "imageUpload"),
@@ -2170,9 +2165,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
 
       // 5. Set factory for Image 2 and upload Image 2
       Do(base::BindLambdaForTesting([&]() {
-        ui::SelectFileDialog::SetFactory(
-            std::make_unique<content::FakeSelectFileDialogFactory>(
-                std::vector<base::FilePath>{image_path}));
+        dialog_factory_.emplace(std::vector<base::FilePath>{image_path});
       })),
       ForceClickAddContextEntrypoint(kSidePanelId),
       ForceClickMenuButton(kSidePanelId, "imageUpload"),
@@ -2281,9 +2274,7 @@ IN_PROC_BROWSER_TEST_P(
 
       // 3. Set factory for PDF and upload PDF
       Do(base::BindLambdaForTesting([&]() {
-        ui::SelectFileDialog::SetFactory(
-            std::make_unique<content::FakeSelectFileDialogFactory>(
-                std::vector<base::FilePath>{pdf_path}));
+        dialog_factory_.emplace(std::vector<base::FilePath>{pdf_path});
       })),
       ForceClickAddContextEntrypoint(kSidePanelId),
       ForceClickMenuButton(kSidePanelId, "fileUpload"),
@@ -2292,9 +2283,7 @@ IN_PROC_BROWSER_TEST_P(
 
       // 4. Set factory for Image 1 and upload Image 1
       Do(base::BindLambdaForTesting([&]() {
-        ui::SelectFileDialog::SetFactory(
-            std::make_unique<content::FakeSelectFileDialogFactory>(
-                std::vector<base::FilePath>{image_path}));
+        dialog_factory_.emplace(std::vector<base::FilePath>{image_path});
       })),
       ForceClickAddContextEntrypoint(kSidePanelId),
       ForceClickMenuButton(kSidePanelId, "imageUpload"),
@@ -2302,9 +2291,7 @@ IN_PROC_BROWSER_TEST_P(
 
       // 5. Set factory for Image 2 and upload Image 2
       Do(base::BindLambdaForTesting([&]() {
-        ui::SelectFileDialog::SetFactory(
-            std::make_unique<content::FakeSelectFileDialogFactory>(
-                std::vector<base::FilePath>{image_path}));
+        dialog_factory_.emplace(std::vector<base::FilePath>{image_path});
       })),
       ForceClickAddContextEntrypoint(kSidePanelId),
       ForceClickMenuButton(kSidePanelId, "imageUpload"),
@@ -3355,9 +3342,8 @@ IN_PROC_BROWSER_TEST_P(
   base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir);
   base::FilePath file_path = test_data_dir.AppendASCII("download.pdf");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
 

@@ -973,7 +973,6 @@ class OmniboxAimUploadInteractiveTest
 
   void TearDownOnMainThread() override {
     scoped_config_.reset();
-    ui::SelectFileDialog::SetFactory(nullptr);
     OmniboxAimWebUiInteractiveTestBase::TearDownOnMainThread();
   }
 
@@ -1017,9 +1016,8 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimUploadInteractiveTest,
   ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir));
   base::FilePath file_path = test_data_dir.AppendASCII(GetParam().file_name);
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
 
   RunTestSequence(
       Do([this]() {

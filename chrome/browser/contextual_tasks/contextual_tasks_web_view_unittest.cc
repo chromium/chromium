@@ -452,11 +452,8 @@ class TestFileSelectListener : public content::FileSelectListener {
 // the "Add images" and "Add files" actions of the AI Mode input plate.
 TEST_F(ContextualTasksWebViewTest, RunFileChooserOpensFileDialog) {
   base::RunLoop run_loop;
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
-  factory->SetOpenCallback(run_loop.QuitClosure());
-  base::ScopedClosureRunner reset_factory(
-      base::BindOnce([] { ui::SelectFileDialog::SetFactory(nullptr); }));
+  ui::FakeSelectFileDialog::ScopedFactory factory;
+  factory.SetOpenCallback(run_loop.QuitClosure());
 
   web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
   std::unique_ptr<content::WebContents> web_contents =
@@ -476,7 +473,7 @@ TEST_F(ContextualTasksWebViewTest, RunFileChooserOpensFileDialog) {
   run_loop.Run();
 
   EXPECT_FALSE(listener->canceled());
-  ui::FakeSelectFileDialog* dialog = factory->GetLastDialog();
+  ui::FakeSelectFileDialog* dialog = factory.GetLastDialog();
   ASSERT_NE(dialog, nullptr);
 
   // Close the dialog so that  releases its self-reference.

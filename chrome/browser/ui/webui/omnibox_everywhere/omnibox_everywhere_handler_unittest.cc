@@ -64,7 +64,6 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
-#include "ui/shell_dialogs/select_file_dialog.h"
 #include "url/gurl.h"
 
 namespace {
@@ -1411,11 +1410,9 @@ TEST_F(OmniboxEverywhereHandlerTest,
 }
 
 TEST_F(OmniboxEverywhereHandlerTest, OpenFileUploadDialogGatingAndReuse) {
-  auto* dialog_factory = ui::FakeSelectFileDialog::RegisterFactory();
-  base::ScopedClosureRunner reset_dialog_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
   int dialog_opened_count = 0;
-  dialog_factory->SetOpenCallback(base::BindRepeating(
+  ui::FakeSelectFileDialog::ScopedFactory dialog_factory;
+  dialog_factory.SetOpenCallback(base::BindRepeating(
       [](int* count) { ++(*count); }, &dialog_opened_count));
   SetUpAimEligibilityService(/*is_fusebox_eligible=*/true);
 

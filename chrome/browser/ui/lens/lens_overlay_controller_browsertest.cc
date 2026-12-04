@@ -10588,10 +10588,9 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
       [&]() { return controller->state() == State::kBackground; }));
 
   // Register the fake file dialog factory.
-  ui::FakeSelectFileDialog::Factory* factory =
-      ui::FakeSelectFileDialog::RegisterFactory();
+  ui::FakeSelectFileDialog::ScopedFactory factory;
   bool file_dialog_opened = false;
-  factory->SetOpenCallback(base::BindRepeating(
+  factory.SetOpenCallback(base::BindRepeating(
       [](bool* opened) { *opened = true; }, &file_dialog_opened));
 
   // Test SaveAsImage when backgrounded. It should NOT open the dialog.
@@ -10629,7 +10628,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() { return file_dialog_opened; }));
 
   // Complete the dialog to avoid hanging download manager.
-  auto* dialog = factory->GetLastDialog();
+  auto* dialog = factory.GetLastDialog();
   ASSERT_TRUE(dialog);
   dialog->CallFileSelectionCanceled();
 }
