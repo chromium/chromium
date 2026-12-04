@@ -15,6 +15,10 @@ namespace segmentation_platform {
 class DeviceSwitcherResultDispatcher;
 }  // namespace segmentation_platform
 
+namespace syncer {
+class SyncService;
+}  // namespace syncer
+
 @protocol DefaultBrowserAndroidSwitcherScreenConsumer;
 @protocol DefaultBrowserScreenConsumer;
 @class DefaultBrowserScreenMediator;
@@ -50,12 +54,13 @@ class DeviceSwitcherResultDispatcher;
 @property(nonatomic, assign) BOOL UMALinkWasTapped;
 
 // Designated initializer with `authenticationService`, `accountManagerService`,
-// segmentation `dispatcher`, `templateURLService` (used to determine Lens
-// availability), and `firstRun`.
+// `syncService`, segmentation `dispatcher`, `templateURLService` (used to
+// determine Lens availability), and `firstRun`.
 - (instancetype)
      initWithAuthenticationService:(AuthenticationService*)authenticationService
              accountManagerService:
                  (ChromeAccountManagerService*)accountManagerService
+                       syncService:(syncer::SyncService*)syncService
     deviceSwitcherResultDispatcher:
         (segmentation_platform::DeviceSwitcherResultDispatcher*)dispatcher
                 templateURLService:(TemplateURLService*)templateURLService

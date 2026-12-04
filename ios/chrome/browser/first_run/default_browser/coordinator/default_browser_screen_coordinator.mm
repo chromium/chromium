@@ -31,6 +31,7 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -88,6 +89,7 @@
                                          GetForProfile(_profile)
                accountManagerService:ChromeAccountManagerServiceFactory::
                                          GetForProfile(_profile)
+                         syncService:SyncServiceFactory::GetForProfile(_profile)
       deviceSwitcherResultDispatcher:segmentation_platform::
                                          SegmentationPlatformServiceFactory::
                                              GetDispatcherForProfile(_profile)

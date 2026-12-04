@@ -27,8 +27,10 @@
 #import "components/segmentation_platform/embedder/default_model/device_switcher_model.h"
 #import "components/segmentation_platform/public/features.h"
 #import "components/signin/public/base/signin_metrics.h"
+#import "components/sync/test/test_sync_service.h"
 #import "components/web_resource/web_resource_pref_names.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/first_run/default_browser/coordinator/default_browser_screen_mediator.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_android_switcher_screen_view_controller.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_animated_screen_view_controller.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_screen_view_controller.h"
@@ -44,6 +46,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -72,6 +75,23 @@
 - (void)firstRunScreenCoordinatorWantsToBeStopped:
     (ChromeCoordinator*)coordinator {
   self.stoppedCoordinator = coordinator;
+}
+
+@end
+
+// Test implementation of `DefaultBrowserScreenMediatorDelegate`.
+@interface FakeDefaultBrowserScreenMediatorDelegate
+    : NSObject <DefaultBrowserScreenMediatorDelegate>
+@property(nonatomic, assign) BOOL evaluationFinished;
+@property(nonatomic, assign) BOOL showAndroidSwitcherPromo;
+@end
+
+@implementation FakeDefaultBrowserScreenMediatorDelegate
+
+- (void)defaultBrowserScreenMediator:(DefaultBrowserScreenMediator*)mediator
+    didFinishEvaluationWithAndroidSwitcherPromo:(BOOL)showAndroidSwitcherPromo {
+  self.evaluationFinished = YES;
+  self.showAndroidSwitcherPromo = showAndroidSwitcherPromo;
 }
 
 @end
@@ -477,6 +497,133 @@ TEST_F(DefaultBrowserScreenCoordinatorTest,
   ExpectSignalMetrics(
       first_run::DefaultBrowserPromoSegmentationResult::kNotReady,
       /*is_success=*/false);
+}
+
+// Tests that when Sync is disabled by enterprise policy, the standard promo is
+// presented synchronously without waiting for the segmentation timeout or
+// recording segmentation metrics.
+TEST_F(DefaultBrowserScreenCoordinatorTest,
+       PresentsStandardPromoImmediatelyWhenSyncDisabledByPolicy) {
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{first_run::kAndroidSwitcherDefaultBrowserPromoInFRE,
+        {{first_run::kAndroidSwitcherDefaultBrowserPromoInFREParam,
+          first_run::
+              kAndroidSwitcherDefaultBrowserPromoInFREParamSegmentationSignal}}}},
+      /*disabled_features=*/{
+          first_run::kAnimatedDefaultBrowserPromoInFRE,
+          segmentation_platform::features::kSegmentationPlatformDeviceSwitcher,
+          segmentation_platform::features::kSegmentationPlatformUmaFromSqlDb});
+  ConfigureSegmentationLabels();
+  SignIn();
+  static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_))
+      ->SetAllowedByEnterprisePolicy(false);
+
+  [coordinator_ start];
+
+  EXPECT_TRUE([navigation_controller_.topViewController
+      isMemberOfClass:[DefaultBrowserScreenViewController class]]);
+  histogram_tester_.ExpectTotalCount(
+      first_run::kDefaultBrowserPromoSegmentationResultHistogram, 0);
+}
+
+// Tests that when Sync is paused due to a persistent auth error, the standard
+// promo is presented synchronously without waiting for the segmentation timeout
+// or recording segmentation metrics.
+TEST_F(DefaultBrowserScreenCoordinatorTest,
+       PresentsStandardPromoImmediatelyWhenSyncPaused) {
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{first_run::kAndroidSwitcherDefaultBrowserPromoInFRE,
+        {{first_run::kAndroidSwitcherDefaultBrowserPromoInFREParam,
+          first_run::
+              kAndroidSwitcherDefaultBrowserPromoInFREParamSegmentationSignal}}}},
+      /*disabled_features=*/{
+          first_run::kAnimatedDefaultBrowserPromoInFRE,
+          segmentation_platform::features::kSegmentationPlatformDeviceSwitcher,
+          segmentation_platform::features::kSegmentationPlatformUmaFromSqlDb});
+  ConfigureSegmentationLabels();
+  SignIn();
+  static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_))
+      ->SetPersistentAuthError();
+
+  [coordinator_ start];
+
+  EXPECT_TRUE([navigation_controller_.topViewController
+      isMemberOfClass:[DefaultBrowserScreenViewController class]]);
+  histogram_tester_.ExpectTotalCount(
+      first_run::kDefaultBrowserPromoSegmentationResultHistogram, 0);
+}
+
+// Tests that when `SyncService` is unavailable (e.g., `--disable-sync`), the
+// mediator completes synchronously with the standard promo without waiting for
+// the segmentation timeout or recording segmentation metrics.
+TEST_F(DefaultBrowserScreenCoordinatorTest,
+       PresentsStandardPromoImmediatelyWhenSyncServiceUnavailable) {
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{first_run::kAndroidSwitcherDefaultBrowserPromoInFRE,
+        {{first_run::kAndroidSwitcherDefaultBrowserPromoInFREParam,
+          first_run::
+              kAndroidSwitcherDefaultBrowserPromoInFREParamSegmentationSignal}}}},
+      /*disabled_features=*/{
+          first_run::kAnimatedDefaultBrowserPromoInFRE,
+          segmentation_platform::features::kSegmentationPlatformDeviceSwitcher,
+          segmentation_platform::features::kSegmentationPlatformUmaFromSqlDb});
+  ConfigureSegmentationLabels();
+  SignIn();
+
+  // `AuthenticationService` DCHECKs a non-null `SyncService`, so construct the
+  // mediator directly to exercise its null `syncService` guard.
+  DefaultBrowserScreenMediator* mediator = [[DefaultBrowserScreenMediator alloc]
+       initWithAuthenticationService:AuthenticationServiceFactory::
+                                         GetForProfile(profile_)
+               accountManagerService:ChromeAccountManagerServiceFactory::
+                                         GetForProfile(profile_)
+                         syncService:nullptr
+      deviceSwitcherResultDispatcher:segmentation_platform::
+                                         SegmentationPlatformServiceFactory::
+                                             GetDispatcherForProfile(profile_)
+                  templateURLService:ios::TemplateURLServiceFactory::
+                                         GetForProfile(profile_)
+                            firstRun:YES];
+  FakeDefaultBrowserScreenMediatorDelegate* mediator_delegate =
+      [[FakeDefaultBrowserScreenMediatorDelegate alloc] init];
+  mediator.delegate = mediator_delegate;
+
+  [mediator startPromoEvaluation];
+
+  EXPECT_TRUE(mediator_delegate.evaluationFinished);
+  EXPECT_FALSE(mediator_delegate.showAndroidSwitcherPromo);
+  histogram_tester_.ExpectTotalCount(
+      first_run::kDefaultBrowserPromoSegmentationResultHistogram, 0);
+
+  mediator.delegate = nil;
+  [mediator disconnect];
+}
+
+// Tests that when Sync transport is still initializing (as immediately after
+// FRE sign-in), segmentation evaluation still runs instead of short-circuiting.
+TEST_F(DefaultBrowserScreenCoordinatorTest,
+       EvaluatesSegmentationWhenSyncTransportIsInitializing) {
+  EnableVariation(
+      first_run::AndroidSwitcherDefaultBrowserPromoInFREVariationType::
+          kSegmentationSignal);
+  ConfigureSegmentationLabels(std::vector<std::string>{
+      segmentation_platform::DeviceSwitcherModel::kAndroidPhoneLabel});
+  SignIn();
+  static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_))
+      ->SetMaxTransportState(syncer::SyncService::TransportState::INITIALIZING);
+
+  [coordinator_ start];
+
+  ExpectGoogleEcosystemCopy();
+  ExpectSignalMetrics(
+      first_run::DefaultBrowserPromoSegmentationResult::kAndroidSwitcher,
+      /*is_success=*/true);
 }
 
 // Tests that when `kNotSyncedLabel` is present in the segmentation result, the

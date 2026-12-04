@@ -27,6 +27,7 @@
 #import "components/segmentation_platform/embedder/default_model/device_switcher_model.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_result_dispatcher.h"
 #import "components/segmentation_platform/public/result.h"
+#import "components/sync/service/sync_service.h"
 #import "components/web_resource/web_resource_pref_names.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_android_switcher_screen_consumer.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_screen_consumer.h"
@@ -166,6 +167,8 @@ void RecordDeviceSwitcherSignalMetrics(
   raw_ptr<AuthenticationService> _authenticationService;
   // Account manager service providing on-device identities for the profile.
   raw_ptr<ChromeAccountManagerService> _accountManagerService;
+  // Sync service used to check whether Sync transport can run for DeviceInfo.
+  raw_ptr<syncer::SyncService> _syncService;
   // Dispatcher providing device switcher segmentation classification results.
   raw_ptr<segmentation_platform::DeviceSwitcherResultDispatcher>
       _deviceSwitcherResultDispatcher;
@@ -188,6 +191,7 @@ void RecordDeviceSwitcherSignalMetrics(
      initWithAuthenticationService:(AuthenticationService*)authenticationService
              accountManagerService:
                  (ChromeAccountManagerService*)accountManagerService
+                       syncService:(syncer::SyncService*)syncService
     deviceSwitcherResultDispatcher:
         (segmentation_platform::DeviceSwitcherResultDispatcher*)dispatcher
                 templateURLService:(TemplateURLService*)templateURLService
@@ -197,6 +201,7 @@ void RecordDeviceSwitcherSignalMetrics(
     _firstRun = firstRun;
     _authenticationService = authenticationService;
     _accountManagerService = accountManagerService;
+    _syncService = syncService;
     _deviceSwitcherResultDispatcher = dispatcher;
     _templateURLService = templateURLService;
     _UMAReportingUserChoice = kDefaultMetricsReportingCheckboxValue;
@@ -238,6 +243,7 @@ void RecordDeviceSwitcherSignalMetrics(
   _localState = nullptr;
   _authenticationService = nullptr;
   _accountManagerService = nullptr;
+  _syncService = nullptr;
   _deviceSwitcherResultDispatcher = nullptr;
   _templateURLService = nullptr;
 }
@@ -315,10 +321,15 @@ void RecordDeviceSwitcherSignalMetrics(
   }
 
   // Segmentation classification relies on Sync DeviceInfo, which requires a
-  // signed-in primary account. The dispatcher can also be null in tests where
-  // SegmentationPlatformService is unavailable.
+  // signed-in primary account and an enabled, unpaused Sync transport. The
+  // sync service or dispatcher can also be null in tests or with
+  // `--disable-sync`.
   if (!_authenticationService ||
-      !_authenticationService->HasPrimaryIdentity() ||
+      !_authenticationService->HasPrimaryIdentity() || !_syncService ||
+      _syncService->GetTransportState() ==
+          syncer::SyncService::TransportState::DISABLED ||
+      _syncService->GetTransportState() ==
+          syncer::SyncService::TransportState::PAUSED ||
       !_deviceSwitcherResultDispatcher) {
     [self notifyEvaluationFinishedWithAndroidSwitcherPromo:NO];
     return;

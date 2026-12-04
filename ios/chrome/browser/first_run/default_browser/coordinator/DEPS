@@ -9,5 +9,6 @@ include_rules = [
   "+ios/chrome/browser/search_engines/model/template_url_service_factory.h",
   "+ios/chrome/browser/segmentation_platform/model",
   "+ios/chrome/browser/signin/model",
+  "+ios/chrome/browser/sync/model/sync_service_factory.h",
   # keep-sorted end
 ]
