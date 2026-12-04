@@ -8,14 +8,18 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "base/atomicops.h"
+#include "base/bit_cast.h"
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
@@ -88,15 +92,21 @@ class PersistentHistogramAllocatorTest : public testing::Test {
   }
 
   static std::unique_ptr<PersistentHistogramAllocator>
-  WrapAllocatorMemoryReadWrite(const PersistentMemoryAllocator* source) {
-    return std::make_unique<PersistentHistogramAllocator>(
+  WrapAllocatorMemoryReadWrite(const PersistentMemoryAllocator* source,
+                               bool use_local_ranges_manager = false) {
+    auto recovery = std::make_unique<PersistentHistogramAllocator>(
         std::make_unique<PersistentMemoryAllocator>(
             const_cast<void*>(source->data()), source->size(), 0, 0, "",
             PersistentMemoryAllocator::kReadWrite));
+    if (use_local_ranges_manager) {
+      recovery->SetRangesManager(new RangesManager());
+    }
+    return recovery;
   }
 
   std::unique_ptr<PersistentHistogramAllocator> CreateChildRecoveryAllocator(
-      FunctionRef<void()> populate_child) {
+      FunctionRef<void()> populate_child,
+      bool use_local_ranges_manager = false) {
     std::unique_ptr<StatisticsRecorder> local_sr =
         StatisticsRecorder::CreateTemporaryForTesting();
     GlobalHistogramAllocator* old_allocator =
@@ -109,7 +119,8 @@ class PersistentHistogramAllocatorTest : public testing::Test {
         GlobalHistogramAllocator::ReleaseForTesting();
     local_sr.reset();
     GlobalHistogramAllocator::Set(old_allocator);
-    return WrapAllocatorMemoryReadWrite(child_allocator->memory_allocator());
+    return WrapAllocatorMemoryReadWrite(child_allocator->memory_allocator(),
+                                        use_local_ranges_manager);
   }
 
   std::unique_ptr<StatisticsRecorder> statistics_recorder_;
@@ -303,13 +314,18 @@ TEST_F(PersistentHistogramAllocatorTest, FileReadonlyRecovery) {
       kHistogramName, kLinearHistogramName, kBooleanHistogramName,
       kCustomHistogramName, kSparseHistogramName};
 
-  // Verify recovery of all histograms from read-only PMA.
+  // Verify recovery of all histograms from read-only PMA. Process-local flags
+  // (`kCallbackExists` and `kIPCSerializationSourceFlag`) are masked out on
+  // recovery while all valid persistent flags are preserved.
+  constexpr int32_t kExpectedRecoveredFlags =
+      HistogramBase::kAllFlags & ~(HistogramBase::kCallbackExists |
+                                   HistogramBase::kIPCSerializationSourceFlag);
   std::unique_ptr<base::HistogramBase> recovered;
   for (const char* expected_name : kExpectedNames) {
     recovered = it.GetNext();
     ASSERT_TRUE(recovered);
     EXPECT_EQ(expected_name, recovered->histogram_name());
-    EXPECT_TRUE(recovered->HasFlags(HistogramBase::kAllFlags));
+    EXPECT_EQ(kExpectedRecoveredFlags, recovered->flags());
     EXPECT_EQ(1, recovered->SnapshotSamples()->TotalCount());
   }
 
@@ -1164,6 +1180,21 @@ TEST_F(PersistentHistogramAllocatorTest, MergeExemptHistogramWithNameOverride) {
 
 namespace {
 
+template <typename T>
+  requires(std::is_integral_v<T>)
+void AtomicStoreRelaxed(T& field, T value) {
+  if constexpr (sizeof(T) <= sizeof(void*)) {
+    std::atomic_ref<T>(field).store(value, std::memory_order_relaxed);
+  } else {
+    auto bytes = base::bit_cast<std::array<uint8_t, sizeof(T)>>(value);
+    auto field_bytes = base::byte_span_from_ref(field);
+    for (size_t i = 0; i < bytes.size(); ++i) {
+      std::atomic_ref<uint8_t>(field_bytes[i])
+          .store(bytes[i], std::memory_order_relaxed);
+    }
+  }
+}
+
 base::span<char> GetMutableNameArea(
     PersistentHistogramAllocator::PersistentHistogramData* data,
     size_t alloc_size) {
@@ -1172,6 +1203,21 @@ base::span<char> GetMutableNameArea(
   return UNSAFE_BUFFERS(base::span(reinterpret_cast<char*>(data), alloc_size))
       .subspan<offsetof(PersistentHistogramAllocator::PersistentHistogramData,
                         name)>();
+}
+
+base::span<HistogramBase::Sample32> GetMutableRangesSpan(
+    PersistentMemoryAllocator* allocator,
+    PersistentMemoryAllocator::Reference ranges_ref,
+    size_t ranges_size) {
+  HistogramBase::Sample32* ranges_data =
+      allocator->GetAsArray<HistogramBase::Sample32>(
+          ranges_ref, PersistentMemoryAllocator::kTypeIdAny, ranges_size);
+  if (!ranges_data) {
+    return {};
+  }
+  // SAFETY: `GetAsArray()` guarantees `ranges_size` valid elements at
+  // `ranges_data`.
+  return UNSAFE_BUFFERS(base::span(ranges_data, ranges_size));
 }
 
 PersistentHistogramAllocator::PersistentHistogramData*
@@ -1453,8 +1499,7 @@ TEST_F(PersistentHistogramAllocatorTest, GetHistogramConcurrentNameMutation) {
 
   auto write_name_relaxed = [&](std::string_view name) {
     for (size_t i = 0; i < name.size(); ++i) {
-      std::atomic_ref<char>(name_area[i])
-          .store(name[i], std::memory_order_relaxed);
+      AtomicStoreRelaxed(name_area[i], name[i]);
     }
   };
 
@@ -1700,6 +1745,343 @@ TEST_F(PersistentHistogramAllocatorTest, GetHistogramCachesMetadataIdsLocally) {
     }
   }
   EXPECT_EQ(2u, recovered_count);
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       GetHistogramRejectsInvalidMetadataIds) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  PersistentHistogramAllocator local_allocator(
+      std::make_unique<LocalPersistentMemoryAllocator>(
+          kAllocatorMemorySize, 0, "InvalidMetadataIdsTest"));
+
+  PersistentMemoryAllocator::Reference ref = 0;
+  size_t alloc_size = 0;
+  PersistentHistogramData* data = InitRawSparseHistogram(
+      local_allocator, "InvalidMetadataIds", &ref, &alloc_size);
+  ASSERT_TRUE(data);
+  const uint64_t valid_hash = data->samples_metadata.id;
+
+  // Reject `samples_id == 0`.
+  data->samples_metadata.id = 0;
+  data->logged_metadata.id = 1;
+  EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref));
+
+  // Reject `logged_id == 0`.
+  data->samples_metadata.id = valid_hash;
+  data->logged_metadata.id = 0;
+  EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref));
+
+  // Reject `samples_id == UINT64_MAX`, where sparse `expected_logged_id`
+  // wraps to 0.
+  data->samples_metadata.id = std::numeric_limits<uint64_t>::max();
+  data->logged_metadata.id = 0;
+  EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref));
+
+  data->logged_metadata.id = 1;
+  EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref));
+
+  // Restoring the valid metadata IDs allows recovery to succeed.
+  data->samples_metadata.id = valid_hash;
+  data->logged_metadata.id = valid_hash + 1;
+  EXPECT_NE(nullptr, local_allocator.GetHistogram(ref));
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       GetHistogramRejectsInvalidHistogramType) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator(
+          [] {
+            Histogram::FactoryGet("InvalidTypeMetric", 1, 100, 10,
+                                  HistogramBase::kUmaTargetedHistogramFlag);
+          },
+          /*use_local_ranges_manager=*/true);
+
+  PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+  PersistentMemoryAllocator::Reference ref =
+      mem_iter.GetNextOfType<PersistentHistogramData>();
+  ASSERT_NE(0u, ref);
+
+  // Baseline histogram (with valid `ranges_ref`, `bucket_count`, `minimum`,
+  // `maximum`, and `ranges_checksum`) recovers cleanly.
+  ASSERT_NE(nullptr, recovery->GetHistogram(ref));
+
+  PersistentHistogramData* data =
+      recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(ref);
+  ASSERT_TRUE(data);
+
+  for (int32_t invalid_type : {static_cast<int32_t>(DUMMY_HISTOGRAM), -1,
+                               std::numeric_limits<int32_t>::min(), 999}) {
+    data->histogram_type = invalid_type;
+    EXPECT_EQ(nullptr, recovery->GetHistogram(ref)) << invalid_type;
+  }
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       GetHistogramMasksInvalidAndProcessLocalFlags) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator(
+          [] {
+            Histogram::FactoryGet("FlagMaskNumeric", 1, 100, 10,
+                                  HistogramBase::kUmaTargetedHistogramFlag);
+            SparseHistogram::FactoryGet(
+                "FlagMaskSparse", HistogramBase::kUmaTargetedHistogramFlag);
+          },
+          /*use_local_ranges_manager=*/true);
+
+  constexpr int32_t kValidPersistentFlags =
+      HistogramBase::kUmaTargetedHistogramFlag |
+      HistogramBase::kUmaStabilityHistogramFlag | HistogramBase::kIsPersistent |
+      HistogramBase::kExemptFromNameMappingFlag;
+  constexpr int32_t kDisallowedFlags = static_cast<int32_t>(
+      uint32_t{HistogramBase::kCallbackExists} |
+      uint32_t{HistogramBase::kIPCSerializationSourceFlag} |
+      0x80u |        // Retired `kPumaRcTargetedHistogramFlag`.
+      0x4u | 0x8u |  // Undefined low bits.
+      0x200u | (1u << 15) | 0xFFFF0000u);
+
+  PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+  size_t checked_count = 0;
+  while (PersistentMemoryAllocator::Reference ref =
+             mem_iter.GetNextOfType<PersistentHistogramData>()) {
+    PersistentHistogramData* data =
+        recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(ref);
+    ASSERT_TRUE(data);
+    ++checked_count;
+
+    // Process-local, legacy, and undefined/high bits are masked out while valid
+    // persistent flags are preserved.
+    data->flags = kValidPersistentFlags | kDisallowedFlags;
+    std::unique_ptr<HistogramBase> recovered = recovery->GetHistogram(ref);
+    ASSERT_TRUE(recovered);
+    EXPECT_EQ(kValidPersistentFlags, recovered->flags());
+    EXPECT_FALSE(recovered->HasFlags(HistogramBase::kCallbackExists));
+    EXPECT_FALSE(
+        recovered->HasFlags(HistogramBase::kIPCSerializationSourceFlag));
+    EXPECT_EQ(0, recovered->flags() & 0x80);
+    EXPECT_EQ(0, recovered->flags() & ~HistogramBase::kAllFlags);
+
+    // If only disallowed bits are set, recovery yields `kNoFlags`.
+    data->flags = kDisallowedFlags;
+    std::unique_ptr<HistogramBase> stripped = recovery->GetHistogram(ref);
+    ASSERT_TRUE(stripped);
+    EXPECT_EQ(HistogramBase::kNoFlags, stripped->flags());
+  }
+  EXPECT_EQ(2u, checked_count);
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       GetHistogramRejectsInvalidBucketRanges) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator(
+          [] {
+            Histogram::FactoryGet("InvalidRangesMetric", 2, 100, 10,
+                                  HistogramBase::kUmaTargetedHistogramFlag);
+          },
+          /*use_local_ranges_manager=*/true);
+
+  PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+  PersistentMemoryAllocator::Reference ref =
+      mem_iter.GetNextOfType<PersistentHistogramData>();
+  ASSERT_NE(0u, ref);
+  ASSERT_NE(nullptr, recovery->GetHistogram(ref));
+
+  PersistentHistogramData* data =
+      recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(ref);
+  ASSERT_TRUE(data);
+  const size_t ranges_size = data->bucket_count + 1;
+  base::span<HistogramBase::Sample32> ranges_span = GetMutableRangesSpan(
+      recovery->memory_allocator(), data->ranges_ref, ranges_size);
+  ASSERT_EQ(ranges_size, ranges_span.size());
+  ASSERT_GE(ranges_size, 4u);
+  const uint32_t valid_checksum = data->ranges_checksum;
+
+  auto update_checksum = [&] {
+    data->ranges_checksum = BucketRanges::CalculateChecksum(ranges_span);
+  };
+
+  // Reject `range(0) != 0` even when non-negative, strictly increasing
+  // (`1 < minimum`), and checksum-valid, as well as negative `range(0)`.
+  ranges_span[0] = 1;
+  update_checksum();
+  EXPECT_EQ(nullptr, recovery->GetHistogram(ref));
+  ranges_span[0] = -1;
+  update_checksum();
+  EXPECT_EQ(nullptr, recovery->GetHistogram(ref));
+  ranges_span[0] = 0;
+
+  // Reject duplicate or decreasing interior ranges even with a valid checksum.
+  const HistogramBase::Sample32 valid_interior = ranges_span[2];
+  ranges_span[2] = ranges_span[1];
+  update_checksum();
+  EXPECT_EQ(nullptr, recovery->GetHistogram(ref));
+  ranges_span[2] = ranges_span[1] - 1;
+  update_checksum();
+  EXPECT_EQ(nullptr, recovery->GetHistogram(ref));
+  ranges_span[2] = valid_interior;
+
+  // Reject `range(bucket_count) != kSampleType_MAX` even when strictly
+  // increasing with a valid checksum and matching `minimum`/`maximum`.
+  ranges_span[data->bucket_count] = data->maximum + 1;
+  update_checksum();
+  EXPECT_EQ(nullptr, recovery->GetHistogram(ref));
+
+  // Restoring the sentinel endpoints and checksum allows recovery to succeed.
+  ranges_span[data->bucket_count] = HistogramBase::kSampleType_MAX;
+  data->ranges_checksum = valid_checksum;
+  EXPECT_NE(nullptr, recovery->GetHistogram(ref));
+
+  // Reject `bucket_count == UINT32_MAX` cleanly without uint32_t overflow.
+  const uint32_t valid_bucket_count = data->bucket_count;
+  data->bucket_count = std::numeric_limits<uint32_t>::max();
+  EXPECT_EQ(nullptr, recovery->GetHistogram(ref));
+  data->bucket_count = valid_bucket_count;
+  EXPECT_NE(nullptr, recovery->GetHistogram(ref));
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       GetHistogramConcurrentSharedMemoryMutation) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  constexpr std::string_view kNameA = "ConcurrentMetricA";
+  constexpr std::string_view kNameB = "Different_MetricB";
+  static_assert(kNameA.size() == kNameB.size());
+  const uint64_t hash_a = HashMetricName(kNameA);
+  const uint64_t hash_b = HashMetricName(kNameB);
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator(
+          [&] {
+            Histogram::FactoryGet(kNameA, 1, 100, 10,
+                                  HistogramBase::kUmaTargetedHistogramFlag);
+          },
+          /*use_local_ranges_manager=*/true);
+
+  PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+  PersistentMemoryAllocator::Reference ref =
+      mem_iter.GetNextOfType<PersistentHistogramData>();
+  ASSERT_NE(0u, ref);
+
+  size_t alloc_size = 0;
+  PersistentHistogramData* data =
+      recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(
+          ref, &alloc_size);
+  ASSERT_TRUE(data);
+  base::span<char> name_area = GetMutableNameArea(data, alloc_size);
+  ASSERT_GT(name_area.size(), kNameA.size());
+
+  const int32_t valid_minimum = data->minimum;
+  const int32_t valid_maximum = data->maximum;
+  const uint32_t valid_bucket_count = data->bucket_count;
+  const PersistentMemoryAllocator::Reference valid_ranges_ref =
+      data->ranges_ref;
+  const uint32_t valid_ranges_checksum = data->ranges_checksum;
+  const size_t valid_ranges_size = valid_bucket_count + 1;
+  base::span<HistogramBase::Sample32> ranges_span = GetMutableRangesSpan(
+      recovery->memory_allocator(), valid_ranges_ref, valid_ranges_size);
+  ASSERT_EQ(valid_ranges_size, ranges_span.size());
+  const std::vector<HistogramBase::Sample32> valid_ranges(ranges_span.begin(),
+                                                          ranges_span.end());
+
+  WaitableEvent started;
+  std::atomic<bool> stop{false};
+  LambdaDelegate delegate([&] {
+    size_t iteration = 0;
+    do {
+      const bool use_b = (iteration & 1u) != 0;
+      const std::string_view target_name = use_b ? kNameB : kNameA;
+      const int32_t target_type = use_b ? SPARSE_HISTOGRAM : HISTOGRAM;
+      const int32_t target_flags =
+          use_b ? (HistogramBase::kUmaTargetedHistogramFlag |
+                   HistogramBase::kIsPersistent |
+                   HistogramBase::kExemptFromNameMappingFlag)
+                : (HistogramBase::kUmaTargetedHistogramFlag |
+                   HistogramBase::kIsPersistent);
+      const uint64_t target_samples_id = use_b ? hash_b : hash_a;
+      const uint64_t target_logged_id = use_b ? hash_b + 1 : hash_a;
+
+      for (size_t i = 0; i < target_name.size(); ++i) {
+        AtomicStoreRelaxed(name_area[i], target_name[i]);
+      }
+      AtomicStoreRelaxed(data->histogram_type, target_type);
+      AtomicStoreRelaxed(data->flags, target_flags);
+      AtomicStoreRelaxed(data->minimum, use_b ? -5 : valid_minimum);
+      AtomicStoreRelaxed(data->maximum, use_b ? 0 : valid_maximum);
+      AtomicStoreRelaxed(data->bucket_count, use_b ? 1u : valid_bucket_count);
+      AtomicStoreRelaxed(data->ranges_ref, use_b ? 0u : valid_ranges_ref);
+      AtomicStoreRelaxed(data->ranges_checksum,
+                         use_b ? (valid_ranges_checksum ^ 0xFFFFFFFFu)
+                               : valid_ranges_checksum);
+      for (size_t i = 0; i < valid_ranges.size(); ++i) {
+        const HistogramBase::Sample32 val =
+            use_b ? (i == 0 ? -1 : valid_ranges[i] ^ 0x55) : valid_ranges[i];
+        AtomicStoreRelaxed(ranges_span[i], val);
+      }
+      AtomicStoreRelaxed(data->samples_metadata.id, target_samples_id);
+      AtomicStoreRelaxed(data->logged_metadata.id, target_logged_id);
+      if (++iteration == 1) {
+        started.Signal();
+      } else if ((iteration & 15u) == 0) {
+        PlatformThread::YieldCurrentThread();
+      }
+    } while (!stop.load(std::memory_order_relaxed));
+  });
+  DelegateSimpleThread mutator(&delegate, "ShmHistogramMutator");
+  mutator.Start();
+  started.Wait();
+
+  auto verify_recovered = [&](const HistogramBase& h) {
+    const std::string first_read(h.histogram_name());
+    const std::string second_read(h.histogram_name());
+    EXPECT_EQ(first_read, second_read);
+    EXPECT_EQ(HashMetricName(first_read), h.name_hash());
+    if (first_read == kNameA) {
+      ASSERT_EQ(HISTOGRAM, h.GetHistogramType());
+      const auto& hist = static_cast<const Histogram&>(h);
+      EXPECT_EQ(valid_minimum, hist.declared_min());
+      EXPECT_EQ(valid_maximum, hist.declared_max());
+      EXPECT_EQ(valid_bucket_count, hist.bucket_count());
+      EXPECT_TRUE(hist.bucket_ranges()->HasValidChecksum());
+    } else {
+      EXPECT_EQ(kNameB, first_read);
+      EXPECT_EQ(SPARSE_HISTOGRAM, h.GetHistogramType());
+    }
+  };
+
+  size_t success_count = 0;
+  for (int i = 0; i < 500 || (success_count == 0 && i < 2000); ++i) {
+    std::unique_ptr<HistogramBase> h = recovery->GetHistogram(ref);
+    if (!h) {
+      if (i >= 500) {
+        PlatformThread::YieldCurrentThread();
+      }
+      continue;
+    }
+    ++success_count;
+    verify_recovered(*h);
+  }
+
+  stop.store(true, std::memory_order_relaxed);
+  mutator.Join();
+
+  // After the mutator exits its do-while loop, shared memory holds a complete
+  // consistent state (A or B); verify recovery succeeds deterministically so
+  // the test cannot pass vacuously even if every concurrent read saw a torn
+  // snapshot on a heavily loaded bot.
+  std::unique_ptr<HistogramBase> final_h = recovery->GetHistogram(ref);
+  ASSERT_TRUE(final_h);
+  verify_recovered(*final_h);
 }
 
 }  // namespace base

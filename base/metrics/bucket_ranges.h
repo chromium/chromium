@@ -36,7 +36,9 @@ class BASE_EXPORT BucketRanges {
   typedef std::vector<HistogramBase::Sample32> Ranges;
 
   explicit BucketRanges(size_t num_ranges);
-  explicit BucketRanges(base::span<const HistogramBase::Sample32> data);
+  // Constructs from already-validated `ranges` and a precomputed `checksum`
+  // matching `CalculateChecksum(ranges)`.
+  BucketRanges(Ranges ranges, uint32_t checksum);
 
   BucketRanges(const BucketRanges&) = delete;
   BucketRanges& operator=(const BucketRanges&) = delete;
@@ -61,6 +63,8 @@ class BASE_EXPORT BucketRanges {
 
   // Checksum methods to verify whether the ranges are corrupted (e.g. bad
   // memory access).
+  static uint32_t CalculateChecksum(
+      base::span<const HistogramBase::Sample32> ranges);
   uint32_t CalculateChecksum() const;
   bool HasValidChecksum() const;
   void ResetChecksum();

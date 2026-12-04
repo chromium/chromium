@@ -6,6 +6,9 @@
 
 #include <stdint.h>
 
+#include <utility>
+
+#include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace base {
@@ -74,53 +77,23 @@ TEST(BucketRangesTest, Checksum) {
   EXPECT_TRUE(ranges.HasValidChecksum());
 }
 
-TEST(BucketRangesTest, FromData) {
-  // Known good value #1
-  {
-    BucketRanges ranges({0, 1, 2});
-    EXPECT_EQ(ranges.size(), 3);
-    EXPECT_EQ(ranges.range(0), 0);
-    EXPECT_EQ(ranges.range(1), 1);
-    EXPECT_EQ(ranges.range(2), 2);
-    EXPECT_EQ(ranges.checksum(), 289217253u);
-  }
-  // Known good value #2
-  {
-    BucketRanges ranges({0, 1, 3});
-    EXPECT_EQ(ranges.size(), 3);
-    EXPECT_EQ(ranges.range(0), 0);
-    EXPECT_EQ(ranges.range(1), 1);
-    EXPECT_EQ(ranges.range(2), 3);
-    EXPECT_EQ(ranges.checksum(), 2843835776u);
-  }
+TEST(BucketRangesTest, ConstructFromValidatedRanges) {
+  EXPECT_EQ(0u, BucketRanges::CalculateChecksum({}));
 
-  // Must be non-empty.
-  {
-    BucketRanges ranges({});
-    EXPECT_EQ(ranges.size(), 0);
-    EXPECT_EQ(ranges.checksum(), 0);
-  }
+  BucketRanges::Ranges raw_ranges = {0, 1, 3};
+  const uint32_t checksum = BucketRanges::CalculateChecksum(raw_ranges);
+  EXPECT_EQ(2843835776u, checksum);
 
-  // Must be non-negative.
-  {
-    BucketRanges ranges({-1, 1, 2});
-    EXPECT_EQ(ranges.size(), 0);
-    EXPECT_EQ(ranges.checksum(), 0);
-  }
+  BucketRanges ranges(std::move(raw_ranges), checksum);
+  ASSERT_EQ(3u, ranges.size());
+  EXPECT_EQ(0, ranges.range(0));
+  EXPECT_EQ(1, ranges.range(1));
+  EXPECT_EQ(3, ranges.range(2));
+  EXPECT_EQ(checksum, ranges.checksum());
+  EXPECT_TRUE(ranges.HasValidChecksum());
 
-  // Must be in sorted order.
-  {
-    BucketRanges ranges({0, 2, 1});
-    EXPECT_EQ(ranges.size(), 0);
-    EXPECT_EQ(ranges.checksum(), 0);
-  }
-
-  // Must not contain duplicate values
-  {
-    BucketRanges ranges({0, 0, 1});
-    EXPECT_EQ(ranges.size(), 0);
-    EXPECT_EQ(ranges.checksum(), 0);
-  }
+  EXPECT_DCHECK_DEATH(
+      BucketRanges(BucketRanges::Ranges{0, 1, 3}, checksum ^ 1));
 }
 
 }  // namespace

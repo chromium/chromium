@@ -763,6 +763,50 @@ TEST_F(PersistentMemoryAllocatorTest, SmallReadWriteSegment) {
   EXPECT_TRUE(allocator.IsCorrupt());
 }
 
+namespace {
+
+struct AtomicLoadTestValues {
+  static constexpr uint32_t kPersistentTypeId = 42;
+  static constexpr size_t kExpectedInstanceSize = 24;
+  uint64_t u64;
+  int32_t i32;
+  uint32_t u32;
+  char ch;
+  char padding[7];
+};
+static_assert(sizeof(AtomicLoadTestValues) ==
+              AtomicLoadTestValues::kExpectedInstanceSize);
+
+}  // namespace
+
+TEST_F(PersistentMemoryAllocatorTest, AtomicLoadHelpers) {
+  AtomicLoadTestValues* values = allocator_->New<AtomicLoadTestValues>();
+  ASSERT_TRUE(values);
+  values->u64 = 0x0123456789ABCDEFull;
+  values->i32 = -123456789;
+  values->u32 = 0xDEADBEEFu;
+  values->ch = 'Z';
+
+  EXPECT_EQ('Z', PersistentMemoryAllocator::AtomicLoadRelaxed(values->ch));
+  EXPECT_EQ(-123456789,
+            PersistentMemoryAllocator::AtomicLoadRelaxed(values->i32));
+  EXPECT_EQ(0xDEADBEEFu,
+            PersistentMemoryAllocator::AtomicLoadRelaxed(values->u32));
+  EXPECT_EQ(
+      0x0123456789ABCDEFull,
+      PersistentMemoryAllocator::AtomicLoadPossiblyTearing64(values->u64));
+
+  const AtomicLoadTestValues& const_values = *values;
+  EXPECT_EQ('Z', PersistentMemoryAllocator::AtomicLoadRelaxed(const_values.ch));
+  EXPECT_EQ(-123456789,
+            PersistentMemoryAllocator::AtomicLoadRelaxed(const_values.i32));
+  EXPECT_EQ(0xDEADBEEFu,
+            PersistentMemoryAllocator::AtomicLoadRelaxed(const_values.u32));
+  EXPECT_EQ(
+      0x0123456789ABCDEFull,
+      PersistentMemoryAllocator::AtomicLoadPossiblyTearing64(const_values.u64));
+}
+
 //----- LocalPersistentMemoryAllocator -----------------------------------------
 
 TEST(LocalPersistentMemoryAllocatorTest, CreationTest) {

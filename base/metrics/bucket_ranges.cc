@@ -4,52 +4,40 @@
 
 #include "base/metrics/bucket_ranges.h"
 
-#include <algorithm>
-#include <cmath>
+#include <utility>
 
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/metrics/crc32.h"
 
 namespace base {
 
-namespace {
-
-constexpr bool is_sorted_and_unique(
-    base::span<const HistogramBase::Sample32> c) {
-  // Return true if we cannot find any adjacent pair {a, b} where a >= b.
-  return std::ranges::adjacent_find(
-             c, std::greater_equal<HistogramBase::Sample32>()) == c.end();
-}
-
-}  // namespace
-
 BucketRanges::BucketRanges(size_t num_ranges)
     : ranges_(num_ranges, 0), checksum_(0) {}
 
-BucketRanges::BucketRanges(base::span<const HistogramBase::Sample32> data)
-    : ranges_(data.begin(), data.end()), checksum_(0) {
-  // Because the range values must be in sorted order, it suffices to only
-  // validate that the first one is non-negative.
-  if (!ranges_.empty() && ranges_[0] >= 0 && is_sorted_and_unique(ranges_)) {
-    ResetChecksum();
-  } else {
-    ranges_.clear();
-  }
+BucketRanges::BucketRanges(Ranges ranges, uint32_t checksum)
+    : ranges_(std::move(ranges)), checksum_(checksum) {
+  DCHECK_EQ(checksum_, CalculateChecksum());
 }
 
 BucketRanges::~BucketRanges() = default;
 
-uint32_t BucketRanges::CalculateChecksum() const {
-  // Crc of empty ranges_ happens to be 0. This early exit prevents trying to
-  // take the address of ranges_[0] which will fail for an empty vector even
-  // if that address is never used.
-  const size_t ranges_size = ranges_.size();
-  if (ranges_size == 0) {
+// static
+uint32_t BucketRanges::CalculateChecksum(
+    base::span<const HistogramBase::Sample32> ranges) {
+  // Crc of empty ranges happens to be 0. This early exit avoids computing a
+  // checksum on an empty span.
+  if (ranges.empty()) {
     return 0;
   }
 
   // Checksum is seeded with the ranges "size".
-  return Crc32(static_cast<uint32_t>(ranges_size), base::as_byte_span(ranges_));
+  return Crc32(static_cast<uint32_t>(ranges.size()),
+               base::as_byte_span(ranges));
+}
+
+uint32_t BucketRanges::CalculateChecksum() const {
+  return CalculateChecksum(ranges_);
 }
 
 bool BucketRanges::HasValidChecksum() const {

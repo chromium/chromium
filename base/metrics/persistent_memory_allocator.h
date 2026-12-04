@@ -25,6 +25,12 @@
 #include "base/memory/shared_memory_mapping.h"
 #include "build/build_config.h"
 
+#if !defined(ARCH_CPU_64_BITS)
+#include <array>
+
+#include "base/bit_cast.h"
+#endif
+
 namespace metrics {
 class FileMetricsProvider;
 }
@@ -350,6 +356,51 @@ class BASE_EXPORT PersistentMemoryAllocator {
                                  size_t size,
                                  size_t page_size,
                                  bool readonly);
+
+  // Loads an aligned integral field of at most 32 bits from potentially
+  // untrusted shared memory using a single indivisible lock-free relaxed atomic
+  // load without writing to the backing page (safe on read-only mappings). Uses
+  // `const_cast` because `std::atomic_ref<const T>` requires C++26, and only
+  // performs lock-free loads.
+  template <typename T>
+    requires(std::is_integral_v<T> && sizeof(T) <= 4)
+  static T AtomicLoadRelaxed(const T& field) {
+    static_assert(std::atomic_ref<T>::is_always_lock_free);
+    static_assert(std::atomic_ref<T>::required_alignment <= alignof(T));
+    static_assert(alignof(T) <= kAllocAlignment);
+    return std::atomic_ref<T>(const_cast<T&>(field))
+        .load(std::memory_order_relaxed);
+  }
+
+  // Loads an aligned `uint64_t` field from potentially untrusted shared memory
+  // using lock-free relaxed atomics without writing to the backing page (safe
+  // on read-only mappings). Performs a single indivisible load on 64-bit
+  // platforms, and byte-wise relaxed loads on 32-bit platforms to avoid
+  // read-modify-write instructions (such as `cmpxchg8b`) that SIGSEGV on
+  // read-only mappings. On 32-bit platforms the loaded value may tear under
+  // concurrent writes and must be validated by callers. Uses `const_cast`
+  // because `std::atomic_ref<const T>` requires C++26, and only performs
+  // lock-free loads.
+  static uint64_t AtomicLoadPossiblyTearing64(const uint64_t& field) {
+#if defined(ARCH_CPU_64_BITS)
+    static_assert(std::atomic_ref<uint64_t>::is_always_lock_free);
+    static_assert(std::atomic_ref<uint64_t>::required_alignment <=
+                  alignof(uint64_t));
+    static_assert(alignof(uint64_t) <= kAllocAlignment);
+    return std::atomic_ref<uint64_t>(const_cast<uint64_t&>(field))
+        .load(std::memory_order_relaxed);
+#else
+    static_assert(std::atomic_ref<uint8_t>::required_alignment == 1 &&
+                  std::atomic_ref<uint8_t>::is_always_lock_free);
+    auto field_bytes = base::byte_span_from_ref(field);
+    std::array<uint8_t, sizeof(uint64_t)> bytes;
+    for (size_t i = 0; i < bytes.size(); ++i) {
+      bytes[i] = std::atomic_ref<uint8_t>(const_cast<uint8_t&>(field_bytes[i]))
+                     .load(std::memory_order_relaxed);
+    }
+    return base::bit_cast<uint64_t>(bytes);
+#endif
+  }
 
   // Returns the internal identifier for this persistent memory segment.
   uint64_t Id() const;

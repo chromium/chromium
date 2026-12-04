@@ -92,15 +92,13 @@ std::optional<HistogramType> ToPersistentHistogramType(int32_t type) {
 std::optional<HistogramBase::NameStorage> ReadAndValidateMetricName(
     base::span<char> raw_name,
     uint64_t expected_hash) {
-  static_assert(std::atomic_ref<char>::is_always_lock_free);
   const size_t max_scan =
       std::min(raw_name.size(), HistogramBase::kMaxNameLength + 1);
   // Uses 256 bytes of inline stack storage and spills to the heap for longer
   // names (bounded to `HistogramBase::kMaxNameLength` by `max_scan` above).
   absl::InlinedVector<char, 256> buf;
   for (size_t i = 0; i < max_scan; ++i) {
-    const char ch =
-        std::atomic_ref<char>(raw_name[i]).load(std::memory_order_relaxed);
+    const char ch = PersistentMemoryAllocator::AtomicLoadRelaxed(raw_name[i]);
     if (ch == '\0') {
       if (buf.empty()) {
         return std::nullopt;
@@ -126,6 +124,46 @@ std::optional<HistogramBase::NameStorage> ReadAndValidateMetricName(
     buf.push_back(ch);
   }
   return std::nullopt;
+}
+
+// Copies and validates bucket ranges from shared memory in a single pass using
+// relaxed atomic loads to prevent C++ data-race UB and TOCTOU against a
+// compromised child process.
+std::unique_ptr<BucketRanges> ReadAndValidateBucketRanges(
+    base::span<HistogramBase::Sample32> raw_ranges,
+    int32_t expected_minimum,
+    int32_t expected_maximum,
+    uint32_t expected_checksum) {
+  if (raw_ranges.size() < 3 ||
+      PersistentMemoryAllocator::AtomicLoadRelaxed(raw_ranges[0]) != 0) {
+    return nullptr;
+  }
+  BucketRanges::Ranges local_ranges;
+  local_ranges.reserve(raw_ranges.size());
+  local_ranges.push_back(0);
+  HistogramBase::Sample32 prev = 0;
+  for (size_t i = 1; i < raw_ranges.size(); ++i) {
+    const HistogramBase::Sample32 value =
+        PersistentMemoryAllocator::AtomicLoadRelaxed(raw_ranges[i]);
+    if (value <= prev) {
+      return nullptr;
+    }
+    local_ranges.push_back(value);
+    prev = value;
+  }
+  const size_t bucket_count = raw_ranges.size() - 1;
+  if (local_ranges[1] != expected_minimum ||
+      local_ranges[bucket_count - 1] != expected_maximum ||
+      local_ranges[bucket_count] != HistogramBase::kSampleType_MAX) {
+    return nullptr;
+  }
+  const uint32_t calculated_checksum =
+      BucketRanges::CalculateChecksum(local_ranges);
+  if (calculated_checksum != expected_checksum) {
+    return nullptr;
+  }
+  return std::make_unique<BucketRanges>(std::move(local_ranges),
+                                        calculated_checksum);
 }
 
 // Calculate the number of bytes required to store all of a histogram's
@@ -359,21 +397,49 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::GetHistogram(
     return nullptr;
   }
 
-  const std::optional<HistogramType> histogram_type =
-      ToPersistentHistogramType(data->histogram_type);
+  // Snapshot common header fields and sample metadata IDs once via relaxed
+  // atomic loads so validation and histogram creation never re-read
+  // potentially untrusted shared memory.
+  const std::optional<HistogramType> histogram_type = ToPersistentHistogramType(
+      PersistentMemoryAllocator::AtomicLoadRelaxed(data->histogram_type));
   if (!histogram_type) {
     return nullptr;
   }
 
-  // Check that metadata is reasonable: ID fields have been loaded with a hash
-  // of the name (0 is considered unset/invalid).
-  const uint64_t expected_hash = data->samples_metadata.id;
+  const int32_t raw_flags =
+      PersistentMemoryAllocator::AtomicLoadRelaxed(data->flags);
+  // On 32-bit platforms these `uint64_t` loads use byte-wise reads and may
+  // tear under concurrent writes, which is caught by the ID consistency check
+  // below and `ReadAndValidateMetricName()`'s hash check.
+  const uint64_t samples_id =
+      PersistentMemoryAllocator::AtomicLoadPossiblyTearing64(
+          data->samples_metadata.id);
+  const uint64_t logged_id =
+      PersistentMemoryAllocator::AtomicLoadPossiblyTearing64(
+          data->logged_metadata.id);
+
+  // Validate metadata IDs before scanning or hashing the name (0 is considered
+  // unset/invalid).
   const uint64_t expected_logged_id =
-      (*histogram_type == SPARSE_HISTOGRAM) ? expected_hash + 1 : expected_hash;
-  if (expected_hash == 0 || data->logged_metadata.id == 0 ||
-      data->logged_metadata.id != expected_logged_id) {
+      (*histogram_type == SPARSE_HISTOGRAM) ? samples_id + 1 : samples_id;
+  if (samples_id == 0 || logged_id == 0 || logged_id != expected_logged_id) {
     return nullptr;
   }
+
+  // Allowlist valid persistent flags so an untrusted child cannot set
+  // process-local flags (`kCallbackExists`, `kIPCSerializationSourceFlag`) or
+  // retired/unknown bits, failing closed if new process-local flags are added.
+  constexpr int32_t kAllowedRecoveredFlags =
+      HistogramBase::kUmaTargetedHistogramFlag |
+      HistogramBase::kUmaStabilityHistogramFlag | HistogramBase::kIsPersistent |
+      HistogramBase::kExemptFromNameMappingFlag;
+  constexpr int32_t kProcessLocalFlags =
+      HistogramBase::kCallbackExists |
+      HistogramBase::kIPCSerializationSourceFlag;
+  static_assert((kAllowedRecoveredFlags & kProcessLocalFlags) == 0);
+  static_assert((kAllowedRecoveredFlags | kProcessLocalFlags) ==
+                HistogramBase::kAllFlags);
+  const int32_t flags = raw_flags & kAllowedRecoveredFlags;
 
   // SAFETY: `GetAsObject()` guarantees `data` points to an allocation of at
   // least `alloc_size` valid bytes.
@@ -382,38 +448,37 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::GetHistogram(
           .subspan<offsetof(PersistentHistogramData, name)>();
 
   std::optional<HistogramBase::NameStorage> name =
-      ReadAndValidateMetricName(raw_name, expected_hash);
+      ReadAndValidateMetricName(raw_name, samples_id);
   if (!name) {
     return nullptr;
   }
 
-  const int32_t flags = data->flags;
   if (*histogram_type == SPARSE_HISTOGRAM) {
     return CreateHistogram(data, SPARSE_HISTOGRAM, flags, std::move(*name),
-                           expected_hash, /*ranges=*/nullptr);
+                           samples_id, /*ranges=*/nullptr);
   }
 
-  // Copy the configuration fields from `data` to local storage because anything
-  // in persistent memory cannot be trusted as it could be changed at any moment
-  // by a malicious actor that shares access.
-  const int32_t minimum = data->minimum;
-  const int32_t maximum = data->maximum;
-  const uint32_t bucket_count = data->bucket_count;
-  const Reference ranges_ref = data->ranges_ref;
-  const uint32_t ranges_checksum = data->ranges_checksum;
+  // Snapshot and validate numeric histogram configuration before allocating or
+  // registering `BucketRanges`.
+  const int32_t minimum =
+      PersistentMemoryAllocator::AtomicLoadRelaxed(data->minimum);
+  const int32_t maximum =
+      PersistentMemoryAllocator::AtomicLoadRelaxed(data->maximum);
+  const uint32_t bucket_count =
+      PersistentMemoryAllocator::AtomicLoadRelaxed(data->bucket_count);
+  const Reference ranges_ref =
+      PersistentMemoryAllocator::AtomicLoadRelaxed(data->ranges_ref);
+  const uint32_t ranges_checksum =
+      PersistentMemoryAllocator::AtomicLoadRelaxed(data->ranges_checksum);
 
-  size_t allocated_bytes = 0;
-  const HistogramBase::Sample32* const ranges_data =
-      memory_allocator_->GetAsArray<HistogramBase::Sample32>(
-          ranges_ref, kTypeIdRangesArray, PersistentMemoryAllocator::kSizeAny,
-          &allocated_bytes);
-  const size_t ranges_size = static_cast<size_t>(bucket_count) + 1;
+  // Validate `bucket_count` and declared bounds before computing `ranges_size`
+  // (preventing uint32_t overflow when `bucket_count == UINT32_MAX`), and
+  // validate `counts_bytes` / `counts_ref` before allocating or registering
+  // `BucketRanges`.
   const uint32_t max_buckets =
       std::numeric_limits<uint32_t>::max() / sizeof(HistogramBase::Sample32);
-
-  const size_t required_bytes = ranges_size * sizeof(HistogramBase::Sample32);
-  if (!ranges_data || bucket_count < 2 || bucket_count >= max_buckets ||
-      allocated_bytes < required_bytes) {
+  if (bucket_count < 2 || bucket_count >= max_buckets || minimum < 1 ||
+      maximum < minimum || maximum >= HistogramBase::kSampleType_MAX) {
     return nullptr;
   }
 
@@ -428,14 +493,20 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::GetHistogram(
     return nullptr;
   }
 
-  auto created_ranges = std::make_unique<const BucketRanges>(
-      // SAFETY: We have validated above that `ranges_size` elements can be read
-      // from the allocation holding `ranges_data`.
-      UNSAFE_BUFFERS(base::span(ranges_data, ranges_size)));
-  if (created_ranges->size() != ranges_size ||
-      created_ranges->checksum() != ranges_checksum ||
-      created_ranges->range(1) != minimum ||
-      created_ranges->range(bucket_count - 1) != maximum) {
+  const size_t ranges_size = static_cast<size_t>(bucket_count) + 1;
+  HistogramBase::Sample32* const ranges_data =
+      memory_allocator_->GetAsArray<HistogramBase::Sample32>(
+          ranges_ref, kTypeIdRangesArray, ranges_size);
+  if (!ranges_data) {
+    return nullptr;
+  }
+
+  std::unique_ptr<BucketRanges> created_ranges = ReadAndValidateBucketRanges(
+      // SAFETY: `GetAsArray()` guarantees `ranges_data` points to an
+      // allocation holding at least `ranges_size` elements.
+      UNSAFE_BUFFERS(base::span(ranges_data, ranges_size)), minimum, maximum,
+      ranges_checksum);
+  if (!created_ranges) {
     return nullptr;
   }
   const BucketRanges* ranges;
@@ -452,7 +523,7 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::GetHistogram(
   }
 
   return CreateHistogram(data, *histogram_type, flags, std::move(*name),
-                         expected_hash, ranges);
+                         samples_id, ranges);
 }
 
 std::unique_ptr<HistogramBase> PersistentHistogramAllocator::AllocateHistogram(
