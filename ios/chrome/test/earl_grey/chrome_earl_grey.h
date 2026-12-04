@@ -279,6 +279,12 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration);
 - (void)setSimulatedDuoHingeStatus:(UIHingeStatus)hingeStatus
     API_AVAILABLE(ios(27.1));
 
+// Unfolds an iPhone Duo simulator to its full inner display so tests that
+// require Regular x Regular size classes can run instead of skipping on the
+// compact cover screen. No-op on other devices or iOS versions earlier than
+// 27.1.
+- (void)unfoldDuoIfNeeded;
+
 // Sets the simulated device `orientation` on an iPhone Duo simulator.
 - (void)setSimulatedDuoOrientation:(UIDeviceOrientation)orientation;
 

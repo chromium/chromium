@@ -91,18 +91,25 @@ source_set("unit_tests") {
   sources = [
     "tab_strip_item_identifier_unittest.mm",
     "tab_strip_tab_cell_unittest.mm",
+    "tab_strip_view_controller_unittest.mm",
   ]
   deps = [
     ":swift",
+    ":swift_constants_for_objective_c",
     ":ui",
+    "//base",
+    "//base/test:test_support",
     "//components/tab_groups",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
     "//ios/chrome/browser/tab_switcher/ui_bundled",
     "//ios/chrome/browser/tab_switcher/ui_bundled:items",
+    "//ios/chrome/test:test_support",
+    "//ios/chrome/test/app:test_support",
     "//ios/web/public",
     "//ios/web/public/test/fakes",
     "//testing/gtest",
+    "//third_party/ocmock",
   ]
 }
 

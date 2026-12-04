@@ -12,6 +12,7 @@ source_set("eg2_tests") {
     "tab_strip_shared_group_egtest.mm",
   ]
   deps = [
+    "//base",
     "//components/data_sharing:test_support",
     "//components/data_sharing/public",
     "//components/data_sharing/public:features",
@@ -29,8 +30,10 @@ source_set("eg2_tests") {
     "//ios/chrome/test/earl_grey:eg_test_support+eg2",
     "//ios/chrome/test/earl_grey:switches",
     "//ios/testing/earl_grey:eg_test_support+eg2",
+    "//ios/testing/earl_grey:launch_configuration",
     "//net:test_support",
     "//ui/base",
+    "//url",
   ]
   frameworks = [ "UIKit.framework" ]
 }

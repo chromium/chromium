@@ -4,20 +4,80 @@
 
 #import <XCTest/XCTest.h>
 
+#import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
+#import "ios/testing/earl_grey/app_launch_configuration.h"
 #import "ios/testing/earl_grey/app_launch_manager.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
+#import "net/test/embedded_test_server/embedded_test_server.h"
+#import "url/gurl.h"
 
-// Tests for the tab strip shown on iPad.
+using chrome_test_util::TabStripCellAtIndex;
+
+namespace {
+
+// Enough tabs to overflow the tab strip even on a 13" iPad in landscape.
+constexpr NSUInteger kOverflowTabCount = 20;
+constexpr NSUInteger kLastOverflowTabIndex = kOverflowTabCount - 1;
+
+// Waits for the tab strip cell at `index` to become visible.
+void WaitForTabCellVisible(NSUInteger index) {
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:TabStripCellAtIndex(
+                                              static_cast<unsigned int>(
+                                                  index))];
+}
+
+// Waits for the tab strip cell at `index` to disappear from the visible strip.
+void WaitForTabCellNotVisible(NSUInteger index) {
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:TabStripCellAtIndex(
+                                                 static_cast<unsigned int>(
+                                                     index))];
+}
+
+// Verifies the strip scrolled to the trailing end (checking the neighbor proves
+// the strip scrolled rather than only pinning the active cell at offset 0).
+void VerifyTrailingEndVisible() {
+  WaitForTabCellVisible(kLastOverflowTabIndex);
+  WaitForTabCellVisible(kLastOverflowTabIndex - 1);
+  WaitForTabCellNotVisible(0);
+}
+
+}  // namespace
+
+// Tests for the tab strip shown on iPad and unfolded iPhone Duo.
 @interface TabStripTestCase : ChromeTestCase
 @end
 
 @implementation TabStripTestCase
+
+- (void)setUp {
+  [super setUp];
+  [ChromeEarlGrey unfoldDuoIfNeeded];
+}
+
+// Starts the embedded test server and opens `kOverflowTabCount` non-NTP tabs
+// directly on `/echo` so session restoration preserves every tab without
+// creating and tearing down an intermediate NTP for each tab.
+- (void)startTestServerAndOpenOverflowTabs {
+  net::EmbeddedTestServer* testServer = self.testServer;
+  GREYAssertTrue(testServer->Start(), @"Test server failed to start.");
+  const GURL tabURL = testServer->GetURL("/echo");
+  GREYAssertTrue(tabURL.is_valid(), @"Tab URL must be valid.");
+  NSString* tabURLString = base::SysUTF8ToNSString(tabURL.spec());
+  [ChromeEarlGrey loadURL:tabURL];
+  for (NSUInteger i = 1; i < kOverflowTabCount; ++i) {
+    [ChromeEarlGrey openNewTabWithURL:tabURLString textFragment:nil];
+    [ChromeEarlGrey waitForMainTabCount:i + 1];
+    [ChromeEarlGrey waitForPageToFinishLoading];
+  }
+}
 
 // Tests opening new tabs using the new tab button.
 - (void)testTabStripNewTabButton {
@@ -97,6 +157,75 @@
                             nil)] performAction:grey_tap()];
 
   [ChromeEarlGrey verifyActivitySheetVisible];
+}
+
+// Tests that after a cold relaunch with many open tabs, the tab strip scrolls
+// to reveal the restored active tab instead of staying at the first tab, and
+// that activating offscreen tabs externally (such as from the Tab Grid or
+// keyboard shortcuts) scrolls the strip to reveal them.
+- (void)testTabStripScrollsToActiveTabAfterRelaunchAndSelection {
+  if ([ChromeEarlGrey isCompactWidth]) {
+    EARL_GREY_TEST_SKIPPED(@"No tab strip on this device.");
+  }
+
+  [self startTestServerAndOpenOverflowTabs];
+
+  [ChromeEarlGrey saveSessionImmediately];
+  AppLaunchConfiguration config = [self appConfigurationForTestCase];
+  config.relaunch_policy = ForceRelaunchByKilling;
+  [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
+
+  GREYAssertFalse([ChromeEarlGrey isCompactWidth],
+                  @"Tab strip should remain visible after relaunch.");
+  [ChromeEarlGrey waitForMainTabCount:kOverflowTabCount];
+  GREYAssertEqual([ChromeEarlGrey indexOfActiveNormalTab],
+                  kLastOverflowTabIndex,
+                  @"The last tab should remain active after relaunch.");
+  VerifyTrailingEndVisible();
+
+  // Jump to the first tab, then back to the last tab.
+  [ChromeEarlGrey selectTabAtIndex:0];
+  WaitForTabCellVisible(0);
+  WaitForTabCellNotVisible(kLastOverflowTabIndex);
+  [ChromeEarlGrey selectTabAtIndex:kLastOverflowTabIndex];
+  VerifyTrailingEndVisible();
+
+  // Jump to a middle tab offscreen from the trailing offset.
+  constexpr NSUInteger kMiddleTabIndex = 9;
+  [ChromeEarlGrey selectTabAtIndex:kMiddleTabIndex];
+  WaitForTabCellVisible(kMiddleTabIndex);
+  WaitForTabCellVisible(kMiddleTabIndex + 1);
+  WaitForTabCellNotVisible(0);
+  WaitForTabCellNotVisible(kLastOverflowTabIndex);
+}
+
+// Tests that switching to an offscreen tab while an iPhone Duo is folded
+// scrolls the tab strip to that tab when unfolded, and folding/unfolding
+// without switching tabs keeps it visible.
+- (void)testTabStripScrollsToActiveTabAfterDuoFoldAndUnfold {
+  if (![ChromeEarlGrey isDuoSimulator]) {
+    EARL_GREY_TEST_SKIPPED(@"Test only supported on iPhone Duo simulator.");
+  }
+  if (@available(iOS 27.1, *)) {
+    [self startTestServerAndOpenOverflowTabs];
+
+    // Scroll to tab 0, fold, activate the last tab while hidden, then unfold.
+    [ChromeEarlGrey selectTabAtIndex:0];
+    WaitForTabCellVisible(0);
+    WaitForTabCellNotVisible(kLastOverflowTabIndex);
+    [ChromeEarlGrey setSimulatedDuoHingeStatus:UIHingeStatusClosed];
+    [ChromeEarlGrey selectTabAtIndex:kLastOverflowTabIndex];
+    [ChromeEarlGrey setSimulatedDuoHingeStatus:UIHingeStatusFullyOpen];
+    VerifyTrailingEndVisible();
+
+    // Fold and unfold again without switching tabs; the trailing active tab
+    // should remain visible after cell widths grow back from compact.
+    [ChromeEarlGrey setSimulatedDuoHingeStatus:UIHingeStatusClosed];
+    [ChromeEarlGrey setSimulatedDuoHingeStatus:UIHingeStatusFullyOpen];
+    VerifyTrailingEndVisible();
+  } else {
+    EARL_GREY_TEST_SKIPPED(@"Duo hinge simulation requires iOS 27.1+.");
+  }
 }
 
 @end

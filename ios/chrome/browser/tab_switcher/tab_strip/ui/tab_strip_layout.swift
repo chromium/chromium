@@ -26,6 +26,12 @@ class TabStripLayout: UICollectionViewFlowLayout {
   /// Dynamic size of a tab.
   private var tabCellSize: CGSize = .zero
 
+  /// Last non-zero width, horizontal size class, and visible item count used
+  /// to compute `tabCellSize`.
+  private var lastLayoutWidth: CGFloat = 0
+  private var lastHorizontalSizeClass: UIUserInterfaceSizeClass = .unspecified
+  private var lastVisibleItemCount: Int = 0
+
   /// Index paths of animated items.
   private var indexPathsOfDeletingItems: [IndexPath] = []
   private var indexPathsOfInsertingItems: [IndexPath] = []
@@ -131,11 +137,7 @@ class TabStripLayout: UICollectionViewFlowLayout {
   }
 
   override func prepare() {
-    /// Only recalculate the `tabCellSize` when needed to avoid extra
-    /// computation.
-    if needsSizeUpdate {
-      calculateTabCellSize()
-    }
+    updateTabCellSizeIfNeeded()
     super.prepare()
   }
 
@@ -209,12 +211,22 @@ class TabStripLayout: UICollectionViewFlowLayout {
   override func layoutAttributesForItem(at indexPath: IndexPath)
     -> UICollectionViewLayoutAttributes?
   {
+    return layoutAttributesForItem(
+      at: indexPath, cell: collectionView?.cellForItem(at: indexPath))
+  }
+
+  /// Returns the adjusted layout attributes for the item at `indexPath` and
+  /// updates `cell`'s edge, separator, and border appearance when realized.
+  private func layoutAttributesForItem(at indexPath: IndexPath, cell: UICollectionViewCell?)
+    -> UICollectionViewLayoutAttributes?
+  {
     guard
+      let collectionView = collectionView,
+      isValidIndexPath(indexPath, in: collectionView),
       let itemIdentifier = dataSource?.itemIdentifier(for: indexPath),
-      let layoutAttributes = super.layoutAttributesForItem(at: indexPath),
-      let collectionView = collectionView
+      let layoutAttributes = super.layoutAttributesForItem(at: indexPath)?.copy()
+        as? UICollectionViewLayoutAttributes
     else { return nil }
-    let cell = collectionView.cellForItem(at: indexPath)
     switch itemIdentifier.item {
     case .tab(_):
       let tabCell = cell as? TabStripTabCell
@@ -242,8 +254,6 @@ class TabStripLayout: UICollectionViewFlowLayout {
       return selectedAttributes
     }
 
-    guard let cell = cell else { return layoutAttributes }
-
     layoutAttributes.zIndex = 0
 
     let contentOffset = collectionView.contentOffset
@@ -256,15 +266,23 @@ class TabStripLayout: UICollectionViewFlowLayout {
 
     /// Hide the `trailingSeparator`if the next cell is selected.
     let isNextCellSelected = (indexPath.item + 1) == selectedIndexPath?.item
-    cell.trailingSeparatorHidden = isNextCellSelected
+    cell?.trailingSeparatorHidden = isNextCellSelected
 
     /// Hide the `leadingSeparator` if the previous cell is selected or this is the first cell and collection
     /// view is not scrollable, or the previous cell is a group.
     let indexPathOfPreviousItem = IndexPath(item: indexPath.item - 1, section: indexPath.section)
     let isFirstCellAndNotScrollable = !isScrollable && (indexPath.item == 0)
     let isPreviousCellSelected = indexPathOfPreviousItem == selectedIndexPath
-    cell.leadingSeparatorHidden =
-      isPreviousCellSelected || isFirstCellAndNotScrollable || cell.isFirstTabInGroup
+    cell?.leadingSeparatorHidden =
+      isPreviousCellSelected || isFirstCellAndNotScrollable || (cell?.isFirstTabInGroup ?? false)
+
+    // Reset edge gradients and selected-border backgrounds so recycled
+    // non-selected (or VoiceOver) cells do not retain visible decorations from
+    // `prepareForReuse`.
+    cell?.leadingSeparatorGradientViewHidden = true
+    cell?.trailingSeparatorGradientViewHidden = true
+    cell?.leadingSelectedBorderBackgroundViewHidden = true
+    cell?.trailingSelectedBorderBackgroundViewHidden = true
 
     if UIAccessibility.isVoiceOverRunning {
       // Prevent frame resizing while VoiceOver is active.
@@ -282,15 +300,15 @@ class TabStripLayout: UICollectionViewFlowLayout {
     var separatorHeight = TabStripConstants.AnimatedSeparator.regularSeparatorHeight
     if isScrollable && (frame.minX < leftBounds || frame.maxX > rightBounds) {
       // Show leading and trailing gradient.
-      cell.leadingSeparatorGradientViewHidden = false
-      cell.trailingSeparatorGradientViewHidden = false
+      cell?.leadingSeparatorGradientViewHidden = false
+      cell?.trailingSeparatorGradientViewHidden = false
 
       let collapseThreshold = TabStripConstants.AnimatedSeparator.collapseHorizontalInsetThreshold
       let collapseHorizontalInset = TabStripConstants.AnimatedSeparator.collapseHorizontalInset
 
       // If intersects with the left bounds.
       if frame.minX < leftBounds {
-        cell.leadingSeparatorHidden = false
+        cell?.leadingSeparatorHidden = false
         intersectsLeftEdge = true
 
         // Update the frame origin and width.
@@ -316,15 +334,15 @@ class TabStripLayout: UICollectionViewFlowLayout {
 
           // Set its width to 0 and update its separators.
           frame.size.width = 0
-          cell.trailingSeparatorHidden = true
-          cell.leadingSeparatorGradientViewHidden = true
-          cell.trailingSeparatorGradientViewHidden = true
+          cell?.trailingSeparatorHidden = true
+          cell?.leadingSeparatorGradientViewHidden = true
+          cell?.trailingSeparatorGradientViewHidden = true
         }
       }
 
       // If intersects with the right bounds.
       else if frame.maxX > rightBounds {
-        cell.trailingSeparatorHidden = false
+        cell?.trailingSeparatorHidden = false
         intersectsRightEdge = true
 
         // Update the frame origin and width.
@@ -353,17 +371,24 @@ class TabStripLayout: UICollectionViewFlowLayout {
             min(rightBounds + collapseHorizontalInset - frame.origin.x, frame.size.width), 0)
 
           // Update its separators.
-          cell.leadingSeparatorHidden = true
-          cell.leadingSeparatorGradientViewHidden = true
-          cell.trailingSeparatorGradientViewHidden = true
+          cell?.leadingSeparatorHidden = true
+          cell?.leadingSeparatorGradientViewHidden = true
+          cell?.trailingSeparatorGradientViewHidden = true
         }
       }
     }
 
+    // Keep the original offscreen flow-layout frame for unrealized cells that
+    // have fully faded out so UIKit does not materialize invisible zero-width
+    // cells for far-offscreen tabs included in `rectToConsider`.
+    if cell == nil && layoutAttributes.alpha == 0 {
+      return layoutAttributes
+    }
+
     // Update separators height once the computation is done.
-    cell.setSeparatorsHeight(separatorHeight)
-    cell.intersectsLeftEdge = intersectsLeftEdge
-    cell.intersectsRightEdge = intersectsRightEdge
+    cell?.setSeparatorsHeight(separatorHeight)
+    cell?.intersectsLeftEdge = intersectsLeftEdge
+    cell?.intersectsRightEdge = intersectsRightEdge
 
     layoutAttributes.frame = frame
     return layoutAttributes
@@ -380,8 +405,6 @@ class TabStripLayout: UICollectionViewFlowLayout {
       // This ensures swiping right/left goes to the next cell.
       return layoutAttributes
     }
-
-    guard let groupCell = groupCell else { return layoutAttributes }
 
     let contentOffset = collectionView.contentOffset
     var frame = layoutAttributes.frame
@@ -433,8 +456,8 @@ class TabStripLayout: UICollectionViewFlowLayout {
       }
     }
 
-    groupCell.intersectsLeftEdge = intersectsLeftEdge
-    groupCell.intersectsRightEdge = intersectsRightEdge
+    groupCell?.intersectsLeftEdge = intersectsLeftEdge
+    groupCell?.intersectsRightEdge = intersectsRightEdge
 
     layoutAttributes.frame = frame
     return layoutAttributes
@@ -448,13 +471,17 @@ class TabStripLayout: UICollectionViewFlowLayout {
     else { return nil }
 
     var indexPathToConsider = superAttributes.map(\.indexPath)
-    // If there is a selected tab, and its index path is one of the visible
-    // index paths of the collection view, add it to the list of index paths to
-    // consider.
+    // Always include a valid selected tab when `rect` intersects the visible
+    // bounds so an offscreen active tab stays pinned even before scrolling.
     if let selectedIndexPath = selectedIndexPath,
-      collectionView?.indexPathsForVisibleItems.contains(selectedIndexPath) == true
+      let collectionView = collectionView
     {
-      if !indexPathToConsider.contains(selectedIndexPath) {
+      let bounds = collectionView.bounds
+      if bounds.width > 0,
+        rect.intersects(bounds),
+        isValidIndexPath(selectedIndexPath, in: collectionView),
+        !indexPathToConsider.contains(selectedIndexPath)
+      {
         indexPathToConsider.append(selectedIndexPath)
       }
     }
@@ -469,7 +496,51 @@ class TabStripLayout: UICollectionViewFlowLayout {
     return true
   }
 
+  override func invalidationContext(forBoundsChange newBounds: CGRect)
+    -> UICollectionViewLayoutInvalidationContext
+  {
+    let context = super.invalidationContext(forBoundsChange: newBounds)
+    if let flowContext = context as? UICollectionViewFlowLayoutInvalidationContext,
+      let collectionView
+    {
+      let newWidth = newBounds.width
+      let widthChanged =
+        newWidth > 0 && (newWidth != lastLayoutWidth || newWidth != collectionView.bounds.width)
+      let sizeClassChanged =
+        collectionView.traitCollection.horizontalSizeClass != lastHorizontalSizeClass
+      if needsSizeUpdate || widthChanged || sizeClassChanged {
+        flowContext.invalidateFlowLayoutDelegateMetrics = true
+        flowContext.invalidateFlowLayoutAttributes = true
+      }
+    }
+    return context
+  }
+
+  override func invalidateLayout(with context: UICollectionViewLayoutInvalidationContext) {
+    // UIKit's plain `invalidateLayout()` produces a context with both
+    // `invalidateEverything` and `invalidateFlowLayoutDelegateMetrics` set to
+    // `true`. Skip those routine full invalidations (callers that need size
+    // recalculation set `needsSizeUpdate = true` explicitly) so only targeted
+    // delegate-metrics invalidations, such as from
+    // `invalidationContext(forBoundsChange:)`, trigger recalculation here.
+    if !context.invalidateEverything,
+      let flowContext = context as? UICollectionViewFlowLayoutInvalidationContext,
+      flowContext.invalidateFlowLayoutDelegateMetrics
+    {
+      needsSizeUpdate = true
+    }
+    super.invalidateLayout(with: context)
+  }
+
   // MARK: - Private
+
+  /// Returns whether `indexPath` is within the current section and item bounds
+  /// of `collectionView`.
+  private func isValidIndexPath(_ indexPath: IndexPath, in collectionView: UICollectionView) -> Bool
+  {
+    (0..<collectionView.numberOfSections).contains(indexPath.section)
+      && (0..<collectionView.numberOfItems(inSection: indexPath.section)).contains(indexPath.item)
+  }
 
   /// Animation block executed when `newTabButtonLeadingConstraint` is updated.
   private func newTabButtonConstraintUpdateAnimationBlock() {
@@ -702,25 +773,25 @@ class TabStripLayout: UICollectionViewFlowLayout {
     self.invalidateLayout()
   }
 
-  // MARK: - Public
-
-  // Calculates the dynamic size of a tab according to the number of tabs and
-  // groups.
-  public func calculateTabCellSize() {
+  /// Calculates the dynamic size of a tab according to the number of tabs and
+  /// groups.
+  private func calculateTabCellSize() {
     guard let collectionView = self.collectionView, let snapshot = dataSource?.snapshot(for: .tabs)
     else {
       return
     }
 
-    var groupCellWidthSum: CGFloat = 0
-    var tabCellCount: CGFloat = 0
-    let cellCount: CGFloat = CGFloat(snapshot.visibleItems.count)
-
-    if cellCount == 0 {
+    let visibleItems = snapshot.visibleItems
+    let visibleItemCount = visibleItems.count
+    if visibleItemCount == 0 {
       return
     }
 
-    for itemIdentifier in snapshot.visibleItems {
+    var groupCellWidthSum: CGFloat = 0
+    var tabCellCount: CGFloat = 0
+    let cellCount: CGFloat = CGFloat(visibleItemCount)
+
+    for itemIdentifier in visibleItems {
       switch itemIdentifier.item {
       case .tab(_):
         tabCellCount += 1
@@ -736,16 +807,42 @@ class TabStripLayout: UICollectionViewFlowLayout {
     var itemWidth: CGFloat =
       (collectionViewWidth - itemSpacingSum - groupCellWidthSum) / tabCellCount
 
+    let horizontalSizeClass = collectionView.traitCollection.horizontalSizeClass
     let minWidth =
-      collectionView.traitCollection.horizontalSizeClass == .compact
+      horizontalSizeClass == .compact
       ? TabStripConstants.TabItem.minCompactWidth : TabStripConstants.TabItem.minExtendedWidth
     itemWidth = max(itemWidth, minWidth)
     itemWidth = min(itemWidth, TabStripConstants.TabItem.maxWidth)
 
     tabCellSize = CGSize(width: itemWidth, height: TabStripConstants.TabItem.height)
+    if collectionViewWidth > 0 {
+      lastLayoutWidth = collectionViewWidth
+      lastHorizontalSizeClass = horizontalSizeClass
+      lastVisibleItemCount = visibleItemCount
+      needsSizeUpdate = false
+    }
   }
 
+  /// Recomputes `tabCellSize` if layout width, horizontal size class, visible
+  /// item count, or `needsSizeUpdate` has changed since the last calculation.
+  private func updateTabCellSizeIfNeeded() {
+    guard let collectionView else { return }
+    let width = collectionView.bounds.width
+    guard width > 0 else { return }
+    let visibleItemCount =
+      collectionView.numberOfSections > 0 ? collectionView.numberOfItems(inSection: 0) : 0
+    if needsSizeUpdate || width != lastLayoutWidth
+      || collectionView.traitCollection.horizontalSizeClass != lastHorizontalSizeClass
+      || visibleItemCount != lastVisibleItemCount
+    {
+      calculateTabCellSize()
+    }
+  }
+
+  // MARK: - Public
+
   public func calculateCellSizeForTabSwitcherItem(_ tabSwitcherItem: TabSwitcherItem) -> CGSize {
+    updateTabCellSizeIfNeeded()
     return tabCellSize
   }
 
@@ -781,5 +878,23 @@ class TabStripLayout: UICollectionViewFlowLayout {
   /// Finalizes collection view updates resulting from collapsing items.
   public func finalizeItemsCollapsing() {
     self.collapsingItems = false
+  }
+
+  /// Returns the unclamped flow-layout frame for `indexPath` (avoiding the
+  /// viewport clamping that `layoutAttributesForItem(at:)` applies).
+  public func unclampedFrame(forItemAt indexPath: IndexPath) -> CGRect? {
+    guard let collectionView, isValidIndexPath(indexPath, in: collectionView),
+      let frame = super.layoutAttributesForItem(at: indexPath)?.frame,
+      !frame.isEmpty
+    else {
+      return nil
+    }
+    return frame
+  }
+
+  /// Updates layout-driven cell appearance (separators, gradients, and edge
+  /// intersection state) once `cell` has been realized for `indexPath`.
+  public func updateCellAppearance(_ cell: UICollectionViewCell, at indexPath: IndexPath) {
+    _ = layoutAttributesForItem(at: indexPath, cell: cell)
   }
 }

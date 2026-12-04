@@ -440,6 +440,15 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
   EG_TEST_HELPER_ASSERT_TRUE(settled, settleDescription);
 }
 
+- (void)unfoldDuoIfNeeded {
+  if (![self isDuoSimulator]) {
+    return;
+  }
+  if (@available(iOS 27.1, *)) {
+    [self setSimulatedDuoHingeStatus:UIHingeStatusFullyOpen];
+  }
+}
+
 - (void)setSimulatedDuoOrientation:(UIDeviceOrientation)orientation {
   if ([ChromeEarlGreyAppInterface
           isSimulatedDuoOrientationSettled:orientation]) {
