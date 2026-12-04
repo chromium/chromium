@@ -298,7 +298,6 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
                     (TabGridDialogToolbarView)
                             LayoutInflater.from(activity)
                                     .inflate(toolbarResId, recyclerView, false);
-            toolbarView.setKeyboardVisibilityDelegate(windowAndroid.getKeyboardDelegate());
             if (isDataSharingAndroidEnabled) {
                 FrameLayout imageTilesContainer =
                         toolbarView.findViewById(R.id.image_tiles_container);
