@@ -7,7 +7,9 @@
 This style guide outlines coding standards and best practices for Chromium WebUI
 development with Lit. These guidelines are intended to ensure code quality,
 consistency, and performance across the codebase. They supplement the
-[Chromium Web Development Style Guide](../../styleguide/web/web.md).
+[Chromium Web Development Style Guide](../../styleguide/web/web.md). For details
+on Chromium WebUI's Lit customizations (`CrLitElement`, file layout, `accessor`,
+and i18n markers), see [Using Lit in Chromium WebUI Development](webui_using_lit.md).
 
 ## CrLitElement Subclass Guidelines (.ts)
 
@@ -530,3 +532,140 @@ const button = this.$.submitButton;
   `<link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">`
   in the page's `.html` file for base typography instead of defining a custom
   `font-family`.
+
+## Reactive Properties & Lifecycle
+
+### Computed properties and derived state
+
+For cheap derived values used only in the template (and not reflected as
+attributes or bound to other elements), call a `protected` helper method from
+the template:
+
+```html
+<cr-button ?hidden="${this.shouldHideButton()}">Click Me</cr-button>
+```
+
+```ts
+protected shouldHideButton(): boolean {
+  return !this.loading && !this.showingDialog;
+}
+```
+
+When derived values are bound to other elements, reflected as attributes, needed
+by other internal logic, or expensive to recompute on every render, compute them
+in `willUpdate()` when the properties they depend on change, and store them in
+reactive properties:
+
+```ts
+override willUpdate(changedProperties: PropertyValues<this>) {
+  super.willUpdate(changedProperties);
+
+  if (changedProperties.has('value')) {
+    const values = (this.value || '').split(',');
+    this.multipleValues = values.length > 1;
+  }
+}
+```
+
+### Side effects and DOM updates (`willUpdate` vs. `updated`)
+
+Split property-change side effects between `willUpdate()` and `updated()` based
+on whether they access the DOM:
+
+* **Property updates (`willUpdate()`):** Updates to reactive properties (such as
+  clamping values or computing derived state) belong in `willUpdate()` so that
+  resulting template changes are batched into the current update cycle rather
+  than triggering a second render.
+* **DOM queries and mutations (`updated()`):** Code that measures, queries, or
+  directly modifies the element's DOM belongs in `updated()`, after rendering
+  for the current cycle has completed.
+
+```ts
+override willUpdate(changedProperties: PropertyValues<this>) {
+  super.willUpdate(changedProperties);
+  // Clamp value in willUpdate() so we don't trigger a second update cycle.
+  if (changedProperties.has('min') || changedProperties.has('max') ||
+      changedProperties.has('value')) {
+    this.value = Math.min(Math.max(this.value, this.min), this.max);
+  }
+}
+
+override updated(changedProperties: PropertyValues<this>) {
+  super.updated(changedProperties);
+
+  // Querying and modifying the DOM should happen in updated().
+  if (changedProperties.has('value')) {
+    const demo = this.shadowRoot.querySelector<HTMLElement>('#demo');
+    if (demo) {
+      demo.style.height = `${this.value}px`;
+    }
+  }
+}
+```
+
+## Additional Template Guidance
+
+### Conditional rendering vs. the `hidden` attribute
+
+In Lit, conditional rendering (`${condition ? html`...` : ''}`) does not incur
+the custom-element overhead of Polymer's `<template is="dom-if">`. Prefer
+conditional rendering instead of the `hidden` attribute in most cases.
+
+### Data binding with `<select>` elements
+
+The native `<select>` element requires a matching `<option>` to exist when its
+`value` property is set; otherwise it renders blank. When `<option>` values are
+populated via Lit bindings, binding `.value` on `<select>` can run before the
+`<option>` values are set, leaving the `<select>` blank on startup.
+
+Instead, bind `?selected` on each `<option>`:
+
+```html
+<select @change="${this.onSelectChange}">
+  <option value="${MyEnum.FIRST}"
+      ?selected="${this.isSelected(MyEnum.FIRST)}">
+    Option 1
+  </option>
+  <option value="${MyEnum.SECOND}"
+      ?selected="${this.isSelected(MyEnum.SECOND)}">
+    Option 2
+  </option>
+</select>
+```
+
+```ts
+protected isSelected(value: MyEnum): boolean {
+  return value === this.mySelectValue;
+}
+```
+
+### Rendering lists
+
+* For small or bounded lists (e.g. ~100 items), use `Array.prototype.map()` in
+  the template (passing `data-index="${index}"` on interactive elements if event
+  handlers need the item index via `currentTarget.dataset['index']`).
+* For very large lists that require lazy rendering, use `cr-infinite-list` (with
+  built-in focus/keyboard navigation) or `cr-lazy-list`.
+
+## Testing Lit Elements
+
+Setting reactive properties on a Lit element updates the DOM asynchronously, so
+tests must wait for the render cycle to complete before asserting on DOM state:
+
+1. **Preferred:** `await microtasksFinished()` from
+   `chrome://webui-test/test_util.js` (allows all pending Lit element updates to
+   complete).
+2. `await element.updateComplete` (waits only for `element`'s update cycle).
+
+```ts
+myTestElement.invalid = true;
+await microtasksFinished();
+assertTrue(myTestElement.$.input.disabled);
+```
+
+*** note
+Note: For many test cases, it is less fragile to wait directly on an expected
+event or `TestBrowserProxy.whenCalled(...)` call than to rely on generic timing
+helpers like `microtasksFinished()`. See also
+[Testing WebUI Pages](testing_webui.md).
+***

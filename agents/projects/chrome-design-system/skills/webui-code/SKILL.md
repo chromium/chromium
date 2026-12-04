@@ -11,11 +11,14 @@ metadata:
 
 - Adhere to the official Chromium WebUI documentation. Read and follow the
   guidelines in these files:
-  - For core architecture, Lit implementation details, and migration guides:
+  - For Chromium WebUI's Lit customizations (`CrLitElement`, file layout,
+    `accessor`, i18n markers):
     [docs/webui/webui_using_lit.md](//src/docs/webui/webui_using_lit.md)
-  - For specific style rules, naming conventions, template guidelines, and
-    safety standards:
+  - For Lit style rules, naming conventions, lifecycle/template guidelines,
+    styles, and testing:
     [docs/webui/webui_lit_style_guide.md](//src/docs/webui/webui_lit_style_guide.md)
+  - For migrating remaining Polymer elements to Lit:
+    [docs/webui/polymer_to_lit_migration.md](//src/docs/webui/polymer_to_lit_migration.md)
 - Adhering to the Chrome Design System. Reference component specs for relevant
   components using the `chrome-components` skill. Ensure code follows the
   guidelines for each component.

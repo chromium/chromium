@@ -665,9 +665,12 @@ elements being added to existing pages, with the following exceptions:
   `chrome/browser/resources/chromeos/`, and `ash/webui/`).
 
 Further guidance on Lit use in Chromium can be found in the
+[WebUI Lit Style Guide](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_lit_style_guide.md)
+(general Lit patterns, style rules, and testing) and
 [Using Lit in Chromium WebUI Development](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_using_lit.md)
-doc and the
-[WebUI Lit Style Guide](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_lit_style_guide.md).
+(Chromium WebUI's `CrLitElement` customizations and build/file conventions). For
+migrating remaining Polymer elements to Lit, see
+[Polymer to Lit Migrations](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/polymer_to_lit_migration.md).
 
 ## Grit processing
 
