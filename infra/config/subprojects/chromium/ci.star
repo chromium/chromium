@@ -128,6 +128,14 @@ luci.gitiles_poller(
     refs = [settings.ref],
 )
 
+luci.gitiles_poller(
+    name = "chromium-gitiles-trigger-6h",
+    bucket = "ci",
+    repo = "https://chromium.googlesource.com/chromium/src",
+    refs = [settings.ref],
+    schedule = "with 6h interval",
+)
+
 [consoles.overview_console_view(
     name = name,
     repo = "https://chromium.googlesource.com/chromium/src",
