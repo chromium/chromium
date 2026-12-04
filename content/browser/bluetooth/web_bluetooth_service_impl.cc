@@ -1931,13 +1931,14 @@ void WebBluetoothServiceImpl::RequestDeviceImpl(
     return;
   }
 
+  const uint64_t request_id = ++device_chooser_request_id_;
   device_chooser_controller_ =
       std::make_unique<BluetoothDeviceChooserController>(
           this, render_frame_host(), std::move(adapter));
   device_chooser_controller_->GetDevice(
-      std::move(options),
-      base::BindOnce(&WebBluetoothServiceImpl::OnGetDevice,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+      std::move(options), base::BindOnce(&WebBluetoothServiceImpl::OnGetDevice,
+                                         weak_ptr_factory_.GetWeakPtr(),
+                                         request_id, std::move(callback)));
 }
 
 void WebBluetoothServiceImpl::GetDevicesImpl(
@@ -2153,11 +2154,26 @@ void WebBluetoothServiceImpl::RemoteServerGetPrimaryServicesImpl(
 }
 
 void WebBluetoothServiceImpl::OnGetDevice(
+    uint64_t request_id,
     RequestDeviceCallback callback,
     blink::mojom::WebBluetoothResult result,
     blink::mojom::WebBluetoothRequestDeviceOptionsPtr options,
     const std::string& device_address) {
-  device_chooser_controller_.reset();
+  // Only reset `device_chooser_controller_` if it still belongs to this
+  // request so a delayed callback from a superseded RequestDevice() call does
+  // not dismiss a newer active chooser. Destroying the chooser controller may
+  // synchronously destroy the hosting WebContents (and therefore `this`), so
+  // guard with a WeakPtr.
+  if (device_chooser_controller_ && request_id == device_chooser_request_id_) {
+    base::WeakPtr<WebBluetoothServiceImpl> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    device_chooser_controller_.reset();
+    if (!weak_this) {
+      // `this` and `receiver_` were destroyed during controller teardown.
+      // Return before accessing `render_frame_host()` or other members.
+      return;
+    }
+  }
 
   if (!render_frame_host().IsActive()) {
     std::move(callback).Run(
