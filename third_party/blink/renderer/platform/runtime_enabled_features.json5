@@ -5499,6 +5499,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/591950863
+      name: "RubyAnnotationPropagationByAncestry",
+      status: "stable",
+    },
+    {
       // https://crbug.com/591253706
       name: "RubyDeferFloats",
       status: "stable",

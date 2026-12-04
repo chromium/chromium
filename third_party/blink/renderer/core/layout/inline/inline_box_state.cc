@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/core/layout/inline/line_info.h"
 #include "third_party/blink/renderer/core/layout/inline/line_utils.h"
 #include "third_party/blink/renderer/core/layout/inline/used_font.h"
+#include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_result.h"
 #include "third_party/blink/renderer/core/layout/layout_text_combine.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
@@ -26,6 +27,38 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
+
+namespace {
+
+// TODO(crbug.com/591950863): For performance, it is ideal to propagate the
+// annotation (<rt>) LayoutObject directly from LineBreaker to LogicalRubyColumn
+// so that ancestry checks are O(1) per column without scanning annotation_items
+// or walking up deeper descendants in IsDescendantOf(). We scan here to keep
+// the fix localized for mergeability.
+const LayoutObject* FindAnnotationLayoutObject(LogicalRubyColumn& column) {
+  if (column.annotation_items) {
+    for (const LogicalLineItem& child : *column.annotation_items) {
+      if (const LayoutObject* layout_object = child.GetLayoutObject()) {
+        return layout_object;
+      }
+      if (child.out_of_flow_positioned_box) {
+        return child.out_of_flow_positioned_box;
+      }
+      if (child.unpositioned_float) {
+        return child.unpositioned_float;
+      }
+    }
+  }
+  for (const auto& sub_column : column.RubyColumnList()) {
+    if (const LayoutObject* layout_object =
+            FindAnnotationLayoutObject(*sub_column)) {
+      return layout_object;
+    }
+  }
+  return nullptr;
+}
+
+}  // namespace
 
 void LogicalRubyColumn::Trace(Visitor* visitor) const {
   visitor->Trace(annotation_items);
@@ -609,6 +642,15 @@ void InlineLayoutStateStack::AddBoxData(const ConstraintSpace& space,
     }
     if (box->fragment_start <= logical_column->start_index &&
         logical_column->EndIndex() <= fragment_end) {
+      if (RuntimeEnabledFeatures::
+              RubyAnnotationPropagationByAncestryEnabled()) {
+        const LayoutObject* annotation_object =
+            FindAnnotationLayoutObject(*logical_column);
+        if (!annotation_object ||
+            !annotation_object->IsDescendantOf(box->item->GetLayoutObject())) {
+          continue;
+        }
+      }
       if (!box_data.ruby_column_list) {
         box_data.ruby_column_list =
             MakeGarbageCollected<GCedHeapVector<Member<LogicalRubyColumn>>>();
@@ -619,8 +661,11 @@ void InlineLayoutStateStack::AddBoxData(const ConstraintSpace& space,
 
   DCHECK((*line_box)[box->fragment_start].IsPlaceholder());
   DCHECK_GT(fragment_end, box->fragment_start);
-  if (fragment_end > box->fragment_start + 1)
+  if (fragment_end > box->fragment_start + 1 ||
+      (RuntimeEnabledFeatures::RubyAnnotationPropagationByAncestryEnabled() &&
+       box_data.ruby_column_list)) {
     return;
+  }
 
   // Do not defer creating a box fragment if this is an empty inline box.
   // An empty box fragment is still flat that we do not have to defer.
@@ -1122,19 +1167,46 @@ const LayoutResult* InlineLayoutStateStack::BoxData::CreateBoxFragment(
     // but don't add children to it and keep them in the flat list.
   }
   if (ruby_column_list) {
-    for (auto& logical_column : *ruby_column_list) {
-      auto& annotation_items = *logical_column->annotation_items;
-      if (annotation_items.WasPropagated()) {
-        continue;
-      }
-      for (unsigned i = 0; i < annotation_items.size(); ++i) {
-        LogicalLineItem& child = annotation_items[i];
-        if (child.children_count) {
-          i += child.children_count - 1;
+    if (RuntimeEnabledFeatures::RubyAnnotationPropagationByAncestryEnabled()) {
+      auto propagate_ruby_column =
+          [&](auto& self, LogicalRubyColumn& logical_column) -> void {
+        if (!logical_column.annotation_items) {
+          return;
         }
-        handle_box_child(child);
+        auto& annotation_items = *logical_column.annotation_items;
+        if (annotation_items.WasPropagated()) {
+          return;
+        }
+        for (wtf_size_t i = 0; i < annotation_items.size(); ++i) {
+          LogicalLineItem& child = annotation_items[i];
+          if (child.children_count) {
+            i += child.children_count - 1;
+          }
+          handle_box_child(child);
+        }
+        annotation_items.SetPropagated();
+        for (auto& sub_column : logical_column.RubyColumnList()) {
+          self(self, *sub_column);
+        }
+      };
+      for (auto& logical_column : *ruby_column_list) {
+        propagate_ruby_column(propagate_ruby_column, *logical_column);
       }
-      annotation_items.SetPropagated();
+    } else {
+      for (auto& logical_column : *ruby_column_list) {
+        auto& annotation_items = *logical_column->annotation_items;
+        if (annotation_items.WasPropagated()) {
+          continue;
+        }
+        for (wtf_size_t i = 0; i < annotation_items.size(); ++i) {
+          LogicalLineItem& child = annotation_items[i];
+          if (child.children_count) {
+            i += child.children_count - 1;
+          }
+          handle_box_child(child);
+        }
+        annotation_items.SetPropagated();
+      }
     }
     ruby_column_list.Clear();
   }
