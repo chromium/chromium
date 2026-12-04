@@ -26,7 +26,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.homepage.HomepageTestRule;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuItemProperties;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuTestSupport;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -103,7 +102,7 @@ public class PartnerDisableIncognitoModeIntegrationTest {
                             Matchers.is(parentalControlsEnabled));
                     Criteria.checkThat(
                             IncognitoUtils.isIncognitoModeEnabled(
-                                    ProfileManager.getLastUsedRegularProfile()),
+                                    mActivityTestRule.getProfile(/* incognito= */ false)),
                             Matchers.not(parentalControlsEnabled));
                 });
     }
