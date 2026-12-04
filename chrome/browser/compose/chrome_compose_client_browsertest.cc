@@ -1883,9 +1883,6 @@ IN_PROC_BROWSER_TEST_F(ChromeComposeClientBrowserTest,
   // Mock segmentation platform to allow proactive nudge.
   SetupMockSegmentationResult();
 
-  // Focus the field in the DOM to make it the active element.
-  FocusField();
-
   autofill::FormFieldData field = field_data();
   field.set_origin(
       web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
