@@ -32,7 +32,6 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -60,8 +59,8 @@ public class VirtualKeyboardResizeTest {
     private static final String TEXTFIELD_DOM_ID = "inputElement";
     private static final int TEST_TIMEOUT = 10000;
 
-    private static PrefService getPrefService() {
-        return UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+    private PrefService getPrefService() {
+        return UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false));
     }
 
     @After

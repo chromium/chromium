@@ -27,7 +27,6 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.metrics.LaunchCauseMetrics;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.share.ShareHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -57,7 +56,7 @@ public class ShareIntentTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     ShareHelper.setLastShareComponentName(
-                            ProfileManager.getLastUsedRegularProfile(), target);
+                            mActivityTestRule.getProfile(/* incognito= */ false), target);
                     mActivityTestRule
                             .getActivity()
                             .onMenuOrKeyboardAction(R.id.direct_share_menu_id, true);
