@@ -109,11 +109,15 @@ if (!is_android && enable_extensions) {
     sources = [ "mime_handler_view/chrome_mime_handler_view_browsertest.cc" ]
 
     deps = [
+      "//base",
+      "//chrome/browser/content_settings:content_settings_factory",
       "//chrome/browser/extensions:test_support",
       "//chrome/browser/printing:test_support",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/webui/print_preview",
       "//chrome/test:test_support",
+      "//components/content_settings/core/browser",
+      "//components/content_settings/core/common",
       "//components/guest_view/browser",
       "//components/guest_view/browser:test_support",
       "//components/javascript_dialogs",
@@ -124,6 +128,7 @@ if (!is_android && enable_extensions) {
       "//extensions/browser",
       "//extensions/common",
       "//extensions/common:mojom",
+      "//net",
       "//net:test_support",
       "//testing/gtest",
     ]
