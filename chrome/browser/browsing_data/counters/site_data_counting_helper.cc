@@ -4,6 +4,9 @@
 
 #include "chrome/browser/browsing_data/counters/site_data_counting_helper.h"
 
+#include <utility>
+
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
@@ -50,17 +53,24 @@ SiteDataCountingHelper::SiteDataCountingHelper(
 SiteDataCountingHelper::~SiteDataCountingHelper() = default;
 
 void SiteDataCountingHelper::CountAndDestroySelfWhenFinished() {
-  content::StoragePartition* partition = profile_->GetDefaultStoragePartition();
+  // Release `profile_` before starting async queries so this self-owned helper
+  // cannot hold a dangling Profile pointer if teardown occurs before all
+  // callbacks finish.
+  Profile* const profile = std::exchange(profile_, nullptr);
+  CHECK(profile);
+  content::StoragePartition* partition = profile->GetDefaultStoragePartition();
 
   scoped_refptr<storage::SpecialStoragePolicy> special_storage_policy(
-      profile_->GetSpecialStoragePolicy());
+      profile->GetSpecialStoragePolicy());
 
   tasks_ += 1;
   // Count origins with cookies.
   network::mojom::CookieManager* cookie_manager =
       partition->GetCookieManagerForBrowserProcess();
-  cookie_manager->GetAllCookies(base::BindOnce(
-      &SiteDataCountingHelper::GetCookiesCallback, base::Unretained(this)));
+  cookie_manager->GetAllCookies(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+      base::BindOnce(&SiteDataCountingHelper::GetCookiesCallback,
+                     base::Unretained(this)),
+      net::CookieList()));
 
   // Count storage keys with filesystem, indexeddb, serviceworkers, and
   // cachestorage using quota manager.
@@ -74,9 +84,11 @@ void SiteDataCountingHelper::CountAndDestroySelfWhenFinished() {
   content::DOMStorageContext* dom_storage = partition->GetDOMStorageContext();
   if (dom_storage) {
     tasks_ += 1;
-    auto local_callback = base::BindOnce(
-        &SiteDataCountingHelper::GetLocalStorageUsageInfoCallback,
-        base::Unretained(this), special_storage_policy);
+    auto local_callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+        base::BindOnce(
+            &SiteDataCountingHelper::GetLocalStorageUsageInfoCallback,
+            base::Unretained(this), special_storage_policy),
+        std::vector<content::StorageUsageInfo>());
     dom_storage->GetLocalStorageUsage(std::move(local_callback));
     // TODO(crbug.com/41348517): Enable session storage counting when deletion
     // is fixed.
@@ -85,7 +97,7 @@ void SiteDataCountingHelper::CountAndDestroySelfWhenFinished() {
 #if BUILDFLAG(IS_ANDROID)
   // Count origins with media licenses on Android.
   tasks_ += 1;
-  Done(cdm::MediaDrmStorageImpl::GetOriginsModifiedBetween(profile_->GetPrefs(),
+  Done(cdm::MediaDrmStorageImpl::GetOriginsModifiedBetween(profile->GetPrefs(),
                                                            begin_, end_));
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -98,7 +110,7 @@ void SiteDataCountingHelper::CountAndDestroySelfWhenFinished() {
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
 
   // Counting site usage data and persistent permissions.
-  auto* hcsm = HostContentSettingsMapFactory::GetForProfile(profile_);
+  auto* hcsm = HostContentSettingsMapFactory::GetForProfile(profile);
   const ContentSettingsType content_settings[] = {
       ContentSettingsType::PERSISTENT_STORAGE,
       ContentSettingsType::APP_BANNER,

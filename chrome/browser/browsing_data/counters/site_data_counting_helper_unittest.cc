@@ -188,3 +188,15 @@ TEST_F(SiteDataCountingHelperTest, SameHostDifferentScheme) {
 
   EXPECT_EQ(1, CountEntries(base::Time(), base::Time::Max()));
 }
+
+TEST_F(SiteDataCountingHelperTest,
+       ProfileDestroyedBeforeCountingCompletesDoesNotDangle) {
+  base::RunLoop run_loop;
+  auto* helper = new SiteDataCountingHelper(
+      profile(), base::Time(), base::Time::Max(),
+      base::BindLambdaForTesting([&](int) { run_loop.Quit(); }));
+  helper->CountAndDestroySelfWhenFinished();
+  // Destroy the profile before async storage/cookie callbacks drain.
+  profile_.reset();
+  run_loop.Run();
+}
