@@ -9,6 +9,7 @@
 #import "base/files/file_path.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/persistent_histogram_allocator.h"
+#import "base/test/bind.h"
 #import "base/test/scoped_feature_list.h"
 #import "build/branding_buildflags.h"
 #import "components/metrics/client_info.h"
@@ -75,6 +76,11 @@ class IOSChromeMetricsServiceClientTest : public PlatformTest {
   bool RegisterForProfileEvents(IOSChromeMetricsServiceClient* client,
                                 ProfileIOS* profile) {
     return client->RegisterForProfileEvents(profile);
+  }
+
+  void OnProfileLoaded(IOSChromeMetricsServiceClient* client,
+                       ProfileIOS* profile) {
+    client->OnProfileLoaded(nullptr, profile);
   }
 
   void OnProfileUnloaded(IOSChromeMetricsServiceClient* client,
@@ -356,4 +362,30 @@ TEST_F(IOSChromeMetricsServiceClientTest,
   EXPECT_FALSE(client->IsUkmAllowedForAllProfiles());
   EXPECT_NE(initial_client_id, ukm_service->client_id());
   EXPECT_FALSE(ukm_test_helper.HasUnsentLogs());
+}
+
+// Tests that the running services are updated once when the events of a loaded
+// profile can't be observed, so UKM stops without waiting for another change.
+TEST_F(IOSChromeMetricsServiceClientTest,
+       UpdatesRunningServicesWhenProfileEventsCannotBeObserved) {
+  std::unique_ptr<IOSChromeMetricsServiceClient> client =
+      IOSChromeMetricsServiceClient::Create(metrics_state_manager_.get(),
+                                            synthetic_trial_registry_.get());
+  int update_count = 0;
+  client->SetUpdateRunningServicesCallback(
+      base::BindLambdaForTesting([&update_count] { ++update_count; }));
+  ASSERT_TRUE(client->AreNotificationListenersEnabledOnAllProfiles());
+
+  // Profiles without `HistoryService` and `SyncService` can't be observed.
+  std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
+  OnProfileLoaded(client.get(), profile.get());
+  EXPECT_FALSE(client->AreNotificationListenersEnabledOnAllProfiles());
+  EXPECT_EQ(1, update_count);
+
+  // The running services aren't updated again as UKM is already disabled.
+  std::unique_ptr<TestProfileIOS> other_profile =
+      TestProfileIOS::Builder().Build();
+  OnProfileLoaded(client.get(), other_profile.get());
+  EXPECT_FALSE(client->AreNotificationListenersEnabledOnAllProfiles());
+  EXPECT_EQ(1, update_count);
 }

@@ -637,8 +637,10 @@ void IOSChromeMetricsServiceClient::OnProfileCreated(ProfileManagerIOS* manager,
 
 void IOSChromeMetricsServiceClient::OnProfileLoaded(ProfileManagerIOS* manager,
                                                     ProfileIOS* profile) {
-  if (!RegisterForProfileEvents(profile)) {
+  // Disables UKM if the events of `profile` can't be observed.
+  if (!RegisterForProfileEvents(profile) && notification_listeners_active_) {
     notification_listeners_active_ = false;
+    UpdateRunningServices();
   }
 }
 
