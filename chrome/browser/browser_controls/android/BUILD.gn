@@ -16,6 +16,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/browser_controls/BrowserControlsStateProviderSupplier.java",
     "java/src/org/chromium/chrome/browser/browser_controls/BrowserControlsUtils.java",
     "java/src/org/chromium/chrome/browser/browser_controls/BrowserControlsVisibilityManager.java",
+    "java/src/org/chromium/chrome/browser/browser_controls/BrowserControlsVisibilityManagerSupplier.java",
     "java/src/org/chromium/chrome/browser/browser_controls/BrowserStateBrowserControlsVisibilityDelegate.java",
     "java/src/org/chromium/chrome/browser/browser_controls/TopControlLayer.java",
     "java/src/org/chromium/chrome/browser/browser_controls/TopControlsStacker.java",
@@ -41,6 +42,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/browser_controls/BottomOverscrollHandlerUnitTest.java",
     "java/src/org/chromium/chrome/browser/browser_controls/BrowserControlsStateProviderSupplierUnitTest.java",
     "java/src/org/chromium/chrome/browser/browser_controls/BrowserControlsUtilsUnitTest.java",
+    "java/src/org/chromium/chrome/browser/browser_controls/BrowserControlsVisibilityManagerSupplierUnitTest.java",
     "java/src/org/chromium/chrome/browser/browser_controls/BrowserStateBrowserControlsVisibilityDelegateTest.java",
     "java/src/org/chromium/chrome/browser/browser_controls/TopControlsStackerUnitTest.java",
   ]

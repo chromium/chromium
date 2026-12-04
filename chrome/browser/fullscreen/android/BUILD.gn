@@ -7,14 +7,31 @@ import("//build/config/android/rules.gni")
 android_library("java") {
   sources = [
     "java/src/org/chromium/chrome/browser/fullscreen/FullscreenManager.java",
+    "java/src/org/chromium/chrome/browser/fullscreen/FullscreenManagerSupplier.java",
     "java/src/org/chromium/chrome/browser/fullscreen/FullscreenOptions.java",
   ]
 
   deps = [
     "//base:base_java",
+    "//build/android:build_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/tab:java",
     "//components/browser_ui/widget/android:java",
     "//components/cached_flags:java",
+    "//ui/android:ui_java",
+  ]
+}
+
+robolectric_library("junit") {
+  sources = [ "java/src/org/chromium/chrome/browser/fullscreen/FullscreenManagerSupplierUnitTest.java" ]
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
+  deps = [
+    ":java",
+    "//base:base_java",
+    "//base:base_junit_test_support",
+    "//build/android:build_java",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+    "//ui/android:ui_java",
   ]
 }

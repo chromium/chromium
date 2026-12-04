@@ -120,6 +120,7 @@ import org.chromium.chrome.browser.bookmarks.TabBookmarker;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProviderSupplier;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManagerSupplier;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.compositor.CompositorViewHolderSupplier;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
@@ -147,6 +148,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManagerSupplier;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
+import org.chromium.chrome.browser.fullscreen.FullscreenManagerSupplier;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.homepage.HomepageManager;
@@ -380,6 +382,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     // TODO(crbug.com/40182241): Move ownership to RootUiCoordinator.
     private final SettableMonotonicObservableSupplier<BrowserControlsManager>
             mBrowserControlsManagerSupplier = ObservableSuppliers.createMonotonic();
+    private final SettableMonotonicObservableSupplier<FullscreenManager>
+            mFullscreenManagerSupplier = ObservableSuppliers.createMonotonic();
 
     protected final TabModelSelectorProfileSupplier mTabModelProfileSupplier =
             new TabModelSelectorProfileSupplier(mTabModelSelectorSupplier);
@@ -738,12 +742,16 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         ManualFillingComponentSupplier.attach(host, mManualFillingComponentSupplier);
         BrowserControlsManagerSupplier.attach(host, mBrowserControlsManagerSupplier);
         BrowserControlsStateProviderSupplier.attach(host, mBrowserControlsManagerSupplier);
+        BrowserControlsVisibilityManagerSupplier.attach(host, mBrowserControlsManagerSupplier);
+        FullscreenManagerSupplier.attach(host, mFullscreenManagerSupplier);
         // BrowserControlsManager is ready immediately.
-        mBrowserControlsManagerSupplier.set(
+        BrowserControlsManager browserControlsManager =
                 new BrowserControlsManager(
                         this,
                         BrowserControlsStateProvider.ControlsPosition.TOP,
-                        getMultiWindowModeStateDispatcher()));
+                        getMultiWindowModeStateDispatcher());
+        mBrowserControlsManagerSupplier.set(browserControlsManager);
+        mFullscreenManagerSupplier.set(browserControlsManager.getFullscreenManager());
     }
 
     /** Subclasses must create a {@link RootUiCoordinator}. */
@@ -2166,6 +2174,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         }
         BrowserControlsManagerSupplier.destroy(mBrowserControlsManagerSupplier);
         BrowserControlsStateProviderSupplier.destroy(mBrowserControlsManagerSupplier);
+        BrowserControlsVisibilityManagerSupplier.destroy(mBrowserControlsManagerSupplier);
+        FullscreenManagerSupplier.destroy(mFullscreenManagerSupplier);
+        mFullscreenManagerSupplier.destroy();
 
         if (mStartupMetricsTracker != null) {
             mStartupMetricsTracker.destroy();

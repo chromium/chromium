@@ -41,15 +41,23 @@ import org.robolectric.Shadows;
 import org.chromium.base.Callback;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.UserDataHost;
+import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.actor.ui.ActorUiTabController;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManagerSupplier;
+import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.fullscreen.FullscreenManager;
+import org.chromium.chrome.browser.fullscreen.FullscreenManagerSupplier;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -116,6 +124,8 @@ public class ReaderModeManagerTest {
     @Mock private ReaderModeServiceFactory.Natives mReaderModeServiceFactoryJni;
     @Mock private WebDistillerService mWebDistillerService;
     @Mock private DistilledPagePrefs mDistilledPagePrefs;
+    @Mock private FullscreenManager mFullscreenManager;
+    @Mock private BrowserControlsVisibilityManager mBrowserControlsVisibilityManager;
 
     @Captor private ArgumentCaptor<TabObserver> mTabObserverCaptor;
     private TabObserver mTabObserver;
@@ -778,6 +788,35 @@ public class ReaderModeManagerTest {
         mTabObserver.onContentChanged(mTab);
         verify(mSecondWebContents).removeObserver(secondObserverCaptor.getValue());
         verify(mDistilledPagePrefs, never()).setDefaultTheme(anyInt());
+    }
+
+    @Test
+    @Feature("ReaderMode")
+    public void testNavigateToReaderMode_exitsFullscreenAndShowsBrowserControls() {
+        BrowserStateBrowserControlsVisibilityDelegate visibilityDelegate =
+                new BrowserStateBrowserControlsVisibilityDelegate(
+                        ObservableSuppliers.createNonNull(false));
+        assertEquals(BrowserControlsState.BOTH, (int) visibilityDelegate.get());
+        when(mBrowserControlsVisibilityManager.getBrowserVisibilityDelegate())
+                .thenReturn(visibilityDelegate);
+        SettableMonotonicObservableSupplier<FullscreenManager> fullscreenSupplier =
+                ObservableSuppliers.createMonotonic();
+        fullscreenSupplier.set(mFullscreenManager);
+        SettableMonotonicObservableSupplier<BrowserControlsVisibilityManager> visibilitySupplier =
+                ObservableSuppliers.createMonotonic();
+        visibilitySupplier.set(mBrowserControlsVisibilityManager);
+        FullscreenManagerSupplier.attach(mUnownedUserDataHost, fullscreenSupplier);
+        BrowserControlsVisibilityManagerSupplier.attach(mUnownedUserDataHost, visibilitySupplier);
+        try {
+            mManager.navigateToReaderMode();
+
+            verify(mFullscreenManager).onExitFullscreen(mTab);
+            assertEquals(BrowserControlsState.SHOWN, (int) visibilityDelegate.get());
+        } finally {
+            visibilityDelegate.destroy();
+            FullscreenManagerSupplier.destroy(fullscreenSupplier);
+            BrowserControlsVisibilityManagerSupplier.destroy(visibilitySupplier);
+        }
     }
 
     private NavigationEntry createNavigationEntry(int index, GURL url) {

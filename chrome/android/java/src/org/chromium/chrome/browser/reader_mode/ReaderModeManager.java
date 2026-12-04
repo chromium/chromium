@@ -25,13 +25,13 @@ import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.actor.ui.ActorUiTabController;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManagerSupplier;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
-import org.chromium.chrome.browser.fullscreen.BrowserControlsManagerSupplier;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
+import org.chromium.chrome.browser.fullscreen.FullscreenManagerSupplier;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.night_mode.GlobalNightModeStateProviderHolder;
 import org.chromium.chrome.browser.night_mode.NightModeStateProvider;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -39,7 +39,6 @@ import org.chromium.chrome.browser.reader_mode.TabDistillabilityProvider.Distill
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab.TabWebContentsUserData;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
@@ -61,6 +60,7 @@ import org.chromium.content_public.browser.NavigationEntry;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
+import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.url.GURL;
 import org.chromium.web_distiller.mojom.Theme;
@@ -386,7 +386,7 @@ public class ReaderModeManager extends TabWebContentsUserData
 
                 // Reader Mode should not pollute the navigation stack. To avoid this, watch for
                 // navigations and prepare to remove any that are "chrome-distiller" urls.
-                var webContents = assumeNonNull(getWebContents());
+                WebContents webContents = assumeNonNull(getWebContents());
                 NavigationController controller = webContents.getNavigationController();
                 int index = controller.getLastCommittedEntryIndex();
                 NavigationEntry entry = controller.getEntryAtIndex(index);
@@ -413,7 +413,7 @@ public class ReaderModeManager extends TabWebContentsUserData
 
                 if (mShouldRemovePreviousNavigation) {
                     mShouldRemovePreviousNavigation = false;
-                    var webContents = assumeNonNull(getWebContents());
+                    WebContents webContents = assumeNonNull(getWebContents());
                     NavigationController controller = webContents.getNavigationController();
                     if (controller.getEntryAtIndex(mLastDistillerPageIndex) != null) {
                         controller.removeEntryAtIndex(mLastDistillerPageIndex);
@@ -634,13 +634,18 @@ public class ReaderModeManager extends TabWebContentsUserData
         @EntryPointTabType int entryPointTabType;
         boolean isIncognito = mTab.isIncognito();
         boolean isOrWillBeCustomTab = mTab.isCustomTab();
-        Activity activity = TabUtils.getActivity(mTab);
+        WebContents webContents = mTab.getWebContents();
+        WindowAndroid window =
+                (webContents != null && !webContents.isDestroyed())
+                        ? webContents.getTopLevelNativeWindow()
+                        : null;
+        Activity activity = window != null ? window.getActivity().get() : null;
         Intent intent = (activity != null) ? activity.getIntent() : null;
         // Incognito CCT does not return true when checking mTab.isIncognito().
         boolean isIncognitoCustomTab =
                 (intent != null)
                         && IntentUtils.safeGetBooleanExtra(
-                                intent, IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
+                                intent, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
                         && isOrWillBeCustomTab;
 
         if (isIncognitoCustomTab) {
@@ -663,7 +668,8 @@ public class ReaderModeManager extends TabWebContentsUserData
 
         onStartedReaderMode();
 
-        FullscreenManager fullscreenManager = getFullscreenManager();
+        FullscreenManager fullscreenManager =
+                FullscreenManagerSupplier.getValueOrNullFrom(mTab.getWindowAndroid());
         if (fullscreenManager != null) {
             // Make sure to exit fullscreen mode before navigating.
             fullscreenManager.onExitFullscreen(mTab);
@@ -675,7 +681,8 @@ public class ReaderModeManager extends TabWebContentsUserData
         // https://crbug.com/40584047, https://crbug.com/41435871.
         // TODO(pshmakov): find a proper solution instead of this workaround.
         BrowserControlsVisibilityManager browserControlsVisibilityManager =
-                getBrowserControlsVisibilityManager();
+                BrowserControlsVisibilityManagerSupplier.getValueOrNullFrom(
+                        mTab.getWindowAndroid());
         if (browserControlsVisibilityManager != null) {
             browserControlsVisibilityManager.getBrowserVisibilityDelegate().showControlsTransient();
         }
@@ -723,21 +730,6 @@ public class ReaderModeManager extends TabWebContentsUserData
         @Theme.EnumType
         int theme = mNightModeStateProvider.isInNightMode() ? Theme.DARK : Theme.LIGHT;
         distilledPagePrefs.setDefaultTheme(theme);
-    }
-
-    private @Nullable BrowserControlsManager getBrowserControlsManager() {
-        return BrowserControlsManagerSupplier.getValueOrNullFrom(mTab.getWindowAndroid());
-    }
-
-    private @Nullable BrowserControlsVisibilityManager getBrowserControlsVisibilityManager() {
-        return getBrowserControlsManager();
-    }
-
-    private @Nullable FullscreenManager getFullscreenManager() {
-        BrowserControlsManager browserControlsManager = getBrowserControlsManager();
-        return browserControlsManager == null
-                ? null
-                : browserControlsManager.getFullscreenManager();
     }
 
     /**
