@@ -56,9 +56,15 @@ class MEDIA_EXPORT SilentSinkSuspender
              AudioBus* dest) override;
   void OnRenderError() override;
 
-  // Cancels any outstanding callbacks and transitions. Subsequent playback will
-  // be through the real sink until the suspend conditions are met again.
+  // Cancels any outstanding callbacks and transitions, and suppresses
+  // subsequent Render() callbacks from `sink_` until OnResumed() is called
+  // (since AudioRendererSink::Pause() is asynchronous).
   void OnPaused();
+
+  // Allows Render() callbacks from `sink_` to pass through again after
+  // OnPaused(). Subsequent playback will be through the real sink until the
+  // suspend conditions are met again.
+  void OnResumed();
 
   // Enables or disables silence detection. If disabled, |silence_timeout| will
   // be ignored and we will never transition to the fake sink. If we're already
@@ -99,6 +105,11 @@ class MEDIA_EXPORT SilentSinkSuspender
   // AudioRendererSink::Pause() is not synchronous, so we need a lock to ensure
   // we don't have concurrent access to Render().
   base::Lock transition_lock_;
+
+  // Whether the client has paused playback via OnPaused(). While true,
+  // asynchronous Render() callbacks arriving from `sink_` before its pause
+  // takes effect are discarded as silence.
+  bool is_paused_ GUARDED_BY(transition_lock_) = false;
 
   // Whether audio output is directed to |fake_sink_|. Must only be used when
   // |transition_lock_| is held or both sinks are stopped.
