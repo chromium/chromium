@@ -191,10 +191,10 @@ public class EducationalTipModuleBuilderUnitTest {
 
     @Test
     public void testIsEligible_RegularTip() {
-        EducationalTipModuleBuilder builder =
-                new EducationalTipModuleBuilder(ModuleType.QUICK_DELETE_PROMO, mActionDelegate);
-
-        assertTrue(builder.isEligible(mProfile));
+        assertTrue(mModuleBuilder.isEligible(mProfile));
+        assertFalse(
+                new EducationalTipModuleBuilder(ModuleType.SINGLE_TAB, mActionDelegate)
+                        .isEligible(mProfile));
     }
 
     @Test

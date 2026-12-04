@@ -4,10 +4,11 @@
 
 package org.chromium.chrome.browser.educational_tip;
 
-import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,16 +20,15 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.educational_tip.two_cell.EducationalTipModuleTwoCellBuilder;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 
 /** Test relating to {@link HomeTipsModulesProvider} */
@@ -39,20 +39,10 @@ public class HomeTipsModulesProviderUnitTest {
     @Mock private ModuleRegistry mModuleRegistry;
     @Mock private EducationTipModuleActionDelegate mActionDelegate;
     @Mock private SetupListManager mSetupListManager;
-    @Mock private Profile mProfile;
 
     @Before
     public void setUp() {
-        when(mActionDelegate.getProfileSupplier())
-                .thenReturn(ObservableSuppliers.createNonNull(mProfile));
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-
         SetupListManager.setInstanceForTesting(mSetupListManager);
-        when(mSetupListManager.getRankedModuleTypes())
-                .thenReturn(
-                        List.of(
-                                ModuleType.ENHANCED_SAFE_BROWSING_PROMO,
-                                ModuleType.ADDRESS_BAR_PLACEMENT_PROMO));
     }
 
     @Test
@@ -93,6 +83,10 @@ public class HomeTipsModulesProviderUnitTest {
             verify(mModuleRegistry)
                     .registerModule(eq(moduleType), any(EducationalTipModuleBuilder.class));
         }
+        verify(mModuleRegistry, never())
+                .registerModule(eq(ModuleType.SETUP_LIST_TWO_CELL_CONTAINER), any());
+        verify(mModuleRegistry, never())
+                .registerModule(eq(ModuleType.ENHANCED_SAFE_BROWSING_PROMO), any());
     }
 
     @Test
@@ -101,7 +95,7 @@ public class HomeTipsModulesProviderUnitTest {
         Collection<Integer> actualModules =
                 HomeTipsModulesProvider.getModuleTypesToRegister(
                         /* isSetupListActive= */ false, /* showTwoCell= */ false);
-        assertArrayEquals(expectedModules.toArray(), actualModules.toArray());
+        assertEquals(new HashSet<>(expectedModules), new HashSet<>(actualModules));
     }
 
     @Test
