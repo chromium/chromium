@@ -3528,7 +3528,10 @@ void DocumentLoader::CommitNavigation() {
 
   {
     // Notify the browser process about the commit.
-    FrameNavigationDisabler navigation_disabler(*frame_);
+    // Navigations must remain disabled across the entire commit transition
+    // (enforced by FrameLoader::CommitNavigation()).
+    CHECK(commit_reason_ == CommitReason::kInitialization ||
+          !frame_->IsNavigationAllowed());
     if (commit_reason_ == CommitReason::kInitialization) {
       // There's no observers yet so nothing to notify.
     } else if (IsJavaScriptURLOrXSLTCommitOrDiscard()) {
@@ -3568,9 +3571,6 @@ void DocumentLoader::CommitNavigation() {
         ".OutermostMainFrame.NewNavigation.IsHTTPOrHTTPS",
         timer.Elapsed());
   }
-
-  // Load the document if needed.
-  StartLoadingResponse();
 }
 
 void DocumentLoader::CreateParserPostCommit() {

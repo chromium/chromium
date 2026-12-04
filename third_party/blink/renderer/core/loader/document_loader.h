@@ -299,11 +299,16 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
 
   void InheritXsltUseCountersFrom(DocumentLoader* other);
 
-  // CommitNavigation() does the work of creating a Document and
-  // DocumentParser, as well as creating a new LocalDOMWindow if needed. It also
-  // initializes a bunch of state on the Document (e.g., the state based on
-  // response headers).
+  // CommitNavigation() does the work of creating a Document, as well as
+  // creating a new LocalDOMWindow if needed. It initializes state on the
+  // Document (e.g., the state based on response headers) and notifies the
+  // client/browser of the commit.
   void CommitNavigation();
+
+  // Creates the DocumentParser and starts loading the committed response body.
+  // Called by FrameLoader after CommitDocumentLoader() finishes and frame
+  // navigations are re-enabled.
+  void StartLoadingResponse();
 
   // Called when the browser process has asked this renderer process to commit a
   // same document navigation in that frame. Returns false if the navigation
@@ -604,7 +609,6 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
   DocumentPolicy::ParsedDocumentPolicy CreateDocumentPolicy();
 
   void StartLoadingInternal();
-  void StartLoadingResponse();
   void FinishedLoading(base::TimeTicks finish_time);
 
   // Process a redirect to update the redirect chain, current URL, referrer,
