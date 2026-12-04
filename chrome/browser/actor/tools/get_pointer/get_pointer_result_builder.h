@@ -5,8 +5,12 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_GET_POINTER_GET_POINTER_RESULT_BUILDER_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_GET_POINTER_GET_POINTER_RESULT_BUILDER_H_
 
+#include <optional>
+#include <vector>
+
 #include "base/containers/span.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 
 namespace actor {
@@ -68,6 +72,16 @@ struct PointerContext;
 ToolResult BuildGetPointerResult(const PointerContext& context,
                                  base::span<const PointerLocation> locations,
                                  const GetPointerResultOptions& options);
+
+// Builds one `PointerSnapshot` per target in `targets` from `context`, decoding
+// and redacting cross-origin frames once for the whole batch. The targets are
+// separate requests that share one capture, so each gets its own result, at
+// its index in the returned vector. A target outside the viewport gets
+// nullopt, which does not fail the others. If the screenshot is unreadable,
+// all get nullopt. Safe to run on a worker thread.
+std::vector<std::optional<PointerSnapshot>> BuildPointerSnapshots(
+    const PointerContext& context,
+    std::vector<PointerSnapshotTarget> targets);
 
 }  // namespace actor
 

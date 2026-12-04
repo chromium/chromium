@@ -22,6 +22,7 @@
 #include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_result.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/common/actor/action_result.h"
@@ -299,6 +300,115 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, CaptureTimesOut) {
   ExpectErrorResult(result, mojom::ActionResultCode::kToolTimeout);
 
   histograms.ExpectTotalCount(kGetPointerCaptureLatencyHistogram, 0);
+}
+
+// Concurrent Capture() requests on the same page share one in-flight capture,
+// Cancel() drops pending callbacks, and a null WebContents returns nullopt.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       PointerSnapshotCapturerSharesInFlightCaptureAndCancel) {
+  NavigateToPageWithButton();
+
+  PointerSnapshotCapturer capturer(TestTimeouts::action_timeout());
+  base::test::TestFuture<std::optional<PointerSnapshot>> null_future;
+  capturer.Capture(/*web_contents=*/nullptr,
+                   {.word = "this", .point = gfx::PointF(10, 10)},
+                   null_future.GetCallback());
+  EXPECT_FALSE(null_future.Get().has_value());
+  EXPECT_EQ(capturer.capture_count_for_testing(), 0u);
+
+  base::test::TestFuture<std::optional<PointerSnapshot>> first;
+  base::test::TestFuture<std::optional<PointerSnapshot>> second;
+  capturer.Capture(web_contents(),
+                   {.word = "this", .point = gfx::PointF(20, 18)},
+                   first.GetCallback());
+  capturer.Capture(web_contents(),
+                   {.word = "that", .point = gfx::PointF(40, 28)},
+                   second.GetCallback());
+
+  std::optional<PointerSnapshot> first_snapshot = first.Take();
+  std::optional<PointerSnapshot> second_snapshot = second.Take();
+  EXPECT_EQ(capturer.capture_count_for_testing(), 1u);
+  ASSERT_TRUE(first_snapshot.has_value());
+  ASSERT_TRUE(second_snapshot.has_value());
+  EXPECT_EQ(first_snapshot->word, "this");
+  EXPECT_EQ(second_snapshot->word, "that");
+  EXPECT_EQ(first_snapshot->page.get(), &web_contents()->GetPrimaryPage());
+  EXPECT_EQ(second_snapshot->page.get(), &web_contents()->GetPrimaryPage());
+  EXPECT_FALSE(first_snapshot->crop_jpeg.empty());
+  EXPECT_FALSE(second_snapshot->crop_jpeg.empty());
+
+  bool cancelled_called = false;
+  capturer.Capture(
+      web_contents(), {.word = "here", .point = gfx::PointF(20, 18)},
+      base::BindOnce(
+          [](bool* called, std::optional<PointerSnapshot>) { *called = true; },
+          &cancelled_called));
+  capturer.Cancel();
+
+  // Waiting for a follow-up capture proves Cancel() dropped the earlier
+  // request instead of letting it ride along.
+  base::test::TestFuture<std::optional<PointerSnapshot>> after_cancel;
+  capturer.Capture(web_contents(),
+                   {.word = "there", .point = gfx::PointF(20, 18)},
+                   after_cancel.GetCallback());
+  std::optional<PointerSnapshot> after_snapshot = after_cancel.Take();
+  ASSERT_TRUE(after_snapshot.has_value());
+  EXPECT_EQ(after_snapshot->word, "there");
+  EXPECT_FALSE(cancelled_called);
+  EXPECT_EQ(capturer.capture_count_for_testing(), 3u);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       PointerSnapshotCapturerNavigationDuringCapture) {
+  NavigateToPageWithButton();
+
+  const GURL url = GetUrl("/actor/blank.html");
+  content::TestNavigationManager nav_manager(web_contents(), url);
+  web_contents()->GetController().LoadURLWithParams(
+      content::NavigationController::LoadURLParams(url));
+  ASSERT_TRUE(nav_manager.WaitForResponse());
+
+  PointerSnapshotCapturer capturer(TestTimeouts::action_timeout());
+  base::test::TestFuture<std::optional<PointerSnapshot>> future;
+  capturer.Capture(web_contents(),
+                   {.word = "this", .point = gfx::PointF(20, 18)},
+                   future.GetCallback());
+
+  nav_manager.ResumeNavigation();
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+
+  EXPECT_FALSE(future.Take().has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       PointerSnapshotCapturerDropsStaleRequestsOnOtherPage) {
+  NavigateToPageWithButton();
+  content::WebContents* first_contents = web_contents();
+
+  OpenForegroundTab(GetUrl("/actor/blank.html"));
+  content::WebContents* second_contents = web_contents();
+  ASSERT_NE(first_contents, second_contents);
+  content::WaitForCopyableViewInWebContents(second_contents);
+
+  PointerSnapshotCapturer capturer(TestTimeouts::action_timeout());
+  base::test::TestFuture<std::optional<PointerSnapshot>> stale_future;
+  capturer.Capture(first_contents,
+                   {.word = "old", .point = gfx::PointF(20, 18)},
+                   stale_future.GetCallback());
+
+  // Starting a capture on a different page while the first is in flight drops
+  // the stale request synchronously and captures the new page.
+  base::test::TestFuture<std::optional<PointerSnapshot>> fresh_future;
+  capturer.Capture(second_contents,
+                   {.word = "new", .point = gfx::PointF(20, 18)},
+                   fresh_future.GetCallback());
+  EXPECT_TRUE(stale_future.IsReady());
+  EXPECT_FALSE(stale_future.Take().has_value());
+
+  std::optional<PointerSnapshot> fresh_snapshot = fresh_future.Take();
+  ASSERT_TRUE(fresh_snapshot.has_value());
+  EXPECT_EQ(fresh_snapshot->word, "new");
+  EXPECT_EQ(fresh_snapshot->page.get(), &second_contents->GetPrimaryPage());
 }
 
 class ActorGetPointerToolDisabledBrowserTest

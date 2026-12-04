@@ -505,5 +505,68 @@ TEST(GetPointerResultBuilderTest, UnusableScreenshot) {
   }
 }
 
+TEST(GetPointerResultBuilderTest, BuildPointerSnapshotsBatchAndCopy) {
+  std::vector<PointerSnapshotTarget> targets = {
+      {.word = "this", .point = gfx::PointF(500, 300)},
+      {.word = "that", .point = gfx::PointF(500, 300)},
+      {.word = "outside", .point = gfx::PointF(1500, 300)},
+  };
+  std::vector<std::optional<PointerSnapshot>> snapshots =
+      BuildPointerSnapshots(MakeContext(), std::move(targets));
+  ASSERT_EQ(snapshots.size(), 3u);
+  ASSERT_TRUE(snapshots[0].has_value());
+  ASSERT_TRUE(snapshots[1].has_value());
+  EXPECT_FALSE(snapshots[2].has_value());
+
+  EXPECT_EQ(snapshots[0]->word, "this");
+  EXPECT_EQ(snapshots[0]->viewport, gfx::Size(1000, 600));
+  EXPECT_EQ(snapshots[0]->scale_factor, 2.0f);
+  EXPECT_FALSE(snapshots[0]->crop_jpeg.empty());
+  EXPECT_FALSE(gfx::JPEGCodec::Decode(snapshots[0]->crop_jpeg).drawsNothing());
+  ASSERT_TRUE(snapshots[0]->node.has_value());
+  EXPECT_EQ(snapshots[0]->node->FindInt("dom_node_id"), 57);
+
+  ASSERT_TRUE(snapshots[1]->node.has_value());
+  EXPECT_EQ(snapshots[1]->node->FindInt("dom_node_id"), 57);
+
+  // Copy clones the node dict cleanly (required by GetPointerToolRequest).
+  PointerSnapshot copy = *snapshots[1];
+  EXPECT_EQ(copy.word, "that");
+  ASSERT_TRUE(copy.node.has_value());
+  EXPECT_EQ(*copy.node, *snapshots[1]->node);
+}
+
+// No snapshot is built from a screenshot that cannot be read, or without a
+// usable scale factor.
+TEST(GetPointerResultBuilderTest, BuildPointerSnapshotsFromUnusableContext) {
+  PointerContext not_an_image = MakeContext();
+  not_an_image.screenshot = {1, 2, 3};
+  PointerContext no_scale_factor = MakeContext();
+  no_scale_factor.scale_factor = 0;
+
+  for (const PointerContext* context : {&not_an_image, &no_scale_factor}) {
+    const std::vector<std::optional<PointerSnapshot>> snapshots =
+        BuildPointerSnapshots(
+            *context, {{.word = "this", .point = gfx::PointF(500, 300)},
+                       {.word = "that", .point = gfx::PointF(100, 100)}});
+    ASSERT_EQ(snapshots.size(), 2u);
+    EXPECT_FALSE(snapshots[0].has_value());
+    EXPECT_FALSE(snapshots[1].has_value());
+  }
+}
+
+TEST(GetPointerResultBuilderTest, BuildPointerSnapshotsRedactsCrossOrigin) {
+  PointerContext context = MakeContext();
+  AddCrossOriginFrame(context, gfx::Rect(0, 0, 2000, 1200));
+  std::vector<std::optional<PointerSnapshot>> snapshots = BuildPointerSnapshots(
+      context, {{.word = "here", .point = gfx::PointF(500, 300)}});
+  ASSERT_EQ(snapshots.size(), 1u);
+  ASSERT_TRUE(snapshots[0].has_value());
+  // Top-left corner of the crop (away from the crosshair) is painted over.
+  SkBitmap decoded = gfx::JPEGCodec::Decode(snapshots[0]->crop_jpeg);
+  ASSERT_FALSE(decoded.drawsNothing());
+  EXPECT_NE(decoded.getColor(0, 0), SK_ColorWHITE);
+}
+
 }  // namespace
 }  // namespace actor
