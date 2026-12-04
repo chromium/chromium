@@ -20,6 +20,10 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -333,6 +337,44 @@ IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
                 ElementsAre("Pigeons Aren't Real: The Government Drone "
                             "Conspiracy",
                             "Guide to Advanced Sock Puppetry"));
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
+                       GetPinCandidatesMatchesTabGroupTitle) {
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/how-to-train-your-goldfish"));
+  tabs::TabInterface* nap_tab = CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/the-art-of-the-nap"));
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/advanced-sock-puppetry"));
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/pigeon-espionage"));
+
+  std::optional<tab_groups::TabGroupId> group =
+      GetTabListInterface()->CreateTabGroup({nap_tab->GetHandle()});
+  ASSERT_TRUE(group);
+  GetTabListInterface()->SetTabGroupVisualData(
+      *group, tab_groups::TabGroupVisualData(
+                  u"Sleep research", tab_groups::TabGroupColorId::kBlue));
+
+  // No title contains "sleep", but the napping tab's group title does. The
+  // expectations below don't depend on tab recency.
+  mojom::GetPinCandidatesOptions options;
+  options.max_candidates = 10;
+  options.query = "sleep";
+  const std::vector<std::string> sleep_titles =
+      GetTitles(provider_->GetPinCandidates(options));
+  if (GetParam()) {
+    // The napping tab is the only match, so it ranks first.
+    ASSERT_FALSE(sleep_titles.empty());
+    EXPECT_EQ(sleep_titles.front(),
+              "Competitive Napping: A Professional's Guide");
+  } else {
+    // Legacy search ignores group titles, so "sleep" orders tabs exactly like
+    // a query that matches nothing.
+    options.query = "zzzzzz";
+    EXPECT_EQ(sleep_titles, GetTitles(provider_->GetPinCandidates(options)));
   }
 }
 

@@ -5,15 +5,20 @@
 #include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
 
 #include <algorithm>
+#include <optional>
 #include <tuple>
 #include <utility>
 
+#include "base/containers/flat_map.h"
 #include "base/i18n/char_iterator.h"
 #include "base/i18n/string_search.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/web_contents.h"
@@ -28,8 +33,6 @@ namespace glic {
 BASE_FEATURE(kGlicPinCandidateRankedSearch, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
-
-using Matcher = base::i18n::FixedPatternStringSearchIgnoringCaseAndAccents;
 
 bool ContainsWhitespace(std::u16string_view text) {
   for (base::i18n::UTF16CharIterator iter(text); !iter.end(); iter.Advance()) {
@@ -51,7 +54,9 @@ bool ContainsAlphanumeric(std::u16string_view text) {
 
 // Searches `text` with `matcher`. On a match, returns true and sets `index` (if
 // non-null) to the start of the first match.
-bool Find(Matcher& matcher, std::u16string_view text, size_t* index = nullptr) {
+bool Find(base::i18n::FixedPatternStringSearchIgnoringCaseAndAccents& matcher,
+          std::u16string_view text,
+          size_t* index = nullptr) {
   if (text.empty()) {
     return false;
   }
@@ -81,6 +86,35 @@ std::u16string GetCandidateTitle(tabs::TabInterface* tab) {
 GURL GetCandidateUrl(tabs::TabInterface* tab) {
   content::WebContents* web_contents = tab->GetContents();
   return web_contents ? web_contents->GetLastCommittedURL() : tab->GetURL();
+}
+
+using GroupTitleCache = base::flat_map<tab_groups::TabGroupId, std::u16string>;
+
+// Returns the title of the tab group containing `tab`, or an empty string.
+// Titles are memoized in `cache`, since looking up a group's visual data can be
+// expensive (e.g. several JNI calls on Android) and many candidates may share a
+// group.
+std::u16string GetTabGroupTitle(tabs::TabInterface* tab,
+                                GroupTitleCache& cache) {
+  const std::optional<tab_groups::TabGroupId> group = tab->GetGroup();
+  if (!group) {
+    return std::u16string();
+  }
+  if (auto it = cache.find(*group); it != cache.end()) {
+    return it->second;
+  }
+  std::u16string title;
+  BrowserWindowInterface* browser_window = tab->GetBrowserWindowInterface();
+  TabListInterface* tab_list =
+      browser_window ? TabListInterface::From(browser_window) : nullptr;
+  if (tab_list) {
+    if (const std::optional<tab_groups::TabGroupVisualData> visual_data =
+            tab_list->GetTabGroupVisualData(*group)) {
+      title = visual_data->title();
+    }
+  }
+  cache.emplace(*group, title);
+  return title;
 }
 
 }  // namespace
@@ -124,7 +158,7 @@ GlicPinCandidateQueryMatcher::GlicPinCandidateQueryMatcher(
     return;
   }
   query_has_whitespace_ = ContainsWhitespace(query);
-  query_can_match_domain_ = ContainsAlphanumeric(query);
+  query_can_match_secondary_fields_ = ContainsAlphanumeric(query);
   query_matcher_ = std::make_unique<Matcher>(query);
 
   if (!query_has_whitespace_) {
@@ -143,7 +177,7 @@ GlicPinCandidateQueryMatcher::GlicPinCandidateQueryMatcher(
   for (std::u16string_view token : tokens) {
     TokenMatcher token_matcher;
     token_matcher.matcher = std::make_unique<Matcher>(std::u16string(token));
-    token_matcher.can_match_domain = ContainsAlphanumeric(token);
+    token_matcher.can_match_secondary_fields = ContainsAlphanumeric(token);
     token_matchers_.push_back(std::move(token_matcher));
   }
 }
@@ -151,31 +185,32 @@ GlicPinCandidateQueryMatcher::GlicPinCandidateQueryMatcher(
 GlicPinCandidateQueryMatcher::~GlicPinCandidateQueryMatcher() = default;
 
 PinCandidateMatchTier GlicPinCandidateQueryMatcher::Match(
-    std::u16string_view title,
-    std::u16string_view domain) {
+    const PinCandidateSearchFields& fields) {
   if (!query_matcher_) {
     return PinCandidateMatchTier::kNoMatch;
   }
 
   size_t index = 0;
-  if (Find(*query_matcher_, title, &index)) {
+  if (Find(*query_matcher_, fields.title, &index)) {
     if (index == 0) {
       return PinCandidateMatchTier::kTitlePrefix;
     }
-    if (!query_has_whitespace_ && IsTitleWordPrefix(title)) {
+    if (!query_has_whitespace_ && IsTitleWordPrefix(fields.title)) {
       return PinCandidateMatchTier::kTitleWordPrefix;
     }
     return PinCandidateMatchTier::kTitleSubstring;
   }
 
-  if (!token_matchers_.empty() && AllTokensMatch(title, domain)) {
+  if (!token_matchers_.empty() && AllTokensMatch(fields)) {
     return PinCandidateMatchTier::kAllTokens;
   }
 
   // Require an alphanumeric character so that punctuation-only queries such as
   // "." or "-" don't match nearly every domain.
-  if (query_can_match_domain_ && Find(*query_matcher_, domain)) {
-    return PinCandidateMatchTier::kDomain;
+  if (query_can_match_secondary_fields_ &&
+      (Find(*query_matcher_, fields.domain) ||
+       Find(*query_matcher_, fields.group_title))) {
+    return PinCandidateMatchTier::kSecondaryField;
   }
 
   return PinCandidateMatchTier::kNoMatch;
@@ -195,13 +230,15 @@ bool GlicPinCandidateQueryMatcher::IsTitleWordPrefix(
   return false;
 }
 
-bool GlicPinCandidateQueryMatcher::AllTokensMatch(std::u16string_view title,
-                                                  std::u16string_view domain) {
+bool GlicPinCandidateQueryMatcher::AllTokensMatch(
+    const PinCandidateSearchFields& fields) {
   for (TokenMatcher& token : token_matchers_) {
-    if (Find(*token.matcher, title)) {
+    if (Find(*token.matcher, fields.title)) {
       continue;
     }
-    if (token.can_match_domain && Find(*token.matcher, domain)) {
+    if (token.can_match_secondary_fields &&
+        (Find(*token.matcher, fields.domain) ||
+         Find(*token.matcher, fields.group_title))) {
       continue;
     }
     return false;
@@ -227,13 +264,18 @@ void RankPinCandidates(std::vector<raw_ptr<tabs::TabInterface>>& candidates,
   };
   std::vector<RankedCandidate> ranked;
   ranked.reserve(candidates.size());
+  GroupTitleCache group_titles;
   for (tabs::TabInterface* tab : candidates) {
-    const PinCandidateMatchTier tier =
-        matcher.has_query()
-            ? matcher.Match(GetCandidateTitle(tab),
-                            GlicPinCandidateQueryMatcher::GetSearchableDomain(
-                                GetCandidateUrl(tab)))
-            : PinCandidateMatchTier::kNoMatch;
+    PinCandidateMatchTier tier = PinCandidateMatchTier::kNoMatch;
+    if (matcher.has_query()) {
+      const std::u16string title = GetCandidateTitle(tab);
+      const std::u16string domain =
+          GlicPinCandidateQueryMatcher::GetSearchableDomain(
+              GetCandidateUrl(tab));
+      const std::u16string group_title = GetTabGroupTitle(tab, group_titles);
+      tier = matcher.Match(
+          {.title = title, .domain = domain, .group_title = group_title});
+    }
     ranked.push_back({tier, tab->GetLastActiveTime(), tab});
   }
 

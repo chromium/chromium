@@ -45,8 +45,10 @@ namespace glic {
 //    whitespace, for each of its first `kMaxQueryTokens` tokens. These are
 //    reused for every candidate.
 //
-// 3. Score each candidate once, against its title and its domain (the host,
-//    converted from punycode). The best matching tier wins:
+// 3. Score each candidate once. The title is the primary field. The domain
+//    (the host, converted from punycode) and the title of the tab group
+//    containing the tab, if any, are secondary fields. The best matching tier
+//    wins:
 //
 //      kTitlePrefix      "gold"          -> "Goldfish Training"
 //      kTitleWordPrefix  "train"         -> "Goldfish Training"
@@ -54,21 +56,31 @@ namespace glic {
 //      kTitleSubstring   "fish"          -> "Goldfish Training"
 //      kAllTokens        "training gold" -> "Goldfish Training"
 //                        "gold example"  -> "Goldfish" on example.com
-//                        (every token appears in the title or the domain, in
-//                        any order)
-//      kDomain           "example"       -> "Goldfish" on www.example.com
+//                        "gold pets"     -> "Goldfish" in group "Pets"
+//                        (every token appears in the title or a secondary
+//                        field, in any order)
+//      kSecondaryField   "example"       -> "Goldfish" on www.example.com
+//                        "pets"          -> "Goldfish" in group "Pets"
 //      kNoMatch          everything else
+//
+//    For a single-token query, or a query found contiguously in the title, a
+//    match in a secondary field never outranks the title match. When a
+//    multi-token query is only matched token by token, the title and the
+//    secondary fields count equally (`kAllTokens`), so recency decides: e.g.
+//    "research sleep" matches both the title "Sleep and Research" and the group
+//    title "Sleep research".
 //
 //    Two rules keep degenerate queries from matching everything:
 //    - A match must cover at least one character. ICU treats some code points
 //      (e.g. U+200B, U+00AD, U+FEFF, combining U+0301) as ignorable, so a query
 //      made only of them would otherwise "match" at every position.
 //    - Only a query or token containing an alphanumeric character can match a
-//      domain, so "." or "-" don't match every host. Such queries can still
-//      match titles.
+//      secondary field, so "." or "-" don't match every host. Such queries can
+//      still match titles.
 //
-//    For a multi-word query, `kDomain` is effectively unreachable: if the whole
-//    query appears in the domain, so does every token, which is `kAllTokens`.
+//    For a multi-word query, `kSecondaryField` is effectively unreachable: if
+//    the whole query appears in a secondary field, so does every token, which
+//    is `kAllTokens`.
 //
 // 4. Sort by tier (best first), then by last active time (most recent first).
 //    The sort is stable, so candidates that tie on both keep their incoming
@@ -85,10 +97,10 @@ BASE_DECLARE_FEATURE(kGlicPinCandidateRankedSearch);
 enum class PinCandidateMatchTier {
   kNoMatch = 0,
   // The query (which has at least one alphanumeric character) is contained in
-  // the tab's domain.
-  kDomain = 1,
-  // Every whitespace-separated query token is contained in the title or the
-  // domain.
+  // the domain or the tab group title.
+  kSecondaryField = 1,
+  // Every whitespace-separated query token is contained in the title, the
+  // domain or the tab group title.
   kAllTokens = 2,
   // The query is contained in the title.
   kTitleSubstring = 3,
@@ -99,9 +111,18 @@ enum class PinCandidateMatchTier {
   kTitlePrefix = 5,
 };
 
-// Matches pin candidate titles and domains against a search query, ignoring
-// case and accents. The ICU searchers are compiled once at construction, so a
-// single instance should be reused for all candidates of a query.
+// The text of a pin candidate that is searched. Any field may be empty.
+struct PinCandidateSearchFields {
+  std::u16string_view title;
+  // See `GlicPinCandidateQueryMatcher::GetSearchableDomain()`.
+  std::u16string_view domain;
+  // The title of the tab group containing the tab.
+  std::u16string_view group_title;
+};
+
+// Matches pin candidate text against a search query, ignoring case and
+// accents. The ICU searchers are compiled once at construction, so a single
+// instance should be reused for all candidates of a query.
 class GlicPinCandidateQueryMatcher {
  public:
   // The maximum query length, in UTF-16 code units. Longer queries are
@@ -131,43 +152,42 @@ class GlicPinCandidateQueryMatcher {
   // always returns `kNoMatch`.
   bool has_query() const { return !!query_matcher_; }
 
-  // Returns the best tier for which `title` or `domain` matches the query.
-  PinCandidateMatchTier Match(std::u16string_view title,
-                              std::u16string_view domain);
+  // Returns the best tier for which `fields` match the query.
+  PinCandidateMatchTier Match(const PinCandidateSearchFields& fields);
 
  private:
+  using Matcher = base::i18n::FixedPatternStringSearchIgnoringCaseAndAccents;
+
   struct TokenMatcher {
     TokenMatcher();
     TokenMatcher(TokenMatcher&&);
     TokenMatcher& operator=(TokenMatcher&&);
     ~TokenMatcher();
 
-    std::unique_ptr<base::i18n::FixedPatternStringSearchIgnoringCaseAndAccents>
-        matcher;
-    // Whether this token may match the domain.
-    bool can_match_domain = false;
+    std::unique_ptr<Matcher> matcher;
+    // Whether this token may match secondary fields.
+    bool can_match_secondary_fields = false;
   };
 
   bool IsTitleWordPrefix(std::u16string_view title);
-  bool AllTokensMatch(std::u16string_view title, std::u16string_view domain);
+  bool AllTokensMatch(const PinCandidateSearchFields& fields);
 
   // Whether the query contains whitespace. If so, word prefix matching is
   // skipped.
   bool query_has_whitespace_ = false;
-  // Whether the full query may match the domain.
-  bool query_can_match_domain_ = false;
+  // Whether the full query may match secondary fields.
+  bool query_can_match_secondary_fields_ = false;
   // Null if the normalized query is empty.
-  std::unique_ptr<base::i18n::FixedPatternStringSearchIgnoringCaseAndAccents>
-      query_matcher_;
+  std::unique_ptr<Matcher> query_matcher_;
   // Populated only if the query has more than one token.
   std::vector<TokenMatcher> token_matchers_;
 };
 
 // Orders `candidates` best first for `query` and truncates them to at most
 // `max_candidates`. Candidates are ordered by `PinCandidateMatchTier` against
-// their title and domain, then by last active time (most recent first).
-// Candidates that don't match a non-empty query are kept, after all matches.
-// Candidates that rank equally keep their incoming order.
+// their title, domain and tab group title, then by last active time (most
+// recent first). Candidates that don't match a non-empty query are kept, after
+// all matches. Candidates that rank equally keep their incoming order.
 void RankPinCandidates(std::vector<raw_ptr<tabs::TabInterface>>& candidates,
                        base::optional_ref<const std::string> query,
                        size_t max_candidates);

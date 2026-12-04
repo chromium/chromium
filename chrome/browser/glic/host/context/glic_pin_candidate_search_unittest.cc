@@ -41,9 +41,11 @@ class GlicPinCandidateSearchTest : public testing::Test {
 
 Tier Match(std::u16string_view query,
            std::u16string_view title,
-           std::u16string_view domain = u"") {
+           std::u16string_view domain = u"",
+           std::u16string_view group_title = u"") {
   GlicPinCandidateQueryMatcher matcher(query);
-  return matcher.Match(title, domain);
+  return matcher.Match(
+      {.title = title, .domain = domain, .group_title = group_title});
 }
 
 TEST_F(GlicPinCandidateSearchTest, NormalizeQueryTrimsWhitespace) {
@@ -95,7 +97,8 @@ TEST_F(GlicPinCandidateSearchTest, EmptyQueryHasNoQuery) {
     SCOPED_TRACE(base::UTF16ToUTF8(query));
     GlicPinCandidateQueryMatcher matcher(query);
     EXPECT_FALSE(matcher.has_query());
-    EXPECT_EQ(Tier::kNoMatch, matcher.Match(u"alpha", u"alpha.com"));
+    EXPECT_EQ(Tier::kNoMatch,
+              matcher.Match({.title = u"alpha", .domain = u"alpha.com"}));
   }
 }
 
@@ -154,16 +157,45 @@ TEST_F(GlicPinCandidateSearchTest, AllTokensUsesAtMostMaxTokens) {
 }
 
 TEST_F(GlicPinCandidateSearchTest, DomainMatch) {
-  EXPECT_EQ(Tier::kDomain, Match(u"example", u"Goldfish", u"example.com"));
-  EXPECT_EQ(Tier::kDomain, Match(u"example.com", u"Goldfish", u"example.com"));
-  EXPECT_EQ(Tier::kDomain, Match(u"BUCHER", u"Shop", u"bücher.de"));
+  EXPECT_EQ(Tier::kSecondaryField,
+            Match(u"example", u"Goldfish", u"example.com"));
+  EXPECT_EQ(Tier::kSecondaryField,
+            Match(u"example.com", u"Goldfish", u"example.com"));
+  EXPECT_EQ(Tier::kSecondaryField, Match(u"BUCHER", u"Shop", u"bücher.de"));
   // A pasted host including "www." still matches.
-  EXPECT_EQ(Tier::kDomain,
+  EXPECT_EQ(Tier::kSecondaryField,
             Match(u"www.example.com", u"Goldfish", u"www.example.com"));
   EXPECT_EQ(Tier::kNoMatch, Match(u"example", u"Goldfish", u""));
   // A title match outranks a domain match.
   EXPECT_EQ(Tier::kTitlePrefix,
             Match(u"example", u"Example Domain", u"example.com"));
+}
+
+TEST_F(GlicPinCandidateSearchTest, GroupTitleMatch) {
+  EXPECT_EQ(Tier::kSecondaryField,
+            Match(u"pets", u"Goldfish", u"example.com", u"My Pets"));
+  EXPECT_EQ(Tier::kSecondaryField,
+            Match(u"PÉT", u"Goldfish", u"example.com", u"My Pets"));
+  EXPECT_EQ(Tier::kNoMatch, Match(u"pets", u"Goldfish", u"example.com", u""));
+  // Every token may be found in the title, the domain or the group title.
+  EXPECT_EQ(Tier::kAllTokens,
+            Match(u"gold pets", u"Goldfish", u"example.com", u"Pets"));
+  EXPECT_EQ(Tier::kAllTokens,
+            Match(u"pets example", u"Goldfish", u"example.com", u"Pets"));
+  EXPECT_EQ(Tier::kNoMatch,
+            Match(u"gold zebra", u"Goldfish", u"example.com", u"Pets"));
+  // A title match outranks a group title match.
+  EXPECT_EQ(Tier::kTitleSubstring,
+            Match(u"fish", u"Goldfish", u"example.com", u"Fish"));
+  // ...but tokens matched one by one count the same in the title and the group
+  // title, so these tie (and recency decides).
+  EXPECT_EQ(Tier::kAllTokens,
+            Match(u"research sleep", u"Sleep and Research", u"", u""));
+  EXPECT_EQ(Tier::kAllTokens,
+            Match(u"research sleep", u"Goldfish", u"", u"Sleep research"));
+  // A punctuation-only query doesn't match the group title either.
+  EXPECT_EQ(Tier::kNoMatch,
+            Match(u"-", u"Goldfish", u"example.com", u"Q3 - Planning"));
 }
 
 TEST_F(GlicPinCandidateSearchTest, PunctuationOnlyQueryDoesNotMatchDomain) {
@@ -185,8 +217,9 @@ TEST_F(GlicPinCandidateSearchTest, IgnorableOnlyQueryNeverMatches) {
     SCOPED_TRACE(base::UTF16ToUTF8(query));
     GlicPinCandidateQueryMatcher matcher(query);
     EXPECT_TRUE(matcher.has_query());
-    EXPECT_EQ(Tier::kNoMatch,
-              matcher.Match(u"Goldfish Training", u"example.com"));
+    EXPECT_EQ(Tier::kNoMatch, matcher.Match({.title = u"Goldfish Training",
+                                             .domain = u"example.com",
+                                             .group_title = u"Example"}));
   }
 }
 
@@ -226,6 +259,7 @@ class GlicRankPinCandidatesTest : public ChromeRenderViewHostTestHarness {
     EXPECT_CALL(tab, GetTitle()).WillRepeatedly(Return(title));
     EXPECT_CALL(tab, GetURL()).WillRepeatedly(Return(url));
     EXPECT_CALL(tab, GetContents()).WillRepeatedly(Return(nullptr));
+    EXPECT_CALL(tab, GetGroup()).WillRepeatedly(Return(std::nullopt));
     EXPECT_CALL(tab, GetLastActiveTime())
         .WillRepeatedly(Return(last_active_time));
   }
@@ -357,6 +391,7 @@ TEST_F(GlicRankPinCandidatesTest, UsesWebContentsTitleAndUrl) {
   EXPECT_CALL(tab1_, GetURL())
       .WillRepeatedly(Return(GURL("https://stale.test/")));
   EXPECT_CALL(tab1_, GetContents()).WillRepeatedly(Return(contents.get()));
+  EXPECT_CALL(tab1_, GetGroup()).WillRepeatedly(Return(std::nullopt));
   EXPECT_CALL(tab1_, GetLastActiveTime())
       .WillRepeatedly(Return(now - base::Seconds(1)));
   SetUpTab(tab2_, u"beta", GURL("https://other.test/"), now);
