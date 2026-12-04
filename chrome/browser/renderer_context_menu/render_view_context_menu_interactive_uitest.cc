@@ -572,7 +572,7 @@ class GlicInteractiveContextMenuPolicyTest
  protected:
   // enterprise_connectors::ContentAnalysisDialogController::TestObserver
   void ViewsFirstShown(
-      enterprise_connectors::ContentAnalysisDialogDelegate* dialog,
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog,
       base::TimeTicks timestamp) override {
     content_analysis_dialog_shown_ = true;
   }

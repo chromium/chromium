@@ -7,21 +7,19 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/sequenced_task_runner_helpers.h"
 #include "base/time/time.h"
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate_base.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/safe_browsing/cloud_content_scanning/deep_scanning_utils.h"
 #include "components/download/public/common/download_item.h"
 #include "components/enterprise/connectors/core/content_analysis_delegate_base.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
-#include "ui/views/animation/bounds_animator.h"
-#include "ui/views/controls/label.h"
-#include "ui/views/controls/styled_label.h"
-#include "ui/views/controls/textfield/textfield_controller.h"
-#include "ui/views/window/dialog_delegate.h"
 
 namespace content {
 class WebContents;
@@ -48,36 +46,36 @@ class ContentAnalysisDialogController
 
     // Called at the start of ContentAnalysisDialogController's constructor.
     // `dialog` is a pointer to the newly constructed
-    // ContentAnalysisDialogDelegate and should be kept in memory by the test
-    // in order to validate its state.
-    virtual void ConstructorCalled(ContentAnalysisDialogDelegate* dialog,
+    // ContentAnalysisDialogDelegateBase and should be kept in memory by the
+    // test in order to validate its state.
+    virtual void ConstructorCalled(ContentAnalysisDialogDelegateBase* dialog,
                                    base::TimeTicks timestamp) {}
 
     // Called at the end of ContentAnalysisDialogController::Show. `timestamp`
     // is the time used by ContentAnalysisDialogController to decide whether the
     // pending state has been shown for long enough. The test can keep this time
     // in memory and validate the pending time was sufficient in DialogUpdated.
-    virtual void ViewsFirstShown(ContentAnalysisDialogDelegate* dialog,
+    virtual void ViewsFirstShown(ContentAnalysisDialogDelegateBase* dialog,
                                  base::TimeTicks timestamp) {}
 
     // Called at the end of ContentAnalysisDialogController::UpdateDialog.
     // `result` is the value that UpdatedDialog used to transition from the
     // pending state to the success/failure/warning state.
-    virtual void DialogUpdated(ContentAnalysisDialogDelegate* dialog,
+    virtual void DialogUpdated(ContentAnalysisDialogDelegateBase* dialog,
                                FinalContentAnalysisResult result) {}
 
     // Called at the start of CancelDialogAndDelete(). `dialog` is a pointer
     // that will soon be destructed. Along with `result`, it is used by the test
     // to validate the dialog should be canceled or deleted.
     virtual void CancelDialogAndDeleteCalled(
-        ContentAnalysisDialogDelegate* dialog,
+        ContentAnalysisDialogDelegateBase* dialog,
         FinalContentAnalysisResult result) {}
 
     // Called at the end of ContentAnalysisDialogController's destructor.
-    // `dialog` is a pointer to the ContentAnalysisDialogDelegate being
+    // `dialog` is a pointer to the ContentAnalysisDialogDelegateBase being
     // destructed. It can be used to compare it to the pointer obtained from
     // ConstructorCalled to ensure which view is being destroyed.
-    virtual void DestructorCalled(ContentAnalysisDialogDelegate* dialog) {}
+    virtual void DestructorCalled(ContentAnalysisDialogDelegateBase* dialog) {}
   };
 
   static void SetObserverForTesting(TestObserver* observer);
@@ -119,9 +117,7 @@ class ContentAnalysisDialogController
   // simply deletes it soon.
   void CancelDialogAndDelete();
 
-  void CloseDialog(views::Widget::ClosedReason reason);
-
-  ContentAnalysisDialogDelegate* dialog_delegate_for_testing();
+  ContentAnalysisDialogDelegateBase* dialog_delegate_for_testing();
 
  private:
   // Friend the unit test class for this so it can call the private dtor.
@@ -131,6 +127,9 @@ class ContentAnalysisDialogController
   friend class base::DeleteHelper<ContentAnalysisDialogController>;
 
   ~ContentAnalysisDialogController() override;
+
+  // Handles the platform dialog being closed, then deletes `this`.
+  void OnDialogClosed(ContentAnalysisDialogDelegateBase::CloseReason reason);
 
   // Callback function of delayed timer to make the dialog visible.
   void ShowDialogNow();
@@ -187,8 +186,7 @@ class ContentAnalysisDialogController
   // time of the dialog.
   base::WeakPtr<content::WebContents> top_level_contents_;
 
-  std::unique_ptr<ContentAnalysisDialogDelegate> dialog_delegate_;
-  std::unique_ptr<views::Widget> widget_;
+  std::unique_ptr<ContentAnalysisDialogDelegateBase> dialog_delegate_;
 
   base::WeakPtrFactory<ContentAnalysisDialogController> weak_ptr_factory_{this};
 };

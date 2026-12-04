@@ -129,9 +129,12 @@ class DialogObserver : public enterprise_connectors::
         SetObserverForTesting(nullptr);
   }
   void ViewsFirstShown(
-      enterprise_connectors::ContentAnalysisDialogDelegate* dialog,
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog,
       base::TimeTicks timestamp) override {
-    dialog_ = dialog;
+    // Desktop builds always create the Views implementation.
+    dialog_ =
+        static_cast<enterprise_connectors::ContentAnalysisDialogDelegate*>(
+            dialog);
     run_loop_.Quit();
   }
   enterprise_connectors::ContentAnalysisDialogDelegate* WaitForDialog() {

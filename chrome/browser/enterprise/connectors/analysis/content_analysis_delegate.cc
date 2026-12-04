@@ -54,7 +54,6 @@
 #include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/reporting_constants.h"
 #include "components/enterprise/connectors/core/reporting_utils.h"
-#include "components/guest_view/browser/guest_view_base.h"
 #include "components/policy/core/common/chrome_schema.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/content/browser/web_ui/safe_browsing_ui.h"
@@ -536,8 +535,7 @@ void ContentAnalysisDelegate::CreateForWebContents(
 
     // The controller owns `delegate` and deletes itself when the dialog closes.
     content::WebContents* top_web_contents =
-        guest_view::GuestViewBase::GetTopLevelWebContents(
-            web_contents->GetResponsibleWebContents());
+        GetTopLevelWebContents(web_contents);
     delegate_ptr->dialog_ = new ContentAnalysisDialogController(
         std::move(delegate),
         delegate_ptr->data_.settings.cloud_or_local_settings

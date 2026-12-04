@@ -17,6 +17,7 @@
 #include "components/enterprise/connectors/core/content_analysis_delegate_base.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 
 namespace views {
@@ -48,7 +49,15 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   ~ContentAnalysisDialogDelegate() override;
 
   // ContentAnalysisDialogDelegateBase:
+  bool CanShowDialog() override;
+  void ShowDialog(CloseCallback on_closed) override;
+  bool IsDialogShowing() const override;
+  void UpdateDialogAppearance() override;
   void Shutdown() override;
+  void CancelDialogForTesting() override;
+  void AcceptDialogForTesting() override;
+  void SetJustificationForTesting(const std::u16string& text) override;
+  std::optional<std::u16string> GetJustification() override;
 
   // views::DialogDelegate:
   std::u16string GetWindowTitle() const override;
@@ -65,17 +74,6 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   // views::TextfieldController:
   void ContentsChanged(views::Textfield* sender,
                        const std::u16string& new_contents) override;
-
-  // Update the appearance of the dialog. This will not do anything unless the
-  // dialog's state was changed by `UpdateStateFromFinalResult()` since the last
-  // `UpdateDialogAppearance()` call.
-  void UpdateDialogAppearance();
-
-  // Returns the text entered by the user to justify bypassing a warning, or
-  // null if no bypass justification text field was shown.
-  std::optional<std::u16string> GetJustification();
-
-  base::WeakPtr<ContentAnalysisDialogDelegate> GetWeakPtr();
 
   // Accessors used to validate the views in tests.
   views::ImageView* GetTopImageForTesting() const;
@@ -96,6 +94,10 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   // UpdateDialog(), and doesn't require the presence of a widget. This is safe
   // to use in the first GetContentsView() call, before the dialog is shown.
   void UpdateViews();
+
+  // Translates the Views close reason and forwards it to `on_closed`.
+  void OnWidgetClosed(CloseCallback on_closed,
+                      views::Widget::ClosedReason reason);
 
   // Resizes the already shown dialog to accommodate changes in its content.
   void Resize(int height_to_add);
@@ -136,6 +138,10 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
 
   // Used to animate dialog height changes.
   std::unique_ptr<views::BoundsAnimator> bounds_animator_;
+
+  // The widget hosting this dialog. Created by `ShowDialog()` and owned by
+  // this class (CLIENT_OWNS_WIDGET).
+  std::unique_ptr<views::Widget> widget_;
 
   base::WeakPtrFactory<ContentAnalysisDialogDelegate> weak_ptr_factory_{this};
 };

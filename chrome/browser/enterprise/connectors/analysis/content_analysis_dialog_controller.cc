@@ -11,15 +11,10 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_views.h"
 #include "chrome/browser/safe_browsing/cloud_content_scanning/deep_scanning_utils.h"
-#include "components/constrained_window/constrained_window_views.h"
-#include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
-#include "ui/views/controls/textarea/textarea.h"
 
 #include "base/win/windows_h_disallowed.h"
 
@@ -86,11 +81,9 @@ ContentAnalysisDialogController::ContentAnalysisDialogController(
   DVLOG(1) << __func__;
   CHECK(delegate_base_, base::NotFatalUntil::M161);
 
-  dialog_delegate_ = std::make_unique<ContentAnalysisDialogDelegate>(
+  dialog_delegate_ = ContentAnalysisDialogDelegateBase::Create(
       delegate_base_.get(), CreateWebContentsGetter(), is_cloud, access_point,
       files_count, final_result);
-  dialog_delegate_->SetOwnershipOfNewWidget(
-      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
 
   if (observer_for_testing) {
     observer_for_testing->ConstructorCalled(dialog_delegate_.get(),
@@ -108,8 +101,7 @@ ContentAnalysisDialogController::ContentAnalysisDialogController(
   // Because the display of the dialog is delayed, it won't block UI
   // interaction with the top level web contents until it is visible.  To block
   // interaction as of now, ignore input events manually.
-  top_level_contents_ =
-      constrained_window::GetTopLevelWebContents(web_contents())->GetWeakPtr();
+  top_level_contents_ = GetTopLevelWebContents(web_contents())->GetWeakPtr();
 
   top_level_contents_->StoreFocus();
   scoped_ignore_input_events_ =
@@ -133,16 +125,10 @@ void ContentAnalysisDialogController::ShowDialogNow() {
     return;
   }
 
-  web_modal::WebContentsModalDialogManager* manager = nullptr;
-  if (web_contents()) {
-    manager = web_modal::WebContentsModalDialogManager::FromWebContents(
-        web_contents());
-  }
-
-  if (!manager) {
-    // `manager` being null indicates that `web_contents()` doesn't correspond
-    // to a browser tab (ex: an extension background page reading the
-    // clipboard). In such a case, we don't show a dialog and instead simply
+  if (!dialog_delegate_->CanShowDialog()) {
+    // No dialog can be shown on top of `web_contents()` (ex: it doesn't
+    // correspond to a browser tab, like an extension background page reading
+    // the clipboard). In such a case, we don't show a dialog and instead simply
     // accept/cancel the result immediately. See crbug.com/374120523 and
     // crbug.com/388049470 for more context.
     if (!dialog_delegate_->is_pending()) {
@@ -156,17 +142,13 @@ void ContentAnalysisDialogController::ShowDialogNow() {
 
   // If the web contents is still valid when the delay timer goes off and the
   // dialog has not yet been shown, show it now.
-  if (web_contents() && !widget_) {
+  if (web_contents() && !dialog_delegate_->IsDialogShowing()) {
     DVLOG(1) << __func__ << ": first time";
     dialog_shown_count++;
     first_shown_timestamp_ = base::TimeTicks::Now();
-    widget_ = constrained_window::ShowWebModalDialogViewsOwned(
-        dialog_delegate_.get(), web_contents(),
-        views::Widget::InitParams::CLIENT_OWNS_WIDGET);
-    widget_->MakeCloseSynchronous(
-        base::BindOnce(&ContentAnalysisDialogController::CloseDialog,
+    dialog_delegate_->ShowDialog(
+        base::BindOnce(&ContentAnalysisDialogController::OnDialogClosed,
                        weak_ptr_factory_.GetWeakPtr()));
-    widget_->Activate();
     if (observer_for_testing) {
       observer_for_testing->ViewsFirstShown(dialog_delegate_.get(),
                                             first_shown_timestamp_);
@@ -239,7 +221,7 @@ bool ContentAnalysisDialogController::ShouldShowDialogNow() {
 }
 
 void ContentAnalysisDialogController::UpdateDialog() {
-  if (!widget_ && !dialog_delegate_->is_pending()) {
+  if (!dialog_delegate_->IsDialogShowing() && !dialog_delegate_->is_pending()) {
     // If the dialog is no longer pending, a final verdict was received before
     // the dialog was displayed.  Show the verdict right away only if
     // ShouldShowDialogNow() returns true.
@@ -254,13 +236,17 @@ void ContentAnalysisDialogController::UpdateDialog() {
     if (GetSuccessDialogTimeout() == base::Seconds(0)) {
       content::GetUIThreadTaskRunner({})->PostTask(
           FROM_HERE,
-          base::BindOnce(&ContentAnalysisDialogDelegate::CancelDialog,
-                         dialog_delegate_->GetWeakPtr()));
+          base::BindOnce(
+              &ContentAnalysisDialogController::OnDialogClosed,
+              weak_ptr_factory_.GetWeakPtr(),
+              ContentAnalysisDialogDelegateBase::CloseReason::kCancelled));
     } else {
       content::GetUIThreadTaskRunner({})->PostDelayedTask(
           FROM_HERE,
-          base::BindOnce(&ContentAnalysisDialogDelegate::CancelDialog,
-                         dialog_delegate_->GetWeakPtr()),
+          base::BindOnce(
+              &ContentAnalysisDialogController::OnDialogClosed,
+              weak_ptr_factory_.GetWeakPtr(),
+              ContentAnalysisDialogDelegateBase::CloseReason::kCancelled),
           GetSuccessDialogTimeout());
     }
   }
@@ -273,7 +259,7 @@ void ContentAnalysisDialogController::UpdateDialog() {
   // Cancel the dialog as it is updated in tests in the failure dialog case.
   // This is necessary to terminate tests that end when the dialog is closed.
   if (observer_for_testing && dialog_delegate_->is_failure()) {
-    CloseDialog(views::Widget::ClosedReason::kCancelButtonClicked);
+    OnDialogClosed(ContentAnalysisDialogDelegateBase::CloseReason::kCancelled);
   }
 }
 
@@ -283,9 +269,9 @@ void ContentAnalysisDialogController::CancelDialogAndDelete() {
         dialog_delegate_.get(), dialog_delegate_->final_result());
   }
 
-  if (widget_) {
+  if (dialog_delegate_->IsDialogShowing()) {
     DVLOG(1) << __func__ << ": dialog will be canceled";
-    CloseDialog(views::Widget::ClosedReason::kCancelButtonClicked);
+    OnDialogClosed(ContentAnalysisDialogDelegateBase::CloseReason::kCancelled);
   } else {
     DVLOG(1) << __func__ << ": dialog will be deleted soon";
     will_be_deleted_soon_ = true;
@@ -293,12 +279,12 @@ void ContentAnalysisDialogController::CancelDialogAndDelete() {
   }
 }
 
-void ContentAnalysisDialogController::CloseDialog(
-    views::Widget::ClosedReason reason) {
-  if (reason == views::Widget::ClosedReason::kAcceptButtonClicked) {
+void ContentAnalysisDialogController::OnDialogClosed(
+    ContentAnalysisDialogDelegateBase::CloseReason reason) {
+  if (reason == ContentAnalysisDialogDelegateBase::CloseReason::kAccepted) {
     AcceptButtonClicked();
   }
-  if (reason == views::Widget::ClosedReason::kCancelButtonClicked) {
+  if (reason == ContentAnalysisDialogDelegateBase::CloseReason::kCancelled) {
     CancelButtonClicked();
   }
 
@@ -307,11 +293,10 @@ void ContentAnalysisDialogController::CloseDialog(
   delete this;
 }
 
-ContentAnalysisDialogDelegate*
+ContentAnalysisDialogDelegateBase*
 ContentAnalysisDialogController::dialog_delegate_for_testing() {
   return dialog_delegate_.get();
 }
-
 
 // static
 void ContentAnalysisDialogController::SetSuccessDialogTimeoutForTesting(
@@ -374,11 +359,11 @@ void ContentAnalysisDialogController::CancelDialogWithoutCallback() {
   // Reset `delegate` so no logic runs when the dialog is cancelled.
   delegate_base_.reset(nullptr);
 
-  // `widget_` may be null if the dialog was delayed and never shown before the
-  // verdict is known. In that case nothing else will delete `this`, so do it
-  // here unless a deletion is already scheduled.
-  if (widget_) {
-    CloseDialog(views::Widget::ClosedReason::kCancelButtonClicked);
+  // The dialog may not be showing yet if it was delayed and never shown before
+  // the verdict is known. In that case nothing else will delete `this`, so do
+  // it here unless a deletion is already scheduled.
+  if (dialog_delegate_->IsDialogShowing()) {
+    OnDialogClosed(ContentAnalysisDialogDelegateBase::CloseReason::kCancelled);
   } else if (!will_be_deleted_soon_) {
     will_be_deleted_soon_ = true;
     content::GetUIThreadTaskRunner({})->DeleteSoon(FROM_HERE, this);

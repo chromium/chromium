@@ -16,6 +16,7 @@
 #include "chrome/grit/theme_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/enterprise/connectors/core/common.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -48,6 +49,20 @@ constexpr int kSideIconBetweenChildSpacing = 16;
 
 }  // namespace
 
+// static
+std::unique_ptr<ContentAnalysisDialogDelegateBase>
+ContentAnalysisDialogDelegateBase::Create(
+    ContentAnalysisDelegateBase* delegate,
+    content::WebContents::Getter web_contents_getter,
+    bool is_cloud,
+    DeepScanAccessPoint access_point,
+    int files_count,
+    FinalContentAnalysisResult final_result) {
+  return std::make_unique<ContentAnalysisDialogDelegate>(
+      delegate, std::move(web_contents_getter), is_cloud, access_point,
+      files_count, final_result);
+}
+
 ContentAnalysisDialogDelegate::ContentAnalysisDialogDelegate(
     ContentAnalysisDelegateBase* delegate,
     content::WebContents::Getter web_contents_getter,
@@ -63,6 +78,7 @@ ContentAnalysisDialogDelegate::ContentAnalysisDialogDelegate(
                                         final_result) {
   set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
       views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH));
+  SetOwnershipOfNewWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
 
   SetupButtons();
 
@@ -77,6 +93,73 @@ ContentAnalysisDialogDelegate::~ContentAnalysisDialogDelegate() {
   if (bypass_justification_) {
     bypass_justification_->SetController(nullptr);
   }
+  Shutdown();
+  widget_.reset();
+}
+
+bool ContentAnalysisDialogDelegate::CanShowDialog() {
+  // A null `WebContentsModalDialogManager` indicates that `web_contents`
+  // doesn't correspond to a browser tab (ex: an extension background page
+  // reading the clipboard), so no tab-modal dialog can be shown.
+  content::WebContents* web_contents = web_contents_getter().Run();
+  return web_contents &&
+         web_modal::WebContentsModalDialogManager::FromWebContents(
+             web_contents);
+}
+
+void ContentAnalysisDialogDelegate::ShowDialog(CloseCallback on_closed) {
+  CHECK(!widget_);
+  content::WebContents* web_contents = web_contents_getter().Run();
+  CHECK(web_contents);
+  widget_ = constrained_window::ShowWebModalDialogViewsOwned(
+      this, web_contents, views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget_->MakeCloseSynchronous(
+      base::BindOnce(&ContentAnalysisDialogDelegate::OnWidgetClosed,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(on_closed)));
+  widget_->Activate();
+}
+
+bool ContentAnalysisDialogDelegate::IsDialogShowing() const {
+  return !!widget_;
+}
+
+void ContentAnalysisDialogDelegate::CancelDialogForTesting() {
+  CancelDialog();
+}
+
+void ContentAnalysisDialogDelegate::AcceptDialogForTesting() {
+  AcceptDialog();
+}
+
+void ContentAnalysisDialogDelegate::SetJustificationForTesting(
+    const std::u16string& text) {
+  CHECK(bypass_justification_);
+  bypass_justification_->SetText(std::u16string());
+  if (text.empty()) {
+    ContentsChanged(bypass_justification_, text);
+  } else {
+    bypass_justification_->InsertOrReplaceText(text);
+  }
+}
+
+void ContentAnalysisDialogDelegate::OnWidgetClosed(
+    CloseCallback on_closed,
+    views::Widget::ClosedReason reason) {
+  CloseReason close_reason;
+  switch (reason) {
+    case views::Widget::ClosedReason::kAcceptButtonClicked:
+      close_reason = CloseReason::kAccepted;
+      break;
+    case views::Widget::ClosedReason::kCancelButtonClicked:
+      close_reason = CloseReason::kCancelled;
+      break;
+    default:
+      close_reason = CloseReason::kOther;
+      break;
+  }
+
+  // Running `on_closed` may delete `this`, so nothing should be done after.
+  std::move(on_closed).Run(close_reason);
 }
 
 std::u16string ContentAnalysisDialogDelegate::GetWindowTitle() const {
@@ -345,11 +428,6 @@ void ContentAnalysisDialogDelegate::SetupButtons() {
   }
 }
 
-base::WeakPtr<ContentAnalysisDialogDelegate>
-ContentAnalysisDialogDelegate::GetWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
-}
-
 views::ImageView* ContentAnalysisDialogDelegate::GetTopImageForTesting() const {
   return image_;
 }
@@ -465,6 +543,10 @@ void ContentAnalysisDialogDelegate::AddLinksToDialogMessage() {
   if (!has_custom_message_ranges()) {
     return;
   }
+  content::WebContents* web_contents = web_contents_getter().Run();
+  if (!web_contents) {
+    return;
+  }
 
   std::vector<std::pair<gfx::Range, GURL>> ranges =
       *(delegate_base()->GetCustomRuleMessageRanges());
@@ -486,7 +568,7 @@ void ContentAnalysisDialogDelegate::AddLinksToDialogMessage() {
                       ui::PAGE_TRANSITION_LINK),
                   /*navigation_handle_callback=*/{});
             },
-            web_contents_getter().Run()->GetWeakPtr(), range.second)));
+            web_contents->GetWeakPtr(), range.second)));
   }
 }
 

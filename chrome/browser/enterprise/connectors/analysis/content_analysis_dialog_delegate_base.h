@@ -6,8 +6,11 @@
 #define CHROME_BROWSER_ENTERPRISE_CONNECTORS_ANALYSIS_CONTENT_ANALYSIS_DIALOG_DELEGATE_BASE_H_
 
 #include <cstddef>
+#include <memory>
+#include <optional>
 #include <string>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "content/public/browser/web_contents.h"
@@ -48,8 +51,31 @@ class ContentAnalysisDialogDelegateBase {
     FORCE_SAVE_TO_CLOUD,
   };
 
+  // Platform-agnostic reason for the platform dialog being closed.
+  enum class CloseReason {
+    // The user accepted the dialog (e.g. bypassed a warning).
+    kAccepted,
+
+    // The user cancelled the dialog, or it was cancelled programmatically.
+    kCancelled,
+
+    // The dialog was closed for any other reason.
+    kOther,
+  };
+
+  using CloseCallback = base::OnceCallback<void(CloseReason)>;
+
   // Maximum number of characters accepted as a bypass justification.
   static constexpr size_t kMaxBypassJustificationLength = 280;
+
+  // Implement to create the platform-specific implementation of this class.
+  static std::unique_ptr<ContentAnalysisDialogDelegateBase> Create(
+      ContentAnalysisDelegateBase* delegate,
+      content::WebContents::Getter web_contents_getter,
+      bool is_cloud,
+      DeepScanAccessPoint access_point,
+      int files_count,
+      FinalContentAnalysisResult final_result);
 
   ContentAnalysisDialogDelegateBase(const ContentAnalysisDialogDelegateBase&) =
       delete;
@@ -57,12 +83,48 @@ class ContentAnalysisDialogDelegateBase {
       const ContentAnalysisDialogDelegateBase&) = delete;
   virtual ~ContentAnalysisDialogDelegateBase();
 
+  // Platform UI hooks:
+
+  // Returns true if the platform dialog can be shown on top of the
+  // `WebContents` returned by `web_contents_getter()`. For instance, this can
+  // be false if that `WebContents` is null or doesn't correspond to a browser
+  // tab.
+  virtual bool CanShowDialog() = 0;
+
+  // Shows the platform dialog on top of the `WebContents` returned by
+  // `web_contents_getter()`. Must invoke `on_closed` synchronously when the
+  // dialog is fully closed (including platform-initiated closes), but if `this`
+  // is already being destroyed, do not invoke the callback. Running `on_closed`
+  // destroys the owning `ContentAnalysisDialogController` and synchronously
+  // deletes `this`.
+  virtual void ShowDialog(CloseCallback on_closed) = 0;
+
+  // Returns true once `ShowDialog()` has been called and the dialog hasn't been
+  // destroyed.
+  virtual bool IsDialogShowing() const = 0;
+
   // Updates `final_result_` and `dialog_state_`.
   void UpdateStateFromFinalResult(FinalContentAnalysisResult final_result);
+
+  // Update the appearance of the dialog based on dialog_state_.
+  virtual void UpdateDialogAppearance() = 0;
 
   // Resets internal members to avoid dangling pointers. Only call this when the
   // owning dialog is about to be destroyed.
   virtual void Shutdown();
+
+  // Returns the text entered by the user to justify bypassing a warning, or
+  // null if no bypass justification text field was shown.
+  virtual std::optional<std::u16string> GetJustification() = 0;
+
+  // Cancels the platform dialog as if the user clicked the cancel button.
+  virtual void CancelDialogForTesting() = 0;
+
+  // Accepts the platform dialog as if the user clicked the accept button.
+  virtual void AcceptDialogForTesting() = 0;
+
+  // Sets the bypass justification text as if entered by the user.
+  virtual void SetJustificationForTesting(const std::u16string& text) = 0;
 
   // Accessors to simplify `dialog_state_` checking.
   bool is_success() const { return dialog_state_ == State::SUCCESS; }

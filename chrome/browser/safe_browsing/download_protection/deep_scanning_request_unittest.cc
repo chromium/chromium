@@ -2323,7 +2323,7 @@ class TestDialogObserver
   }
 
   void ConstructorCalled(
-      enterprise_connectors::ContentAnalysisDialogDelegate* dialog,
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog,
       base::TimeTicks timestamp) override {
     constructor_called_ = true;
   }

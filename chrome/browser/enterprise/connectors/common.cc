@@ -15,6 +15,7 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/enterprise/connectors/core/features.h"
+#include "components/guest_view/browser/guest_view_base.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/buildflags/buildflags.h"
@@ -209,6 +210,14 @@ google::protobuf::RepeatedPtrField<std::string> CollectFrameUrls(
 #else
   return google::protobuf::RepeatedPtrField<std::string>();
 #endif
+}
+
+content::WebContents* GetTopLevelWebContents(
+    content::WebContents* web_contents) {
+  // See crbug.com/1325850 for why both `GetResponsibleWebContents()` and
+  // `GetTopLevelWebContents()` are needed.
+  return guest_view::GuestViewBase::GetTopLevelWebContents(
+      web_contents->GetResponsibleWebContents());
 }
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)

@@ -80,6 +80,12 @@ google::protobuf::RepeatedPtrField<std::string> CollectFrameUrls(
     DeepScanAccessPoint access_point,
     std::optional<content::GlobalRenderFrameHostId> initiating_frame_id);
 
+// Returns the top-level `WebContents` for `web_contents`, unwrapping both
+// inner/guest WebContents and responsible WebContents. Mirrors
+// `constrained_window::GetTopLevelWebContents()`, which is Views-only.
+content::WebContents* GetTopLevelWebContents(
+    content::WebContents* web_contents);
+
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Returns the appropriate BinaryUploadService for the given `profile` and
