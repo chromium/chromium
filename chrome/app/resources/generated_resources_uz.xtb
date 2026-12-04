@@ -785,6 +785,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> shu varaqda namoyish etilmoqda</translation>
 <translation id="1854180393107901205">Translatsiyani to‘xtatish</translation>
 <translation id="1857044401921988155">Saqlash tugmasi bosilsa, bu varaqlar guruhi bukmark jildiga aylanadi va barcha qurilmalardagi guruhlardan olib tashlanadi</translation>
+<translation id="1858652634014471688">Hozirda bu kengaytma ushbu saytdagi maʼlumotlaringizga faqat uning belgisini bosganingizda ruxsat oladi</translation>
 <translation id="1859294693760125695">Endi qiziq emas</translation>
 <translation id="1859339856433307593">Makzur hisob paroli <ph name="BRAND" /> xizmatiga (<ph name="USER_EMAIL" />) allaqachon saqlangan</translation>
 <translation id="1861262398884155592">Bu jild bo‘sh</translation>
@@ -1009,6 +1010,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2114326799768592691">&amp;Freymni qayta yuklash</translation>
 <translation id="2115808389282428160">Saytlar uchun bu qurilmadagi boshqa ilova va xizmatlarga ruxsatni taqiqlash</translation>
 <translation id="2116619964159595185">Saytlar odatda kam quvvatli mayoqlar, salomatlik yoki fitnes trekerlari, smart chiroq lampalarini sozlash yoki ularni sinxronlash uchun Bluetooth qurilmalarga ulanadi.</translation>
+<translation id="2117418736479959999">Kengaytmalarni boshqarish uchun kengaytmalar belgisini bosing</translation>
 <translation id="2118594521750010466">Tuzatish</translation>
 <translation id="2119602978828978573">Jonli izoh dastaklanadigan tillar</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> ruxsati olib tashlandi</translation>
@@ -3633,6 +3635,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="490375751687810070">Vertikal</translation>
 <translation id="4906679076183257864">Standart holatga qaytarish</translation>
 <translation id="4907129260985716018">Bu kengaytmani qachon sayt maʼlumotlarini oʻqishi va oʻzgartirishni tanlang</translation>
+<translation id="4908893273698037926">Barcha ruxsat sozlamalarini koʻrish uchun “Faqat kengaytmani bosganingizda” tugmasini bosing</translation>
 <translation id="4912643508233590958">Uyqu rejimidan chiqishlar</translation>
 <translation id="4913209098186576320">Bu fayl xavfli boʻlishi mumkin<ph name="LINE_BREAK" />Bu qidiruv odatdagidan uzoq vaqt olyapti..</translation>
 <translation id="4915961947098019832">Rasmlarni koʻrsatishga ruxsat berilgan</translation>
@@ -4245,6 +4248,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5616571005307953937">Eng eski</translation>
 <translation id="561698261642843490">Firefoxni yopish</translation>
 <translation id="5616991717083739666">Guruhni bukmarklar paneliga qadang</translation>
+<translation id="5617102698820048861">Ayrim kengaytmalar kutilganidek ishlashi uchun doimiy ruxsat talab qilishi mumkin. Buni istalgan vaqtda oʻzgartirishingiz mumkin.</translation>
 <translation id="561748693926762192">Varaqlar guruhini sinxronlang</translation>
 <translation id="5620163320393916465">Hech qanday parol saqlanmagan</translation>
 <translation id="5620540760831960151">Bu roʻyxatga <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4901,6 +4905,7 @@ Ochiq eksponenta (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
 <translation id="6379228010899751161"><ph name="ACCOUNT_EMAIL" /> hisobingizdagi parollardan har doim foydalana olishingiz uchun shaxsingizni tasdiqlang</translation>
 <translation id="6379827283296619736">Yoʻq, ishda shu profildan foydalanishda davom etish</translation>
 <translation id="6380618366311601172">Gemini <ph name="DOMAIN" /> saytiga kirish talab etiladigan vazifalarni bajara olmaydi</translation>
+<translation id="6382325494528333354">Bu kengaytma uchun maʼlumotlarga ruxsatni boshqarish</translation>
 <translation id="6383382161803538830">Bu sahifada oʻqish rejimi ishlamaydi</translation>
 <translation id="638418309848716977">Mos havolalar</translation>
 <translation id="6384275966486438344"><ph name="SEARCH_HOST" /> qidiruv tizimidan foydalanish</translation>
@@ -6393,6 +6398,8 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8000020256436988724">Asboblar paneli</translation>
 <translation id="800117767980299235">Ovozli urgʻu</translation>
 <translation id="8001561107130904792">Sahifa kontentini ulashish</translation>
+<translation id="8001891211663742263">Kengaytmalar menyusini oching</translation>
+<translation id="8001985815636144092">Maʼlumotlaringizdan foydalanish tartibini tanlang</translation>
 <translation id="8002597610026749658">Chrome quyidagi tillarda tagyozuvlar yaratishi mumkin</translation>
 <translation id="8004092996156083991">Parollar oshkor qilinsa, sizga xabar qilamiz</translation>
 <translation id="8004582292198964060">Brauzer</translation>
@@ -7185,6 +7192,7 @@ Bu axborotga oʻrnatilgan dasturlar, fayllar, brauzer, qurilmadagi operatsion ti
 <translation id="8845001906332463065">Yordam</translation>
 <translation id="8846132060409673887">Kompyuter ishlab chiqaruvchisi va modeli haqidagi axborotni olish</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838"><ph name="EXTENSION_NAME" /> maʼlumotlaringizdan qachon foydalanishi mumkinligini boshqaring</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> / <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API funksiyasi argumentlari</translation>
 <translation id="8853586775156634952">Bu karta faqat shu qurilmada saqlanadi</translation>

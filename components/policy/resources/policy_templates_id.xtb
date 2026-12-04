@@ -3431,6 +3431,13 @@ Untuk cookie pada domain yang tidak tercakup oleh pola yang ditentukan di sini, 
 
 Kebijakan ini akan dihapus pada masa mendatang.</translation>
 <translation id="2989404644164421834">Muat Ulang Halaman</translation>
+<translation id="2990959334161447095">Jika kebijakan ini disetel ke aktif, UI kontrol pemutaran media akan tersedia untuk sesi <ph name="PRODUCT_NAME" /> yang dimulai oleh perangkat lain di jaringan lokal.
+
+      Jika kebijakan ini disetel ke nonaktif, UI kontrol pemutaran media tidak akan tersedia untuk sesi <ph name="PRODUCT_NAME" /> yang dimulai oleh perangkat lain di jaringan lokal.
+
+      Jika kebijakan ini tidak disetel, UI kontrol pemutaran media akan tersedia secara default untuk sesi <ph name="PRODUCT_NAME" /> yang dimulai oleh perangkat lain di jaringan lokal, kecuali untuk pengguna versi bisnis di <ph name="PRODUCT_OS_NAME" />, yang dinonaktifkan secara default.
+
+      Jika kebijakan <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> disetel ke nonaktif, nilai kebijakan ini tidak akan berpengaruh karena seluruh fungsi <ph name="PRODUCT_NAME" /> dinonaktifkan.</translation>
 <translation id="299127280603727143">Kumpulan kebijakan yang terkait dengan setelan Akses Jaringan Lokal.  Lihat https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Kebijakan ini mengontrol apakah pengguna dapat menginstal aplikasi web melalui browser.
 Jika Anda mengaktifkan atau tidak mengonfigurasi kebijakan ini, pengguna dapat menginstal aplikasi web melalui browser.
@@ -5367,6 +5374,9 @@ Jika <ph name="DOH_TEMPLATES_POLICY_NAME" /> juga ditetapkan, domain yang lebih 
 Domain diharapkan dalam bentuk nama domain yang sepenuhnya memenuhi syarat (FQDN) atau sebagai suffix domain yang dicatat menggunakan awalan karakter pengganti khusus '*'.
 
 Domain dengan format yang salah akan diabaikan.</translation>
+<translation id="4238444187386513363">Jika kebijakan ini disetel ke All (0) atau tidak disetel, pengguna dapat mengimpor, menghapus, dan mengedit setelan kepercayaan serta batasan sertifikat CA yang diimpor pengguna menggunakan Pengelola Sertifikat. Setelan kepercayaan sertifikat bawaan (Chrome Root Store) tidak dapat diubah oleh pengguna. Jika kebijakan disetel ke None (2), pengguna akan dapat melihat (bukan mengelola) Sertifikat CA.
+
+Opsi UserOnly (1) tidak digunakan lagi dan berperilaku sama seperti All (0).</translation>
 <translation id="4238777612788632629">Meluncurkan kembali dengan cepat jika sudah usang</translation>
 <translation id="4239692047060622956">Kebijakan ini mengontrol apakah fitur Histori Papan Klip <ph name="PRODUCT_OS_NAME" /> diaktifkan.
 
@@ -7488,6 +7498,7 @@ pintasan berbasis penelusuran akan bertindak sebagai default.</translation>
 
       Jika kebijakan ini tidak disetel atau disetel ke kosong, pesan default tentang batas akhir update otomatis akan ditampilkan kepada pengguna dalam kedua situasi di atas.
       Pesan batas akhir update otomatis harus berupa teks biasa tanpa format apa pun. Markup tidak diizinkan.</translation>
+<translation id="5446194691429257819">Izinkan pengguna mengelola sertifikat pengguna (tidak digunakan lagi)</translation>
 <translation id="544654037134815017">Kebijakan ini mengontrol visibilitas kartu di Halaman Tab Baru. Kartu memunculkan titik masuk untuk meluncurkan perjalanan pengguna umum berdasarkan perilaku penelusuran pengguna.
 
       Jika kebijakan disetel ke Aktif, Halaman Tab Baru akan menampilkan kartu jika konten tersedia.

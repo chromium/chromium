@@ -784,6 +784,7 @@
 <translation id="1851551847729706116">กำลังแชร์ <ph name="TAB_NAME" /> ไปยังแท็บนี้</translation>
 <translation id="1854180393107901205">หยุดการแคสต์</translation>
 <translation id="1857044401921988155">เมื่อคลิกบันทึก กลุ่มแท็บนี้จะกลายเป็นโฟลเดอร์บุ๊กมาร์กและจะถูกนำออกจากกลุ่มในอุปกรณ์ทั้งหมด</translation>
+<translation id="1858652634014471688">ปัจจุบันส่วนขยายนี้จะเข้าถึงข้อมูลของคุณในเว็บไซต์นี้ได้ก็ต่อเมื่อคุณคลิกไอคอนของส่วนขยายเท่านั้น</translation>
 <translation id="1859294693760125695">ไม่สนใจแล้ว</translation>
 <translation id="1859339856433307593">ระบบบันทึกรหัสผ่านสำหรับบัญชีนี้ไว้ใน<ph name="BRAND" /> (<ph name="USER_EMAIL" />) อยู่แล้ว</translation>
 <translation id="1861262398884155592">โฟลเดอร์นี้ว่างเปล่า</translation>
@@ -1007,6 +1008,7 @@
 <translation id="2114326799768592691">โหลดเ&amp;ฟรมซ้ำ</translation>
 <translation id="2115808389282428160">ไม่อนุญาตให้เว็บไซต์เข้าถึงแอปและบริการอื่นๆ ในอุปกรณ์นี้</translation>
 <translation id="2116619964159595185">โดยปกติเว็บไซต์จะเชื่อมต่ออุปกรณ์บลูทูธเพื่อดำเนินการตามฟีเจอร์อย่างการตั้งค่าหรือซิงค์บีคอนที่ใช้พลังงานต่ำ ตัวติดตามสุขภาพและการออกกำลังกาย หรือหลอดไฟอัจฉริยะ</translation>
+<translation id="2117418736479959999">คลิกไอคอนส่วนขยายเพื่อจัดการส่วนขยาย</translation>
 <translation id="2118594521750010466">แก้ไขเลย</translation>
 <translation id="2119602978828978573">ภาษาคำบรรยายสดที่รองรับ</translation>
 <translation id="2120639962942052471">บล็อกการเข้าถึง<ph name="PERMISSION" /></translation>
@@ -3628,6 +3630,7 @@
 <translation id="490375751687810070">แนวตั้ง</translation>
 <translation id="4906679076183257864">รีเซ็ตเป็นค่าเริ่มต้น</translation>
 <translation id="4907129260985716018">เลือกว่าส่วนขยายนี้จะอ่านและเปลี่ยนแปลงข้อมูลเว็บไซต์ของคุณได้เมื่อใดบ้าง</translation>
+<translation id="4908893273698037926">คลิก "เฉพาะเมื่อคุณคลิกส่วนขยาย" เพื่อดูตัวเลือกสิทธิ์ทั้งหมด</translation>
 <translation id="4912643508233590958">ไม่ใช้งานการปลุก</translation>
 <translation id="4913209098186576320">ไฟล์นี้อาจเป็นอันตราย<ph name="LINE_BREAK" />การตรวจสอบนี้ใช้เวลานานกว่าปกติ...</translation>
 <translation id="4915961947098019832">ได้รับอนุญาตให้แสดงรูปภาพ</translation>
@@ -4239,6 +4242,7 @@
 <translation id="5616571005307953937">เก่าที่สุด</translation>
 <translation id="561698261642843490">ปิด Firefox</translation>
 <translation id="5616991717083739666">ปักหมุดกลุ่มไว้ที่แถบบุ๊กมาร์ก</translation>
+<translation id="5617102698820048861">ส่วนขยายบางรายการอาจต้องมีสิทธิ์เข้าถึงถาวรเพื่อให้ทำงานได้ตามที่คาดไว้ โดยคุณสามารถเปลี่ยนแปลงได้ทุกเมื่อ</translation>
 <translation id="561748693926762192">ซิงค์กลุ่มแท็บ</translation>
 <translation id="5620163320393916465">ไม่มีรหัสผ่านที่บันทึกไว้</translation>
 <translation id="5620540760831960151">รายการนี้ได้รับผลกระทบจาก <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> และ <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /></translation>
@@ -4892,6 +4896,7 @@
 <translation id="6379228010899751161">โปรดยืนยันว่าเป็นคุณเพื่อให้ใช้รหัสผ่านในบัญชี <ph name="ACCOUNT_EMAIL" /> ได้เสมอ</translation>
 <translation id="6379827283296619736">ไม่ ทำงานในโปรไฟล์นี้ต่อไป</translation>
 <translation id="6380618366311601172">Gemini จะไม่สามารถทำงานที่ต้องลงชื่อเข้าใช้ใน <ph name="DOMAIN" /></translation>
+<translation id="6382325494528333354">จัดการสิทธิ์เข้าถึงข้อมูลสำหรับส่วนขยายนี้</translation>
 <translation id="6383382161803538830">โหมดการอ่านไม่พร้อมใช้งานในหน้านี้</translation>
 <translation id="638418309848716977">ลิงก์ที่รองรับ</translation>
 <translation id="6384275966486438344">เปลี่ยนการตั้งค่าการค้นหาของคุณเป็น: <ph name="SEARCH_HOST" /></translation>
@@ -6385,6 +6390,8 @@
 <translation id="8000020256436988724">แถบเครื่องมือ</translation>
 <translation id="800117767980299235">ไฮไลต์ด้วยเสียง</translation>
 <translation id="8001561107130904792">การแชร์เนื้อหาของหน้าเว็บ</translation>
+<translation id="8001891211663742263">เปิดเมนูส่วนขยาย</translation>
+<translation id="8001985815636144092">เลือกวิธีเข้าถึงข้อมูล</translation>
 <translation id="8002597610026749658">Chrome สร้างคำบรรยายแทนเสียงสำหรับภาษาที่แสดงที่นี่ได้</translation>
 <translation id="8004092996156083991">หากรหัสผ่านถูกละเมิด เราจะแจ้งให้คุณทราบ</translation>
 <translation id="8004582292198964060">เบราว์เซอร์</translation>
@@ -7177,6 +7184,7 @@
 <translation id="8845001906332463065">ขอความช่วยเหลือ</translation>
 <translation id="8846132060409673887">ดูผู้ผลิตและรุ่นของคอมพิวเตอร์เครื่องนี้</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">ควบคุมว่า <ph name="EXTENSION_NAME" /> จะเข้าถึงข้อมูลของคุณได้เมื่อใด</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> จาก <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">อาร์กิวเมนต์ของฟังก์ชัน API</translation>
 <translation id="8853586775156634952">บัตรนี้จะบันทึกอยู่ในอุปกรณ์เครื่องนี้เท่านั้น</translation>

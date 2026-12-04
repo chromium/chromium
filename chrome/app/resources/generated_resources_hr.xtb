@@ -784,6 +784,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1851551847729706116">Dijeljenje kartice <ph name="TAB_NAME" /> s ovom karticom</translation>
 <translation id="1854180393107901205">Zaustavi emitiranje</translation>
 <translation id="1857044401921988155">Kad kliknete Spremi, ova grupa kartica postat će mapa oznaka i uklonit će se iz vaših grupa na svim uređajima</translation>
+<translation id="1858652634014471688">Trenutačno ovo proširenje može pristupiti vašim podacima na ovoj web-lokaciji samo kada kliknete njegovu ikonu</translation>
 <translation id="1859294693760125695">Više me ne zanima</translation>
 <translation id="1859339856433307593">Zaporka za ovaj račun već je spremljena na uslugu <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Mapa je prazna</translation>
@@ -1007,6 +1008,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="2114326799768592691">Ponovo učitaj okvir</translation>
 <translation id="2115808389282428160">Nemoj dopustiti web-lokacijama da pristupaju drugim aplikacijama i uslugama na ovom uređaju</translation>
 <translation id="2116619964159595185">Web-lokacije se obično povezuju s Bluetooth uređajima radi značajki poput postavljanja ili sinkroniziranja niskoenergetskog lokatora, uređaja za praćenje zdravlja ili fitnessa ili male žarulje</translation>
+<translation id="2117418736479959999">Kliknite ikonu proširenja da biste upravljali proširenjima</translation>
 <translation id="2118594521750010466">Ispravi odmah</translation>
 <translation id="2119602978828978573">Podržani jezici automatskih titlova</translation>
 <translation id="2120639962942052471">Blokirano je dopuštenje <ph name="PERMISSION" /></translation>
@@ -3630,6 +3632,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="490375751687810070">Okomito</translation>
 <translation id="4906679076183257864">Vrati na zadano</translation>
 <translation id="4907129260985716018">Odaberite kad to proširenje može čitati i mijenjati vaše podatke web-lokacije</translation>
+<translation id="4908893273698037926">Kliknite „Samo kad kliknete proširenje” da biste vidjeli sve opcije dopuštenja</translation>
 <translation id="4912643508233590958">Buđenja iz stanja mirovanja</translation>
 <translation id="4913209098186576320">Datoteka je možda opasna<ph name="LINE_BREAK" />Provjera traje dulje nego inače...</translation>
 <translation id="4915961947098019832">Dopušteno je prikazivanje slika</translation>
@@ -4241,6 +4244,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5616571005307953937">Najstarija</translation>
 <translation id="561698261642843490">Zatvaranje Firefoxa</translation>
 <translation id="5616991717083739666">Prikvači grupu na traku oznaka</translation>
+<translation id="5617102698820048861">Neka proširenja mogu zahtijevati trajni pristup da bi funkcionirala u skladu s očekivanjima. To možete bilo kada promijeniti.</translation>
 <translation id="561748693926762192">Sinkronizirajte svoje grupe kartica</translation>
 <translation id="5620163320393916465">Nema spremljenih zaporki</translation>
 <translation id="5620540760831960151">Na ovaj popis utječu <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> i <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /></translation>
@@ -4894,6 +4898,7 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="6379228010899751161">Potvrdite svoj identitet kako biste uvijek mogli upotrebljavati zaporke na svojem računu, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Ne, nastavit ću raditi na ovom profilu</translation>
 <translation id="6380618366311601172">Gemini neće moći izvršiti zadatke koji zahtijevaju prijavu na uslugu <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Upravljajte pristupom podacima za ovo proširenje</translation>
 <translation id="6383382161803538830">Prozor za čitanje nije dostupan na ovoj stranici</translation>
 <translation id="638418309848716977">Podržane veze</translation>
 <translation id="6384275966486438344">promijeniti postavke pretraživanja u: <ph name="SEARCH_HOST" /></translation>
@@ -6391,6 +6396,8 @@ Ključnu datoteku čuvajte na sigurnom mjestu. Trebat će vam za stvaranje novih
 <translation id="8000020256436988724">Alatna traka</translation>
 <translation id="800117767980299235">Glasovno isticanje</translation>
 <translation id="8001561107130904792">Dijeljenje sadržaja stranice</translation>
+<translation id="8001891211663742263">Otvorite izbornik proširenja</translation>
+<translation id="8001985815636144092">Odaberite kako pristupa vašim podacima</translation>
 <translation id="8002597610026749658">Chrome može izraditi titlove za ovdje prikazane jezike</translation>
 <translation id="8004092996156083991">Obavijestit ćemo vas ako su zaporke ugrožene.</translation>
 <translation id="8004582292198964060">Preglednik</translation>
@@ -7183,6 +7190,7 @@ To može uključivati informacije o instaliranom softveru, datotekama, vašem pr
 <translation id="8845001906332463065">Zatražite pomoć</translation>
 <translation id="8846132060409673887">Čitanje proizvođača i modela računala</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Odredite kada <ph name="EXTENSION_NAME" /> može pristupati vašim podacima</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> od <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumenti za funkciju API-ja</translation>
 <translation id="8853586775156634952">Ova će se kartica spremiti samo na vaš uređaj</translation>

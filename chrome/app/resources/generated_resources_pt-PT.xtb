@@ -785,6 +785,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1851551847729706116">A partilhar <ph name="TAB_NAME" /> com este separador</translation>
 <translation id="1854180393107901205">Parar de transmitir</translation>
 <translation id="1857044401921988155">Quando clica em Guardar, este grupo de separadores torna-se uma pasta de marcadores e é removido dos seus grupos em todos os dispositivos</translation>
+<translation id="1858652634014471688">Atualmente, esta extensão só pode aceder aos seus dados neste site quando clica no respetivo ícone</translation>
 <translation id="1859294693760125695">Já não tenho interesse</translation>
 <translation id="1859339856433307593">Já foi guardada uma palavra-passe para esta conta no seu <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Esta pasta está vazia</translation>
@@ -1008,6 +1009,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2114326799768592691">Atualizar &amp;frame</translation>
 <translation id="2115808389282428160">Não permitir que os sites acedam a outras apps e serviços neste dispositivo</translation>
 <translation id="2116619964159595185">Normalmente, os sites estabelecem ligação a dispositivos Bluetooth para funcionalidades como configurar ou sincronizar um beacon Bluetooth Low Energy, uma lâmpada inteligente ou um monitorizador de saúde ou fitness</translation>
+<translation id="2117418736479959999">Clique no ícone de extensões para gerir as suas extensões</translation>
 <translation id="2118594521750010466">Corrigir agora</translation>
 <translation id="2119602978828978573">Idiomas das Legendas instantâneas suportados</translation>
 <translation id="2120639962942052471">Bloqueou <ph name="PERMISSION" /></translation>
@@ -3635,6 +3637,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="490375751687810070">Vertical</translation>
 <translation id="4906679076183257864">Repor Predefinição</translation>
 <translation id="4907129260985716018">Escolha quando esta extensão pode ler e alterar os seus dados de sites</translation>
+<translation id="4908893273698037926">Clique em "Apenas quando clica na extensão" para ver todas as opções de autorização</translation>
 <translation id="4912643508233590958">Reativações após inatividade</translation>
 <translation id="4913209098186576320">Este ficheiro pode ser perigoso<ph name="LINE_BREAK" />Esta verificação está a demorar mais do que o habitual…</translation>
 <translation id="4915961947098019832">Com autorização para mostrar imagens</translation>
@@ -4247,6 +4250,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5616571005307953937">Mais antigos</translation>
 <translation id="561698261642843490">Fechar Firefox</translation>
 <translation id="5616991717083739666">Fixar grupo na barra de marcadores</translation>
+<translation id="5617102698820048861">Algumas extensões podem precisar de acesso permanente para funcionarem conforme esperado. Pode alterar isto em qualquer altura.</translation>
 <translation id="561748693926762192">Sincronize os seus grupos de separadores</translation>
 <translation id="5620163320393916465">Não existem palavras-passe guardadas.</translation>
 <translation id="5620540760831960151">Esta lista é afetada por <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4905,6 +4909,7 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="6379228010899751161">Valide a sua identidade para se certificar de que pode sempre usar as palavras-passe na sua conta, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Não, continuar a trabalhar neste perfil</translation>
 <translation id="6380618366311601172">O Gemini não vai conseguir concluir tarefas que exijam o início de sessão em <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Faça a gestão do acesso aos dados para esta extensão</translation>
 <translation id="6383382161803538830">O modo de leitura não está disponível nesta página</translation>
 <translation id="638418309848716977">Links suportados</translation>
 <translation id="6384275966486438344">Alterar as definições de pesquisa para: <ph name="SEARCH_HOST" /></translation>
@@ -6398,6 +6403,8 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8000020256436988724">Barra de ferramentas</translation>
 <translation id="800117767980299235">Destaque de voz</translation>
 <translation id="8001561107130904792">Partilha de conteúdo da página</translation>
+<translation id="8001891211663742263">Abra o menu de extensões</translation>
+<translation id="8001985815636144092">Escolha como a extensão acede aos seus dados</translation>
 <translation id="8002597610026749658">O Chrome pode criar legendas para os idiomas apresentados aqui</translation>
 <translation id="8004092996156083991">Informamos se as suas palavras-passe estiverem comprometidas.</translation>
 <translation id="8004582292198964060">Navegador</translation>
@@ -7191,6 +7198,7 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="8845001906332463065">Obter ajuda</translation>
 <translation id="8846132060409673887">Consultar o fabricante e modelo deste computador</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Controle quando a extensão <ph name="EXTENSION_NAME" /> pode aceder aos seus dados</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> de <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumentos de função da API</translation>
 <translation id="8853586775156634952">Este cartão será guardado apenas neste dispositivo.</translation>

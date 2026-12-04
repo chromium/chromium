@@ -6820,6 +6820,13 @@ Nếu bạn bật hoặc không thiết lập chính sách này thì tính năng
 
 Nếu bạn tắt chính sách này thì tính năng Trình tạo mã QR sẽ tắt.</translation>
 <translation id="5170018694841697392">Không bắt buộc dùng Tìm kiếm an toàn trong Google Tìm kiếm</translation>
+<translation id="5171392554778260359">Chính sách này cho phép quản trị viên định cấu hình màu cho giao diện của <ph name="PRODUCT_NAME" />. Chuỗi đầu vào sẽ phải là một chuỗi màu hợp lệ theo hệ thập lục phân khớp với định dạng "#RRGGBB".
+
+      Việc đặt chính sách thành một màu hợp lệ theo hệ thập lục phân sẽ khiến giao diện dựa trên màu đó tự động được tạo và áp dụng cho trình duyệt. Người dùng sẽ không thể thay đổi giao diện được đặt theo chính sách này.
+
+      Nếu bạn không đặt chính sách này, người dùng có thể thay đổi giao diện của trình duyệt theo ý muốn.
+
+      Lưu ý: Trên Android, chính sách này chỉ được áp dụng cho trình duyệt sau khi khởi động lại.</translation>
 <translation id="5172109919208094208">Chính sách này cung cấp một danh sách trang web mà người dùng có thể nhanh chóng tìm kiếm bằng cách sử dụng lối tắt trong thanh địa chỉ. Người dùng có thể bắt đầu tìm kiếm bằng cách nhập lối tắt hoặc @lốitắt (ví dụ: @côngviệc) vào thanh địa chỉ, sau đó nhấn phím cách hoặc phím Tab.
 
 Các trường sau đây là trường bắt buộc cho mỗi trang web: <ph name="NAME_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="SHORTCUT_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="URL_SITE_SEARCH_SETTINGS_FIELD" />.

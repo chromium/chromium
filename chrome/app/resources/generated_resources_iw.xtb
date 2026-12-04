@@ -793,6 +793,7 @@
 <translation id="1851551847729706116">מתבצע שיתוף של <ph name="TAB_NAME" /> לכרטיסייה הזו</translation>
 <translation id="1854180393107901205">הפסקת ההעברה</translation>
 <translation id="1857044401921988155">כשלוחצים על "שמירה", קבוצת הכרטיסיות הזו הופכת לתיקיית סימניות ומוסרת מהקבוצות בכל המכשירים</translation>
+<translation id="1858652634014471688">כרגע, התוסף הזה יכול לגשת לנתונים שלך באתר רק כשלוחצים על הסמל שלמעלה</translation>
 <translation id="1859294693760125695">איבדתי עניין</translation>
 <translation id="1859339856433307593">סיסמה לחשבון הזה כבר שמורה במסגרת <ph name="BRAND" />‏ (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">התיקייה הזו ריקה</translation>
@@ -1016,6 +1017,7 @@
 <translation id="2114326799768592691">טעינה מחדש של ה&amp;מסגרת</translation>
 <translation id="2115808389282428160">לא לאפשר לאתרים להתחבר לאפליקציות ולשירותים אחרים במכשיר הזה</translation>
 <translation id="2116619964159595185">‏בדרך כלל, אתרים מתחברים למכשירי Bluetooth כדי לתמוך בתכונות כמו הגדרת איתות Bluetooth בעל מתח נמוך או סנכרון עם איתות כזה, מכשיר מעקב אחר נתוני בריאות או כושר או נורה חכמה</translation>
+<translation id="2117418736479959999">כדי לנהל את התוספים, אפשר ללחוץ על הסמל שלמעלה</translation>
 <translation id="2118594521750010466">לפתרון הבעיה</translation>
 <translation id="2119602978828978573">שפות נתמכות לכתוביות מיידיות</translation>
 <translation id="2120639962942052471">ההרשאה <ph name="PERMISSION" /> נחסמה</translation>
@@ -3644,6 +3646,7 @@
 <translation id="490375751687810070">אנכי</translation>
 <translation id="4906679076183257864">אפס לברירת המחדל</translation>
 <translation id="4907129260985716018">עליך לבחור מתי התוסף הזה יוכל לקרוא את נתוני האתר שלך ולשנות אותם</translation>
+<translation id="4908893273698037926">כדי לראות את כל אפשרויות ההרשאה, אפשר ללחוץ על "רק בלחיצה על התוסף"</translation>
 <translation id="4912643508233590958">הוצאות לא פעילות ממצב שינה</translation>
 <translation id="4913209098186576320">הקובץ הזה עלול להיות מסוכן<ph name="LINE_BREAK" />הבדיקה הזו נמשכת יותר זמן מהרגיל…</translation>
 <translation id="4915961947098019832">מורשים להציג תמונות</translation>
@@ -4256,6 +4259,7 @@
 <translation id="5616571005307953937">הישן ביותר</translation>
 <translation id="561698261642843490">‏סגירת Firefox</translation>
 <translation id="5616991717083739666">הצמדת הקבוצה לסרגל הסימניות</translation>
+<translation id="5617102698820048861">יש תוספים שצריכים גישה קבועה כדי לפעול כמו שצריך. אפשר לשנות את ההגדרה הזו בכל שלב.</translation>
 <translation id="561748693926762192">סנכרון קבוצות הכרטיסיות</translation>
 <translation id="5620163320393916465">אין סיסמאות שמורות</translation>
 <translation id="5620540760831960151">‏הרשימה הזו מושפעת מהמדיניות של הרשימות הבאות: <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4912,6 +4916,7 @@
 <translation id="6379228010899751161">כדי לוודא שתמיד תהיה לך אפשרות להשתמש בסיסמאות בחשבון <ph name="ACCOUNT_EMAIL" />, עליך לאמת את הזהות שלך</translation>
 <translation id="6379827283296619736">לא, אני רוצה להמשיך לעבוד בפרופיל הזה</translation>
 <translation id="6380618366311601172">‏‫Gemini לא יוכל להשלים משימות שמחייבות כניסה לאתר <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">ניהול הגישה לנתונים של התוסף הזה</translation>
 <translation id="6383382161803538830">מצב הקריאה לא זמין בדף הזה</translation>
 <translation id="638418309848716977">קישורים נתמכים</translation>
 <translation id="6384275966486438344">שינוי הגדרות החיפוש שלך ל: <ph name="SEARCH_HOST" /></translation>
@@ -6409,6 +6414,8 @@
 <translation id="8000020256436988724">סרגל כלים</translation>
 <translation id="800117767980299235">הקראת ההדגשה</translation>
 <translation id="8001561107130904792">שיתוף תוכן הדף</translation>
+<translation id="8001891211663742263">פתיחת תפריט התוספים</translation>
+<translation id="8001985815636144092">בחירת אופן הגישה של התוסף לנתונים</translation>
 <translation id="8002597610026749658">‏‫Chrome יכול ליצור כתוביות בשפות שמוצגות כאן</translation>
 <translation id="8004092996156083991">אם הסיסמאות שלך ייחשפו לאחרים, אנחנו נודיע לך.</translation>
 <translation id="8004582292198964060">דפדפן</translation>
@@ -7201,6 +7208,7 @@
 <translation id="8845001906332463065">קבלת עזרה</translation>
 <translation id="8846132060409673887">קריאת היצרן והדגם של המחשב הזה</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">רוצה לבחור מתי לתת לתוסף <ph name="EXTENSION_NAME" /> גישה לנתונים שלך?</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> מתוך <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">‏ארגומנטים של פונקציות API</translation>
 <translation id="8853586775156634952">הכרטיס הזה יישמר רק במכשיר זה</translation>

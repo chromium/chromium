@@ -3281,6 +3281,13 @@ Für Cookies in Domains, die diesen Mustern nicht entsprechen, oder für alle Co
 
 Diese Richtlinie wird in Zukunft entfernt.</translation>
 <translation id="2989404644164421834">Seiten neu laden</translation>
+<translation id="2990959334161447095">Wenn diese Richtlinie aktiviert ist, steht die Benutzeroberfläche mit Elementen zur Steuerung der Medienwiedergabe für <ph name="PRODUCT_NAME" />-Sitzungen, die von anderen Geräten im lokalen Netzwerk gestartet wurden, zur Verfügung.
+
+      Wenn sie deaktiviert ist, steht die Benutzeroberfläche mit Elementen zur Steuerung der Medienwiedergabe für <ph name="PRODUCT_NAME" />-Sitzungen, die von anderen Geräten im lokalen Netzwerk gestartet wurden, nicht zur Verfügung.
+
+      Ist die Richtlinie nicht konfiguriert, steht die Benutzeroberfläche mit Elementen zur Steuerung der Medienwiedergabe standardmäßig für <ph name="PRODUCT_NAME" />-Sitzungen, die von anderen Geräten im lokalen Netzwerk gestartet wurden, zur Verfügung. Eine Ausnahme bilden Unternehmensnutzer unter <ph name="PRODUCT_OS_NAME" />, bei denen die Richtlinie standardmäßig deaktiviert ist.
+
+      Wenn die Richtlinie „<ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" />“ deaktiviert ist, hat der Wert dieser Richtlinie keine Auswirkungen, da die gesamte <ph name="PRODUCT_NAME" />-Funktion deaktiviert ist.</translation>
 <translation id="299127280603727143">Eine Gruppe von Richtlinien zu den Einstellungen für den Zugriff auf das lokale Netzwerk.  Siehe https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Mit dieser Richtlinie wird festgelegt, ob Nutzer Web-Apps über den Browser installieren können.
 Wenn du diese Richtlinie aktivierst oder nicht konfigurierst, können Nutzer Web-Apps über den Browser installieren.
@@ -5166,6 +5173,9 @@ Wenn „<ph name="DOH_TEMPLATES_POLICY_NAME" />“ ebenfalls konfiguriert ist, w
 Die Domains sollten in Form eines voll qualifizierten Domainnamens (FQDN) oder als Domain-Suffixe mit einem speziellen Platzhalterpräfix „*“ angegeben werden.
 
 Falsch formatierte Domains werden ignoriert.</translation>
+<translation id="4238444187386513363">Wenn die Richtlinie auf „All“ (0) gesetzt oder nicht konfiguriert ist, können Nutzer mit dem Zertifikatmanager Vertrauenseinstellungen und Einschränkungen der von ihnen importierten CA-Zertifikate importieren, entfernen und bearbeiten. Die Vertrauenseinstellungen von integrierten Zertifikaten (Chrome Root Store) können von Nutzern nicht geändert werden. Ist die Richtlinie auf „None“ (2) gesetzt, können Nutzer CA-Zertifikate ansehen, aber nicht verwalten.
+
+Die Option „UserOnly“ (1) wurde eingestellt und verhält sich wie „All“ (0).</translation>
 <translation id="4238777612788632629">Schnell neu starten, wenn veraltet</translation>
 <translation id="4239692047060622956">Mit dieser Richtlinie wird festgelegt, ob die Funktion „Zwischenablagenverlauf“ von <ph name="PRODUCT_OS_NAME" /> aktiviert ist.
 
@@ -7213,6 +7223,7 @@ Wenn die in der Richtlinie <ph name="DEVICE_MINIMUM_VERSION_POLICY_NAME" /> ange
 
       Wenn diese Richtlinie nicht konfiguriert oder eine leere Liste festgelegt ist, wird Nutzern in beiden oben genannten Fällen die Standardmeldung zum Ablaufdatum für die automatische Aktualisierung angezeigt.
       Die Meldung zum Ablaufdatum für die automatische Aktualisierung muss als unformatierter Text verfasst sein. Es ist kein Markup möglich.</translation>
+<translation id="5446194691429257819">Nutzern erlauben, Nutzerzertifikate zu verwalten (eingestellt)</translation>
 <translation id="544654037134815017">Diese Richtlinie legt die Sichtbarkeit von Karten auf der „Neuer Tab“-Seite fest. Karten bringen Zugangspunkte hervor, die allgemeine Nutzerabläufe starten, abhängig vom Browserverhalten des Nutzers.
 
       Wenn die Richtlinie aktiviert ist, zeigt die „Neuer Tab“-Seite Karten an, sofern Inhalte vorhanden sind.
