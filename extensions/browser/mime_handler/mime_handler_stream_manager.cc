@@ -312,7 +312,8 @@ bool MimeHandlerStreamManager::IsExtensionFrameTreeNodeIdForUrl(
     const content::RenderFrameHost* embedder_host,
     content::FrameTreeNodeId frame_tree_node_id,
     const GURL& url) const {
-  if (!IsExtensionFrameTreeNodeId(embedder_host, frame_tree_node_id)) {
+  if (!url.SchemeIs(kExtensionScheme) ||
+      !IsExtensionFrameTreeNodeId(embedder_host, frame_tree_node_id)) {
     return false;
   }
   const extensions::StreamInfo* stream_info =
