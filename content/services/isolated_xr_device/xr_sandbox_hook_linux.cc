@@ -20,6 +20,7 @@
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -52,9 +53,37 @@ constexpr const char* kRuntimeLoadedSonames[] = {
     "libvulkan_intel.so",
     "libvulkan_freedreno.so",
     "libvulkan_lvp.so",
+    // NVIDIA proprietary Vulkan ICD (matches LoadVulkanLibraries() in
+    // gpu_pre_sandbox_hook_linux.cc).
+    "libGLX_nvidia.so.0",
     // Mesa implicit layers the Vulkan loader activates by default.
     "libVkLayer_MESA_device_select.so",
     "libVkLayer_MESA_anti_lag.so",
+};
+
+// System libraries NVIDIA's closed-source Vulkan ICD lazily dlopen()s outside
+// manifests and DT_NEEDED when initializing without a display connection
+// (extends gpu_pre_sandbox_hook_linux.cc::LoadNvidiaLibraries()). Best-effort
+// and not exhaustive: NVIDIA's own EGL vendor and external-platform plugins are
+// discovered dynamically from glvnd/EGL manifests below so new plugins are
+// picked up automatically; new system-library dependencies are added here as
+// reported, matching LoadNvidiaLibraries().
+constexpr const char* kNvidiaRuntimeLoadedSonames[] = {
+    "libEGL.so.1",      "libgbm.so.1",         "libdrm.so.2",
+    "libdbus-1.so.3",   "libX11-xcb.so.1",     "libxcb-dri3.so.0",
+    "libxcb-glx.so.0",  "libxcb-present.so.0", "libxcb-randr.so.0",
+    "libxcb-sync.so.1", "libxcb-xfixes.so.0",
+};
+
+// Version-suffixed Vulkan helper libraries NVIDIA's ICD lazily dlopen()s
+// alongside libGLX_nvidia.so.<version> (not discoverable from manifests or
+// DT_NEEDED). Scoped to Vulkan/allocator helpers rather than globbing all
+// libnvidia-*.so.<version> to avoid loading unrelated CUDA/NVENC libraries.
+constexpr const char* kNvidiaVersionedLibraryPrefixes[] = {
+    "libnvidia-glvkspirv.so.",
+    "libnvidia-rtcore.so.",
+    "libnvidia-cbl.so.",
+    "libnvidia-allocator.so.",
 };
 
 // Directories the dynamic loader searches for the sonames above;
@@ -62,10 +91,20 @@ constexpr const char* kRuntimeLoadedSonames[] = {
 constexpr const char* kLibrarySearchDirs[] = {
     "/usr/lib/x86_64-linux-gnu",
     "/lib/x86_64-linux-gnu",
+    "/usr/lib/aarch64-linux-gnu",
+    "/lib/aarch64-linux-gnu",
     "/usr/lib64",
     "/usr/lib",
     "/lib",
+    "/usr/local/lib64",
     "/usr/local/lib",
+};
+
+constexpr const char* kNvidiaManifestDirs[] = {
+    "/usr/share/glvnd/egl_vendor.d",
+    "/etc/glvnd/egl_vendor.d",
+    "/usr/share/egl/egl_external_platform.d",
+    "/etc/egl/egl_external_platform.d",
 };
 
 constexpr char kNixOsDriverDir[] = "/run/opengl-driver";
@@ -445,7 +484,238 @@ void PrewarmNixOsDriverLibraries() {
   }
 }
 
+void AddAncestorDirs(const base::FilePath& path,
+                     std::vector<BrokerFilePermission>& permissions) {
+  for (base::FilePath dir = path.DirName(); dir.value() != "/";
+       dir = dir.DirName()) {
+    permissions.push_back(BrokerFilePermission::ReadOnly(dir.value()));
+  }
+}
+
+void AddReadOnlyDirWithListing(const base::FilePath& dir,
+                               std::vector<BrokerFilePermission>& permissions) {
+  base::FilePath normalized = NormalizePath(dir.value());
+  if (normalized.empty()) {
+    return;
+  }
+  // Exact directory path allows opendir()/stat(); trailing slash allows files
+  // inside it.
+  permissions.push_back(BrokerFilePermission::ReadOnly(normalized.value()));
+  permissions.push_back(BrokerFilePermission::ReadOnlyRecursive(
+      normalized.AsEndingWithSeparator().value()));
+}
+
+void AddResolvedReadOnlyFile(const base::FilePath& file,
+                             std::vector<BrokerFilePermission>& permissions) {
+  base::FilePath normalized = NormalizePath(file.value());
+  if (normalized.empty()) {
+    return;
+  }
+  permissions.push_back(BrokerFilePermission::ReadOnly(normalized.value()));
+  AddAncestorDirs(normalized, permissions);
+  base::FilePath resolved = base::MakeAbsoluteFilePath(normalized);
+  if (!resolved.empty() && resolved != normalized) {
+    permissions.push_back(BrokerFilePermission::ReadOnly(resolved.value()));
+    AddAncestorDirs(resolved, permissions);
+  }
+}
+
+std::vector<base::FilePath> GetNvidiaManifestDirs() {
+  std::vector<base::FilePath> dirs;
+  for (const char* dir : kNvidiaManifestDirs) {
+    dirs.emplace_back(dir);
+  }
+  for (const char* env_var :
+       {"__EGL_VENDOR_LIBRARY_DIRS", "__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS"}) {
+    for (const auto& dir :
+         base::SplitString(GetEnv(env_var), ":", base::TRIM_WHITESPACE,
+                           base::SPLIT_WANT_NONEMPTY)) {
+      base::FilePath normalized = NormalizePath(dir);
+      if (!normalized.empty()) {
+        dirs.push_back(normalized);
+      }
+    }
+  }
+  return dirs;
+}
+
+std::vector<base::FilePath> GetGbmBackendDirs() {
+  std::vector<base::FilePath> dirs;
+  std::string env_dirs = GetEnv("GBM_BACKENDS_PATH");
+  for (const auto& dir : base::SplitString(env_dirs, ":", base::TRIM_WHITESPACE,
+                                           base::SPLIT_WANT_NONEMPTY)) {
+    base::FilePath normalized = NormalizePath(dir);
+    if (!normalized.empty()) {
+      dirs.push_back(normalized);
+    }
+  }
+  for (const char* lib_dir : kLibrarySearchDirs) {
+    dirs.push_back(base::FilePath(lib_dir).Append("gbm"));
+  }
+  return dirs;
+}
+
+std::optional<std::string> ParseIcdLibraryPath(std::string_view json) {
+  std::optional<base::DictValue> root =
+      base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+  if (!root) {
+    return std::nullopt;
+  }
+  const base::DictValue* icd = root->FindDict("ICD");
+  if (!icd) {
+    return std::nullopt;
+  }
+  const std::string* library_path = icd->FindString("library_path");
+  if (!library_path || library_path->empty()) {
+    return std::nullopt;
+  }
+  return *library_path;
+}
+
+std::optional<std::string> ExtractNvidiaDriverVersion(
+    const base::FilePath& library_path) {
+  constexpr std::string_view kPrefix = "libGLX_nvidia.so.";
+  std::string basename = library_path.BaseName().value();
+  if (!base::StartsWith(basename, kPrefix)) {
+    return std::nullopt;
+  }
+  std::string_view suffix = std::string_view(basename).substr(kPrefix.size());
+  // ABI symlinks end in ".0"; real driver builds have a dotted version string
+  // (e.g. "615.78.08" or "565.77").
+  if (suffix.empty() || suffix.find('.') == std::string_view::npos) {
+    return std::nullopt;
+  }
+  return std::string(suffix);
+}
+
+// Collects NVIDIA library_path entries from JSON manifests in |manifest_dirs|.
+std::vector<std::string> CollectNvidiaManifestLibraries(
+    const std::vector<base::FilePath>& manifest_dirs) {
+  std::vector<std::string> libraries;
+  std::set<std::string> seen;
+  for (const base::FilePath& dir : manifest_dirs) {
+    if (!base::DirectoryExists(dir)) {
+      continue;
+    }
+    base::FileEnumerator files(dir, /*recursive=*/false,
+                               base::FileEnumerator::FILES, "*.json");
+    for (base::FilePath file = files.Next(); !file.empty();
+         file = files.Next()) {
+      std::string contents;
+      if (!base::ReadFileToString(file, &contents)) {
+        continue;
+      }
+      std::optional<std::string> library_path = ParseIcdLibraryPath(contents);
+      if (!library_path) {
+        continue;
+      }
+      if (base::ToLowerASCII(*library_path).find("nvidia") ==
+          std::string::npos) {
+        continue;
+      }
+      std::string resolved_lib = *library_path;
+      if (resolved_lib.find('/') != std::string::npos &&
+          !base::FilePath(resolved_lib).IsAbsolute()) {
+        base::FilePath abs = base::MakeAbsoluteFilePath(
+            file.DirName().Append(base::FilePath(resolved_lib)));
+        if (!abs.empty()) {
+          resolved_lib = abs.value();
+        }
+      }
+      if (seen.insert(resolved_lib).second) {
+        libraries.push_back(std::move(resolved_lib));
+      }
+    }
+  }
+  return libraries;
+}
+
+void PrewarmNvidiaLibraries() {
+  constexpr int kFlags = RTLD_NOW | RTLD_GLOBAL | RTLD_NODELETE;
+  const bool has_nixos_dir =
+      base::DirectoryExists(base::FilePath(kNixOsDriverDir));
+  void* glx_nvidia = dlopen("libGLX_nvidia.so.0", kFlags | RTLD_NOLOAD);
+  if (!glx_nvidia && has_nixos_dir) {
+    glx_nvidia =
+        dlopen(base::StringPrintf("%s/lib/libGLX_nvidia.so.0", kNixOsDriverDir)
+                   .c_str(),
+               kFlags | RTLD_NOLOAD);
+  }
+  if (!glx_nvidia && access("/dev/nvidiactl", F_OK) != 0) {
+    return;
+  }
+
+  auto prewarm_soname = [has_nixos_dir](const std::string& lib) -> void* {
+    if (void* handle = dlopen(lib.c_str(), kFlags)) {
+      return handle;
+    }
+    if (has_nixos_dir && lib.find('/') == std::string::npos) {
+      return dlopen(
+          base::StringPrintf("%s/lib/%s", kNixOsDriverDir, lib.c_str()).c_str(),
+          kFlags);
+    }
+    return nullptr;
+  };
+
+  for (const char* soname : kNvidiaRuntimeLoadedSonames) {
+    prewarm_soname(soname);
+  }
+
+  std::vector<base::FilePath> manifest_dirs = GetNvidiaManifestDirs();
+  manifest_dirs.emplace_back("/usr/share/vulkan/icd.d");
+  manifest_dirs.emplace_back("/etc/vulkan/icd.d");
+  for (const std::string& lib : CollectNvidiaManifestLibraries(manifest_dirs)) {
+    void* handle = prewarm_soname(lib);
+    if (!glx_nvidia && handle &&
+        lib.find("libGLX_nvidia.so.") != std::string::npos) {
+      glx_nvidia = handle;
+    }
+  }
+  if (!glx_nvidia) {
+    glx_nvidia = dlopen("libGLX_nvidia.so.0", kFlags | RTLD_NOLOAD);
+  }
+
+  for (const base::FilePath& gbm_dir : GetGbmBackendDirs()) {
+    base::FilePath backend = gbm_dir.Append("nvidia-drm_gbm.so");
+    if (access(backend.value().c_str(), R_OK) == 0) {
+      dlopen(backend.value().c_str(), kFlags);
+    }
+  }
+
+  // Pre-load NVIDIA's version-suffixed helper libraries (such as the SPIR-V
+  // compiler and ray-tracing core) from the same directory as the resolved
+  // libGLX_nvidia.so.<version>.
+  if (glx_nvidia) {
+    void* sym = dlsym(glx_nvidia, "vk_icdGetInstanceProcAddr");
+    Dl_info info;
+    if (sym && dladdr(sym, &info) && info.dli_fname) {
+      base::FilePath real_path =
+          base::MakeAbsoluteFilePath(base::FilePath(info.dli_fname));
+      if (std::optional<std::string> version =
+              ExtractNvidiaDriverVersion(real_path)) {
+        const base::FilePath driver_dir = real_path.DirName();
+        for (const char* prefix : kNvidiaVersionedLibraryPrefixes) {
+          std::string soname = std::string(prefix) + *version;
+          if (!dlopen(soname.c_str(), kFlags)) {
+            dlopen(driver_dir.Append(soname).value().c_str(), kFlags);
+          }
+        }
+      }
+    }
+  }
+}
+
 }  // namespace
+
+std::optional<std::string> ParseIcdLibraryPathForTesting(
+    std::string_view json) {
+  return ParseIcdLibraryPath(json);
+}
+
+std::optional<std::string> ExtractNvidiaDriverVersionForTesting(
+    const base::FilePath& library_path) {
+  return ExtractNvidiaDriverVersion(library_path);
+}
 
 std::vector<BrokerFilePermission> GetNixOsDriverFilePermissions(
     const base::FilePath& driver_dir) {
@@ -493,15 +763,64 @@ std::vector<BrokerFilePermission> GetNixOsDriverFilePermissions(
   return permissions;
 }
 
-std::vector<BrokerFilePermission> GetNvidiaDriverFilePermissions() {
-  // SteamVR lists DRM devices when it cannot match a GPU by UUID.
-  return {
+std::vector<BrokerFilePermission> GetNvidiaDriverFilePermissions(
+    const std::vector<base::FilePath>& manifest_dirs,
+    const std::vector<base::FilePath>& gbm_dirs) {
+  // SteamVR lists DRM devices when it cannot match a GPU by UUID. NVIDIA's
+  // Vulkan ICD also checks kernel module initstate, driver params, and
+  // /dev/nvidia0..9 (matching gpu_pre_sandbox_hook_linux.cc).
+  std::vector<BrokerFilePermission> permissions{
       BrokerFilePermission::ReadOnly("/sys/class/drm"),
-      BrokerFilePermission::ReadWrite("/dev/nvidiactl"),
-      BrokerFilePermission::ReadWrite("/dev/nvidia0"),
-      BrokerFilePermission::ReadWrite("/dev/nvidia-modeset"),
+      BrokerFilePermission::ReadOnly("/sys/module/nvidia/initstate"),
+      BrokerFilePermission::ReadOnly("/sys/module/nvidia_modeset/initstate"),
       BrokerFilePermission::ReadOnly("/proc/driver/nvidia/params"),
+      BrokerFilePermission::ReadWrite("/dev/nvidiactl"),
+      BrokerFilePermission::ReadWrite("/dev/nvidia-modeset"),
   };
+  for (int i = 0; i < 10; ++i) {
+    permissions.push_back(BrokerFilePermission::ReadWrite(
+        base::StringPrintf("/dev/nvidia%d", i)));
+  }
+
+  // Headless NVIDIA Vulkan initialization goes through libglvnd EGL and
+  // egl-external-platform manifests.
+  for (const base::FilePath& dir : manifest_dirs) {
+    AddReadOnlyDirWithListing(dir, permissions);
+  }
+  for (const std::string& lib : CollectNvidiaManifestLibraries(manifest_dirs)) {
+    AddResolvedReadOnlyFile(base::FilePath(lib), permissions);
+  }
+
+  // libgbm loads nvidia-drm_gbm.so from the distro's GBM backend directory,
+  // where it is typically a symlink to libnvidia-allocator.so.<version>.
+  for (const base::FilePath& gbm_dir : gbm_dirs) {
+    base::FilePath normalized = NormalizePath(gbm_dir.value());
+    if (normalized.empty() || !base::DirectoryExists(normalized)) {
+      continue;
+    }
+    AddReadOnlyDirWithListing(normalized, permissions);
+    base::FilePath backend = normalized.Append("nvidia-drm_gbm.so");
+    if (access(backend.value().c_str(), R_OK) == 0) {
+      AddResolvedReadOnlyFile(backend, permissions);
+    }
+  }
+
+  return permissions;
+}
+
+std::vector<BrokerFilePermission> GetNvidiaDriverFilePermissions() {
+  std::vector<BrokerFilePermission> permissions =
+      GetNvidiaDriverFilePermissions(GetNvidiaManifestDirs(),
+                                     GetGbmBackendDirs());
+  // Also allow any absolute NVIDIA library_path declared in Vulkan ICD JSONs
+  // (e.g. Debian alternatives or custom installs); the manifest directories
+  // themselves are already allowed by GetOpenXrFilePermissions().
+  for (const std::string& lib : CollectNvidiaManifestLibraries(
+           {base::FilePath("/usr/share/vulkan/icd.d"),
+            base::FilePath("/etc/vulkan/icd.d")})) {
+    AddResolvedReadOnlyFile(base::FilePath(lib), permissions);
+  }
+  return permissions;
 }
 
 std::optional<XrRuntimeManifest> ParseXrRuntimeManifest(std::string_view json) {
@@ -575,6 +894,7 @@ bool XrPreSandboxHook(sandbox::policy::SandboxLinux::Options options) {
   // forked, so the recursive system-library grants are unnecessary.
   PrewarmGraphicsLibraries(runtime_library_path);
   PrewarmNixOsDriverLibraries();
+  PrewarmNvidiaLibraries();
   if (manifest) {
     AliasRuntimeLibraryForLoader(manifest_path, manifest->library_path);
   }

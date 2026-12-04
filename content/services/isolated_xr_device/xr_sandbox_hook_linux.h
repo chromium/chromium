@@ -49,13 +49,27 @@ std::optional<XrRuntimeManifest> ParseXrRuntimeManifest(std::string_view json);
 bool AliasRuntimeLibraryForLoader(const std::string& manifest_path,
                                   const std::string& library_path);
 
+// Parses an ICD manifest JSON (Vulkan ICD, glvnd EGL vendor, or EGL external
+// platform) and returns its ICD.library_path value, or nullopt if absent.
+std::optional<std::string> ParseIcdLibraryPathForTesting(std::string_view json);
+
+// Extracts the dotted driver version suffix from a resolved NVIDIA library
+// path (e.g. "/usr/lib/libGLX_nvidia.so.615.78.08" -> "615.78.08"). Returns
+// nullopt for ABI symlinks such as "libGLX_nvidia.so.0" or unrelated names.
+std::optional<std::string> ExtractNvidiaDriverVersionForTesting(
+    const base::FilePath& library_path);
+
 // Allow reads of the NixOS driver profile and its backing directories.
 std::vector<sandbox::syscall_broker::BrokerFilePermission>
 GetNixOsDriverFilePermissions(const base::FilePath& driver_dir);
 
-// Allow the NVIDIA device nodes and driver parameters used by the XR runtime.
+// Allow the NVIDIA device nodes, kernel module state, glvnd/EGL manifest
+// directories, and GBM backends used by the XR runtime.
 std::vector<sandbox::syscall_broker::BrokerFilePermission>
 GetNvidiaDriverFilePermissions();
+std::vector<sandbox::syscall_broker::BrokerFilePermission>
+GetNvidiaDriverFilePermissions(const std::vector<base::FilePath>& manifest_dirs,
+                               const std::vector<base::FilePath>& gbm_dirs);
 
 // Pre-sandbox hook for the XR Device Service (kXrCompositing) on Linux: maps
 // the OpenXR loader and active runtime in before the sandbox seals, and
