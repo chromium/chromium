@@ -15,6 +15,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
+import android.view.ContextThemeWrapper;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -27,13 +28,17 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.download.home.filter.Filters;
+import org.chromium.chrome.browser.download.home.list.view.CircularProgressView;
+import org.chromium.chrome.browser.download.home.list.view.CircularProgressView.UiState;
 import org.chromium.chrome.browser.download.internal.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.components.browser_ui.util.DownloadUtils;
 import org.chromium.components.download.DownloadDangerType;
 import org.chromium.components.offline_items_collection.ContentId;
 import org.chromium.components.offline_items_collection.FailState;
 import org.chromium.components.offline_items_collection.OfflineItem;
 import org.chromium.components.offline_items_collection.OfflineItemFilter;
+import org.chromium.components.offline_items_collection.OfflineItemProgressUnit;
 import org.chromium.components.offline_items_collection.OfflineItemState;
 
 import java.util.Calendar;
@@ -285,6 +290,219 @@ public class UiUtilsTest {
                 0,
                 UiUtils.getMediaPlayIconForPrefetchCards(
                         createItemWithFilter(OfflineItemFilter.IMAGE)));
+    }
+
+    @Test
+    public void testGenerateInProgressCaption_pending() {
+        OfflineItem item = createItem(OfflineItemState.PENDING);
+        item.progress = new OfflineItem.Progress(50, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        String pending = mContext.getString(R.string.download_manager_pending);
+
+        assertEquals(pending, UiUtils.generateInProgressCaption(item, true).toString());
+        assertEquals(
+                longCaption("50%", pending),
+                UiUtils.generateInProgressCaption(item, false).toString());
+    }
+
+    @Test
+    public void testGenerateInProgressCaption_paused() {
+        OfflineItem item = createItem(OfflineItemState.PAUSED);
+        item.progress = new OfflineItem.Progress(25, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        String paused = mContext.getString(R.string.download_manager_paused);
+
+        assertEquals(paused, UiUtils.generateInProgressCaption(item, true).toString());
+        assertEquals(
+                longCaption("25%", paused),
+                UiUtils.generateInProgressCaption(item, false).toString());
+    }
+
+    @Test
+    public void testGenerateInProgressCaption_failedCancelledAndInterruptedShowFailed() {
+        String failed = mContext.getString(R.string.download_manager_failed);
+        for (int state :
+                new int[] {
+                    OfflineItemState.FAILED,
+                    OfflineItemState.CANCELLED,
+                    OfflineItemState.INTERRUPTED
+                }) {
+            OfflineItem item = createItem(state);
+            item.progress = new OfflineItem.Progress(10, 100L, OfflineItemProgressUnit.PERCENTAGE);
+
+            assertEquals(failed, UiUtils.generateInProgressCaption(item, true).toString());
+            assertEquals(
+                    longCaption("10%", failed),
+                    UiUtils.generateInProgressCaption(item, false).toString());
+        }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SHOW_DOWNLOAD_SCANNING_STATE)
+    public void testGenerateInProgressCaption_inProgressWithTimeRemaining() {
+        OfflineItem item = createItem(OfflineItemState.IN_PROGRESS);
+        item.progress = new OfflineItem.Progress(40, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        item.timeRemainingMs = 5 * DateUtils.MINUTE_IN_MILLIS;
+        String timeLeft = mContext.getString(R.string.remaining_duration_minutes, 5);
+
+        assertEquals(timeLeft, UiUtils.generateInProgressCaption(item, true).toString());
+        assertEquals(
+                longCaption("40%", timeLeft),
+                UiUtils.generateInProgressCaption(item, false).toString());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SHOW_DOWNLOAD_SCANNING_STATE)
+    public void testGenerateInProgressCaption_inProgressWithoutTimeRemainingShowsProgressOnly() {
+        OfflineItem item = createItem(OfflineItemState.IN_PROGRESS);
+        item.progress = new OfflineItem.Progress(40, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        item.timeRemainingMs = 0;
+
+        assertEquals("40%", UiUtils.generateInProgressCaption(item, true).toString());
+        assertEquals("40%", UiUtils.generateInProgressCaption(item, false).toString());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SHOW_DOWNLOAD_SCANNING_STATE)
+    public void testGenerateInProgressCaption_scanningItemShowsScanningDescription() {
+        OfflineItem item = createScanningItem();
+        item.progress = new OfflineItem.Progress(40, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        item.timeRemainingMs = 5 * DateUtils.MINUTE_IN_MILLIS;
+        String scanning = mContext.getString(R.string.download_manager_async_scanning_description);
+
+        assertEquals(scanning, UiUtils.generateInProgressCaption(item, true).toString());
+        assertEquals(scanning, UiUtils.generateInProgressCaption(item, false).toString());
+    }
+
+    @Test
+    public void testGenerateInProgressCaption_missingProgressFallsBackToZeroPercent() {
+        OfflineItem item = createItem(OfflineItemState.PAUSED);
+        item.progress = null;
+        item.totalSizeBytes = 0;
+
+        assertEquals(
+                longCaption("0%", mContext.getString(R.string.download_manager_paused)),
+                UiUtils.generateInProgressCaption(item, false).toString());
+    }
+
+    @Test
+    public void testGenerateInProgressCaption_missingProgressWithSizeFallsBackToBytes() {
+        OfflineItem item = createItem(OfflineItemState.PAUSED);
+        item.progress = null;
+        item.totalSizeBytes = 4096;
+        String bytes =
+                mContext.getString(
+                        R.string.download_ui_determinate_bytes,
+                        DownloadUtils.getStringForBytes(mContext, 0),
+                        DownloadUtils.getStringForBytes(mContext, 4096));
+
+        assertEquals(
+                longCaption(bytes, mContext.getString(R.string.download_manager_paused)),
+                UiUtils.generateInProgressCaption(item, false).toString());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SHOW_DOWNLOAD_SCANNING_STATE)
+    public void testSetProgressForOfflineItem_inProgressDeterminate() {
+        OfflineItem item = createItem(OfflineItemState.IN_PROGRESS);
+        item.progress = new OfflineItem.Progress(30, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        assertProgressView(item, UiState.RUNNING, 30);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SHOW_DOWNLOAD_SCANNING_STATE)
+    public void testSetProgressForOfflineItem_inProgressIndeterminate() {
+        OfflineItem item = createItem(OfflineItemState.IN_PROGRESS);
+        item.progress = OfflineItem.Progress.createIndeterminateProgress();
+        assertProgressView(item, UiState.RUNNING, CircularProgressView.INDETERMINATE);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SHOW_DOWNLOAD_SCANNING_STATE)
+    public void testSetProgressForOfflineItem_scanning() {
+        OfflineItem item = createScanningItem();
+        item.progress = new OfflineItem.Progress(70, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        assertProgressView(item, UiState.SCANNING, 70);
+    }
+
+    @Test
+    public void testSetProgressForOfflineItem_pendingIndeterminateShowsZero() {
+        OfflineItem item = createItem(OfflineItemState.PENDING);
+        item.progress = OfflineItem.Progress.createIndeterminateProgress();
+        assertProgressView(item, UiState.RUNNING, 0);
+    }
+
+    @Test
+    public void testSetProgressForOfflineItem_pausedKeepsDeterminateProgress() {
+        OfflineItem item = createItem(OfflineItemState.PAUSED);
+        item.progress = new OfflineItem.Progress(45, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        assertProgressView(item, UiState.PAUSED, 45);
+    }
+
+    @Test
+    public void testSetProgressForOfflineItem_failedAndCancelledShowRetryAtZero() {
+        OfflineItem failed = createItem(OfflineItemState.FAILED);
+        failed.progress = new OfflineItem.Progress(45, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        assertProgressView(failed, UiState.RETRY, 0);
+
+        OfflineItem cancelled = createItem(OfflineItemState.CANCELLED);
+        cancelled.progress = new OfflineItem.Progress(45, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        assertProgressView(cancelled, UiState.RETRY, 0);
+    }
+
+    @Test
+    public void testSetProgressForOfflineItem_interruptedDependsOnResumability() {
+        OfflineItem resumable = createItem(OfflineItemState.INTERRUPTED);
+        resumable.isResumable = true;
+        resumable.progress = new OfflineItem.Progress(60, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        assertProgressView(resumable, UiState.RUNNING, 60);
+
+        OfflineItem notResumable = createItem(OfflineItemState.INTERRUPTED);
+        notResumable.isResumable = false;
+        notResumable.progress =
+                new OfflineItem.Progress(60, 100L, OfflineItemProgressUnit.PERCENTAGE);
+        assertProgressView(notResumable, UiState.RETRY, 0);
+    }
+
+    @Test
+    public void testSetProgressForOfflineItem_nullProgressShowsZero() {
+        OfflineItem item = createItem(OfflineItemState.PAUSED);
+        item.progress = null;
+        assertProgressView(item, UiState.PAUSED, 0);
+    }
+
+    /** A real {@link CircularProgressView} that remembers what it was last asked to show. */
+    private static class RecordingProgressView extends CircularProgressView {
+        int mState = -100;
+        int mProgress = -100;
+
+        RecordingProgressView(Context context) {
+            super(context, null);
+        }
+
+        @Override
+        public void setState(@UiState int state) {
+            super.setState(state);
+            mState = state;
+        }
+
+        @Override
+        public void setProgress(int progress) {
+            super.setProgress(progress);
+            mProgress = progress;
+        }
+    }
+
+    private void assertProgressView(OfflineItem item, @UiState int state, int progress) {
+        RecordingProgressView view =
+                new RecordingProgressView(
+                        new ContextThemeWrapper(mContext, R.style.Theme_BrowserUI_DayNight));
+        UiUtils.setProgressForOfflineItem(view, item);
+        assertEquals("state", state, view.mState);
+        assertEquals("progress", progress, view.mProgress);
+    }
+
+    private String longCaption(String progress, String status) {
+        return mContext.getString(
+                R.string.download_manager_in_progress_description, progress, status);
     }
 
     private static void assumeSameDay(long a, long b) {
