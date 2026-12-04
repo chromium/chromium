@@ -2713,6 +2713,39 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Application Audio Requested"/>
 </enum>
 
+<!-- LINT.IfChange(ScreenCaptureKitStartCaptureResult) -->
+
+<enum name="ScreenCaptureKitStartCaptureResult">
+  <int value="-3824" label="MissingBackgroundMode"/>
+  <int value="-3823" label="NotSupported"/>
+  <int value="-3822" label="InsufficientStorage"/>
+  <int value="-3821" label="SystemStoppedStream"/>
+  <int value="-3820" label="FailedToStartMicrophoneCapture"/>
+  <int value="-3819" label="FailedToStopAudioCapture"/>
+  <int value="-3818" label="FailedToStartAudioCapture"/>
+  <int value="-3817" label="UserStopped"/>
+  <int value="-3816" label="RemovingStream"/>
+  <int value="-3815" label="NoCaptureSource"/>
+  <int value="-3814" label="NoDisplayList"/>
+  <int value="-3813" label="NoWindowList"/>
+  <int value="-3812" label="InvalidParameter"/>
+  <int value="-3811" label="InternalError"/>
+  <int value="-3810" label="AttemptToConfigState"/>
+  <int value="-3809" label="AttemptToUpdateFilterState"/>
+  <int value="-3808" label="AttemptToStopStreamState"/>
+  <int value="-3807" label="AttemptToStartStreamState"/>
+  <int value="-3806" label="FailedNoMatchingApplicationContext"/>
+  <int value="-3805" label="FailedApplicationConnectionInterrupted"/>
+  <int value="-3804" label="FailedApplicationConnectionInvalid"/>
+  <int value="-3803" label="MissingEntitlements"/>
+  <int value="-3802" label="FailedToStart"/>
+  <int value="-3801" label="UserDeclined"/>
+  <int value="0" label="Success"/>
+  <int value="1" label="NonSCStreamErrorDomain"/>
+</enum>
+
+<!-- LINT.ThenChange(//content/browser/media/capture/screen_capture_kit_device_mac.mm:ScreenCaptureKitStartCaptureResult) -->
+
 <!-- LINT.IfChange(SmoothVolatility) -->
 
 <enum name="SmoothVolatility">

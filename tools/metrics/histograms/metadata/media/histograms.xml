@@ -8036,6 +8036,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="Media.ScreenCaptureKit.SCContentSharingPicker.StartCaptureResult"
+    enum="ScreenCaptureKitStartCaptureResult" expires_after="2027-12-01">
+  <owner>tovep@chromium.org</owner>
+  <owner>kron@chromium.org</owner>
+  <owner>webrtc-video@google.com</owner>
+  <summary>
+    Records the completion result of SCStream startCaptureWithCompletionHandler:
+    in ScreenCaptureKitDeviceMac for macOS native picker
+    (SCContentSharingPicker) sessions. Emitted once per
+    startCaptureWithCompletionHandler: callback with 0 on success, the
+    SCStreamErrorCode (e.g., -3803 for SCStreamErrorMissingEntitlements) when
+    the error is in SCStreamErrorDomain, or 1 when an error from another domain
+    is returned.
+  </summary>
+</histogram>
+
 <histogram name="Media.ScreenCaptureKit.SCContentSharingPicker.StopAudioEvent"
     enum="SCContentSharingPickerStopAudioEvent" expires_after="2027-01-04">
   <owner>tovep@chromium.org</owner>

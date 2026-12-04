@@ -15,6 +15,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "content/public/test/browser_task_environment.h"
 #include "media/capture/video/mac/test/screen_capture_kit_test_helper.h"
@@ -245,6 +246,17 @@ class ScreenCaptureKitDeviceMacTest : public testing::Test {
 
   void InitDevice(DesktopMediaID source) { CreateDevice(source); }
 
+  void InitNativePickerDevice(const DesktopMediaID& source) {
+    if (@available(macOS 13.2, *)) {
+      FakeSCWindow* window = [[FakeSCWindow alloc] init];
+      SCContentFilter* filter = [[SCContentFilter alloc]
+          initWithDesktopIndependentWindow:(SCWindow*)window];
+      device_ =
+          CreateScreenCaptureKitDeviceMac(source, /*is_native_picker=*/true,
+                                          filter, base::DoNothing(), nullptr);
+    }
+  }
+
   std::unique_ptr<media::MockVideoCaptureDeviceClient> CreateClient() {
     return std::make_unique<media::MockVideoCaptureDeviceClient>();
   }
@@ -268,6 +280,29 @@ class ScreenCaptureKitDeviceMacTest : public testing::Test {
 
     ASSERT_TRUE(g_captured_stream);
     ASSERT_TRUE(((FakeSCStream*)g_captured_stream).output);
+  }
+
+  void StartDeviceExpectingStartError(NSError* start_error) {
+    [FakeSCStream setOnCreate:^(FakeSCStream* stream) {
+      g_captured_stream = stream;
+      stream.onStart = ^(void (^completionHandler)(NSError*)) {
+        completionHandler(start_error);
+      };
+    }];
+
+    auto mock_client = CreateClient();
+    base::RunLoop error_loop;
+    EXPECT_CALL(
+        *mock_client,
+        OnError(media::VideoCaptureError::kScreenCaptureKitFailedStartCapture,
+                _, _))
+        .WillOnce(base::test::RunClosure(error_loop.QuitClosure()));
+
+    media::VideoCaptureParams params;
+    params.requested_format = media::VideoCaptureFormat(
+        gfx::Size(100, 100), 30.0f, media::PIXEL_FORMAT_NV12);
+    device_->AllocateAndStart(params, std::move(mock_client));
+    error_loop.Run();
   }
 
   void SimulateFrame() {
@@ -507,6 +542,101 @@ TEST_F(ScreenCaptureKitDeviceMacTest,
 
     // The pending lookup must not create a stream after the display slept.
     EXPECT_FALSE(g_captured_stream);
+    device_->StopAndDeAllocate();
+  } else {
+    GTEST_SKIP();
+  }
+}
+
+TEST_F(ScreenCaptureKitDeviceMacTest,
+       StartCaptureUmaDoesNotRecordForChromePicker) {
+  if (@available(macOS 13.2, *)) {
+    base::HistogramTester histogram_tester;
+    FakeSCRunningApplication* app =
+        [[FakeSCRunningApplication alloc] initWithProcessID:100
+                                            applicationName:@"Fake App"
+                                           bundleIdentifier:@"com.fake.app"];
+    FakeSCWindow* window =
+        [[FakeSCWindow alloc] initWithID:1
+                                   title:@"Fake Window"
+                       owningApplication:app
+                             windowLayer:0
+                                   frame:CGRectMake(0, 0, 100, 100)
+                                onScreen:YES];
+    SetupContent(@[ window ]);
+
+    DesktopMediaID source(DesktopMediaID::TYPE_WINDOW, 1);
+    InitDevice(source);
+
+    ASSERT_NO_FATAL_FAILURE(StartDevice(CreateClient()));
+
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SCContentSharingPicker.StartCaptureResult", 0);
+
+    device_->StopAndDeAllocate();
+  } else {
+    GTEST_SKIP();
+  }
+}
+
+TEST_F(ScreenCaptureKitDeviceMacTest,
+       StartCaptureUmaRecordsSuccessForNativePicker) {
+  if (@available(macOS 13.2, *)) {
+    base::HistogramTester histogram_tester;
+    DesktopMediaID source(DesktopMediaID::TYPE_WINDOW, 1);
+    InitNativePickerDevice(source);
+
+    ASSERT_NO_FATAL_FAILURE(StartDevice(CreateClient()));
+
+    histogram_tester.ExpectUniqueSample(
+        "Media.ScreenCaptureKit.SCContentSharingPicker.StartCaptureResult", 0,
+        1);
+
+    device_->StopAndDeAllocate();
+  } else {
+    GTEST_SKIP();
+  }
+}
+
+TEST_F(ScreenCaptureKitDeviceMacTest,
+       StartCaptureUmaRecordsSCStreamErrorForNativePicker) {
+  if (@available(macOS 13.2, *)) {
+    base::HistogramTester histogram_tester;
+    DesktopMediaID source(DesktopMediaID::TYPE_WINDOW, 1);
+    InitNativePickerDevice(source);
+
+    NSError* start_error =
+        [NSError errorWithDomain:SCStreamErrorDomain
+                            code:SCStreamErrorMissingEntitlements
+                        userInfo:nil];
+    StartDeviceExpectingStartError(start_error);
+
+    histogram_tester.ExpectUniqueSample(
+        "Media.ScreenCaptureKit.SCContentSharingPicker.StartCaptureResult",
+        SCStreamErrorMissingEntitlements, 1);
+
+    device_->StopAndDeAllocate();
+  } else {
+    GTEST_SKIP();
+  }
+}
+
+TEST_F(ScreenCaptureKitDeviceMacTest,
+       StartCaptureUmaRecordsNonSCStreamErrorDomainForNativePicker) {
+  if (@available(macOS 13.2, *)) {
+    base::HistogramTester histogram_tester;
+    DesktopMediaID source(DesktopMediaID::TYPE_WINDOW, 1);
+    InitNativePickerDevice(source);
+
+    NSError* start_error = [NSError errorWithDomain:NSCocoaErrorDomain
+                                               code:4099
+                                           userInfo:nil];
+    StartDeviceExpectingStartError(start_error);
+
+    histogram_tester.ExpectUniqueSample(
+        "Media.ScreenCaptureKit.SCContentSharingPicker.StartCaptureResult", 1,
+        1);
+
     device_->StopAndDeAllocate();
   } else {
     GTEST_SKIP();

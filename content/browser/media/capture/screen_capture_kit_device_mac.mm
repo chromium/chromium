@@ -12,6 +12,8 @@
 
 #include "base/apple/bridging.h"
 #include "base/apple/foundation_util.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/sys_string_conversions.h"
@@ -278,6 +280,30 @@ namespace content {
 
 namespace {
 
+// Sentinel values recorded to
+// `Media.ScreenCaptureKit.SCContentSharingPicker.StartCaptureResult` when
+// `startCaptureWithCompletionHandler:` succeeds or fails with an error outside
+// `SCStreamErrorDomain`. `SCStreamErrorCode` values are negative (-3801 and
+// below), so 0 and 1 do not collide with them.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(ScreenCaptureKitStartCaptureResult)
+constexpr int kStartCaptureResultSuccess = 0;
+constexpr int kStartCaptureResultNonSCStreamErrorDomain = 1;
+// LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:ScreenCaptureKitStartCaptureResult)
+
+void RecordStartCaptureResultUma(NSError* _Nullable error) {
+  int sample = kStartCaptureResultSuccess;
+  if (error) {
+    sample = [[error domain] isEqualToString:SCStreamErrorDomain]
+                 ? base::saturated_cast<int>([error code])
+                 : kStartCaptureResultNonSCStreamErrorDomain;
+  }
+  base::UmaHistogramSparse(
+      "Media.ScreenCaptureKit.SCContentSharingPicker.StartCaptureResult",
+      sample);
+}
+
 BASE_FEATURE(kScreenCaptureKitFullDesktopFallback,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -467,6 +493,10 @@ class ScreenCaptureKitDeviceMac
   void OnStreamStarted(NSError* _Nullable error) {
     CHECK(device_task_runner_->RunsTasksInCurrentSequence(),
           base::NotFatalUntil::M160);
+
+    if (is_native_picker_session_) {
+      RecordStartCaptureResultUma(error);
+    }
 
     if (error) {
       std::string error_string = base::StrCat(
