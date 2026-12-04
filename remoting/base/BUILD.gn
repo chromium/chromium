@@ -589,13 +589,18 @@ source_set("unit_tests") {
   }
 
   if (is_linux || is_win) {
-    sources += [ "crash/crashpad_database_manager_unittest.cc" ]
+    sources += [
+      "crash/crashpad_database_manager_unittest.cc",
+      "crash/test/crashpad_test_utils.cc",
+      "crash/test/crashpad_test_utils.h",
+    ]
     deps += [
       "//remoting/base/crash",
       "//remoting/base/crash:crashpad_db_mgr",
       "//third_party/crashpad/crashpad/client",
       "//third_party/crashpad/crashpad/util",
       "//third_party/zlib/google:compression_utils",
+      "//url",
     ]
   }
 
