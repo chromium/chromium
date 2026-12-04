@@ -41,6 +41,7 @@ class GlicTabObserverImpl : public GlicTabObserver,
                               std::optional<tab_groups::TabGroupId> old_group,
                               std::optional<tab_groups::TabGroupId> new_group,
                               tabs::TabHandle tab) override;
+  void OnTabGroupChanged(const TabGroupChange& change) override;
 
  private:
   void StartObservingBrowser(BrowserWindowInterface* browser);

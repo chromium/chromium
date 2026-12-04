@@ -316,3 +316,8 @@ void GlicTabObserverAndroid::OnTabGroupChanged(
 void GlicTabObserverAndroid::OnTabModelDestroyed(TabModel& tab_model) {
   OnTabModelRemoved(&tab_model);
 }
+
+void GlicTabObserverAndroid::OnTabGroupVisualsChanged(
+    tab_groups::TabGroupId group_id) {
+  callback_.Run(TabMutationEvent{});
+}

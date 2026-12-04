@@ -53,6 +53,7 @@ group("resources") {
     public_deps += [
       ":component_extension_resources",
       "contextual_tasks/extension:resources",
+      "glic/tab_picker:resources",
       "omnibox_internals/aim_eligibility_extension:resources",
     ]
     if (enable_webui_ntp) {

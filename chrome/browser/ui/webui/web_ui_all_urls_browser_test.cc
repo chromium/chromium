@@ -28,11 +28,16 @@
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/buildflags/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "third_party/abseil-cpp/absl/strings/ascii.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+#endif
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "extensions/common/extension_features.h"
 #endif
 
 #if BUILDFLAG(ENABLE_BIDI_MAPPER)
@@ -90,6 +95,10 @@ WebUIAllUrlsBrowserTest::WebUIAllUrlsBrowserTest() {
   enable_feature(features::kCraft);
   enable_feature(features::kIsolatedWebApps);
   enable_feature(organizer_panel::kOrganizerPanel);
+#endif
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  enable_feature(extensions_features::kApiGlicPrivateTabSharing);
 #endif
 
 #if BUILDFLAG(ENABLE_BIDI_MAPPER)

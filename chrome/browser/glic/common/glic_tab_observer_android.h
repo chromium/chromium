@@ -54,6 +54,7 @@ class GlicTabObserverAndroid : public GlicTabObserver,
                      bool is_all_tabs,
                      bool allow_undo) override;
   void OnTabModelDestroyed(TabModel& tab_model) override;
+  void OnTabGroupVisualsChanged(tab_groups::TabGroupId group_id) override;
 
   // TabAndroid::Observer:
   void OnInitWebContents(TabAndroid* tab) override;

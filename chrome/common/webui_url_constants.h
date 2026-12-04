@@ -191,6 +191,8 @@ inline constexpr char kChromeUIGlicExperimentalOptInHost[] =
     "glic-experimental-opt-in";
 inline constexpr char kChromeUIGlicExperimentalOptInURL[] =
     "chrome://glic-experimental-opt-in";
+inline constexpr char kChromeUIGlicTabPickerHost[] = "glic-tab-picker";
+inline constexpr char kChromeUIGlicTabPickerURL[] = "chrome://glic-tab-picker/";
 inline constexpr char kChromeUIHangUIHost[] = "uithreadhang";
 inline constexpr char kChromeUIHelpHost[] = "help";
 inline constexpr char kChromeUIHelpURL[] = "chrome://help/";

@@ -156,6 +156,7 @@
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/glic/tab_picker/glic_tab_picker_ui.h"
 #include "chrome/browser/ui/webui/extensions/extensions_ui.h"
 #endif  // !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -434,6 +435,7 @@ void RegisterChromeWebUIConfigs() {
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   map.AddWebUIConfig(std::make_unique<extensions::ExtensionsUIConfig>());
+  map.AddWebUIConfig(std::make_unique<glic::GlicTabPickerUIConfig>());
 #endif  // !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

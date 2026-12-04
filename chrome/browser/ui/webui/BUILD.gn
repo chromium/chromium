@@ -266,6 +266,7 @@ source_set("configs") {
 
   if (enable_extensions_core) {
     deps += [
+      "//chrome/browser/glic/tab_picker",
       "//chrome/browser/ui/webui/extensions",
       "//chrome/browser/ui/webui/page_not_available_for_guest",
     ]
@@ -1098,6 +1099,7 @@ if (!is_android) {
         "//components/search_engines",
         "//components/signin/public/base:signin_switches",
         "//components/variations",
+        "//extensions/common:extension_features",
       ]
 
       if (enable_bidi_mapper) {

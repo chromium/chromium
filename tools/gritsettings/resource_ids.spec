@@ -526,6 +526,10 @@
     "META": {"sizes": {"includes": [30]}},
     "includes": [4033],
   },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/glic/tab_picker/resources.grd": {
+    "META": {"sizes": {"includes": [15]}},
+    "includes": [4034],
+  },
     "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/guest_view_shared/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [4035],

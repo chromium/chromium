@@ -1,0 +1,32 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//extensions/buildflags/buildflags.gni")
+
+assert(enable_extensions_core)
+
+source_set("tab_picker_modal") {
+  sources = [ "glic_tab_picker_modal.h" ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/glic/browser_ui:modal",
+    "//components/tabs:public",
+  ]
+}
+
+source_set("impl") {
+  sources = [ "glic_tab_picker_modal.cc" ]
+  public_deps = [ ":tab_picker_modal" ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/glic/tab_picker",
+    "//chrome/common",
+    "//components/url_formatter",
+    "//content/public/browser",
+    "//ui/base",
+    "//ui/gfx/geometry",
+    "//url",
+  ]
+}

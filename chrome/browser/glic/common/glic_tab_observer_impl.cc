@@ -197,3 +197,9 @@ void GlicTabObserverImpl::TabGroupedStateChanged(
     }
   }
 }
+
+void GlicTabObserverImpl::OnTabGroupChanged(const TabGroupChange& change) {
+  if (change.type == TabGroupChange::kVisualsChanged) {
+    callback_.Run(TabMutationEvent{});
+  }
+}

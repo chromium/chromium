@@ -1,0 +1,100 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module glic.tab_picker.mojom;
+
+import "components/tab_groups/public/mojom/tab_group_types.mojom";
+import "mojo/public/mojom/base/big_buffer.mojom";
+import "url/mojom/url.mojom";
+
+// Display metadata for the Chrome tab group that contains a tab.
+struct TabGroupInfo {
+  // User-visible group title; may be empty for unnamed tab groups.
+  string title;
+  // Theme color associated with the tab group.
+  tab_groups.mojom.Color color;
+};
+
+// Metadata for a single eligible open tab shown in the tab picker list.
+struct TabItem {
+  // Opaque browser-assigned handle identifying the tab within this profile.
+  int32 tab_id;
+  // Display title for the tab (falls back to formatted domain or New Tab).
+  string title;
+  // Committed URL of the tab (used for favicon lookup and search filtering).
+  url.mojom.Url url;
+  // Formatted display host/domain shown in the tab row subtitle and preview.
+  string domain;
+  // Whether this tab is already shared when the picker state is built.
+  bool initially_shared;
+  // Optional tab group metadata when the tab belongs to a tab group.
+  TabGroupInfo? group;
+};
+
+// Group of eligible tabs belonging to a single normal browser window.
+struct WindowGroup {
+  // True for the window that hosts the tab picker modal (rendered first).
+  bool is_current_window;
+  // Eligible tabs in tab-strip order for this window.
+  array<TabItem> tabs;
+};
+
+// Initial copy, candidate windows, and selection cap used to populate the
+// chrome://glic-tab-picker/ UI on load.
+struct PickerInitState {
+  // Localized dialog heading (e.g. naming the requesting origin or Gemini).
+  string heading;
+  // Localized privacy notice shown below the heading.
+  string privacy_note;
+  // Localized primary action button label formatted for the initial selection
+  // count.
+  string share_button_label;
+  // Eligible open tabs grouped by browser window.
+  array<WindowGroup> windows;
+  // Maximum number of tabs that may be selected in this picker session.
+  uint32 max_selectable_tabs;
+};
+
+// Bootstraps bidirectional communication between the chrome://glic-tab-picker
+// WebUI page and the browser-side PageHandler.
+interface PageHandlerFactory {
+  // Creates and binds the page handler for the tab picker WebUI instance.
+  CreatePageHandler(
+      pending_remote<Page> page, pending_receiver<PageHandler> handler);
+};
+
+// Browser-side handler for requests from the WebUI page.
+interface PageHandler {
+  // Returns the initial dialog copy, eligible open tabs, and selection cap.
+  GetInitialState() => (PickerInitState state);
+
+  // Returns the localized primary action button label for `count` selected
+  // tabs.
+  GetShareButtonLabel(uint32 count) => (string label);
+
+  // Starts previewing `tab_id`, or clears the active preview when null.
+  SetPreviewTab(int32? tab_id);
+
+  // Applies the confirmed set of selected tab IDs and closes the modal.
+  ConfirmSelection(array<int32> selected_tab_ids);
+
+  // Closes the modal without modifying the currently shared tabs.
+  Cancel();
+};
+
+// WebUI-side handler for live updates pushed from the browser.
+interface Page {
+  // Pushes an updated list of eligible open windows/tabs and selection cap.
+  OnWindowsUpdated(array<WindowGroup> windows, uint32 max_selectable_tabs);
+
+  // Pushes an updated list of externally shared tab IDs and selection cap.
+  OnSharedTabsUpdated(
+      array<int32> shared_tab_ids, uint32 max_selectable_tabs);
+
+  // Pushes browser-encoded JPEG thumbnail bytes (sourced from
+  // `ThumbnailTabHelper`'s compressed cache or a surface-copy fallback) for the
+  // currently previewed `tab_id`, or null if unavailable or blocked by
+  // enterprise policy.
+  OnTabThumbnailUpdated(int32 tab_id, mojo_base.mojom.BigBuffer? jpeg_data);
+};

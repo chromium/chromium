@@ -2143,7 +2143,12 @@ source_set("core") {
       "//chrome/browser/enterprise/incognito",
       "//chrome/browser/extensions",
       "//chrome/browser/extensions:chrome_extensions_browser_client",
+      "//chrome/browser/glic/browser_ui/tab_picker_modal",
+      "//chrome/browser/glic/browser_ui/tab_picker_modal:impl",
+      "//chrome/browser/glic/tab_picker",
+      "//chrome/browser/glic/tab_picker:mojo_bindings",
       "//chrome/browser/guest_view",
+      "//extensions/common:extension_features",
       "//extensions/components/javascript_dialog_extensions_client",
     ]
     if (is_android) {

@@ -1313,6 +1313,7 @@ if (!is_android) {
       "//chrome/browser/first_run:browser_tests",
       "//chrome/browser/geolocation:browser_tests",
       "//chrome/browser/glic:browser_tests",
+      "//chrome/browser/glic/tab_picker:browser_tests",
       "//chrome/browser/headless:browser_tests",
       "//chrome/browser/heavy_ad_intervention:browser_tests",
       "//chrome/browser/hid:browser_tests",

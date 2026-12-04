@@ -75,6 +75,12 @@
 #include "chrome/browser/ui/webui/signin/signout_confirmation/signout_confirmation_ui.h"
 #endif
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/glic/tab_picker/glic_tab_picker.mojom.h"
+#include "chrome/browser/glic/tab_picker/glic_tab_picker_ui.h"
+#include "extensions/common/extension_features.h"
+#endif
+
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/ui/webui/extensions_zero_state_promo/zero_state_promo_ui.h"
 #endif
@@ -174,6 +180,14 @@ void PopulateChromeWebUIFrameBindersPartsFeatures(
     RegisterWebUIControllerInterfaceBinder<
         glic::mojom::ExperimentalOptInPageHandler,
         glic::GlicExperimentalOptInUI>(map);
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    if (base::FeatureList::IsEnabled(
+            extensions_features::kApiGlicPrivateTabSharing)) {
+      RegisterWebUIControllerInterfaceBinder<
+          glic::tab_picker::mojom::PageHandlerFactory, glic::GlicTabPickerUI>(
+          map);
+    }
+#endif
   }
 
   if (glic::GlicEnabling::IsInternalsWebUIEnabled(Profile::FromBrowserContext(

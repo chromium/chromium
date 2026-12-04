@@ -1,0 +1,1318 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/callback_list.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/test/values_test_util.h"
+#include "chrome/browser/glic/browser_ui/glic_modal.h"
+#include "chrome/browser/glic/browser_ui/tab_picker_modal/glic_tab_picker_modal.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/tab_picker/glic_tab_picker_ui.h"
+#include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/thumbnails/thumbnail_image.h"
+#include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
+#include "chrome/browser/ui/ui_features.h"
+#include "chrome/common/webui_url_constants.h"
+#include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
+#include "components/enterprise/data_controls/core/browser/prefs.h"
+#include "components/prefs/scoped_user_pref_update.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "extensions/common/extension_features.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
+
+namespace glic {
+namespace {
+
+struct SelectionChangeCall {
+  std::vector<tabs::TabHandle> deselected;
+  std::vector<tabs::TabHandle> selected;
+};
+
+class FakeTabPickerStore {
+ public:
+  FakeTabPickerStore() = default;
+  ~FakeTabPickerStore() = default;
+
+  void SeedSelectedTabs(std::vector<tabs::TabHandle> handles) {
+    selected_handles_.clear();
+    for (const auto& handle : handles) {
+      selected_handles_.insert(handle);
+    }
+  }
+
+  void SetMaxSelectedTabs(uint32_t max_selected_tabs) {
+    max_selected_tabs_ = max_selected_tabs;
+  }
+
+  void SelectExternal(tabs::TabHandle handle) {
+    selected_handles_.insert(handle);
+    callbacks_.Notify();
+  }
+
+  void DeselectExternal(tabs::TabHandle handle) {
+    selected_handles_.erase(handle);
+    callbacks_.Notify();
+  }
+
+  std::unique_ptr<GlicTabPickerModel> CreateModel() {
+    return std::make_unique<Model>(weak_ptr_factory_.GetWeakPtr());
+  }
+
+  const base::flat_set<tabs::TabHandle>& selected_handles() const {
+    return selected_handles_;
+  }
+  const std::vector<SelectionChangeCall>& change_calls() const {
+    return change_calls_;
+  }
+
+ private:
+  class Model final : public GlicTabPickerModel {
+   public:
+    explicit Model(base::WeakPtr<FakeTabPickerStore> store)
+        : store_(std::move(store)) {}
+    ~Model() override = default;
+
+    base::flat_set<tabs::TabHandle> GetSelectedTabs() const override {
+      return store_ ? store_->selected_handles_
+                    : base::flat_set<tabs::TabHandle>();
+    }
+
+    uint32_t GetMaxSelectedTabs() const override {
+      return store_ ? store_->max_selected_tabs_ : 0;
+    }
+
+    base::CallbackListSubscription AddSelectionChangedCallback(
+        base::RepeatingClosure callback) override {
+      return store_ ? store_->callbacks_.Add(std::move(callback))
+                    : base::CallbackListSubscription();
+    }
+
+    void ApplySelectionChanges(
+        base::span<const tabs::TabHandle> tabs_to_deselect,
+        base::span<const tabs::TabHandle> tabs_to_select) override {
+      if (!store_) {
+        return;
+      }
+      SelectionChangeCall call;
+      for (const auto& handle : tabs_to_deselect) {
+        call.deselected.push_back(handle);
+        store_->selected_handles_.erase(handle);
+      }
+      for (const auto& handle : tabs_to_select) {
+        call.selected.push_back(handle);
+        if (store_->selected_handles_.size() < store_->max_selected_tabs_) {
+          store_->selected_handles_.insert(handle);
+        }
+      }
+      store_->change_calls_.push_back(std::move(call));
+      store_->callbacks_.Notify();
+    }
+
+   private:
+    base::WeakPtr<FakeTabPickerStore> store_;
+  };
+
+  uint32_t max_selected_tabs_ = 5;
+  base::flat_set<tabs::TabHandle> selected_handles_;
+  std::vector<SelectionChangeCall> change_calls_;
+  base::RepeatingClosureList callbacks_;
+  base::WeakPtrFactory<FakeTabPickerStore> weak_ptr_factory_{this};
+};
+
+std::unique_ptr<net::test_server::HttpResponse> HandleTestPageRequest(
+    const net::test_server::HttpRequest& request) {
+  auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+  response->set_code(net::HTTP_OK);
+  response->set_content_type("text/html");
+  std::string title = "Test Page";
+  if (auto query_pos = request.relative_url.find("title=");
+      query_pos != std::string::npos) {
+    title = request.relative_url.substr(query_pos + 6);
+    std::replace(title.begin(), title.end(), '+', ' ');
+  }
+  response->set_content(base::StrCat(
+      {"<!doctype html><html><head><title>", title,
+       "</title></head><body style='background:#2468ac;color:#fff'><h1>", title,
+       "</h1></body></html>"}));
+  return response;
+}
+
+class GlicTabPickerDialogBrowserTest : public InProcessBrowserTest {
+ public:
+  GlicTabPickerDialogBrowserTest() {
+    feature_list_.InitWithFeatures(
+        {features::kTabHoverCardImages,
+         extensions_features::kApiGlicPrivateTabSharing},
+        {});
+  }
+  ~GlicTabPickerDialogBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    embedded_test_server()->RegisterRequestHandler(
+        base::BindRepeating(&HandleTestPageRequest));
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+ protected:
+  GURL MakePageUrl(const std::string& host, const std::string& title) {
+    std::string encoded_title = title;
+    std::replace(encoded_title.begin(), encoded_title.end(), ' ', '+');
+    return embedded_test_server()->GetURL(host, "/page?title=" + encoded_title);
+  }
+
+  tabs::TabInterface* AddTabWithTitle(BrowserWindowInterface* target_browser,
+                                      const std::string& host,
+                                      const std::string& title) {
+    TabListInterface* tab_list = TabListInterface::From(target_browser);
+    if (!tab_list) {
+      ADD_FAILURE() << "Missing TabListInterface";
+      return nullptr;
+    }
+    int index = tab_list->GetTabCount();
+    if (!AddTabAtIndexToBrowser(target_browser, index, MakePageUrl(host, title),
+                                ui::PAGE_TRANSITION_LINK)) {
+      ADD_FAILURE() << "AddTabAtIndexToBrowser failed";
+      return nullptr;
+    }
+    return tab_list->GetTab(index);
+  }
+
+  bool WaitForAppCondition(content::WebContents* wc,
+                           const std::string& predicate_body) {
+    content::EvalJsResult result =
+        content::EvalJs(wc, base::StrCat({R"js((async () => {
+          await customElements.whenDefined('glic-tab-picker-app');
+          const app = document.querySelector('glic-tab-picker-app');
+          if (!app) {
+            throw new Error('Missing glic-tab-picker-app element');
+          }
+          await app.updateComplete;
+          const root = app.shadowRoot;
+          if (!root) {
+            throw new Error('Missing glic-tab-picker-app shadowRoot');
+          }
+          const check = () => {
+            )js",
+                                          predicate_body, R"js(
+          };
+          if (check()) {
+            return true;
+          }
+          return await new Promise((resolve, reject) => {
+            const observer = new MutationObserver(async () => {
+              try {
+                await app.updateComplete;
+                if (check()) {
+                  observer.disconnect();
+                  resolve(true);
+                }
+              } catch (e) {
+                observer.disconnect();
+                reject(e);
+              }
+            });
+            observer.observe(app, {attributes: true});
+            observer.observe(root, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              characterData: true,
+            });
+          });
+        })())js"}));
+    EXPECT_TRUE(result.is_ok()) << result.ExtractError();
+    return result.is_ok() && result.ExtractBool();
+  }
+
+  bool WaitForDecodedPreviewImage(content::WebContents* wc) {
+    content::EvalJsResult result = EvalAppJs(wc, R"js(
+      for (let attempt = 0; attempt < 5; ++attempt) {
+        const img = root.getElementById('previewImage');
+        if (!img || !img.src.startsWith('blob:')) {
+          throw new Error('Missing blob previewImage');
+        }
+        const srcBefore = img.src;
+        try {
+          await img.decode();
+          return img.naturalWidth > 0;
+        } catch (e) {
+          const current = root.getElementById('previewImage');
+          if (!current || current.src === srcBefore) {
+            throw e;
+          }
+        }
+      }
+      throw new Error('Preview image src changed repeatedly during decode');
+    )js");
+    EXPECT_TRUE(result.is_ok()) << result.ExtractError();
+    return result.is_ok() && result.ExtractBool();
+  }
+
+  content::WebContents* WaitForPickerReady(GlicModal* modal,
+                                           int expected_tab_rows) {
+    content::WebContents* wc = modal->GetWebContents();
+    if (!wc || !content::WaitForLoadStop(wc)) {
+      return nullptr;
+    }
+    if (!WaitForAppCondition(wc, content::JsReplace(
+                                     R"js(
+                      return app.hasAttribute('initialized') &&
+                             root.querySelectorAll('.tab-row').length === $1 &&
+                             Boolean(root.getElementById('shareButton'));
+                    )js",
+                                     expected_tab_rows))) {
+      return nullptr;
+    }
+    return wc;
+  }
+
+  content::EvalJsResult EvalAppJs(content::WebContents* wc,
+                                  const std::string& body) {
+    return content::EvalJs(wc, base::StrCat({R"js((async () => {
+          await customElements.whenDefined('glic-tab-picker-app');
+          const app = document.querySelector('glic-tab-picker-app');
+          if (!app) {
+            throw new Error('Missing glic-tab-picker-app element');
+          }
+          await app.updateComplete;
+          const root = app.shadowRoot;
+          if (!root) {
+            throw new Error('Missing glic-tab-picker-app shadowRoot');
+          }
+          )js",
+                                             body, "})()"}));
+  }
+
+  void ClickButton(content::WebContents* wc, const std::string& button_id) {
+    ASSERT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                      R"js(
+                                        const btn = root.getElementById($1);
+                                        if (!btn) {
+                                          throw new Error(
+                                              'Missing button: ' + $1);
+                                        }
+                                        return true;
+                                      )js",
+                                      button_id)));
+    content::ExecuteScriptAsync(wc, content::JsReplace(
+                                        R"js(
+                  document.querySelector('glic-tab-picker-app')
+                      .shadowRoot.getElementById($1).click();
+                )js",
+                                        button_id));
+  }
+
+  void ClickTabCheckbox(content::WebContents* wc, tabs::TabHandle handle) {
+    ASSERT_TRUE(EvalAppJs(wc, content::JsReplace(
+                                  R"js(
+                                    const cb = root.querySelector(
+                                        `[data-tab-id="$1"] .tab-checkbox`);
+                                    if (!cb) {
+                                      throw new Error(
+                                          'Missing checkbox: ' + $1);
+                                    }
+                                    cb.click();
+                                    await app.updateComplete;
+                                    return true;
+                                  )js",
+                                  handle.raw_value()))
+                    .ExtractBool());
+  }
+
+  bool IsTabCheckboxChecked(content::WebContents* wc, tabs::TabHandle handle) {
+    content::EvalJsResult result = EvalAppJs(wc, content::JsReplace(
+                                                     R"js(
+                            const cb = root.querySelector(
+                                `[data-tab-id="$1"] .tab-checkbox`);
+                            if (!cb) {
+                              throw new Error('Missing checkbox: ' + $1);
+                            }
+                            return cb.checked;
+                          )js",
+                                                     handle.raw_value()));
+    EXPECT_TRUE(result.is_ok()) << result.ExtractError();
+    return result.is_ok() && result.ExtractBool();
+  }
+
+  bool IsTabCheckboxDisabled(content::WebContents* wc, tabs::TabHandle handle) {
+    content::EvalJsResult result = EvalAppJs(wc, content::JsReplace(
+                                                     R"js(
+                            const cb = root.querySelector(
+                                `[data-tab-id="$1"] .tab-checkbox`);
+                            if (!cb) {
+                              throw new Error('Missing checkbox: ' + $1);
+                            }
+                            return cb.getAttribute('aria-disabled') === 'true';
+                          )js",
+                                                     handle.raw_value()));
+    EXPECT_TRUE(result.is_ok()) << result.ExtractError();
+    return result.is_ok() && result.ExtractBool();
+  }
+
+ private:
+  GlicTestEnvironment glic_test_environment_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class GlicTabPickerFeatureDisabledBrowserTest : public InProcessBrowserTest {
+ public:
+  GlicTabPickerFeatureDisabledBrowserTest() {
+    feature_list_.InitAndDisableFeature(
+        extensions_features::kApiGlicPrivateTabSharing);
+  }
+  ~GlicTabPickerFeatureDisabledBrowserTest() override = default;
+
+ private:
+  GlicTestEnvironment glic_test_environment_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerFeatureDisabledBrowserTest,
+                       ModalAndWebUIConfigRespectFeatureFlag) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  EXPECT_FALSE(GlicTabPickerUIConfig().IsWebUIEnabled(
+      host_tab->GetContents()->GetBrowserContext()));
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  EXPECT_EQ(ShowGlicTabPickerModal(*host_tab, store.CreateModel(),
+                                   {host_tab->GetHandle()},
+                                   closed_future.GetCallback()),
+            nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicTabPickerDialogBrowserTest,
+    ShowsMultiWindowTabsExcludesHostHeadingGroupPillAndPreselection) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  tabs::TabInterface* current_tab_1 =
+      AddTabWithTitle(browser(), "docs.example.com", "Design Doc");
+  ASSERT_TRUE(current_tab_1);
+  tabs::TabInterface* current_tab_2 =
+      AddTabWithTitle(browser(), "mail.example.com", "Inbox");
+  ASSERT_TRUE(current_tab_2);
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  std::optional<tab_groups::TabGroupId> group_id =
+      tab_list->CreateTabGroup({current_tab_1->GetHandle()});
+  ASSERT_TRUE(group_id.has_value());
+  tab_list->SetTabGroupVisualData(
+      *group_id, tab_groups::TabGroupVisualData(
+                     u"Project", tab_groups::TabGroupColorId::kBlue));
+
+  BrowserWindowInterface* other_browser = CreateBrowser(GetProfile());
+  tabs::TabInterface* other_tab = other_browser->GetActiveTabInterface();
+  ASSERT_TRUE(other_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      other_browser, MakePageUrl("news.example.com", "Daily News")));
+
+  tab_list->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  store.SeedSelectedTabs({current_tab_1->GetHandle()});
+
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 3);
+  ASSERT_TRUE(wc);
+
+  const std::string expected_heading =
+      base::StrCat({"Share tabs with gemini.google.com:",
+                    base::NumberToString(embedded_test_server()->port())});
+  EXPECT_EQ(
+      expected_heading,
+      EvalAppJs(wc, "return root.getElementById('dialogTitle').textContent;"));
+
+  EXPECT_EQ(
+      2,
+      EvalAppJs(
+          wc,
+          "return "
+          "root.querySelectorAll('#currentWindowSection .tab-row').length;"));
+  EXPECT_EQ(
+      1, EvalAppJs(
+             wc,
+             "return "
+             "root.querySelectorAll('#otherWindowsSection .tab-row').length;"));
+
+  EXPECT_EQ(false, EvalAppJs(wc, content::JsReplace(
+                                     "return Boolean(root.querySelector("
+                                     "`[data-tab-id=\"$1\"]`));",
+                                     host_tab->GetHandle().raw_value())));
+
+  EXPECT_EQ("Project",
+            EvalAppJs(wc, content::JsReplace(
+                              R"js(
+                      const row = root.querySelector(`[data-tab-id="$1"]`);
+                      return row.querySelector('.tab-group-title')?.textContent
+                          ?.trim() ?? '';
+                    )js",
+                              current_tab_1->GetHandle().raw_value())));
+  EXPECT_THAT(EvalAppJs(wc, content::JsReplace(
+                                R"js(
+                      const row = root.querySelector(`[data-tab-id="$1"]`);
+                      return row.querySelector('.tab-group-dot')
+                          ?.getAttribute('style') ?? '';
+                    )js",
+                                current_tab_1->GetHandle().raw_value()))
+                  .ExtractString(),
+              testing::HasSubstr("blue"));
+
+  EXPECT_TRUE(IsTabCheckboxChecked(wc, current_tab_1->GetHandle()));
+  EXPECT_FALSE(IsTabCheckboxChecked(wc, current_tab_2->GetHandle()));
+  EXPECT_FALSE(IsTabCheckboxChecked(wc, other_tab->GetHandle()));
+  EXPECT_EQ(
+      "Share (1)",
+      EvalAppJs(
+          wc, "return root.getElementById('shareButton').textContent.trim();"));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
+                       SidePanelFallbackHeadingWhenHostTabNotExcluded) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("example.com", "Host Tab")));
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {}, closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 1);
+  ASSERT_TRUE(wc);
+  EXPECT_EQ(
+      "Share tabs with Gemini",
+      EvalAppJs(wc, "return root.getElementById('dialogTitle').textContent;"));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
+                       SearchFiltersByTitleDomainAndGroupTitle) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  tabs::TabInterface* alpha_tab =
+      AddTabWithTitle(browser(), "alpha.test", "Quarterly Planning");
+  ASSERT_TRUE(alpha_tab);
+  tabs::TabInterface* beta_tab =
+      AddTabWithTitle(browser(), "beta.test", "Release Notes");
+  ASSERT_TRUE(beta_tab);
+  tabs::TabInterface* gamma_tab =
+      AddTabWithTitle(browser(), "gamma.test", "Budget Sheet");
+  ASSERT_TRUE(gamma_tab);
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  std::optional<tab_groups::TabGroupId> group_id =
+      tab_list->CreateTabGroup({gamma_tab->GetHandle()});
+  ASSERT_TRUE(group_id.has_value());
+  tab_list->SetTabGroupVisualData(
+      *group_id, tab_groups::TabGroupVisualData(
+                     u"ResearchGroup", tab_groups::TabGroupColorId::kGreen));
+  tab_list->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 3);
+  ASSERT_TRUE(wc);
+
+  auto set_search = [&](const std::string& query) {
+    ASSERT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                      R"js(
+                                        const input = root.getElementById(
+                                            'searchInput');
+                                        input.value = $1;
+                                        input.dispatchEvent(new Event('input', {
+                                          bubbles: true,
+                                        }));
+                                        await app.updateComplete;
+                                        return true;
+                                      )js",
+                                      query)));
+  };
+
+  set_search("quarterly");
+  EXPECT_EQ(1,
+            EvalAppJs(wc, "return root.querySelectorAll('.tab-row').length;"));
+  EXPECT_EQ(
+      alpha_tab->GetHandle().raw_value(),
+      EvalAppJs(
+          wc, "return Number(root.querySelector('.tab-row').dataset.tabId);"));
+
+  set_search("beta.test");
+  EXPECT_EQ(1,
+            EvalAppJs(wc, "return root.querySelectorAll('.tab-row').length;"));
+  EXPECT_EQ(
+      beta_tab->GetHandle().raw_value(),
+      EvalAppJs(
+          wc, "return Number(root.querySelector('.tab-row').dataset.tabId);"));
+
+  set_search("researchgroup");
+  EXPECT_EQ(1,
+            EvalAppJs(wc, "return root.querySelectorAll('.tab-row').length;"));
+  EXPECT_EQ(
+      gamma_tab->GetHandle().raw_value(),
+      EvalAppJs(
+          wc, "return Number(root.querySelector('.tab-row').dataset.tabId);"));
+
+  EXPECT_EQ(true, EvalAppJs(wc,
+                            R"js(
+                        root.getElementById('clearSearchButton').click();
+                        await app.updateComplete;
+                        return root.querySelectorAll('.tab-row').length === 3;
+                      )js"));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
+                       LiveThumbnailPreviewUpdatesOnHover) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  ASSERT_TRUE(AddTabWithTitle(browser(), "first.test", "First Tab"));
+  tabs::TabInterface* second_tab =
+      AddTabWithTitle(browser(), "second.test", "Second Tab");
+  ASSERT_TRUE(second_tab);
+  TabListInterface::From(browser())->ActivateTab(host_tab->GetHandle());
+
+  ThumbnailTabHelper* helper = ThumbnailTabHelper::From(second_tab);
+  ASSERT_TRUE(helper);
+  ASSERT_TRUE(helper->thumbnail());
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 2);
+  ASSERT_TRUE(wc);
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(160, 100);
+  bitmap.eraseColor(SK_ColorBLUE);
+  helper->thumbnail()->AssignSkBitmap(bitmap);
+
+  EXPECT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                    R"js(
+                                const row = root.querySelector(
+                                    `[data-tab-id="$1"]`);
+                                if (!row) {
+                                  throw new Error('Missing row: ' + $1);
+                                }
+                                row.dispatchEvent(new Event('pointerenter'));
+                                await app.updateComplete;
+                                return true;
+                              )js",
+                                    second_tab->GetHandle().raw_value())));
+
+  EXPECT_TRUE(WaitForAppCondition(wc,
+                                  R"js(
+        const img = root.getElementById('previewImage');
+        const title = root.querySelector('.preview-caption-title')?.textContent
+            ?.trim();
+        return title === 'Second Tab' &&
+               Boolean(img && img.src.startsWith('blob:'));
+      )js"));
+  EXPECT_TRUE(WaitForDecodedPreviewImage(wc));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
+                       SurfaceCopyFallbackEncodesPreviewWhenCacheEmpty) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  // Create a second browser window so `other_tab` remains actively composited
+  // without a pre-seeded ThumbnailTabHelper bitmap.
+  BrowserWindowInterface* other_browser = CreateBrowser(GetProfile());
+  tabs::TabInterface* other_tab = other_browser->GetActiveTabInterface();
+  ASSERT_TRUE(other_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      other_browser, MakePageUrl("visual.test", "Live Composited Tab")));
+  content::WaitForCopyableViewInWebContents(other_tab->GetContents());
+
+  TabListInterface::From(browser())->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 1);
+  ASSERT_TRUE(wc);
+
+  EXPECT_TRUE(WaitForAppCondition(wc,
+                                  R"js(
+        const img = root.getElementById('previewImage');
+        return Boolean(img && img.src.startsWith('blob:'));
+      )js"));
+  EXPECT_TRUE(WaitForDecodedPreviewImage(wc));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
+                       ConfirmDiffSyncsSelectionAndShareZeroDeselectsAll) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  tabs::TabInterface* tab1 = AddTabWithTitle(browser(), "one.test", "Tab One");
+  ASSERT_TRUE(tab1);
+  tabs::TabInterface* tab2 = AddTabWithTitle(browser(), "two.test", "Tab Two");
+  ASSERT_TRUE(tab2);
+  tabs::TabInterface* tab3 =
+      AddTabWithTitle(browser(), "three.test", "Tab Three");
+  ASSERT_TRUE(tab3);
+  TabListInterface::From(browser())->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  store.SeedSelectedTabs({tab1->GetHandle(), tab2->GetHandle()});
+
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 3);
+  ASSERT_TRUE(wc);
+
+  // Uncheck tab1 (leave tab2 checked), check tab3.
+  ClickTabCheckbox(wc, tab1->GetHandle());
+  ClickTabCheckbox(wc, tab3->GetHandle());
+  EXPECT_TRUE(WaitForAppCondition(wc,
+                                  R"js(
+        const btn = root.getElementById('shareButton');
+        return Boolean(btn && btn.textContent.trim() === 'Share (2)');
+      )js"));
+
+  ClickButton(wc, "shareButton");
+  EXPECT_TRUE(closed_future.Wait());
+  modal.reset();
+
+  ASSERT_EQ(store.change_calls().size(), 1u);
+  EXPECT_THAT(store.change_calls()[0].deselected,
+              testing::ElementsAre(tab1->GetHandle()));
+  EXPECT_THAT(store.change_calls()[0].selected,
+              testing::ElementsAre(tab3->GetHandle()));
+  EXPECT_THAT(
+      store.selected_handles(),
+      testing::UnorderedElementsAre(tab2->GetHandle(), tab3->GetHandle()));
+
+  // Reopen and uncheck everything so Share (with 0 selected) deselects all
+  // remaining selected tabs.
+  base::test::TestFuture<void> closed_future_zero;
+  modal = ShowGlicTabPickerModal(*host_tab, store.CreateModel(),
+                                 {host_tab->GetHandle()},
+                                 closed_future_zero.GetCallback());
+  ASSERT_TRUE(modal);
+  wc = WaitForPickerReady(modal.get(), 3);
+  ASSERT_TRUE(wc);
+
+  ClickTabCheckbox(wc, tab2->GetHandle());
+  ClickTabCheckbox(wc, tab3->GetHandle());
+  EXPECT_TRUE(WaitForAppCondition(wc,
+                                  R"js(
+        const btn = root.getElementById('shareButton');
+        return Boolean(btn && !btn.disabled &&
+                       btn.textContent.trim() === 'Share');
+      )js"));
+  ClickButton(wc, "shareButton");
+
+  EXPECT_TRUE(closed_future_zero.Wait());
+  modal.reset();
+
+  ASSERT_EQ(store.change_calls().size(), 2u);
+  EXPECT_THAT(
+      store.change_calls()[1].deselected,
+      testing::UnorderedElementsAre(tab2->GetHandle(), tab3->GetHandle()));
+  EXPECT_TRUE(store.change_calls()[1].selected.empty());
+  EXPECT_TRUE(store.selected_handles().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicTabPickerDialogBrowserTest,
+    CancelDoesNotModifySelectionAndLiveTabAdditionAndRemovalUpdatesDom) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  tabs::TabInterface* tab1 = AddTabWithTitle(browser(), "one.test", "Tab One");
+  ASSERT_TRUE(tab1);
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  tab_list->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  store.SeedSelectedTabs({tab1->GetHandle()});
+
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 1);
+  ASSERT_TRUE(wc);
+
+  // Add a second non-host tab while the picker modal is open.
+  tabs::TabInterface* live_tab =
+      AddTabWithTitle(browser(), "live.test", "Live Added Tab");
+  ASSERT_TRUE(live_tab);
+  tab_list->ActivateTab(host_tab->GetHandle());
+
+  EXPECT_TRUE(WaitForAppCondition(wc, content::JsReplace(
+                                          R"js(
+                return root.querySelectorAll('.tab-row').length === 2 &&
+                       Boolean(root.querySelector(`[data-tab-id="$1"]`));
+              )js",
+                                          live_tab->GetHandle().raw_value())));
+
+  // Close `live_tab` and verify it disappears live from the picker.
+  live_tab->Close();
+  EXPECT_TRUE(WaitForAppCondition(
+      wc, "return root.querySelectorAll('.tab-row').length === 1;"));
+
+  // Toggle tab1 in the DOM, then click Cancel.
+  ClickTabCheckbox(wc, tab1->GetHandle());
+  EXPECT_FALSE(IsTabCheckboxChecked(wc, tab1->GetHandle()));
+  ClickButton(wc, "cancelButton");
+
+  EXPECT_TRUE(closed_future.Wait());
+  EXPECT_TRUE(store.change_calls().empty());
+  EXPECT_THAT(store.selected_handles(),
+              testing::ElementsAre(tab1->GetHandle()));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicTabPickerDialogBrowserTest,
+    ExcludesExcludedIncognitoUnshareableTabsAndDirectTabNavigation) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini Tab 1")));
+
+  tabs::TabInterface* second_web_tab =
+      AddTabWithTitle(browser(), "gemini.google.com", "Gemini Tab 2");
+  ASSERT_TRUE(second_web_tab);
+  tabs::TabInterface* shareable_tab_1 =
+      AddTabWithTitle(browser(), "docs.example.com", "Shareable Doc 1");
+  ASSERT_TRUE(shareable_tab_1);
+  tabs::TabInterface* shareable_tab_2 =
+      AddTabWithTitle(browser(), "sheets.example.com", "Shareable Doc 2");
+  ASSERT_TRUE(shareable_tab_2);
+
+  // Open an Incognito browser window and verify its tabs are excluded and that
+  // the tab picker modal/WebUI is disabled for off-the-record profiles.
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  tabs::TabInterface* incognito_tab =
+      incognito_browser->GetActiveTabInterface();
+  ASSERT_TRUE(incognito_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      incognito_browser, MakePageUrl("secret.example.com", "Incognito Page")));
+  EXPECT_FALSE(GlicTabPickerUIConfig().IsWebUIEnabled(
+      incognito_tab->GetContents()->GetBrowserContext()));
+  {
+    FakeTabPickerStore incognito_store;
+    base::test::TestFuture<void> unused_closed;
+    EXPECT_EQ(
+        ShowGlicTabPickerModal(*incognito_tab, incognito_store.CreateModel(),
+                               {}, unused_closed.GetCallback()),
+        nullptr);
+  }
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  int chrome_url_index = tab_list->GetTabCount();
+  ASSERT_TRUE(AddTabAtIndexToBrowser(browser(), chrome_url_index,
+                                     GURL("chrome://version/"),
+                                     ui::PAGE_TRANSITION_LINK));
+  tabs::TabInterface* unshareable_chrome_tab =
+      tab_list->GetTab(chrome_url_index);
+  ASSERT_TRUE(unshareable_chrome_tab);
+  tab_list->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  // Pre-select the unshareable chrome://version tab with max = 2 so hidden
+  // selection consumes 1 slot, leaving max_selectable_tabs = 1 for visible
+  // tabs without inflating Share (N) or getting deselected on confirm.
+  store.SetMaxSelectedTabs(2);
+  store.SeedSelectedTabs({unshareable_chrome_tab->GetHandle()});
+
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(),
+      {host_tab->GetHandle(), second_web_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 2);
+  ASSERT_TRUE(wc);
+  EXPECT_EQ(false, EvalAppJs(wc, content::JsReplace(
+                                     "return Boolean(root.querySelector("
+                                     "`[data-tab-id=\"$1\"]`));",
+                                     incognito_tab->GetHandle().raw_value())));
+  EXPECT_EQ(
+      "Share",
+      EvalAppJs(
+          wc, "return root.getElementById('shareButton').textContent.trim();"));
+
+  // Selecting `shareable_tab_1` fills the single remaining visible slot and
+  // marks `shareable_tab_2` aria-disabled; clicking it must not select it.
+  ClickTabCheckbox(wc, shareable_tab_1->GetHandle());
+  EXPECT_TRUE(IsTabCheckboxChecked(wc, shareable_tab_1->GetHandle()));
+  EXPECT_TRUE(IsTabCheckboxDisabled(wc, shareable_tab_2->GetHandle()));
+  ClickTabCheckbox(wc, shareable_tab_2->GetHandle());
+  EXPECT_FALSE(IsTabCheckboxChecked(wc, shareable_tab_2->GetHandle()));
+
+  // Uncheck `shareable_tab_1` and confirm: `unshareable_chrome_tab` remains
+  // untouched.
+  ClickTabCheckbox(wc, shareable_tab_1->GetHandle());
+  ClickButton(wc, "shareButton");
+  EXPECT_TRUE(closed_future.Wait());
+  modal.reset();
+  EXPECT_THAT(store.selected_handles(),
+              testing::ElementsAre(unshareable_chrome_tab->GetHandle()));
+
+  // Reopen while `unshareable_chrome_tab` is still hidden, then navigate it to
+  // an eligible URL while the modal is open: it must appear checked so clicking
+  // Share does not silently unshare it.
+  base::test::TestFuture<void> reopened_closed_future;
+  modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(),
+      {host_tab->GetHandle(), second_web_tab->GetHandle()},
+      reopened_closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+  wc = WaitForPickerReady(modal.get(), 2);
+  ASSERT_TRUE(wc);
+
+  ASSERT_TRUE(content::NavigateToURL(unshareable_chrome_tab->GetContents(),
+                                     MakePageUrl("d.com", "Now Eligible")));
+  EXPECT_TRUE(WaitForAppCondition(
+      wc, content::JsReplace(
+              R"js(
+            const cb = root.querySelector(
+                '[data-tab-id="' + $1 + '"] .tab-checkbox');
+            return root.querySelectorAll('.tab-row').length === 3 &&
+                   Boolean(cb && cb.checked) &&
+                   root.getElementById('shareButton')?.textContent?.trim() ===
+                       'Share (1)';
+          )js",
+              unshareable_chrome_tab->GetHandle().raw_value())));
+  ClickButton(wc, "shareButton");
+  EXPECT_TRUE(reopened_closed_future.Wait());
+  modal.reset();
+  EXPECT_THAT(store.selected_handles(),
+              testing::ElementsAre(unshareable_chrome_tab->GetHandle()));
+
+  // Navigating a regular browser tab directly to chrome://glic-tab-picker/
+  // without a modal delegate must finish initializing with zero tabs, show the
+  // default non-site privacy note, and handle Share/Cancel clicks safely.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIGlicTabPickerURL)));
+  content::WebContents* direct_wc = host_tab->GetContents();
+  ASSERT_TRUE(content::WaitForLoadStop(direct_wc));
+  EXPECT_TRUE(WaitForAppCondition(direct_wc,
+                                  R"js(
+        const region = root.querySelector('.empty-state-region');
+        return app.hasAttribute('initialized') &&
+               root.querySelectorAll('.tab-row').length === 0 &&
+               Boolean(region && !region.hidden &&
+                       region.getAttribute('role') === 'status' &&
+                       region.getAttribute('aria-live') === 'polite' &&
+                       region.querySelector('.empty-state')) &&
+               root.getElementById('privacyNote')?.textContent?.trim() ===
+                   'Gemini only sees selected tabs' &&
+               document.title === 'Share tabs with Gemini';
+      )js"));
+  ASSERT_EQ(true, EvalAppJs(direct_wc,
+                            R"js(
+                              const {BrowserProxyImpl} =
+                                  await import('./browser_proxy.js');
+                              root.getElementById('shareButton').click();
+                              await app.updateComplete;
+                              // Round-trip on the same PageHandler pipe so the
+                              // fire-and-forget ConfirmSelection() IPC executes
+                              // on the browser before navigation tears it down.
+                              const {label} = await BrowserProxyImpl
+                                  .getInstance().handler.getShareButtonLabel(1);
+                              return root.getElementById('shareButton')
+                                         .disabled && label.length > 0;
+                            )js"));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIGlicTabPickerURL)));
+  ASSERT_TRUE(content::WaitForLoadStop(direct_wc));
+  EXPECT_TRUE(WaitForAppCondition(direct_wc,
+                                  "return app.hasAttribute('initialized');"));
+  ASSERT_EQ(true, EvalAppJs(direct_wc,
+                            R"js(
+                              const {BrowserProxyImpl} =
+                                  await import('./browser_proxy.js');
+                              root.getElementById('cancelButton').click();
+                              await app.updateComplete;
+                              const {label} = await BrowserProxyImpl
+                                  .getInstance().handler.getShareButtonLabel(1);
+                              return root.getElementById('cancelButton')
+                                         .disabled && label.length > 0;
+                            )js"));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicTabPickerDialogBrowserTest,
+    MaxSelectableTabsDisablesExtraRowsAndPreservesUserTogglesOnLiveUpdate) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  tabs::TabInterface* tab1 = AddTabWithTitle(browser(), "one.test", "Tab One");
+  ASSERT_TRUE(tab1);
+  tabs::TabInterface* tab2 = AddTabWithTitle(browser(), "two.test", "Tab Two");
+  ASSERT_TRUE(tab2);
+  tabs::TabInterface* tab3 =
+      AddTabWithTitle(browser(), "three.test", "Tab Three");
+  ASSERT_TRUE(tab3);
+  TabListInterface::From(browser())->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  store.SetMaxSelectedTabs(2);
+  store.SeedSelectedTabs({tab1->GetHandle()});
+
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 3);
+  ASSERT_TRUE(wc);
+
+  // User unchecks tab1 and checks tab2 (1 selected of max 2).
+  ClickTabCheckbox(wc, tab1->GetHandle());
+  ClickTabCheckbox(wc, tab2->GetHandle());
+  EXPECT_FALSE(IsTabCheckboxDisabled(wc, tab3->GetHandle()));
+
+  // Background selection of tab3 fires OnSharedTabsUpdated: user's unsaved
+  // uncheck of tab1 and check of tab2 are preserved while tab3 fills the 2nd
+  // slot, and tab1's checkbox becomes aria-disabled because 2/2 slots are now
+  // selected.
+  store.SelectExternal(tab3->GetHandle());
+
+  EXPECT_TRUE(WaitForAppCondition(
+      wc, content::JsReplace(
+              R"js(
+                const cb1 = root.querySelector(
+                    `[data-tab-id="$1"] .tab-checkbox`);
+                const cb2 = root.querySelector(
+                    `[data-tab-id="$2"] .tab-checkbox`);
+                const cb3 = root.querySelector(
+                    `[data-tab-id="$3"] .tab-checkbox`);
+                return Boolean(cb1 && cb2 && cb3) &&
+                       !cb1.checked &&
+                       cb1.getAttribute('aria-disabled') === 'true' &&
+                       cb2.checked &&
+                       cb3.checked;
+              )js",
+              tab1->GetHandle().raw_value(), tab2->GetHandle().raw_value(),
+              tab3->GetHandle().raw_value())));
+
+  // External deselection of tab3 frees the 2nd slot and re-enables tab1.
+  store.DeselectExternal(tab3->GetHandle());
+  EXPECT_TRUE(WaitForAppCondition(
+      wc, content::JsReplace(
+              R"js(
+                const cb1 = root.querySelector(
+                    `[data-tab-id="$1"] .tab-checkbox`);
+                const cb3 = root.querySelector(
+                    `[data-tab-id="$2"] .tab-checkbox`);
+                return Boolean(cb1 && cb3) &&
+                       cb1.getAttribute('aria-disabled') === 'false' &&
+                       !cb3.checked;
+              )js",
+              tab1->GetHandle().raw_value(), tab3->GetHandle().raw_value())));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicTabPickerDialogBrowserTest,
+    DestroyedBackingStoreAndReentrantModalResetInOnClosedAreSafe) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  tabs::TabInterface* tab1 = AddTabWithTitle(browser(), "one.test", "Tab One");
+  ASSERT_TRUE(tab1);
+  TabListInterface::From(browser())->ActivateTab(host_tab->GetHandle());
+
+  auto store = std::make_unique<FakeTabPickerStore>();
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal;
+  modal = ShowGlicTabPickerModal(*host_tab, store->CreateModel(),
+                                 {host_tab->GetHandle()},
+                                 base::BindOnce(
+                                     [](std::unique_ptr<GlicModal>* modal_slot,
+                                        base::OnceClosure quit_closure) {
+                                       modal_slot->reset();
+                                       std::move(quit_closure).Run();
+                                     },
+                                     &modal, closed_future.GetCallback()));
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 1);
+  ASSERT_TRUE(wc);
+
+  // Destroy the backing store while the modal is still open, then click Share
+  // to verify WeakPtr safety and re-entrant `modal.reset()` inside `on_closed`.
+  store.reset();
+  ClickButton(wc, "shareButton");
+
+  EXPECT_TRUE(closed_future.Wait());
+  EXPECT_FALSE(modal);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
+                       ClosesOnHostNavigationAndRespectsGlicProfileEnabling) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("app.example.com", "App Host")));
+  tabs::TabInterface* other_tab =
+      AddTabWithTitle(browser(), "one.test", "Tab One");
+  ASSERT_TRUE(other_tab);
+  TabListInterface::From(browser())->ActivateTab(host_tab->GetHandle());
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 1);
+  ASSERT_TRUE(wc);
+  EXPECT_EQ("Site only sees selected tabs",
+            EvalAppJs(wc,
+                      "return root.getElementById('privacyNote')"
+                      ".textContent.trim();"));
+  EXPECT_EQ(true, EvalAppJs(wc,
+                            "return document.title === "
+                            "root.getElementById('dialogTitle')"
+                            ".textContent.trim();"));
+
+  // Navigating `host_tab` cross-origin within the same eTLD+1 site (e.g.
+  // `app.example.com` -> `docs.example.com`) must also close the open consent
+  // modal so the heading never names a previous host.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("docs.example.com", "Docs Host")));
+  EXPECT_TRUE(closed_future.Wait());
+  modal.reset();
+
+  // Cross-site navigation must also close a reopened modal.
+  base::test::TestFuture<void> cross_site_closed_future;
+  modal = ShowGlicTabPickerModal(*host_tab, store.CreateModel(),
+                                 {host_tab->GetHandle()},
+                                 cross_site_closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+  ASSERT_TRUE(WaitForPickerReady(modal.get(), 1));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("other-origin.test", "Other Site")));
+  EXPECT_TRUE(cross_site_closed_future.Wait());
+  modal.reset();
+
+  // Disabling Glic for the profile disables the WebUI and rejects opening the
+  // picker modal.
+  GlicTestEnvironment::GetService(GetProfile())
+      ->SetModelExecutionCapability(false);
+  ASSERT_FALSE(GlicEnabling::IsEnabledForProfile(GetProfile()));
+  EXPECT_FALSE(GlicTabPickerUIConfig().IsWebUIEnabled(GetProfile()));
+  base::test::TestFuture<void> rejected_closed_future;
+  EXPECT_EQ(ShowGlicTabPickerModal(*host_tab, store.CreateModel(),
+                                   {host_tab->GetHandle()},
+                                   rejected_closed_future.GetCallback()),
+            nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
+                       EnterpriseScreenshotPolicySuppressesPreviewThumbnail) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  tabs::TabInterface* blocked_tab =
+      AddTabWithTitle(browser(), "blocked.test", "Blocked Tab");
+  ASSERT_TRUE(blocked_tab);
+  tabs::TabInterface* allowed_tab =
+      AddTabWithTitle(browser(), "allowed.test", "Allowed Tab");
+  ASSERT_TRUE(allowed_tab);
+  TabListInterface::From(browser())->ActivateTab(host_tab->GetHandle());
+
+  // Seed cached thumbnails for both tabs so the only difference is the
+  // Data Controls screenshot restriction on `blocked.test`.
+  for (tabs::TabInterface* tab : {blocked_tab, allowed_tab}) {
+    ThumbnailTabHelper* helper = ThumbnailTabHelper::From(tab);
+    ASSERT_TRUE(helper);
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(64, 40);
+    bitmap.eraseColor(SK_ColorBLUE);
+    helper->thumbnail()->AssignSkBitmap(bitmap, /*frame_id=*/std::nullopt);
+  }
+
+  {
+    ScopedListPrefUpdate list(GetProfile()->GetPrefs(),
+                              data_controls::kDataControlsRulesPref);
+    list->Append(base::test::ParseJsonDict(R"({
+      "name": "block-screenshots-for-blocked-test",
+      "sources": { "urls": ["blocked.test"] },
+      "restrictions": [{
+        "class": "SCREENSHOT",
+        "level": "BLOCK"
+      }]
+    })"));
+  }
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 2);
+  ASSERT_TRUE(wc);
+
+  // Focusing the allowed tab renders its thumbnail preview image.
+  ASSERT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                    R"js(
+                                const row = root.querySelector(
+                                    `[data-tab-id="$1"]`);
+                                row.dispatchEvent(new PointerEvent(
+                                    'pointerenter', {bubbles: true}));
+                                return true;
+                              )js",
+                                    allowed_tab->GetHandle().raw_value())));
+  EXPECT_TRUE(WaitForAppCondition(
+      wc,
+      "return Boolean(root.getElementById('previewImage')?.src"
+      "?.startsWith('blob:'));"));
+  EXPECT_TRUE(WaitForDecodedPreviewImage(wc));
+
+  // Moving preview to the enterprise-blocked tab must receive an explicit
+  // null thumbnail response from the browser and render the placeholder
+  // instead of exposing a screenshot.
+  ASSERT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                    R"js(
+                                const {BrowserProxyImpl} =
+                                    await import('./browser_proxy.js');
+                                const router = BrowserProxyImpl.getInstance()
+                                    .callbackRouter;
+                                const blockedId = $1;
+                                const thumbnailResponse = new Promise(
+                                    (resolve) => {
+                                      const listenerId = router
+                                          .onTabThumbnailUpdated.addListener(
+                                              (tabId, jpegData) => {
+                                                if (tabId === blockedId) {
+                                                  router.removeListener(
+                                                      listenerId);
+                                                  resolve(jpegData === null);
+                                                }
+                                              });
+                                    });
+                                const row = root.querySelector(
+                                    '[data-tab-id="' + blockedId + '"]');
+                                row.dispatchEvent(new PointerEvent(
+                                    'pointerenter', {bubbles: true}));
+                                return await thumbnailResponse;
+                              )js",
+                                    blocked_tab->GetHandle().raw_value())));
+  EXPECT_TRUE(WaitForAppCondition(
+      wc,
+      "return !root.getElementById('previewImage') && "
+      "Boolean(root.getElementById('previewPlaceholder'));"));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+}  // namespace
+}  // namespace glic

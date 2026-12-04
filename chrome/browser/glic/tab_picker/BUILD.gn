@@ -1,0 +1,109 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//extensions/buildflags/buildflags.gni")
+import("//mojo/public/tools/bindings/mojom.gni")
+
+assert(enable_extensions_core)
+
+mojom("mojo_bindings") {
+  sources = [ "glic_tab_picker.mojom" ]
+  webui_module_path = "/"
+  public_deps = [
+    "//components/tab_groups/public/mojom:mojo_bindings",
+    "//mojo/public/mojom/base",
+    "//url/mojom:url_mojom_gurl",
+  ]
+}
+
+source_set("tab_picker") {
+  public = [ "glic_tab_picker_ui.h" ]
+
+  sources = [
+    "glic_tab_picker_page_handler.cc",
+    "glic_tab_picker_page_handler.h",
+    "glic_tab_picker_ui.cc",
+    "glic_tab_preview_provider.cc",
+    "glic_tab_preview_provider.h",
+  ]
+
+  public_deps = [
+    ":mojo_bindings",
+    "//base",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//mojo/public/cpp/base",
+    "//mojo/public/cpp/bindings",
+    "//ui/webui",
+  ]
+
+  deps = [
+    "//chrome/app:generated_resources",
+    "//chrome/browser/glic",
+    "//chrome/browser/glic/common",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/glic/tab_picker:resources",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/webui:favicon_source",
+    "//chrome/browser/ui/webui:theme_source",
+    "//chrome/common",
+    "//components/favicon_base",
+    "//components/strings:components_strings_grit",
+    "//components/tab_groups",
+    "//components/url_formatter",
+    "//components/viz/common",
+    "//content/public/common",
+    "//extensions/common:extension_features",
+    "//skia",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/gfx/codec",
+    "//url",
+  ]
+
+  if (is_android) {
+    sources += [ "glic_tab_preview_provider_android.cc" ]
+  } else {
+    sources += [ "glic_tab_preview_provider_impl.cc" ]
+    deps += [ "//chrome/browser/ui/thumbnails" ]
+  }
+}
+
+if (!is_android) {
+  source_set("browser_tests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [ "glic_tab_picker_dialog_browsertest.cc" ]
+    deps = [
+      ":tab_picker",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser/glic",
+      "//chrome/browser/glic/browser_ui:modal",
+      "//chrome/browser/glic/browser_ui/tab_picker_modal",
+      "//chrome/browser/glic/test_support",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/tab_list",
+      "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/thumbnails",
+      "//chrome/common",
+      "//chrome/test:test_support",
+      "//components/enterprise/data_controls/core/browser",
+      "//components/prefs",
+      "//components/tab_groups",
+      "//components/tabs:public",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//extensions/common:extension_features",
+      "//net:test_support",
+      "//skia",
+      "//testing/gmock",
+      "//testing/gtest",
+      "//ui/base",
+      "//url",
+    ]
+  }
+}

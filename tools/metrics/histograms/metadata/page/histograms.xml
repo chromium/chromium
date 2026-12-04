@@ -944,6 +944,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".glic"/>
   <variant name=".glic-experimental-opt-in"/>
   <variant name=".glic-fre"/>
+  <variant name=".glic-tab-picker"/>
   <variant name=".gpu"/>
   <variant name=".graduation"/>
   <variant name=".growth-internals"/>

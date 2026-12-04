@@ -884,4 +884,54 @@
   <message name="IDS_SETTINGS_GLIC_SWITCH_TO_GEIC_CONSIDER_2" desc="Second bullet under 'Things to consider' in the assistant-switching section on a consumer Gemini settings subpage noting that different data privacy terms may apply when switching to Gemini Enterprise.">
     Different data privacy terms may apply
   </message>
+
+  <!-- Glic Tab Picker modal strings -->
+  <message name="IDS_GLIC_TAB_PICKER_TITLE_WITH_ORIGIN" desc="Title of the Gemini in Chrome tab picker modal dialog when opened by a web page, asking the user which open browser tabs to share with that site. ORIGIN is the formatted host or origin requesting tab access (e.g. gemini.google.com).">
+    Share tabs with <ph name="ORIGIN">$1<ex>gemini.google.com</ex></ph>
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_TITLE_DEFAULT" desc="Default title of the Gemini in Chrome tab picker modal dialog when opened without a specific web origin (such as from the Gemini side panel), asking the user which open browser tabs to share with Gemini.">
+    Share tabs with Gemini
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_OPEN_TABS_ARIA_LABEL" desc="Accessible region label for the left-hand pane of the Gemini in Chrome tab picker modal dialog listing open browser tabs that can be selected for sharing.">
+    Open tabs
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_SEARCH_PLACEHOLDER" desc="Placeholder text and accessible label for the search input field in the Gemini in Chrome tab picker modal dialog used to filter open tabs by title, domain, or tab group.">
+    Search open tabs
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_CLEAR_SEARCH_ARIA_LABEL" desc="Accessible label and tooltip for the 'x' button inside the search input field of the Gemini in Chrome tab picker modal dialog that clears the current search query.">
+    Clear search
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_CURRENT_WINDOW_HEADING" desc="Section header in the Gemini in Chrome tab picker modal dialog above the list of open tabs belonging to the current browser window.">
+    Current window
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_OTHER_WINDOWS_HEADING" desc="Section header in the Gemini in Chrome tab picker modal dialog above the list of open tabs belonging to other browser windows.">
+    Other windows
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_PREVIEW_HEADING" desc="Header and accessible region label for the right-hand pane of the Gemini in Chrome tab picker modal dialog showing a live thumbnail preview of the hovered or selected tab.">
+    Preview
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_EMPTY_SEARCH_TITLE" desc="Empty-state message shown in the tab list of the Gemini in Chrome tab picker modal dialog when no open tabs match the user's search query.">
+    No matching tabs
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_EMPTY_TABS_TITLE" desc="Empty-state message shown in the tab list of the Gemini in Chrome tab picker modal dialog when there are no eligible open browser tabs available to share.">
+    No open tabs available
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_PREVIEW_EMPTY_HINT" desc="Hint text shown beneath the placeholder illustration in the preview pane of the Gemini in Chrome tab picker modal dialog when no tab is currently previewed.">
+    Hover or select a tab to preview
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_PRIVACY_NOTE" desc="Privacy disclosure subtitle below the title of the Gemini in Chrome tab picker modal dialog when opened by a web page, reassuring the user that only the tabs they check will be shared with that site.">
+    Site only sees selected tabs
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_PRIVACY_NOTE_DEFAULT" desc="Default privacy disclosure subtitle below the title of the Gemini in Chrome tab picker modal dialog when opened without a specific web origin, reassuring the user that only the tabs they check will be shared with Gemini.">
+    Gemini only sees selected tabs
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_CANCEL_BUTTON" desc="Label for the Cancel button in the footer of the Gemini in Chrome tab picker modal dialog that closes the dialog without changing shared tabs.">
+    Cancel
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_SHARE_WITH_COUNT_BUTTON" desc="Label for the primary confirmation button (verb action) in the footer of the Gemini in Chrome tab picker modal dialog. COUNT is the number of selected tabs (e.g. 0 shows 'Share', 2 shows 'Share (2)').">
+    {COUNT, plural,
+      =0 {Share}
+      =1 {Share (1)}
+      other {Share (#)}}
+  </message>
 </grit-part>
