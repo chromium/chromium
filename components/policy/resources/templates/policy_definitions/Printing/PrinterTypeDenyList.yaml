@@ -58,4 +58,3 @@ supported_on:
 - chrome_os:80-
 - chrome.*:80-
 tags: []
-type: string-enum-list

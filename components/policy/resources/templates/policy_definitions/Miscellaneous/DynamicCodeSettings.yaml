@@ -33,4 +33,3 @@ supported_on:
 - chrome.win:127-
 tags:
 - system-security
-type: int-enum

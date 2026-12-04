@@ -41,4 +41,3 @@ supported_on:
 - chrome.*:84-
 tags:
 - google-sharing
-type: main

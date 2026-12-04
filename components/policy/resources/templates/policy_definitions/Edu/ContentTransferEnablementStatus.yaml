@@ -65,4 +65,3 @@ schema:
 supported_on:
 - chrome_os:132-
 tags: []
-type: dict

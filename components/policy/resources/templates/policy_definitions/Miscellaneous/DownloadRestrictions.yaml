@@ -65,4 +65,3 @@ supported_on:
 - ios:135-
 tags:
 - local-data-access
-type: int-enum

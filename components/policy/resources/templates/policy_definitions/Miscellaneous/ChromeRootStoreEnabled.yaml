@@ -44,4 +44,3 @@ supported_on:
 - chrome.linux:114-119
 - chrome_os:114-119
 tags: []
-type: main

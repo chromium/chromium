@@ -31,4 +31,3 @@ schema:
   type: integer
 tags:
 - system-security
-type: int-enum

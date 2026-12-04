@@ -23,8 +23,6 @@ owners:
 - andyphan@chromium.org
 - file://pdf/OWNERS
 
-type: list
-
 schema:
   items:
     type: string

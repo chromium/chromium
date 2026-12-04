@@ -25,4 +25,3 @@ supported_on:
 - chrome.*:14-
 - chrome_os:41-
 tags: []
-type: main

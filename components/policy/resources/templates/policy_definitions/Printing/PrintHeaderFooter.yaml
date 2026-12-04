@@ -27,4 +27,3 @@ supported_on:
 - chrome_os:70-
 - chrome.*:70-
 tags: []
-type: main

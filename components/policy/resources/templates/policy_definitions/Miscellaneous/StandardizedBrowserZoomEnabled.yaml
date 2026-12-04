@@ -20,7 +20,6 @@ supported_on:
 features:
   dynamic_refresh: true
   per_profile: true
-type: main
 schema:
   type: boolean
 items:

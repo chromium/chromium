@@ -39,4 +39,3 @@ supported_on:
 - ios:128-
 tags:
 - google-sharing
-type: int-enum

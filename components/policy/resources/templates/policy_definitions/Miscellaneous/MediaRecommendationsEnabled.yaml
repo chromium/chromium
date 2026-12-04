@@ -25,4 +25,3 @@ supported_on:
 - chrome.*:87-
 - chrome_os:87-
 tags: []
-type: main

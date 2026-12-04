@@ -30,4 +30,3 @@ schema:
 supported_on:
 - chrome_os:92-
 tags: []
-type: int

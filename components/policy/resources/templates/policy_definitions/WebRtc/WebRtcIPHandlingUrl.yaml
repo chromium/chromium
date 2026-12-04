@@ -49,4 +49,3 @@ supported_on:
 - chrome_os:133-
 - android:160-
 tags: []
-type: dict

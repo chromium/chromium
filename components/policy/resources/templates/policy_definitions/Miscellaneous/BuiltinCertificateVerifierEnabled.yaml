@@ -29,4 +29,3 @@ supported_on:
 - chrome.linux:79-83
 - chrome.mac:83-106
 tags: []
-type: main

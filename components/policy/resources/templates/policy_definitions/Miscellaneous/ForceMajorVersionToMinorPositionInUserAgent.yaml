@@ -54,4 +54,3 @@ supported_on:
 - webview_android:99-117
 tags:
 - website-sharing
-type: int-enum

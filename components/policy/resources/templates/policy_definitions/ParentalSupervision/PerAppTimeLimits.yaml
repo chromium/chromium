@@ -99,4 +99,3 @@ schema:
 supported_on:
 - 'chrome_os: 80-'
 tags: []
-type: dict

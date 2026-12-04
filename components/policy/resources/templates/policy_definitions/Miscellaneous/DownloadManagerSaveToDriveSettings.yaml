@@ -29,4 +29,3 @@ schema:
 supported_on:
 - ios:123-
 tags: []
-type: int-enum

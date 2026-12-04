@@ -33,8 +33,6 @@ items:
 - caption: Do not allow LNA requests in subframes without explicit delegation
   value: false
 
-type: main
-
 schema:
   type: boolean
 

@@ -52,4 +52,3 @@ supported_on:
 - chrome_os:117-
 - fuchsia:117-
 tags: []
-type: main

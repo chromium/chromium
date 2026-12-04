@@ -28,4 +28,3 @@ schema:
 supported_on:
 - chrome.*:35-
 tags: []
-type: main

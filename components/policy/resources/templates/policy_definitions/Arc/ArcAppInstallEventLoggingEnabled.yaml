@@ -22,4 +22,3 @@ supported_on:
 - chrome_os:67-
 tags:
 - google-sharing
-type: main

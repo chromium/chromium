@@ -29,4 +29,3 @@ supported_on:
 - chrome.*:85-
 - chrome_os:85-
 tags: []
-type: main

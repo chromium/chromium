@@ -30,4 +30,3 @@ schema:
   type: string
 tags:
 - system-security
-type: string

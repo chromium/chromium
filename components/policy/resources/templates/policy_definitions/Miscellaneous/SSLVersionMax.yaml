@@ -31,4 +31,3 @@ supported_on:
 - android:58-74
 tags:
 - system-security
-type: string-enum

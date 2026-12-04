@@ -20,5 +20,4 @@ supported_on:
 - chrome_os:52-
 tags:
 - website-sharing
-type: list
 generate_device_proto: False

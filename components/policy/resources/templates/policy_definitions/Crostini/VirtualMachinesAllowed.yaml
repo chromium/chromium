@@ -23,5 +23,4 @@ supported_on:
 - chrome_os:66-
 tags:
 - system-security
-type: main
 generate_device_proto: False

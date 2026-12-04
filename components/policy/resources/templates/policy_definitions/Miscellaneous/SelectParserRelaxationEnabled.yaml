@@ -27,6 +27,5 @@ supported_on:
 - android:131-138
 - webview_android:131-138
 tags: []
-type: main
 deprecated: true
 device_only: false

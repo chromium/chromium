@@ -46,4 +46,3 @@ supported_on:
 - fuchsia:106-
 tags:
 - filtering
-type: list

@@ -28,4 +28,3 @@ supported_on:
 - chrome_os:102-
 tags:
 - google-sharing
-type: main

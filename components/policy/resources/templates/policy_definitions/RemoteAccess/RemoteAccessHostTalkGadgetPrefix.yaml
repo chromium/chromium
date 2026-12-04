@@ -25,4 +25,3 @@ supported_on:
 - chrome.*:22-75
 - chrome_os:41-75
 tags: []
-type: string

@@ -23,4 +23,3 @@ supported_on:
 - chrome.*:108-
 - chrome_os:108-
 tags: []
-type: list

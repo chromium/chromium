@@ -27,5 +27,4 @@ supported_on:
 - chrome_os:60-
 tags:
 - full-admin-access
-type: list
 generate_device_proto: False

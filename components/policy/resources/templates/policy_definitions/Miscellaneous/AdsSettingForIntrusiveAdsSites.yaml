@@ -30,4 +30,3 @@ supported_on:
 - chrome_os:65-
 - android:149-
 tags: []
-type: int-enum

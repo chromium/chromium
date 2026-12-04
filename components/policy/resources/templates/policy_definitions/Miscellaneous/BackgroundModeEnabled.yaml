@@ -29,4 +29,3 @@ supported_on:
 - chrome.linux:19-
 tags:
 - system-security
-type: main

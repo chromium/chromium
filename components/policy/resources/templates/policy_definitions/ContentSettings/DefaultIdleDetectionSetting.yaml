@@ -31,7 +31,6 @@ supported_on:
 - android:146-
 tags:
 - website-sharing
-type: int-enum
 schema:
   enum:
   - 1

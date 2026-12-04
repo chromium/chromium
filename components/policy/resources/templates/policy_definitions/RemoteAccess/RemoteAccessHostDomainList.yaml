@@ -28,4 +28,3 @@ supported_on:
 - chrome.*:60-
 - chrome_os:60-
 tags: []
-type: list

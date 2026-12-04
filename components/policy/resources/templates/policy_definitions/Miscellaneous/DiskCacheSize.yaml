@@ -24,4 +24,3 @@ supported_on:
 - chrome.*:17-
 - android:160-
 tags: []
-type: int

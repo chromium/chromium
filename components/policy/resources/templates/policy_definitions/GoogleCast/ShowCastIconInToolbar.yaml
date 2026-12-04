@@ -26,4 +26,3 @@ supported_on:
 - chrome.*:58-
 - chrome_os:58-
 tags: []
-type: main

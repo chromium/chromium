@@ -47,4 +47,3 @@ schema:
 supported_on:
 - chrome.*:85-
 tags: []
-type: dict

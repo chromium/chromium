@@ -48,5 +48,4 @@ supported_on:
 - chrome_os:53-
 tags:
 - google-sharing
-type: int-enum
 generate_device_proto: False

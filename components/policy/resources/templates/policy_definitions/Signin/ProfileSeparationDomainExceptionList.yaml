@@ -18,8 +18,6 @@ features:
   dynamic_refresh: true
   per_profile: true
 
-type: list
-
 schema:
   items:
     type: string

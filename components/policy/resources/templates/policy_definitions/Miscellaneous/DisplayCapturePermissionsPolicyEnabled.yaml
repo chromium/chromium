@@ -34,4 +34,3 @@ supported_on:
 - chrome_os:94-107
 tags:
 - system-security
-type: main

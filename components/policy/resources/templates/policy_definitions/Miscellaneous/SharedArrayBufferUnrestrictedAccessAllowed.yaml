@@ -30,4 +30,3 @@ supported_on:
 - chrome_os:91-
 tags:
 - system-security
-type: main

@@ -21,7 +21,6 @@ features:
   cloud_only: true
   dynamic_refresh: true
   per_profile: false
-type: dict
 schema:
   type: object
   properties:

@@ -104,6 +104,5 @@ schema:
                   enum:
                   - resolved
                   - not_found
-type: dict
 tags:
 - system-security

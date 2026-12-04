@@ -29,4 +29,3 @@ future_on:
 - fuchsia
 tags:
 - filtering
-type: list

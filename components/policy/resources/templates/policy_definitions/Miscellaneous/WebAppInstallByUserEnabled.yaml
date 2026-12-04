@@ -18,7 +18,6 @@ owners:
 supported_on:
 - chrome.*:145-
 - chrome_os:145-
-type: main
 schema:
   type: boolean
 items:

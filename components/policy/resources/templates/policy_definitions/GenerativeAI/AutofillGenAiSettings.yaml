@@ -57,4 +57,3 @@ supported_on:
 - ios:156-
 tags:
 - google-sharing
-type: int-enum

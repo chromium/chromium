@@ -58,5 +58,4 @@ schema:
 supported_on:
 - chrome_os:25-
 tags: []
-type: dict
 generate_device_proto: False

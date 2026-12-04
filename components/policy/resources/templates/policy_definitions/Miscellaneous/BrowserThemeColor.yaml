@@ -26,4 +26,3 @@ supported_on:
 - chrome.*:91-
 - ios:142-
 tags: []
-type: string

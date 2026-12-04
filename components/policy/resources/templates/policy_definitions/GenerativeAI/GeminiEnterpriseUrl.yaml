@@ -27,8 +27,6 @@ features:
   dynamic_refresh: false
   per_profile: true
 
-type: string
-
 schema:
   type: string
 

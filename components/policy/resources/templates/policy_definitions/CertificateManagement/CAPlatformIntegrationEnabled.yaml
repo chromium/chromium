@@ -27,4 +27,3 @@ supported_on:
 - chrome.*:131-
 - android:131-
 tags: []
-type: main

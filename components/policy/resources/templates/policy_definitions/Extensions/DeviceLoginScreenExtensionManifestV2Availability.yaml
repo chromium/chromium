@@ -22,7 +22,6 @@ deprecated: true
 device_only: true
 features:
   dynamic_refresh: true
-type: int-enum
 schema:
    type: integer
    enum:

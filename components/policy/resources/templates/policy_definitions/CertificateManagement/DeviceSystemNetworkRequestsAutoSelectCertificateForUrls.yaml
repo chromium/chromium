@@ -60,4 +60,3 @@ supported_on:
 - chrome_os:160-
 tags:
 - website-sharing
-type: dict

@@ -26,5 +26,4 @@ schema:
   type: boolean
 tags:
 - admin-sharing
-type: main
 generate_device_proto: False

@@ -28,4 +28,3 @@ supported_on:
 - chrome_os:148-
 - fuchsia:148-
 tags: []
-type: main

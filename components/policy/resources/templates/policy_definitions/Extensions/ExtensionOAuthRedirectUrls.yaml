@@ -23,7 +23,6 @@ desc: |-
 
 example_value: {"lcncmkcnkcdbbanbjakcencbaoegdjlp": ["example://example/", "https://lcncmkcnkcdbbanbjakcencbaoegdjlp.chromiumapp.org/"]}
 
-type: dict
 schema:
   type: object
   additionalProperties:

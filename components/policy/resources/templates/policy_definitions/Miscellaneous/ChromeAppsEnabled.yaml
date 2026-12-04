@@ -26,4 +26,3 @@ supported_on:
 - chrome.mac:104-113
 - chrome.linux:104-113
 tags: []
-type: main

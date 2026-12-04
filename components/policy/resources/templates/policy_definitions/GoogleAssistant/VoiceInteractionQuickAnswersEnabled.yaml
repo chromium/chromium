@@ -20,4 +20,3 @@ supported_on:
 - chrome_os:84-88
 tags:
 - google-sharing
-type: main

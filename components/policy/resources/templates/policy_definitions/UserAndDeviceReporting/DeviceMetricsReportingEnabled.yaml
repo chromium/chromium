@@ -30,5 +30,4 @@ supported_on:
 tags:
 - admin-sharing
 - google-sharing
-type: main
 generate_device_proto: False

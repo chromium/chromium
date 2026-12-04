@@ -30,7 +30,6 @@ features:
   per_profile: false
 supported_on:
 - chrome_os:114-
-type: int-enum
 schema:
   type: integer
   enum:

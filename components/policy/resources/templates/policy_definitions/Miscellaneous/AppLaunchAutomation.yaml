@@ -81,4 +81,3 @@ schema:
 supported_on:
 - chrome_os:116-145
 tags: []
-type: dict

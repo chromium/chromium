@@ -28,4 +28,3 @@ supported_on:
 - chrome_os:79-131
 - android:79-131
 tags: []
-type: list

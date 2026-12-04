@@ -39,4 +39,3 @@ supported_on:
 tags:
 - filtering
 - google-sharing
-type: int-enum

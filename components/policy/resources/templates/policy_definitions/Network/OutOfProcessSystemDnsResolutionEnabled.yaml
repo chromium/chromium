@@ -14,7 +14,6 @@ supported_on:
 features:
   dynamic_refresh: false
   per_profile: false
-type: main
 schema:
   type: boolean
 items:

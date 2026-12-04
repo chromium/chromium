@@ -48,4 +48,3 @@ schema:
 supported_on:
 - chrome_os:61-87
 tags: []
-type: int-enum

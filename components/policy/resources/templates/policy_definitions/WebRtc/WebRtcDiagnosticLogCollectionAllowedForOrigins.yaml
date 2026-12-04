@@ -29,4 +29,3 @@ supported_on:
 - chrome.*:147-
 - chrome_os:147-
 tags: []
-type: list

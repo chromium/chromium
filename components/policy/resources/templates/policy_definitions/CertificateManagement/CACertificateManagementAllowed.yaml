@@ -33,4 +33,3 @@ supported_on:
 - chrome_os:78-
 - chrome.*:132-
 tags: []
-type: int-enum

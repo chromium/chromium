@@ -16,7 +16,6 @@ features:
   dynamic_refresh: true
   per_profile: false
   cloud_only: true
-type: int-enum
 schema:
   type: integer
   enum:

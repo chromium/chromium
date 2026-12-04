@@ -44,4 +44,3 @@ supported_on:
 - chrome_os:66-97
 - android:66-97
 tags: []
-type: string-enum

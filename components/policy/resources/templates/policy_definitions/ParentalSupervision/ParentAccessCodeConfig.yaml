@@ -48,4 +48,3 @@ schema:
 supported_on:
 - chrome_os:73-
 tags: []
-type: dict

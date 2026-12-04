@@ -21,4 +21,3 @@ supported_on:
 - android:30-160
 - ios:88-160
 tags: []
-type: string

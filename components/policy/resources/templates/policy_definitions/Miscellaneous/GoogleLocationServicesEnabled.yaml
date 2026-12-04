@@ -18,7 +18,6 @@ schema:
   - 0
   - 1
   - 2
-type: int-enum
 items:
 - caption: Block system geolocation access to all clients
   name: Block

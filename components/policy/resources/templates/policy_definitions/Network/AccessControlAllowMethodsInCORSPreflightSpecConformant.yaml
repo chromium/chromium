@@ -34,4 +34,3 @@ supported_on:
 - chrome.*:109-
 - android:109-
 tags: []
-type: main

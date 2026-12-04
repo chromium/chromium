@@ -35,8 +35,6 @@ features:
   # one profile.
   per_profile: true
 
-type: list
-
 schema:
   items:
     type: string

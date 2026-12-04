@@ -19,7 +19,6 @@ example_value: 0
 features:
   dynamic_refresh: true
   per_profile: true
-type: int-enum
 schema:
   type: integer
   enum:

@@ -24,7 +24,6 @@ features:
   per_profile: true
   platform_only: false
   unlisted: false
-type: main
 schema:
   type: boolean
 items:

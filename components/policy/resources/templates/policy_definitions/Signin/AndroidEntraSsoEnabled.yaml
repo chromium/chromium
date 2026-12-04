@@ -31,4 +31,3 @@ schema:
   - 1
   type: integer
 tags: []
-type: int-enum

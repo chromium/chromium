@@ -25,4 +25,3 @@ schema:
 supported_on:
 - chrome_os:26-
 tags: []
-type: int

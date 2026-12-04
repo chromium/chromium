@@ -39,4 +39,3 @@ schema:
   type: array
 tags:
 - filtering
-type: list

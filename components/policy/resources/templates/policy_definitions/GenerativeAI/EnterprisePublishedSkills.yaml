@@ -41,7 +41,6 @@ owners:
   - austinzzr@google.com
   - cbe-productivity-all@google.com
 
-type: dict
 future_on:
   - chrome.*
 tags: []

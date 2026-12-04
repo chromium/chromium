@@ -70,4 +70,3 @@ schema:
 supported_on:
 - chrome.*:94-
 tags: []
-type: string-enum

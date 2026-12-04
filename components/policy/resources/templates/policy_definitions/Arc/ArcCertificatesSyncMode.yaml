@@ -29,4 +29,3 @@ supported_on:
 - chrome_os:52-
 tags:
 - system-security
-type: int-enum

@@ -24,4 +24,3 @@ supported_on:
 - webview_android:86-
 - chrome_os:86-
 tags: []
-type: string

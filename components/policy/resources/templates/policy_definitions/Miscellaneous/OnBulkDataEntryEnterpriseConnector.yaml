@@ -156,4 +156,3 @@ supported_on:
 - chrome_os:84-
 - ios:156-
 tags: []
-type: dict

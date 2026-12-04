@@ -60,4 +60,3 @@ supported_on:
 - chrome_os:25-
 - android:146-
 tags: []
-type: string-enum-list

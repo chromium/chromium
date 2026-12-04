@@ -39,5 +39,4 @@ supported_on:
 - chrome_os:142-
 future_on:
 - android
-type: main
 tags: []

@@ -30,7 +30,6 @@ supported_on:
 features:
   dynamic_refresh: true
   per_profile: false
-type: string-enum-list
 schema:
   items:
     enum:

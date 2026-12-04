@@ -31,4 +31,3 @@ supported_on:
 - android:140-
 tags:
 - website-sharing
-type: int-enum

@@ -31,4 +31,3 @@ supported_on:
 - chrome.*:79-83
 - chrome_os:79-83
 tags: []
-type: list

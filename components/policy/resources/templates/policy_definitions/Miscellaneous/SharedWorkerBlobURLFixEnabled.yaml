@@ -34,5 +34,4 @@ supported_on:
 - chrome_os:132-
 - fuchsia:132-
 tags: []
-type: main
 

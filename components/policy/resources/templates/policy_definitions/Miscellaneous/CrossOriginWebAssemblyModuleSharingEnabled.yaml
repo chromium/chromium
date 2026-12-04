@@ -29,4 +29,3 @@ supported_on:
 - chrome_os:94-98
 tags:
 - system-security
-type: main

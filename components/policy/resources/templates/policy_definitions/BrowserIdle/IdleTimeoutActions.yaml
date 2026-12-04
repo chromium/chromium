@@ -100,4 +100,3 @@ schema:
     type: string
   type: array
 tags: []
-type: string-enum-list

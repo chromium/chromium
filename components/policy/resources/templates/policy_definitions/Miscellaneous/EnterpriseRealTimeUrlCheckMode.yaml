@@ -36,4 +36,3 @@ supported_on:
 - android:136-
 - ios:138-
 tags: []
-type: int-enum

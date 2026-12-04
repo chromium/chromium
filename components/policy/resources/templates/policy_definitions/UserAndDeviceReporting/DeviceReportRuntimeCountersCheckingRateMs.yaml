@@ -21,5 +21,4 @@ supported_on:
 - chrome_os:121-
 tags:
 - admin-sharing
-type: int
 generate_device_proto: False

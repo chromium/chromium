@@ -37,4 +37,3 @@ supported_on:
 - chrome_os:113-145
 deprecated: true
 tags: []
-type: int-enum

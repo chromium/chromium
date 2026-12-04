@@ -23,8 +23,6 @@ features:
   cloud_only: true
   unlisted: true
 
-type: dict
-
 schema:
   type: object
   description: Mapping from persistent IDs to VM configurations

@@ -49,5 +49,4 @@ supported_on:
 - chrome_os:116-
 tags:
 - website-sharing
-type: dict
 generate_device_proto: False

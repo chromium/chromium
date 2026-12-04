@@ -41,4 +41,3 @@ supported_on:
 - chrome.*:37-
 - chrome_os:37-
 tags: []
-type: dict

@@ -29,4 +29,3 @@ supported_on:
 future_on:
 - chrome_os
 tags: []
-type: int-enum

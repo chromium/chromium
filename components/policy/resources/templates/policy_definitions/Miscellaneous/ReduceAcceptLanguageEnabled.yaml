@@ -41,5 +41,3 @@ default: true
 example_value: true
 
 tags: []
-
-type: main

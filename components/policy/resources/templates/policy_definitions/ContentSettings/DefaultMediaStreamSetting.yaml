@@ -28,4 +28,3 @@ supported_on:
 - chrome_os:22-
 tags:
 - website-sharing
-type: int-enum

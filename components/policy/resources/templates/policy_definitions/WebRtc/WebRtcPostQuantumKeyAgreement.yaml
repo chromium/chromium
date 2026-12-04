@@ -45,4 +45,3 @@ supported_on:
 - chrome.*:140-
 - chrome_os:140-
 tags: []
-type: main

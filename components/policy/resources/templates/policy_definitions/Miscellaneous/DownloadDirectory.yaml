@@ -30,4 +30,3 @@ supported_on:
 - chrome_os:35-
 tags:
 - local-data-access
-type: string

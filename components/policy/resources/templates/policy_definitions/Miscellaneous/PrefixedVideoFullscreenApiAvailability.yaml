@@ -29,8 +29,6 @@ features:
   dynamic_refresh: true
   per_profile: true
 
-type: string-enum
-
 schema:
   type: string
   enum:

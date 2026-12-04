@@ -26,4 +26,3 @@ schema:
   type: boolean
 sensitive: true
 tags: []
-type: main

@@ -57,4 +57,3 @@ supported_on:
 - android:94-
 - fuchsia:112-
 tags: []
-type: string-enum

@@ -40,4 +40,3 @@ supported_on:
 - android:98-144
 tags:
 - website-sharing
-type: int-enum

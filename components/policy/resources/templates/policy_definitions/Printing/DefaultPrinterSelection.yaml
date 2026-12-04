@@ -23,7 +23,6 @@ supported_on:
 - chrome.*:48-
 - chrome_os:48-
 tags: []
-type: string
 validation_schema:
   properties:
     idPattern:

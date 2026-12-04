@@ -19,4 +19,3 @@ supported_on:
 - chrome.win:79-
 - chrome.mac:79-
 tags: []
-type: int

@@ -27,4 +27,3 @@ supported_on:
 - chrome_os:90-
 - android:90-
 tags: []
-type: list

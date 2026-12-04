@@ -27,4 +27,3 @@ schema:
 supported_on:
 - chrome.*:120-
 tags: []
-type: string-enum-list

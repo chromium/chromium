@@ -67,4 +67,3 @@ schema:
     type: string
   type: array
 tags: []
-type: list

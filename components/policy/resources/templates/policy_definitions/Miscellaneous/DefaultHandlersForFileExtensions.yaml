@@ -62,4 +62,3 @@ schema:
     type: object
   type: array
 tags: []
-type: dict

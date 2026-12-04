@@ -23,4 +23,3 @@ supported_on:
 - chrome.*:11-64
 - chrome_os:11-64
 tags: []
-type: main

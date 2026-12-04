@@ -123,4 +123,3 @@ schema:
       type: array
   type: object
 tags: []
-type: dict

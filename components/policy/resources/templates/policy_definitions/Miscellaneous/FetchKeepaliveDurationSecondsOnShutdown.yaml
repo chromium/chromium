@@ -23,4 +23,3 @@ schema:
 supported_on:
 - chrome.*:90-
 tags: []
-type: int

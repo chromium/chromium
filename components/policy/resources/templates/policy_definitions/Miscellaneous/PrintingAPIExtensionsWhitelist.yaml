@@ -23,4 +23,3 @@ schema:
 supported_on:
 - chrome_os:81-100
 tags: []
-type: list

@@ -35,4 +35,3 @@ supported_on:
 - chrome.*:148-
 - chrome_os:148-
 tags: []
-type: int

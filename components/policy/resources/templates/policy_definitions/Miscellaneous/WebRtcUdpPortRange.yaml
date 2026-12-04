@@ -18,4 +18,3 @@ supported_on:
 - chrome_os:54-
 - android:54-
 tags: []
-type: string

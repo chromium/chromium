@@ -37,5 +37,3 @@ schema:
   type: integer
 
 tags: []
-
-type: int

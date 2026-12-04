@@ -50,4 +50,3 @@ supported_on:
 - chrome.*:80-
 - chrome_os:80-
 tags: []
-type: int-enum

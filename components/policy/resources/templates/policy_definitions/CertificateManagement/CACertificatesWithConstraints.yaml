@@ -42,4 +42,3 @@ supported_on:
 - chrome.*:132-
 - android:132-
 tags: []
-type: dict

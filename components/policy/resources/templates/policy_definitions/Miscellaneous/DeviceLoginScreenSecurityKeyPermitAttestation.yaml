@@ -21,5 +21,4 @@ supported_on:
 - chrome_os:140-
 tags:
 - website-sharing
-type: list
 device_only: true

@@ -20,4 +20,3 @@ schema:
 supported_on:
 - chrome.win:8-
 tags: []
-type: string

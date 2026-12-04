@@ -41,4 +41,3 @@ schema:
 supported_on:
 - chrome_os:136-
 tags: []
-type: int-enum

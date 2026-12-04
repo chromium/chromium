@@ -29,5 +29,4 @@ supported_on:
 - chrome_os:67-
 tags:
 - system-security
-type: int
 generate_device_proto: False

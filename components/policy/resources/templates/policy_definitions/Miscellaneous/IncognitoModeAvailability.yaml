@@ -47,4 +47,3 @@ supported_on:
 - ios:90-
 tags:
 - filtering
-type: int-enum

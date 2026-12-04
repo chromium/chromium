@@ -33,4 +33,3 @@ supported_on:
 - chrome.mac:109-120
 - chrome_os:108-120
 tags: []
-type: list

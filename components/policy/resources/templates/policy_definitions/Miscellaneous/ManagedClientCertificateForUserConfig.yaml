@@ -22,7 +22,6 @@ features:
   dynamic_refresh: true
   per_profile: true
   user_only: true
-type: dict
 schema:
   type: object
   properties:

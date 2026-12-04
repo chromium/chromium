@@ -27,4 +27,3 @@ supported_on:
 - chrome.linux:117-
 tags:
 - system-security
-type: main

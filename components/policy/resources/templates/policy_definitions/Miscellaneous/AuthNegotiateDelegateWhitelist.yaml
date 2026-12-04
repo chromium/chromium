@@ -15,4 +15,3 @@ supported_on:
 - android:46-100
 - chrome_os:62-100
 tags: []
-type: string

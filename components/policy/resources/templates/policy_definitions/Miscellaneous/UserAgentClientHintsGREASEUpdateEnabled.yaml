@@ -26,4 +26,3 @@ supported_on:
 - chrome.*:98-126
 - android:98-126
 tags: []
-type: main

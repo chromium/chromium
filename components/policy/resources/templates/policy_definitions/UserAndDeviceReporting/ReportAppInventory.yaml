@@ -52,4 +52,3 @@ supported_on:
 - chrome_os:117-
 tags:
 - admin-sharing
-type: string-enum-list

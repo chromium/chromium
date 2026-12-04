@@ -37,4 +37,3 @@ schema:
 supported_on:
 - chrome_os:71-
 tags: []
-type: dict

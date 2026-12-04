@@ -21,4 +21,3 @@ schema:
   minimum: 7
   type: integer
 tags: []
-type: int

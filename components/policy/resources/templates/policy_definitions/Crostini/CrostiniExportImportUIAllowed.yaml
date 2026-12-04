@@ -21,4 +21,3 @@ supported_on:
 - chrome_os:74-
 tags:
 - system-security
-type: main

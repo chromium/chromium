@@ -23,5 +23,4 @@ supported_on:
 tags:
 - website-sharing
 - local-data-access
-type: string
 generate_device_proto: False

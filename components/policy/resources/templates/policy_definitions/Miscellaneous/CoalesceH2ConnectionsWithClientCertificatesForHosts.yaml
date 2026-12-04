@@ -25,4 +25,3 @@ supported_on:
 - android:70-
 - chrome_os:70-
 tags: []
-type: list

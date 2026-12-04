@@ -43,4 +43,3 @@ supported_on:
 - chrome.*:85-
 - android:85-
 tags: []
-type: main

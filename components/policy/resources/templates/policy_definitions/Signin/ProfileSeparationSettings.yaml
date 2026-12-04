@@ -28,8 +28,6 @@ features:
   per_profile: true
   user_only: true
 
-type: int-enum
-
 schema:
   type: integer
   enum:

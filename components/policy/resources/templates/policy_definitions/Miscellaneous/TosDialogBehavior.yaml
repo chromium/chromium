@@ -36,4 +36,3 @@ schema:
 supported_on:
 - android:87-
 tags: []
-type: int-enum

@@ -30,4 +30,3 @@ schema:
 supported_on:
 - chrome_os:75-
 tags: []
-type: string-enum

@@ -45,4 +45,3 @@ schema:
   - visible
   type: string
 tags: []
-type: string-enum

@@ -31,4 +31,3 @@ supported_on:
 - chrome_os:79-
 - chrome.*:80-
 tags: []
-type: string-enum

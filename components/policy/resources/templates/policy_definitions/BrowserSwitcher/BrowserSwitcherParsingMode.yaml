@@ -33,4 +33,3 @@ schema:
 supported_on:
 - chrome.*:95-
 tags: []
-type: int-enum

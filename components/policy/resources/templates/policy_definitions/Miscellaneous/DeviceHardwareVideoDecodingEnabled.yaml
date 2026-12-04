@@ -20,8 +20,6 @@ features:
   dynamic_refresh: false
   per_profile: false
 
-type: main
-
 schema:
   type: boolean
 

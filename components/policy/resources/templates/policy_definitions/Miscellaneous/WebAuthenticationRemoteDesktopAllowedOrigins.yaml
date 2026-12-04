@@ -41,4 +41,3 @@ schema:
 sensitive: true
 tags:
 - full-admin-access
-type: list

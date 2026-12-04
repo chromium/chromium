@@ -32,4 +32,3 @@ deprecated: true
 supported_on:
 - chrome_os:80-122
 tags: []
-type: external

@@ -32,4 +32,3 @@ schema:
 supported_on:
 - chrome.win:111-
 tags: []
-type: int-enum

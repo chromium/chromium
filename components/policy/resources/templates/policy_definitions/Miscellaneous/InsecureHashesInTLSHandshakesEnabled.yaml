@@ -29,4 +29,3 @@ supported_on:
 - fuchsia:114-123
 tags:
 - system-security
-type: main

@@ -18,4 +18,3 @@ schema:
 supported_on:
 - chrome.*:77-
 tags: []
-type: string

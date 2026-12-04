@@ -34,5 +34,4 @@ supported_on:
 - chrome_os:61-
 tags:
 - system-security
-type: int-enum
 generate_device_proto: False

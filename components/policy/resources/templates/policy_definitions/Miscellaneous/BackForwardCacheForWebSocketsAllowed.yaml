@@ -28,4 +28,3 @@ supported_on:
 - chrome.*:152-
 - chrome_os:152-
 tags: []
-type: main

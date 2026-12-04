@@ -36,7 +36,6 @@ schema:
 supported_on:
 - chrome_os:86-
 tags: []
-type: list
 validation_schema:
   items:
     id: PrinterTypeInclusive

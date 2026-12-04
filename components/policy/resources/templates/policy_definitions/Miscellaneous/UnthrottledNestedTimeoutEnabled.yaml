@@ -39,4 +39,3 @@ supported_on:
 - chrome.*:104-106
 - android:104-106
 tags: []
-type: main

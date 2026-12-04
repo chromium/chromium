@@ -63,4 +63,3 @@ supported_on:
 - android:105-
 - ios:105-
 tags: []
-type: string-enum-list

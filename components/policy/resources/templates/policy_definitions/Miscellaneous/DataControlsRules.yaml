@@ -213,4 +213,3 @@ supported_on:
 - chrome_os:128-
 - ios:144-
 tags: []
-type: dict

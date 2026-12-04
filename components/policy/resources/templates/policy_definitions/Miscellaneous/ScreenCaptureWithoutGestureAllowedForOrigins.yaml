@@ -33,4 +33,3 @@ supported_on:
 future_on:
 - fuchsia
 tags: []
-type: list

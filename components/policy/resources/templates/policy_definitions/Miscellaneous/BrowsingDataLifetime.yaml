@@ -55,4 +55,3 @@ supported_on:
 - chrome_os:89-
 - android:96-
 tags: []
-type: dict

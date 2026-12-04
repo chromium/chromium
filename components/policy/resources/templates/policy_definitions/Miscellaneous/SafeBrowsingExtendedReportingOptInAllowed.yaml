@@ -19,4 +19,3 @@ supported_on:
 - chrome.*:44-84
 - chrome_os:44-84
 tags: []
-type: main

@@ -39,8 +39,6 @@ features:
   dynamic_refresh: false
   per_profile: false
 
-type: list
-
 schema:
   items:
     type: string

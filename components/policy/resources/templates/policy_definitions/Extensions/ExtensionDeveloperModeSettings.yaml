@@ -22,7 +22,6 @@ owners:
 - file://extensions/OWNERS
 tags: []
 
-type: int-enum
 schema:
   enum:
   - 0

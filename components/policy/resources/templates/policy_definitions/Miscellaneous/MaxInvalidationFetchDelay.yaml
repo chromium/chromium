@@ -21,4 +21,3 @@ supported_on:
 - chrome.*:30-
 - chrome_os:30-
 tags: []
-type: int

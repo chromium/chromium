@@ -45,4 +45,3 @@ supported_on:
 - android:148-
 - ios:148-
 tags: []
-type: int-enum

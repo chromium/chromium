@@ -17,4 +17,3 @@ supported_on:
 - chrome_os:85-106
 tags:
 - google-sharing
-type: main

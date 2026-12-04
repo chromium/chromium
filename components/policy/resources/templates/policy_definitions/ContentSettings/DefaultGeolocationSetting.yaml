@@ -39,4 +39,3 @@ supported_on:
 - android:30-
 tags:
 - website-sharing
-type: int-enum

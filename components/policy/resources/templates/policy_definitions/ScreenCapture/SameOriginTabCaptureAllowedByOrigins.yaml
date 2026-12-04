@@ -29,4 +29,3 @@ supported_on:
 - chrome.*:95-
 - android:142-
 tags: []
-type: list

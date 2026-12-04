@@ -27,4 +27,3 @@ supported_on:
 - android:68-
 - chrome.*:68-
 tags: []
-type: list

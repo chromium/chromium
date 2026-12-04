@@ -39,7 +39,6 @@ schema:
 supported_on:
 - chrome_os:57-100
 tags: []
-type: list
 validation_schema:
   items:
     id: PrinterType

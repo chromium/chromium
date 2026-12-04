@@ -17,4 +17,3 @@ schema:
   type: string
 sensitive: true
 tags: []
-type: string

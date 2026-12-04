@@ -24,4 +24,3 @@ supported_on:
 - chrome_os:102-136
 - chrome.linux:111-123
 tags: []
-type: list

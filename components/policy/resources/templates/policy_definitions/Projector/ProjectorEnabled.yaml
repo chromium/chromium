@@ -25,4 +25,3 @@ supported_on:
 - chrome_os:99-
 tags:
 - google-sharing
-type: main

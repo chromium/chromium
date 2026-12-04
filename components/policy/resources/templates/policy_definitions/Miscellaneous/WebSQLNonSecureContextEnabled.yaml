@@ -25,4 +25,3 @@ supported_on:
 - chrome.*:105-112
 - chrome_os:105-112
 tags: []
-type: main

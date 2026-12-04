@@ -59,4 +59,3 @@ supported_on:
 - chrome.*:128-
 - chrome_os:128-
 tags: []
-type: dict

@@ -22,5 +22,4 @@ schema:
 supported_on:
 - chrome_os:19-40
 tags: []
-type: list
 generate_device_proto: False

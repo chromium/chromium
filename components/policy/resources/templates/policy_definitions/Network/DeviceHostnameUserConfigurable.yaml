@@ -28,5 +28,4 @@ schema:
 supported_on:
 - chrome_os:97-144
 tags: []
-type: main
 generate_device_proto: False

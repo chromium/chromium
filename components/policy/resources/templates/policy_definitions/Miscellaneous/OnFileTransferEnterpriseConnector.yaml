@@ -112,4 +112,3 @@ schema:
 supported_on:
 - chrome_os:108-
 tags: []
-type: dict

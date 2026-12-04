@@ -30,4 +30,3 @@ supported_on:
 - chrome.*:91-96
 tags:
 - website-sharing
-type: int-enum

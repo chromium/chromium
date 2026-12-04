@@ -155,5 +155,4 @@ supported_on:
 - chrome_os:62-
 - android:146-
 tags: []
-type: dict
 url_schema: https://www.chromium.org/administrators/policy-list-3/extension-settings-full

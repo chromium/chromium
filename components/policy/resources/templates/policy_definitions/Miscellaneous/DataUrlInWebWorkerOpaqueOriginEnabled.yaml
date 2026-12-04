@@ -30,4 +30,3 @@ supported_on:
 - chrome_os:149-
 - fuchsia:149-
 tags: []
-type: main

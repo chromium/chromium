@@ -32,4 +32,3 @@ supported_on:
 - chrome_os:93-
 - android:93-
 tags: []
-type: list

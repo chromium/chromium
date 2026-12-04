@@ -48,4 +48,3 @@ supported_on:
 - chrome.*:93-
 - chrome_os:93-
 tags: []
-type: dict

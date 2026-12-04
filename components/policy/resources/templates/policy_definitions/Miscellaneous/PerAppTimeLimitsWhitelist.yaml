@@ -43,4 +43,3 @@ schema:
 supported_on:
 - 'chrome_os: 80-100'
 tags: []
-type: dict

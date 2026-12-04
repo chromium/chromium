@@ -23,4 +23,3 @@ supported_on:
 - chrome.*:89-93
 - chrome_os:89-93
 tags: []
-type: main
