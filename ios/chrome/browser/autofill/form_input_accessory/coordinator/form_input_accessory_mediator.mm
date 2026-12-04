@@ -366,6 +366,7 @@ bool IsSuggestionRefreshAllowed() {
   _autofillBottomSheetObserverBridge.reset();
   _personalDataManagerObserver = nullptr;
   _personalDataManager = nullptr;
+  self.formNavigationHandler.webState = nullptr;
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
     _webStateObserverBridge.reset();
@@ -383,6 +384,7 @@ bool IsSuggestionRefreshAllowed() {
 
 - (void)detachFromWebState {
   [self reset];
+  self.formNavigationHandler.webState = nullptr;
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
     _webStateObserverBridge.reset();
@@ -1026,6 +1028,7 @@ bool IsSuggestionRefreshAllowed() {
   _webState->AddObserver(_webStateObserverBridge.get());
   _formActivityObserverBridge =
       std::make_unique<autofill::FormActivityObserverBridge>(_webState, self);
+  self.formNavigationHandler.webState = _webState;
 }
 
 - (void)injectProvider:(id<FormInputSuggestionsProvider>)provider {

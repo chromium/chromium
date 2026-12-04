@@ -14,7 +14,8 @@ class WebState;
 // This handles user actions in the default keyboard accessory view buttons.
 @interface FormInputAccessoryViewHandler : NSObject <FormInputNavigator>
 
-// The WebState for interacting with the underlying form.
+// The `WebState` for interacting with the underlying form. Held weakly and
+// resets to `nullptr` once destroyed.
 @property(nonatomic) web::WebState* webState;
 
 // Sets the frameId of the frame containing the form with the latest focus.

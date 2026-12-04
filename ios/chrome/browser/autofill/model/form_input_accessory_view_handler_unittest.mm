@@ -37,3 +37,26 @@ TEST_F(FormInputAccessoryViewHandlerTest, FormInputAccessoryViewHandler) {
   accessory_view_delegate.webState = web_state();
   [accessory_view_delegate closeKeyboardWithoutButtonPress];
 }
+
+// Tests that accessory navigation actions safely no-op after the `WebState` is
+// destroyed without dereferencing a dangling pointer.
+TEST_F(FormInputAccessoryViewHandlerTest, DoesNotUseWebStateAfterDestruction) {
+  FormInputAccessoryViewHandler* handler =
+      [[FormInputAccessoryViewHandler alloc] init];
+  ASSERT_TRUE(handler);
+
+  handler.webState = web_state();
+  [handler setLastFocusFormActivityWebFrameID:@"frame_id"];
+  EXPECT_EQ(handler.webState, web_state());
+
+  web_state_.reset();
+
+  EXPECT_EQ(handler.webState, nullptr);
+  [handler closeKeyboardWithOmniboxTypingShield];
+  [handler closeKeyboardWithButtonPress];
+  [handler closeKeyboardWithoutButtonPress];
+  [handler selectNextElementWithButtonPress];
+  [handler selectNextElementWithoutButtonPress];
+  [handler selectPreviousElementWithButtonPress];
+  [handler selectPreviousElementWithoutButtonPress];
+}

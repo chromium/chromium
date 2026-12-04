@@ -4,6 +4,10 @@
 
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator.h"
 
+#import <UIKit/UIKit.h>
+
+#import <optional>
+
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
@@ -26,6 +30,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
@@ -120,8 +125,8 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
  protected:
   FormInputAccessoryMediatorTest()
       : test_web_state_(std::make_unique<web::FakeWebState>()),
-        web_state_list_(&web_state_list_delegate_),
-        test_form_activity_tab_helper_(test_web_state_.get()) {
+        web_state_list_(&web_state_list_delegate_) {
+    test_form_activity_tab_helper_.emplace(test_web_state_.get());
     profile_ = TestProfileIOS::Builder().Build();
     test_web_state_->SetBrowserState(profile_.get());
   }
@@ -235,6 +240,24 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
     return static_cast<web::FakeWebState*>(web_state_list_.GetActiveWebState());
   }
 
+  id<FormInputAccessoryViewDelegate> GetNavigationDelegate() {
+    EXPECT_TRUE([mediator_
+        conformsToProtocol:@protocol(FormInputAccessoryViewDelegate)]);
+    return static_cast<id<FormInputAccessoryViewDelegate>>(mediator_);
+  }
+
+  void CloseActiveWebState() {
+    // Reset before closing so `TestFormActivityTabHelper`'s `raw_ptr` does not
+    // dangle when the active `WebState` is destroyed.
+    test_form_activity_tab_helper_.reset();
+    web_state_list_.CloseWebStateAt(0, WebStateList::ClosingReason::kDefault);
+  }
+
+  std::unique_ptr<web::WebState> DetachActiveWebState() {
+    test_form_activity_tab_helper_.reset();
+    return web_state_list_.DetachWebStateAt(0);
+  }
+
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::TimeSource::MOCK_TIME};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -247,7 +270,8 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   id handler_;
   id provider_;
   NSArray* received_suggestions_ = nil;
-  autofill::TestFormActivityTabHelper test_form_activity_tab_helper_;
+  std::optional<autofill::TestFormActivityTabHelper>
+      test_form_activity_tab_helper_;
   std::unique_ptr<autofill::TestPersonalDataManager> personal_data_manager_;
   FormInputAccessoryMediator* mediator_;
 };
@@ -271,8 +295,8 @@ TEST_F(FormInputAccessoryMediatorTest, PickerReset) {
       CreateFormActivityParams(FormActivityParams::FieldType::kSelectOne);
 
   OCMExpect([handler_ resetFormInputView]);
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   [handler_ verify];
 }
 
@@ -290,8 +314,8 @@ TEST_F(FormInputAccessoryMediatorTest, PickerDoesNotReset) {
       CreateFormActivityParams(FormActivityParams::FieldType::kSelectOne);
 
   OCMExpect([consumer_ showNavigationButtons]);
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   [consumer_ verify];
 }
 
@@ -301,8 +325,8 @@ TEST_F(FormInputAccessoryMediatorTest, TextDoesNotReset) {
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
 
   [[handler_ reject] resetFormInputView];
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
 }
 
 // Tests that form activities on pages whose URLs don't have a web scheme are
@@ -313,7 +337,7 @@ TEST_F(FormInputAccessoryMediatorTest,
   GetActiveFakeWebState()->SetCurrentURL(GURL("about:blank"));
 
   OCMExpect([handler_ resetFormInputView]);
-  test_form_activity_tab_helper_.FormActivityRegistered(
+  test_form_activity_tab_helper_->FormActivityRegistered(
       main_frame_.get(),
       CreateFormActivityParams(FormActivityParams::FieldType::kText));
 
@@ -327,7 +351,7 @@ TEST_F(FormInputAccessoryMediatorTest, FormActivityShouldBeIgnoredWhenNotHtml) {
   GetActiveFakeWebState()->SetContentIsHTML(false);
 
   OCMExpect([handler_ resetFormInputView]);
-  test_form_activity_tab_helper_.FormActivityRegistered(
+  test_form_activity_tab_helper_->FormActivityRegistered(
       main_frame_.get(),
       CreateFormActivityParams(FormActivityParams::FieldType::kText));
 
@@ -342,8 +366,8 @@ TEST_F(FormInputAccessoryMediatorTest,
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
   SetUpProviderWithSuggestions(params, @[ CreateFormSuggestion(@"foo") ]);
 
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   ASSERT_TRUE(received_suggestions_.count);
 
   OCMExpect([handler_ resetFormInputView]);
@@ -363,8 +387,8 @@ TEST_F(FormInputAccessoryMediatorTest,
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
   SetUpProviderWithSuggestions(params, @[ CreateFormSuggestion(@"foo") ]);
 
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   NSUInteger initial_suggestion_count = received_suggestions_.count;
   ASSERT_TRUE(initial_suggestion_count);
 
@@ -386,8 +410,8 @@ TEST_F(FormInputAccessoryMediatorTest,
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
   SetUpProviderWithSuggestions(params, @[ CreateFormSuggestion(@"foo") ]);
 
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   NSUInteger initial_suggestion_count = received_suggestions_.count;
   ASSERT_TRUE(initial_suggestion_count);
 
@@ -414,8 +438,8 @@ TEST_F(FormInputAccessoryMediatorTest, FormActivityBlurShouldBeIgnored) {
                                         webState:static_cast<web::WebState*>(
                                                      [OCMArg anyPointer])
                         accessoryViewUpdateBlock:[OCMArg any]];
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
 
   EXPECT_FALSE(received_suggestions_.count);
   EXPECT_OCMOCK_VERIFY(provider_);
@@ -447,8 +471,8 @@ TEST_F(FormInputAccessoryMediatorTest, ShowSuggestions) {
                                      suggestionsQueryCompletion)]);
 
   // Emit a form registration event to trigger the show suggestions code path.
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
 
   FormSuggestion* suggestion = [FormSuggestion
       suggestionWithValue:@"value"
@@ -497,8 +521,8 @@ TEST_F(FormInputAccessoryMediatorTest, AutofillSuggestionIPH) {
 
   OCMExpect(
       [handler_ showAutofillSuggestionIPHIfNeededFor:suggestion.featureForIPH]);
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   EXPECT_OCMOCK_VERIFY(handler_);
 }
 
@@ -511,12 +535,12 @@ TEST_F(FormInputAccessoryMediatorTest, ShowSuggestions_WithConcurrentQueries) {
       SetUpProviderWithPendingSuggestionQueries(params);
 
   // Emit a form registration event to trigger the suggestions update code path.
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   // Emit another form registration event immediatly to trigger a concurrent
   // suggestions query.
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
 
   ASSERT_EQ([suggestionsCompletionsQueue count], 2ul);
 
@@ -565,10 +589,10 @@ TEST_F(FormInputAccessoryMediatorTest,
   NSMutableArray<FormSuggestionsReadyCompletion>* suggestionsCompletionsQueue =
       SetUpProviderWithPendingSuggestionQueries(params);
 
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
 
   ASSERT_EQ([suggestionsCompletionsQueue count], 2ul);
 
@@ -794,8 +818,8 @@ TEST_F(FormInputAccessoryMediatorTest,
 
   // Register a form activity so `_hasLastSeenParams` is set, and return empty
   // suggestions initially so `_suggestionsHaveBeenShown` remains `NO`.
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
   ASSERT_EQ(suggestions_completions.count, 1ul);
   suggestions_completions[0](@[], provider_);
   EXPECT_EQ(received_suggestions_.count, 0u);
@@ -828,16 +852,16 @@ TEST_F(FormInputAccessoryMediatorTest,
        FormActivityFormChangedDoesNotDeactivateAccessoryView) {
   FormActivityParams focus_params =
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        focus_params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         focus_params);
   EXPECT_TRUE(mediator_.inputAccessoryViewActive);
 
   FormActivityParams form_changed_params;
   form_changed_params.type = FormActivityParams::ActivityType::kFormChanged;
   form_changed_params.field_type = FormActivityParams::FieldType::kUnknown;
   form_changed_params.input_missing = false;
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        form_changed_params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         form_changed_params);
 
   EXPECT_TRUE(mediator_.inputAccessoryViewActive);
 }
@@ -849,24 +873,149 @@ TEST_F(FormInputAccessoryMediatorTest,
        SubsequentFocusAfterInactiveAccessoryViewReloadsInputViews) {
   FormActivityParams focus_params =
       CreateFormActivityParams(FormActivityParams::FieldType::kText);
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        focus_params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         focus_params);
   EXPECT_TRUE(mediator_.inputAccessoryViewActive);
 
   // Register an incomplete activity that deactivates the accessory view without
   // resetting `_lastSeenParams`.
   FormActivityParams missing_input_params = focus_params;
   missing_input_params.input_missing = true;
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        missing_input_params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         missing_input_params);
   EXPECT_FALSE(mediator_.inputAccessoryViewActive);
 
   // Focusing another text field should reactivate the accessory view and reload
   // the first responder's input views.
   FormInputAccessoryMediator* mock_mediator = OCMPartialMock(mediator_);
   OCMExpect([mock_mediator reloadFirstResponderInputViews]);
-  test_form_activity_tab_helper_.FormActivityRegistered(main_frame_.get(),
-                                                        focus_params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         focus_params);
   EXPECT_TRUE(mediator_.inputAccessoryViewActive);
   EXPECT_OCMOCK_VERIFY((id)mock_mediator);
+}
+
+// Tests that accessory navigation actions safely no-op after the sole active
+// `WebState` is closed and destroyed.
+TEST_F(FormInputAccessoryMediatorTest,
+       NavigationActionsAfterClosingActiveWebState) {
+  id<FormInputAccessoryViewDelegate> delegate = GetNavigationDelegate();
+
+  test_form_activity_tab_helper_->FormActivityRegistered(
+      main_frame_.get(),
+      CreateFormActivityParams(FormActivityParams::FieldType::kText));
+
+  // Closing the sole active WebState triggers `updateWithNewWebState:nullptr`
+  // and frees the WebState.
+  CloseActiveWebState();
+
+  [delegate fromInputAccessoryViewDidTapOmniboxTypingShield:nil];
+  [delegate formInputAccessoryViewDidTapCloseButton:nil];
+  [delegate formInputAccessoryViewDidTapNextButton:nil];
+  [delegate formInputAccessoryViewDidTapPreviousButton:nil];
+}
+
+// Tests that detaching the active `WebState` clears the navigation handler's
+// reference even while the `WebState` remains alive.
+TEST_F(FormInputAccessoryMediatorTest,
+       NavigationActionsAfterDetachingActiveWebState) {
+  id<FormInputAccessoryViewDelegate> delegate = GetNavigationDelegate();
+
+  id mock_view = OCMClassMock([UIView class]);
+  GetActiveFakeWebState()->SetView(mock_view);
+
+  std::unique_ptr<web::WebState> detached_web_state = DetachActiveWebState();
+  ASSERT_TRUE(detached_web_state);
+
+  [[mock_view reject] endEditing:YES];
+  [delegate fromInputAccessoryViewDidTapOmniboxTypingShield:nil];
+  [delegate formInputAccessoryViewDidTapCloseButton:nil];
+  EXPECT_OCMOCK_VERIFY(mock_view);
+}
+
+// Tests that `disconnect` clears the navigation handler's `WebState` reference.
+TEST_F(FormInputAccessoryMediatorTest, NavigationActionsAfterDisconnect) {
+  id<FormInputAccessoryViewDelegate> delegate = GetNavigationDelegate();
+
+  id mock_view = OCMClassMock([UIView class]);
+  GetActiveFakeWebState()->SetView(mock_view);
+
+  [mediator_ disconnect];
+
+  [[mock_view reject] endEditing:YES];
+  [delegate fromInputAccessoryViewDidTapOmniboxTypingShield:nil];
+  [delegate formInputAccessoryViewDidTapCloseButton:nil];
+  EXPECT_OCMOCK_VERIFY(mock_view);
+
+  // Also verify no use-after-free once the WebState is destroyed after
+  // disconnect.
+  CloseActiveWebState();
+  [delegate fromInputAccessoryViewDidTapOmniboxTypingShield:nil];
+  [delegate formInputAccessoryViewDidTapCloseButton:nil];
+  [delegate formInputAccessoryViewDidTapNextButton:nil];
+  [delegate formInputAccessoryViewDidTapPreviousButton:nil];
+}
+
+// Tests that accessory navigation actions safely no-op after the observed
+// `WebState` is destroyed directly via `webStateDestroyed:`.
+TEST_F(FormInputAccessoryMediatorTest,
+       NavigationActionsAfterWebStateDestroyed) {
+  id<FormInputAccessoryViewDelegate> delegate = GetNavigationDelegate();
+
+  auto standalone_web_state = std::make_unique<web::FakeWebState>();
+  id mock_view = OCMClassMock([UIView class]);
+  standalone_web_state->SetView(mock_view);
+  [mediator_ injectWebState:standalone_web_state.get()];
+
+  // Confirm the injected WebState is wired into the navigation handler before
+  // destroying it.
+  OCMExpect([mock_view endEditing:YES]);
+  [delegate fromInputAccessoryViewDidTapOmniboxTypingShield:nil];
+  EXPECT_OCMOCK_VERIFY(mock_view);
+
+  // Destroying the injected WebState triggers `webStateDestroyed:` ->
+  // `detachFromWebState`.
+  standalone_web_state.reset();
+
+  [delegate fromInputAccessoryViewDidTapOmniboxTypingShield:nil];
+  [delegate formInputAccessoryViewDidTapCloseButton:nil];
+  [delegate formInputAccessoryViewDidTapNextButton:nil];
+  [delegate formInputAccessoryViewDidTapPreviousButton:nil];
+}
+
+// Tests that switching to another active `WebState` updates the navigation
+// handler to target the newly active `WebState` instead of the previous one.
+TEST_F(FormInputAccessoryMediatorTest,
+       NavigationActionsAfterSwitchingActiveWebState) {
+  id<FormInputAccessoryViewDelegate> delegate = GetNavigationDelegate();
+
+  id previous_mock_view = OCMClassMock([UIView class]);
+  GetActiveFakeWebState()->SetView(previous_mock_view);
+
+  auto new_web_state = std::make_unique<web::FakeWebState>();
+  new_web_state->SetBrowserState(profile_.get());
+  new_web_state->SetWebFramesManager(
+      ContentWorldForAutofillJavascriptFeatures(),
+      std::make_unique<web::FakeWebFramesManager>());
+  AutofillBottomSheetTabHelper::CreateForWebState(new_web_state.get());
+  id new_mock_view = OCMClassMock([UIView class]);
+  new_web_state->SetView(new_mock_view);
+
+  // Inserting and activating a second WebState triggers
+  // `updateWithNewWebState:`, which detaches from the previous WebState and
+  // re-points `formNavigationHandler` to the new one.
+  web_state_list_.InsertWebState(
+      std::move(new_web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  [[previous_mock_view reject] endEditing:YES];
+  OCMExpect([new_mock_view endEditing:YES]);
+  [delegate fromInputAccessoryViewDidTapOmniboxTypingShield:nil];
+  EXPECT_OCMOCK_VERIFY(previous_mock_view);
+  EXPECT_OCMOCK_VERIFY(new_mock_view);
+
+  OCMExpect([new_mock_view endEditing:YES]);
+  [delegate formInputAccessoryViewDidTapCloseButton:nil];
+  EXPECT_OCMOCK_VERIFY(previous_mock_view);
+  EXPECT_OCMOCK_VERIFY(new_mock_view);
 }

@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/user_metrics.h"
 #import "base/notreached.h"
@@ -130,13 +131,22 @@ NSArray* FindDescendantToolbarItemsForActionName(
 
 @end
 
-@implementation FormInputAccessoryViewHandler
-
-@synthesize webState = _webState;
+@implementation FormInputAccessoryViewHandler {
+  // The WebState for interacting with the underlying form.
+  base::WeakPtr<web::WebState> _webState;
+}
 
 - (instancetype)init {
   self = [super init];
   return self;
+}
+
+- (web::WebState*)webState {
+  return _webState.get();
+}
+
+- (void)setWebState:(web::WebState*)webState {
+  _webState = webState ? webState->GetWeakPtr() : nullptr;
 }
 
 - (void)setLastFocusFormActivityWebFrameID:(NSString*)frameID {
@@ -287,7 +297,7 @@ NSArray* FindDescendantToolbarItemsForActionName(
 - (web::WebFrame*)webFrame {
   web::WebFramesManager* framesManager =
       autofill::SuggestionControllerJavaScriptFeature::GetInstance()
-          ->GetWebFramesManager(_webState);
+          ->GetWebFramesManager(_webState.get());
   return framesManager->GetFrameWithId(
       base::SysNSStringToUTF8(_lastFocusFormActivityWebFrameID));
 }
