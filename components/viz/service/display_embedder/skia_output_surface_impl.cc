@@ -1522,8 +1522,7 @@ GrBackendFormat SkiaOutputSurfaceImpl::GetGrBackendFormatForTexture(
                               : caps.ToGLFormatDesc(si_format, plane_index);
     auto gl_storage_internal_format = gl_format_desc.storage_internal_format;
     unsigned int texture_storage_format = gpu::GetGrGLBackendTextureFormat(
-        impl_on_gpu_->GetFeatureInfo(), gl_storage_internal_format,
-        gr_context_thread_safe_);
+        gl_storage_internal_format, gr_context_thread_safe_);
 
     return GrBackendFormats::MakeGL(texture_storage_format,
                                     image_context->texture_target());

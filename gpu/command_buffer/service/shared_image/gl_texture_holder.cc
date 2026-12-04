@@ -498,10 +498,10 @@ sk_sp<GrPromiseImageTexture> GLTextureHolder::GetPromiseImage(
     SharedContextState* context_state) {
   const gfx::Size plane_size = format_.GetPlaneSize(plane_index_, size_);
   GrBackendTexture backend_texture;
-  GetGrBackendTexture(
-      context_state->feature_info(), format_desc_.target, plane_size,
-      GetServiceId(), format_desc_.storage_internal_format,
-      context_state->gr_context()->threadSafeProxy(), &backend_texture);
+  GetGrBackendTexture(format_desc_.target, plane_size, GetServiceId(),
+                      format_desc_.storage_internal_format,
+                      context_state->gr_context()->threadSafeProxy(),
+                      &backend_texture);
   return GrPromiseImageTexture::Make(backend_texture);
 }
 

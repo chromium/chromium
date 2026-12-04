@@ -82,7 +82,6 @@ SkiaGLImageRepresentationDXGISwapChain::Create(
   GLFormatDesc format_desc = context_state->GetGLFormatCaps().ToGLFormatDesc(
       backing->format(), /*plane_index=*/0);
   if (!GetGrBackendTexture(
-          context_state->feature_info(),
           gl_representation->GetTextureBase()->target(), backing->size(),
           gl_representation->GetTextureBase()->service_id(),
           format_desc.storage_internal_format,

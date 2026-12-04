@@ -1495,11 +1495,11 @@ IOSurfaceImageBacking::ProduceSkiaGanesh(
                                                           plane_index);
       GrBackendTexture backend_texture;
       auto plane_size = format().GetPlaneSize(plane_index, size());
-      GetGrBackendTexture(
-          context_state->feature_info(), egl_state->GetGLTarget(), plane_size,
-          egl_state->GetGLServiceId(plane_index),
-          format_desc.storage_internal_format,
-          context_state->gr_context()->threadSafeProxy(), &backend_texture);
+      GetGrBackendTexture(egl_state->GetGLTarget(), plane_size,
+                          egl_state->GetGLServiceId(plane_index),
+                          format_desc.storage_internal_format,
+                          context_state->gr_context()->threadSafeProxy(),
+                          &backend_texture);
       sk_sp<GrPromiseImageTexture> promise_texture =
           GrPromiseImageTexture::Make(backend_texture);
       if (!promise_texture) {

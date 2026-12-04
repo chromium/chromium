@@ -60,7 +60,6 @@ std::unique_ptr<SkiaGLImageRepresentation> SkiaGLImageRepresentation::Create(
       texture_size.set_width(texture_size.width() / 2);
     }
     if (!GetGrBackendTexture(
-            context_state->feature_info(),
             gl_representation->GetTextureBase()->target(), texture_size,
             gl_representation->GetTextureBase()->service_id(),
             gl_format_desc.storage_internal_format,
@@ -79,7 +78,6 @@ std::unique_ptr<SkiaGLImageRepresentation> SkiaGLImageRepresentation::Create(
       GLFormatDesc format_desc = caps.ToGLFormatDesc(format, plane_index);
       gfx::Size plane_size = format.GetPlaneSize(plane_index, backing->size());
       if (!GetGrBackendTexture(
-              context_state->feature_info(),
               gl_representation->GetTextureBase(plane_index)->target(),
               plane_size,
               gl_representation->GetTextureBase(plane_index)->service_id(),

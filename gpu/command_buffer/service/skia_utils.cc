@@ -228,14 +228,10 @@ void DumpBackgroundGraphiteMemoryStatistics(
 }
 
 GLuint GetGrGLBackendTextureFormat(
-    const gles2::FeatureInfo* feature_info,
     GLenum gl_storage_format,
     sk_sp<GrContextThreadSafeProxy> gr_context_thread_safe) {
   // TODO(hitawala): Internalize the skia version specifics to a
   // SharedImageFormat util function after getting the TextureStorageFormat.
-  const gl::GLVersionInfo* version_info = &feature_info->gl_version_info();
-  GLuint internal_format =
-      gl::GetInternalFormat(version_info, gl_storage_format);
 
   // Map ETC1 to ETC2 type depending on conversion by skia
   if (gl_storage_format == GL_ETC1_RGB8_OES) {
@@ -243,17 +239,16 @@ GLuint GetGrGLBackendTextureFormat(
         gr_context_thread_safe->compressedBackendFormat(
             SkTextureCompressionType::kETC1_RGB8));
     if (gr_gl_format == GrGLFormat::kCOMPRESSED_ETC1_RGB8) {
-      internal_format = GL_ETC1_RGB8_OES;
+      gl_storage_format = GL_ETC1_RGB8_OES;
     } else if (gr_gl_format == GrGLFormat::kCOMPRESSED_RGB8_ETC2) {
-      internal_format = GL_COMPRESSED_RGB8_ETC2;
+      gl_storage_format = GL_COMPRESSED_RGB8_ETC2;
     }
   }
 
-  return internal_format;
+  return gl_storage_format;
 }
 
-bool GetGrBackendTexture(const gles2::FeatureInfo* feature_info,
-                         GLenum target,
+bool GetGrBackendTexture(GLenum target,
                          const gfx::Size& size,
                          GLuint service_id,
                          GLenum gl_storage_format,
@@ -268,8 +263,8 @@ bool GetGrBackendTexture(const gles2::FeatureInfo* feature_info,
   GrGLTextureInfo texture_info;
   texture_info.fID = service_id;
   texture_info.fTarget = target;
-  texture_info.fFormat = GetGrGLBackendTextureFormat(
-      feature_info, gl_storage_format, gr_context_thread_safe);
+  texture_info.fFormat =
+      GetGrGLBackendTextureFormat(gl_storage_format, gr_context_thread_safe);
   *gr_texture = GrBackendTextures::MakeGL(size.width(), size.height(),
                                           skgpu::Mipmapped::kNo, texture_info);
   return true;
