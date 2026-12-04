@@ -16,6 +16,7 @@
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/scoped_feature_list.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -141,6 +142,16 @@ class FakeSocketClient : public mojom::P2PSocketClient {
   mojo::Remote<mojom::P2PSocket> socket_;
   mojo::Receiver<mojom::P2PSocketClient> receiver_;
   bool disconnect_error_ = false;
+};
+
+// Restricts `port` on localhost while in scope.
+class ScopedRestrictedLocalhostPort {
+ public:
+  explicit ScopedRestrictedLocalhostPort(uint16_t port);
+  ~ScopedRestrictedLocalhostPort();
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
 };
 
 class FakeNetworkNotificationClient

@@ -13,6 +13,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "net/base/address_family.h"
@@ -33,6 +34,7 @@
 #include "net/url_request/url_request_context.h"
 #include "net/url_request/url_request_context_getter.h"
 #include "services/network/p2p/socket.h"
+#include "services/network/p2p/socket_tcp.h"
 #include "services/network/proxy_resolving_client_socket_factory.h"
 #include "services/network/public/cpp/p2p_param_traits.h"
 #include "third_party/webrtc/media/base/rtp_utils.h"
@@ -76,6 +78,36 @@ constexpr char kLocalTld[] = ".local.";
 
 bool HasLocalTld(const std::string& host_name) {
   return EndsWith(host_name, kLocalTld, base::CompareCase::INSENSITIVE_ASCII);
+}
+
+// Returns true if the P2P port restrictions allow a socket of `type` for
+// `remote_address`.
+bool CheckPortRestrictions(P2PSocketType type,
+                           const P2PHostAndIPEndPoint& remote_address) {
+  if (!base::FeatureList::IsEnabled(kEnforceP2PSocketPortRestrictions)) {
+    return true;
+  }
+  switch (type) {
+    case P2P_SOCKET_UDP: {
+      // UDP sockets are initially created with port 0, which is restricted.
+      const net::IPEndPoint& endpoint = remote_address.ip_address;
+      bool should_skip_port_validation = endpoint.port() == 0;
+      bool is_restricted_port =
+          !net::IsPortAllowedForIpEndpoint(endpoint) ||
+          !net::IsPortAllowedForScheme(endpoint.port(), "stun");
+      return !is_restricted_port || should_skip_port_validation;
+    }
+    case P2P_SOCKET_TCP_CLIENT:
+    case P2P_SOCKET_STUN_TCP_CLIENT:
+    case P2P_SOCKET_SSLTCP_CLIENT:
+    case P2P_SOCKET_STUN_SSLTCP_CLIENT:
+    case P2P_SOCKET_TLS_CLIENT:
+    case P2P_SOCKET_STUN_TLS_CLIENT:
+      // TCP sockets connect to the hostname instead of the IP address if set.
+      return P2PSocketTcpBase::GetAllowedDestination(remote_address)
+          .has_value();
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -436,18 +468,8 @@ void P2PSocketManager::CreateSocket(
     return;
   }
 
-  if (base::FeatureList::IsEnabled(kEnforceP2PSocketPortRestrictions)) {
-    // When creating UDP sockets, the renderer initially passes port 0.
-    // Port 0 is normally restricted, so we skip validation when type is UDP
-    // and port is 0.
-    bool should_skip_port_validation =
-        type == P2P_SOCKET_UDP && remote_address.ip_address.port() == 0;
-    bool is_restricted_port =
-        !net::IsPortAllowedForIpEndpoint(remote_address.ip_address) ||
-        !net::IsPortAllowedForScheme(remote_address.ip_address.port(), "stun");
-    if (is_restricted_port && !should_skip_port_validation) {
-      return;
-    }
+  if (!CheckPortRestrictions(type, remote_address)) {
+    return;
   }
 
   if (!proxy_resolving_socket_factory_) {

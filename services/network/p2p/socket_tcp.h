@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -16,6 +17,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/host_port_pair.h"
 #include "net/base/ip_endpoint.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/p2p/socket.h"
@@ -44,6 +46,12 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) P2PSocketTcpBase : public P2PSocket {
   P2PSocketTcpBase& operator=(const P2PSocketTcpBase&) = delete;
 
   ~P2PSocketTcpBase() override;
+
+  // Returns the canonical hostname of `remote_address`, or its non-empty
+  // `ip_address` if there is no hostname, with the port of `ip_address`.
+  // Returns `std::nullopt` for non-compliant hostnames or disallowed ports.
+  static std::optional<net::HostPortPair> GetAllowedDestination(
+      const P2PHostAndIPEndPoint& remote_address);
 
   // P2PSocket overrides.
   void Init(

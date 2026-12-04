@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "base/time/time.h"
 #include "components/webrtc/fake_ssl_client_socket.h"
 #include "net/base/io_buffer.h"
+#include "net/base/ip_address.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/base/port_util.h"
@@ -53,27 +55,6 @@ bool IsPseudoTlsClientSocket(P2PSocketType type) {
           type == P2P_SOCKET_STUN_SSLTCP_CLIENT);
 }
 
-// Returns whether `remote_address`, which is supplied by the renderer, is
-// acceptable for a TCP-family P2P socket. If the hostname is empty, the IP
-// address must be non-empty. Otherwise the hostname must be an IPv4 literal,
-// an unbracketed IPv6 literal (which is how WebRTC passes them), or a hostname
-// that canonicalizes to a name accepted by
-// `net::IsCanonicalizedHostCompliant()` (the check the host resolver applies to
-// non-mDNS lookups). In particular, URL delimiters such as '@', ':', '/', '?'
-// or '#' must not get through, since the hostname ends up in a URL that is
-// parsed to determine the host and port to connect to.
-bool IsValidRemoteAddress(const P2PHostAndIPEndPoint& remote_address) {
-  if (remote_address.hostname.empty()) {
-    return !remote_address.ip_address.address().empty();
-  }
-  url::CanonHostInfo host_info;
-  const std::string canonical_host = net::CanonicalizeHostSupportsBareIPV6(
-      remote_address.hostname, &host_info);
-  return host_info.IsIPAddress() ||
-         (host_info.family == url::CanonHostInfo::NEUTRAL &&
-          net::IsCanonicalizedHostCompliant(canonical_host));
-}
-
 }  // namespace
 
 P2PSocketTcp::SendBuffer::SendBuffer() : rtc_packet_id(-1) {}
@@ -98,6 +79,52 @@ P2PSocketTcpBase::P2PSocketTcpBase(
 
 P2PSocketTcpBase::~P2PSocketTcpBase() = default;
 
+// static
+std::optional<net::HostPortPair> P2PSocketTcpBase::GetAllowedDestination(
+    const P2PHostAndIPEndPoint& remote_address) {
+  const uint16_t port = remote_address.ip_address.port();
+  if (!net::IsPortAllowedForScheme(port, "stun")) {
+    return std::nullopt;
+  }
+
+  // Localhost port restrictions are checked for IP literals and localhost
+  // names. Other hostnames are checked by `net::TCPClientSocket` once resolved.
+
+  if (remote_address.hostname.empty()) {
+    if (remote_address.ip_address.address().empty() ||
+        !net::IsPortAllowedForIpEndpoint(remote_address.ip_address)) {
+      return std::nullopt;
+    }
+    return net::HostPortPair::FromIPEndPoint(remote_address.ip_address);
+  }
+
+  url::CanonHostInfo host_info;
+  const std::string canonical_host = net::CanonicalizeHostSupportsBareIPV6(
+      remote_address.hostname, &host_info);
+  if (host_info.IsIPAddress()) {
+    const net::IPEndPoint endpoint(net::IPAddress(host_info.AddressSpan()),
+                                   port);
+    if (!net::IsPortAllowedForIpEndpoint(endpoint)) {
+      return std::nullopt;
+    }
+    return net::HostPortPair::FromIPEndPoint(endpoint);
+  }
+
+  if (host_info.family != url::CanonHostInfo::NEUTRAL ||
+      !net::IsCanonicalizedHostCompliant(canonical_host)) {
+    // Hostname could not be canonicalized or was not RFC 1738 compliant.
+    return std::nullopt;
+  }
+  if (net::HostStringIsLocalhost(canonical_host) &&
+      (!net::IsPortAllowedForIpEndpoint(
+           net::IPEndPoint(net::IPAddress::IPv4Localhost(), port)) ||
+       !net::IsPortAllowedForIpEndpoint(
+           net::IPEndPoint(net::IPAddress::IPv6Localhost(), port)))) {
+    return std::nullopt;
+  }
+  return net::HostPortPair(canonical_host, port);
+}
+
 void P2PSocketTcpBase::Init(
     const net::IPEndPoint& local_address,
     uint16_t min_port,
@@ -108,24 +135,21 @@ void P2PSocketTcpBase::Init(
 
   remote_address_ = remote_address;
 
-  if (base::FeatureList::IsEnabled(kEnforceP2PSocketPortRestrictions)) {
-    bool is_restricted_port =
-        !net::IsPortAllowedForIpEndpoint(remote_address.ip_address) ||
-        !net::IsPortAllowedForScheme(remote_address.ip_address.port(), "stun");
-    // If `remote_address.hostname` is set, it is what the socket connects to
-    // below, so it must be validated as well.
-    if (is_restricted_port || !IsValidRemoteAddress(remote_address)) {
-      OnError();
-      return;
-    }
-  }
-
   net::HostPortPair dest_host_port_pair;
   // If there is a domain name, let's try it first, it's required by some proxy
   // to only take hostname for CONNECT. If it has been DNS resolved, the result
   // is likely cached and shouldn't cause 2nd DNS resolution in the case of
   // direct connect (i.e. no proxy).
-  if (!remote_address.hostname.empty()) {
+  if (base::FeatureList::IsEnabled(kEnforceP2PSocketPortRestrictions)) {
+    std::optional<net::HostPortPair> allowed_destination =
+        GetAllowedDestination(remote_address);
+    if (!allowed_destination) {
+      OnError();
+      return;
+    }
+    // Connect to the canonical destination that was checked.
+    dest_host_port_pair = std::move(*allowed_destination);
+  } else if (!remote_address.hostname.empty()) {
     dest_host_port_pair = net::HostPortPair(remote_address.hostname,
                                             remote_address.ip_address.port());
   } else {
@@ -137,10 +161,9 @@ void P2PSocketTcpBase::Init(
   // TODO(mallinath) - We are ignoring local_address altogether. We should
   // find a way to inject this into ProxyResolvingClientSocket. This could be
   // a problem on multi-homed host.
-
+  const GURL dest_url("https://" + dest_host_port_pair.ToString());
   socket_ = proxy_resolving_socket_factory_->CreateSocket(
-      GURL("https://" + dest_host_port_pair.ToString()),
-      network_anonymization_key, IsTlsClientSocket(type_));
+      dest_url, network_anonymization_key, IsTlsClientSocket(type_));
 
   if (IsPseudoTlsClientSocket(type_)) {
     socket_ = std::make_unique<webrtc::FakeSSLClientSocket>(std::move(socket_));

@@ -58,6 +58,9 @@
 namespace network {
 namespace {
 
+constexpr uint16_t kStunPort = 3478;
+constexpr uint16_t kRestrictedLocalhostPort = 5000;
+
 // HostResolver test double that hangs requests until explicitly completed or
 // cancelled. When `fail_siblings_on_cancel` is armed, cancelling one in-flight
 // request synchronously completes all remaining pending requests with
@@ -354,6 +357,18 @@ class P2PSocketManagerTest : public testing::Test {
     return socket_remote;
   }
 
+  // Requests a socket of `type` for `remote_address` from the socket manager.
+  void CreateSocket(P2PSocketType type,
+                    const P2PHostAndIPEndPoint& remote_address,
+                    mojo::PendingRemote<mojom::P2PSocketClient> client,
+                    mojo::PendingReceiver<mojom::P2PSocket> receiver) {
+    socket_manager_remote_->CreateSocket(
+        type, net::IPEndPoint(net::IPAddress::IPv4Localhost(), 0),
+        P2PPortRange(), remote_address,
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
+        std::nullopt, std::move(client), std::move(receiver));
+  }
+
   void OnSocketManagerDestroyed(P2PSocketManager* socket_manager) {
     ASSERT_EQ(socket_manager, socket_manager_.get());
     socket_manager_.reset();
@@ -426,6 +441,101 @@ TEST_F(P2PSocketManagerTest, CreateSocketRestrictedPort) {
       net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS),
       std::nullopt, std::move(client_remote), std::move(socket_receiver));
 
+  run_loop.Run();
+  EXPECT_FALSE(socket_remote.is_connected());
+}
+
+// Regression test for crbug.com/574301146.
+TEST_F(P2PSocketManagerTest, CreateSocketRejectsInvalidHostname) {
+  base::test::ScopedFeatureList feature_list(kEnforceP2PSocketPortRestrictions);
+  // Lets the connection succeed, should one be attempted.
+  net::StaticSocketDataProvider socket_data;
+  socket_data.set_connect_data(net::MockConnect(net::SYNCHRONOUS, net::OK));
+  mock_socket_factory_.AddSocketDataProvider(&socket_data);
+  SetUpSocketManager();
+  mojo::PendingRemote<mojom::P2PSocketClient> client;
+  std::ignore = client.InitWithNewPipeAndPassReceiver();
+  mojo::Remote<mojom::P2PSocket> socket_remote;
+
+  // The IP address and port pass the port restrictions.
+  CreateSocket(P2P_SOCKET_STUN_TCP_CLIENT,
+               P2PHostAndIPEndPoint("::1]@127.0.0.1:6667#",
+                                    ParseAddress(kTestIpAddress1, kStunPort)),
+               std::move(client), socket_remote.BindNewPipeAndPassReceiver());
+
+  base::RunLoop run_loop;
+  socket_remote.set_disconnect_handler(run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(socket_remote.is_connected());
+  EXPECT_EQ(mock_socket_factory_.mock_data().next_index(), 0u);
+}
+
+// Localhost port restrictions apply to the hostname, which is connected to.
+TEST_F(P2PSocketManagerTest,
+       CreateSocketRejectsRestrictedLocalhostPortInHostname) {
+  base::test::ScopedFeatureList feature_list(kEnforceP2PSocketPortRestrictions);
+  ScopedRestrictedLocalhostPort restricted_port(kRestrictedLocalhostPort);
+  // Lets the connection succeed, should one be attempted.
+  net::StaticSocketDataProvider socket_data;
+  socket_data.set_connect_data(net::MockConnect(net::SYNCHRONOUS, net::OK));
+  mock_socket_factory_.AddSocketDataProvider(&socket_data);
+  SetUpSocketManager();
+  mojo::PendingRemote<mojom::P2PSocketClient> client;
+  std::ignore = client.InitWithNewPipeAndPassReceiver();
+  mojo::Remote<mojom::P2PSocket> socket_remote;
+
+  CreateSocket(
+      P2P_SOCKET_STUN_TCP_CLIENT,
+      P2PHostAndIPEndPoint(
+          "localhost", ParseAddress(kTestIpAddress1, kRestrictedLocalhostPort)),
+      std::move(client), socket_remote.BindNewPipeAndPassReceiver());
+
+  base::RunLoop run_loop;
+  socket_remote.set_disconnect_handler(run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(socket_remote.is_connected());
+  EXPECT_EQ(mock_socket_factory_.mock_data().next_index(), 0u);
+}
+
+// The IP address is not checked if there is a hostname, as it is not used.
+TEST_F(P2PSocketManagerTest, CreateSocketIgnoresIpAddressWithHostname) {
+  base::test::ScopedFeatureList feature_list(kEnforceP2PSocketPortRestrictions);
+  ScopedRestrictedLocalhostPort restricted_port(kRestrictedLocalhostPort);
+  net::StaticSocketDataProvider socket_data;
+  socket_data.set_connect_data(net::MockConnect(net::SYNCHRONOUS, net::OK));
+  mock_socket_factory_.AddSocketDataProvider(&socket_data);
+  auto host_resolver = std::make_unique<net::MockHostResolver>();
+  host_resolver->rules()->AddRule("foo.test", kTestIpAddress1);
+  SetUpSocketManager(std::move(host_resolver));
+  mojo::PendingRemote<mojom::P2PSocketClient> client;
+  std::ignore = client.InitWithNewPipeAndPassReceiver();
+  mojo::Remote<mojom::P2PSocket> socket_remote;
+
+  CreateSocket(P2P_SOCKET_STUN_TCP_CLIENT,
+               P2PHostAndIPEndPoint(
+                   "foo.test", net::IPEndPoint(net::IPAddress::IPv4Localhost(),
+                                               kRestrictedLocalhostPort)),
+               std::move(client), socket_remote.BindNewPipeAndPassReceiver());
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return mock_socket_factory_.mock_data().next_index() == 1u; }));
+  socket_remote.FlushForTesting();
+  EXPECT_TRUE(socket_remote.is_connected());
+}
+
+TEST_F(P2PSocketManagerTest, CreateSocketRejectsRestrictedUdpPort) {
+  base::test::ScopedFeatureList feature_list(kEnforceP2PSocketPortRestrictions);
+  SetUpSocketManager();
+  mojo::PendingRemote<mojom::P2PSocketClient> client;
+  std::ignore = client.InitWithNewPipeAndPassReceiver();
+  mojo::Remote<mojom::P2PSocket> socket_remote;
+
+  CreateSocket(P2P_SOCKET_UDP,
+               P2PHostAndIPEndPoint("", ParseAddress(kTestIpAddress1, 25)),
+               std::move(client), socket_remote.BindNewPipeAndPassReceiver());
+
+  base::RunLoop run_loop;
+  socket_remote.set_disconnect_handler(run_loop.QuitClosure());
   run_loop.Run();
   EXPECT_FALSE(socket_remote.is_connected());
 }

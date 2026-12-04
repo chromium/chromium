@@ -17,11 +17,14 @@
 #include "base/numerics/byte_conversions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
 #include "net/base/ip_address.h"
+#include "net/base/port_util.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 
 namespace network {
@@ -263,6 +266,18 @@ void CreateStunResponse(std::vector<uint8_t>* packet) {
 
 void CreateStunError(std::vector<uint8_t>* packet) {
   CreateStunPacket(packet, kStunBindingError);
+}
+
+ScopedRestrictedLocalhostPort::ScopedRestrictedLocalhostPort(uint16_t port) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      net::features::kRestrictAbusePortsOnLocalhost,
+      {{"localhost_restrict_ports", base::NumberToString(port)}});
+  net::ReloadLocalhostRestrictedPortsForTesting();
+}
+
+ScopedRestrictedLocalhostPort::~ScopedRestrictedLocalhostPort() {
+  feature_list_.Reset();
+  net::ReloadLocalhostRestrictedPortsForTesting();
 }
 
 net::IPEndPoint ParseAddress(const std::string& ip_str, uint16_t port) {
