@@ -15,6 +15,7 @@ class GestureEvent;
 }
 
 namespace views {
+class ScrollView;
 class View;
 }
 
@@ -28,6 +29,10 @@ gfx::Rect GetTabStripViewTargetBounds(const views::View* view);
 // through the parent hierarchy until a `TabStripView` is found.
 const TabStripView* GetTabStripView(const views::View* view);
 TabStripView* GetTabStripView(views::View* view);
+
+// Returns the nearest ancestor `ScrollView` for the provided `view`.
+const views::ScrollView* GetScrollView(const views::View* view);
+views::ScrollView* GetScrollView(views::View* view);
 
 // Returns true if the `ScrollView` ancestor of `view` is scrollable along the
 // primary direction of the given `kGestureScrollBegin` `event`.

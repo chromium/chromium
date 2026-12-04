@@ -47,7 +47,6 @@
 #include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
-#include "ui/views/controls/scroll_view.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/view.h"
@@ -119,18 +118,6 @@ int GetTitleVisualCenteringOffset(std::u16string_view title) {
   }
 #endif
   return 0;
-}
-
-views::ScrollView* GetScrollView(views::View* view) {
-  views::View* ancestor = view;
-  while (ancestor) {
-    if (auto* scroll_view =
-            views::ScrollView::GetScrollViewForContents(ancestor)) {
-      return scroll_view;
-    }
-    ancestor = ancestor->parent();
-  }
-  return nullptr;
 }
 
 void ConfigureEditorBubbleButton(views::LabelButton* button) {

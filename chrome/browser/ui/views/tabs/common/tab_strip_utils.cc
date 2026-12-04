@@ -55,16 +55,24 @@ TabStripView* GetTabStripView(views::View* view) {
       GetTabStripView(static_cast<const views::View*>(view)));
 }
 
+const views::ScrollView* GetScrollView(const views::View* view) {
+  for (const views::View* curr = view->parent(); curr; curr = curr->parent()) {
+    if (const auto* sv = views::AsViewClass<views::ScrollView>(curr)) {
+      return sv;
+    }
+  }
+  return nullptr;
+}
+
+views::ScrollView* GetScrollView(views::View* view) {
+  return const_cast<views::ScrollView*>(
+      GetScrollView(static_cast<const views::View*>(view)));
+}
+
 bool CanScrollAlongAxis(const views::View* view,
                         TabStripOrientation orientation,
                         const ui::GestureEvent& event) {
-  const views::ScrollView* scroll_view = nullptr;
-  for (const views::View* curr = view->parent(); curr; curr = curr->parent()) {
-    if (const auto* sv = views::AsViewClass<views::ScrollView>(curr)) {
-      scroll_view = sv;
-      break;
-    }
-  }
+  const views::ScrollView* scroll_view = GetScrollView(view);
   if (!scroll_view) {
     return false;
   }
