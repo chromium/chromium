@@ -159,6 +159,8 @@ source_set("core") {
     "//components/policy/core/browser",
     "//components/search",
     "//components/search_engines",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
     "//components/strings:components_strings_grit",
     "//components/sync",
     "//content/public/common",
@@ -179,6 +181,7 @@ source_set("core") {
 
   if (!is_android) {
     deps += [
+      "//chrome/browser/launchpad",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/user_education",
       "//chrome/browser/ui/views/side_panel",
@@ -328,6 +331,7 @@ source_set("unit_tests") {
     "//chrome/browser/optimization_guide:test_support",
     "//chrome/browser/search/background",
     "//chrome/browser/search_engines",
+    "//chrome/browser/signin:identity_test_support",
     "//chrome/browser/themes",
     "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/webui/cr_components/most_visited",
@@ -343,6 +347,9 @@ source_set("unit_tests") {
     "//components/search_provider_logos",
     "//components/segmentation_platform/embedder/default_model",
     "//components/segmentation_platform/public:test_support",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
+    "//components/signin/public/identity_manager:test_support",
     "//components/themes",
     "//components/user_education/common",
     "//components/variations:test_support",

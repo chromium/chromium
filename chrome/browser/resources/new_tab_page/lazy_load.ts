@@ -54,6 +54,10 @@ export {ActionChipsElement, resetRequestTimingRecordedForTesting} from './action
 export {DoodleShareDialogElement} from './doodle_share_dialog.js';
 export {FocusModeToggleElement} from './focus_mode_toggle/focus_mode_toggle.js';
 export {IframeElement} from './iframe.js';
+export type {PageRemote as LaunchpadPageRemote} from './launchpad.mojom-webui.js';
+export {browserProxyFactory as launchpadProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP, PageHandlerRemote as LaunchpadPageHandlerRemote} from './launchpad.mojom-webui.js';
+export type {LaunchpadAction, LaunchpadTask, SourceReference as LaunchpadSourceReference, TasksGenerationMetadata as LaunchpadTasksGenerationMetadata} from './launchpad_types.mojom-webui.js';
+export {TaskStatus as LaunchpadTaskStatus} from './launchpad_types.mojom-webui.js';
 export {LensErrorType, LensFormElement, LensSubmitType} from './lens_form.js';
 export {LensUploadDialogAction, LensUploadDialogElement, LensUploadDialogError} from './lens_upload_dialog.js';
 export {microsoftAuthModuleDescriptor, MicrosoftAuthModuleElement} from './modules/authentication/microsoft_auth_module.js';

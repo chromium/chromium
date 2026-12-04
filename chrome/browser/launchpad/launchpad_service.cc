@@ -13,17 +13,20 @@
 
 #include "base/check_deref.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/common/chrome_features.h"
 #include "components/personal_context/core/personal_context_service.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "components/personal_context/proto/context_memory_service.pb.h"
@@ -299,6 +302,18 @@ void LaunchpadService::UpdateTaskStatus(
 bool LaunchpadService::RunTask(const std::string& prompt,
                                BrowserWindowInterface* browser_window) {
   return RunTaskForProfile(&profile_.get(), prompt, browser_window);
+}
+
+// static
+bool LaunchpadService::CanActOnWeb(Profile* profile) {
+  if (!profile || !base::FeatureList::IsEnabled(features::kGlicActor) ||
+      !glic::GlicEnabling::IsEnabledForProfile(profile)) {
+    return false;
+  }
+
+  glic::GlicKeyedService* glic_service = glic::GlicKeyedService::Get(profile);
+  return glic_service && glic_service->HasActorPolicyChecker() &&
+         glic_service->actor_policy_checker().CanActOnWeb();
 }
 
 // static

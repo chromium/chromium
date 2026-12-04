@@ -53,6 +53,9 @@
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/themes/ntp_background_data.h"
 #include "components/user_education/common/user_education_features.h"
@@ -72,6 +75,7 @@
 #include "url/url_util.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/launchpad/launchpad_service.h"  // nogncheck
 #include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -113,6 +117,22 @@ bool IsThreadsRailEnabled(bool aim_eligible, bool has_lhs_rail_config) {
 #else
   return false;
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+}
+
+std::string GetUserGivenName(Profile* profile) {
+  const signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager) {
+    return std::string();
+  }
+  const CoreAccountInfo primary_account =
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  if (primary_account.IsEmpty()) {
+    return std::string();
+  }
+  const AccountInfo account_info =
+      identity_manager->FindExtendedAccountInfo(primary_account);
+  return std::string(account_info.GetGivenName().value_or(""));
 }
 
 }  // namespace
@@ -830,6 +850,14 @@ base::DictValue BuildNavigationLoadTimeData(
   // Used to split NTP request timing metrics by startup and non-startup loads.
   update.Set("ntpLoadDuringStartup",
              !AfterStartupTaskUtils::IsBrowserStartupComplete());
+
+#if !BUILDFLAG(IS_ANDROID)
+  update.Set("launchpadCanActOnWeb",
+             launchpad::LaunchpadService::CanActOnWeb(profile));
+#else
+  update.Set("launchpadCanActOnWeb", false);
+#endif  // !BUILDFLAG(IS_ANDROID)
+  update.Set("userGivenName", GetUserGivenName(profile));
 
   return update;
 }

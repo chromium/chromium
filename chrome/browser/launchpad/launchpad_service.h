@@ -88,6 +88,9 @@ class LaunchpadService : public KeyedService {
   bool RunTask(const std::string& prompt,
                BrowserWindowInterface* browser_window);
 
+  // Returns true if Glic Actor can act on the web for `profile`.
+  static bool CanActOnWeb(Profile* profile);
+
   // Temporary helper for legacy `kAutoTodos` callers when `kLaunchpad` (and
   // thus `LaunchpadService`) is disabled.
   // TODO(b/587591147): Remove once `kAutoTodos` callers are cleaned up.

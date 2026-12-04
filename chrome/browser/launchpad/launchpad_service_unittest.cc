@@ -18,9 +18,11 @@
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -33,6 +35,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
@@ -629,6 +632,93 @@ TEST_F(LaunchpadServiceRunTaskTest, RunTaskForProfile_FailsWhenProfileNull) {
 
   EXPECT_FALSE(LaunchpadService::RunTaskForProfile(
       /*profile=*/nullptr, "Task: Reply to Alice", &mock_browser_window_));
+}
+
+class LaunchpadServiceCanActOnWebTest : public testing::Test {
+ protected:
+  void Init(const std::vector<base::test::FeatureRef>& enabled,
+            const std::vector<base::test::FeatureRef>& disabled,
+            bool with_actor_keyed_service = true,
+            bool bypass_glic_enablement = true) {
+    feature_list_.InitWithFeatures(enabled, disabled);
+    task_environment_.emplace();
+    if (bypass_glic_enablement) {
+      scoped_glic_bypass_.emplace();
+    }
+    glic_profile_manager_.emplace();
+    profile_manager_.emplace(TestingBrowserProcess::GetGlobal());
+    ASSERT_TRUE(profile_manager_->SetUp());
+    with_actor_keyed_service_ = with_actor_keyed_service;
+    profile_ = profile_manager_->CreateTestingProfile(
+        "launchpad_actor_test",
+        {TestingProfile::TestingFactory{
+            glic::GlicKeyedServiceFactory::GetInstance(),
+            base::BindRepeating(
+                &LaunchpadServiceCanActOnWebTest::CreateMockGlicService,
+                base::Unretained(this))}});
+    ASSERT_TRUE(profile_);
+  }
+
+  // `feature_list_` must be initialized before `task_environment_` starts
+  // worker threads and destroyed after `task_environment_` joins them.
+  base::test::ScopedFeatureList feature_list_;
+  std::optional<content::BrowserTaskEnvironment> task_environment_;
+  std::optional<glic::GlicEnabling::ScopedBypassEnablementChecksForTesting>
+      scoped_glic_bypass_;
+  std::optional<glic::GlicProfileManager> glic_profile_manager_;
+  std::optional<TestingProfileManager> profile_manager_;
+  raw_ptr<TestingProfile> profile_ = nullptr;
+  bool with_actor_keyed_service_ = true;
+
+ private:
+  std::unique_ptr<KeyedService> CreateMockGlicService(
+      content::BrowserContext* context) {
+    Profile* profile = Profile::FromBrowserContext(context);
+    return std::make_unique<testing::NiceMock<glic::MockGlicKeyedService>>(
+        profile, IdentityManagerFactory::GetForProfile(profile),
+        profile_manager_->profile_manager(), &glic_profile_manager_.value(),
+        /*contextual_cueing_service=*/nullptr,
+        with_actor_keyed_service_
+            ? actor::ActorKeyedServiceFactory::GetActorKeyedService(profile)
+            : nullptr);
+  }
+};
+
+TEST_F(LaunchpadServiceCanActOnWebTest, ReturnsFalseWhenProfileNull) {
+  feature_list_.InitAndEnableFeature(features::kGlicActor);
+  EXPECT_FALSE(LaunchpadService::CanActOnWeb(/*profile=*/nullptr));
+}
+
+TEST_F(LaunchpadServiceCanActOnWebTest, ReturnsFalseWhenFeatureDisabled) {
+  Init(/*enabled=*/{}, /*disabled=*/{features::kGlicActor});
+  EXPECT_FALSE(LaunchpadService::CanActOnWeb(profile_));
+}
+
+TEST_F(LaunchpadServiceCanActOnWebTest,
+       ReturnsFalseWhenGlicDisabledForProfile) {
+  Init(/*enabled=*/{features::kGlicActor}, /*disabled=*/{},
+       /*with_actor_keyed_service=*/true, /*bypass_glic_enablement=*/false);
+  EXPECT_FALSE(LaunchpadService::CanActOnWeb(profile_));
+}
+
+TEST_F(LaunchpadServiceCanActOnWebTest, ReturnsFalseWhenNoActorPolicyChecker) {
+  Init(/*enabled=*/{features::kGlicActor,
+                    features::kGlicActorPolicyControlExemption},
+       /*disabled=*/{}, /*with_actor_keyed_service=*/false);
+  EXPECT_FALSE(LaunchpadService::CanActOnWeb(profile_));
+}
+
+TEST_F(LaunchpadServiceCanActOnWebTest, ReturnsTrueWhenPolicyCheckerAllows) {
+  Init(/*enabled=*/{features::kGlicActor,
+                    features::kGlicActorPolicyControlExemption},
+       /*disabled=*/{});
+  EXPECT_TRUE(LaunchpadService::CanActOnWeb(profile_));
+}
+
+TEST_F(LaunchpadServiceCanActOnWebTest, ReturnsFalseWhenPolicyCheckerDenies) {
+  Init(/*enabled=*/{features::kGlicActor},
+       /*disabled=*/{features::kGlicActorPolicyControlExemption});
+  EXPECT_FALSE(LaunchpadService::CanActOnWeb(profile_));
 }
 
 TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnSuccess) {

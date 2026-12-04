@@ -9,19 +9,18 @@ mojom("features") {
 }
 
 mojom("mojo_bindings") {
-  sources = [ "launchpad_types.mojom" ]
+  sources = [
+    "launchpad.mojom",
+    "launchpad_types.mojom",
+  ]
 
   webui_module_path = "/"
 
   public_deps = [
+    ":features",
     "//mojo/public/mojom/base",
     "//url/mojom:url_mojom_gurl",
   ]
-
-  if (!is_android) {
-    sources += [ "launchpad.mojom" ]
-    public_deps += [ ":features" ]
-  }
 
   cpp_typemaps = [
     {

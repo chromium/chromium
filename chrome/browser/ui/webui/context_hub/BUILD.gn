@@ -182,8 +182,6 @@ source_set("context_hub") {
   if (!is_android) {
     public_deps += [ "//chrome/browser/launchpad/mojom:mojo_bindings" ]
     deps += [
-      "//chrome/browser/glic",
-      "//chrome/browser/glic/actor",
       "//chrome/browser/launchpad",
       "//chrome/browser/ui/webui:favicon_source",
       "//chrome/browser/ui/webui/launchpad",
