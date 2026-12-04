@@ -8896,3 +8896,6 @@ crbug.com/591849311 [ Debug Linux ] external/wpt/webrtc/RTCIceConnectionState-ca
 # Gardener 2026-12-01
 crbug.com/592280800 [ Linux ] external/wpt/webdriver/tests/classic/take_screenshot/user_prompts.py [ Failure Pass Timeout ]
 crbug.com/592362209 [ Linux ] external/wpt/webdriver/tests/bidi/emulation/set_screen_settings_override/user_contexts.py [ Failure Pass Timeout ]
+
+# Gardener 2026-12-03
+crbug.com/593193798 external/wpt/scroll-animations/scroll-timelines/pseudo-element-scroll-source.html [ Failure Pass ]
