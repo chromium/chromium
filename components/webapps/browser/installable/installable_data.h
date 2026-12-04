@@ -16,6 +16,7 @@
 #include "base/types/optional_ref.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/common/web_page_metadata.mojom.h"
+#include "third_party/blink/public/mojom/manifest/manifest.mojom-forward.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "url/gurl.h"
 
@@ -51,7 +52,9 @@ struct InstallableData {
                   const SkBitmap* primary_icon,
                   bool has_maskable_primary_icon,
                   const std::vector<Screenshot>& screenshots,
-                  bool installable_check_passed);
+                  bool installable_check_passed,
+                  std::optional<blink::mojom::ManifestRequestResult>
+                      manifest_request_result = std::nullopt);
 
   InstallableData(const InstallableData&) = delete;
   InstallableData& operator=(const InstallableData&) = delete;
@@ -73,6 +76,11 @@ struct InstallableData {
   // The parsed web app manifest, or nullptr if no manifest was found or an
   // error occurred.
   raw_ptr<const blink::Manifest, DanglingUntriaged> manifest;
+
+  // The result of the manifest request, if available. Synthetic data and
+  // cancelled tasks have no request result.
+  const std::optional<blink::mojom::ManifestRequestResult>
+      manifest_request_result;
 
   // Manifest data provided by the HTML document.
   const raw_ref<const mojom::WebPageMetadata, DanglingUntriaged>

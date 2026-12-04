@@ -52,6 +52,7 @@ void InstallableTask::RunCallback() {
             blink::mojom::ManifestImageResource_Purpose::MASKABLE,
         page_data_->screenshots(),
         installability_check_passed_,
+        page_data_->manifest_request_result(),
     };
     std::move(callback_).Run(data);
   }
@@ -68,7 +69,8 @@ void InstallableTask::ResetWithError(InstallableStatusCode code) {
         /*primary_icon=*/nullptr,
         /*has_maskable_primary_icon=*/false,
         /*screenshots=*/std::vector<Screenshot>(),
-        /*installable_check_passed=*/false));
+        /*installable_check_passed=*/false,
+        /*manifest_request_result=*/std::nullopt));
   }
 }
 

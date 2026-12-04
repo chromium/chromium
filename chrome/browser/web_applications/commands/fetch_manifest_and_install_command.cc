@@ -394,7 +394,8 @@ void FetchManifestAndInstallCommand::FetchManifest() {
 void FetchManifestAndInstallCommand::OnDidPerformInstallableCheck(
     std::optional<blink::Manifest> opt_manifest,
     bool valid_manifest_for_web_app,
-    webapps::InstallableStatusCode error_code) {
+    webapps::InstallableStatusCode error_code,
+    std::optional<blink::mojom::ManifestRequestResult>) {
   valid_manifest_for_crafted_web_app_ = valid_manifest_for_web_app;
   GetMutableDebugValue().Set(
       "manifest_url",

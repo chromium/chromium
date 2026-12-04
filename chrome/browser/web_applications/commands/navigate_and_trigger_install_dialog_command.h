@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_WEB_APPLICATIONS_COMMANDS_NAVIGATE_AND_TRIGGER_INSTALL_DIALOG_COMMAND_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -62,9 +63,12 @@ class NavigateAndTriggerInstallDialogCommand
   bool IsWebContentsDestroyed();
 
   void OnUrlLoaded(webapps::WebAppUrlLoaderResult result);
-  void OnInstallabilityChecked(std::optional<blink::Manifest> opt_manifest,
-                               bool valid_manifest_for_web_app,
-                               webapps::InstallableStatusCode error_code);
+  void OnInstallabilityChecked(
+      std::optional<blink::Manifest> opt_manifest,
+      bool valid_manifest_for_web_app,
+      webapps::InstallableStatusCode error_code,
+      std::optional<blink::mojom::ManifestRequestResult>
+          manifest_request_result);
   void OnAppLockGranted();
 
   std::unique_ptr<AppLock> app_lock_;

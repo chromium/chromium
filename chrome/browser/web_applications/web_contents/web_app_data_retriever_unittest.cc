@@ -11,10 +11,12 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "chrome/browser/web_applications/test/fake_data_retriever.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
@@ -26,6 +28,7 @@
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_manager.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "components/webapps/browser/installable/installable_params.h"
 #include "components/webapps/common/web_app_id.h"
 #include "components/webapps/common/web_page_metadata.mojom.h"
 #include "components/webapps/common/web_page_metadata_agent.mojom-test-utils.h"
@@ -35,10 +38,13 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/prerender_test_util.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
@@ -50,7 +56,6 @@ namespace web_app {
 namespace {
 
 const char16_t kFooTitle[] = u"Foo Title";
-
 
 class FakeWebPageMetadataAgent
     : public webapps::mojom::WebPageMetadataAgentInterceptorForTesting {
@@ -83,6 +88,51 @@ class FakeWebPageMetadataAgent
 
   mojo::AssociatedReceiver<webapps::mojom::WebPageMetadataAgent> receiver_{
       this};
+};
+
+class TestManifestManager : public blink::mojom::ManifestManager {
+ public:
+  TestManifestManager(blink::mojom::ManifestRequestResult result,
+                      blink::Manifest manifest)
+      : result_(result), manifest_(std::move(manifest)) {}
+
+  void Bind(mojo::ScopedMessagePipeHandle pipe) {
+    // Bind() DCHECKs that the receiver is not already bound.
+    receiver_.reset();
+    receiver_.Bind(
+        mojo::PendingReceiver<blink::mojom::ManifestManager>(std::move(pipe)));
+  }
+
+  int request_count() const { return request_count_; }
+
+  void RequestManifest(RequestManifestCallback callback) override {
+    ++request_count_;
+    std::move(callback).Run(result_, manifest_.manifest_url(), manifest_);
+  }
+
+  void RequestManifestAndErrors(
+      RequestManifestAndErrorsCallback callback) override {
+    ADD_FAILURE() << "Unexpected RequestManifestAndErrors";
+  }
+
+  void RequestManifestDebugInfo(
+      RequestManifestDebugInfoCallback callback) override {
+    ADD_FAILURE() << "Unexpected RequestManifestDebugInfo";
+  }
+
+  void ParseManifestFromString(
+      const GURL& document_url,
+      const GURL& manifest_url,
+      const std::string& manifest_content,
+      ParseManifestFromStringCallback callback) override {
+    ADD_FAILURE() << "Unexpected ParseManifestFromString";
+  }
+
+ private:
+  const blink::mojom::ManifestRequestResult result_;
+  const blink::Manifest manifest_;
+  int request_count_ = 0;
+  mojo::Receiver<blink::mojom::ManifestManager> receiver_{this};
 };
 
 class WebAppDataRetrieverTest : public ChromeRenderViewHostTestHarness {
@@ -332,11 +382,14 @@ TEST_F(WebAppDataRetrieverTest,
       base::BindLambdaForTesting(
           [&](std::optional<blink::Manifest> opt_manifest,
               bool valid_manifest_for_web_app,
-              webapps::InstallableStatusCode error_code) {
+              webapps::InstallableStatusCode error_code,
+              std::optional<blink::mojom::ManifestRequestResult>
+                  manifest_request_result) {
             EXPECT_FALSE(opt_manifest.has_value());
             EXPECT_FALSE(valid_manifest_for_web_app);
             EXPECT_EQ(error_code,
                       webapps::InstallableStatusCode::RENDERER_CANCELLED);
+            EXPECT_EQ(manifest_request_result, std::nullopt);
             run_loop.Quit();
           }));
   DeleteContents();
@@ -432,9 +485,12 @@ TEST_F(WebAppDataRetrieverTest, CheckInstallabilityAndRetrieveManifest) {
       base::BindLambdaForTesting(
           [&](std::optional<blink::Manifest> opt_manifest,
               bool valid_manifest_for_web_app,
-              webapps::InstallableStatusCode error_code) {
+              webapps::InstallableStatusCode error_code,
+              std::optional<blink::mojom::ManifestRequestResult>
+                  manifest_request_result) {
             EXPECT_EQ(error_code,
                       webapps::InstallableStatusCode::NO_ERROR_DETECTED);
+            EXPECT_EQ(manifest_request_result, std::nullopt);
 
             ASSERT_TRUE(opt_manifest.has_value());
             EXPECT_EQ(manifest_short_name, opt_manifest->short_name());
@@ -472,8 +528,11 @@ TEST_F(WebAppDataRetrieverTest, CheckInstallabilityFails) {
       base::BindLambdaForTesting(
           [&](std::optional<blink::Manifest> opt_manifest,
               bool valid_manifest_for_web_app,
-              webapps::InstallableStatusCode error_code) {
+              webapps::InstallableStatusCode error_code,
+              std::optional<blink::mojom::ManifestRequestResult>
+                  manifest_request_result) {
             EXPECT_EQ(error_code, webapps::InstallableStatusCode::NO_MANIFEST);
+            EXPECT_EQ(manifest_request_result, std::nullopt);
             EXPECT_FALSE(valid_manifest_for_web_app);
             callback_called = true;
             run_loop.Quit();
@@ -482,6 +541,87 @@ TEST_F(WebAppDataRetrieverTest, CheckInstallabilityFails) {
 
   EXPECT_TRUE(callback_called);
 }
+
+TEST_F(WebAppDataRetrieverTest, FakeManifestRequestResult) {
+  FakeDataRetriever retriever;
+  for (auto result :
+       {std::optional<blink::mojom::ManifestRequestResult>(),
+        std::make_optional(
+            blink::mojom::ManifestRequestResult::kManifestFailedToFetch),
+        std::make_optional(
+            blink::mojom::ManifestRequestResult::kManifestFailedToParse),
+        std::optional<blink::mojom::ManifestRequestResult>()}) {
+    retriever.SetManifestRequestResult(result);
+    base::test::TestFuture<std::optional<blink::Manifest>, bool,
+                           webapps::InstallableStatusCode,
+                           std::optional<blink::mojom::ManifestRequestResult>>
+        future;
+    retriever.CheckInstallabilityAndRetrieveManifest(
+        web_contents(), future.GetCallback(), webapps::InstallableParams());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_EQ(future.Get<std::optional<blink::mojom::ManifestRequestResult>>(),
+              result);
+  }
+}
+
+class WebAppDataRetrieverManifestRequestResultTest
+    : public WebAppDataRetrieverTest,
+      public testing::WithParamInterface<blink::mojom::ManifestRequestResult> {
+};
+
+TEST_P(WebAppDataRetrieverManifestRequestResultTest, PropagatesResultAndCache) {
+  const GURL document_url("https://example.com/start");
+  web_contents_tester()->NavigateAndCommit(document_url);
+  content::RenderFrameHostTester::For(main_rfh())
+      ->InitializeRenderFrameIfNeeded();
+
+  auto manifest = blink::Manifest::Builder(document_url)
+                      .SetManifestUrl(GURL("https://example.com/manifest.json"))
+                      .BuildChecked();
+  TestManifestManager manifest_manager(GetParam(), std::move(manifest));
+  service_manager::InterfaceProvider::TestApi interfaces(
+      main_rfh()->GetRemoteInterfaces());
+  interfaces.SetBinderForName(
+      blink::mojom::ManifestManager::Name_,
+      base::BindRepeating(&TestManifestManager::Bind,
+                          base::Unretained(&manifest_manager)));
+  base::ScopedClosureRunner clear_binder(base::BindLambdaForTesting([&]() {
+    interfaces.ClearBinderForName(blink::mojom::ManifestManager::Name_);
+  }));
+  webapps::InstallableManager::CreateForWebContents(web_contents());
+
+  WebAppDataRetriever retriever;
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    base::test::TestFuture<std::optional<blink::Manifest>, bool,
+                           webapps::InstallableStatusCode,
+                           std::optional<blink::mojom::ManifestRequestResult>>
+        future;
+    retriever.CheckInstallabilityAndRetrieveManifest(
+        web_contents(), future.GetCallback(), webapps::InstallableParams());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_EQ(future.Get<std::optional<blink::mojom::ManifestRequestResult>>(),
+              GetParam());
+    ASSERT_TRUE(future.Get<std::optional<blink::Manifest>>().has_value());
+    EXPECT_EQ(future.Get<std::optional<blink::Manifest>>()->start_url(),
+              document_url);
+    EXPECT_EQ(future.Get<bool>(),
+              GetParam() == blink::mojom::ManifestRequestResult::kSuccess);
+    EXPECT_EQ(future.Get<webapps::InstallableStatusCode>(),
+              GetParam() == blink::mojom::ManifestRequestResult::kSuccess
+                  ? webapps::InstallableStatusCode::NO_ERROR_DETECTED
+                  : webapps::InstallableStatusCode::
+                        MANIFEST_PARSING_OR_NETWORK_ERROR);
+    EXPECT_EQ(manifest_manager.request_count(), 1);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    WebAppDataRetrieverManifestRequestResultTest,
+    testing::Values(
+        blink::mojom::ManifestRequestResult::kSuccess,
+        blink::mojom::ManifestRequestResult::kManifestFailedToFetch,
+        blink::mojom::ManifestRequestResult::kManifestFailedToParse));
 
 // This is required as the CallbackList uses const ref, and TestFuture requires
 // copying or move support. This manually copies from the const ref so the

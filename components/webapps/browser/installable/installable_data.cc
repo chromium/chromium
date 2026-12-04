@@ -28,10 +28,12 @@ InstallableData::InstallableData(
     const SkBitmap* primary_icon,
     bool has_maskable_primary_icon,
     const std::vector<Screenshot>& screenshots,
-    bool installable_check_passed)
+    bool installable_check_passed,
+    std::optional<blink::mojom::ManifestRequestResult> manifest_request_result)
     : errors(std::move(errors)),
       manifest_url(manifest_url),
       manifest(manifest.as_ptr()),
+      manifest_request_result(manifest_request_result),
       web_page_metadata(metadata),
       primary_icon_url(primary_icon_url),
       primary_icon(primary_icon),

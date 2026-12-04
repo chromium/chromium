@@ -24,8 +24,7 @@ namespace webapps {
 InstallableDataFetcher::InstallableDataFetcher(
     content::WebContents* web_contents,
     InstallablePageData& data)
-    : web_contents_(web_contents->GetWeakPtr()),
-      page_data_(data) {}
+    : web_contents_(web_contents->GetWeakPtr()), page_data_(data) {}
 
 InstallableDataFetcher::~InstallableDataFetcher() = default;
 
@@ -64,7 +63,8 @@ void InstallableDataFetcher::OnDidGetManifest(
       result == blink::mojom::ManifestRequestResult::kManifestFailedToParse) {
     error = InstallableStatusCode::MANIFEST_PARSING_OR_NETWORK_ERROR;
   }
-  page_data_->OnManifestFetched(std::move(manifest), manifest_url, error);
+  page_data_->OnManifestFetched(std::move(manifest), manifest_url, error,
+                                result);
   std::move(finish_callback).Run(error);
 }
 

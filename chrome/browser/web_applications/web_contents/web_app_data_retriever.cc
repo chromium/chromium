@@ -353,7 +353,7 @@ void WebAppDataRetriever::OnDidPerformInstallableCheck(
   CHECK(!check_installability_callback_.is_null());
   std::move(check_installability_callback_)
       .Run(std::move(opt_manifest), data.installable_check_passed,
-           data.GetFirstError());
+           data.GetFirstError(), data.manifest_request_result);
 }
 
 void WebAppDataRetriever::OnGotDeveloperSpecifiedManifest(
@@ -429,7 +429,7 @@ void WebAppDataRetriever::CallCallbackOnError(
         .Run(/*opt_manifest=*/std::nullopt,
              /*valid_manifest_for_web_app=*/false,
              /*error_code=*/
-             error_code);
+             error_code, /*manifest_request_result=*/std::nullopt);
   } else if (get_icons_callback_) {
     std::move(get_icons_callback_)
         .Run(IconsDownloadedResult::kPrimaryPageChanged, IconsMap{},

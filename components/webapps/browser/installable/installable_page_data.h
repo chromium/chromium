@@ -37,7 +37,9 @@ class InstallablePageData {
   void OnManifestFetched(
       std::optional<blink::Manifest> manifest,
       GURL manifest_url,
-      InstallableStatusCode error = InstallableStatusCode::NO_ERROR_DETECTED);
+      InstallableStatusCode error = InstallableStatusCode::NO_ERROR_DETECTED,
+      std::optional<blink::mojom::ManifestRequestResult>
+          manifest_request_result = std::nullopt);
   void OnPageMetadataFetched(mojom::WebPageMetadataPtr web_page_metadata);
   void OnPrimaryIconFetched(const GURL& icon_url,
                             const IconPurpose purpose,
@@ -50,6 +52,10 @@ class InstallablePageData {
 
   const GURL& manifest_url() const { return manifest_->url; }
   InstallableStatusCode manifest_error() const { return manifest_->error; }
+  std::optional<blink::mojom::ManifestRequestResult> manifest_request_result()
+      const {
+    return manifest_->request_result;
+  }
   bool manifest_fetched() const { return manifest_->fetched; }
   bool web_page_metadata_fetched() const { return web_page_metadata_->fetched; }
   const SkBitmap* primary_icon() const { return primary_icon_->icon.get(); }
@@ -72,6 +78,7 @@ class InstallablePageData {
     // Heap-allocated rather than inline std::optional so pages without a
     // manifest do not reserve ~2.2 KiB per tab.
     std::unique_ptr<blink::Manifest> manifest;
+    std::optional<blink::mojom::ManifestRequestResult> request_result;
     //  This can be empty if the page doesn't have a manifest url.
     GURL url;
     InstallableStatusCode error = InstallableStatusCode::NO_ERROR_DETECTED;

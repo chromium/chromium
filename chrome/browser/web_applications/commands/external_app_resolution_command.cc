@@ -327,7 +327,8 @@ void ExternalAppResolutionCommand::OnGetWebAppInstallInfoInCommand(
 void ExternalAppResolutionCommand::OnDidPerformInstallableCheck(
     std::optional<blink::Manifest> opt_manifest,
     bool valid_manifest_for_web_app,
-    webapps::InstallableStatusCode error_code) {
+    webapps::InstallableStatusCode error_code,
+    std::optional<blink::mojom::ManifestRequestResult>) {
   CHECK(install_params_.has_value());
   CHECK(web_contents_ && !web_contents_->IsBeingDestroyed());
   CHECK(web_app_info_);

@@ -120,7 +120,8 @@ void FetchInstallabilityForChromeManagement::OnUrlLoadedCheckInstallability(
 void FetchInstallabilityForChromeManagement::OnWebAppInstallabilityChecked(
     std::optional<blink::Manifest> opt_manifest,
     bool valid_manifest_for_web_app,
-    webapps::InstallableStatusCode error_code) {
+    webapps::InstallableStatusCode error_code,
+    std::optional<blink::mojom::ManifestRequestResult>) {
   if (IsWebContentsDestroyed()) {
     GetMutableDebugValue().Set("web_contents_destroyed", true);
     CompleteAndSelfDestruct(CommandResult::kSuccess,

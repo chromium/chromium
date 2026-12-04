@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
 #include "base/containers/flat_set.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
@@ -369,7 +371,8 @@ IN_PROC_BROWSER_TEST_F(WebAppProfileDeletionTest_WebContentsGracefulShutdown,
       CreateWebContentsScheduledForDeletion();
 
   base::test::TestFuture<std::optional<blink::Manifest>, bool,
-                         webapps::InstallableStatusCode>
+                         webapps::InstallableStatusCode,
+                         std::optional<blink::mojom::ManifestRequestResult>>
       installability_future;
   data_retriever.CheckInstallabilityAndRetrieveManifest(
       deleting_web_contents.get(), installability_future.GetCallback());
@@ -377,6 +380,9 @@ IN_PROC_BROWSER_TEST_F(WebAppProfileDeletionTest_WebContentsGracefulShutdown,
 
   EXPECT_EQ(installability_future.Get<webapps::InstallableStatusCode>(),
             webapps::InstallableStatusCode::RENDERER_CANCELLED);
+  EXPECT_EQ(installability_future
+                .Get<std::optional<blink::mojom::ManifestRequestResult>>(),
+            std::nullopt);
 }
 
 IN_PROC_BROWSER_TEST_F(WebAppProfileDeletionTest_WebContentsGracefulShutdown,
@@ -388,7 +394,8 @@ IN_PROC_BROWSER_TEST_F(WebAppProfileDeletionTest_WebContentsGracefulShutdown,
       CreateWebContentsScheduledForDeletion();
 
   base::test::TestFuture<std::optional<blink::Manifest>, bool,
-                         webapps::InstallableStatusCode>
+                         webapps::InstallableStatusCode,
+                         std::optional<blink::mojom::ManifestRequestResult>>
       installability_future;
   data_retriever.CheckInstallabilityAndRetrieveManifest(
       deleting_web_contents.get(), installability_future.GetCallback());

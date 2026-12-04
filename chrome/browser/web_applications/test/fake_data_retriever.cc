@@ -27,8 +27,9 @@ namespace web_app {
 FakeDataRetriever::FakeDataRetriever() = default;
 
 FakeDataRetriever::~FakeDataRetriever() {
-  if (destruction_callback_)
+  if (destruction_callback_) {
     std::move(destruction_callback_).Run();
+  }
 }
 
 void FakeDataRetriever::GetWebAppInstallInfo(
@@ -46,8 +47,9 @@ void FakeDataRetriever::CheckInstallabilityAndRetrieveManifest(
     CheckInstallabilityCallback callback,
     std::optional<webapps::InstallableParams> params) {
   const bool valid_manifest_for_web_app = manifest_.has_value();
-  completion_callback_ = base::BindOnce(
-      std::move(callback), manifest_, valid_manifest_for_web_app, error_code_);
+  completion_callback_ =
+      base::BindOnce(std::move(callback), manifest_, valid_manifest_for_web_app,
+                     error_code_, manifest_request_result_);
   ScheduleCompletionCallback();
 }
 
@@ -95,6 +97,11 @@ void FakeDataRetriever::SetManifest(std::optional<blink::Manifest> manifest,
                                     webapps::InstallableStatusCode error_code) {
   manifest_ = std::move(manifest);
   error_code_ = error_code;
+}
+
+void FakeDataRetriever::SetManifestRequestResult(
+    std::optional<blink::mojom::ManifestRequestResult> result) {
+  manifest_request_result_ = result;
 }
 
 void FakeDataRetriever::SetIcons(IconsMap icons_map) {

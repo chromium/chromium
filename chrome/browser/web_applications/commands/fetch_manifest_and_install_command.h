@@ -100,9 +100,12 @@ class FetchManifestAndInstallCommand
   void OnGetWebAppInstallInfo(
       std::unique_ptr<WebAppInstallInfo> fallback_web_app_info);
   void FetchManifest();
-  void OnDidPerformInstallableCheck(std::optional<blink::Manifest> opt_manifest,
-                                    bool valid_manifest_for_web_app,
-                                    webapps::InstallableStatusCode error_code);
+  void OnDidPerformInstallableCheck(
+      std::optional<blink::Manifest> opt_manifest,
+      bool valid_manifest_for_web_app,
+      webapps::InstallableStatusCode error_code,
+      std::optional<blink::mojom::ManifestRequestResult>
+          manifest_request_result);
 
   // Either dispatches an asynchronous check for whether this installation
   // should be stopped and an intent to the Play Store should be made, or

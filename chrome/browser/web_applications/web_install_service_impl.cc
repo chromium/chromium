@@ -720,7 +720,8 @@ void WebInstallServiceImpl::OnDidCheckInstallabilityForCurrentDocumentInstall(
     std::optional<GURL> linked_manifest_url,
     std::optional<blink::Manifest> manifest,
     bool valid_manifest_for_web_app,
-    webapps::InstallableStatusCode error_code) {
+    webapps::InstallableStatusCode error_code,
+    std::optional<blink::mojom::ManifestRequestResult>) {
   // Remove the data retriever from the set now that the callback has completed.
   if (data_retriever) {
     data_retrievers_.erase(data_retriever.get());

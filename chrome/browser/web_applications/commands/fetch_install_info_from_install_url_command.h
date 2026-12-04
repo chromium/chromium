@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_WEB_APPLICATIONS_COMMANDS_FETCH_INSTALL_INFO_FROM_INSTALL_URL_COMMAND_H_
 #define CHROME_BROWSER_WEB_APPLICATIONS_COMMANDS_FETCH_INSTALL_INFO_FROM_INSTALL_URL_COMMAND_H_
 
+#include <optional>
+
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/web_applications/commands/web_app_command.h"
@@ -67,7 +69,9 @@ class FetchInstallInfoFromInstallUrlCommand
       std::unique_ptr<WebAppInstallInfo> web_app_info,
       std::optional<blink::Manifest> opt_manifest,
       bool valid_manifest_for_web_app,
-      webapps::InstallableStatusCode error_code);
+      webapps::InstallableStatusCode error_code,
+      std::optional<blink::mojom::ManifestRequestResult>
+          manifest_request_result);
   void OnIconsRetrievedForNoManifest(
       std::unique_ptr<WebAppInstallInfo> web_app_info,
       IconsDownloadedResult result,

@@ -49,13 +49,16 @@ void InstallablePageData::Reset() {
 void InstallablePageData::OnManifestFetched(
     std::optional<blink::Manifest> manifest,
     GURL manifest_url,
-    InstallableStatusCode error_code) {
+    InstallableStatusCode error_code,
+    std::optional<blink::mojom::ManifestRequestResult>
+        manifest_request_result) {
   CHECK(!manifest_->fetched);
   manifest_->manifest =
       manifest ? std::make_unique<blink::Manifest>(*std::move(manifest))
                : nullptr;
   manifest_->url = std::move(manifest_url);
   manifest_->error = error_code;
+  manifest_->request_result = manifest_request_result;
   manifest_->fetched = true;
 }
 

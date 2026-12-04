@@ -126,7 +126,8 @@ void FetchInstallInfoFromInstallUrlCommand::
         std::unique_ptr<WebAppInstallInfo> web_app_info,
         std::optional<blink::Manifest> opt_manifest,
         bool valid_manifest_for_web_app,
-        webapps::InstallableStatusCode error_code) {
+        webapps::InstallableStatusCode error_code,
+        std::optional<blink::mojom::ManifestRequestResult>) {
   CHECK(web_app_info);
   if (!valid_manifest_for_web_app) {
     LOG(WARNING) << "Did not install " << install_url_.spec()

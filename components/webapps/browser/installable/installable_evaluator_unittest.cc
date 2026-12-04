@@ -5,21 +5,31 @@
 #include "components/webapps/browser/installable/installable_evaluator.h"
 
 #include <optional>
+#include <string>
+#include <utility>
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "components/webapps/browser/features.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_manager.h"
 #include "components/webapps/browser/installable/installable_page_data.h"
+#include "components/webapps/browser/installable/installable_task.h"
 #include "components/webapps/common/constants.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
@@ -27,10 +37,57 @@
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
+#include "third_party/blink/public/mojom/manifest/manifest_manager.mojom.h"
 
 namespace webapps {
 
 using IconPurpose = blink::mojom::ManifestImageResource_Purpose;
+
+namespace {
+
+class TestManifestManager : public blink::mojom::ManifestManager {
+ public:
+  void Bind(mojo::ScopedMessagePipeHandle pipe) {
+    // Bind() DCHECKs that the receiver is not already bound.
+    receiver_.reset();
+    receiver_.Bind(
+        mojo::PendingReceiver<blink::mojom::ManifestManager>(std::move(pipe)));
+  }
+
+  void RequestManifest(RequestManifestCallback callback) override {
+    ++request_count;
+    std::move(callback).Run(result, manifest_url, manifest);
+  }
+
+  void RequestManifestAndErrors(
+      RequestManifestAndErrorsCallback callback) override {
+    ADD_FAILURE() << "Unexpected RequestManifestAndErrors";
+  }
+
+  void RequestManifestDebugInfo(
+      RequestManifestDebugInfoCallback callback) override {
+    ADD_FAILURE() << "Unexpected RequestManifestDebugInfo";
+  }
+
+  void ParseManifestFromString(
+      const GURL& document_url,
+      const GURL& manifest_url_to_parse,
+      const std::string& manifest_content,
+      ParseManifestFromStringCallback callback) override {
+    ADD_FAILURE() << "Unexpected ParseManifestFromString";
+  }
+
+  blink::mojom::ManifestRequestResult result =
+      blink::mojom::ManifestRequestResult::kSuccess;
+  GURL manifest_url;
+  std::optional<blink::Manifest> manifest;
+  int request_count = 0;
+
+ private:
+  mojo::Receiver<blink::mojom::ManifestManager> receiver_{this};
+};
+
+}  // namespace
 
 class InstallableEvaluatorUnitTest : public content::RenderViewHostTestHarness {
  public:
@@ -176,6 +233,168 @@ TEST_F(InstallableEvaluatorUnitTest, ManifestFetchAndResetClearsManifest) {
   EXPECT_TRUE(page_data()->manifest_fetched());
   EXPECT_FALSE(page_data()->GetManifest().has_value());
   EXPECT_EQ(page_data()->manifest_error(), InstallableStatusCode::NO_MANIFEST);
+}
+
+TEST_F(InstallableEvaluatorUnitTest, ManifestRequestResultPropagationAndCache) {
+  using Result = blink::mojom::ManifestRequestResult;
+  content::RenderFrameHostTester::For(main_rfh())
+      ->InitializeRenderFrameIfNeeded();
+  TestManifestManager manifest_manager;
+  service_manager::InterfaceProvider::TestApi interfaces(
+      main_rfh()->GetRemoteInterfaces());
+  interfaces.SetBinderForName(
+      blink::mojom::ManifestManager::Name_,
+      base::BindRepeating(&TestManifestManager::Bind,
+                          base::Unretained(&manifest_manager)));
+  base::ScopedClosureRunner clear_binder(base::BindLambdaForTesting([&]() {
+    interfaces.ClearBinderForName(blink::mojom::ManifestManager::Name_);
+  }));
+
+  for (auto result :
+       {Result::kSuccess, Result::kNoManifestSpecified,
+        Result::kManifestFailedToFetch, Result::kManifestFailedToParse,
+        Result::kNoManifestAllowed, Result::kUnexpectedFailure}) {
+    SCOPED_TRACE(static_cast<int>(result));
+    manifest_manager.result = result;
+    manifest_manager.manifest_url =
+        result == Result::kNoManifestSpecified
+            ? GURL()
+            : GURL("https://www.example.com/manifest.json");
+    const GURL expected_manifest_url = manifest_manager.manifest_url;
+    if (result == Result::kNoManifestAllowed ||
+        result == Result::kUnexpectedFailure) {
+      manifest_manager.manifest.reset();
+    } else {
+      manifest_manager.manifest =
+          blink::Manifest::Builder(GURL("https://www.example.com/"))
+              .SetManifestUrl(result == Result::kSuccess ? expected_manifest_url
+                                                         : GURL())
+              .BuildChecked();
+    }
+
+    const bool success =
+        result == Result::kSuccess || result == Result::kNoManifestSpecified;
+    const auto expected_error =
+        success ? InstallableStatusCode::NO_ERROR_DETECTED
+                : InstallableStatusCode::MANIFEST_PARSING_OR_NETWORK_ERROR;
+    const int initial_request_count = manifest_manager.request_count;
+    InstallableManager manager(web_contents());
+    for (int request = 0; request < 3; ++request) {
+      InstallableParams params;
+      params.is_debug_mode = request == 2;
+      base::test::TestFuture<void> complete;
+      manager.GetData(
+          params, base::BindLambdaForTesting([&](const InstallableData& data) {
+            EXPECT_EQ(result, data.manifest_request_result);
+            EXPECT_EQ(expected_manifest_url, data.manifest_url.get());
+            EXPECT_EQ(expected_error, data.GetFirstError());
+            EXPECT_EQ(success ? 0u : 1u, data.errors.size());
+            EXPECT_EQ(success || params.is_debug_mode,
+                      data.installable_check_passed);
+            complete.SetValue();
+          }));
+      ASSERT_TRUE(complete.Wait());
+      EXPECT_EQ(initial_request_count + 1, manifest_manager.request_count);
+    }
+  }
+}
+
+TEST_F(InstallableEvaluatorUnitTest,
+       InstallableDataManifestRequestResultByValue) {
+  InstallablePageData page_data;
+  const std::vector<InstallableStatusCode> errors = {
+      InstallableStatusCode::MANIFEST_PARSING_OR_NETWORK_ERROR,
+      InstallableStatusCode::NO_MANIFEST};
+  InstallableData legacy_data(
+      errors, page_data.manifest_url(), page_data.GetManifest(),
+      page_data.WebPageMetadata(), page_data.primary_icon_url(),
+      page_data.primary_icon(), /*has_maskable_primary_icon=*/false,
+      page_data.screenshots(), /*installable_check_passed=*/false);
+  EXPECT_EQ(std::nullopt, legacy_data.manifest_request_result);
+  EXPECT_EQ(errors, legacy_data.errors);
+  EXPECT_EQ(errors.front(), legacy_data.GetFirstError());
+  EXPECT_FALSE(legacy_data.installable_check_passed);
+
+  std::optional<blink::mojom::ManifestRequestResult> result =
+      blink::mojom::ManifestRequestResult::kManifestFailedToFetch;
+  InstallableData data(
+      errors, page_data.manifest_url(), page_data.GetManifest(),
+      page_data.WebPageMetadata(), page_data.primary_icon_url(),
+      page_data.primary_icon(), /*has_maskable_primary_icon=*/false,
+      page_data.screenshots(), /*installable_check_passed=*/true, result);
+  result.reset();
+  EXPECT_EQ(blink::mojom::ManifestRequestResult::kManifestFailedToFetch,
+            data.manifest_request_result);
+  EXPECT_EQ(errors, data.errors);
+  EXPECT_EQ(errors.front(), data.GetFirstError());
+  EXPECT_TRUE(data.installable_check_passed);
+}
+
+TEST_F(InstallableEvaluatorUnitTest,
+       ManifestRequestResultResetAndSyntheticData) {
+  using Result = blink::mojom::ManifestRequestResult;
+  InstallablePageData page_data;
+  EXPECT_EQ(std::nullopt, page_data.manifest_request_result());
+  page_data.OnManifestFetched(
+      GetValidManifest(), GURL("https://www.example.com/manifest.json"),
+      InstallableStatusCode::MANIFEST_PARSING_OR_NETWORK_ERROR,
+      Result::kManifestFailedToParse);
+  EXPECT_TRUE(page_data.manifest_fetched());
+  EXPECT_EQ(Result::kManifestFailedToParse,
+            page_data.manifest_request_result());
+  EXPECT_EQ(InstallableStatusCode::MANIFEST_PARSING_OR_NETWORK_ERROR,
+            page_data.manifest_error());
+  const auto saved_result = page_data.manifest_request_result();
+
+  page_data.Reset();
+  EXPECT_FALSE(page_data.manifest_fetched());
+  EXPECT_EQ(std::nullopt, page_data.manifest_request_result());
+  EXPECT_EQ(InstallableStatusCode::NO_ERROR_DETECTED,
+            page_data.manifest_error());
+  EXPECT_TRUE(page_data.manifest_url().is_empty());
+  EXPECT_FALSE(page_data.GetManifest().has_value());
+  EXPECT_EQ(Result::kManifestFailedToParse, saved_result);
+
+  page_data.OnManifestFetched(GetValidManifest(), GURL("https://example.com/"));
+  EXPECT_EQ(std::nullopt, page_data.manifest_request_result());
+  base::test::TestFuture<void> complete;
+  InstallableTask task(
+      web_contents(), base::WeakPtr<InstallableManager>(), InstallableParams(),
+      base::BindLambdaForTesting([&](const InstallableData& data) {
+        EXPECT_EQ(std::nullopt, data.manifest_request_result);
+        EXPECT_EQ(InstallableStatusCode::NO_ERROR_DETECTED,
+                  data.GetFirstError());
+        EXPECT_TRUE(data.errors.empty());
+        complete.SetValue();
+      }),
+      page_data);
+  task.RunCallback();
+  EXPECT_TRUE(complete.IsReady());
+}
+
+TEST_F(InstallableEvaluatorUnitTest,
+       ResetWithErrorDoesNotPropagateCachedResult) {
+  InstallablePageData page_data;
+  page_data.OnManifestFetched(GetValidManifest(), GURL("https://example.com/"),
+                              InstallableStatusCode::NO_ERROR_DETECTED,
+                              blink::mojom::ManifestRequestResult::kSuccess);
+  base::test::TestFuture<void> complete;
+  InstallableTask task(
+      web_contents(), base::WeakPtr<InstallableManager>(), InstallableParams(),
+      base::BindLambdaForTesting([&](const InstallableData& data) {
+        EXPECT_EQ(std::nullopt, data.manifest_request_result);
+        EXPECT_EQ(InstallableStatusCode::USER_NAVIGATED, data.GetFirstError());
+        EXPECT_EQ(std::vector<InstallableStatusCode>(
+                      {InstallableStatusCode::USER_NAVIGATED}),
+                  data.errors);
+        EXPECT_FALSE(data.installable_check_passed);
+        EXPECT_TRUE(data.manifest_url->is_empty());
+        EXPECT_FALSE(data.manifest);
+        complete.SetValue();
+      }),
+      page_data);
+  task.ResetWithError(InstallableStatusCode::USER_NAVIGATED);
+  EXPECT_TRUE(complete.IsReady());
 }
 
 class InstallableEvaluatorCriteriaUnitTest

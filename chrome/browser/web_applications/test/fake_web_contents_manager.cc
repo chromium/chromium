@@ -327,10 +327,10 @@ class FakeWebContentsManager::FakeWebAppDataRetriever
       DLOG(WARNING) << "No page state at url: " << url.spec()
                     << ", did you forget to call SetUrlLoaded?";
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(std::move(callback), std::nullopt,
-                         /*valid_manifest_for_web_app=*/false,
-                         webapps::InstallableStatusCode::NO_MANIFEST));
+          FROM_HERE, base::BindOnce(std::move(callback), std::nullopt,
+                                    /*valid_manifest_for_web_app=*/false,
+                                    webapps::InstallableStatusCode::NO_MANIFEST,
+                                    /*manifest_request_result=*/std::nullopt));
       return;
     }
     FakeWebContentsManager::FakePageState& page = page_it->second;
@@ -342,13 +342,15 @@ class FakeWebContentsManager::FakeWebAppDataRetriever
     // other methods after this.
     auto valid_manifest_for_web_app = page.valid_manifest_for_web_app;
     auto error_code = page.error_code;
+    auto manifest_request_result = page.manifest_request_result;
     if (page.on_manifest_fetch) {
       std::move(page.on_manifest_fetch).Run();
     }
 
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), std::move(opt_manifest),
-                                  valid_manifest_for_web_app, error_code));
+                                  valid_manifest_for_web_app, error_code,
+                                  manifest_request_result));
   }
 
   void GetPrimaryPageFirstSpecifiedManifest(

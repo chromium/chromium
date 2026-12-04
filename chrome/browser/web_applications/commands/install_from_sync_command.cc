@@ -252,7 +252,8 @@ void InstallFromSyncCommand::OnDidPerformInstallableCheck(
     std::unique_ptr<WebAppInstallInfo> page_info,
     std::optional<blink::Manifest> opt_manifest,
     bool valid_manifest_for_web_app,
-    webapps::InstallableStatusCode error_code) {
+    webapps::InstallableStatusCode error_code,
+    std::optional<blink::mojom::ManifestRequestResult>) {
   if (!opt_manifest) {
     InstallFallback(webapps::InstallResultCode::kExpectedAppIdCheckFailed);
     return;

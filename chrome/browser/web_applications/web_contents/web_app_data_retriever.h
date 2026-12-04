@@ -62,10 +62,13 @@ class WebAppDataRetriever : content::WebContentsObserver {
   // first specific error encountered.
   // If |error_code| is |webapps::InstallableStatusCode::NO_ERROR_DETECTED| then
   // |valid_manifest_for_web_app| must be true.
+  // The optional manifest request result is absent if unavailable or cancelled.
   using CheckInstallabilityCallback =
       base::OnceCallback<void(std::optional<blink::Manifest> opt_manifest,
                               bool valid_manifest_for_web_app,
-                              webapps::InstallableStatusCode)>;
+                              webapps::InstallableStatusCode,
+                              std::optional<blink::mojom::ManifestRequestResult>
+                                  manifest_request_result)>;
 
   using GetIconsCallback = WebAppIconDownloader::WebAppIconDownloaderCallback;
 

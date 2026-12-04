@@ -155,7 +155,8 @@ void ManifestSilentUpdateCommand::SetStage(
 void ManifestSilentUpdateCommand::OnManifestFetchedAcquireAppLock(
     std::optional<blink::Manifest> opt_manifest,
     bool valid_manifest_for_web_app,
-    webapps::InstallableStatusCode installable_status) {
+    webapps::InstallableStatusCode installable_status,
+    std::optional<blink::mojom::ManifestRequestResult>) {
   CHECK_EQ(stage_, ManifestSilentUpdateCommandStage::kFetchingNewManifestData);
 
   if (IsWebContentsDestroyed()) {

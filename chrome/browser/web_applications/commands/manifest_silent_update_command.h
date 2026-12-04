@@ -87,7 +87,9 @@ class ManifestSilentUpdateCommand
   void OnManifestFetchedAcquireAppLock(
       std::optional<blink::Manifest> opt_manifest,
       bool valid_manifest_for_web_app,
-      webapps::InstallableStatusCode installable_status);
+      webapps::InstallableStatusCode installable_status,
+      std::optional<blink::mojom::ManifestRequestResult>
+          manifest_request_result);
 
   void OnAppLockAcquired(blink::Manifest manifest);
   void OnUpdateJobCompleted(ManifestUpdateJobResultWithTimestamp result_info);

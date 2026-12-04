@@ -164,7 +164,9 @@ class WebInstallServiceImpl
       std::optional<GURL> linked_manifest_url,
       std::optional<blink::Manifest> manifest,
       bool valid_manifest_for_web_app,
-      webapps::InstallableStatusCode error_code);
+      webapps::InstallableStatusCode error_code,
+      std::optional<blink::mojom::ManifestRequestResult>
+          manifest_request_result);
 
   void RecheckInstalledAppMaybeLaunch(
       InstallFromManifestCallbackWithMetrics callback_with_metrics,

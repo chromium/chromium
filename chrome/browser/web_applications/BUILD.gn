@@ -1134,6 +1134,7 @@ source_set("web_applications_unit_tests") {
     "//services/data_decoder/public/cpp:test_support",
     "//services/metrics/public/cpp:ukm_builders",
     "//services/preferences/public/cpp",
+    "//services/service_manager/public/cpp",
     "//skia",
     "//testing/gmock",
     "//testing/gtest",

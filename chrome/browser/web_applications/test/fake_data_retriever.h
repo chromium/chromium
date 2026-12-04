@@ -59,6 +59,8 @@ class FakeDataRetriever : public WebAppDataRetriever {
   // Set arguments to respond on |CheckInstallabilityAndRetrieveManifest|.
   void SetManifest(std::optional<blink::Manifest> manifest,
                    webapps::InstallableStatusCode error_code);
+  void SetManifestRequestResult(
+      std::optional<blink::mojom::ManifestRequestResult> result);
   // Set icons to respond on |GetIcons|.
   void SetIcons(IconsMap icons_map);
 
@@ -85,6 +87,7 @@ class FakeDataRetriever : public WebAppDataRetriever {
   std::unique_ptr<WebAppInstallInfo> web_app_info_;
 
   std::optional<blink::Manifest> manifest_;
+  std::optional<blink::mojom::ManifestRequestResult> manifest_request_result_;
   GURL manifest_url_;
   webapps::InstallableStatusCode error_code_ =
       webapps::InstallableStatusCode::NO_MANIFEST;

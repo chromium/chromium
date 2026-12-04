@@ -82,6 +82,7 @@ class FakeWebContentsManager : public WebContentsManager {
     GURL manifest_url;
     bool valid_manifest_for_web_app = false;
     std::optional<blink::Manifest> opt_manifest;
+    std::optional<blink::mojom::ManifestRequestResult> manifest_request_result;
 
     webapps::InstallableStatusCode error_code =
         webapps::InstallableStatusCode::NO_ERROR_DETECTED;

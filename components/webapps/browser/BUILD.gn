@@ -124,7 +124,6 @@ source_set("browser") {
     "//services/network/public/cpp",
     "//skia",
     "//third_party/blink/public/common",
-    "//third_party/blink/public/mojom:mojom_platform_headers",
     "//url",
   ]
 
@@ -132,6 +131,7 @@ source_set("browser") {
     ":constants",
     ":webapps_client",
     "//components/tabs:public",
+    "//third_party/blink/public/mojom:mojom_platform_headers",
     "//ui/base/unowned_user_data",
   ]
 
@@ -253,6 +253,8 @@ source_set("unit_tests") {
     "//content/public/browser",
     "//content/public/common",
     "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//services/service_manager/public/cpp",
     "//testing/gtest",
     "//third_party/blink/public/mojom:mojom_platform_headers",
   ]

@@ -185,7 +185,8 @@ void PrepareInstallInfoJob::OnCheckInstallabilityAndRetrieveManifest(
     base::OnceCallback<void(blink::Manifest)> next_step_callback,
     std::optional<blink::Manifest> opt_manifest,
     bool valid_manifest_for_web_app,
-    webapps::InstallableStatusCode error_code) {
+    webapps::InstallableStatusCode error_code,
+    std::optional<blink::mojom::ManifestRequestResult>) {
   if (error_code != webapps::InstallableStatusCode::NO_ERROR_DETECTED) {
     ReportFailure(Error::kAppIsNotInstallable,
                   base::StrCat({"App is not installable: ",
