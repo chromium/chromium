@@ -97,9 +97,8 @@ std::u16string GetIdentityErrorInfoBarTitle(
       return l10n_util::GetStringUTF16(
           IDS_IOS_IDENTITY_ERROR_INFOBAR_VERIFY_ITS_YOU_TITLE);
     case syncer::SyncService::UserActionableError::kDeviceManagementError:
-      // TODO(crbug.com/538454053): Replace this temporary string with the
-      // correct string for MDM errors once it is available.
-      return u"Device Policy Alert";
+      // There is no title for device management errors.
+      return std::u16string();
     case syncer::SyncService::UserActionableError::kNeedsPassphrase:
       return l10n_util::GetStringUTF16(
           IDS_IOS_IDENTITY_ERROR_INFOBAR_ENTER_PASSPHRASE_TITLE);

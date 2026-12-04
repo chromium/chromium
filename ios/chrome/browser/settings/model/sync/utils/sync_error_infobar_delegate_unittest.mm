@@ -15,6 +15,7 @@
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "components/sync/service/sync_service_utils.h"
 #import "components/sync/test/mock_sync_service.h"
+#import "google_apis/gaia/google_service_auth_error.h"
 #import "ios/chrome/browser/infobars/model/infobar_ios.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/infobars/model/infobar_utils.h"
@@ -30,9 +31,11 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
+#import "ios/chrome/browser/signin/model/ios_device_management_error_details.h"
 #import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -41,6 +44,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/l10n/l10n_util.h"
 #import "ui/base/models/image_model.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
@@ -112,6 +116,33 @@ class SyncErrorInfobarDelegateTest : public PlatformTest {
 
   infobars::InfoBarManager* infobar_manager() {
     return InfoBarManagerImpl::FromWebState(&web_state_);
+  }
+
+  // Makes `mock_sync_service()` report a device management error.
+  void SetUpDeviceManagementError(bool is_user_actionable) {
+    ON_CALL(*mock_sync_service(), GetUserActionableError())
+        .WillByDefault(Return(
+            syncer::SyncService::UserActionableError::kDeviceManagementError));
+    const GoogleServiceAuthError auth_error =
+        GoogleServiceAuthError::FromDeviceManagementError(
+            std::make_unique<gaia::IOSDeviceManagementErrorDetails>(
+                @{}, is_user_actionable));
+    ON_CALL(*mock_sync_service(), GetAuthError())
+        .WillByDefault(Return(auth_error));
+  }
+
+  // Expects `delegate` to show the device management error message without a
+  // title, along with the button labeled by `expected_button_label_id`.
+  void ExpectDeviceManagementErrorInfoBar(
+      const SyncErrorInfoBarDelegate& delegate,
+      int expected_button_label_id) {
+    EXPECT_TRUE(delegate.GetTitleText().empty());
+    EXPECT_EQ(
+        delegate.GetMessageText(),
+        l10n_util::GetStringUTF16(
+            IDS_IOS_IDENTITY_ERROR_INFOBAR_DEVICE_MANAGEMENT_SERVICES_UNAVAILABLE_MESSAGE));
+    EXPECT_EQ(delegate.GetButtonLabel(SyncErrorInfoBarDelegate::BUTTON_OK),
+              l10n_util::GetStringUTF16(expected_button_label_id));
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -247,6 +278,36 @@ TEST_F(SyncErrorInfobarDelegateTest, SyncServiceBookmarksLimitExceeded) {
   EXPECT_FALSE(
       delegate->GetButtonLabel(SyncErrorInfoBarDelegate::BUTTON_OK).empty());
   EXPECT_TRUE(delegate->Accept());
+}
+
+// Tests that a user-actionable device management error infobar has no title,
+// uses the expected message, and shows the "Fix now" button.
+TEST_F(SyncErrorInfobarDelegateTest,
+       SyncServiceDeviceManagementErrorUserActionable) {
+  SetUpDeviceManagementError(/*is_user_actionable=*/true);
+
+  SyncErrorInfoBarDelegate delegate(profile_.get(), presenter_,
+                                    primary_account_reauth_handler_,
+                                    kSyncErrorInfoBarTrigger);
+
+  ExpectDeviceManagementErrorInfoBar(
+      delegate,
+      IDS_IOS_IDENTITY_ERROR_INFOBAR_DEVICE_MANAGEMENT_REQUIRED_FIX_NOW_BUTTON);
+}
+
+// Tests that a non-user-actionable device management error infobar has no
+// title, uses the expected message, and shows the "Learn more" button.
+TEST_F(SyncErrorInfobarDelegateTest,
+       SyncServiceDeviceManagementErrorNotUserActionable) {
+  SetUpDeviceManagementError(/*is_user_actionable=*/false);
+
+  SyncErrorInfoBarDelegate delegate(profile_.get(), presenter_,
+                                    primary_account_reauth_handler_,
+                                    kSyncErrorInfoBarTrigger);
+
+  ExpectDeviceManagementErrorInfoBar(
+      delegate,
+      IDS_IOS_IDENTITY_ERROR_INFOBAR_DEVICE_MANAGEMENT_REQUIRED_LEARN_MORE_BUTTON);
 }
 
 TEST_F(SyncErrorInfobarDelegateTest, LogsMetricOnDismissal) {
