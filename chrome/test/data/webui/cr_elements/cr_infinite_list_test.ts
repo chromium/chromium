@@ -250,7 +250,7 @@ suite('InfiniteListTest', () => {
       assertEquals(expectations[index]!.index.toString(), item.id.slice(5));
       assertEquals(expectations[index]!.tabindex, item.tabIndex);
       assertEquals(
-          'auto 56px',
+          'auto none auto 56px',
           (item.computedStyleMap().get('contain-intrinsic-size') as
            CSSStyleValue)
               .toString());

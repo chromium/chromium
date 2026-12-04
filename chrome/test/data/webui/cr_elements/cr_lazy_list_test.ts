@@ -8,7 +8,7 @@ import type {CrLazyListElement} from 'chrome://resources/cr_elements/cr_lazy_lis
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {CrLitElement, css, html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, hasStyle, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 const SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT = 6;
 const SAMPLE_ITEM_HEIGHT = 56;
@@ -242,8 +242,10 @@ suite('CrLazyListTest', () => {
     await setupTest(getTestItems(numItems));
     assertEquals(SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT, queryItems().length);
 
-    // Scrolling 50% of the viewport renders 50% more items.
-    testApp.scrollTop = SAMPLE_AVAIL_HEIGHT / 2;
+    // Scrolling 50% of the viewport renders 50% more items. Subtract 1px so
+    // physical-pixel scrollTop snapping under page zoom does not round up into
+    // the next item.
+    testApp.scrollTop = SAMPLE_AVAIL_HEIGHT / 2 - 1;
     await eventToPromise('viewport-filled', testApp);
     await microtasksFinished();
 
@@ -317,7 +319,8 @@ suite('CrLazyListTest', () => {
     assertEquals(SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT - 2, queryItems().length);
 
     // Scrolling 50% of the viewport renders half a viewport more items.
-    testApp.scrollTop = SAMPLE_AVAIL_HEIGHT / 2;
+    // Subtract 1px to avoid scrollTop snapping into the next item under zoom.
+    testApp.scrollTop = SAMPLE_AVAIL_HEIGHT / 2 - 1;
     await eventToPromise('viewport-filled', testApp);
     assertEquals(
         3 * SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT / 2 - 2, queryItems().length);
@@ -436,9 +439,10 @@ suite('CrLazyListTest', () => {
     assertEquals(4, chunks[0]!.querySelectorAll('test-item').length);
     assertEquals(2, chunks[1]!.querySelectorAll('test-item').length);
 
-    // Scrolling 50% of the viewport renders 50% more items.
+    // Scrolling 50% of the viewport renders 50% more items. Subtract 1px to
+    // avoid scrollTop snapping into the next item under zoom.
     let listFilled = eventToPromise('viewport-filled', testApp);
-    testApp.scrollTop = SAMPLE_AVAIL_HEIGHT / 2;
+    testApp.scrollTop = SAMPLE_AVAIL_HEIGHT / 2 - 1;
     await listFilled;
     await microtasksFinished();
 
@@ -663,8 +667,10 @@ suite('CrLazyListTest', () => {
             lazyList.$.container.style.height);
 
         // Scroll down two viewports so the initial chunks are offscreen.
+        // Subtract 1px to avoid scrollTop snapping into the next item under
+        // zoom.
         let listFilled = eventToPromise('viewport-filled', testApp);
-        testApp.scrollTop = 2 * SAMPLE_AVAIL_HEIGHT;
+        testApp.scrollTop = 2 * SAMPLE_AVAIL_HEIGHT - 1;
         await listFilled;
         await microtasksFinished();
         assertEquals(
@@ -701,4 +707,50 @@ suite('CrLazyListTest', () => {
             `${numItems * SAMPLE_ITEM_HEIGHT}px`,
             lazyList.$.container.style.height);
       });
+
+  test('Sets intrinsic height on items', async () => {
+    await setupTest(getTestItems(2 * SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT));
+    const items = queryItems();
+    assertEquals(SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT, items.length);
+    for (const item of items) {
+      assertTrue(hasStyle(item, 'content-visibility', 'auto'));
+      assertTrue(hasStyle(
+          item, 'contain-intrinsic-height', `auto ${SAMPLE_ITEM_HEIGHT}px`));
+      assertTrue(hasStyle(item, 'contain-intrinsic-width', 'auto none'));
+    }
+
+    const itemSize = 40;
+    lazyList.itemSize = itemSize;
+    await microtasksFinished();
+    for (const item of queryItems()) {
+      assertTrue(
+          hasStyle(item, 'contain-intrinsic-height', `auto ${itemSize}px`));
+      assertTrue(hasStyle(item, 'contain-intrinsic-width', 'auto none'));
+    }
+  });
+
+  test('Sets intrinsic height on chunks', async () => {
+    const chunkSize = 4;
+    await setupTest(
+        getTestItems(2 * SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT),
+        /* scrollOffset = */ 0, chunkSize);
+    const chunks = lazyList.querySelectorAll<HTMLElement>('.chunk');
+    assertEquals(2, chunks.length);
+    for (const chunk of chunks) {
+      assertTrue(hasStyle(chunk, 'content-visibility', 'auto'));
+      assertTrue(hasStyle(
+          chunk, 'contain-intrinsic-height',
+          `auto ${chunkSize * SAMPLE_ITEM_HEIGHT}px`));
+      assertTrue(hasStyle(chunk, 'contain-intrinsic-width', 'auto none'));
+    }
+
+    const itemSize = 40;
+    lazyList.itemSize = itemSize;
+    await microtasksFinished();
+    for (const chunk of lazyList.querySelectorAll<HTMLElement>('.chunk')) {
+      assertTrue(hasStyle(
+          chunk, 'contain-intrinsic-height', `auto ${chunkSize * itemSize}px`));
+      assertTrue(hasStyle(chunk, 'contain-intrinsic-width', 'auto none'));
+    }
+  });
 });

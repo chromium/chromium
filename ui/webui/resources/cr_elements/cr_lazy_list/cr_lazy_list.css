@@ -14,14 +14,14 @@
 
 :host([chunk-size='0']) #container > ::slotted(*) {
   box-sizing: border-box;
-  contain-intrinsic-size: var(--list-item-size, 100px) auto;
+  contain-intrinsic-height: auto var(--list-item-size, 100px);
   content-visibility: auto;
   width: 100%;
 }
 
 :host(:not([chunk-size='0'])) #container > ::slotted(.chunk) {
   box-sizing: border-box;
-  contain-intrinsic-size: calc(var(--chunk-size) * var(--list-item-size, 100px)) auto;
+  contain-intrinsic-height: auto calc(var(--chunk-size) * var(--list-item-size, 100px));
   content-visibility: auto;
   width: 100%;
 }

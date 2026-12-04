@@ -22,7 +22,7 @@
  * residing in a ShadowRoot, and the shadowRoot's |host| is used.
  * The `items` property specifies an array of list item data.
  * The `itemSize` property should be set to an estimate of the list item size.
- * This is used when setting contain-intrinsic-size styling for list items.
+ * This is used when setting contain-intrinsic-height styling for list items.
  * To restore focus to a specific item if it is focused when the items
  * array changes, set `restoreFocusItem` to that HTMLElement. If the element
  * is focused when the items array is updated, focus will be restored.
