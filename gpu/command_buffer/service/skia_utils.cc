@@ -237,21 +237,6 @@ GLuint GetGrGLBackendTextureFormat(
   GLuint internal_format =
       gl::GetInternalFormat(version_info, gl_storage_format);
 
-  // Use R8 and R16F when using later GLs where ALPHA8, LUMINANCE8, ALPHA16F and
-  // LUMINANCE16F are deprecated
-  if (feature_info->gl_version_info().NeedsLuminanceAlphaEmulation()) {
-    switch (internal_format) {
-      case GL_ALPHA8_EXT:
-      case GL_LUMINANCE8_EXT:
-        internal_format = GL_R8_EXT;
-        break;
-      case GL_ALPHA16F_EXT:
-      case GL_LUMINANCE16F_EXT:
-        internal_format = GL_R16F_EXT;
-        break;
-    }
-  }
-
   // Map ETC1 to ETC2 type depending on conversion by skia
   if (gl_storage_format == GL_ETC1_RGB8_OES) {
     GrGLFormat gr_gl_format = GrBackendFormats::AsGLFormat(
