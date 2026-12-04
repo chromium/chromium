@@ -3,9 +3,9 @@
 ## `CompositorViewHolder`: visible tab vs. current tab
 
 `CompositorViewHolder` keeps the state of the tab whose view it shows in
-`mForegroundTabHolder`, a `ForegroundTabHolder`. The field is null while no tab
-is shown. `getCurrentTab()` returns the tab model's current tab instead. The
-two are usually the same tab, but not always:
+`mForegroundTabHolder`, a `ForegroundTabHolder`. The holder always exists. Its
+tab is null when no tab is shown. `getCurrentTab()` returns the tab model's
+current tab instead. The two are usually the same tab, but not always:
 
 - The current tab changes before `setTab()` updates `mForegroundTabHolder`.
 - Split View (`chrome/browser/ui/android/split_view`) shows two tabs, and only
@@ -23,3 +23,5 @@ Rules for new code:
 - Put state that belongs to one visible tab in `ForegroundTabHolder`, not in a
   new field of `CompositorViewHolder`. Split View needs that state once per
   visible tab.
+- The holder outlives its tab. If state in the holder must not carry over to
+  the next tab, reset it in `ForegroundTabHolder#setTab()`.

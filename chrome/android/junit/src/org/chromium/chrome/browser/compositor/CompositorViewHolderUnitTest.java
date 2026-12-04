@@ -2076,7 +2076,7 @@ public class CompositorViewHolderUnitTest {
         mTabModelSelector
                 .getModel(false)
                 .setIndex(TabModel.INVALID_TAB_INDEX, TabSelectionType.FROM_USER);
-        mCompositorViewHolder.mForegroundTabHolder = null;
+        mCompositorViewHolder.mForegroundTabHolder.setTab(null);
 
         clearInvocations(mSideUiStateProvider);
 
@@ -2103,7 +2103,7 @@ public class CompositorViewHolderUnitTest {
         mTabModelSelector
                 .getModel(false)
                 .setIndex(TabModel.INVALID_TAB_INDEX, TabSelectionType.FROM_USER);
-        mCompositorViewHolder.mForegroundTabHolder = null;
+        mCompositorViewHolder.mForegroundTabHolder.setTab(null);
 
         // Clear invocations from initial provider availability.
         clearInvocations(mSideUiStateProvider);
