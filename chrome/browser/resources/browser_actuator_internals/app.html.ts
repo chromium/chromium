@@ -19,6 +19,16 @@ export function getHtml(this: BrowserActuatorInternalsAppElement) {
       <p class="subtitle hint">Reload the page to see new data.</p>
     </div>
     <div class="header-actions">
+      ${this.actorTaskUiSupported_ ? html`
+        <button id="show-actor-task-ui-btn"
+            @click="${this.onShowActorTaskUiClick_}">
+          Show actor task UI
+        </button>
+        <button id="hide-actor-task-ui-btn"
+            @click="${this.onHideActorTaskUiClick_}">
+          Hide actor task UI
+        </button>
+      ` : ''}
       <button id="export-btn" ?disabled="${this.sessions_.length === 0}"
           @click="${this.onExportClick_}">
         Export JSON

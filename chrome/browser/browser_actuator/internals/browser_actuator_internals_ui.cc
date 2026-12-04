@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/feature_list.h"
+#include "chrome/browser/browser_actuator/internals/actor_task_ui_helper.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals_ui_mojo_impl.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/grit/browser_actuator_internals_resources.h"
@@ -41,6 +42,8 @@ BrowserActuatorInternalsUI::BrowserActuatorInternalsUI(content::WebUI* web_ui)
   webui::SetupWebUIDataSource(
       source, kBrowserActuatorInternalsResources,
       IDR_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_HTML);
+  source->AddBoolean("actorTaskUiSupported",
+                     IsActorTaskUiSupported(Profile::FromWebUI(web_ui)));
 }
 
 BrowserActuatorInternalsUI::~BrowserActuatorInternalsUI() = default;
@@ -61,7 +64,8 @@ void BrowserActuatorInternalsUI::CreateUI(
     mojo::PendingReceiver<
         browser_actuator_internals::mojom::BrowserActuatorInternalsUI> ui) {
   mojo_impl_ = std::make_unique<BrowserActuatorInternalsUIMojoImpl>(
-      std::move(ui), std::move(page), Profile::FromWebUI(web_ui()));
+      std::move(ui), std::move(page), Profile::FromWebUI(web_ui()),
+      web_ui()->GetWebContents());
 }
 
 }  // namespace browser_actuator

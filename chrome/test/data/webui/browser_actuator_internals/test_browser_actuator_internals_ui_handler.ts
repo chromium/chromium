@@ -14,6 +14,8 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
     super([
       'getSessionHistory',
       'exportSessionHistory',
+      'showActorTaskUi',
+      'hideActorTaskUi',
     ]);
   }
 
@@ -33,5 +35,13 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
   exportSessionHistory(sessionIds: string[]): Promise<{json: string}> {
     this.methodCalled('exportSessionHistory', sessionIds);
     return Promise.resolve({json: this.exportedJson_});
+  }
+
+  showActorTaskUi() {
+    this.methodCalled('showActorTaskUi');
+  }
+
+  hideActorTaskUi() {
+    this.methodCalled('hideActorTaskUi');
   }
 }

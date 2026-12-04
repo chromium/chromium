@@ -7,6 +7,7 @@ import 'chrome://browser-actuator-internals/app.js';
 import type {BrowserActuatorInternalsAppElement} from 'chrome://browser-actuator-internals/app.js';
 import {browserProxyFactory, DownstreamDeliveryStatus, MessageDirection} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
 import type {RecordedEvent, SessionSummary} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -44,6 +45,7 @@ suite('BrowserActuatorInternalsAppTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({actorTaskUiSupported: true});
     handler = new TestBrowserActuatorInternalsUiHandler();
     const {instance} = browserProxyFactory.createForTest(handler);
     browserProxyFactory.setInstance(instance);
@@ -351,5 +353,25 @@ suite('BrowserActuatorInternalsAppTest', () => {
     } finally {
       navigator.clipboard.writeText = origWriteText;
     }
+  });
+
+  test('ActorTaskUiButtons', async () => {
+    await render();
+
+    app.shadowRoot.querySelector<HTMLButtonElement>(
+                      '#show-actor-task-ui-btn')!.click();
+    await handler.whenCalled('showActorTaskUi');
+
+    app.shadowRoot.querySelector<HTMLButtonElement>(
+                      '#hide-actor-task-ui-btn')!.click();
+    await handler.whenCalled('hideActorTaskUi');
+  });
+
+  test('ActorTaskUiButtonsHiddenWhenDisabled', async () => {
+    loadTimeData.overrideValues({actorTaskUiSupported: false});
+    await render();
+
+    assertFalse(!!app.shadowRoot.querySelector('#show-actor-task-ui-btn'));
+    assertFalse(!!app.shadowRoot.querySelector('#hide-actor-task-ui-btn'));
   });
 });

@@ -6,9 +6,12 @@
 
 #include <utility>
 
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -35,7 +38,7 @@ class BrowserActuatorInternalsUIBrowserTest : public InProcessBrowserTest {
   BrowserActuatorInternalsUIBrowserTest() {
     feature_list_.InitWithFeatures(
         /*enabled_features=*/{kBrowserActuator, kBrowserActuatorInternals},
-        /*disabled_features=*/{});
+        /*disabled_features=*/{features::kActorTaskUi});
   }
 
   void SetUpOnMainThread() override {
@@ -64,6 +67,16 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorInternalsUIBrowserTest, PageRenders) {
                   web_contents,
                   "!!document.querySelector('browser-actuator-internals-app')")
                   .ExtractBool());
+  // `kActorTaskUi` is off, so the actor task UI buttons are not shown. The
+  // export button proves the header has rendered.
+  EXPECT_TRUE(
+      content::EvalJs(web_contents,
+                      "(() => { const sr = document.querySelector("
+                      "'browser-actuator-internals-app').shadowRoot;"
+                      " return !!sr.querySelector('#export-btn') &&"
+                      " !sr.querySelector('#show-actor-task-ui-btn') &&"
+                      " !sr.querySelector('#hide-actor-task-ui-btn'); })()")
+          .ExtractBool());
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserActuatorInternalsUIBrowserTest,
@@ -99,6 +112,37 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorInternalsUIBrowserTest,
   factory.FlushForTesting();
   EXPECT_TRUE(ui.is_bound());
   EXPECT_TRUE(ui.is_connected());
+}
+
+class BrowserActuatorInternalsUIActorTaskUiBrowserTest
+    : public BrowserActuatorInternalsUIBrowserTest {
+ private:
+  base::test::ScopedFeatureList actor_task_ui_feature_list_{
+      features::kActorTaskUi};
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorInternalsUIActorTaskUiBrowserTest,
+                       ShowsAndHidesActorTaskUi) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), content::GetWebUIURL(kChromeUIBrowserActuatorInternalsHost)));
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser());
+  ASSERT_TRUE(coordinator);
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+
+  ASSERT_TRUE(content::ExecJs(
+      web_contents,
+      "document.querySelector('browser-actuator-internals-app').shadowRoot"
+      ".querySelector('#show-actor-task-ui-btn').click();"));
+  EXPECT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+
+  ASSERT_TRUE(content::ExecJs(
+      web_contents,
+      "document.querySelector('browser-actuator-internals-app').shadowRoot"
+      ".querySelector('#hide-actor-task-ui-btn').click();"));
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !coordinator->IsShowing(); }));
 }
 
 class BrowserActuatorInternalsUIBrowserTestDisabled

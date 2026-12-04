@@ -88,6 +88,14 @@ interface BrowserActuatorInternalsUI {
   // direct file download or clipboard copy (the page must not parse it).
   // Returns an empty string if the session recorder is unavailable.
   ExportSessionHistory(array<string> session_ids) => (string json);
+
+  // Shows the actor task UI in the window that hosts this page.
+  // Does nothing if it is not supported.
+  ShowActorTaskUi();
+
+  // Hides the actor task UI in the window that hosts this page.
+  // Does nothing if it is not supported.
+  HideActorTaskUi();
 };
 
 // Factory interface for binding the BrowserActuatorInternalsUI and

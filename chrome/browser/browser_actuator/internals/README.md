@@ -52,6 +52,10 @@ for all recorded transport sessions:
   the full, uncapped session history from the backend
   (`BrowserActuatorInternalsUI.ExportSessionHistory`) and either
   download it as a `.json` file or copy it to the clipboard.
+- The **Show actor task UI** and **Hide actor task UI** buttons in the
+  header show and hide the actor task UI in the window that hosts the page.
+  They are shown only on desktop, for regular profiles, when `kActorTaskUi`
+  is enabled.
 
 ### Testing
 

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "chrome/browser/browser_actuator/internals/actor_task_ui_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
@@ -30,8 +31,10 @@ BrowserActuatorInternalsUIMojoImpl::BrowserActuatorInternalsUIMojoImpl(
         browser_actuator_internals::mojom::BrowserActuatorInternalsUI> receiver,
     mojo::PendingRemote<
         browser_actuator_internals::mojom::BrowserActuatorInternalsPage> page,
-    Profile* profile)
+    Profile* profile,
+    content::WebContents* web_contents)
     : profile_(profile),
+      web_contents_(web_contents),
       receiver_(this, std::move(receiver)),
       page_(std::move(page)) {}
 
@@ -66,6 +69,14 @@ void BrowserActuatorInternalsUIMojoImpl::ExportSessionHistory(
   }
 
   std::move(callback).Run(recorder_factory->ExportSessionsAsJson(session_ids));
+}
+
+void BrowserActuatorInternalsUIMojoImpl::ShowActorTaskUi() {
+  browser_actuator::ShowActorTaskUi(web_contents_);
+}
+
+void BrowserActuatorInternalsUIMojoImpl::HideActorTaskUi() {
+  browser_actuator::HideActorTaskUi(web_contents_);
 }
 
 const stream_transport::SessionStreamRecorderFactory*

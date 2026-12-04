@@ -38,6 +38,7 @@ mojom("mojo_bindings") {
 
 source_set("internals") {
   sources = [
+    "actor_task_ui_helper.h",
     "browser_actuator_internals_ui.cc",
     "browser_actuator_internals_ui_mojo_impl.cc",
     "browser_actuator_internals_ui_mojo_impl.h",
@@ -59,6 +60,15 @@ source_set("internals") {
     "//components/stream_transport/public:service",
     "//content/public/common",
   ]
+  if (is_android) {
+    sources += [ "actor_task_ui_helper_android.cc" ]
+  } else {
+    sources += [ "actor_task_ui_helper_desktop.cc" ]
+    deps += [
+      "//chrome/browser/ui/views/side_panel",
+      "//chrome/browser/ui/webui:webui_util",
+    ]
+  }
 }
 
 source_set("unit_tests") {
@@ -97,6 +107,8 @@ if (!is_android) {
     deps = [
       ":internals",
       "//base/test:test_support",
+      "//chrome/browser/ui/views/side_panel",
+      "//chrome/common:chrome_features",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_utils",
       "//components/browser_actuator/public:feature_list",

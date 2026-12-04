@@ -17,6 +17,10 @@
 
 class Profile;
 
+namespace content {
+class WebContents;
+}  // namespace content
+
 namespace stream_transport {
 class SessionStreamRecorderFactory;
 }  // namespace stream_transport
@@ -28,13 +32,16 @@ namespace browser_actuator {
 class BrowserActuatorInternalsUIMojoImpl
     : public browser_actuator_internals::mojom::BrowserActuatorInternalsUI {
  public:
+  // `profile` and `web_contents` may be null in tests. When non-null, they
+  // must outlive this object.
   BrowserActuatorInternalsUIMojoImpl(
       mojo::PendingReceiver<
           browser_actuator_internals::mojom::BrowserActuatorInternalsUI>
           receiver,
       mojo::PendingRemote<
           browser_actuator_internals::mojom::BrowserActuatorInternalsPage> page,
-      Profile* profile);
+      Profile* profile,
+      content::WebContents* web_contents);
   BrowserActuatorInternalsUIMojoImpl(
       const BrowserActuatorInternalsUIMojoImpl&) = delete;
   BrowserActuatorInternalsUIMojoImpl& operator=(
@@ -45,6 +52,8 @@ class BrowserActuatorInternalsUIMojoImpl
   void GetSessionHistory(GetSessionHistoryCallback callback) override;
   void ExportSessionHistory(const std::vector<std::string>& session_ids,
                             ExportSessionHistoryCallback callback) override;
+  void ShowActorTaskUi() override;
+  void HideActorTaskUi() override;
 
  private:
   const stream_transport::SessionStreamRecorderFactory* GetRecorderFactory()
@@ -52,6 +61,12 @@ class BrowserActuatorInternalsUIMojoImpl
 
   // Outlives this object; the WebContents is destroyed before the Profile.
   raw_ptr<Profile> profile_;
+
+  // The `WebContents` that hosts the page. It outlives this object because it
+  // indirectly owns the `RenderFrameHost` that owns the `content::WebUI`, which
+  // owns `BrowserActuatorInternalsUI`, which owns this object. May be null in
+  // tests.
+  raw_ptr<content::WebContents> web_contents_;
 
   mojo::Receiver<browser_actuator_internals::mojom::BrowserActuatorInternalsUI>
       receiver_;

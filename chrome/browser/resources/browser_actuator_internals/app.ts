@@ -2,10 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import '/strings.m.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
 
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
 import {assertNotReachedCase} from '//resources/js/assert.js';
+import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
@@ -47,6 +49,8 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
     };
   }
 
+  protected readonly actorTaskUiSupported_: boolean =
+      loadTimeData.getBoolean('actorTaskUiSupported');
   protected accessor sessions_: SessionSummary[] = [];
 
   override connectedCallback() {
@@ -55,6 +59,14 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
         ({sessions}) => {
           this.sessions_ = sessions;
         });
+  }
+
+  protected onShowActorTaskUiClick_() {
+    browserProxyFactory.getInstance().handler.showActorTaskUi();
+  }
+
+  protected onHideActorTaskUiClick_() {
+    browserProxyFactory.getInstance().handler.hideActorTaskUi();
   }
 
   protected getEventsSummary_(session: SessionSummary): string {
