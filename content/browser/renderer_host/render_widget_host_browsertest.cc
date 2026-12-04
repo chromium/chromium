@@ -28,6 +28,7 @@
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/content_navigation_policy.h"
+#include "content/common/features.h"
 #include "content/common/input/synthetic_smooth_drag_gesture.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_widget_host_observer.h"
@@ -148,6 +149,12 @@ class RenderWidgetHostSitePerProcessTest : public ContentBrowserTest {
     return &static_cast<input::InputRouterImpl*>(rwhi->input_router())
                 ->touch_action_filter_;
   }
+
+ private:
+  // Keep the popup focus checks enabled even if the killswitch is turned off,
+  // since the popup tests below rely on them.
+  base::test::ScopedFeatureList feature_list_{
+      features::kPopupWidgetRequiresFocusedCreator};
 };
 
 class TestInputEventObserver : public RenderWidgetHost::InputEventObserver {
@@ -771,6 +778,15 @@ class PopupLifecycleTestInterceptor
     frame_host_ = nullptr;
   }
 
+  // Opens a popup by running `script` in the frame (e.g. calling showPicker()
+  // on a <select>), and waits until the renderer asks to show it.
+  void OpenPopupWithScriptAndWait(const std::string& script) {
+    EXPECT_TRUE(ExecJs(frame_host_, script));
+    ASSERT_TRUE(base::test::RunUntil([&]() { return show_popup_called_; }));
+    create_new_popup_widget_interceptor_.reset();
+    frame_host_ = nullptr;
+  }
+
   void SimulateDelayedShowPopup(WebContentsImpl* contents) {
     contents->ShowCreatedWidget(process_id_, routing_id_, initial_rect_,
                                 initial_anchor_rect_);
@@ -902,6 +918,154 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
 
   EXPECT_FALSE(interceptor.popup_widget());
   EXPECT_TRUE(contents->GetPopupWidgets().empty());
+}
+
+// Regression test for https://crbug.com/573982579: verify that a shown popup
+// widget created by an out-of-process subframe is destroyed when focus moves to
+// another frame, even if the renderer doesn't close the popup itself.
+// Otherwise, the popup would keep receiving keyboard input meant for the newly
+// focused frame.
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
+                       ShownSubframePopupDestroyedWhenFocusMovesToMainFrame) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+
+  WebContentsImpl* contents = web_contents();
+  FrameTreeNode* root = contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child_node = root->child_at(0);
+
+  GURL subframe_select_url(embedded_test_server()->GetURL(
+      "b.com", "/site_isolation/page-with-select.html"));
+  EXPECT_TRUE(NavigateToURLFromRenderer(child_node, subframe_select_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(contents);
+
+  PopupLifecycleTestInterceptor interceptor(child_node->current_frame_host(),
+                                            /*defer_show_popup=*/false);
+  interceptor.OpenSelectPopupAndWait();
+
+  ASSERT_TRUE(interceptor.popup_widget());
+  ASSERT_EQ(1u, contents->GetPopupWidgets().size());
+  EXPECT_TRUE(contents->GetPopupWidgets()[0]->IsShowing());
+  EXPECT_EQ(child_node, contents->GetPrimaryFrameTree().GetFocusedFrame());
+
+  // Focus a text field in the main frame.
+  EXPECT_TRUE(ExecJs(root->current_frame_host(), R"(
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return contents->GetPrimaryFrameTree().GetFocusedFrame() == root;
+  }));
+
+  // The subframe's popup should have been destroyed when the main frame became
+  // focused.
+  EXPECT_FALSE(interceptor.popup_widget());
+  EXPECT_TRUE(contents->GetPopupWidgets().empty());
+}
+
+// Regression test for https://crbug.com/573982579: verify that the browser
+// doesn't show a popup widget created by a frame that isn't focused. Here, the
+// main frame calls showPicker() on a <select> while focus is in a cross-site
+// subframe.
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
+                       PopupFromUnfocusedFrameNotShown) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents());
+
+  WebContentsImpl* contents = web_contents();
+  FrameTreeNode* root = contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child_node = root->child_at(0);
+
+  // Add a <select> to the main frame.
+  EXPECT_TRUE(ExecJs(root->current_frame_host(), R"(
+      const select = document.createElement('select');
+      select.add(new Option('Apple'));
+      select.add(new Option('Orange'));
+      document.body.prepend(select);
+  )"));
+
+  // Focus a text field in the cross-site subframe.
+  EXPECT_TRUE(ExecJs(child_node->current_frame_host(), R"(
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return contents->GetPrimaryFrameTree().GetFocusedFrame() == child_node;
+  }));
+
+  // Open the main frame's <select> popup without focusing it.
+  PopupLifecycleTestInterceptor interceptor(root->current_frame_host(),
+                                            /*defer_show_popup=*/false);
+  interceptor.OpenPopupWithScriptAndWait(
+      "document.querySelector('select').showPicker();");
+
+  // The browser should refuse to show the popup and destroy it, since its
+  // creator isn't the focused frame.
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !interceptor.popup_widget(); }));
+  EXPECT_TRUE(contents->GetPopupWidgets().empty());
+  EXPECT_EQ(child_node, contents->GetPrimaryFrameTree().GetFocusedFrame());
+}
+
+// Regression test for https://crbug.com/573982579: verify that the browser
+// doesn't show a popup widget created by an inner WebContents (e.g. a <webview>
+// guest) while the outer WebContents has focus. The inner WebContents' own
+// frame tree has no focused frame, so its main frame would otherwise count as
+// focused.
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
+                       PopupFromUnfocusedInnerWebContentsNotShown) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(a)"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents());
+
+  WebContentsImpl* contents = web_contents();
+  FrameTreeNode* root = contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+
+  // Replace the subframe with an inner WebContents showing a <select>.
+  auto* inner_contents = static_cast<WebContentsImpl*>(
+      CreateAndAttachInnerContents(root->child_at(0)->current_frame_host()));
+  EXPECT_TRUE(NavigateToURLFromRenderer(
+      inner_contents, embedded_test_server()->GetURL(
+                          "b.com", "/site_isolation/page-with-select.html")));
+
+  // Focus a text field in the outer WebContents' main frame.
+  EXPECT_TRUE(ExecJs(root->current_frame_host(), R"(
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return contents->GetFocusedFrameTree() ==
+               &contents->GetPrimaryFrameTree() &&
+           contents->GetPrimaryFrameTree().GetFocusedFrame() == root;
+  }));
+
+  // Make sure the inner WebContents passes the visibility and active window
+  // checks in ShowCreatedWidget(), so that only the focus check matters.
+  inner_contents->WasShown();
+  inner_contents->GetPrimaryMainFrame()->GetRenderWidgetHost()->SetActive(true);
+
+  // Open the inner WebContents' <select> popup without focusing it.
+  PopupLifecycleTestInterceptor interceptor(
+      inner_contents->GetPrimaryMainFrame(), /*defer_show_popup=*/false);
+  interceptor.OpenPopupWithScriptAndWait(
+      "document.querySelector('select').showPicker();");
+
+  // The browser should refuse to show the popup and destroy it, since the
+  // inner WebContents doesn't have focus.
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !interceptor.popup_widget(); }));
+  EXPECT_TRUE(inner_contents->GetPopupWidgets().empty());
+  EXPECT_EQ(&contents->GetPrimaryFrameTree(), contents->GetFocusedFrameTree());
 }
 
 #endif
