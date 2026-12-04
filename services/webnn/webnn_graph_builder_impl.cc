@@ -4,6 +4,7 @@
 
 #include "services/webnn/webnn_graph_builder_impl.h"
 
+#include <algorithm>
 #include <variant>
 
 #include "base/containers/fixed_flat_map.h"
@@ -3034,7 +3035,7 @@ WebNNGraphBuilderImpl::ValidateGraph(
     if (operand->kind == mojom::Operand::Kind::kOutput) {
       // Graph outputs must be the output of some operator.
       // Intermediate outputs can be eliminated by constant folding logic so
-      // they don't need to be the input of some operators.
+      // they don't need to be produced or consumed by any operator.
       if (operand->name && !result->processed_operands.contains(operand_id)) {
         return std::nullopt;
       }
@@ -3043,6 +3044,24 @@ WebNNGraphBuilderImpl::ValidateGraph(
       if (!result->operand_to_dependent_operations.contains(operand_id)) {
         return std::nullopt;
       }
+    }
+  }
+
+  // Every operation must produce at least one output that is either a graph
+  // output or consumed by another operation. Because `graph_info.operations`
+  // has already been validated to be acyclic and topologically sorted, this
+  // guarantees every operation has a path to a graph output (rejecting
+  // dead-end subgraphs) while still permitting unused sibling outputs of live
+  // multi-output operations (e.g. `split`, `gru`, `lstm`, `lstmCell`) and
+  // orphaned unproduced `kOutput` slots left by constant folding.
+  for (const mojom::OperationPtr& operation : graph_info.operations) {
+    const bool has_used_output = std::ranges::any_of(
+        GetOperationOutputs(*operation), [&](OperandId output_id) {
+          return graph_info.operands.at(output_id.value())->name.has_value() ||
+                 result->operand_to_dependent_operations.contains(output_id);
+        });
+    if (!has_used_output) {
+      return std::nullopt;
     }
   }
 

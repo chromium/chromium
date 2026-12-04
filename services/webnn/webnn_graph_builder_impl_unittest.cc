@@ -450,4 +450,84 @@ TEST_F(WebNNGraphBuilderImplTest, TransposePendingPermutation7DConstant) {
                   base::allow_nonunique_obj, kExpectedTransposedData)));
 }
 
+TEST_F(WebNNGraphBuilderImplTest, RejectsDeadEndOperation) {
+  GraphInfoBuilder builder(graph_builder_remote());
+  OperandId input_id = builder.BuildInput("input", /*dimensions=*/{2, 3},
+                                          OperandDataType::kFloat32);
+  OperandId output_id = builder.BuildOutput("output", /*dimensions=*/{2, 3},
+                                            OperandDataType::kFloat32);
+  OperandId dead_id = builder.BuildIntermediateOperand(
+      /*dimensions=*/{2, 3}, OperandDataType::kFloat32);
+  builder.BuildClamp(input_id, dead_id, /*min_value=*/0.0, /*max_value=*/1.0);
+  builder.BuildClamp(input_id, output_id, /*min_value=*/0.0, /*max_value=*/1.0);
+
+  EXPECT_FALSE(
+      builder.IsValidGraphForTesting(GetContextPropertiesForTesting()));
+}
+
+TEST_F(WebNNGraphBuilderImplTest, RejectsDeadEndOperationChain) {
+  GraphInfoBuilder builder(graph_builder_remote());
+  OperandId input_id = builder.BuildInput("input", /*dimensions=*/{2, 3},
+                                          OperandDataType::kFloat32);
+  OperandId output_id = builder.BuildOutput("output", /*dimensions=*/{2, 3},
+                                            OperandDataType::kFloat32);
+  OperandId dead_intermediate_1 = builder.BuildIntermediateOperand(
+      /*dimensions=*/{2, 3}, OperandDataType::kFloat32);
+  OperandId dead_intermediate_2 = builder.BuildIntermediateOperand(
+      /*dimensions=*/{2, 3}, OperandDataType::kFloat32);
+  builder.BuildClamp(input_id, dead_intermediate_1, /*min_value=*/0.0,
+                     /*max_value=*/1.0);
+  builder.BuildClamp(dead_intermediate_1, dead_intermediate_2,
+                     /*min_value=*/0.0, /*max_value=*/1.0);
+  builder.BuildClamp(input_id, output_id, /*min_value=*/0.0, /*max_value=*/1.0);
+
+  EXPECT_FALSE(
+      builder.IsValidGraphForTesting(GetContextPropertiesForTesting()));
+}
+
+TEST_F(WebNNGraphBuilderImplTest, RejectsDeadEndMultiOutputOperation) {
+  GraphInfoBuilder builder(graph_builder_remote());
+  OperandId input_id = builder.BuildInput("input", /*dimensions=*/{2, 4},
+                                          OperandDataType::kFloat32);
+  OperandId output_id = builder.BuildOutput("output", /*dimensions=*/{2, 4},
+                                            OperandDataType::kFloat32);
+  OperandId dead_split_0 = builder.BuildIntermediateOperand(
+      /*dimensions=*/{2, 2}, OperandDataType::kFloat32);
+  OperandId dead_split_1 = builder.BuildIntermediateOperand(
+      /*dimensions=*/{2, 2}, OperandDataType::kFloat32);
+  builder.BuildSplit(input_id, {dead_split_0, dead_split_1}, /*axis=*/1);
+  builder.BuildClamp(input_id, output_id, /*min_value=*/0.0, /*max_value=*/1.0);
+
+  EXPECT_FALSE(
+      builder.IsValidGraphForTesting(GetContextPropertiesForTesting()));
+}
+
+TEST_F(WebNNGraphBuilderImplTest, AllowsUnusedSiblingOutputOfMultiOutputOp) {
+  GraphInfoBuilder builder(graph_builder_remote());
+  OperandId input_id = builder.BuildInput("input", /*dimensions=*/{2, 4},
+                                          OperandDataType::kFloat32);
+  OperandId output_id = builder.BuildOutput("output", /*dimensions=*/{2, 2},
+                                            OperandDataType::kFloat32);
+  OperandId unused_sibling_id = builder.BuildIntermediateOperand(
+      /*dimensions=*/{2, 2}, OperandDataType::kFloat32);
+  builder.BuildSplit(input_id, {output_id, unused_sibling_id}, /*axis=*/1);
+
+  EXPECT_TRUE(builder.IsValidGraphForTesting(GetContextPropertiesForTesting()));
+}
+
+TEST_F(WebNNGraphBuilderImplTest, AllowsOrphanedConstantFoldedOperandSlot) {
+  GraphInfoBuilder builder(graph_builder_remote());
+  OperandId input_id = builder.BuildInput("input", /*dimensions=*/{2, 3},
+                                          OperandDataType::kFloat32);
+  OperandId output_id = builder.BuildOutput("output", /*dimensions=*/{2, 3},
+                                            OperandDataType::kFloat32);
+  // Mimic an orphaned unnamed kOutput slot left in `operands` by
+  // FoldReshapableConstants() after removing a folded reshape op.
+  builder.BuildIntermediateOperand(/*dimensions=*/{2, 3},
+                                   OperandDataType::kFloat32);
+  builder.BuildClamp(input_id, output_id, /*min_value=*/0.0, /*max_value=*/1.0);
+
+  EXPECT_TRUE(builder.IsValidGraphForTesting(GetContextPropertiesForTesting()));
+}
+
 }  // namespace webnn
