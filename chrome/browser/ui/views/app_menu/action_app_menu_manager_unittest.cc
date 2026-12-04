@@ -982,7 +982,6 @@ TEST_F(ActionAppMenuManagerTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2,
-       send_tab_to_self::kSendTabToSelfSubmenuSigninPromos,
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
        switches::kCrossDeviceSigninFromDesktopFollowup
 #endif
@@ -1048,24 +1047,34 @@ TEST_F(ActionAppMenuManagerTest,
       stts_action->GetChildren().children()[2]->GetActionItem()->GetText(),
       l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_MANAGE_DEVICES));
 
-  // 3. kOfferSignIn creates a sign-in promo submenu.
-  sync_service->SetEntryPointDisplayReason(
-      send_tab_to_self::EntryPointDisplayReason::kOfferSignIn);
-  root->ResetActionList();
-  menu_manager.CreateMenuHierarchy();
-  stts_action = FindSendTabToSelfAction(root);
-  ASSERT_NE(stts_action, nullptr);
-  EXPECT_TRUE(stts_action->HasPopulateChildActionsCallback());
-  ASSERT_EQ(stts_action->GetChildren().children().size(), 2u);
-  EXPECT_EQ(
-      stts_action->GetChildren().children()[0]->GetActionItem()->GetText(),
-      l10n_util::GetStringUTF16(IDS_PROFILES_LOCAL_PROFILE_STATE));
-  EXPECT_EQ(
-      stts_action->GetChildren().children()[1]->GetActionItem()->GetText(),
-      l10n_util::GetStringUTF16(
-          IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL));
-
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  // 3. `kOfferSignIn` and `kOfferReauth` create a sign-in promo submenu.
+  for (send_tab_to_self::EntryPointDisplayReason reason :
+       {send_tab_to_self::EntryPointDisplayReason::kOfferSignIn,
+        send_tab_to_self::EntryPointDisplayReason::kOfferReauth}) {
+    sync_service->SetEntryPointDisplayReason(reason);
+    root->ResetActionList();
+    menu_manager.CreateMenuHierarchy();
+    stts_action = FindSendTabToSelfAction(root);
+    ASSERT_NE(stts_action, nullptr);
+    EXPECT_TRUE(stts_action->HasPopulateChildActionsCallback());
+    const auto& promo_children = stts_action->GetChildren().children();
+    ASSERT_EQ(promo_children.size(), 2u);
+    EXPECT_EQ(
+        promo_children[0]->GetProperty(AppMenuActionItem::kDisplayTypeKey),
+        AppMenuActionItem::DisplayType::kHeader);
+    EXPECT_EQ(promo_children[0]->GetActionItem()->GetText(),
+              l10n_util::GetStringUTF16(IDS_PROFILES_LOCAL_PROFILE_STATE));
+    EXPECT_EQ(
+        promo_children[1]->GetProperty(AppMenuActionItem::kDisplayTypeKey),
+        AppMenuActionItem::DisplayType::kRow);
+    EXPECT_EQ(promo_children[1]->GetActionItem()->GetText(),
+              l10n_util::GetStringUTF16(
+                  IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL));
+    EXPECT_FALSE(promo_children[1]->GetActionItem()->GetImage().IsEmpty());
+    EXPECT_THAT(promo_children[1]->GetActionItem()->GetSynonyms(), IsEmpty());
+  }
+
   // 4. kInformNoTargetDevice creates a no-target-device promo submenu.
   sync_service->SetEntryPointDisplayReason(
       send_tab_to_self::EntryPointDisplayReason::kInformNoTargetDevice);
@@ -1082,9 +1091,58 @@ TEST_F(ActionAppMenuManagerTest,
   EXPECT_EQ(
       stts_action->GetChildren().children()[1]->GetActionItem()->GetText(),
       l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE));
+  EXPECT_THAT(
+      stts_action->GetChildren().children()[1]->GetActionItem()->GetSynonyms(),
+      IsEmpty());
 #endif
 }
 
+// Verifies that Send Tab to Self promo display reasons fall back to a flat
+// action item when `switches::kCrossDeviceSigninFromDesktopFollowup` is
+// disabled.
+TEST_F(ActionAppMenuManagerTest,
+       SendTabToSelfSubmenuPromosHiddenWhenFollowupFlagDisabled) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2},
+      {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+          switches::kCrossDeviceSigninFromDesktopFollowup,
+#endif
+      });
+
+  send_tab_to_self::StubSendTabToSelfSyncService* sync_service =
+      InstallStubSendTabToSelfSyncService(profile_.get());
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com"));
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(web_contents.get()));
+  ON_CALL(mock_window_interface_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+
+  for (send_tab_to_self::EntryPointDisplayReason reason :
+       {send_tab_to_self::EntryPointDisplayReason::kOfferSignIn,
+        send_tab_to_self::EntryPointDisplayReason::kOfferReauth,
+        send_tab_to_self::EntryPointDisplayReason::kInformNoTargetDevice}) {
+    sync_service->SetEntryPointDisplayReason(reason);
+    root->ResetActionList();
+    menu_manager.CreateMenuHierarchy();
+    actions::BaseAction* stts_action = FindSendTabToSelfAction(root);
+    ASSERT_NE(stts_action, nullptr);
+    EXPECT_FALSE(stts_action->HasPopulateChildActionsCallback());
+    EXPECT_THAT(stts_action->GetChildren().children(), IsEmpty());
+  }
+}
 TEST_F(ActionAppMenuManagerTest, OtherDeviceTabsSubmenuPlacement) {
   base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
   SignIn();

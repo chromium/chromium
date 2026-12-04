@@ -29,12 +29,6 @@ BASE_DECLARE_FEATURE(kSendTabToSelfSupportAutoOpenInTabGrid);
 // part of the enhanced desktop UI v2.
 BASE_DECLARE_FEATURE(kSendTabToSelfEnhancedDesktopUIv2);
 
-// If this feature is enabled, desktop entry points show a submenu with a
-// sign-in promo for the signed-out, sign-in pending (reauth), and
-// no-target-device (when `switches::kCrossDeviceSigninFromDesktopFollowup` is
-// also enabled) states instead of a single command item.
-BASE_DECLARE_FEATURE(kSendTabToSelfSubmenuSigninPromos);
-
 // If this feature is enabled, Send Tab to Self promo bubbles on desktop
 // (sign-in, reauth, and no-target-device) anchor to the profile pill and stay
 // open across tab navigations instead of popping out and anchoring to the

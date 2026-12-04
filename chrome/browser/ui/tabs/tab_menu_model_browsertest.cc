@@ -57,7 +57,6 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
-#include "components/send_tab_to_self/features.h"
 #include "components/send_tab_to_self/send_tab_to_self_model.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -1109,17 +1108,13 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendTabToSelfBrowserTest,
   EXPECT_THAT(sent_urls, testing::UnorderedElementsAre(url2, url3));
 }
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 class TabMenuModelSendTabToSelfSigninPromosBrowserTest
     : public TabMenuModelSendTabToSelfBrowserTest {
  public:
   TabMenuModelSendTabToSelfSigninPromosBrowserTest() {
-    signin_promos_feature_list_.InitWithFeatures(
-        {send_tab_to_self::kSendTabToSelfSubmenuSigninPromos,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-         switches::kCrossDeviceSigninFromDesktopFollowup
-#endif
-        },
-        {});
+    signin_promos_feature_list_.InitAndEnableFeature(
+        switches::kCrossDeviceSigninFromDesktopFollowup);
   }
 
  private:
@@ -1181,7 +1176,6 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendTabToSelfSigninPromosBrowserTest,
   EXPECT_EQ(menu.GetTypeAt(*index), ui::MenuModel::TYPE_SUBMENU);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Tests that for `kInformNoTargetDevice`, the tab context menu renders Send Tab
 // to Self as a submenu when `switches::kCrossDeviceSigninFromDesktopFollowup`
 // is enabled.
@@ -1200,4 +1194,4 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendTabToSelfSigninPromosBrowserTest,
   ASSERT_TRUE(index.has_value());
   EXPECT_EQ(menu.GetTypeAt(*index), ui::MenuModel::TYPE_SUBMENU);
 }
-#endif
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

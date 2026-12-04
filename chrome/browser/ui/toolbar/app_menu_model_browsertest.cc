@@ -1673,24 +1673,21 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfEnhancedEnabledTest,
   EXPECT_FALSE(save_and_share_menu->IsEnabledAt(send_tab_index.value()));
 }
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 class AppMenuModelSendTabToSelfSigninPromosTest
     : public AppMenuModelSendTabToSelfTest {
  public:
   AppMenuModelSendTabToSelfSigninPromosTest() {
     feature_list_.InitWithFeatures(
         {kSendTabToSelfEnhancedDesktopUIv2,
-         send_tab_to_self::kSendTabToSelfSubmenuSigninPromos,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-         switches::kCrossDeviceSigninFromDesktopFollowup
-#endif
-        },
+         switches::kCrossDeviceSigninFromDesktopFollowup},
         {});
   }
 };
 
 // Tests that when `kOfferSignIn` is returned and
-// `kSendTabToSelfSubmenuSigninPromos` is enabled, the "Send to your device"
-// item in the Save and Share submenu is a submenu model.
+// `switches::kCrossDeviceSigninFromDesktopFollowup` is enabled, the "Send to
+// your device" item in the Save and Share submenu is a submenu model.
 IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfSigninPromosTest,
                        SendTabToSelfSaveAndShareOfferSignIn) {
   auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
@@ -1718,8 +1715,8 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfSigninPromosTest,
 }
 
 // Tests that when `kOfferReauth` is returned and
-// `kSendTabToSelfSubmenuSigninPromos` is enabled, the "Send to your device"
-// item in the Save and Share submenu is a submenu model.
+// `switches::kCrossDeviceSigninFromDesktopFollowup` is enabled, the "Send to
+// your device" item in the Save and Share submenu is a submenu model.
 IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfSigninPromosTest,
                        SendTabToSelfSaveAndShareOfferReauth) {
   auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
@@ -1746,10 +1743,8 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfSigninPromosTest,
   EXPECT_NE(nullptr, save_and_share_menu->GetSubmenuModelAt(send_tab_index));
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-// Tests that when `kInformNoTargetDevice` is returned and both
-// `kSendTabToSelfSubmenuSigninPromos` and
-// `switches::kCrossDeviceSigninFromDesktopFollowup` are enabled, the "Send to
+// Tests that when `kInformNoTargetDevice` is returned and
+// `switches::kCrossDeviceSigninFromDesktopFollowup` is enabled, the "Send to
 // your device" item in the Save and Share submenu is a submenu model.
 IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfSigninPromosTest,
                        SendTabToSelfSaveAndShareInformNoTargetDevice) {
@@ -1776,7 +1771,7 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfSigninPromosTest,
             save_and_share_menu->GetTypeAt(send_tab_index));
   EXPECT_NE(nullptr, save_and_share_menu->GetSubmenuModelAt(send_tab_index));
 }
-#endif
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Simulates a pending normal update on an unmanaged browser so that the

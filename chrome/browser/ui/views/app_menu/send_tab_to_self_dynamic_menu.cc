@@ -104,14 +104,10 @@ bool SendTabToSelfDynamicMenu::ShouldShowSubmenu() const {
     }
     case send_tab_to_self::EntryPointDisplayReason::kOfferSignIn:
     case send_tab_to_self::EntryPointDisplayReason::kOfferReauth:
-      return base::FeatureList::IsEnabled(
-          send_tab_to_self::kSendTabToSelfSubmenuSigninPromos);
     case send_tab_to_self::EntryPointDisplayReason::kInformNoTargetDevice:
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
       return base::FeatureList::IsEnabled(
-                 send_tab_to_self::kSendTabToSelfSubmenuSigninPromos) &&
-             base::FeatureList::IsEnabled(
-                 switches::kCrossDeviceSigninFromDesktopFollowup);
+          switches::kCrossDeviceSigninFromDesktopFollowup);
 #else
       return false;
 #endif

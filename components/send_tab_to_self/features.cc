@@ -32,9 +32,6 @@ BASE_FEATURE(kSendTabToSelfSupportAutoOpenInTabGrid,
 BASE_FEATURE(kSendTabToSelfEnhancedDesktopUIv2,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kSendTabToSelfSubmenuSigninPromos,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kSendTabToSelfAnchorPromosToProfilePill,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

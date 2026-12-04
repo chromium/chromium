@@ -144,12 +144,10 @@ bool ShouldShowSubmenu(ShareEntryPoint entry_point,
       return true;
     case EntryPointDisplayReason::kOfferSignIn:
     case EntryPointDisplayReason::kOfferReauth:
-      return base::FeatureList::IsEnabled(kSendTabToSelfSubmenuSigninPromos);
     case EntryPointDisplayReason::kInformNoTargetDevice:
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-      return base::FeatureList::IsEnabled(kSendTabToSelfSubmenuSigninPromos) &&
-             base::FeatureList::IsEnabled(
-                 switches::kCrossDeviceSigninFromDesktopFollowup);
+      return base::FeatureList::IsEnabled(
+          switches::kCrossDeviceSigninFromDesktopFollowup);
 #else
       return false;
 #endif
