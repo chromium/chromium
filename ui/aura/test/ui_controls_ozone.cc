@@ -327,11 +327,9 @@ void UIControlsOzone::PostMouseEventTask(ui::EventType type,
   ui::MouseEvent mouse_event(type, host_location, host_location,
                              ui::EventTimeForNow(), flags,
                              changed_button_flags);
+  mouse_event.InitializeNative();
 
-  // This hack is necessary to set the repeat count for clicks.
-  ui::MouseEvent mouse_event2(&mouse_event);
-
-  SendEventToSink(&mouse_event2, display_id, std::move(closure), nullptr);
+  SendEventToSink(&mouse_event, display_id, std::move(closure), nullptr);
 }
 
 void UIControlsOzone::PostTouchEvent(ui::EventType type,
