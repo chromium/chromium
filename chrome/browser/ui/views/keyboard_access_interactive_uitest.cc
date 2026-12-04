@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/feature_list.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -75,7 +76,17 @@ class SendKeysMenuListener : public AppMenuButtonObserver {
     } else {
       CHECK(observation_.IsObserving(), base::NotFatalUntil::M162);
       observation_.Reset();
-      if (!views::PlatformStyle::kAutoSelectFirstMenuItemFromKeyboard) {
+      const bool has_search_bar =
+          base::FeatureList::IsEnabled(features::kAppMenuGlowUp) &&
+          base::FeatureList::IsEnabled(features::kChroMenuSearch);
+      if (has_search_bar) {
+        // When the search bar is the first item in the app menu, press DOWN
+        // twice to move past it to "New Tab": the first press focuses the
+        // search field (whether the search bar row was auto-selected on open
+        // or not), and the second press advances to the "New Tab" block item.
+        SendKeyPress(browser_, ui::VKEY_DOWN);
+        SendKeyPress(browser_, ui::VKEY_DOWN);
+      } else if (!views::PlatformStyle::kAutoSelectFirstMenuItemFromKeyboard) {
         // Press DOWN to select the first item, then RETURN to select it. Only
         // needed on platforms where we don't automatically select the first
         // item on menu open.
@@ -113,9 +124,10 @@ class KeyboardAccessTest : public InProcessBrowserTest {
   KeyboardAccessTest& operator=(const KeyboardAccessTest&) = delete;
 
   // Use the keyboard to select "New Tab" from the app menu.
-  // This test depends on the fact that there is one menu and that
-  // New Tab is the first item in the menu. If the menus change,
-  // this test will need to be changed to reflect that.
+  // This test depends on the fact that there is one menu and that New Tab is
+  // the first item in the menu (or the second item, directly below the search
+  // bar, when ChroMenuSearch is enabled). If the menus change, this test will
+  // need to be changed to reflect that.
   //
   // If alternate_key_sequence is true, use "Alt" instead of "F10" to
   // open the menu bar, and "Down" instead of "Enter" to open a menu.
@@ -386,6 +398,27 @@ IN_PROC_BROWSER_TEST_F(KeyboardAccessTest, MAYBE_TestMenuKeyboardAccess) {
 #define MAYBE_TestAltMenuKeyboardAccess TestAltMenuKeyboardAccess
 #endif
 IN_PROC_BROWSER_TEST_F(KeyboardAccessTest, MAYBE_TestAltMenuKeyboardAccess) {
+  TestMenuKeyboardAccess(true, false, false);
+}
+
+class KeyboardAccessChroMenuSearchTest : public KeyboardAccessTest {
+ public:
+  KeyboardAccessChroMenuSearchTest() {
+    search_feature_list_.InitWithFeatures(
+        {features::kAppMenuGlowUp, features::kChroMenuSearch}, {});
+  }
+
+ private:
+  base::test::ScopedFeatureList search_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(KeyboardAccessChroMenuSearchTest,
+                       MAYBE_TestMenuKeyboardAccess) {
+  TestMenuKeyboardAccess(false, false, false);
+}
+
+IN_PROC_BROWSER_TEST_F(KeyboardAccessChroMenuSearchTest,
+                       MAYBE_TestAltMenuKeyboardAccess) {
   TestMenuKeyboardAccess(true, false, false);
 }
 
