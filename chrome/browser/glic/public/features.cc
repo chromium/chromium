@@ -445,8 +445,10 @@ BASE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicConversationSharing, base::FEATURE_DISABLED_BY_DEFAULT);
+#if BUILDFLAG(IS_ANDROID)
 const base::FeatureParam<std::string> kGlicConversationSharingCaptureUrls{
     &kGlicConversationSharing, "glic-conversation-sharing-capture-urls", ""};
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
 // crbug.com/577140928

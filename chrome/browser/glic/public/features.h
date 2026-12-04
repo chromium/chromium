@@ -335,8 +335,10 @@ BASE_DECLARE_FEATURE(kGlicAskGeminiWayfinding);
 BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind);
 
 BASE_DECLARE_FEATURE(kGlicConversationSharing);
+#if BUILDFLAG(IS_ANDROID)
 extern const base::FeatureParam<std::string>
     kGlicConversationSharingCaptureUrls;
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringBackgroundOptInNotification);

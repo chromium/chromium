@@ -4,20 +4,19 @@
 
 #include "chrome/browser/glic/navigation_capture/glic_share_link_navigation_throttle.h"
 
+#include <optional>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
-#include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/common/chrome_features.h"
-#include "chrome/common/chrome_switches.h"
-#include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -45,25 +44,19 @@ class TestGlicShareLinkNavigationThrottle
   int invoke_count_ = 0;
 };
 
-class GlicShareLinkNavigationThrottleBrowserTest : public InProcessBrowserTest {
+class GlicShareLinkNavigationThrottleBrowserTest : public GlicBrowserTest {
  public:
   GlicShareLinkNavigationThrottleBrowserTest() {
     scoped_feature_list_.InitWithFeaturesAndParameters(
         {{features::kGlicConversationSharing,
           {{features::kGlicConversationSharingCaptureUrls.name,
-            "https://example.com/share|https://other.example.com/conv/"}}},
-         {features::kGlic, {}}},
+            "https://example.com/share|https://other.example.com/conv/"}}}},
         {});
-    glic_test_environment_.SetForceSigninAndModelExecutionCapability(false);
-  }
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(switches::kGlicDev);
   }
 
  protected:
   content::WebContents* active_web_contents() {
-    return browser()->tab_strip_model()->GetActiveWebContents();
+    return GetTabListInterface()->GetActiveTab()->GetContents();
   }
 
   bool TryCreateThrottle(const GURL& url,
@@ -96,7 +89,6 @@ class GlicShareLinkNavigationThrottleBrowserTest : public InProcessBrowserTest {
   }
 
  private:
-  GlicTestEnvironment glic_test_environment_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -165,7 +157,7 @@ IN_PROC_BROWSER_TEST_F(GlicShareLinkNavigationThrottleBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(GlicShareLinkNavigationThrottleBrowserTest,
                        DoesNotRegisterWhenDisabledByPolicy) {
-  browser()->GetProfile()->GetPrefs()->SetInteger(
+  GetProfile()->GetPrefs()->SetInteger(
       optimization_guide::prefs::kGeminiSettings,
       std::to_underlying(
           optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
@@ -180,7 +172,7 @@ IN_PROC_BROWSER_TEST_F(GlicShareLinkNavigationThrottleBrowserTest,
 }
 
 class GlicShareLinkNavigationThrottleDisabledBrowserTest
-    : public InProcessBrowserTest {
+    : public GlicBrowserTest {
  public:
   GlicShareLinkNavigationThrottleDisabledBrowserTest() = default;
 };
@@ -191,7 +183,7 @@ IN_PROC_BROWSER_TEST_F(GlicShareLinkNavigationThrottleDisabledBrowserTest,
       base::FeatureList::IsEnabled(features::kGlicConversationSharing));
 
   content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
+      GetTabListInterface()->GetActiveTab()->GetContents();
   content::MockNavigationHandle handle(GURL("https://example.com/share/123"),
                                        web_contents->GetPrimaryMainFrame());
   content::MockNavigationThrottleRegistry registry(

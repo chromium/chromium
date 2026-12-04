@@ -20,7 +20,6 @@
 #include "chrome/browser/enterprise/data_protection/view_source_navigation_throttle.h"
 #include "chrome/browser/glic/host/glic_guest_navigation_throttle.h"
 #include "chrome/browser/glic/navigation_capture/glic_navigation_throttle.h"
-#include "chrome/browser/glic/navigation_capture/glic_share_link_navigation_throttle.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/interstitials/enterprise_util.h"
 #include "chrome/browser/lookalikes/lookalike_url_navigation_throttle.h"
@@ -91,6 +90,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/android/features/dev_ui/buildflags.h"
+#include "chrome/browser/glic/navigation_capture/glic_share_link_navigation_throttle.h"
 #include "chrome/browser/signin/android/cross_device_signin_flow_navigation_throttle.h"
 #include "components/navigation_interception/intercept_navigation_delegate.h"
 
@@ -636,7 +636,9 @@ void CreateAndAddChromeThrottlesForNavigation(
   web_distiller::DistillerReferrerThrottle::MaybeCreateAndAdd(registry);
 
   glic::GlicNavigationThrottle::MaybeCreateAndAdd(registry);
+#if BUILDFLAG(IS_ANDROID)
   glic::GlicShareLinkNavigationThrottle::MaybeCreateAndAdd(registry);
+#endif  // BUILDFLAG(IS_ANDROID)
   glic::GlicGuestNavigationThrottle::MaybeCreateAndAdd(registry);
 
   pwc::PwcNavigationThrottle::MaybeCreateAndAdd(registry);
