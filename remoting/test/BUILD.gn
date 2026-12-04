@@ -66,6 +66,8 @@ static_library("test_support") {
 
   if (enable_remoting_host) {
     sources += [
+      "video_pipeline_client_components.cc",
+      "video_pipeline_client_components.h",
       "video_pipeline_telemetry.cc",
       "video_pipeline_telemetry.h",
     ]
@@ -80,11 +82,15 @@ if (enable_remoting_host) {
   source_set("unit_tests") {
     testonly = true
 
-    sources = [ "video_pipeline_telemetry_unittest.cc" ]
+    sources = [
+      "video_pipeline_client_components_unittest.cc",
+      "video_pipeline_telemetry_unittest.cc",
+    ]
 
     deps = [
       ":test_support",
       "//base",
+      "//base/test:test_support",
       "//remoting/protocol",
       "//testing/gtest",
       "//third_party/webrtc_overrides:webrtc_component",

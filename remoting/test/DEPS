@@ -13,5 +13,6 @@ include_rules = [
   "+ui/events/platform/x11",
   "+services/network",
   "+third_party/skia",
+  "+third_party/webrtc/modules/video_coding/include/video_error_codes.h",
   "+third_party/webrtc_overrides",
 ]
