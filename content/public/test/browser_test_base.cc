@@ -148,6 +148,7 @@
 #include "base/path_service.h"
 #include "base/test/run_until.h"
 #include "base/test/test_reg_util_win.h"
+#include "third_party/blink/public/common/switches.h"
 #include "ui/accessibility/platform/ax_platform.h"
 #include "ui/accessibility/platform/ax_platform_node_win.h"
 #endif  // BUILDFLAG(IS_WIN)
@@ -555,6 +556,17 @@ void BrowserTestBase::SetUp() {
   // accessibility integration since it leads to flaky tests.
   command_line->AppendSwitch(
       switches::kDisablePlatformAccessibilityIntegration);
+
+#if BUILDFLAG(IS_WIN)
+  // Suppress in-process stack trace symbolization for intentional renderer
+  // crash debug URLs (e.g., chrome://crash) unless explicitly opted out via
+  // --suppress-debug-url-stack-traces=0. Symbolizing large PDBs (such as
+  // browser_tests.exe.pdb) via DbgHelp/DIA inside a sandboxed renderer can
+  // take tens of seconds and time out tests under load.
+  if (!command_line->HasSwitch(blink::switches::kSuppressDebugUrlStackTraces)) {
+    command_line->AppendSwitch(blink::switches::kSuppressDebugUrlStackTraces);
+  }
+#endif
 
   // The current global field trial list contains any trials that were activated
   // prior to main browser startup. That global field trial list is about to be
