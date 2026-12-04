@@ -422,6 +422,41 @@ void ContentTranslateDriver::MaybeTriggerPendingPdfTranslation() {
   translate_manager_->GetLanguageState()->ClearPendingTranslationLanguages();
 }
 
+void ContentTranslateDriver::MaybeRetranslatePdf() {
+  if (!IsPdfTranslation()) {
+    return;
+  }
+  LanguageState* language_state = translate_manager_->GetLanguageState();
+  // A translation that hasn't started yet translates the content drawn by the
+  // time it starts. See MaybeTriggerPendingPdfTranslation().
+  if (language_state->pending_source_language().has_value()) {
+    return;
+  }
+  // A translation that's running may not translate the content drawn since it
+  // started. Translate again once it finishes.
+  if (language_state->translation_pending()) {
+    should_retranslate_pdf_ = true;
+    return;
+  }
+  if (!language_state->IsPageTranslated()) {
+    return;
+  }
+  auto it = translate_agents_.find(active_page_seq_no_);
+  if (it == translate_agents_.end() ||
+      !it->second.side_panel_agent.is_bound()) {
+    return;
+  }
+
+  // The translate script ignores a translation to the language it already
+  // translated to, so revert first so that it translates the redrawn content.
+  if (std::exchange(it->second.side_panel_agent_translated, false)) {
+    it->second.side_panel_agent->RevertTranslation();
+  }
+  translate_manager_->TranslatePage(language_state->source_language(),
+                                    language_state->current_language(),
+                                    /*triggered_from_menu=*/false);
+}
+
 // content::WebContentsObserver methods
 void ContentTranslateDriver::OnVisibilityChanged(
     content::Visibility visibility) {
@@ -613,6 +648,7 @@ void ContentTranslateDriver::OnPageTranslated(
   // The translation is over, whatever the result.
   StopPdfTranslationTimer();
   if (cancelled) {
+    should_retranslate_pdf_ = false;
     // Informs the |TranslateMetricsLogger| that the translation was cancelled.
     translate_manager_->GetActiveTranslateMetricsLogger()
         ->LogTranslationFinished(false, error_type);
@@ -622,6 +658,13 @@ void ContentTranslateDriver::OnPageTranslated(
   translate_manager_->PageTranslated(source_lang, translated_lang, error_type);
   for (auto& observer : translation_observers_)
     observer.OnPageTranslated(source_lang, translated_lang, error_type);
+
+  // Reading Mode may have drawn a PDF's content again while it was being
+  // translated.
+  if (std::exchange(should_retranslate_pdf_, false) &&
+      error_type == TranslateErrors::NONE) {
+    MaybeRetranslatePdf();
+  }
 }
 
 void ContentTranslateDriver::OnPdfTranslationTimeout() {
@@ -635,21 +678,24 @@ void ContentTranslateDriver::OnPdfTranslationTimeout() {
     return;
   }
   // Stop the translation, whether it hasn't started yet or is in progress, and
-  // restore the original content. When the PDF was being retranslated, this
-  // also reverts the previous translation, so update the language state to
-  // match.
+  // restore the original content.
   translate_manager_->CancelPendingTranslation();
+  // Report the translation as failed, so that the translate UI shows the error
+  // and observers, such as Reading Mode, stop waiting for it. This is reported
+  // before the page is marked untranslated below, so that observers can tell a
+  // failed translation from one the user reverted.
+  OnPageTranslated(/*cancelled=*/false, translation.source_lang,
+                   translation.target_lang,
+                   TranslateErrors::TRANSLATION_TIMEOUT);
+  // When the PDF was already translated, e.g. when it was being translated
+  // again, cancelling also reverted the previous translation, so update the
+  // language state to match.
   if (language_state->IsPageTranslated()) {
     language_state->SetCurrentLanguage(language_state->source_language());
   }
   // Like any reverted PDF translation, close Reading Mode if it was opened for
   // the translation.
   translate_manager_->translate_client()->RevertPdfTranslation();
-  // Report the translation as failed, so that the translate UI shows the error
-  // and observers, such as Reading Mode, stop waiting for it.
-  OnPageTranslated(/*cancelled=*/false, translation.source_lang,
-                   translation.target_lang,
-                   TranslateErrors::TRANSLATION_TIMEOUT);
 }
 
 int ContentTranslateDriver::UpdatePageSequenceNumber() {

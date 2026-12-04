@@ -146,6 +146,13 @@ class ContentTranslateDriver : public TranslateDriver,
       bool page_level_translation_criteria_met) override;
   // Called to trigger translation for a PDF if it has a pending translation.
   void MaybeTriggerPendingPdfTranslation();
+  // Re-translates Reading Mode's PDF content to the page's current target
+  // language via TranslateManager::TranslatePage() (reverting the Reading Mode
+  // agent first so the translate script does not ignore a same-language
+  // request). If a translation is already running, defers re-translation until
+  // it finishes. No-op if the page is not a translated PDF or has a pending
+  // translation waiting to start.
+  void MaybeRetranslatePdf();
 
  private:
   struct TranslationResult {
@@ -239,6 +246,10 @@ class ContentTranslateDriver : public TranslateDriver,
   // since Reading Mode doesn't distill the PDF while its tab is in the
   // background.
   base::OneShotTimer pdf_translation_timeout_timer_;
+
+  // Whether MaybeRetranslatePdf() was called while a translation was running,
+  // so the content drawn since it started may not be translated.
+  bool should_retranslate_pdf_ = false;
 
   base::WeakPtrFactory<ContentTranslateDriver> weak_pointer_factory_{this};
 };
