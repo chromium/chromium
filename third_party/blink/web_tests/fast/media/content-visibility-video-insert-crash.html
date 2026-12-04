@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- Regression test for crbug.com/589955224 / crbug.com/591294372,
+     fixed in https://crrev.com/c/8871135. -->
+<title>crbug.com/589955224: inserting a video must not recalc slot
+    assignment inside the forbidden scope.</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<!-- content-visibility:hidden raises LockedDisplayLockCount so the
+     DisplayLockUtilities walker below actually traverses the flat tree. -->
+<div style="content-visibility: hidden"></div>
+<div id="host"></div>
+<script>
+test(() => {
+  // Force style/layout so content-visibility:hidden activates its
+  // DisplayLockContext.
+  document.body.offsetWidth;
+  const host = document.getElementById("host");
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.appendChild(document.createElement("slot"));
+
+  // First insertion dirties the host's slot assignment; the second
+  // insertion runs HTMLMediaElement::InsertedInto() inside a
+  // SlotAssignmentRecalcForbiddenScope with that slot still dirty.
+  host.appendChild(document.createElement("span"));
+  host.appendChild(document.createElement("video"));
+}, "inserting <video> while the host's slot assignment is dirty does not "
+ + "recalc slot assignment while forbidden");
+</script>
