@@ -11,7 +11,22 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {fixtureUrl, setupTestHandler} from './contextual_tasks_test_utils.js';
 
-suite('ContextualTasksWebviewTest', function() {
+// Registers the hooks shared by the suites below, which are separate so that
+// each one can run as its own browser test.
+function installWebviewTestHooks() {
+  setup(() => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({chrome_host: ''});
+  });
+
+  teardown(() => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+  });
+}
+
+suite('ContextualTasksWebviewTest UrlParams', () => {
+  installWebviewTestHooks();
+
   test('webview does not add gsc param when in tab', async () => {
     const {handler} = setupTestHandler(fixtureUrl);
     handler.setIsShownInTab(true);
@@ -106,6 +121,10 @@ suite('ContextualTasksWebviewTest', function() {
     threadFrame.src = 'https://www.google.com/';
     await completionPromise;
   });
+});
+
+suite('ContextualTasksWebviewTest HeadersHostAndViewport', () => {
+  installWebviewTestHooks();
 
   test('webview adds user agent to request headers', async () => {
     setupTestHandler(fixtureUrl);

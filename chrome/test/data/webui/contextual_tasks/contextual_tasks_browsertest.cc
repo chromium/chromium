@@ -932,15 +932,18 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_OnboardingTooltip) {
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, InfoTooltip) {
   RunTest("contextual_tasks/info_tooltip_test.js", "mocha.run();");
 }
-// TODO(crbug.com/529817776): Re-enable when the timeouts get fixed.
-#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
-#define MAYBE_WebView DISABLED_WebView
-#else
-#define MAYBE_WebView WebView
-#endif
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_WebView) {
+
+// Run each WebView suite as a separate test so each group of <webview>
+// guest-process tests has its own per-test time budget.
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, WebView_UrlParams) {
   RunTest("contextual_tasks/contextual_tasks_webview_browsertest.js",
-          "mocha.run();");
+          "runMochaSuite('ContextualTasksWebviewTest UrlParams')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       WebView_HeadersHostAndViewport) {
+  RunTest("contextual_tasks/contextual_tasks_webview_browsertest.js",
+          "runMochaSuite('ContextualTasksWebviewTest HeadersHostAndViewport')");
 }
 
 class ContextualTasksToolbarThemeBrowserTest
