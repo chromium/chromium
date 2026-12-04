@@ -87,6 +87,12 @@ EncoderBase<Traits>::EncoderBase(ScriptState* script_state,
 template <typename Traits>
 EncoderBase<Traits>::~EncoderBase() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (media_encoder_) {
+    // Defer deletion of `media_encoder_` just like ResetInternal(). GC sweeping
+    // can run `~EncoderBase()` synchronously inside a callback invoked by
+    // `media_encoder_`.
+    callback_runner_->DeleteSoon(FROM_HERE, std::move(media_encoder_));
+  }
   base::UmaHistogramSparse(
       StrCat({"Blink.WebCodecs.", Traits::GetName(), ".FinalStatus"}).Ascii(),
       static_cast<int>(logger_->status_code()));
