@@ -5,6 +5,7 @@
 package org.chromium.chrome.test.transit;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
@@ -20,6 +21,7 @@ import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -28,6 +30,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.UndoSnackbarFacility;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
 import org.chromium.chrome.test.transit.tabmodel.TabStateInitializedCondition;
 import org.chromium.chrome.test.util.MenuUtils;
 
@@ -175,5 +178,27 @@ public class ChromeTriggers {
                                             .build(),
                                     /* allowDialog= */ false);
                 });
+    }
+
+    /**
+     * Switches |tab| to the desktop user agent programmatically to start a Trip and waits for the
+     * resulting reload to stop.
+     *
+     * <p>|tab| must be a non-native page not already using the desktop user agent (check {@link
+     * TabUtils#isUsingDesktopUserAgent} first, since desktop/tablets may already use it).
+     */
+    @CheckReturnValue
+    public static TripBuilder switchToDesktopUserAgentTo(Tab tab) {
+        return Triggers.runOnUiThreadTo(
+                        () -> {
+                            assertFalse(
+                                    "Tab is already using desktop user agent",
+                                    TabUtils.isUsingDesktopUserAgent(tab.getWebContents()));
+                            assertFalse(
+                                    "Native page will not reload on user agent switch",
+                                    tab.isNativePage());
+                            TabUtils.switchUserAgent(tab, /* switchToDesktop= */ true);
+                        })
+                .waitForAnd(new PageLoadStoppedCondition(tab, /* expectedUrl= */ null));
     }
 }

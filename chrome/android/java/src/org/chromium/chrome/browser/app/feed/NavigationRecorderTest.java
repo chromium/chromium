@@ -29,7 +29,7 @@ import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.url.GURL;
@@ -48,6 +48,7 @@ public class NavigationRecorderTest {
 
     private EmbeddedTestServer mTestServer;
     private String mNavUrl;
+    private WebPageStation mPage;
     private Tab mInitialTab;
     private Profile mProfile;
     private int mSurfaceId;
@@ -69,9 +70,10 @@ public class NavigationRecorderTest {
                 .when(mNavigationRecorderJniMock)
                 .reportOpenVisitComplete(any(), anyInt(), anyLong());
 
+        mPage = mActivityTestRule.startOnBlankPage();
+        mInitialTab = mPage.getTab();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mInitialTab = mActivityTestRule.getActivity().getActivityTab();
                     // Add logging to debug flaky test: crbug.com/40822096.
                     mInitialTab.addObserver(
                             new TabObserver() {
@@ -98,9 +100,9 @@ public class NavigationRecorderTest {
     @Test
     @SmallTest
     public void testRecordVisitInCurrentTabEndsWithBack() throws Exception {
-        loadUrlAndRecordVisit(mNavUrl, mProfile, mSurfaceId);
-
-        ChromeTabUtils.waitForTabPageLoaded(mInitialTab, null);
+        mPage =
+                mPage.runTo(() -> loadUrlAndRecordVisit(mNavUrl, mProfile, mSurfaceId))
+                        .reach(WebPageStation.at(mNavUrl).inSameTab(mPage));
         ThreadUtils.runOnUiThreadBlocking(() -> mInitialTab.goBack());
         mReportCompleteCallback.waitForCallback(0);
     }

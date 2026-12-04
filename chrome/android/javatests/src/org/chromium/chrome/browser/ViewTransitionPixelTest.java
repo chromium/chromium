@@ -38,6 +38,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.content_public.browser.WebContents;
@@ -88,6 +89,7 @@ public class ViewTransitionPixelTest {
     private static final int TEST_TIMEOUT = 10000;
 
     private ViewportTestUtils mViewportTestUtils;
+    private WebPageStation mPage;
 
     private int mInitialPageHeight;
     private double mInitialVVHeight;
@@ -189,17 +191,9 @@ public class ViewTransitionPixelTest {
     }
 
     private void setLocationAndWaitForLoad(String url) {
-        ChromeTabUtils.waitForTabPageLoaded(
-                mActivityTestRule.getActivityTab(),
-                url,
-                () -> {
-                    try {
-                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
-                                getWebContents(), "location = '" + url + "'");
-                    } catch (Throwable e) {
-                    }
-                },
-                /* secondsToWait= */ 10);
+        mPage =
+                mPage.runJsTo("location = '" + url + "'")
+                        .reach(WebPageStation.at(url).inSameTab(mPage));
     }
 
     private Bitmap takeScreenshot() throws Throwable {
@@ -474,7 +468,7 @@ public class ViewTransitionPixelTest {
     @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/481444403
     public void testBrowserControlsRootSnapshotControlsOverlay() throws Throwable {
         String url = "/chrome/test/data/android/view_transition_browser_controls.html";
-        mActivityTestRule.startOnTestServerUrl(url);
+        mPage = mActivityTestRule.startOnTestServerUrl(url);
         mActivityTestRule.getActivityTestRule().waitForActivityNativeInitializationComplete();
 
         mViewportTestUtils.hideBrowserControls();
@@ -525,7 +519,7 @@ public class ViewTransitionPixelTest {
     @DisableFeatures(ChromeFeatureList.LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2)
     public void testBrowserControlsRootSnapshotControlsPush() throws Throwable {
         String url = "/chrome/test/data/android/view_transition_browser_controls.html";
-        mActivityTestRule.startOnTestServerUrl(url);
+        mPage = mActivityTestRule.startOnTestServerUrl(url);
         mActivityTestRule.getActivityTestRule().waitForActivityNativeInitializationComplete();
 
         mViewportTestUtils.hideBrowserControls();
@@ -567,7 +561,7 @@ public class ViewTransitionPixelTest {
     @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/481444403
     public void testBrowserControlsChildSnapshotControlsOverlay() throws Throwable {
         String url = "/chrome/test/data/android/view_transition_browser_controls_child.html";
-        mActivityTestRule.startOnTestServerUrl(url);
+        mPage = mActivityTestRule.startOnTestServerUrl(url);
         mActivityTestRule.getActivityTestRule().waitForActivityNativeInitializationComplete();
 
         mViewportTestUtils.hideBrowserControls();
@@ -615,7 +609,7 @@ public class ViewTransitionPixelTest {
     @DisabledTest(message = "crbug.com/387365717")
     public void testBrowserControlsChildSnapshotControlsPush() throws Throwable {
         String url = "/chrome/test/data/android/view_transition_browser_controls_child.html";
-        mActivityTestRule.startOnTestServerUrl(url);
+        mPage = mActivityTestRule.startOnTestServerUrl(url);
         mActivityTestRule.getActivityTestRule().waitForActivityNativeInitializationComplete();
 
         mViewportTestUtils.hideBrowserControls();
