@@ -61,6 +61,13 @@ void RegisterProtocolHandlersWithOSInBackground(
     return;
   }
 
+  // Do not create a launcher or write `prog_id` if another app or profile owns
+  // `prog_id`.
+  const std::wstring prog_id = GetProgIdForApp(profile_path, app_id);
+  if (!CanRegisterProgIdForApp(prog_id, profile_path, app_id)) {
+    return;
+  }
+
   base::FilePath web_app_path =
       GetOsIntegrationResourcesDirectoryForApp(profile_path, app_id, GURL());
 
@@ -79,7 +86,6 @@ void RegisterProtocolHandlersWithOSInBackground(
   base::FilePath icon_path =
       internals::GetIconFilePath(web_app_path, base::AsString16(app_name));
 
-  std::wstring prog_id = GetProgIdForApp(profile_path, app_id);
   ShellUtil::AddApplicationClass(prog_id, app_specific_launcher_command,
                                  user_visible_app_name, user_visible_app_name,
                                  icon_path);

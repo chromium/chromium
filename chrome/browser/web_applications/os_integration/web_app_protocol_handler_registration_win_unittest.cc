@@ -305,4 +305,38 @@ TEST_F(WebAppProtocolHandlerRegistrationWinTest,
   EXPECT_TRUE(app_info.application_name.empty());
 }
 
+// If another app owns the ProgID of an app, registration must not create a
+// launcher for the app or change the ProgID.
+TEST_F(WebAppProtocolHandlerRegistrationWinTest,
+       RegisterSkipsProgIdOwnedByOtherApp) {
+  const base::FilePath profile_path = GetProfile()->GetPath();
+  const std::wstring prog_id = GetProgIdForApp(profile_path, kApp1Id);
+  const base::FilePath app2_launcher_path =
+      GetLauncherPathForApp(GetProfile(), kApp2Id, kApp2Name);
+  ASSERT_TRUE(ShellUtil::AddApplicationClass(
+      prog_id, GetAppLauncherCommand(kApp2Id, app2_launcher_path, profile_path),
+      L"app2 name", L"app2 name", base::FilePath()));
+
+  apps::ProtocolHandlerInfo handler_info;
+  handler_info.protocol = "mailto";
+  handler_info.url = GURL(kApp1Url);
+  base::RunLoop run_loop;
+  RegisterProtocolHandlersWithOs(kApp1Id, kApp1Name, profile_path,
+                                 {handler_info},
+                                 base::BindLambdaForTesting([&](Result result) {
+                                   EXPECT_EQ(Result::kOk, result);
+                                   run_loop.Quit();
+                                 }));
+  run_loop.Run();
+
+  EXPECT_FALSE(base::PathExists(
+      GetLauncherPathForApp(GetProfile(), kApp1Id, kApp1Name)));
+  EXPECT_FALSE(ProgIdRegisteredForProtocol("mailto", kApp1Id, GetProfile()));
+  EXPECT_EQ(ShellUtil::GetAppName(prog_id), L"app2 name");
+  EXPECT_EQ(ShellUtil::GetApplicationPathForProgId(prog_id),
+            app2_launcher_path);
+  EXPECT_EQ(GetProgIdOwnership(prog_id, profile_path, kApp2Id),
+            ProgIdOwnershipState::kOwnedByApp);
+}
+
 }  // namespace web_app

@@ -19,6 +19,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/thread_pool.h"
+#include "base/win/registry.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -232,6 +233,66 @@ std::wstring GetProgIdForAppFileHandler(
     const webapps::AppId& app_id,
     const std::set<std::string>& file_extensions) {
   return GetProgId(profile_path, app_id, file_extensions);
+}
+
+ProgIdOwnershipState GetProgIdOwnership(const std::wstring& prog_id,
+                                        const base::FilePath& profile_path,
+                                        const webapps::AppId& app_id) {
+  // An empty `prog_id` names `HKCU\Software\Classes` itself. No caller can
+  // write or delete that key.
+  if (prog_id.empty()) {
+    return ProgIdOwnershipState::kOwnedByOther;
+  }
+
+  const std::wstring prog_id_path =
+      base::StrCat({ShellUtil::kRegClasses, L"\\", prog_id});
+  base::win::RegKey prog_id_key;
+  const LONG open_result = prog_id_key.Open(
+      HKEY_CURRENT_USER, prog_id_path.c_str(), KEY_QUERY_VALUE);
+  if (open_result == ERROR_FILE_NOT_FOUND) {
+    return ProgIdOwnershipState::kUnregistered;
+  }
+  if (open_result != ERROR_SUCCESS) {
+    return ProgIdOwnershipState::kOwnedByOther;
+  }
+
+  // Fail closed. A key with no command, or with a command that does not
+  // launch `app_id` in this profile, belongs to another handler.
+  const std::wstring command_path =
+      base::StrCat({prog_id_path, ShellUtil::kRegShellOpen});
+  const base::win::RegKey command_key(HKEY_CURRENT_USER, command_path.c_str(),
+                                      KEY_QUERY_VALUE);
+  std::wstring command_string;
+  if (!command_key.Valid() ||
+      command_key.ReadValue(L"", &command_string) != ERROR_SUCCESS ||
+      command_string.empty()) {
+    return ProgIdOwnershipState::kOwnedByOther;
+  }
+
+  const base::CommandLine command =
+      base::CommandLine::FromString(command_string);
+  if (app_id.empty() || command.GetProgram().empty() ||
+      command.GetSwitchValueASCII(switches::kAppId) != app_id) {
+    return ProgIdOwnershipState::kOwnedByOther;
+  }
+
+  const base::FilePath command_profile =
+      command.GetSwitchValuePath(switches::kProfileDirectory);
+  const base::FilePath profile_base_name =
+      profile_path.StripTrailingSeparators().BaseName();
+  if (command_profile.empty() || profile_base_name.empty() ||
+      !base::FilePath::CompareEqualIgnoreCase(command_profile.value(),
+                                              profile_base_name.value())) {
+    return ProgIdOwnershipState::kOwnedByOther;
+  }
+  return ProgIdOwnershipState::kOwnedByApp;
+}
+
+bool CanRegisterProgIdForApp(const std::wstring& prog_id,
+                             const base::FilePath& profile_path,
+                             const webapps::AppId& app_id) {
+  return GetProgIdOwnership(prog_id, profile_path, app_id) !=
+         ProgIdOwnershipState::kOwnedByOther;
 }
 
 std::optional<base::FilePath> CreateAppLauncherFile(

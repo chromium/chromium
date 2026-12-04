@@ -5,10 +5,13 @@
 #include "chrome/browser/web_applications/os_integration/web_app_handler_registration_utils_win.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
@@ -32,6 +35,24 @@ namespace {
 constexpr unsigned int kMaxProgIdLen = 39;
 constexpr char kAppId1[] = "app_id12345678901234567890123456789012345678901234";
 constexpr char kAppId2[] = "different_appid";
+
+// Writes `HKCU\Software\Classes\<prog_id>`. If `command` has a value, also
+// writes it as the default value of `shell\open\command`.
+void WriteProgIdKey(const std::wstring& prog_id,
+                    const std::optional<std::wstring>& command) {
+  std::wstring key_path =
+      base::StrCat({ShellUtil::kRegClasses, L"\\", prog_id});
+  base::win::RegKey key;
+  ASSERT_EQ(key.Create(HKEY_CURRENT_USER, key_path.c_str(), KEY_WRITE),
+            ERROR_SUCCESS);
+  if (!command.has_value()) {
+    return;
+  }
+  key_path += ShellUtil::kRegShellOpen;
+  ASSERT_EQ(key.Create(HKEY_CURRENT_USER, key_path.c_str(), KEY_WRITE),
+            ERROR_SUCCESS);
+  ASSERT_EQ(key.WriteValue(L"", command->c_str()), ERROR_SUCCESS);
+}
 
 }  // namespace
 
@@ -312,6 +333,72 @@ TEST_F(WebAppHandlerRegistrationUtilsWinTest, AppNameIsReservedFilename) {
   // "con" is a reserved filename on Windows, so it should have '_' prepended.
   EXPECT_EQ(GetAppSpecificLauncherFilename(L"con"),
             base::FilePath(L"_con.exe"));
+}
+
+TEST_F(WebAppHandlerRegistrationUtilsWinTest, GetProgIdOwnership) {
+  using State = ProgIdOwnershipState;
+  const base::FilePath profile_path = profile()->GetPath();
+  ASSERT_EQ(profile_path.BaseName().value(), L"Default");
+
+  const struct {
+    const wchar_t* prog_id;
+    std::optional<std::wstring> command;
+    State expected;
+  } kTestCases[] = {
+      {L"Test.Owned", L"a.exe --profile-directory=Default --app-id=app_id",
+       State::kOwnedByApp},
+      {L"Test.ProfileCase",
+       L"a.exe --profile-directory=dEFAULT --app-id=app_id",
+       State::kOwnedByApp},
+      {L"Test.QuotedPaths",
+       L"\"C:\\a b\\a.exe\" --user-data-dir=\"C:\\u d\" "
+       L"--profile-directory=Default --app-id=app_id \"%1\"",
+       State::kOwnedByApp},
+      {L"Test.SingleArgument",
+       L"a.exe --profile-directory=Default --app-id=app_id --single-argument "
+       L"%1",
+       State::kOwnedByApp},
+      {L"Test.OtherApp", L"a.exe --profile-directory=Default --app-id=other",
+       State::kOwnedByOther},
+      {L"Test.OtherProfile",
+       L"a.exe \"--profile-directory=Profile 2\" --app-id=app_id",
+       State::kOwnedByOther},
+      {L"Test.NoProfile", L"a.exe --app-id=app_id", State::kOwnedByOther},
+      {L"Test.NoAppId", L"a.exe --profile-directory=Default",
+       State::kOwnedByOther},
+      {L"Test.EmptyCommand", L"", State::kOwnedByOther},
+      {L"Test.NoCommand", std::nullopt, State::kOwnedByOther},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.prog_id);
+    ASSERT_NO_FATAL_FAILURE(
+        WriteProgIdKey(test_case.prog_id, test_case.command));
+    EXPECT_EQ(GetProgIdOwnership(test_case.prog_id, profile_path, app_id()),
+              test_case.expected);
+    EXPECT_EQ(
+        CanRegisterProgIdForApp(test_case.prog_id, profile_path, app_id()),
+        test_case.expected != State::kOwnedByOther);
+  }
+
+  // A missing key is unregistered. An empty `prog_id` is never writable.
+  const std::wstring prog_id = GetProgIdForApp(profile_path, app_id());
+  EXPECT_EQ(GetProgIdOwnership(prog_id, profile_path, app_id()),
+            State::kUnregistered);
+  EXPECT_TRUE(CanRegisterProgIdForApp(prog_id, profile_path, app_id()));
+  EXPECT_EQ(GetProgIdOwnership(L"", profile_path, app_id()),
+            State::kOwnedByOther);
+  EXPECT_FALSE(CanRegisterProgIdForApp(L"", profile_path, app_id()));
+
+  // The app owns its own registration only in its own profile.
+  RegisterApp(app_id(), app_name(), std::wstring(), profile_path);
+  EXPECT_EQ(GetProgIdOwnership(prog_id, profile_path, app_id()),
+            State::kOwnedByApp);
+  EXPECT_EQ(GetProgIdOwnership(prog_id, profile_path, kAppId2),
+            State::kOwnedByOther);
+  Profile* profile2 =
+      testing_profile_manager()->CreateTestingProfile("Profile 2");
+  EXPECT_EQ(GetProgIdOwnership(prog_id, profile2->GetPath(), app_id()),
+            State::kOwnedByOther);
 }
 
 }  // namespace web_app
