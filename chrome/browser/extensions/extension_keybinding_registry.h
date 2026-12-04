@@ -13,18 +13,12 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
-#include "build/build_config.h"
 #include "chrome/browser/extensions/commands/command_service.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/accelerators/media_keys_listener.h"
-
-#if BUILDFLAG(IS_LINUX)
-#include "base/containers/flat_set.h"
-#include "ui/events/keycodes/keyboard_codes.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -114,13 +108,6 @@ class ExtensionKeybindingRegistry : public CommandService::Observer,
   // overridable.
   virtual bool ShouldIgnoreCommand(const std::string& command) const;
 
-#if BUILDFLAG(IS_LINUX)
-  // Whether to handle media keys that the system media controls (MPRIS)
-  // report. These keys are not tied to a window, so registries for a single
-  // window return true only while that window is active.
-  virtual bool CanHandleSystemMediaKeys() const;
-#endif
-
   // Make sure all extensions registered have keybindings added.
   void Init();
 
@@ -186,13 +173,6 @@ class ExtensionKeybindingRegistry : public CommandService::Observer,
   // Returns true if any media keys are registered.
   bool IsListeningToAnyMediaKeys() const;
 
-#if BUILDFLAG(IS_LINUX)
-  // Stops receiving `key_code` (or all keys) from the
-  // MediaKeysListenerManager.
-  void StopWatchingSystemMediaKey(ui::KeyboardCode key_code);
-  void StopWatchingAllSystemMediaKeys();
-#endif
-
   void Shutdown();
 
   raw_ptr<content::BrowserContext> browser_context_;
@@ -231,11 +211,6 @@ class ExtensionKeybindingRegistry : public CommandService::Observer,
 
   // Listen for Media keys events.
   std::unique_ptr<ui::MediaKeysListener> media_keys_listener_;
-
-#if BUILDFLAG(IS_LINUX)
-  // Media keys this registry receives from the MediaKeysListenerManager.
-  base::flat_set<ui::KeyboardCode> system_media_keys_;
-#endif
 };
 
 }  // namespace extensions

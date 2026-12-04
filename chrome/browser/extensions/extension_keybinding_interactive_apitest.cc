@@ -45,13 +45,6 @@
 #include "chrome/browser/ui/views/extensions/extension_keybinding_registry_views.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX)
-#include "content/public/browser/media_keys_listener_manager.h"
-#include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener.h"
-#include "ui/base/idle/idle.h"
-#include "ui/base/idle/scoped_set_idle_state.h"
-#endif
-
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -219,16 +212,6 @@ const char* GetCommandKeyForActionType(ActionInfo::Type action_type) {
 
   return command_key;
 }
-
-#if BUILDFLAG(IS_LINUX)
-class NoopGlobalAcceleratorObserver
-    : public ui::GlobalAcceleratorListener::Observer {
- public:
-  void OnKeyPressed(const ui::Accelerator& accelerator) override {}
-  void ExecuteCommand(const std::string& accelerator_group_id,
-                      const std::string& command_id) override {}
-};
-#endif  // BUILDFLAG(IS_LINUX)
 
 }  // namespace
 
@@ -635,103 +618,6 @@ IN_PROC_BROWSER_TEST_F(CommandsApiTest, MediaKeysDoNotGrantActiveTab) {
   // Verify that activeTab permission was NOT granted by the media key command.
   EXPECT_FALSE(granter->IsGranted(extension));
 }
-
-#if BUILDFLAG(IS_LINUX)
-// Tests that media keys which the desktop environment sends to the system
-// media controls (MPRIS) instead of the focused window reach extensions, once
-// per key press even with several windows open, including global commands.
-IN_PROC_BROWSER_TEST_F(CommandsApiTest, MediaKeysFromSystemMediaControls) {
-  if (!content::MediaKeysListenerManager::IsMediaKeysListenerManagerEnabled()) {
-    GTEST_SKIP() << "Media key handling is disabled";
-  }
-  ui::GlobalAcceleratorListener* global_listener =
-      ui::GlobalAcceleratorListener::GetInstance();
-  ASSERT_TRUE(global_listener);
-
-  // Register Media Stop for another owner first, the way a desktop environment
-  // grabs media keys, so the global command below can't register it with the
-  // listener.
-  NoopGlobalAcceleratorObserver other_owner;
-  const ui::Accelerator media_stop(ui::VKEY_MEDIA_STOP, ui::EF_NONE);
-  const bool other_owner_registered =
-      global_listener->RegisterAccelerator(media_stop, &other_owner);
-
-  TestExtensionDir test_dir;
-  test_dir.WriteManifest(R"(
-    {
-      "name": "System Media Keys Test",
-      "version": "1.0",
-      "manifest_version": 3,
-      "background": {
-        "service_worker": "background.js"
-      },
-      "commands": {
-        "MediaPlayPause": {
-          "suggested_key": {
-            "default": "MediaPlayPause"
-          },
-          "description": "Media play/pause command"
-        },
-        "MediaNextTrack": {
-          "suggested_key": {
-            "default": "MediaNextTrack"
-          },
-          "description": "Media next track command"
-        },
-        "GlobalMediaStop": {
-          "suggested_key": {
-            "default": "MediaStop"
-          },
-          "description": "Global media stop command",
-          "global": true
-        }
-      }
-    })");
-  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), R"(
-    let count = 0;
-    chrome.commands.onCommand.addListener((command) => {
-      chrome.test.sendMessage(command + ':' + ++count);
-    });
-  )");
-  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
-  ASSERT_TRUE(extension);
-
-  CreateBrowser(profile());
-  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
-
-  ExtensionTestMessageListener play_pause_listener("MediaPlayPause:1");
-  content::SimulateSystemMediaControlsKeyPress(ui::VKEY_MEDIA_PLAY_PAUSE);
-  EXPECT_TRUE(play_pause_listener.WaitUntilSatisfied());
-
-  ExtensionTestMessageListener next_listener("MediaNextTrack:2");
-  next_listener.set_failure_message("MediaPlayPause:2");
-  content::SimulateSystemMediaControlsKeyPress(ui::VKEY_MEDIA_NEXT_TRACK);
-  EXPECT_TRUE(next_listener.WaitUntilSatisfied());
-
-  ExtensionTestMessageListener stop_listener("GlobalMediaStop:3");
-  content::SimulateSystemMediaControlsKeyPress(ui::VKEY_MEDIA_STOP);
-  EXPECT_TRUE(stop_listener.WaitUntilSatisfied());
-
-  // Keys are dropped while the session is locked.
-  {
-    ui::ScopedSetIdleState locked(ui::IDLE_STATE_LOCKED);
-    content::SimulateSystemMediaControlsKeyPress(ui::VKEY_MEDIA_PLAY_PAUSE);
-  }
-  ExtensionTestMessageListener unlocked_listener("MediaNextTrack:4");
-  unlocked_listener.set_failure_message("MediaPlayPause:4");
-  content::SimulateSystemMediaControlsKeyPress(ui::VKEY_MEDIA_NEXT_TRACK);
-  EXPECT_TRUE(unlocked_listener.WaitUntilSatisfied());
-
-  // Unloading unregisters the keys from the MediaKeysListenerManager and the
-  // global fallback.
-  UnloadExtension(extension->id());
-  content::SimulateSystemMediaControlsKeyPress(ui::VKEY_MEDIA_STOP);
-
-  if (other_owner_registered) {
-    global_listener->UnregisterAccelerator(media_stop, &other_owner);
-  }
-}
-#endif  // BUILDFLAG(IS_LINUX)
 
 // Tests that named and action command shortcuts for an extension not allowed in
 // incognito are ignored in incognito windows (allowing the webpage to receive

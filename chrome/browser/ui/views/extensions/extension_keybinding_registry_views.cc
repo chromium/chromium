@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/views/extensions/extension_keybinding_registry_views.h"
 
-#include "build/build_config.h"
 #include "chrome/browser/extensions/commands/command_service.h"
 #include "chrome/browser/extensions/extension_commands_global_registry.h"
 #include "chrome/browser/extensions/extension_keybinding_registry.h"
@@ -89,15 +88,6 @@ void ExtensionKeybindingRegistryViews::OnShortcutHandlingSuspended(
     bool suspended) {
   focus_manager_->set_shortcut_handling_suspended(suspended);
 }
-
-#if BUILDFLAG(IS_LINUX)
-bool ExtensionKeybindingRegistryViews::CanHandleSystemMediaKeys() const {
-  extensions::ExtensionCommandsGlobalRegistry* const global_registry =
-      extensions::ExtensionCommandsGlobalRegistry::Get(profile_);
-  return global_registry &&
-         global_registry->registry_for_active_window() == this;
-}
-#endif
 
 bool ExtensionKeybindingRegistryViews::AcceleratorPressed(
     const ui::Accelerator& accelerator) {

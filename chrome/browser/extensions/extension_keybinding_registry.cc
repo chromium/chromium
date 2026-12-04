@@ -5,13 +5,11 @@
 #include "chrome/browser/extensions/extension_keybinding_registry.h"
 
 #include <memory>
-#include <tuple>
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/extensions/tab_helper.h"
@@ -35,10 +33,6 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/ash/media_client/media_client_impl.h"
-#endif
-
-#if BUILDFLAG(IS_LINUX)
-#include "ui/base/idle/idle.h"
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -156,11 +150,7 @@ ExtensionKeybindingRegistry::ExtensionKeybindingRegistry(
               &ExtensionKeybindingRegistry::Shutdown, base::Unretained(this)));
 }
 
-ExtensionKeybindingRegistry::~ExtensionKeybindingRegistry() {
-#if BUILDFLAG(IS_LINUX)
-  StopWatchingAllSystemMediaKeys();
-#endif
-}
+ExtensionKeybindingRegistry::~ExtensionKeybindingRegistry() = default;
 
 // static
 void ExtensionKeybindingRegistry::EnsureAssociatedFactoryBuilt() {
@@ -171,9 +161,6 @@ void ExtensionKeybindingRegistry::Shutdown() {
   extension_registry_observation_.Reset();
   command_service_observation_.Reset();
   media_keys_listener_.reset();
-#if BUILDFLAG(IS_LINUX)
-  StopWatchingAllSystemMediaKeys();
-#endif
   shutdown_subscription_ = {};
   browser_context_ = nullptr;
 }
@@ -260,9 +247,6 @@ void ExtensionKeybindingRegistry::RemoveExtensionKeybinding(
         any_media_keys_removed = true;
         if (media_keys_listener_)
           media_keys_listener_->StopWatchingMediaKey(old->first.key_code());
-#if BUILDFLAG(IS_LINUX)
-        StopWatchingSystemMediaKey(old->first.key_code());
-#endif
       }
 
       event_targets_.erase(old);
@@ -279,15 +263,11 @@ void ExtensionKeybindingRegistry::RemoveExtensionKeybinding(
   if (any_media_keys_removed && !IsListeningToAnyMediaKeys()) {
     if (content::MediaKeysListenerManager::
             IsMediaKeysListenerManagerEnabled()) {
-#if !BUILDFLAG(IS_LINUX)
-      // On Linux, AddEventTarget() doesn't disable internal handling, and
-      // StopWatchingSystemMediaKey() already gave the keys back.
       content::MediaKeysListenerManager* media_keys_listener_manager =
           content::MediaKeysListenerManager::GetInstance();
       CHECK(media_keys_listener_manager, base::NotFatalUntil::M161);
 
       media_keys_listener_manager->EnableInternalMediaKeyHandling();
-#endif
     } else {
 #if BUILDFLAG(IS_CHROMEOS)
       MediaClientImpl::Get()->DisableCustomMediaKeyHandler(browser_context_,
@@ -301,12 +281,6 @@ bool ExtensionKeybindingRegistry::ShouldIgnoreCommand(
     const std::string& command) const {
   return Command::IsActionRelatedCommand(command);
 }
-
-#if BUILDFLAG(IS_LINUX)
-bool ExtensionKeybindingRegistry::CanHandleSystemMediaKeys() const {
-  return true;
-}
-#endif
 
 void ExtensionKeybindingRegistry::Init() {
   ExtensionRegistry* registry = ExtensionRegistry::Get(browser_context_);
@@ -401,21 +375,7 @@ void ExtensionKeybindingRegistry::AddEventTarget(
           content::MediaKeysListenerManager::GetInstance();
       CHECK(media_keys_listener_manager, base::NotFatalUntil::M161);
 
-#if BUILDFLAG(IS_LINUX)
-      // Desktop environments on Linux usually grab hardware media keys and
-      // send them to the active MPRIS player instead of the focused window.
-      // Receive them through the MediaKeysListenerManager, which also stops
-      // the browser from handling them while any delegate listens.
-      if (media_keys_listener_manager->StartWatchingMediaKey(
-              accelerator.key_code(), this)) {
-        system_media_keys_.insert(accelerator.key_code());
-        // Start the lock state watcher now so that it knows the state by the
-        // time a key arrives.
-        std::ignore = ui::CheckIdleStateIsLocked();
-      }
-#else
       media_keys_listener_manager->DisableInternalMediaKeyHandling();
-#endif
     } else {
 #if BUILDFLAG(IS_CHROMEOS)
       MediaClientImpl::Get()->EnableCustomMediaKeyHandler(browser_context_,
@@ -513,36 +473,8 @@ void ExtensionKeybindingRegistry::OnCommandServiceDestroying() {
 
 void ExtensionKeybindingRegistry::OnMediaKeysAccelerator(
     const ui::Accelerator& accelerator) {
-#if BUILDFLAG(IS_LINUX)
-  // MPRIS keys are not tied to a window and can arrive while the session is
-  // locked (lock screens forward them).
-  if (system_media_keys_.contains(accelerator.key_code()) &&
-      (shortcut_handling_suspended_ || !CanHandleSystemMediaKeys() ||
-       ui::CheckIdleStateIsLocked())) {
-    return;
-  }
-#endif
   NotifyEventTargets(accelerator);
 }
-
-#if BUILDFLAG(IS_LINUX)
-void ExtensionKeybindingRegistry::StopWatchingSystemMediaKey(
-    ui::KeyboardCode key_code) {
-  if (!system_media_keys_.erase(key_code)) {
-    return;
-  }
-  if (content::MediaKeysListenerManager* media_keys_listener_manager =
-          content::MediaKeysListenerManager::GetInstance()) {
-    media_keys_listener_manager->StopWatchingMediaKey(key_code, this);
-  }
-}
-
-void ExtensionKeybindingRegistry::StopWatchingAllSystemMediaKeys() {
-  while (!system_media_keys_.empty()) {
-    StopWatchingSystemMediaKey(*system_media_keys_.begin());
-  }
-}
-#endif  // BUILDFLAG(IS_LINUX)
 
 bool ExtensionKeybindingRegistry::ExtensionMatchesFilter(
     const Extension* extension) {

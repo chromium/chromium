@@ -9,16 +9,11 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "build/build_config.h"
 #include "chrome/browser/extensions/extension_keybinding_registry.h"
 #include "extensions/browser/browser_context_keyed_api_factory.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener.h"
-
-#if BUILDFLAG(IS_LINUX)
-#include "base/containers/flat_set.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -129,12 +124,6 @@ class ExtensionCommandsGlobalRegistry
 
   // Whether a StateStore has been passed to the global accelerator listener.
   bool state_store_set_ = false;
-
-#if BUILDFLAG(IS_LINUX)
-  // Media keys that the global accelerator listener could not register and
-  // that are received from the system media controls (MPRIS) instead.
-  base::flat_set<ui::Accelerator> system_media_key_accelerators_;
-#endif
 
   // Must be last.
   base::WeakPtrFactory<ExtensionCommandsGlobalRegistry> weak_ptr_factory_{this};
