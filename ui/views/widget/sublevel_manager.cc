@@ -5,10 +5,17 @@
 #include "ui/views/widget/sublevel_manager.h"
 
 #include <algorithm>
+#include <iterator>
 
+#include "base/check_op.h"
+#include "base/not_fatal_until.h"
 #include "build/build_config.h"
 #include "ui/views/widget/native_widget_private.h"
 #include "ui/views/widget/widget.h"
+
+#if defined(USE_AURA)
+#include "ui/aura/window_occlusion_tracker.h"
+#endif
 
 namespace {
 
@@ -56,6 +63,11 @@ int SublevelManager::GetSublevel() const {
 }
 
 void SublevelManager::EnsureOwnerSublevel() {
+#if defined(USE_AURA)
+  // Defer occlusion notifications until sublevel ordering completes so
+  // synchronous occlusion observers cannot mutate or destroy widgets mid-walk.
+  aura::WindowOcclusionTracker::ScopedPause pause_occlusion;
+#endif
   // Walk through the path to the root and ensure sublevel on every widget
   // on the path. This is to work around the behavior on some platforms
   // where showing an activatable widget brings its ancestors to the front.
@@ -69,6 +81,11 @@ void SublevelManager::EnsureOwnerSublevel() {
 }
 
 void SublevelManager::EnsureOwnerTreeSublevel() {
+#if defined(USE_AURA)
+  // Defer occlusion notifications until the entire tree walk completes so
+  // synchronous occlusion observers cannot mutate or destroy widgets mid-walk.
+  aura::WindowOcclusionTracker::ScopedPause pause_occlusion;
+#endif
   auto children_copy = children_;
   for (Widget* child : children_copy) {
     if (IsTrackingChildWidget(child)) {
@@ -103,46 +120,60 @@ void SublevelManager::OnWidgetChildRemoved(Widget* owner, Widget* child) {
 }
 
 void SublevelManager::OrderChildWidget(Widget* child) {
-  auto removed = std::ranges::remove(children_, child);
-  CHECK_EQ(1u, removed.size(), base::NotFatalUntil::M163);
-  children_.erase(removed.begin(), removed.end());
+  Widget* prev_widget = nullptr;
+  Widget* next_widget = nullptr;
+  {
+    auto removed = std::ranges::remove(children_, child);
+    CHECK_EQ(1u, removed.size(), base::NotFatalUntil::M163);
+    children_.erase(removed.begin(), removed.end());
 
+    ui::ZOrderLevel child_level = child->GetZOrderLevel();
+    auto insert_it = FindInsertPosition(child);
+
+    // Stacking above an invisible widget is a no-op on Mac. Therefore, find
+    // only visible ones.
+    auto find_visible_widget_of_same_level = [child_level](Widget* widget) {
+      return widget->IsVisible() && widget->GetZOrderLevel() == child_level;
+    };
+
+    auto prev_it = std::ranges::find_if(std::make_reverse_iterator(insert_it),
+                                        std::crend(children_),
+                                        find_visible_widget_of_same_level);
+    if (prev_it != std::crend(children_)) {
+      prev_widget = *prev_it;
+    } else {
+      // x11 bug: stacking above the base `owner_` will cause `child` to become
+      // unresponsive after the base widget is minimized. As a workaround, we
+      // position `child` relative to the next child widget.
+
+      // Find the closest next widget at the same level.
+      auto next_it = std::ranges::find_if(insert_it, std::cend(children_),
+                                          find_visible_widget_of_same_level);
+      if (next_it != std::cend(children_)) {
+        next_widget = *next_it;
+      }
+    }
+
+    // Update `children_` before calling `StackAboveWidget()`, which may
+    // synchronously notify window observers and mutate `children_`,
+    // invalidating iterators.
+    children_.insert(insert_it, child);
+  }
+
+  // macOS fullscreen workaround: stack `child` above its parent `owner_` first
+  // so subsequent sibling stacking positions `child` among its siblings rather
+  // than having `StackAboveWidget(owner_)` move `child` below them.
   if (ShouldStackAboveParent(child)) {
     child->StackAboveWidget(owner_);
   }
 
-  ui::ZOrderLevel child_level = child->GetZOrderLevel();
-  auto insert_it = FindInsertPosition(child);
-
-  // Stacking above an invisible widget is a no-op on Mac. Therefore, find only
-  // visible ones.
-  auto find_visible_widget_of_same_level = [child_level](Widget* widget) {
-    return widget->IsVisible() && widget->GetZOrderLevel() == child_level;
-  };
-
-  auto prev_it = std::ranges::find_if(std::make_reverse_iterator(insert_it),
-                                      std::crend(children_),
-                                      find_visible_widget_of_same_level);
-
-  if (prev_it == children_.rend()) {
-    // x11 bug: stacking above the base `owner_` will cause `child` to become
-    // unresponsive after the base widget is minimized. As a workaround, we
-    // position `child` relative to the next child widget.
-
-    // Find the closest next widget at the same level.
-    auto next_it = std::ranges::find_if(insert_it, std::cend(children_),
-                                        find_visible_widget_of_same_level);
-
-    // Put `child` below `next_it`.
-    if (next_it != std::end(children_)) {
-      child->StackAboveWidget(*next_it);
-      (*next_it)->StackAboveWidget(child);
-    }
-  } else {
-    child->StackAboveWidget(*prev_it);
+  if (prev_widget) {
+    child->StackAboveWidget(prev_widget);
+  } else if (next_widget) {
+    // Put `child` below `next_widget`.
+    child->StackAboveWidget(next_widget);
+    next_widget->StackAboveWidget(child);
   }
-
-  children_.insert(insert_it, child);
 }
 
 bool SublevelManager::IsTrackingChildWidget(Widget* child) {

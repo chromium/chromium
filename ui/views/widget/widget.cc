@@ -83,6 +83,10 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
+#if defined(USE_AURA)
+#include "ui/aura/window_occlusion_tracker.h"
+#endif
+
 namespace views {
 
 class Widget::ParentThemeObserver : public ui::ColorProviderSourceObserver {
@@ -3096,6 +3100,12 @@ void Widget::MaybeNotifyParentAboutWindowModalVisibilityChanged(bool visible) {
 }
 
 void Widget::HandleShowRequested() {
+#if defined(USE_AURA)
+  // Defer occlusion notifications until after sublevel ordering and
+  // `OnAnyWidgetShown()` complete so occlusion observers cannot destroy `this`
+  // before `OnAnyWidgetShown()` runs.
+  aura::WindowOcclusionTracker::ScopedPause pause_occlusion;
+#endif
   sublevel_manager_->EnsureOwnerSublevel();
   internal::AnyWidgetObserverSingleton::GetInstance()->OnAnyWidgetShown(this);
 }
