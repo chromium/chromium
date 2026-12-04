@@ -888,9 +888,7 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsInvokeBrowserTest,
   content::WebContents* contents =
       chrome_test_utils::GetActiveWebContents(this);
   ASSERT_TRUE(contents);
-  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
-      contents, GURL("chrome://glic/internals")));
-  ASSERT_EQ(true, content::EvalJs(contents, kWaitForInternalsLoaded));
+  ASSERT_TRUE(LoadInternalsDebugTab(contents));
 
   constexpr char kTriggerHeadlessInvoke[] = R"js(
     (async () => {
@@ -899,9 +897,6 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsInvokeBrowserTest,
         return 'app-missing';
       }
 
-      // Switch to the Debug Controls tab and wait for rendering.
-      app.selectedTabIndex_ = 1;
-      await app.updateComplete;
       const select =
           app.shadowRoot.querySelector('#invokeActuationTargetSelect');
       if (!select) {
