@@ -18,8 +18,7 @@ namespace base {
 using Count32 = HistogramBase::Count32;
 using Sample32 = HistogramBase::Sample32;
 
-SampleMap::SampleMap(uint64_t id)
-    : HistogramSamples(id, std::make_unique<LocalMetadata>()) {}
+SampleMap::SampleMap(uint64_t id) : HistogramSamples(id, &meta_owned_) {}
 
 SampleMap::~SampleMap() = default;
 

@@ -34,10 +34,9 @@ class DummySampleCountIterator : public SampleCountIterator {
   }
 };
 
-class DummyHistogramSamples : public HistogramSamples {
+class DummyHistogramSamples final : public HistogramSamples {
  public:
-  DummyHistogramSamples()
-      : HistogramSamples(0, std::make_unique<LocalMetadata>()) {}
+  DummyHistogramSamples() : HistogramSamples(0, &meta_owned_) {}
   DummyHistogramSamples(const DummyHistogramSamples&) = delete;
   DummyHistogramSamples& operator=(const DummyHistogramSamples&) = delete;
 
@@ -60,6 +59,9 @@ class DummyHistogramSamples : public HistogramSamples {
   bool AddSubtractImpl(SampleCountIterator* iter, Operator op) override {
     return true;
   }
+
+ private:
+  Metadata meta_owned_;
 };
 
 }  // namespace

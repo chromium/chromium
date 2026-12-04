@@ -91,17 +91,20 @@ class BASE_EXPORT HistogramSamples {
   };
 
   // A structure of information about the data, common to all sample containers.
-  // Because of how this is used in persistent memory, it must be a POD object
-  // that makes sense when initialized to all zeros.
+  // Because of how this is used in persistent memory, it must be a standard-
+  // layout, trivially copyable type that makes sense when initialized to all
+  // zeros.
   struct Metadata {
     // Expected size for 32/64-bit check.
     static constexpr size_t kExpectedInstanceSize = 24;
 
-    // Initialized when the sample-set is first created with a value provided
-    // by the caller. It is generally used to identify the sample-set across
-    // threads and processes, though not necessarily uniquely as it is possible
-    // to have multiple sample-sets representing subsets of the data.
-    uint64_t id;
+    // Identifies the sample-set across threads and processes, though not
+    // necessarily uniquely as it is possible to have multiple sample-sets
+    // representing subsets of the data. Only used in persistent memory by
+    // `PersistentHistogramAllocator` (which initializes or validates
+    // `meta->id` prior to constructing `HistogramSamples`; `HistogramSamples`
+    // caches `id` locally and never reads or writes `meta->id`).
+    uint64_t id = 0;
 
     // The sum of all the entries, effectively the sum(sample * count) for
     // all samples. Despite being atomic, no guarantees are made on the
@@ -109,11 +112,11 @@ class BASE_EXPORT HistogramSamples {
     // accumulation and snapshotting that we choose to accept. It should
     // be treated as approximate.
 #ifdef ARCH_CPU_64_BITS
-    subtle::Atomic64 sum;
+    subtle::Atomic64 sum = 0;
 #else
     // 32-bit systems don't have atomic 64-bit operations. Use a basic type
     // and don't worry about "shearing".
-    int64_t sum;
+    int64_t sum = 0;
 #endif
 
     // A "redundant" count helps identify memory corruption. It redundantly
@@ -129,13 +132,6 @@ class BASE_EXPORT HistogramSamples {
     // that typically report only a single value to not require full storage
     // to be allocated.
     AtomicSingleSample single_sample;  // 32 bits
-  };
-
-  // Because structures held in persistent memory must be POD, there can be no
-  // default constructor to clear the fields. This derived class exists just
-  // to clear them when being allocated on the heap.
-  struct BASE_EXPORT LocalMetadata : Metadata {
-    LocalMetadata();
   };
 
   HistogramSamples(const HistogramSamples&) = delete;
@@ -193,7 +189,7 @@ class BASE_EXPORT HistogramSamples {
                               int32_t flags) const;
 
   // Accessor functions.
-  uint64_t id() const { return meta_->id; }
+  uint64_t id() const { return id_; }
   int64_t sum() const {
 #ifdef ARCH_CPU_64_BITS
     return subtle::NoBarrier_Load(&meta_->sum);
@@ -219,8 +215,9 @@ class BASE_EXPORT HistogramSamples {
     MAX_NEGATIVE_SAMPLE_REASONS
   };
 
+  // Does not dereference `meta` during construction, so subclasses may pass a
+  // pointer to an inline `Metadata` member (e.g., `&meta_owned_`).
   HistogramSamples(uint64_t id, Metadata* meta);
-  HistogramSamples(uint64_t id, std::unique_ptr<Metadata> meta);
 
   // Based on |op| type, add or subtract sample counts data from the iterator.
   enum Operator { ADD, SUBTRACT };
@@ -267,18 +264,17 @@ class BASE_EXPORT HistogramSamples {
   const std::string GetSimpleAsciiBucketRange(
       HistogramBase::Sample32 sample) const;
 
-  Metadata* meta() { return meta_; }
-
  private:
   FRIEND_TEST_ALL_PREFIXES(HistogramSamplesTest, WriteAsciiBucketGraph);
 
-  // Depending on derived class `meta_` can come from:
-  // - Local storage: Then `meta_owned_` is set and meta_ points to it.
-  // - External storage: Then `meta_owned_` is null, and `meta_` point toward an
-  //   external object. The callers guarantees the value will outlive this
-  //   instance.
-  std::unique_ptr<Metadata> meta_owned_;
+  // Points to either locally owned metadata (managed by derived classes) or
+  // external persistent metadata (guaranteed by the caller to outlive this
+  // instance).
   raw_ptr<Metadata> meta_;
+
+  // Cached locally at construction so `id()` never re-reads `meta_->id` from
+  // potentially untrusted shared memory.
+  const uint64_t id_;
 };
 
 class BASE_EXPORT SampleCountIterator {

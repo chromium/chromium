@@ -476,7 +476,14 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::AllocateHistogram(
     return nullptr;
   }
 
+  // Metadata IDs cannot be 0, and sparse histograms use `name_hash + 1` for
+  // logged metadata.
   DCHECK_NE(histogram_type, DUMMY_HISTOGRAM);
+  if (name_hash == 0 || (histogram_type == SPARSE_HISTOGRAM &&
+                         name_hash == std::numeric_limits<uint64_t>::max())) {
+    return nullptr;
+  }
+
   const int32_t persistent_flags = flags | HistogramBase::kIsPersistent;
   // Create the metadata necessary for a persistent sparse histogram. This
   // is done first because it is a small subset of what is required for
@@ -492,6 +499,9 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::AllocateHistogram(
     UNSAFE_TODO(histogram_data->name[name.size()]) = '\0';
     histogram_data->histogram_type = histogram_type;
     histogram_data->flags = persistent_flags;
+    histogram_data->samples_metadata.id = name_hash;
+    histogram_data->logged_metadata.id =
+        (histogram_type == SPARSE_HISTOGRAM) ? name_hash + 1 : name_hash;
 
     // `counts_ref` relies on being zero'd out initially. Even though this
     // should always be the case, manually zero it out again here in case there

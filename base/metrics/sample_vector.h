@@ -57,9 +57,6 @@ class BASE_EXPORT SampleVectorBase : public HistogramSamples {
   SampleVectorBase(uint64_t id,
                    Metadata* meta,
                    const BucketRanges* bucket_ranges);
-  SampleVectorBase(uint64_t id,
-                   std::unique_ptr<Metadata> meta,
-                   const BucketRanges* bucket_ranges);
 
   bool AddSubtractImpl(
       SampleCountIterator* iter,
@@ -158,7 +155,7 @@ class BASE_EXPORT SampleVectorBase : public HistogramSamples {
 };
 
 // A sample vector that uses local memory for the counts array.
-class BASE_EXPORT SampleVector : public SampleVectorBase {
+class BASE_EXPORT SampleVector final : public SampleVectorBase {
  public:
   explicit SampleVector(const BucketRanges* bucket_ranges);
   SampleVector(uint64_t id, const BucketRanges* bucket_ranges);
@@ -194,8 +191,13 @@ class BASE_EXPORT SampleVector : public SampleVectorBase {
 
   size_t bucket_count() const { return bucket_ranges()->bucket_count(); }
 
-  // Simple local storage for counts.
+  // Simple local storage for counts. Declared before `meta_owned_` so
+  // `local_counts_` packs into `SampleVectorBase`'s tail padding on 32-bit
+  // ARM Itanium ABI instead of leaving 8 bytes of alignment padding.
   mutable std::vector<HistogramBase::AtomicCount> local_counts_;
+
+  // Locally owned metadata for this sample vector.
+  Metadata meta_owned_;
 };
 
 // A sample vector that uses persistent memory for the counts array.

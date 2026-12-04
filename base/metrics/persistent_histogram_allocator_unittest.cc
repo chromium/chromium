@@ -87,6 +87,14 @@ class PersistentHistogramAllocatorTest : public testing::Test {
     GlobalHistogramAllocator::ReleaseForTesting();
   }
 
+  static std::unique_ptr<PersistentHistogramAllocator>
+  WrapAllocatorMemoryReadWrite(const PersistentMemoryAllocator* source) {
+    return std::make_unique<PersistentHistogramAllocator>(
+        std::make_unique<PersistentMemoryAllocator>(
+            const_cast<void*>(source->data()), source->size(), 0, 0, "",
+            PersistentMemoryAllocator::kReadWrite));
+  }
+
   std::unique_ptr<PersistentHistogramAllocator> CreateChildRecoveryAllocator(
       FunctionRef<void()> populate_child) {
     std::unique_ptr<StatisticsRecorder> local_sr =
@@ -101,12 +109,7 @@ class PersistentHistogramAllocatorTest : public testing::Test {
         GlobalHistogramAllocator::ReleaseForTesting();
     local_sr.reset();
     GlobalHistogramAllocator::Set(old_allocator);
-    const PersistentMemoryAllocator* source =
-        child_allocator->memory_allocator();
-    return std::make_unique<PersistentHistogramAllocator>(
-        std::make_unique<PersistentMemoryAllocator>(
-            const_cast<void*>(source->data()), source->size(), 0, 0, "",
-            PersistentMemoryAllocator::kReadWrite));
+    return WrapAllocatorMemoryReadWrite(child_allocator->memory_allocator());
   }
 
   std::unique_ptr<StatisticsRecorder> statistics_recorder_;
@@ -661,6 +664,51 @@ TEST_F(PersistentHistogramAllocatorTest,
   EXPECT_EQ(
       HistogramBase::kUmaTargetedHistogramFlag | HistogramBase::kIsPersistent,
       histogram->flags());
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       AllocateHistogramRejectsInvalidNameHash) {
+  GlobalHistogramAllocator* global_allocator = GlobalHistogramAllocator::Get();
+  ASSERT_TRUE(global_allocator);
+
+  constexpr PersistentHistogramAllocator::Reference kSentinelRef = 0x12345678u;
+  auto ranges = std::make_unique<BucketRanges>(4);
+  ranges->set_range(0, 0);
+  ranges->set_range(1, 1);
+  ranges->set_range(2, 10);
+  ranges->set_range(3, HistogramBase::kSampleType_MAX);
+  ranges->ResetChecksum();
+  const BucketRanges* registered_ranges =
+      StatisticsRecorder::RegisterOrDeleteDuplicateRanges(ranges.release());
+
+  const size_t initial_used = global_allocator->used();
+
+  // Reject `name_hash == 0` for both numeric and sparse histograms without
+  // allocating persistent memory or modifying `*ref_ptr`.
+  PersistentHistogramAllocator::Reference ref = kSentinelRef;
+  EXPECT_EQ(nullptr, global_allocator->AllocateHistogram(
+                         HISTOGRAM, "ZeroHashNumeric", /*name_hash=*/0, 1, 10,
+                         registered_ranges,
+                         HistogramBase::kUmaTargetedHistogramFlag, &ref));
+  EXPECT_EQ(kSentinelRef, ref);
+  EXPECT_EQ(initial_used, global_allocator->used());
+
+  EXPECT_EQ(nullptr, global_allocator->AllocateHistogram(
+                         SPARSE_HISTOGRAM, "ZeroHashSparse", /*name_hash=*/0, 0,
+                         0, /*bucket_ranges=*/nullptr,
+                         HistogramBase::kUmaTargetedHistogramFlag, &ref));
+  EXPECT_EQ(kSentinelRef, ref);
+  EXPECT_EQ(initial_used, global_allocator->used());
+
+  // Reject `name_hash == UINT64_MAX` for sparse histograms because
+  // `logged_metadata.id = name_hash + 1` would wrap to 0.
+  EXPECT_EQ(nullptr, global_allocator->AllocateHistogram(
+                         SPARSE_HISTOGRAM, "MaxHashSparse",
+                         std::numeric_limits<uint64_t>::max(), 0, 0,
+                         /*bucket_ranges=*/nullptr,
+                         HistogramBase::kUmaTargetedHistogramFlag, &ref));
+  EXPECT_EQ(kSentinelRef, ref);
+  EXPECT_EQ(initial_used, global_allocator->used());
 }
 
 // Verify that when merging histograms from an allocator with the global
@@ -1570,6 +1618,88 @@ TEST_F(PersistentHistogramAllocatorTest, IteratorGetNextWithUnloggedSamples) {
   EXPECT_THAT(collect_names(/*only_unlogged=*/true),
               testing::UnorderedElementsAre("SingleSample", "MultiBucket",
                                             "EmptySparse", "ActiveSparse"));
+}
+
+TEST_F(PersistentHistogramAllocatorTest, GetHistogramCachesMetadataIdsLocally) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator([] {
+        Histogram::FactoryGet("CachedIdHistogram", 1, 100, 10,
+                              HistogramBase::kUmaTargetedHistogramFlag)
+            ->Add(10);
+        SparseHistogram::FactoryGet("CachedIdSparse",
+                                    HistogramBase::kUmaTargetedHistogramFlag)
+            ->Add(20);
+      });
+
+  PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+  size_t recovered_count = 0;
+  while (PersistentMemoryAllocator::Reference ref =
+             mem_iter.GetNextOfType<PersistentHistogramData>()) {
+    std::unique_ptr<HistogramBase> recovered = recovery->GetHistogram(ref);
+    ASSERT_TRUE(recovered);
+    ++recovered_count;
+
+    const uint64_t expected_hash = HashMetricName(recovered->histogram_name());
+    const bool is_sparse = (recovered->GetHistogramType() == SPARSE_HISTOGRAM);
+    EXPECT_EQ(expected_hash, recovered->name_hash());
+
+    PersistentHistogramData* data =
+        recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(ref);
+    ASSERT_TRUE(data);
+    data->samples_metadata.id = 0xDEADBEEF12345678ULL;
+    data->logged_metadata.id = 0xCAFEBABE87654321ULL;
+
+    EXPECT_EQ(expected_hash, recovered->name_hash());
+    std::unique_ptr<HistogramSamples> all_samples =
+        recovered->SnapshotSamples();
+    EXPECT_EQ(expected_hash, all_samples->id());
+    EXPECT_EQ(1, all_samples->TotalCount());
+
+    std::unique_ptr<HistogramSamples> delta = recovered->SnapshotDelta();
+    EXPECT_EQ(expected_hash, delta->id());
+    EXPECT_EQ(1, delta->TotalCount());
+
+    recovered->Add(30);
+    EXPECT_EQ(PersistentHistogramAllocator::MergeResult::kSuccess,
+              recovery->MergeHistogramDeltaToStatisticsRecorder(
+                  recovered.get(), /*name_override=*/""));
+
+    HistogramBase* merged =
+        StatisticsRecorder::FindHistogram(recovered->histogram_name());
+    ASSERT_TRUE(merged);
+    EXPECT_EQ(expected_hash, merged->name_hash());
+    EXPECT_EQ(1, merged->SnapshotSamples()->GetCount(30));
+
+    recovered->Add(40);
+    std::unique_ptr<HistogramSamples> final_delta =
+        recovered->SnapshotFinalDelta();
+    EXPECT_EQ(expected_hash, final_delta->id());
+    EXPECT_EQ(1, final_delta->GetCount(40));
+
+    // For SparseHistogram, restore the persistent metadata IDs and re-recover
+    // from a fresh allocator to verify that logged samples (20 and 30) were
+    // persisted under the cached `expected_hash + 1` rather than the mutated
+    // `0xCAFEBABE87654321ULL`.
+    if (is_sparse) {
+      data->samples_metadata.id = expected_hash;
+      data->logged_metadata.id = expected_hash + 1;
+
+      std::unique_ptr<PersistentHistogramAllocator> recovery2 =
+          WrapAllocatorMemoryReadWrite(recovery->memory_allocator());
+      std::unique_ptr<HistogramBase> re_recovered =
+          recovery2->GetHistogram(ref);
+      ASSERT_TRUE(re_recovered);
+      std::unique_ptr<HistogramSamples> re_all =
+          re_recovered->SnapshotSamples();
+      EXPECT_EQ(1, re_all->GetCount(20));
+      EXPECT_EQ(1, re_all->GetCount(30));
+      EXPECT_EQ(1, re_all->GetCount(40));
+    }
+  }
+  EXPECT_EQ(2u, recovered_count);
 }
 
 }  // namespace base

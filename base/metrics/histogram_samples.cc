@@ -6,9 +6,8 @@
 
 #include <limits>
 #include <string_view>
-#include <utility>
+#include <type_traits>
 
-#include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/stack_allocated.h"
 #include "base/metrics/histogram_functions.h"
@@ -87,6 +86,8 @@ void SampleCountPickleIterator::Get(HistogramBase::Sample32* min,
 static_assert(sizeof(HistogramSamples::AtomicSingleSample) ==
                   sizeof(subtle::Atomic32),
               "AtomicSingleSample isn't 32 bits");
+static_assert(std::is_standard_layout_v<HistogramSamples::Metadata>);
+static_assert(std::is_trivially_copyable_v<HistogramSamples::Metadata>);
 
 HistogramSamples::SingleSample HistogramSamples::AtomicSingleSample::Load()
     const {
@@ -221,25 +222,12 @@ bool HistogramSamples::AtomicSingleSample::IsDisabled() const {
   return subtle::Acquire_Load(&as_atomic) == kDisabledSingleSample;
 }
 
-HistogramSamples::LocalMetadata::LocalMetadata() {
-  // This is the same way it's done for persistent metadata since no ctor
-  // is called for the data members in that case.
-  UNSAFE_TODO(memset(this, 0, sizeof(*this)));
-}
-
-HistogramSamples::HistogramSamples(uint64_t id, Metadata* meta) : meta_(meta) {
-  DCHECK(meta_->id == 0 || meta_->id == id);
-
-  // It's possible that |meta| is contained in initialized, read-only memory
-  // so it's essential that no write be done in that case.
-  if (!meta_->id) {
-    meta_->id = id;
-  }
-}
-
-HistogramSamples::HistogramSamples(uint64_t id, std::unique_ptr<Metadata> meta)
-    : HistogramSamples(id, meta.get()) {
-  meta_owned_ = std::move(meta);
+HistogramSamples::HistogramSamples(uint64_t id, Metadata* meta)
+    : meta_(meta), id_(id) {
+  // Do not read or write `meta_->id` here: `Metadata::id` is only used in
+  // persistent memory by `PersistentHistogramAllocator`, and external metadata
+  // may reside in read-only memory or shared memory concurrently mutated by an
+  // untrusted child process. `id()` always returns the cached `id_`.
 }
 
 // This mustn't do anything with |meta_|. It was passed to the ctor and may
