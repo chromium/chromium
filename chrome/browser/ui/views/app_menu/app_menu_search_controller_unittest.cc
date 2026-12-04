@@ -1168,6 +1168,48 @@ TEST_F(AppMenuSearchControllerTest,
 }
 
 TEST_F(AppMenuSearchControllerTest,
+       BuildSearchResultsTreeAttachesMatchSourceMetadata) {
+  auto privacy_submenu =
+      actions::ActionItem::Builder().SetText(u"Privacy and security").Build();
+  privacy_submenu->AddChild(actions::ActionItem::Builder()
+                                .SetActionId(kActionClearBrowsingData)
+                                .SetText(u"Clear browsing data")
+                                .AddSynonyms({u"incognito"})
+                                .Build());
+  menu_root_->AddChild(std::move(privacy_submenu));
+
+  controller_->InitializeSearchIndex();
+
+  const struct {
+    const char* label;
+    std::u16string_view query;
+    WrenchMenuSearchResultMatchSource expected_source;
+  } kCases[] = {
+      {"ExactTitle", u"browsing",
+       WrenchMenuSearchResultMatchSource::kExactTitle},
+      {"FuzzyTitle", u"brwsng", WrenchMenuSearchResultMatchSource::kFuzzyTitle},
+      {"SecondaryText", u"Privacy",
+       WrenchMenuSearchResultMatchSource::kSecondaryText},
+      {"Synonym", u"incognito", WrenchMenuSearchResultMatchSource::kSynonym},
+      {"MultiToken", u"data clear",
+       WrenchMenuSearchResultMatchSource::kMultiToken},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.label);
+    const std::unique_ptr<actions::ActionItem> results_root =
+        controller_->Search(test_case.query);
+    ASSERT_NE(results_root, nullptr);
+    const auto& rows = results_root->GetChildren().children();
+    ASSERT_EQ(rows.size(), 1u + kSettingsSearchRowCount);
+    const AppMenuSearchController::SearchResultMetadata* metadata =
+        rows[0]->GetProperty(AppMenuSearchController::kSearchResultMetadataKey);
+    ASSERT_NE(metadata, nullptr);
+    EXPECT_EQ(metadata->match_source, test_case.expected_source);
+  }
+}
+
+TEST_F(AppMenuSearchControllerTest,
        BuildSearchResultsTreeAttachesSecondaryText) {
   auto bookmarks_menu = actions::ActionItem::Builder()
                             .SetActionId(kActionBookmarksSubmenu)

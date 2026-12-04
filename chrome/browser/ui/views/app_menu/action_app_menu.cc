@@ -481,6 +481,9 @@ void ActionAppMenu::ExecuteCommand(int id, int mouse_event_flags) {
       base::UmaHistogramExactLinear("WrenchMenu.Search.SelectedResultPosition",
                                     metadata->position,
                                     kMaxSelectedResultPositionExclusive);
+      base::UmaHistogramEnumeration(
+          "WrenchMenu.Search.SelectedResultMatchSource",
+          metadata->match_source);
       if (search_controller_) {
         search_controller_->OnSearchResultSelected(metadata->category);
       }

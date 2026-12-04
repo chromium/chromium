@@ -58,6 +58,19 @@ enum class WrenchMenuSearchSessionOutcome {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml)
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(WrenchMenuSearchResultMatchSource)
+enum class WrenchMenuSearchResultMatchSource {
+  kExactTitle = 0,
+  kFuzzyTitle = 1,
+  kSecondaryText = 2,
+  kSynonym = 3,
+  kMultiToken = 4,
+  kMaxValue = kMultiToken,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml)
+
 // Controller class responsible for managing the search lifecycle in the
 // ChroMenu. Handles extracting searchable items from the app menu hierarchy,
 // querying FuzzyFinder, and constructing an ephemeral ActionItem results tree
@@ -67,10 +80,13 @@ enum class WrenchMenuSearchSessionOutcome {
 class AppMenuSearchController {
  public:
   // Attached to clickable search result rows so ActionAppMenu can record the
-  // selected result's category and 0-based display position across sections.
+  // selected result's category, 0-based display position across sections, and
+  // match source.
   struct SearchResultMetadata {
     WrenchMenuSearchResultCategory category;
     int position = 0;
+    WrenchMenuSearchResultMatchSource match_source =
+        WrenchMenuSearchResultMatchSource::kExactTitle;
   };
 
   static const ui::ClassProperty<SearchResultMetadata*>* const
@@ -190,6 +206,10 @@ class AppMenuSearchController {
 
       // Sorted, non-overlapping character spans in `title` to render in bold.
       std::vector<gfx::Range> highlight_ranges;
+
+      // Strategy that matched this item, logged if the user selects it.
+      WrenchMenuSearchResultMatchSource match_source =
+          WrenchMenuSearchResultMatchSource::kExactTitle;
     };
 
     SearchResults();

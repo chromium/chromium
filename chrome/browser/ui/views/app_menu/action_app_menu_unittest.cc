@@ -7247,6 +7247,87 @@ TEST_F(ActionAppMenuWithSearchTest,
                   "WrenchMenu.Search.SelectedResultPosition"),
               testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1),
                                    base::Bucket(2, 1), base::Bucket(3, 1)));
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.SelectedResultMatchSource",
+      WrenchMenuSearchResultMatchSource::kExactTitle, 4);
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
+}
+
+TEST_F(ActionAppMenuWithSearchTest, SearchResultSelectionRecordsMatchSource) {
+  class NoOpSearchDelegate : public AppMenuSearchController::Delegate {
+   public:
+    void ShowSearchResults(actions::ActionItem* results) override {}
+    void RestoreMenu() override {}
+    void OpenSettingsSearch(std::u16string_view query) override {}
+  };
+
+  auto custom_menu_root = actions::ActionItem::Builder().Build();
+  auto privacy_submenu =
+      actions::ActionItem::Builder().SetText(u"Privacy and security").Build();
+  privacy_submenu->AddChild(actions::ActionItem::Builder()
+                                .SetActionId(kActionClearBrowsingData)
+                                .SetText(u"Clear browsing data")
+                                .AddSynonyms({u"incognito"})
+                                .Build());
+  custom_menu_root->AddChild(std::move(privacy_submenu));
+
+  AppMenuSearchBarView local_search_bar;
+  NoOpSearchDelegate local_delegate;
+  AppMenuSearchController local_controller(custom_menu_root.get(),
+                                           &local_search_bar, &local_delegate);
+  local_controller.InitializeSearchIndex();
+
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  const struct {
+    const char* label;
+    std::u16string_view query;
+    WrenchMenuSearchResultMatchSource expected_source;
+  } kCases[] = {
+      {"ExactTitle", u"browsing",
+       WrenchMenuSearchResultMatchSource::kExactTitle},
+      {"FuzzyTitle", u"brwsng", WrenchMenuSearchResultMatchSource::kFuzzyTitle},
+      {"SecondaryText", u"Privacy",
+       WrenchMenuSearchResultMatchSource::kSecondaryText},
+      {"Synonym", u"incognito", WrenchMenuSearchResultMatchSource::kSynonym},
+      {"MultiToken", u"data clear",
+       WrenchMenuSearchResultMatchSource::kMultiToken},
+  };
+
+  const views::View* const search_bar_row =
+      menu.search_bar_for_testing()->parent();
+  // Keep the displayed results tree alive until replaced or the menu closes.
+  std::unique_ptr<actions::ActionItem> active_results;
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.label);
+    std::unique_ptr<actions::ActionItem> results =
+        local_controller.Search(test_case.query);
+    ASSERT_NE(results, nullptr);
+    menu.ShowSearchResults(results.get());
+    active_results = std::move(results);
+
+    views::MenuItemView* matched_row = nullptr;
+    for (views::MenuItemView* item :
+         menu.root_menu_item_for_testing()->GetSubmenu()->GetMenuItems()) {
+      if (item != search_bar_row &&
+          item->GetType() != views::MenuItemView::Type::kTitle) {
+        matched_row = item;
+        break;
+      }
+    }
+    ASSERT_NE(matched_row, nullptr);
+
+    base::HistogramTester histogram_tester;
+    menu.ExecuteCommand(matched_row->GetCommand(), ui::EF_NONE);
+    histogram_tester.ExpectUniqueSample(
+        "WrenchMenu.Search.SelectedResultMatchSource",
+        test_case.expected_source, 1);
+  }
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
@@ -7275,6 +7356,8 @@ TEST_F(ActionAppMenuWithSearchTest,
                                     0);
   histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedResultPosition",
                                     0);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.SelectedResultMatchSource", 0);
 
   // Pinned notification click while search results are visible does not record
   // selection metrics or settle the query as selected.
@@ -7291,6 +7374,8 @@ TEST_F(ActionAppMenuWithSearchTest,
                                     0);
   histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedResultPosition",
                                     0);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.SelectedResultMatchSource", 0);
   histogram_tester.ExpectTotalCount(
       "WrenchMenu.Search.QueryLength.Chars.Selected", 0);
 
