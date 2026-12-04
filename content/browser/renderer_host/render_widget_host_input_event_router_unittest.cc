@@ -100,6 +100,11 @@ class MockFrameConnector : public CrossProcessFrameConnector {
     is_surface_embed_ = is_surface_embed;
   }
 
+  void ClearViews() {
+    parent_view_ = nullptr;
+    root_view_ = nullptr;
+  }
+
  private:
   raw_ptr<RenderWidgetHostViewBase> parent_view_ = nullptr;
   raw_ptr<RenderWidgetHostViewBase> root_view_ = nullptr;
@@ -175,9 +180,19 @@ class MockRootRenderWidgetHostView : public TestRenderWidgetHostView {
   void SetOffset(const gfx::Vector2dF& offset) { offset_ = offset; }
   void SetTransformShouldFail(bool fail) { transform_should_fail_ = fail; }
 
+  void ProcessMouseEvent(const blink::WebMouseEvent& event,
+                         const ui::LatencyInfo& latency) override {
+    last_mouse_event_seen_ = event.GetType();
+    TestRenderWidgetHostView::ProcessMouseEvent(event, latency);
+  }
+
   void ProcessGestureEvent(const blink::WebGestureEvent& event,
                            const ui::LatencyInfo&) override {
     last_gesture_seen_ = event.GetType();
+  }
+
+  blink::WebInputEvent::Type last_mouse_event_seen() const {
+    return last_mouse_event_seen_;
   }
 
   void ProcessAckedTouchEvent(
@@ -219,10 +234,15 @@ class MockRootRenderWidgetHostView : public TestRenderWidgetHostView {
         .SetDisplayHitTestQuery(std::move(hit_test_map));
   }
 
-  void Reset() { last_gesture_seen_ = blink::WebInputEvent::Type::kUndefined; }
+  void Reset() {
+    last_gesture_seen_ = blink::WebInputEvent::Type::kUndefined;
+    last_mouse_event_seen_ = blink::WebInputEvent::Type::kUndefined;
+  }
 
  private:
   blink::WebInputEvent::Type last_gesture_seen_ =
+      blink::WebInputEvent::Type::kUndefined;
+  blink::WebInputEvent::Type last_mouse_event_seen_ =
       blink::WebInputEvent::Type::kUndefined;
   uint32_t unique_id_for_last_touch_ack_ = 0;
   bool force_null_rir_ = false;
@@ -289,6 +309,31 @@ class RecordingTouchEmulatorClient : public input::TouchEmulatorClient {
   raw_ptr<TouchEmulatorImpl> emulator_ = nullptr;
   std::vector<blink::WebTouchEvent> touch_events_;
   std::vector<blink::WebGestureEvent> gesture_events_;
+};
+
+class MockChildRenderWidgetHostView
+    : public TestRenderWidgetHostViewChildFrame {
+ public:
+  explicit MockChildRenderWidgetHostView(RenderWidgetHost* rwh)
+      : TestRenderWidgetHostViewChildFrame(rwh) {}
+  ~MockChildRenderWidgetHostView() override = default;
+
+  void ProcessMouseEvent(const blink::WebMouseEvent& event,
+                         const ui::LatencyInfo& latency) override {
+    TestRenderWidgetHostViewChildFrame::ProcessMouseEvent(event, latency);
+    if (on_process_mouse_event_callback_) {
+      on_process_mouse_event_callback_.Run(event);
+    }
+  }
+
+  void set_on_process_mouse_event_callback(
+      base::RepeatingCallback<void(const blink::WebMouseEvent&)> callback) {
+    on_process_mouse_event_callback_ = std::move(callback);
+  }
+
+ private:
+  base::RepeatingCallback<void(const blink::WebMouseEvent&)>
+      on_process_mouse_event_callback_;
 };
 
 }  // namespace
@@ -384,7 +429,7 @@ class RenderWidgetHostInputEventRouterTest : public testing::Test {
     std::unique_ptr<MockRenderProcessHost> process_host;
     scoped_refptr<SiteInstanceGroup> site_instance_group;
     std::unique_ptr<RenderWidgetHostImpl> widget_host;
-    std::unique_ptr<TestRenderWidgetHostViewChildFrame> view;
+    std::unique_ptr<MockChildRenderWidgetHostView> view;
     std::unique_ptr<MockFrameConnector> frame_connector;
 
     ChildViewState() = default;
@@ -408,7 +453,7 @@ class RenderWidgetHostInputEventRouterTest : public testing::Test {
         child.site_instance_group->GetSafeRef(), routing_id,
         /*hidden=*/false, /*renderer_initiated_creation=*/false);
     child.widget_host->SetViewIsFrameSinkIdOwner(true);
-    child.view = std::make_unique<TestRenderWidgetHostViewChildFrame>(
+    child.view = std::make_unique<MockChildRenderWidgetHostView>(
         child.widget_host.get());
     child.frame_connector = std::make_unique<MockFrameConnector>(
         child.view.get(), parent_view, view_root_.get());
@@ -2337,6 +2382,308 @@ TEST_F(RenderWidgetHostInputEventRouterTest,
   rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
   EXPECT_TRUE(ack_callback_ran);
   EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+}
+
+// Verifies that when |root_view| receives additional MouseUp events and
+// survives dispatch to a child target, |root_view| receives the MouseUp.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AdditionalMouseUpDispatchedToRootViewWhenTargetIsChild) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RootViewReceivesMouseUpIfNecessary(true);
+
+  blink::WebMouseEvent mouse_up(
+      blink::WebInputEvent::Type::kMouseUp, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_up.button = blink::WebPointerProperties::Button::kBack;
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_up, ui::LatencyInfo());
+
+  EXPECT_EQ(blink::WebInputEvent::Type::kMouseUp,
+            view_root_->last_mouse_event_seen());
+}
+
+// Regression test for crbug.com/592265120. When root_view receives additional
+// MouseUp events (e.g. during main-frame autoscroll selection), dispatching
+// MouseUp to a child target can synchronously destroy |root_view|.
+// DispatchMouseEvent must not dereference the destroyed |root_view|.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       MouseUpDestroysRootViewWithAdditionalMouseUpEnabled) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RootViewReceivesMouseUpIfNecessary(true);
+
+  bool child_processed_mouse_up = false;
+  child.view->set_on_process_mouse_event_callback(
+      base::BindLambdaForTesting([&](const blink::WebMouseEvent& event) {
+        if (event.GetType() == blink::WebInputEvent::Type::kMouseUp) {
+          child_processed_mouse_up = true;
+          child.frame_connector->ClearViews();
+          view_root_.release()->DestroyOrDefer();
+        }
+      }));
+
+  blink::WebMouseEvent mouse_up(
+      blink::WebInputEvent::Type::kMouseUp, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_up.button = blink::WebPointerProperties::Button::kBack;
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_up, ui::LatencyInfo());
+
+  EXPECT_TRUE(child_processed_mouse_up);
+}
+
+// Regression test for crbug.com/592265120. Exercises the queued-event flush
+// path where completing an in-flight async hit test flushes a queued MouseUp
+// to a child view whose synchronous handling destroys |root_view|.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       QueuedMouseUpDestroysRootViewOnFlush) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  rwhier()->RootViewReceivesMouseUpIfNecessary(true);
+
+  // Start an async hit test that will hold subsequent events in the queue.
+  base::RunLoop hit_test_loop;
+  MockInputTargetClient::FrameSinkIdAtCallback pending_callback;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        pending_callback = std::move(callback);
+        hit_test_loop.Quit();
+      });
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+
+  blink::WebMouseEvent mouse_down(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_down.button = blink::WebPointerProperties::Button::kBack;
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_down, ui::LatencyInfo());
+  hit_test_loop.Run();
+  ASSERT_TRUE(pending_callback);
+
+  // Enqueue a MouseUp and a trailing MouseMove behind the in-flight query.
+  blink::WebMouseEvent mouse_up(
+      blink::WebInputEvent::Type::kMouseUp, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_up.button = blink::WebPointerProperties::Button::kBack;
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_up, ui::LatencyInfo());
+
+  blink::WebMouseEvent mouse_move(
+      blink::WebInputEvent::Type::kMouseMove,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+  ASSERT_EQ(2u, rwhier()
+                    ->GetRenderWidgetTargeterForTests()
+                    ->num_requests_in_queue_for_testing());
+
+  // Make subsequent hit tests resolve synchronously to |child.view|.
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/false);
+
+  bool child_processed_mouse_up = false;
+  child.view->set_on_process_mouse_event_callback(
+      base::BindLambdaForTesting([&](const blink::WebMouseEvent& event) {
+        if (event.GetType() == blink::WebInputEvent::Type::kMouseUp) {
+          child_processed_mouse_up = true;
+          child.frame_connector->ClearViews();
+          view_root_.release()->DestroyOrDefer();
+        }
+      }));
+
+  // Complete the in-flight hit test so RenderWidgetTargeter::FlushEventQueue()
+  // dispatches the queued MouseUp and trailing MouseMove.
+  std::move(pending_callback).Run(child.view->GetFrameSinkId(), gfx::PointF());
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return child_processed_mouse_up &&
+           rwhier()->GetRenderWidgetTargeterForTests()
+                   ->num_requests_in_queue_for_testing() == 0u;
+  }));
+}
+
+// Verifies that destroying the input event router (and its targeter) during
+// queued MouseUp dispatch does not cause a use-after-free in
+// DispatchMouseEvent or RenderWidgetTargeter::FlushEventQueue.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       MouseUpDestroysRouterDuringFlushWithAdditionalMouseUpEnabled) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  rwhier()->RootViewReceivesMouseUpIfNecessary(true);
+
+  base::RunLoop hit_test_loop;
+  MockInputTargetClient::FrameSinkIdAtCallback pending_callback;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        pending_callback = std::move(callback);
+        hit_test_loop.Quit();
+      });
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+
+  blink::WebMouseEvent mouse_down(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_down, ui::LatencyInfo());
+  hit_test_loop.Run();
+  ASSERT_TRUE(pending_callback);
+
+  blink::WebMouseEvent mouse_up(
+      blink::WebInputEvent::Type::kMouseUp, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_up, ui::LatencyInfo());
+
+  blink::WebMouseEvent mouse_move(
+      blink::WebInputEvent::Type::kMouseMove,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/false);
+
+  bool router_destroyed = false;
+  child.view->set_on_process_mouse_event_callback(
+      base::BindLambdaForTesting([&](const blink::WebMouseEvent& event) {
+        if (event.GetType() == blink::WebInputEvent::Type::kMouseUp) {
+          router_destroyed = true;
+          delegate_->ResetInputEventRouter();
+        }
+      }));
+
+  std::move(pending_callback).Run(child.view->GetFrameSinkId(), gfx::PointF());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return router_destroyed && rwhier() == nullptr; }));
+  EXPECT_EQ(blink::WebInputEvent::Type::kUndefined,
+            view_root_->last_mouse_event_seen());
+}
+
+// Verifies that SendMouseEnterOrLeaveEvents and DispatchMouseEvent safely
+// handle synchronous destruction of |root_view| during a MouseLeave dispatch.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       SendMouseEnterOrLeaveDestroysRootView) {
+  ChildViewState child1 = MakeChildView(view_root_.get());
+  ChildViewState child2 = MakeChildView(view_root_.get());
+
+  blink::WebMouseEvent mouse_move(
+      blink::WebInputEvent::Type::kMouseMove,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  view_root_->SetHittestResult(child1.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+  ASSERT_EQ(child1.view.get(), rwhier()->GetLastMouseMoveTargetForTest());
+
+  bool destroyed_root = false;
+  bool child2_processed_event = false;
+  child2.view->set_on_process_mouse_event_callback(base::BindLambdaForTesting(
+      [&](const blink::WebMouseEvent&) { child2_processed_event = true; }));
+  child1.view->set_on_process_mouse_event_callback(
+      base::BindLambdaForTesting([&](const blink::WebMouseEvent& event) {
+        if (event.GetType() == blink::WebInputEvent::Type::kMouseLeave) {
+          destroyed_root = true;
+          child1.frame_connector->ClearViews();
+          child2.frame_connector->ClearViews();
+          view_root_.release()->DestroyOrDefer();
+        }
+      }));
+
+  view_root_->SetHittestResult(child2.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+
+  EXPECT_TRUE(destroyed_root);
+  EXPECT_FALSE(child2_processed_event);
+  EXPECT_EQ(nullptr, rwhier()->GetLastMouseMoveTargetForTest());
+  EXPECT_EQ(nullptr, rwhier()->GetLastMouseMoveRootViewForTest());
+}
+
+// Verifies that SendMouseEnterOrLeaveEvents and DispatchMouseEvent safely
+// handle synchronous destruction of the target view during a MouseLeave
+// dispatch.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       SendMouseEnterOrLeaveDestroysTarget) {
+  ChildViewState child1 = MakeChildView(view_root_.get());
+  ChildViewState child2 = MakeChildView(view_root_.get());
+
+  blink::WebMouseEvent mouse_move(
+      blink::WebInputEvent::Type::kMouseMove,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  view_root_->SetHittestResult(child1.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+  ASSERT_EQ(child1.view.get(), rwhier()->GetLastMouseMoveTargetForTest());
+
+  bool destroyed_target = false;
+  bool target_processed_event = false;
+  child2.view->set_on_process_mouse_event_callback(base::BindLambdaForTesting(
+      [&](const blink::WebMouseEvent&) { target_processed_event = true; }));
+  child1.view->set_on_process_mouse_event_callback(
+      base::BindLambdaForTesting([&](const blink::WebMouseEvent& event) {
+        if (event.GetType() == blink::WebInputEvent::Type::kMouseLeave) {
+          destroyed_target = true;
+          child2.frame_connector.reset();
+          child2.view.release()->DestroyOrDefer();
+        }
+      }));
+
+  view_root_->SetHittestResult(child2.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+
+  EXPECT_TRUE(destroyed_target);
+  EXPECT_FALSE(target_processed_event);
+  // Ensure |last_mouse_move_target_| was not set to the destroyed target.
+  EXPECT_EQ(child1.view.get(), rwhier()->GetLastMouseMoveTargetForTest());
+}
+
+// Verifies that releasing mouse capture on MouseUp does not dangle
+// |hit_test_result.view| or dereference it in UpdateViewUnderCursor when
+// SendMouseEnterOrLeaveEvents synchronously destroys the hit-test view.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       MouseUpCaptureReleaseDestroysHitTestView) {
+  ChildViewState child1 = MakeChildView(view_root_.get());
+  ChildViewState child2 = MakeChildView(view_root_.get());
+
+  // Move over |child1|, press mouse down, and establish mouse capture.
+  view_root_->SetHittestResult(child1.view.get(), false);
+  blink::WebMouseEvent mouse_move(
+      blink::WebInputEvent::Type::kMouseMove,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+  ASSERT_EQ(child1.view.get(), rwhier()->GetLastMouseMoveTargetForTest());
+
+  blink::WebMouseEvent mouse_down(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_down.button = blink::WebPointerProperties::Button::kLeft;
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_down, ui::LatencyInfo());
+  rwhier()->SetMouseCaptureTarget(child1.view.get(), true);
+  ASSERT_EQ(child1.view.get(), mouse_capture_target());
+
+  // On MouseUp, hit testing finds |child2| while capture targets |child1|.
+  // Destroying |child2| during |child1|'s MouseLeave must not leave a dangling
+  // raw_ptr or pass the destroyed view to CursorManager.
+  bool destroyed_hit_test_view = false;
+  bool child1_processed_mouse_up = false;
+  bool child2_processed_event = false;
+  child2.view->set_on_process_mouse_event_callback(base::BindLambdaForTesting(
+      [&](const blink::WebMouseEvent&) { child2_processed_event = true; }));
+  child1.view->set_on_process_mouse_event_callback(
+      base::BindLambdaForTesting([&](const blink::WebMouseEvent& event) {
+        if (event.GetType() == blink::WebInputEvent::Type::kMouseLeave) {
+          destroyed_hit_test_view = true;
+          child2.frame_connector.reset();
+          child2.view.release()->DestroyOrDefer();
+        } else if (event.GetType() == blink::WebInputEvent::Type::kMouseUp) {
+          child1_processed_mouse_up = true;
+        }
+      }));
+
+  view_root_->SetHittestResult(child2.view.get(), false);
+  blink::WebMouseEvent mouse_up(
+      blink::WebInputEvent::Type::kMouseUp, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_up.button = blink::WebPointerProperties::Button::kLeft;
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_up, ui::LatencyInfo());
+
+  EXPECT_TRUE(destroyed_hit_test_view);
+  EXPECT_FALSE(child2_processed_event);
+  EXPECT_TRUE(child1_processed_mouse_up);
+  EXPECT_EQ(nullptr, mouse_capture_target());
+  EXPECT_EQ(child1.view.get(), rwhier()->GetLastMouseMoveTargetForTest());
 }
 
 #if defined(USE_AURA)
