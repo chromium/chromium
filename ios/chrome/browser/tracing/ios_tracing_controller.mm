@@ -93,6 +93,7 @@ void IOSTracingController::Initialize() {
 
   perfetto::Tracing::Initialize(init_args);
   tracing::RegisterCommonPerfettoDataSources(/*enable_consumer=*/true);
+  AddMetadataGeneratorFunction();
 
   // Start the shared startup tracing controller. It will check if
   // TraceStartupConfig is enabled via command line internally.

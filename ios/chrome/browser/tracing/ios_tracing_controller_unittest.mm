@@ -7,6 +7,8 @@
 #import "base/apple/foundation_util.h"
 #import "base/files/file_util.h"
 #import "base/files/scoped_temp_dir.h"
+#import "base/functional/callback_helpers.h"
+#import "base/metrics/metrics_hashes.h"
 #import "base/run_loop.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -17,6 +19,7 @@
 #import "base/test/scoped_command_line.h"
 #import "base/test/task_environment.h"
 #import "base/test/tracing/test_trace_processor.h"
+#import "base/trace_event/named_trigger.h"
 #import "base/trace_event/trace_event.h"
 #import "base/trace_event/trace_log.h"
 #import "base/tracing/perfetto_platform.h"
@@ -459,4 +462,82 @@ TEST_F(IOSTracingControllerTest, StopStartupTracingWithEmptyFileSwitch) {
   base::FilePath returned_path =
       IOSTracingController::GetInstance().StopStartupTracingForTesting();
   EXPECT_EQ(returned_path, expected_path);
+}
+
+// Tests that field scenarios emit background scenario metadata into traces.
+TEST_F(IOSTracingControllerTest, FieldScenarioEmitsMetadata) {
+  class TestObserver
+      : public tracing::BackgroundTracingManager::EnabledStateTestObserver {
+   public:
+    void OnTraceStarted() override { start_run_loop_.Quit(); }
+    void OnTraceReceived(const std::string& proto_content) override {
+      received_trace_ = proto_content;
+      receive_run_loop_.Quit();
+    }
+
+    void WaitForTraceStarted() { start_run_loop_.Run(); }
+    void WaitForTraceReceived() { receive_run_loop_.Run(); }
+    const std::string& received_trace() const { return received_trace_; }
+
+   private:
+    base::RunLoop start_run_loop_;
+    base::RunLoop receive_run_loop_;
+    std::string received_trace_;
+  };
+
+  auto& instance = IOSTracingController::GetInstance();
+  TestObserver observer;
+  instance.AddEnabledStateObserverForTesting(&observer);
+  base::ScopedClosureRunner remove_observer(base::BindOnce(
+      &tracing::BackgroundTracingManager::RemoveEnabledStateObserverForTesting,
+      base::Unretained(&instance), base::Unretained(&observer)));
+
+  perfetto::protos::gen::ChromeFieldTracingConfig config;
+  auto* scenario = config.add_scenarios();
+  scenario->set_scenario_name("IOSJank");
+  scenario->add_start_rules()->set_manual_trigger_name("start_test");
+  scenario->add_upload_rules()->set_manual_trigger_name("upload_test");
+
+  auto* trace_config = scenario->mutable_trace_config();
+  trace_config->add_buffers()->set_size_kb(1024);
+  trace_config->add_data_sources()->mutable_config()->set_name("track_event");
+  trace_config->add_data_sources()->mutable_config()->set_name(
+      "org.chromium.background_scenario_metadata");
+  trace_config->add_data_sources()->mutable_config()->set_name(
+      "org.chromium.triggers");
+
+  ASSERT_TRUE(instance.InitializeFieldScenarios(
+      config, tracing::BackgroundTracingManager::ANONYMIZE_DATA,
+      /*force_uploads=*/true,
+      /*upload_limit_kb=*/0));
+
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("start_test"));
+  observer.WaitForTraceStarted();
+
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("upload_test"));
+  observer.WaitForTraceReceived();
+
+  ASSERT_FALSE(observer.received_trace().empty());
+
+  base::test::TestTraceProcessorImpl ttp;
+  ASSERT_TRUE(
+      ttp.ParseTrace(std::vector<char>(observer.received_trace().begin(),
+                                       observer.received_trace().end()))
+          .ok());
+
+  auto result = ttp.ExecuteQuery(
+      "SELECT int_value FROM metadata WHERE name = 'cr-scenario_name_hash'");
+  ASSERT_TRUE(result.ok()) << result.error();
+  ASSERT_EQ(result.result().size(), 2u);
+  EXPECT_EQ(result.result()[1][0],
+            base::NumberToString(base::HashFieldTrialName("IOSJank")));
+
+  const std::string expected_trigger_hash = base::NumberToString(
+      base::HashFieldTrialName("org.chromium.background_tracing.upload_test"));
+  auto trigger_result = ttp.ExecuteQuery(
+      "SELECT int_value FROM metadata "
+      "WHERE name = 'cr-triggered_rule_name_hash' AND int_value = " +
+      expected_trigger_hash);
+  ASSERT_TRUE(trigger_result.ok()) << trigger_result.error();
+  EXPECT_GE(trigger_result.result().size(), 2u);
 }
