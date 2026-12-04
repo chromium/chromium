@@ -29,4 +29,17 @@ BASE_FEATURE(kSyncReaderForAccessibility, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebDistillerIgnoreCssHiddenElements,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if BUILDFLAG(IS_ANDROID)
+BASE_FEATURE(kReaderModeEligibilityDecider, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool,
+                   kReaderModeEligibilityUseOptimizationGuide,
+                   &kReaderModeEligibilityDecider,
+                   "use_optimization_guide",
+                   true);
+BASE_FEATURE_PARAM(int,
+                   kReaderModeEligibilityStartDelayMs,
+                   &kReaderModeEligibilityDecider,
+                   "start_delay_ms",
+                   0);
+#endif  // BUILDFLAG(IS_ANDROID)
 }  // namespace web_distiller

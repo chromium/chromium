@@ -46,15 +46,17 @@ class DistillabilityDriver
   // content::WebContentsObserver overrides.
   void PrimaryPageChanged(content::Page& page) override;
 
+  // Records `result` for the primary page and notifies observers. Called with
+  // results from the renderer distillability service, or from browser-side
+  // eligibility checks when they replace the service.
+  void OnDistillability(const DistillabilityResult& result);
+
   DistillabilityDriver(const DistillabilityDriver&) = delete;
   DistillabilityDriver& operator=(const DistillabilityDriver&) = delete;
 
  private:
   explicit DistillabilityDriver(content::WebContents* web_contents);
   friend class content::WebContentsUserData<DistillabilityDriver>;
-  friend class DistillabilityServiceImpl;
-
-  void OnDistillability(const DistillabilityResult& result);
 
   base::ObserverList<DistillabilityObserver> observers_;
 

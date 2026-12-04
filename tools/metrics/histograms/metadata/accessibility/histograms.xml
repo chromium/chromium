@@ -5034,6 +5034,35 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
+<histogram name="DomDistiller.Android.Eligibility.Latency" units="ms"
+    expires_after="2027-06-01">
+  <owner>wylieb@google.com</owner>
+  <owner>chrome-reader-mode-team@google.com</owner>
+  <summary>
+    Records the time from starting a Reading Mode eligibility decision (at
+    DOMContentLoaded) to the result, including the start delay and the
+    Optimization Guide request. Logged when the eligibility decision completes
+    for the current page. Not logged when --reader-mode-heuristics forces the
+    result or when the page fails the URL or content type check. Only recorded
+    when ReaderModeEligibilityDecider is enabled.
+  </summary>
+</histogram>
+
+<histogram name="DomDistiller.Android.Eligibility.Result"
+    enum="ReaderModeHeuristicResult" expires_after="2027-06-01">
+  <owner>wylieb@google.com</owner>
+  <owner>chrome-reader-mode-team@google.com</owner>
+  <summary>
+    Records the result of the Reading Mode eligibility decision: the Readability
+    heuristic, followed by the Optimization Guide READER_MODE_ELIGIBLE hint when
+    the heuristic says eligible. Logged when the eligibility decision completes.
+    Not logged when --reader-mode-heuristics forces the result or when the page
+    fails the URL or content type check. Only recorded when
+    ReaderModeEligibilityDecider is enabled. Matches
+    IOS.ReaderMode.Heuristic.Result.
+  </summary>
+</histogram>
+
 <histogram name="DomDistiller.Android.EntryPoint.{TabType}"
     enum="DomDistillerEntryPoint" expires_after="2027-06-01">
   <owner>wylieb@google.com</owner>

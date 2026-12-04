@@ -1327,6 +1327,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.reader_mode") {
     "src/org/chromium/chrome/browser/reader_mode/DistillabilityServiceTest.java",
     "src/org/chromium/chrome/browser/reader_mode/DistilledPagePrefsTest.java",
     "src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetRenderTest.java",
+    "src/org/chromium/chrome/browser/reader_mode/ReaderModeEligibilityTest.java",
     "src/org/chromium/chrome/browser/reader_mode/ReaderModePrefsRenderTest.java",
     "src/org/chromium/chrome/browser/reader_mode/ReaderModeTest.java",
   ]

@@ -570,6 +570,7 @@
 #include "components/crash/content/browser/child_exit_observer_android.h"
 #include "components/payments/content/android/payment_handler_window_android.h"
 #include "components/viz/common/features.h"
+#include "components/web_distiller/core/web_distiller_features.h"
 #include "content/public/browser/android/java_interfaces.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "ui/base/resource/resource_bundle_android.h"
@@ -3328,8 +3329,12 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
                                                 command_line);
 
 #if BUILDFLAG(IS_ANDROID)
-    // If the platform is Android, force the distillability service on.
-    command_line->AppendSwitch(switches::kEnableDistillabilityService);
+    // If the platform is Android, force the distillability service on, unless
+    // browser-side eligibility checks replace it.
+    if (!base::FeatureList::IsEnabled(
+            web_distiller::kReaderModeEligibilityDecider)) {
+      command_line->AppendSwitch(switches::kEnableDistillabilityService);
+    }
 #endif
 
     // Please keep this in alphabetical order.

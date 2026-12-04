@@ -16,6 +16,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.reader_mode.TabDistillabilityProvider.DistillabilityObserver;
 import org.chromium.chrome.browser.tab.Tab;
@@ -32,6 +33,8 @@ import java.util.concurrent.TimeoutException;
 /** Tests for making sure the distillability service is communicating correctly. */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
+// Tests the renderer distillability service, which browser-side eligibility checks turn off.
+@DisableFeatures("ReaderModeEligibilityDecider")
 public class DistillabilityServiceTest {
     @Rule
     public AutoResetCtaTransitTestRule mActivityTestRule =

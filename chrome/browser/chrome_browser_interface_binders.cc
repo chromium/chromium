@@ -115,6 +115,7 @@
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher.h"
 #include "chrome/browser/reader_mode/reader_mode_ui_handle_android.h"
 #include "chrome/common/offline_page_auto_fetcher.mojom.h"
+#include "components/web_distiller/core/web_distiller_features.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "third_party/blink/public/mojom/digital_goods/digital_goods.mojom.h"
 #include "third_party/blink/public/mojom/installedapp/installed_app_provider.mojom.h"
@@ -238,6 +239,13 @@ void BindDistillabilityService(
     content::RenderFrameHost* const frame_host,
     mojo::PendingReceiver<web_distiller::mojom::DistillabilityService>
         receiver) {
+#if BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(
+          web_distiller::kReaderModeEligibilityDecider) &&
+      !web_distiller::ShouldStartDistillabilityService()) {
+    return;
+  }
+#endif
   auto* web_contents = content::WebContents::FromRenderFrameHost(frame_host);
   if (!web_contents) {
     return;

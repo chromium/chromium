@@ -205,6 +205,7 @@ source_set("tabs_impl") {
     "//chrome/browser/preloading/prerender",
     "//chrome/browser/profiles",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/reader_mode",
     "//chrome/browser/resource_coordinator",
     "//chrome/browser/safe_browsing",
     "//chrome/browser/search_engines",
