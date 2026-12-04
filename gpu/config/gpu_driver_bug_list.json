@@ -3444,6 +3444,20 @@
       "features": [
         "dont_use_d3d11_initial_data"
       ]
+    },
+    {
+      "id": 516,
+      "cr_bugs": [580651940],
+      "description": "DirectComposition video overlays cause presentation deadlock / viewport freeze on Intel Iris Xe",
+      "os": {
+        "type": "win"
+      },
+      "vendor_id": "0x8086",
+      "device_id": ["0x46a6"],
+      "multi_gpu_category": "any",
+      "features": [
+        "disable_direct_composition_video_overlays"
+      ]
     }
   ]
 }
