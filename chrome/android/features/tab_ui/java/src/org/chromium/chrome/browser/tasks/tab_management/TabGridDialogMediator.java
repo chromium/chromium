@@ -556,8 +556,8 @@ public class TabGridDialogMediator
 
                     @Override
                     public void didChangeTabGroupColor(
-                            Token tabGroupId, @TabGroupColorId int newColor) {
-                        if (currentTabGroupIdMatches(TabGroupId.fromRawToken(tabGroupId))) {
+                            TabGroupId tabGroupId, @TabGroupColorId int newColor) {
+                        if (currentTabGroupIdMatches(tabGroupId)) {
                             mModel.set(TabGridDialogProperties.TAB_GROUP_COLOR_ID, newColor);
                         }
                     }

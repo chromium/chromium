@@ -163,8 +163,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tok
 
                 @Override
                 public void didChangeTabGroupColor(
-                        Token tabGroupId, @TabGroupColorId int newColor) {
-                    if (isMenuShowing() && mTabGroupId.equals(tabGroupId)) {
+                        TabGroupId tabGroupId, @TabGroupColorId int newColor) {
+                    if (isMenuShowing() && mTabGroupId.equals(tabGroupId.getToken())) {
                         setSelectedColorItem(newColor);
                     }
                 }

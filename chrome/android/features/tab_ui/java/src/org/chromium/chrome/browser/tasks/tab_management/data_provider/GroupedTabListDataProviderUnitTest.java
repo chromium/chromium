@@ -921,7 +921,8 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
         groupTabs(TAB_GROUP_ID, mTab1, mTab2);
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1, mTab2);
 
-        mTabGroupObserver.didChangeTabGroupColor(TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mTabGroupObserver.didChangeTabGroupColor(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
 
         verify(mObserver)
                 .onItemUpdated(
@@ -935,7 +936,8 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
     public void testDidChangeTabGroupColor_UnknownGroup_NoOps() {
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1);
 
-        mTabGroupObserver.didChangeTabGroupColor(TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mTabGroupObserver.didChangeTabGroupColor(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
 
         verifyNoMoreInteractions(mObserver);
         assertItems(item(TAB1_ID));

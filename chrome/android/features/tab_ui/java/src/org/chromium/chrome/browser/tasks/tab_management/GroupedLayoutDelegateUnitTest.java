@@ -799,9 +799,12 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel model = createAndAddPropertyModel(Tab.INVALID_TAB_ID);
         setupGetIndexAndTabForTabGroupId(TAB_GROUP_ID, index, mTab1);
 
-        mDelegate.didChangeTabGroupColor(TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mDelegate.didChangeTabGroupColor(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
 
-        verify(mMediator).updateTabGroupProperties(model, TAB_GROUP_ID, TabGroupColorId.BLUE);
+        verify(mMediator)
+                .updateTabGroupProperties(
+                        model, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
         verify(mMediator).updateDescriptionString(model);
         verify(mMediator).updateActionButtonDescriptionString(mTab1, model);
         verify(mMediator).updateThumbnailFetcher(model, TAB1_ID);
@@ -811,7 +814,8 @@ public class GroupedLayoutDelegateUnitTest {
     public void testDidChangeTabGroupColor_NotFound() {
         setupGetIndexAndTabForTabGroupIdNotFound(TAB_GROUP_ID);
 
-        mDelegate.didChangeTabGroupColor(TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mDelegate.didChangeTabGroupColor(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
 
         verify(mMediator, never()).updateTabGroupProperties(any(), any(), anyInt());
     }

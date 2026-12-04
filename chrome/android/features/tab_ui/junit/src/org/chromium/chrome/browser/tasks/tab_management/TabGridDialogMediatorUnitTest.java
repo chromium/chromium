@@ -2364,7 +2364,9 @@ public class TabGridDialogMediatorUnitTest {
 
         assertNotEquals(COLOR_3, mModel.get(TabGridDialogProperties.TAB_GROUP_COLOR_ID));
 
-        mTabGroupObserverCaptor.getValue().didChangeTabGroupColor(TAB_GROUP_ID, COLOR_3);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didChangeTabGroupColor(LOCAL_TAB_GROUP_ID.tabGroupId, COLOR_3);
 
         assertThat(mModel.get(TabGridDialogProperties.TAB_GROUP_COLOR_ID), equalTo(COLOR_3));
     }

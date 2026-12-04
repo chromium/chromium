@@ -313,8 +313,8 @@ class GroupedLayoutDelegate extends TabListLayoutDelegate {
     // TabGroupObserver implementation.
 
     @Override
-    public void didChangeTabGroupColor(Token tabGroupId, @TabGroupColorId int newColor) {
-        Pair<Integer, Tab> indexAndTab = getIndexAndTabForTabGroupId(tabGroupId);
+    public void didChangeTabGroupColor(TabGroupId tabGroupId, @TabGroupColorId int newColor) {
+        Pair<Integer, Tab> indexAndTab = getIndexAndTabForTabGroupId(tabGroupId.getToken());
         if (indexAndTab == null) return;
         Tab tab = indexAndTab.second;
         PropertyModel model = mModelList.get(indexAndTab.first).model;

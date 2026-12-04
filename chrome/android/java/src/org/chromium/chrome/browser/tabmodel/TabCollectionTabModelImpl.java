@@ -1291,7 +1291,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 observer.didChangeTabGroupTitle(tabGroupId, assumeNonNull(title));
             }
             if (colorChanged) {
-                observer.didChangeTabGroupColor(rawToken, assumeNonNull(sanitizedColorId));
+                observer.didChangeTabGroupColor(tabGroupId, assumeNonNull(sanitizedColorId));
             }
             if (collapsedChanged) {
                 observer.didChangeTabGroupCollapsed(rawToken, assumeNonNull(isCollapsed), animate);

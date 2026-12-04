@@ -95,7 +95,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testDidChangeTabGroupColor_InvalidatesRecyclerView() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         mSpineDecoration.onDraw(mCanvas, mParent, mState);
 

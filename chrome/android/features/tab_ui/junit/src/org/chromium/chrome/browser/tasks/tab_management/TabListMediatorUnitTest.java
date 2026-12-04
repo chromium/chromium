@@ -802,7 +802,8 @@ public class TabListMediatorUnitTest {
 
         mTabModel.setTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
         PropertyModel model = mModelList.get(0).model;
-        mMediator.updateTabGroupProperties(model, TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mMediator.updateTabGroupProperties(
+                model, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
         mMediator.updateFaviconForTab(model, mTab1, null, null);
 
         assertNull(mModelList.get(0).model.get(TabProperties.FAVICON_FETCHER));
@@ -819,7 +820,8 @@ public class TabListMediatorUnitTest {
 
         mTabModel.setTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
         PropertyModel modelToUpdate = mModelList.get(0).model;
-        mMediator.updateTabGroupProperties(modelToUpdate, TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mMediator.updateTabGroupProperties(
+                modelToUpdate, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
         mMediator.updateFaviconForTab(modelToUpdate, mTab1, null, null);
 
         PropertyModel model = mModelList.get(0).model;
@@ -838,7 +840,8 @@ public class TabListMediatorUnitTest {
 
         mTabModel.setTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
         PropertyModel modelToUpdate = mModelList.get(0).model;
-        mMediator.updateTabGroupProperties(modelToUpdate, TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mMediator.updateTabGroupProperties(
+                modelToUpdate, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
         mMediator.updateFaviconForTab(modelToUpdate, mTab1, null, null);
 
         PropertyModel model = mModelList.get(0).model;
@@ -890,7 +893,8 @@ public class TabListMediatorUnitTest {
         PropertyModel ungroupedModel = mModelList.get(1).model;
         childModel.set(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID);
 
-        mMediator.updateColorForChildTabs(TAB_GROUP_ID, TabGroupColorId.BLUE);
+        mMediator.updateColorForChildTabs(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
 
         var provider = childModel.get(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER);
         assertNotNull(provider);

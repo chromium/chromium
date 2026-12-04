@@ -463,7 +463,7 @@ public class FlatLayoutDelegateUnitTest {
 
     @Test
     public void testDidChangeTabGroupColor_NoOp() {
-        mDelegate.didChangeTabGroupColor(TAB_GROUP_ID, 1);
+        mDelegate.didChangeTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), 1);
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verifyNoInteractions(mMediator);

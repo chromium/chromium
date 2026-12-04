@@ -196,10 +196,11 @@ public final class TabGroupSyncLocalObserver {
     private TabGroupObserver createTabGroupObserver() {
         return new TabGroupObserver() {
             @Override
-            public void didChangeTabGroupColor(Token tabGroupId, @TabGroupColorId int newColor) {
+            public void didChangeTabGroupColor(
+                    TabGroupId tabGroupId, @TabGroupColorId int newColor) {
                 if (!mIsObserving) return;
                 LogUtils.log(TAG, "didChangeTabGroupColor, tabGroupId = " + tabGroupId);
-                updateVisualData(TabGroupId.fromRawToken(tabGroupId));
+                updateVisualData(tabGroupId);
             }
 
             @Override

@@ -166,8 +166,8 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
 
                     @Override
                     public void didChangeTabGroupColor(
-                            Token tabGroupId, @TabGroupColorId int newColor) {
-                        updateGroupItem(TabGroupId.fromRawToken(tabGroupId), PayloadType.COLOR);
+                            TabGroupId tabGroupId, @TabGroupColorId int newColor) {
+                        updateGroupItem(tabGroupId, PayloadType.COLOR);
                     }
 
                     @Override

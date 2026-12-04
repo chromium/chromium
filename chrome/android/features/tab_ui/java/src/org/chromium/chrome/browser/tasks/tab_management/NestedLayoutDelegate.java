@@ -192,13 +192,12 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     // TabGroupObserver implementation.
 
     @Override
-    public void didChangeTabGroupColor(Token tabGroupId, @TabGroupColorId int newColor) {
-        int headerIndex = mModelList.indexFromTabGroupId(tabGroupId);
+    public void didChangeTabGroupColor(TabGroupId tabGroupId, @TabGroupColorId int newColor) {
+        int headerIndex = mModelList.indexFromTabGroupId(tabGroupId.getToken());
         if (headerIndex != TabModel.INVALID_TAB_INDEX) {
             PropertyModel headerModel = mModelList.get(headerIndex).model;
             EitherGroupId eitherGroupId =
-                    EitherGroupId.createLocalId(
-                            new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId)));
+                    EitherGroupId.createLocalId(new LocalTabGroupId(tabGroupId));
             mMediator.updateTabGroupColorViewProvider(eitherGroupId, headerModel, newColor);
         }
         // Sync the color down to the child models so decorations (like the group spine) can
@@ -276,11 +275,10 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     void setupGroupPropertiesForChildTab(Tab tab, PropertyModel model) {
         TabGroupId tabGroupId = tab.getTabGroupId();
         if (tabGroupId != null) {
-            Token token = tabGroupId.getToken();
-            model.set(TabProperties.TAB_GROUP_ID, token);
+            model.set(TabProperties.TAB_GROUP_ID, tabGroupId.getToken());
             TabModel tabModel = mMediator.getCurrentTabModelChecked();
             @TabGroupColorId int colorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
-            mMediator.updateTabGroupProperties(model, token, colorId);
+            mMediator.updateTabGroupProperties(model, tabGroupId, colorId);
         } else {
             mMediator.clearTabGroupProperties(model);
         }

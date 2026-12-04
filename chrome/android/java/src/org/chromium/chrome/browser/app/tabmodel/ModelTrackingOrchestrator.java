@@ -650,7 +650,8 @@ public class ModelTrackingOrchestrator {
             }
 
             @Override
-            public void didChangeTabGroupColor(Token tabGroupId, @TabGroupColorId int newColor) {
+            public void didChangeTabGroupColor(
+                    TabGroupId tabGroupId, @TabGroupColorId int newColor) {
                 saveStructureSnapshot(
                         incognito, /* clearUnusedNodes= */ false, CallbackUtils.emptyRunnable());
             }

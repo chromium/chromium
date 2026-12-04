@@ -328,8 +328,8 @@ public class StripLayoutHelper
 
                 @Override
                 public void didChangeTabGroupColor(
-                        Token tabGroupId, @TabGroupColorId int newColor) {
-                    updateGroupTitleTint(findGroupTitle(tabGroupId), newColor);
+                        TabGroupId tabGroupId, @TabGroupColorId int newColor) {
+                    updateGroupTitleTint(findGroupTitle(tabGroupId.getToken()), newColor);
                 }
 
                 @Override

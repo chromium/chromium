@@ -70,7 +70,7 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
             new TabGroupObserver() {
                 @Override
                 public void didChangeTabGroupColor(
-                        Token tabGroupId, @TabGroupColorId int newColor) {
+                        TabGroupId tabGroupId, @TabGroupColorId int newColor) {
                     mInvalidationTrigger.run();
                 }
 

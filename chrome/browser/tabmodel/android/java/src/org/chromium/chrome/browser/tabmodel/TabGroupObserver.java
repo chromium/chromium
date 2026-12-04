@@ -124,7 +124,7 @@ public interface TabGroupObserver {
      * @param tabGroupId The tab group id.
      * @param newColor The new color.
      */
-    default void didChangeTabGroupColor(Token tabGroupId, @TabGroupColorId int newColor) {}
+    default void didChangeTabGroupColor(TabGroupId tabGroupId, @TabGroupColorId int newColor) {}
 
     /**
      * This method is called when a tab group is collapsed or expanded on the tab strip.

@@ -1527,8 +1527,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver colorObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupColor(Token id, int newColor) {
-                        assertEquals(tabGroupToken, id);
+                    public void didChangeTabGroupColor(TabGroupId id, int newColor) {
+                        assertEquals(tabGroupId, id);
                         assertEquals(testColor, newColor);
                         colorChangedHelper.notifyCalled();
                     }
@@ -1678,8 +1678,8 @@ public class TabCollectionTabModelImplTest {
                     }
 
                     @Override
-                    public void didChangeTabGroupColor(Token groupColorId, int groupColor) {
-                        if (!tabGroupToken.equals(groupColorId)) return;
+                    public void didChangeTabGroupColor(TabGroupId groupColorId, int groupColor) {
+                        if (!tabGroupId.equals(groupColorId)) return;
 
                         assertEquals(newColor, groupColor);
                         colorCallback.notifyCalled();
@@ -1741,7 +1741,7 @@ public class TabCollectionTabModelImplTest {
                     }
 
                     @Override
-                    public void didChangeTabGroupColor(Token groupColorId, int groupColor) {
+                    public void didChangeTabGroupColor(TabGroupId groupColorId, int groupColor) {
                         callbackHelper.notifyCalled();
                     }
 
@@ -1933,8 +1933,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver observer =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupColor(Token groupColorId, int groupColor) {
-                        if (!tabGroupToken.equals(groupColorId)) return;
+                    public void didChangeTabGroupColor(TabGroupId groupColorId, int groupColor) {
+                        if (!tabGroupId.equals(groupColorId)) return;
 
                         assertEquals(TabGroupColorId.GREY, groupColor);
                         colorCallback.notifyCalled();

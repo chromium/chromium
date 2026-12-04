@@ -683,10 +683,12 @@ public class TabGroupSyncLocalObserverUnitTest {
 
     @Test
     public void testDidChangeColor() {
-        when(mTabModel.getTabGroupColor(TabGroupId.fromRawToken(TOKEN_1)))
+        when(mTabModel.getTabGroupColor(LOCAL_TAB_GROUP_ID_1.tabGroupId))
                 .thenReturn(TabGroupColorId.RED);
 
-        mTabGroupObserverCaptor.getValue().didChangeTabGroupColor(TOKEN_1, TabGroupColorId.RED);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didChangeTabGroupColor(LOCAL_TAB_GROUP_ID_1.tabGroupId, TabGroupColorId.RED);
         verify(mTabGroupSyncService, times(1))
                 .updateVisualData(eq(LOCAL_TAB_GROUP_ID_1), any(), eq(TabGroupColorId.RED));
     }
@@ -703,7 +705,7 @@ public class TabGroupSyncLocalObserverUnitTest {
         // Handle updates for non-existing groups.
         mTabGroupObserverCaptor
                 .getValue()
-                .didChangeTabGroupColor(new Token(437289L, 783492L), TabGroupColorId.BLUE);
+                .didChangeTabGroupColor(TabGroupId.generateNew(), TabGroupColorId.BLUE);
         verify(mTabGroupSyncService, never()).updateVisualData(any(), any(), anyInt());
     }
 
