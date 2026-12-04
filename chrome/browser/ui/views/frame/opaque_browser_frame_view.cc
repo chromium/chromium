@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/frame/opaque_browser_frame_view.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -12,6 +13,7 @@
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/frame/window_frame_util.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/frame/browser_native_widget.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -38,21 +40,26 @@
 #include "ui/base/theme_provider.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_provider.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/color_utils.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/image/canvas_image_source.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/scoped_canvas.h"
+#include "ui/views/background.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/resources/grit/views_resources.h"
 #include "ui/views/vector_icons.h"
 #include "ui/views/views_delegate.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/caption_button_layout_constants.h"
 #include "ui/views/window/frame_background.h"
 #include "ui/views/window/frame_caption_button.h"
@@ -332,8 +339,36 @@ void OpaqueBrowserFrameView::PaintAsActiveChanged() {
   BrowserFrameView::PaintAsActiveChanged();
 }
 
+std::optional<SkColor> OpaqueBrowserFrameView::GetCaptionButtonBackgroundColor()
+    const {
+  // Only extension themes can set a caption button background.
+  const auto* theme = GetWidget()->GetCustomTheme();
+  if (!theme || theme->get_theme_type() !=
+                    ui::ColorProviderKey::ThemeInitializerSupplier::ThemeType::
+                        kExtension) {
+    return std::nullopt;
+  }
+  const SkColor color =
+      GetColorProvider()->GetColor(kColorCaptionButtonBackground);
+  return SkColorSetA(
+      color, WindowFrameUtil::CalculateWindowsCaptionButtonBackgroundAlpha(
+                 SkColorGetA(color)));
+}
+
 void OpaqueBrowserFrameView::OnThemeChanged() {
   UpdateCaptionButtonPlaceholderContainerBackground();
+  if (GetFrameButtonStyle() == FrameButtonStyle::kMdButton) {
+    // Paint the theme's caption button background like WindowsCaptionButton
+    // does, with a 1px gap between buttons.
+    const std::optional<SkColor> color = GetCaptionButtonBackgroundColor();
+    for (views::Button* button :
+         {minimize_button_, maximize_button_, restore_button_, close_button_}) {
+      button->SetBackground(color ? views::CreateRoundedRectBackground(
+                                        *color, gfx::RoundedCornersF(),
+                                        gfx::Insets::TLBR(0, 1, 0, 0))
+                                  : nullptr);
+    }
+  }
   BrowserFrameView::OnThemeChanged();
 }
 ///////////////////////////////////////////////////////////////////////////////
@@ -652,6 +687,8 @@ void OpaqueBrowserFrameView::OnPaint(gfx::Canvas* canvas) {
   frame_background_->set_top_area_height(GetTopAreaHeight());
 
   if (GetFrameButtonStyle() == FrameButtonStyle::kMdButton) {
+    const std::optional<SkColor> caption_button_background =
+        GetCaptionButtonBackgroundColor();
     for (views::Button* button :
          {minimize_button_, maximize_button_, restore_button_, close_button_}) {
       views::FrameCaptionButton* frame_caption_button =
@@ -666,6 +703,10 @@ void OpaqueBrowserFrameView::OnPaint(gfx::Canvas* canvas) {
       SkColor background_color =
           button_in_top_container ? GetColorProvider()->GetColor(kColorToolbar)
                                   : frame_color;
+      if (caption_button_background) {
+        background_color = color_utils::GetResultingPaintColor(
+            *caption_button_background, background_color);
+      }
       frame_caption_button->SetBackgroundColor(background_color);
     }
   }

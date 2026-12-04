@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_VIEWS_FRAME_OPAQUE_BROWSER_FRAME_VIEW_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
@@ -138,6 +139,10 @@ class OpaqueBrowserFrameView : public BrowserFrameView,
   void MaybeAddAppIconToLayoutParams(BrowserLayoutParams& params) const;
 
  private:
+  // Returns the extension theme's caption button background color, with opaque
+  // colors made translucent as on Windows, or nullopt for other themes.
+  std::optional<SkColor> GetCaptionButtonBackgroundColor() const;
+
   friend class WebAppOpaqueBrowserFrameViewTest;
   friend class WebAppOpaqueBrowserFrameViewWindowControlsOverlayTest;
 

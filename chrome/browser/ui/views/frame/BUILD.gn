@@ -2918,6 +2918,7 @@ if (!is_chromeos) {
       "//chrome/app/theme:theme_resources",
       "//chrome/browser/ui:layout_constants",
       "//chrome/browser/ui/color:color_headers",
+      "//chrome/browser/ui/frame",
       "//chrome/browser/ui/views:tab_icon_view",
       "//chrome/browser/ui/views/tabs:new_tab_button",
       "//chrome/browser/ui/views/tabs:tab_strip",

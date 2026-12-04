@@ -47,6 +47,7 @@
 #include "ui/color/color_provider.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
+#include "ui/views/background.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/frame/browser_frame_view_linux_native.h"
@@ -164,6 +165,32 @@ IN_PROC_BROWSER_TEST_F(BrowserFrameViewBrowserTest, BrowserFrameColorThemed) {
   EXPECT_EQ(expected_inactive_color,
             frame_view->GetFrameColor(BrowserFrameActiveState::kInactive));
 }
+
+#if BUILDFLAG(IS_LINUX)
+// Tests that the theme's caption button background color is painted behind the
+// caption buttons (https://crbug.com/41440619).
+IN_PROC_BROWSER_TEST_F(BrowserFrameViewBrowserTest,
+                       CaptionButtonBackgroundThemed) {
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  auto get_minimize_button = [browser_view] {
+    return browser_view->browser_widget()->GetFrameView()->GetViewByID(
+        VIEW_ID_MINIMIZE_BUTTON);
+  };
+  // Non-extension themes paint no caption button background.
+  ASSERT_TRUE(get_minimize_button());
+  EXPECT_FALSE(get_minimize_button()->background());
+
+  InstallExtension(
+      test_data_dir_.AppendASCII("theme_test_captionbutton_buttoncolor"), 1);
+  views::View* minimize_button = get_minimize_button();
+  ASSERT_TRUE(minimize_button);
+  ASSERT_TRUE(minimize_button->background());
+  // Opaque theme colors are drawn at 0xCC alpha, as on Windows.
+  EXPECT_EQ(SkColorSetARGB(0xCC, 15, 25, 20),
+            minimize_button->background()->color().ResolveToSkColor(
+                minimize_button->GetColorProvider()));
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 // Tests the frame color for a bookmark app when a theme is applied.
 IN_PROC_BROWSER_TEST_F(BrowserFrameViewBrowserTest,
