@@ -391,9 +391,7 @@ BASE_FEATURE(kHdrVideoMetadataPassthrough, base::FEATURE_ENABLED_BY_DEFAULT);
 // On mac, when the RenderWidgetHostViewMac is hidden, also hide the
 // DelegatedFrameHost. Among other things, it unlocks the compositor frames,
 // which can saves hundreds of MiB of memory with bfcache entries.
-// TODO(crbug.com/538294830): Enable this in Finch to hide hidden but attached
-// frames on macOS.
-BASE_FEATURE(kHideDelegatedFrameHostMac, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kHideDelegatedFrameHostMac, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // When enabled, ClientResourceProvider will attempt to unlock and delete
 // TransferableResources that have been returned as a part of eviction.

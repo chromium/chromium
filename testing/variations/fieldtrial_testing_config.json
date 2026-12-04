@@ -15008,21 +15008,6 @@
             ]
         }
     ],
-    "OmniboxWebUIPopupMarkAsHiddenMacOS": [
-        {
-            "platforms": [
-                "mac"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_20260730",
-                    "enable_features": [
-                        "HideDelegatedFrameHostMac"
-                    ]
-                }
-            ]
-        }
-    ],
     "OnDemandBackgroundTabContextCaptureOptimization": [
         {
             "platforms": [
