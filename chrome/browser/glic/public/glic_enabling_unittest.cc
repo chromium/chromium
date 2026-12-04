@@ -265,6 +265,15 @@ TEST_F(GlicEnablingTest, IneligibleProfileDoesNotLogIsConsentedMetrics) {
       "Glic.ProfileEnablement.IsConsented.SteadyState", 0);
 }
 
+TEST_F(GlicEnablingTest, ShouldShowGlicButtonFalseForNonRegularProfile) {
+  GlicEnabling::ProfileEnablement enablement;
+  enablement.feature_flag_enabled = true;
+  enablement.is_regular_profile = false;
+  enablement.anchor_entrypoint_override_active = true;
+
+  EXPECT_FALSE(enablement.ShouldShowGlicButton());
+}
+
 TEST_F(GlicEnablingTest, CountryFilteringNotEnabled) {
   base::test::ScopedFeatureList features;
   features.InitAndDisableFeature(features::kGlicCountryFiltering);
@@ -1515,6 +1524,68 @@ TEST_F(GlicEnablingGeicAnchorEntryPointTest,
       GlicEnabling::EnablementForProfile(profile());
   EXPECT_FALSE(enablement.allowed_by_locale_filter);
   EXPECT_FALSE(enablement.anchor_entrypoint_override_active);
+  EXPECT_FALSE(enablement.ShouldShowGlicButton());
+}
+
+TEST_F(GlicEnablingGeicAnchorEntryPointTest,
+       OffTheRecordProfileNotAnchoredWhenLocaleDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures({features::kGlicAnchorEntryPointForOnboardedUsers,
+                             features::kGeicAnchorEntryPointForOnboardedUsers,
+                             features::kGlic, features::kGlicLocaleFiltering},
+                            {});
+  CompleteOnboarding();
+  DisableLocale();
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(otr_profile);
+  EXPECT_FALSE(enablement.is_regular_profile);
+  EXPECT_FALSE(enablement.feature_enabled);
+  EXPECT_FALSE(enablement.fre_is_consented);
+  EXPECT_FALSE(enablement.anchor_entrypoint_override_active);
+  EXPECT_FALSE(enablement.IsEnabled());
+  EXPECT_FALSE(enablement.ShouldShowGlicButton());
+  EXPECT_EQ(GlicEnabling::GetProfileReadyState(otr_profile),
+            mojom::ProfileReadyState::kIneligible);
+}
+
+TEST_F(GlicEnablingGeicAnchorEntryPointTest,
+       NullProfileMarksNotRegularWhenLocaleDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures({features::kGlicAnchorEntryPointForOnboardedUsers,
+                             features::kGeicAnchorEntryPointForOnboardedUsers,
+                             features::kGlic, features::kGlicLocaleFiltering},
+                            {});
+  DisableLocale();
+
+  GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(nullptr);
+  EXPECT_FALSE(enablement.is_regular_profile);
+  EXPECT_FALSE(enablement.feature_enabled);
+  EXPECT_FALSE(enablement.fre_is_consented);
+  EXPECT_FALSE(enablement.anchor_entrypoint_override_active);
+  EXPECT_FALSE(enablement.IsEnabled());
+  EXPECT_FALSE(enablement.ShouldShowGlicButton());
+  EXPECT_EQ(GlicEnabling::GetProfileReadyState(nullptr),
+            mojom::ProfileReadyState::kIneligible);
+}
+
+TEST_F(GlicEnablingGeicAnchorEntryPointTest,
+       OffTheRecordProfileSkipsConsentCheckWhenGlobalCriteriaMet) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(features::kGlic);
+  CompleteOnboarding();
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(otr_profile);
+  EXPECT_FALSE(enablement.is_regular_profile);
+  EXPECT_FALSE(enablement.fre_is_consented);
+  EXPECT_FALSE(enablement.anchor_entrypoint_override_active);
+  EXPECT_FALSE(enablement.IsEnabled());
   EXPECT_FALSE(enablement.ShouldShowGlicButton());
 }
 

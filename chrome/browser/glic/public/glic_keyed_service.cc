@@ -363,6 +363,7 @@ void GlicKeyedService::Shutdown() {
   if (legacy_activity_manager_) {
     legacy_activity_manager_->Shutdown();
   }
+  metrics_->Shutdown();
   client_data_storage_->Flush();
 }
 

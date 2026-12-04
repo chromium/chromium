@@ -68,6 +68,12 @@ GlicMetrics::GlicMetrics(Profile* profile, GlicEnabling* enabling)
 
 GlicMetrics::~GlicMetrics() = default;
 
+void GlicMetrics::Shutdown() {
+  impression_timer_.Stop();
+  subscriptions_.clear();
+  pref_registrar_.RemoveAll();
+}
+
 void GlicMetrics::RecordGlicProfilePreferences() {
   PrefService* profile_prefs = profile_->GetPrefs();
   PrefService* local_state = g_browser_process->local_state();

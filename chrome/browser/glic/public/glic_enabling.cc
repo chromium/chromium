@@ -646,7 +646,6 @@ GlicEnabling::ProfileEnablement ComputeProfileEnablement(
   }
   result.allowed_by_locale_filter = global_enabling.IsLocaleEnabled();
   result.system_requirement_met = global_enabling.IsSystemRequirementMet();
-  result.fre_is_consented = GlicEnabling::HasConsentedForProfile(profile);
   result.os_version_supported = global_enabling.IsOsVersionSupported();
 
   // The global criteria are shared by all providers. There is no
@@ -655,6 +654,17 @@ GlicEnabling::ProfileEnablement ComputeProfileEnablement(
   // latched (see GlicProviderLatchFactory), and features don't change at
   // runtime.
   bool global_criteria_met = global_enabling.IsEnabledByGlobalCriteria();
+
+  if (!profile || !profile->IsRegularProfile()) {
+    result.is_regular_profile = false;
+    result.fre_is_consented = false;
+    if (!global_criteria_met) {
+      result.feature_enabled = false;
+    }
+    return result;
+  }
+
+  result.fre_is_consented = GlicEnabling::HasConsentedForProfile(profile);
   if (!global_criteria_met) {
     result.anchor_entrypoint_override_active =
         result.feature_flag_enabled &&
@@ -665,11 +675,6 @@ GlicEnabling::ProfileEnablement ComputeProfileEnablement(
       result.feature_enabled = false;
       return result;
     }
-  }
-
-  if (!profile || !profile->IsRegularProfile()) {
-    result.is_regular_profile = false;
-    return result;
   }
 
   // Gemini account eligibility (whether the consumer Google account may use
@@ -838,7 +843,7 @@ bool GlicEnabling::ProfileEnablement::ShouldShowSettingsPage() const {
 }
 
 bool GlicEnabling::ProfileEnablement::ShouldShowGlicButton() const {
-  if (!feature_flag_enabled) {
+  if (!feature_flag_enabled || !is_regular_profile) {
     return false;
   }
   if (IsEnabled()) {

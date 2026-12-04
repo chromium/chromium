@@ -51,6 +51,10 @@ class GlicMetrics {
   GlicMetrics& operator=(const GlicMetrics&) = delete;
   ~GlicMetrics();
 
+  // Stops `impression_timer_` and clears `subscriptions_` and
+  // `pref_registrar_` during service shutdown.
+  void Shutdown();
+
   // Called when the web client reports submitted user input. Records the
   // FRE-to-first-query metrics once if the FRE was accepted earlier in this
   // browser session.

@@ -548,6 +548,43 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ShortcutStatus) {
       /*expected_count=*/1);
 }
 
+TEST_F(GlicMetricsFeaturesEnabledTest,
+       ShutdownStopsImpressionTimerAndObservers) {
+  GlicKeyedService::Get(profile())->Shutdown();
+
+  base::HistogramTester post_shutdown_histogram_tester;
+  base::UserActionTester post_shutdown_user_action_tester;
+
+  task_environment().FastForwardBy(base::Minutes(16));
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, false);
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, true);
+
+  post_shutdown_histogram_tester.ExpectTotalCount("Glic.EntryPoint.Status", 0);
+#if !BUILDFLAG(IS_ANDROID)
+  post_shutdown_histogram_tester.ExpectTotalCount(
+      "Glic.OsEntrypoint.Settings.ShortcutStatus", 0);
+#endif
+  EXPECT_EQ(post_shutdown_user_action_tester.GetActionCount("Glic.Pinned"), 0);
+  EXPECT_EQ(post_shutdown_user_action_tester.GetActionCount("Glic.Unpinned"),
+            0);
+}
+
+TEST_F(GlicMetricsFeaturesEnabledTest, ShutdownStopsEnablingSubscriptions) {
+  GlicKeyedService::Get(profile())->Shutdown();
+
+  base::UserActionTester post_shutdown_user_action_tester;
+
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
+      prefs::FreStatus::kNotStarted);
+
+  EXPECT_EQ(post_shutdown_user_action_tester.GetActionCount("Glic.Disabled"),
+            0);
+}
+
 TEST_F(GlicMetricsTest, TimeElapsedBetweenSessions) {
   base::TimeDelta elapsed_time = base::Hours(2);
 
