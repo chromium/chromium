@@ -77,8 +77,11 @@ void CloneBookmarkNodeImpl(BookmarkModel* model,
 bool DoesBookmarkTextContainWords(const std::u16string& text,
                                   const std::vector<std::u16string>& words) {
   for (size_t i = 0; i < words.size(); ++i) {
-    if (!base::i18n::StringSearchIgnoringCaseAndAccents(words[i], text, nullptr,
-                                                        nullptr)) {
+    // Falls back to symmetric case- and accent-insensitive matching when
+    // `base::i18n::kAsymmetricDiacriticStringSearch` is disabled.
+    if (!base::i18n::StringSearch(words[i], text,
+                                  base::i18n::StringSearchSensitivity::
+                                      kCaseInsensitiveAsymmetricAccents)) {
       return false;
     }
   }

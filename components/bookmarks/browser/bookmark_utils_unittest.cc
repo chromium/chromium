@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/i18n/string_search.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
@@ -154,6 +155,31 @@ TEST_F(BookmarkUtilsTest, GetBookmarksMatchingPropertiesWordPhraseQuery) {
   // Bookmark Bar and Other Bookmarks are not returned in search results.
   *query.word_phrase_query = u"Bookmark";
   EXPECT_TRUE(GetBookmarksMatchingProperties(model.get(), query, 100).empty());
+}
+
+TEST_F(BookmarkUtilsTest, GetBookmarksMatchingPropertiesAsymmetricDiacritics) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::i18n::kAsymmetricDiacriticStringSearch);
+  std::unique_ptr<BookmarkModel> model(TestBookmarkClient::CreateModel());
+  model->AddURL(model->other_node(), 0, u"Cafe", GURL("http://cafe.example/"));
+  const BookmarkNode* accented_node = model->AddURL(
+      model->other_node(), 0, u"Café", GURL("http://accented.example/"));
+  const BookmarkNode* upper_accented_node = model->AddURL(
+      model->other_node(), 0, u"CAFÉ", GURL("http://upper.example/"));
+  model->AddURL(model->other_node(), 0, u"Cafè", GURL("http://grave.example/"));
+
+  QueryFields query;
+  query.word_phrase_query = std::make_unique<std::u16string>();
+
+  // Unaccented base query matches unaccented and accented variants.
+  *query.word_phrase_query = u"cafe";
+  EXPECT_EQ(GetBookmarksMatchingProperties(model.get(), query, 100).size(), 4u);
+
+  // Explicit accented query matches only matching diacritics
+  // case-insensitively.
+  *query.word_phrase_query = u"caf\u00e9";
+  EXPECT_THAT(GetBookmarksMatchingProperties(model.get(), query, 100),
+              UnorderedElementsAre(accented_node, upper_accented_node));
 }
 
 // Check exact matching against a URL query.

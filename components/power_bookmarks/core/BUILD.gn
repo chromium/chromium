@@ -68,6 +68,7 @@ source_set("unit_tests") {
 
   deps = [
     ":core",
+    "//base:i18n",
     "//base/test:test_support",
     "//components/bookmarks/browser",
     "//components/bookmarks/test",

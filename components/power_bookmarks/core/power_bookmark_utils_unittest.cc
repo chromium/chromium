@@ -2,11 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <memory>
+#include "components/power_bookmarks/core/power_bookmark_utils.h"
 
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "base/i18n/string_search.h"
+#include "base/test/scoped_feature_list.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
-#include "components/power_bookmarks/core/power_bookmark_utils.h"
 #include "components/power_bookmarks/core/proto/power_bookmark_meta.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -164,6 +169,49 @@ TEST_F(PowerBookmarkUtilsTest, GetBookmarksMatchingPropertiesSearchTags) {
   EXPECT_THAT(GetBookmarksMatchingProperties(model(), query, 100),
               UnorderedElementsAre(node1));
   query.tags.clear();
+}
+
+TEST_F(PowerBookmarkUtilsTest,
+       GetBookmarksMatchingPropertiesSearchTagsAsymmetricDiacritics) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::i18n::kAsymmetricDiacriticStringSearch);
+
+  auto add_tagged_bookmark = [&](std::u16string_view title,
+                                 std::string_view url,
+                                 std::string_view tag_name) {
+    const bookmarks::BookmarkNode* node = model()->AddURL(
+        model()->other_node(), 0, std::u16string(title), GURL(url));
+    auto meta = std::make_unique<PowerBookmarkMeta>();
+    meta->add_tags()->set_display_name(std::string(tag_name));
+    SetNodePowerBookmarkMeta(model(), node, std::move(meta));
+    return node;
+  };
+
+  // Titles and URLs are distinct from the query so matches come only from
+  // tag `display_name` values.
+  const bookmarks::BookmarkNode* plain_node =
+      add_tagged_bookmark(u"Alpha", "https://alpha.example/", "cafe");
+  const bookmarks::BookmarkNode* accented_node =
+      add_tagged_bookmark(u"Beta", "https://beta.example/", "café");
+  const bookmarks::BookmarkNode* upper_accented_node =
+      add_tagged_bookmark(u"Gamma", "https://gamma.example/", "CAFÉ");
+  const bookmarks::BookmarkNode* grave_node =
+      add_tagged_bookmark(u"Delta", "https://delta.example/", "cafè");
+
+  PowerBookmarkQueryFields query;
+  query.word_phrase_query = std::make_unique<std::u16string>();
+
+  // Unaccented base query matches unaccented and accented tag variants.
+  *query.word_phrase_query = u"cafe";
+  EXPECT_THAT(GetBookmarksMatchingProperties(model(), query, 100),
+              UnorderedElementsAre(plain_node, accented_node,
+                                   upper_accented_node, grave_node));
+
+  // Explicit accented query matches only matching diacritics
+  // case-insensitively.
+  *query.word_phrase_query = u"caf\u00e9";
+  EXPECT_THAT(GetBookmarksMatchingProperties(model(), query, 100),
+              UnorderedElementsAre(accented_node, upper_accented_node));
 }
 
 TEST_F(PowerBookmarkUtilsTest,
