@@ -219,27 +219,13 @@ const CGFloat kInsetAdjustment = 20;
   // Not used.
 }
 
-- (BOOL)shouldUseFullscreenForStep:(UIViewController<GeminiFirstRunStep>*)step {
-  // A step will determine whether it wants to opt into using fullscreen
-  // presentation, allowing us to preserve sheet detents unless the step
-  // decides otherwise.
-  return [step respondsToSelector:@selector(shouldUseFullscreenPresentation)] &&
-         [step shouldUseFullscreenPresentation];
-}
-
 #pragma mark - GeminiFirstRunStepDelegate
 
 - (void)stepContentHeightDidChange:(UIViewController<GeminiFirstRunStep>*)step {
   if (step == _currentStep) {
-    if ([self shouldUseFullscreenForStep:step]) {
-      // Sheet is fixed at largeDetent, only update internal scrollable content
-      // height constraint.
+    [self.sheetPresentationController animateChanges:^{
       [self updateContentHeightConstraint];
-    } else {
-      [self.sheetPresentationController animateChanges:^{
-        [self updateContentHeightConstraint];
-      }];
-    }
+    }];
   }
 }
 
@@ -251,10 +237,7 @@ const CGFloat kInsetAdjustment = 20;
   CGFloat newHeight = [_currentStep contentHeight];
   if (newHeight != _contentHeightConstraint.constant) {
     _contentHeightConstraint.constant = newHeight;
-    if (![self shouldUseFullscreenForStep:_currentStep]) {
-      // Only invalidate detents when the sheet is not fixed at largeDetent.
-      [self.sheetPresentationController invalidateDetents];
-    }
+    [self.sheetPresentationController invalidateDetents];
   }
 }
 
@@ -311,10 +294,8 @@ const CGFloat kInsetAdjustment = 20;
   wrapperStackView.axis = UILayoutConstraintAxisVertical;
   wrapperStackView.layoutMarginsRelativeArrangement = YES;
   wrapperStackView.translatesAutoresizingMaskIntoConstraints = NO;
-  CGFloat topMargin =
-      [self shouldUseFullscreenForStep:_currentStep] ? 0 : kLogoTopGap;
   wrapperStackView.directionalLayoutMargins =
-      NSDirectionalEdgeInsetsMake(topMargin, 0, 0, 0);
+      NSDirectionalEdgeInsetsMake(kLogoTopGap, 0, 0, 0);
   wrapperStackView.accessibilityIdentifier =
       kGeminiFirstRunWrapperStackAccessibilityIdentifier;
   [self.contentView addSubview:wrapperStackView];
@@ -333,7 +314,6 @@ const CGFloat kInsetAdjustment = 20;
   _horizontalScrollView.translatesAutoresizingMaskIntoConstraints = NO;
   _horizontalScrollView.showsHorizontalScrollIndicator = NO;
   _horizontalScrollView.scrollEnabled = NO;
-  _horizontalScrollView.clipsToBounds = NO;
   [wrapperStackView addArrangedSubview:_horizontalScrollView];
 
   _horizontalStackView = [[UIStackView alloc] init];
@@ -378,14 +358,6 @@ const CGFloat kInsetAdjustment = 20;
   self.modalInPresentation = YES;
   self.modalPresentationStyle = UIModalPresentationPageSheet;
   [self configureCornerRadius];
-
-  // Steps opting into fullscreen presentation use a fixed large sheet detent
-  // instead of dynamic content-fitting detents.
-  if ([self shouldUseFullscreenForStep:_currentStep]) {
-    self.sheetPresentationController.detents =
-        @[ [UISheetPresentationControllerDetent largeDetent] ];
-    return;
-  }
 
   __weak __typeof(self) weakSelf = self;
   auto resolver = ^CGFloat(

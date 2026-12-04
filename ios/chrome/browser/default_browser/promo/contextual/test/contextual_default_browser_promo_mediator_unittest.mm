@@ -39,7 +39,14 @@ TEST_F(ContextualDefaultBrowserPromoMediatorTest,
       setPromoSubtitle:
           l10n_util::GetNSString(
               IDS_IOS_DEFAULT_BROWSER_CONTEXTUAL_GEMINI_SUBTITLE)]);
+  NSDictionary<NSString*, NSString*>* expected_text_provider = @{
+    @"Floaty-text" : l10n_util::GetNSString(
+        IDS_IOS_GEMINI_PROMO_CAROUSEL_SUMMARIZE_FLOATY_TEXT),
+    @"Tab-text" : l10n_util::GetNSString(
+        IDS_IOS_GEMINI_PROMO_CAROUSEL_SUMMARIZE_TAB_TEXT),
+  };
   OCMExpect([mock_consumer setAnimationAssetName:@"FRE_Summarize_Slide"]);
+  OCMExpect([mock_consumer setAnimationTextProvider:expected_text_provider]);
   OCMExpect([mock_consumer
       setLightModeColorProvider:SummarizeSlideLightModeColorProvider()
           darkModeColorProvider:SummarizeSlideDarkModeColorProvider()]);

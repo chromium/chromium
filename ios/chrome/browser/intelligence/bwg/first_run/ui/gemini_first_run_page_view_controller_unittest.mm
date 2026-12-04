@@ -61,19 +61,6 @@ UIStackView* FindWrapperStackView(UIView* view) {
 }
 @end
 
-// Fake step view controller that opts into fullscreen presentation.
-@interface FakeFullscreenStepViewController
-    : FakeStepViewController <GeminiFirstRunStep>
-@end
-
-@implementation FakeFullscreenStepViewController
-
-- (BOOL)shouldUseFullscreenPresentation {
-  return YES;
-}
-
-@end
-
 // Test fixture for `GeminiFirstRunPageViewController`.
 class GeminiFirstRunPageViewControllerTest : public PlatformTest {
  public:
@@ -161,27 +148,11 @@ TEST_F(GeminiFirstRunPageViewControllerTest, SecondaryActionDelegatesToStep) {
   EXPECT_EQ(view_controller.currentStep, steps_[0]);
 }
 
-// Tests that a non-fullscreen step without branding header receives kLogoTopGap
-// top margin.
-TEST_F(GeminiFirstRunPageViewControllerTest, NonFullscreenStepTopMargin) {
+// Tests that a step without branding header receives kLogoTopGap top margin.
+TEST_F(GeminiFirstRunPageViewControllerTest, StepTopMargin) {
   GeminiFirstRunPageViewController* view_controller =
       CreateController(1, /*show_header=*/false);
   UIStackView* wrapper_stack = FindWrapperStackView(view_controller.view);
   ASSERT_NE(wrapper_stack, nil);
   EXPECT_EQ(wrapper_stack.directionalLayoutMargins.top, kLogoTopGap);
-}
-
-// Tests that a fullscreen step without branding header receives zero top margin
-// since it manages its own padding.
-TEST_F(GeminiFirstRunPageViewControllerTest, FullscreenStepTopMargin) {
-  FakeFullscreenStepViewController* fullscreen_step =
-      [[FakeFullscreenStepViewController alloc] init];
-  GeminiFirstRunPageViewController* view_controller =
-      [[GeminiFirstRunPageViewController alloc]
-               initWithSteps:@[ fullscreen_step ]
-          showBrandingHeader:NO];
-  [view_controller view];
-  UIStackView* wrapper_stack = FindWrapperStackView(view_controller.view);
-  ASSERT_NE(wrapper_stack, nil);
-  EXPECT_EQ(wrapper_stack.directionalLayoutMargins.top, 0.0);
 }

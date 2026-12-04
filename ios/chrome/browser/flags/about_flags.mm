@@ -891,18 +891,6 @@ constexpr FeatureEntry::FeatureVariation kGeminiLiveVariations[] = {
     {"Disable IPH", kGeminiLiveDisableIPH, nullptr},
     {"Skip Intro and Disable IPH", kGeminiLiveSkipIntroAndDisableIPH, nullptr}};
 
-constexpr FeatureEntry::FeatureParam kGeminiFREExperimentVisualRich[] = {
-    {kGeminiFREExperimentParam, kGeminiFREExperimentParamVisualRich}};
-constexpr FeatureEntry::FeatureParam
-    kGeminiFREExperimentLightweightConvenience[] = {
-        {kGeminiFREExperimentParam,
-         kGeminiFREExperimentParamLightweightConvenience}};
-
-constexpr FeatureEntry::FeatureVariation kGeminiFREExperimentVariations[] = {
-    {"Visual Rich", kGeminiFREExperimentVisualRich, nullptr},
-    {"Lightweight", kGeminiFREExperimentLightweightConvenience, nullptr},
-};
-
 constexpr FeatureEntry::FeatureParam
     kGeminiExperimentalGuidedOnboardingForce[] = {
         {kGeminiExperimentalGuidedOnboardingForceParam, "true"}};
@@ -2420,9 +2408,7 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
          "GeminiExperimentalGuidedOnboarding")},
     {"gemini-fre-experiment", flag_descriptions::kGeminiFREExperimentName,
      flag_descriptions::kGeminiFREExperimentDescription, flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kGeminiFREExperiment,
-                                    kGeminiFREExperimentVariations,
-                                    "GeminiFREExperiment")},
+     FEATURE_VALUE_TYPE(kGeminiFREExperiment)},
     {"gemini-fre-refactor", flag_descriptions::kGeminiFRERefactorName,
      flag_descriptions::kGeminiFRERefactorDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kGeminiFRERefactor)},

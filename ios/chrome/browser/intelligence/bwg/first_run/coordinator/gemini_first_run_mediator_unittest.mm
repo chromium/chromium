@@ -19,7 +19,6 @@
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -128,19 +127,6 @@ TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Live) {
               testing::ElementsAre(GeminiFirstRunStepIdentifier::kConsent));
   EXPECT_FALSE([mediator_
       shouldShowBrandingHeaderForFirstRunType:GeminiFirstRunType::kLive]);
-}
-
-// Tests steps and branding header when Visual Rich experiment is enabled.
-TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_VisualRich) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      kGeminiFREExperiment,
-      {{kGeminiFREExperimentParam, kGeminiFREExperimentParamVisualRich}});
-
-  EXPECT_THAT([mediator_ stepsForFirstRunType:GeminiFirstRunType::kNewUser],
-              testing::ElementsAre(GeminiFirstRunStepIdentifier::kVisualRich));
-  EXPECT_FALSE([mediator_
-      shouldShowBrandingHeaderForFirstRunType:GeminiFirstRunType::kNewUser]);
 }
 
 // Tests steps and branding header for NewUser (Lightweight by default).

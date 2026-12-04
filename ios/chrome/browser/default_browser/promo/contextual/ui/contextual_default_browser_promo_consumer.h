@@ -19,6 +19,11 @@
 // Sets the animation asset name.
 - (void)setAnimationAssetName:(NSString*)animationAssetName;
 
+// Sets the dictionary text provider for localizing text layers in the Lottie
+// animation.
+- (void)setAnimationTextProvider:
+    (NSDictionary<NSString*, NSString*>*)animationTextProvider;
+
 // Sets the light and dark mode color provider dictionaries for the Lottie
 // animation.
 - (void)setLightModeColorProvider:

@@ -72,27 +72,6 @@ id<GREYMatcher> GeminiButton() {
       grey_accessibilityTrait(UIAccessibilityTraitButton), nil);
 }
 
-// Matcher for slide titles in the visual-rich carousel.
-id<GREYMatcher> VisualRichSlideTitle(int string_id) {
-  NSString* baseTitle = l10n_util::GetNSString(string_id);
-  NSString* suffix =
-      l10n_util::GetNSString(IDS_IOS_BWG_PROMO_CAROUSEL_GEMINI_IN_CHROME);
-  NSString* expectedTitle =
-      (string_id == IDS_IOS_BWG_PROMO_CAROUSEL_SUMMARIZE_TITLE)
-          ? [NSString stringWithFormat:@"%@\n%@", baseTitle, suffix]
-          : [NSString stringWithFormat:@"%@ %@", baseTitle, suffix];
-  return grey_allOf(grey_accessibilityLabel(expectedTitle),
-                    grey_sufficientlyVisible(), nil);
-}
-
-// Matcher for any sufficiently visible slide title in the carousel.
-id<GREYMatcher> AnyVisualRichSlideTitle() {
-  return grey_anyOf(
-      VisualRichSlideTitle(IDS_IOS_BWG_PROMO_CAROUSEL_SUMMARIZE_TITLE),
-      VisualRichSlideTitle(IDS_IOS_BWG_PROMO_CAROUSEL_SHOPPING_TITLE),
-      VisualRichSlideTitle(IDS_IOS_BWG_PROMO_CAROUSEL_PLANNING_TITLE), nil);
-}
-
 // Matcher for the title in the lightweight FRE.
 id<GREYMatcher> LightweightFRETitle() {
   NSString* expected_title =
@@ -160,31 +139,16 @@ id<GREYMatcher> FirstConsentBulletPointTitle() {
   return config;
 }
 
-// Configures First Run Experiment feature flags and parameters based on the
-// active test case.
+// Configures First Run Experiment feature flags based on the active test case.
 - (void)configureFirstRunExperimentForConfiguration:
     (AppLaunchConfiguration&)config {
-  std::string experimentParam;
   if ([self isRunningTest:@selector(testLightweightFREAcceptConsent)] ||
       [self isRunningTest:@selector(testLightweightFREDeclineConsent)] ||
       [self
           isRunningTest:@selector(testLightweightFREMaxContentSizeCategory)] ||
       [self isRunningTest:@selector(testLightweightFREOrientationChange)]) {
-    experimentParam = kGeminiFREExperimentParamLightweightConvenience;
-  } else if ([self isRunningTest:@selector(testVisualRichFREAcceptConsent)] ||
-             [self isRunningTest:@selector(testVisualRichFREDeclineConsent)] ||
-             [self
-                 isRunningTest:@selector(testVisualRichFREOrientationChange)] ||
-             [self
-                 isRunningTest:@selector(
-                                   testVisualRichFREMaxContentSizeCategory)]) {
-    experimentParam = kGeminiFREExperimentParamVisualRich;
-  }
-
-  if (!experimentParam.empty()) {
     config.features_enabled.push_back(kGeminiFRERefactor);
-    config.features_enabled_and_params.push_back(
-        {kGeminiFREExperiment, {{kGeminiFREExperimentParam, experimentParam}}});
+    config.features_enabled.push_back(kGeminiFREExperiment);
     config.relaunch_policy = ForceRelaunchByKilling;
   } else {
     // Ensure these are disabled for the baseline First run UI tests.
@@ -246,31 +210,6 @@ id<GREYMatcher> FirstConsentBulletPointTitle() {
           grey_accessibilityID(kGeminiFootNoteTextViewAccessibilityIdentifier)];
 
   [self acceptConsentAndVerifyDismissal];
-}
-
-// Tests accepting consent from the Visual-Rich FRE screen.
-- (void)testVisualRichFREAcceptConsent {
-  [self invokeGeminiEntryPoint];
-  [self acceptConsentAndVerifyDismissal];
-}
-
-// Tests declining consent from the Visual-Rich FRE screen.
-- (void)testVisualRichFREDeclineConsent {
-  [self invokeGeminiEntryPoint];
-  [self declineConsentAndVerifyDismissal];
-}
-
-// Tests landscape orientation layout adaptation for Visual-Rich FRE.
-- (void)testVisualRichFREOrientationChange {
-  [self invokeGeminiEntryPoint];
-  [self verifyOrientationChangeForTitleMatcher:AnyVisualRichSlideTitle()];
-}
-
-// Tests that under the maximum dynamic type size, the first consent bullet
-// point remains visible in the Visual-Rich FRE.
-- (void)testVisualRichFREMaxContentSizeCategory {
-  [self invokeGeminiEntryPoint];
-  [self verifyMaxContentSizeCategoryFirstBulletPoint];
 }
 
 // Tests accepting consent from the Lightweight FRE screen.

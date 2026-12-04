@@ -31,27 +31,6 @@ namespace {
 // Accessibility identifier for the bubble view label.
 NSString* const kBubbleViewLabelIdentifier = @"BubbleViewLabelIdentifier";
 
-// Matcher for slide titles in the visual-rich carousel.
-id<GREYMatcher> VisualRichSlideTitle(int string_id) {
-  NSString* baseTitle = l10n_util::GetNSString(string_id);
-  NSString* suffix =
-      l10n_util::GetNSString(IDS_IOS_BWG_PROMO_CAROUSEL_GEMINI_IN_CHROME);
-  NSString* expectedTitle =
-      (string_id == IDS_IOS_BWG_PROMO_CAROUSEL_SUMMARIZE_TITLE)
-          ? [NSString stringWithFormat:@"%@\n%@", baseTitle, suffix]
-          : [NSString stringWithFormat:@"%@ %@", baseTitle, suffix];
-  return grey_allOf(grey_accessibilityLabel(expectedTitle),
-                    grey_sufficientlyVisible(), nil);
-}
-
-// Matcher for any sufficiently visible slide title in the carousel.
-id<GREYMatcher> AnyVisualRichSlideTitle() {
-  return grey_anyOf(
-      VisualRichSlideTitle(IDS_IOS_BWG_PROMO_CAROUSEL_SUMMARIZE_TITLE),
-      VisualRichSlideTitle(IDS_IOS_BWG_PROMO_CAROUSEL_SHOPPING_TITLE),
-      VisualRichSlideTitle(IDS_IOS_BWG_PROMO_CAROUSEL_PLANNING_TITLE), nil);
-}
-
 // Matcher for the title in the lightweight FRE.
 id<GREYMatcher> LightweightFRETitle() {
   NSString* expected_title =
@@ -67,8 +46,7 @@ id<GREYMatcher> GeminiPromoMainTitle() {
       grey_allOf(grey_accessibilityLabel(
                      l10n_util::GetNSString(IDS_IOS_BWG_PROMO_MAIN_TITLE)),
                  grey_accessibilityTrait(UIAccessibilityTraitHeader), nil);
-  return grey_anyOf(legacyOrRefactoredTitle, AnyVisualRichSlideTitle(),
-                    LightweightFRETitle(), nil);
+  return grey_anyOf(legacyOrRefactoredTitle, LightweightFRETitle(), nil);
 }
 
 // Helper to retrieve the XCUIApplication instance.

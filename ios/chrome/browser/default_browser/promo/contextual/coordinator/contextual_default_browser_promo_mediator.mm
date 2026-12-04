@@ -17,6 +17,10 @@ namespace {
 NSString* const kGeminiAnimationAssetName = @"FRE_Summarize_Slide";
 NSString* const kGeminiAnimationAssetNameRTL = @"FRE_Summarize_Slide_RTL";
 
+// Lottie text layer keys for animation text replacement.
+NSString* const kLottieFloatyTextLayerKey = @"Floaty-text";
+NSString* const kLottieTabTextLayerKey = @"Tab-text";
+
 }  // namespace
 
 @implementation ContextualDefaultBrowserPromoMediator {
@@ -52,6 +56,12 @@ NSString* const kGeminiAnimationAssetNameRTL = @"FRE_Summarize_Slide_RTL";
       [_consumer setAnimationAssetName:base::i18n::IsRTL()
                                            ? kGeminiAnimationAssetNameRTL
                                            : kGeminiAnimationAssetName];
+      [_consumer setAnimationTextProvider:@{
+        kLottieFloatyTextLayerKey : l10n_util::GetNSString(
+            IDS_IOS_GEMINI_PROMO_CAROUSEL_SUMMARIZE_FLOATY_TEXT),
+        kLottieTabTextLayerKey : l10n_util::GetNSString(
+            IDS_IOS_GEMINI_PROMO_CAROUSEL_SUMMARIZE_TAB_TEXT),
+      }];
       [_consumer
           setLightModeColorProvider:SummarizeSlideLightModeColorProvider()
               darkModeColorProvider:SummarizeSlideDarkModeColorProvider()];

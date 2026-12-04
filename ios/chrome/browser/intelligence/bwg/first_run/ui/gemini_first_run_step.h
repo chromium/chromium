@@ -14,7 +14,6 @@
 enum class GeminiFirstRunStepIdentifier {
   kPromo,
   kConsent,
-  kVisualRich,
   kLightweight,
 };
 
@@ -34,10 +33,6 @@ enum class GeminiFirstRunStepIdentifier {
 
 // Delegate to notify the page container of size changes.
 @property(nonatomic, weak) id<GeminiFirstRunStepDelegate> stepDelegate;
-
-// Whether the step should use a fixed fullscreen presentation instead of
-// dynamic content-fitting sheet detents.
-- (BOOL)shouldUseFullscreenPresentation;
 
 @required
 

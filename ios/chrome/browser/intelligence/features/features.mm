@@ -936,28 +936,10 @@ bool IsGeminiCoordinatorTeardownFixEnabled() {
   return base::FeatureList::IsEnabled(kGeminiCoordinatorTeardownFix);
 }
 
-const char kGeminiFREExperimentParam[] = "variant";
-const char kGeminiFREExperimentParamVisualRich[] = "visual-rich";
-const char kGeminiFREExperimentParamLightweightConvenience[] =
-    "lightweight-convenience";
-
 BASE_FEATURE(kGeminiFREExperiment, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsGeminiFREExperimentEnabled() {
   return base::FeatureList::IsEnabled(kGeminiFREExperiment);
-}
-
-bool IsGeminiVisualRichFREEnabled() {
-  if (!base::FeatureList::IsEnabled(kGeminiFREExperiment)) {
-    return false;
-  }
-  std::string variant = base::GetFieldTrialParamValueByFeature(
-      kGeminiFREExperiment, kGeminiFREExperimentParam);
-  return variant == kGeminiFREExperimentParamVisualRich;
-}
-
-bool IsGeminiLightweightFREEnabled() {
-  return IsGeminiFREExperimentEnabled() && !IsGeminiVisualRichFREEnabled();
 }
 
 // Meant for experiments only.

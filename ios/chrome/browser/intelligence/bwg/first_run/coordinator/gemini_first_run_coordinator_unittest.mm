@@ -22,7 +22,6 @@
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_page_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_lightweight_view_controller.h"
-#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_visual_rich_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
@@ -227,27 +226,6 @@ TEST_F(GeminiFirstRunCoordinatorTest, TestLiveFirstRunStarts_RefactorEnabled) {
   EXPECT_EQ(1u, pageVC.childViewControllers.count);
   EXPECT_TRUE([pageVC.childViewControllers.firstObject
       isKindOfClass:[GeminiConsentViewController class]]);
-
-  [coordinator_ stop];
-}
-
-// Tests that starting the coordinator with VisualRich experiment enabled
-// creates a GeminiVisualRichViewController step.
-TEST_F(GeminiFirstRunCoordinatorTest,
-       TestVisualRichFirstRunStarts_RefactorEnabled) {
-  feature_list_.InitAndEnableFeatureWithParameters(
-      kGeminiFREExperiment,
-      {{kGeminiFREExperimentParam, kGeminiFREExperimentParamVisualRich}});
-
-  StartCoordinatorWithEntryPoint(gemini::EntryPoint::AIHub);
-
-  GeminiFirstRunPageViewController* pageVC =
-      base::apple::ObjCCast<GeminiFirstRunPageViewController>(
-          base_view_controller_.presentedViewController);
-  ASSERT_NE(pageVC, nil);
-  ASSERT_EQ(1u, pageVC.childViewControllers.count);
-  EXPECT_TRUE([pageVC.childViewControllers.firstObject
-      isKindOfClass:[GeminiVisualRichViewController class]]);
 
   [coordinator_ stop];
 }

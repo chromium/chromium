@@ -12,6 +12,10 @@
 @interface ContextualDefaultBrowserPromoViewController
     : ConfirmationAlertViewController <ContextualDefaultBrowserPromoConsumer>
 
+// Dictionary mapping Lottie text layer keys to localized strings.
+@property(nonatomic, copy)
+    NSDictionary<NSString*, NSString*>* animationTextProvider;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_DEFAULT_BROWSER_PROMO_CONTEXTUAL_UI_CONTEXTUAL_DEFAULT_BROWSER_PROMO_VIEW_CONTROLLER_H_

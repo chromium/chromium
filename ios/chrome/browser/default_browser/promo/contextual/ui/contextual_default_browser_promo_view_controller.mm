@@ -104,6 +104,14 @@ constexpr CGFloat kSpacingTitleToSubtitle = 8.0;
   }
 }
 
+- (void)setAnimationTextProvider:
+    (NSDictionary<NSString*, NSString*>*)animationTextProvider {
+  _animationTextProvider = [animationTextProvider copy];
+  if (self.isViewLoaded && _animationTextProvider) {
+    [_currentLottieAnimation setDictionaryTextProvider:_animationTextProvider];
+  }
+}
+
 - (void)setLightModeColorProvider:
             (NSDictionary<NSString*, UIColor*>*)lightModeColorProvider
             darkModeColorProvider:
@@ -174,6 +182,10 @@ constexpr CGFloat kSpacingTitleToSubtitle = 8.0;
   _currentLottieAnimation = ios::provider::GenerateLottieAnimation(config);
   if (!_currentLottieAnimation) {
     return;
+  }
+
+  if (_animationTextProvider) {
+    [_currentLottieAnimation setDictionaryTextProvider:_animationTextProvider];
   }
 
   [self updateAnimationColors];

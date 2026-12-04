@@ -4,9 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 
-#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/common/string_util.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -303,27 +301,6 @@ TEST_F(GeminiConsentConfigurationTest, StrictConsentLayout) {
 
 TEST_F(GeminiConsentConfigurationTest,
        LightweightFirstRunOmitsIconsAndExpandsFirstRow) {
-  GeminiConsentConfiguration* config =
-      BuildStandardConfiguration(/*is_managed=*/NO,
-                                 /*use_strict=*/NO, kUSCountryCode);
-
-  EXPECT_TRUE(config.collapsible);
-  ASSERT_EQ(2u, config.rows.count);
-  EXPECT_EQ(nil, config.rows[0].icon);
-  EXPECT_FALSE(config.rows[0].collapsed);
-  EXPECT_EQ(nil, config.rows[1].icon);
-  EXPECT_TRUE(config.rows[1].collapsed);
-}
-
-TEST_F(GeminiConsentConfigurationTest,
-       VisualRichFirstRunOmitsIconsAndExpandsFirstRow) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      /*enabled_features=*/
-      {{kGeminiFREExperiment,
-        {{kGeminiFREExperimentParam, kGeminiFREExperimentParamVisualRich}}}},
-      /*disabled_features=*/{});
-
   GeminiConsentConfiguration* config =
       BuildStandardConfiguration(/*is_managed=*/NO,
                                  /*use_strict=*/NO, kUSCountryCode);

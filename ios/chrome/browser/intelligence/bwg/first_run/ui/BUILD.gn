@@ -11,10 +11,6 @@ source_set("ui") {
     "gemini_consent_view_controller.h",
     "gemini_consent_view_controller.mm",
     "gemini_consent_view_controller_delegate.h",
-    "gemini_first_run_carousel_slide_view.h",
-    "gemini_first_run_carousel_slide_view.mm",
-    "gemini_first_run_carousel_view.h",
-    "gemini_first_run_carousel_view.mm",
     "gemini_first_run_mutator.h",
     "gemini_first_run_page_view_controller.h",
     "gemini_first_run_page_view_controller.mm",
@@ -26,8 +22,6 @@ source_set("ui") {
     "gemini_lightweight_view_controller.mm",
     "gemini_promo_view_controller.h",
     "gemini_promo_view_controller.mm",
-    "gemini_visual_rich_view_controller.h",
-    "gemini_visual_rich_view_controller.mm",
   ]
   deps = [
     "//base",
@@ -43,7 +37,6 @@ source_set("ui") {
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/promos_manager/model:types",
     "//ios/chrome/browser/shared/ui:buildflags",
-    "//ios/chrome/browser/shared/ui/animated_promo:utils",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/common:string_util",
@@ -96,19 +89,7 @@ source_set("eg2_tests") {
 }
 
 bundle_data("fre_lottie_resources") {
-  sources = [
-    "resources/FRE_Banner.json",
-    "resources/FRE_Planning_Slide.json",
-    "resources/FRE_Planning_Slide_Dark.json",
-    "resources/FRE_Planning_Slide_Dark_RTL.json",
-    "resources/FRE_Planning_Slide_RTL.json",
-    "resources/FRE_Shopping_Slide.json",
-    "resources/FRE_Shopping_Slide_Dark.json",
-    "resources/FRE_Shopping_Slide_Dark_RTL.json",
-    "resources/FRE_Shopping_Slide_RTL.json",
-    "resources/FRE_Summarize_Slide.json",
-    "resources/FRE_Summarize_Slide_RTL.json",
-  ]
+  sources = [ "resources/FRE_Banner.json" ]
   outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
 }
 
@@ -118,13 +99,10 @@ source_set("unit_tests") {
     "gemini_consent_accordion_view_unittest.mm",
     "gemini_consent_configuration_unittest.mm",
     "gemini_consent_view_controller_unittest.mm",
-    "gemini_first_run_carousel_slide_view_unittest.mm",
-    "gemini_first_run_carousel_view_unittest.mm",
     "gemini_first_run_page_view_controller_unittest.mm",
     "gemini_first_run_wrapper_view_controller_unittest.mm",
     "gemini_lightweight_view_controller_unittest.mm",
     "gemini_promo_view_controller_unittest.mm",
-    "gemini_visual_rich_view_controller_unittest.mm",
   ]
   deps = [
     ":ui",
@@ -135,14 +113,12 @@ source_set("unit_tests") {
     "//ios/chrome/browser/intelligence/actor/ui",
     "//ios/chrome/browser/intelligence/bwg/metrics",
     "//ios/chrome/browser/intelligence/bwg/utils:constants",
-    "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/shared/ui:buildflags",
     "//ios/chrome/common:string_util",
     "//ios/chrome/common/ui/button_stack",
     "//ios/chrome/common/ui/button_stack:constants",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/app:test_support",
-    "//ios/public/provider/chrome/browser/lottie:lottie_animation_api",
     "//ios/web/public/test",
     "//testing/gtest",
     "//third_party/ocmock",

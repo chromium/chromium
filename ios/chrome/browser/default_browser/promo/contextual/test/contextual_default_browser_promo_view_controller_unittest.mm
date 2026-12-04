@@ -30,10 +30,15 @@ TEST_F(ContextualDefaultBrowserPromoViewControllerTest,
        TestConsumerProperties) {
   NSString* title = @"Test Title";
   NSString* subtitle = @"Test Subtitle";
+  NSDictionary<NSString*, NSString*>* text_provider = @{
+    @"Floaty-text" : @"Test Floaty",
+    @"Tab-text" : @"Test Tab",
+  };
 
   [view_controller_ setPromoTitle:title];
   [view_controller_ setPromoSubtitle:subtitle];
   [view_controller_ setAnimationAssetName:@"FRE_Summarize_Slide"];
+  [view_controller_ setAnimationTextProvider:text_provider];
   [view_controller_ setLightModeColorProvider:@{@"key" : [UIColor blackColor]}
                         darkModeColorProvider:@{@"key" : [UIColor whiteColor]}];
 
@@ -41,6 +46,7 @@ TEST_F(ContextualDefaultBrowserPromoViewControllerTest,
 
   EXPECT_NSEQ(title, view_controller_.titleString);
   EXPECT_NSEQ(subtitle, view_controller_.subtitleString);
+  EXPECT_NSEQ(text_provider, view_controller_.animationTextProvider);
   EXPECT_NSEQ(l10n_util::GetNSString(
                   IDS_IOS_DEFAULT_BROWSER_CONTEXTUAL_PRIMARY_BUTTON_TEXT),
               view_controller_.configuration.primaryActionString);

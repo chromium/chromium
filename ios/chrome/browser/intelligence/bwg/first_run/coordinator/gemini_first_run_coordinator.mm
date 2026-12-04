@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_wrapper_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_lightweight_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_promo_view_controller.h"
-#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_visual_rich_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
@@ -320,13 +319,6 @@
       consentVC.mutator = _mediator;
       consentVC.firstRunType = _firstRunType;
       return consentVC;
-    }
-    case GeminiFirstRunStepIdentifier::kVisualRich: {
-      GeminiVisualRichViewController* visualRichVC =
-          [[GeminiVisualRichViewController alloc]
-              initWithConfiguration:consentConfig];
-      visualRichVC.mutator = _mediator;
-      return visualRichVC;
     }
     case GeminiFirstRunStepIdentifier::kLightweight: {
       GeminiLightweightViewController* lightweightVC =
