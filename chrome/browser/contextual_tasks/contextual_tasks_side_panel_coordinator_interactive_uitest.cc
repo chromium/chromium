@@ -3360,4 +3360,131 @@ IN_PROC_BROWSER_TEST_F(
       WaitForState(kBubbleRepositionedState, true));
 }
 
+// Runs `ContextualTasksOnboardingBubbleInteractiveUiTest` across all
+// `UserVariation`s.
+class ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest
+    : public ContextualTasksOnboardingBubbleInteractiveUiTest,
+      public testing::WithParamInterface<UserVariation> {
+ public:
+  ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest() = default;
+  ~ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest() override =
+      default;
+
+  UserVariation GetUserVariation() const { return GetParam(); }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ContextualTasksOnboardingBubbleInteractiveUiTest::SetUpCommandLine(
+        command_line);
+    if (GetUserVariation() == UserVariation::kIncognito) {
+      command_line->AppendSwitch(::switches::kIncognito);
+    }
+  }
+
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    ContextualTasksOnboardingBubbleInteractiveUiTest::
+        SetUpBrowserContextKeyedServices(context);
+    IdentityTestEnvironmentProfileAdaptor::
+        SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
+  }
+
+  void SetUpOnMainThread() override {
+    ContextualTasksOnboardingBubbleInteractiveUiTest::SetUpOnMainThread();
+    if (GetUserVariation() == UserVariation::kSignedIn) {
+      identity_test_env_adaptor_ =
+          std::make_unique<IdentityTestEnvironmentProfileAdaptor>(
+              browser()->GetProfile());
+      identity_test_env_adaptor_->identity_test_env()
+          ->MakePrimaryAccountAvailable("user@example.com",
+                                        signin::ConsentLevel::kSignin);
+    }
+  }
+
+  void TearDownOnMainThread() override {
+    identity_test_env_adaptor_.reset();
+    ContextualTasksOnboardingBubbleInteractiveUiTest::TearDownOnMainThread();
+  }
+
+ private:
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
+      identity_test_env_adaptor_;
+};
+
+// This tests the following CUJ:
+//  (1) User opens the Contextual Tasks side panel from the toolbar button.
+//  (2) Tab favicons appear with an auto-suggested active tab, showing the
+//      onboarding privacy notice bubble.
+//  (3) User clicks the Learn more link in the bubble.
+//  (4) The onboarding help article opens in a new foreground tab, and the
+//      bubble stays open without counting as a dismissal.
+//  (5) User clicks Got it, dismissing the bubble and incrementing the pref.
+IN_PROC_BROWSER_TEST_P(
+    ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest,
+    OnboardingTooltipLearnMoreOpensHelpTab) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kHelpTabId);
+
+  ContextualTasksSidePanelCoordinator* coordinator = GetCoordinator();
+  const GURL help_url(GetContextualTasksOnboardingTooltipHelpUrl());
+
+  RunTestSequence(
+      Do([coordinator]() {
+        coordinator->Show(
+            /*transition_from_tab=*/false,
+            omnibox::ChromeAimEntryPoint::
+                DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);
+      }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId), Do([this]() {
+        AddAutomaticActiveTabToPanelSession();
+        ShowFaviconsElement();
+      }),
+      WaitForShow(ContextualTasksOnboardingBubbleView::kBubbleElementId),
+      CheckResult(
+          [coordinator]() {
+            return coordinator->onboarding_controller_for_testing()
+                ->active_variant_for_testing();
+          },
+          ContextualTasksOnboardingBubbleView::Variant::kOnboarding),
+      InstrumentNextTab(kHelpTabId),
+      WithElement(ContextualTasksOnboardingBubbleView::kBodyElementId,
+                  [](ui::TrackedElement* el) {
+                    auto* label = views::AsViewClass<views::StyledLabel>(
+                        el->AsA<views::TrackedElementViews>()->view());
+                    ASSERT_NE(label, nullptr);
+                    label->ClickFirstLinkForTesting();
+                  }),
+      WaitForWebContentsReady(kHelpTabId, help_url),
+      CheckResult([this]() { return browser()->tab_strip_model()->count(); },
+                  2),
+      CheckResult(
+          [this]() { return browser()->tab_strip_model()->active_index(); }, 1),
+      CheckResult(
+          [coordinator]() {
+            return coordinator->onboarding_controller_for_testing()
+                ->IsBubbleShowing();
+          },
+          true),
+      CheckResult(
+          [this]() {
+            return browser()->GetProfile()->GetPrefs()->GetInteger(
+                kContextualTasksOnboardingTooltipDismissedCount);
+          },
+          0),
+      PressButton(ContextualTasksOnboardingBubbleView::kAcceptButtonElementId),
+      WaitForHide(ContextualTasksOnboardingBubbleView::kBubbleElementId),
+      CheckResult(
+          [this]() {
+            return browser()->GetProfile()->GetPrefs()->GetInteger(
+                kContextualTasksOnboardingTooltipDismissedCount);
+          },
+          1));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest,
+    testing::Values(UserVariation::kSignedIn,
+                    UserVariation::kSignedOut,
+                    UserVariation::kIncognito),
+    UserVariationToString);
+
 }  // namespace contextual_tasks
