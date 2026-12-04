@@ -87,6 +87,7 @@ class FakeWebContentsManager : public WebContentsManager {
         webapps::InstallableStatusCode::NO_ERROR_DETECTED;
     GURL favicon_url;
     std::vector<SkBitmap> favicon;
+    bool trigger_primary_page_changed_on_favicon_fetch = false;
   };
 
   // State used to represent an icon at a url, which is retrieved through

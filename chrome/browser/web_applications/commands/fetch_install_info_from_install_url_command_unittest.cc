@@ -15,12 +15,17 @@
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
 #include "chrome/browser/web_applications/test/fake_web_contents_manager.h"
 #include "chrome/browser/web_applications/test/test_web_app_url_loader.h"
+#include "chrome/browser/web_applications/test/web_app_icon_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
+#include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
+#include "components/webapps/common/web_page_metadata.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/manifest/manifest.h"
+#include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
 
 namespace web_app {
 namespace {
@@ -142,6 +147,59 @@ TEST_F(FetchInstallInfoFromInstallUrlCommandTest, WebAppInfoNotFound) {
   histogram_tester.ExpectUniqueSample(
       "WebApp.FetchInstallInfoFromInstallUrl.Result",
       FetchInstallInfoResult::kFailure, 1);
+}
+
+TEST_F(FetchInstallInfoFromInstallUrlCommandTest,
+       ManifestIconFetchPrimaryPageChangedReturnsNull) {
+  base::HistogramTester histogram_tester;
+  const GURL icon_url("http://www.foo.bar/web_apps/icon.png");
+  auto& page_state = web_contents_manager().GetOrCreatePageState(app_url());
+  page_state.opt_manifest =
+      blink::Manifest::Builder(app_url(), manifest_id().value(),
+                               app_url().GetWithoutFilename())
+          .SetName(u"Sub App")
+          .SetIcons({CreateSquareImageResource(
+              icon_url, 144,
+              {blink::mojom::ManifestImageResource_Purpose::ANY})})
+          .BuildChecked();
+  web_contents_manager()
+      .GetOrCreateIconState(icon_url)
+      .trigger_primary_page_changed_if_fetched = true;
+
+  std::unique_ptr<WebAppInstallInfo> command_result =
+      CreateAndRunCommand(app_url(), manifest_id(), parent_manifest_id());
+  EXPECT_FALSE(command_result);
+  histogram_tester.ExpectUniqueSample(
+      "WebApp.FetchInstallInfoFromInstallUrl.Result",
+      FetchInstallInfoResult::kFailure, 1);
+  histogram_tester.ExpectUniqueSample(
+      "WebApp.Icon.DownloadedResultOnCreate",
+      IconsDownloadedResult::kPrimaryPageChanged, 1);
+}
+
+TEST_F(FetchInstallInfoFromInstallUrlCommandTest,
+       NoManifestPrimaryPageChangedReturnsNull) {
+  base::HistogramTester histogram_tester;
+  const GURL icon_url("http://www.foo.bar/web_apps/icon.png");
+
+  auto& page_state = web_contents_manager().GetOrCreatePageState(app_url());
+  page_state.return_null_manifest = true;
+  page_state.opt_metadata =
+      FakeWebContentsManager::CreateMetadataWithIconAndTitle(u"Sub App",
+                                                             icon_url, 144);
+  web_contents_manager()
+      .GetOrCreateIconState(icon_url)
+      .trigger_primary_page_changed_if_fetched = true;
+
+  std::unique_ptr<WebAppInstallInfo> command_result =
+      CreateAndRunCommand(app_url(), manifest_id(), parent_manifest_id());
+  EXPECT_FALSE(command_result);
+  histogram_tester.ExpectUniqueSample(
+      "WebApp.FetchInstallInfoFromInstallUrl.Result",
+      FetchInstallInfoResult::kFailure, 1);
+  histogram_tester.ExpectUniqueSample(
+      "WebApp.Icon.DownloadedResultOnCreate",
+      IconsDownloadedResult::kPrimaryPageChanged, 1);
 }
 
 }  // namespace

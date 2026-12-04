@@ -752,34 +752,22 @@ TEST_F(FetchManifestAndInstallCommandTest, GetIcons_PrimaryPageChanged) {
   SetupPageState(std::move(manifest));
   SetupIconState(icons_map, /*trigger_primary_page_changed=*/true);
 
+  bool dialog_called = false;
+  auto dialog_callback = base::BindLambdaForTesting(
+      [&](base::WeakPtr<WebAppScreenshotFetcher>, content::WebContents*,
+          std::unique_ptr<WebAppInstallInfo>,
+          WebAppInstallationAcceptanceCallback) {
+        dialog_called = true;
+        ADD_FAILURE() << "Dialog should not be shown on primary page change";
+      });
+
   EXPECT_EQ(InstallAndWait(webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
-                           CreateDialogCallback(true)),
-            webapps::InstallResultCode::kSuccessNewInstall);
-
-  EXPECT_TRUE(file_utils().DirectoryExists(manifest_resources_directory));
-
-  const base::FilePath temp_dir = web_apps_dir.AppendASCII("Temp");
-  EXPECT_TRUE(file_utils().DirectoryExists(temp_dir));
-  EXPECT_TRUE(file_utils().IsDirectoryEmpty(temp_dir));
-
-  for (const std::string icon_dir :
-       {"Icons", "Icons Monochrome", "Icons Maskable"}) {
-    const base::FilePath app_dir =
-        manifest_resources_directory.AppendASCII(kWebAppId);
-    EXPECT_TRUE(file_utils().DirectoryExists(app_dir));
-
-    const base::FilePath icons_dir = app_dir.AppendASCII(icon_dir);
-    EXPECT_TRUE(file_utils().DirectoryExists(icons_dir));
-
-    OrderedSizeToBitmap pngs = ReadPngsFromDirectory(&file_utils(), icons_dir);
-    if (icon_dir == "Icons") {
-      // Auto generated ANY icons.
-      EXPECT_EQ(GetIconSizes().size(), pngs.size());
-      EXPECT_TRUE(ContainsOneIconOfEachSize(pngs));
-    } else {
-      EXPECT_TRUE(pngs.empty());
-    }
-  }
+                           std::move(dialog_callback)),
+            webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+  EXPECT_FALSE(dialog_called);
+  EXPECT_FALSE(
+      provider()->registrar_unsafe().GetInstallState(kWebAppId).has_value());
+  EXPECT_FALSE(file_utils().DirectoryExists(manifest_resources_directory));
 
   histogram_tester().ExpectTotalCount("WebApp.Icon.HttpStatusCodeClassOnCreate",
                                       0);
@@ -795,6 +783,51 @@ TEST_F(FetchManifestAndInstallCommandTest, GetIcons_PrimaryPageChanged) {
       "WebApp.Icon.DownloadedHttpStatusCodeOnCreate", 0);
   histogram_tester().ExpectTotalCount(
       "WebApp.Icon.DownloadedHttpStatusCodeOnSync", 0);
+}
+
+TEST_F(FetchManifestAndInstallCommandTest,
+       FallbackGetIcons_PrimaryPageChanged) {
+  auto manifest = CreateValidManifest();
+  const GURL icon_url = GURL("https://example.com/path/missing_icon.png");
+  manifest = manifest.ToBuilder()
+                 .SetIcons({CreateSquareImageResource(icon_url, icon_size::k64,
+                                                      {IconPurpose::ANY})})
+                 .BuildChecked();
+
+  SetupPageState(std::move(manifest));
+  // Missing manifest icon triggers generated icon fallback and a secondary
+  // favicon fetch via OnIconsDownloadedForFallbackInfoShowDialog.
+  SetupIconState({{icon_url, {}}}, /*trigger_primary_page_changed=*/false,
+                 /*http_status_codes=*/404);
+  auto& page_state = web_contents_manager().GetOrCreatePageState(kWebAppUrl);
+  page_state.opt_metadata =
+      FakeWebContentsManager::CreateMetadataWithTitle(u"Fallback App");
+  page_state.favicon_url = GURL("https://example.com/favicon.png");
+  page_state.favicon = {CreateSquareIcon(icon_size::k64, SK_ColorGREEN)};
+  page_state.trigger_primary_page_changed_on_favicon_fetch = true;
+
+  bool dialog_called = false;
+  auto dialog_callback = base::BindLambdaForTesting(
+      [&](base::WeakPtr<WebAppScreenshotFetcher>, content::WebContents*,
+          std::unique_ptr<WebAppInstallInfo>,
+          WebAppInstallationAcceptanceCallback) {
+        dialog_called = true;
+        ADD_FAILURE() << "Dialog should not be shown on primary page change";
+      });
+
+  EXPECT_EQ(
+      InstallAndWait(webapps::WebappInstallSource::MENU_BROWSER_TAB,
+                     std::move(dialog_callback),
+                     FallbackBehavior::kUseFallbackInfoWhenNotInstallable),
+      webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+  EXPECT_FALSE(dialog_called);
+  EXPECT_FALSE(
+      provider()->registrar_unsafe().GetInstallState(kWebAppId).has_value());
+  histogram_tester().ExpectBucketCount("WebApp.Icon.DownloadedResultOnCreate",
+                                       IconsDownloadedResult::kCompleted, 1);
+  histogram_tester().ExpectBucketCount(
+      "WebApp.Icon.DownloadedResultOnCreate",
+      IconsDownloadedResult::kPrimaryPageChanged, 1);
 }
 
 TEST_F(FetchManifestAndInstallCommandTest, GetIcons_IconNotFound) {

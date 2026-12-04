@@ -2655,6 +2655,88 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, NullOrStalePageFailsClosed) {
             IconsDownloadedResult::kPrimaryPageChanged);
 }
 
+TEST_F(ManifestToWebAppInstallInfoJobTest,
+       OnIconsFetchedPrimaryPageChangedFailsClosed) {
+  SetupBasicPageState();
+  auto& manifest = GetPageManifest();
+
+  // Direct CreateAndStart path: kPrimaryPageChanged during icon fetch must
+  // return nullptr, record kPrimaryPageChanged in icon_download_result(), and
+  // record UMA without generating fallback icons.
+  {
+    base::HistogramTester histogram_tester;
+    web_contents_manager()
+        .GetOrCreateIconState(icon_url_)
+        .trigger_primary_page_changed_if_fetched = true;
+
+    base::DictValue debug_data;
+    base::test::TestFuture<std::unique_ptr<WebAppInstallInfo>> future;
+    auto job = ManifestToWebAppInstallInfoJob::CreateAndStart(
+        manifest, *fake_retriever_, /*background_installation=*/false,
+        webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
+        web_contents()->GetPrimaryPage().GetWeakPtr(), [](IconUrlSizeSet&) {},
+        debug_data, future.GetCallback());
+    ASSERT_TRUE(future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+
+    EXPECT_EQ(future.Take(), nullptr);
+    EXPECT_EQ(job->icon_download_result(),
+              IconsDownloadedResult::kPrimaryPageChanged);
+    histogram_tester.ExpectUniqueSample(
+        "WebApp.Icon.DownloadedResultOnCreate",
+        IconsDownloadedResult::kPrimaryPageChanged, 1);
+  }
+
+  // Deferred FetchIcons path: kPrimaryPageChanged during FetchIcons must set
+  // icon_download_result(), record UMA, and must NOT mutate the caller-owned
+  // WebAppInstallInfo (no generated icons or bitmaps).
+  {
+    web_contents_manager()
+        .GetOrCreateIconState(icon_url_)
+        .trigger_primary_page_changed_if_fetched = false;
+
+    base::DictValue defer_debug_data;
+    base::test::TestFuture<std::unique_ptr<WebAppInstallInfo>> defer_future;
+    WebAppInstallInfoConstructOptions options;
+    options.defer_icon_fetching = true;
+    options.record_icon_results_on_update = true;
+    auto defer_job = ManifestToWebAppInstallInfoJob::CreateAndStart(
+        manifest, *fake_retriever_, /*background_installation=*/false,
+        webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
+        web_contents()->GetPrimaryPage().GetWeakPtr(), [](IconUrlSizeSet&) {},
+        defer_debug_data, defer_future.GetCallback(), options);
+    ASSERT_TRUE(defer_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+    std::unique_ptr<WebAppInstallInfo> info = defer_future.Take();
+    ASSERT_TRUE(info);
+    ASSERT_TRUE(info->icon_bitmaps.empty());
+    ASSERT_TRUE(info->trusted_icon_bitmaps.empty());
+    ASSERT_TRUE(info->other_icon_bitmaps.empty());
+    ASSERT_FALSE(info->is_generated_icon);
+
+    base::HistogramTester histogram_tester;
+    web_contents_manager()
+        .GetOrCreateIconState(icon_url_)
+        .trigger_primary_page_changed_if_fetched = true;
+
+    base::test::TestFuture<void> fetch_future;
+    defer_job->FetchIcons(*info, web_contents()->GetPrimaryPage().GetWeakPtr(),
+                          fetch_future.GetCallback());
+    ASSERT_TRUE(fetch_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+
+    EXPECT_EQ(defer_job->icon_download_result(),
+              IconsDownloadedResult::kPrimaryPageChanged);
+    EXPECT_TRUE(info->icon_bitmaps.empty());
+    EXPECT_TRUE(info->trusted_icon_bitmaps.empty());
+    EXPECT_TRUE(info->other_icon_bitmaps.empty());
+    EXPECT_FALSE(info->is_generated_icon);
+    histogram_tester.ExpectUniqueSample(
+        "WebApp.Icon.DownloadedResultOnCreate",
+        IconsDownloadedResult::kPrimaryPageChanged, 1);
+    histogram_tester.ExpectUniqueSample(
+        "WebApp.Icon.DownloadedResultOnUpdate",
+        IconsDownloadedResult::kPrimaryPageChanged, 1);
+  }
+}
+
 }  // namespace
 
 }  // namespace web_app

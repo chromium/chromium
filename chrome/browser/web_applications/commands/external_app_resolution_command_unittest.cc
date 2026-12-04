@@ -1543,5 +1543,27 @@ TEST_F(ExternalAppResolutionCommandTest,
   EXPECT_FALSE(icon_fetched);
 }
 
+TEST_F(ExternalAppResolutionCommandTest,
+       ManifestIconFetchPrimaryPageChangedAborts) {
+  const GURL kIconUrl("https://example.com/path/icon.png");
+  ExternalInstallOptions install_options(
+      kWebAppUrl, mojom::UserDisplayMode::kBrowser,
+      ExternalInstallSource::kExternalPolicy);
+  SetPageState(install_options);
+  auto& state = fake_web_contents_manager().GetOrCreatePageState(kWebAppUrl);
+  state.opt_manifest = state.opt_manifest->ToBuilder()
+                           .SetIcons({CreateSquareImageResource(
+                               kIconUrl, 144, {IconPurpose::ANY})})
+                           .BuildChecked();
+  fake_web_contents_manager()
+      .GetOrCreateIconState(kIconUrl)
+      .trigger_primary_page_changed_if_fetched = true;
+
+  auto result = InstallAndWait(install_options);
+  EXPECT_EQ(result.code,
+            webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+  EXPECT_FALSE(result.app_id.has_value());
+  EXPECT_FALSE(registrar().GetAppById(kWebAppId));
+}
 }  // namespace
 }  // namespace web_app

@@ -92,7 +92,8 @@ class ManifestToWebAppInstallInfoJob {
   virtual ~ManifestToWebAppInstallInfoJob();
 
   // Starts the job to parse the manifest fields, fetch icons, and then load
-  // them onto the `install_info_`.
+  // them onto the `install_info_`. Runs `creation_callback` with `nullptr` if
+  // the page is invalid or a primary page navigation occurs before completion.
   // `icon_url_modifications` is applied to make modifications to the list of
   // icon urls that need to be downloaded, but must be specified again if
   // `FetchIcons` is called later (via `defer_icon_fetching` being specified

@@ -934,20 +934,22 @@ void ManifestToWebAppInstallInfoJob::OnIconsFetchedGetInstallInfo(
     RecordIconUpdateMetrics(result, icons_map, icons_http_results);
   }
 
-  // Bypass populating product icons, even generated ones, if icons have not
-  // been downloaded.
-  PopulateProductIcons(&install_info(), &icons_map);
-  if (install_info().is_generated_icon) {
-    debug_data_->Set("is_generated_icon", true);
-  }
-  if (options_.use_manifest_icons_as_trusted) {
-    install_info().trusted_icon_bitmaps.any = install_info().icon_bitmaps.any;
-    install_info().trusted_icon_bitmaps.maskable =
-        install_info().icon_bitmaps.maskable;
+  if (result == IconsDownloadedResult::kPrimaryPageChanged) {
+    install_info_.reset();
   } else {
-    PopulateTrustedIconBitmaps(install_info(), icons_map);
+    PopulateProductIcons(&install_info(), &icons_map);
+    if (install_info().is_generated_icon) {
+      debug_data_->Set("is_generated_icon", true);
+    }
+    if (options_.use_manifest_icons_as_trusted) {
+      install_info().trusted_icon_bitmaps.any = install_info().icon_bitmaps.any;
+      install_info().trusted_icon_bitmaps.maskable =
+          install_info().icon_bitmaps.maskable;
+    } else {
+      PopulateTrustedIconBitmaps(install_info(), icons_map);
+    }
+    PopulateOtherIcons(&install_info(), icons_map);
   }
-  PopulateOtherIcons(&install_info(), icons_map);
   RecordDownloadedIconsResultAndHttpStatusCodes(result, icons_http_results);
 
   base::DictValue icon_errors =

@@ -1156,6 +1156,38 @@ TEST_F(InstallFromSyncFallbackPrepareForLoadTest,
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
+TEST_F(InstallFromSyncTest,
+       ManifestIconFetchPrimaryPageChangedFallsBackToAboutBlank) {
+  base::HistogramTester histogram_tester;
+  const webapps::AppId app_id = GenerateAppIdFromManifestId(kWebAppManifestId);
+
+  auto& fake_page_state =
+      web_contents_manager().GetOrCreatePageState(kWebAppStartUrl);
+  fake_page_state.url_load_result = webapps::WebAppUrlLoaderResult::kUrlLoaded;
+  fake_page_state.opt_metadata =
+      FakeWebContentsManager::CreateMetadataWithIconAndTitle(
+          kDocumentTitle, kDocumentIconUrl, kIconSize);
+  fake_page_state.opt_manifest =
+      CreateManifest(kWebAppStartUrl, kWebAppManifestId, /*icons=*/true);
+
+  web_contents_manager()
+      .GetOrCreateIconState(kManifestIconUrl)
+      .trigger_primary_page_changed_if_fetched = true;
+
+  InstallResult result =
+      InstallFromSyncAndWait(kWebAppStartUrl, kWebAppManifestId);
+  ASSERT_TRUE(result.callback_triggered);
+  EXPECT_EQ(result.install_code_before_fallback,
+            webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+  EXPECT_EQ(result.install_code,
+            webapps::InstallResultCode::kSuccessNewInstall);
+  EXPECT_EQ(result.installed_app_id, app_id);
+  EXPECT_THAT(registrar().GetAppShortName(app_id), Eq(kFallbackTitle));
+  histogram_tester.ExpectBucketCount("WebApp.Icon.DownloadedResultOnCreate",
+                                     IconsDownloadedResult::kPrimaryPageChanged,
+                                     1);
+}
+
 TEST_F(InstallFromSyncFallbackPrepareForLoadTest,
        WebContentsDestroyedDuringUrlLoadDoesNotTriggerFallback) {
   const webapps::AppId app_id = GenerateAppIdFromManifestId(kWebAppManifestId);

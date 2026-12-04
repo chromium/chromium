@@ -941,6 +941,7 @@ source_set("web_applications_unit_tests") {
     "commands/update_validated_origin_associations_command_unittest.cc",
     "commands/web_app_install_from_migrate_from_field_command_unittest.cc",
     "commands/web_app_uninstall_command_unittest.cc",
+    "commands/web_install_from_manifest_command_unittest.cc",
     "daily_metrics_helper_unittest.cc",
     "external_install_options_unittest.cc",
     "externally_managed_app_manager_unittest.cc",
@@ -1067,6 +1068,7 @@ source_set("web_applications_unit_tests") {
   if (is_chromeos) {
     sources += [
       "chromeos_web_app_experiments_unittest.cc",
+      "commands/install_app_from_verified_manifest_command_unittest.cc",
       "isolated_web_apps/commands/cleanup_bundle_cache_command_unittest.cc",
       "isolated_web_apps/commands/copy_bundle_to_cache_command_unittest.cc",
       "isolated_web_apps/commands/get_bundle_cache_path_command_unittest.cc",

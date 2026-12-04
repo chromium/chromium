@@ -211,6 +211,14 @@ class FakeWebContentsManager::FakeWebAppIconDownloader
       auto page_it = manager_->page_state_.find(url);
       if (page_it != manager_->page_state_.end()) {
         FakeWebContentsManager::FakePageState& page_state = page_it->second;
+        if (page_state.trigger_primary_page_changed_on_favicon_fetch) {
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE,
+              base::BindOnce(std::move(callback),
+                             IconsDownloadedResult::kPrimaryPageChanged,
+                             IconsMap{}, DownloadedIconsHttpResults{}));
+          return;
+        }
         if (!page_state.favicon_url.is_empty()) {
           icons_map[page_state.favicon_url] = page_state.favicon;
           per_icon_results[IconUrlWithSize::CreateForUnspecifiedSize(

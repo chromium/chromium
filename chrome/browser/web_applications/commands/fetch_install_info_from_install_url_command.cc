@@ -172,16 +172,21 @@ void FetchInstallInfoFromInstallUrlCommand::OnIconsRetrievedForNoManifest(
     IconsMap icons_map,
     DownloadedIconsHttpResults icons_http_results) {
   CHECK(web_app_info);
-  PopulateProductIcons(web_app_info.get(), &icons_map);
-  PopulateOtherIcons(web_app_info.get(), icons_map);
-  if (web_app_info->is_generated_icon) {
-    GetMutableDebugValue().Set("is_generated_icon", true);
-  }
   RecordDownloadedIconsResultAndHttpStatusCodes(result, icons_http_results);
   base::DictValue icon_errors =
       LogDownloadedIconsErrors(result, icons_map, icons_http_results);
   if (!icon_errors.empty()) {
     GetMutableDebugValue().Set("icon_errors", std::move(icon_errors));
+  }
+  if (result == IconsDownloadedResult::kPrimaryPageChanged) {
+    CompleteCommandAndSelfDestruct(FetchInstallInfoResult::kFailure,
+                                   /*install_info=*/nullptr);
+    return;
+  }
+  PopulateProductIcons(web_app_info.get(), &icons_map);
+  PopulateOtherIcons(web_app_info.get(), icons_map);
+  if (web_app_info->is_generated_icon) {
+    GetMutableDebugValue().Set("is_generated_icon", true);
   }
   CompleteCommandAndSelfDestruct(FetchInstallInfoResult::kAppInfoObtained,
                                  std::move(web_app_info));

@@ -624,16 +624,21 @@ void FetchManifestAndInstallCommand::OnIconsDownloadedForFallbackInfoShowDialog(
     }
   }
 
-  PopulateProductIcons(web_app_info_.get(), &icons_map);
-  PopulateOtherIcons(web_app_info_.get(), icons_map);
-  if (web_app_info_->is_generated_icon) {
-    GetMutableDebugValue().Set("is_generated_icon", true);
-  }
   RecordDownloadedIconsResultAndHttpStatusCodes(result, icons_http_results);
   base::DictValue icon_errors =
       LogDownloadedIconsErrors(result, icons_map, icons_http_results);
   if (!icon_errors.empty()) {
     GetMutableDebugValue().Set("icon_errors", std::move(icon_errors));
+  }
+  if (result == IconsDownloadedResult::kPrimaryPageChanged) {
+    Abort(webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+    return;
+  }
+
+  PopulateProductIcons(web_app_info_.get(), &icons_map);
+  PopulateOtherIcons(web_app_info_.get(), icons_map);
+  if (web_app_info_->is_generated_icon) {
+    GetMutableDebugValue().Set("is_generated_icon", true);
   }
   ShowInstallDialog();
 }
