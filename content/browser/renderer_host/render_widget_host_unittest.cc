@@ -423,6 +423,10 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
     handle_wheel_event_ = handle;
   }
 
+  void set_handle_wheel_event_closure(base::OnceClosure closure) {
+    handle_wheel_event_closure_ = std::move(closure);
+  }
+
   void set_prehandle_keyboard_event_is_shortcut(bool is_shortcut) {
     prehandle_keyboard_event_is_shortcut_ = is_shortcut;
   }
@@ -523,6 +527,9 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
 
   bool HandleWheelEvent(const blink::WebMouseWheelEvent& event) override {
     handle_wheel_event_called_ = true;
+    if (handle_wheel_event_closure_) {
+      std::move(handle_wheel_event_closure_).Run();
+    }
     return handle_wheel_event_;
   }
 
@@ -571,6 +578,7 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
 
   bool handle_wheel_event_;
   bool handle_wheel_event_called_;
+  base::OnceClosure handle_wheel_event_closure_;
 
   bool unresponsive_timer_fired_;
   int renderer_responsive_count_ = 0;
@@ -1918,6 +1926,30 @@ TEST_F(RenderWidgetHostTest, HandleWheelEvent) {
 
   // and that it suppressed the unhandled wheel event handler.
   EXPECT_EQ(0, view_->unhandled_wheel_event_count());
+}
+
+// Regression test for b/590106538: HandleWheelEvent() can delete the host
+// (e.g. a popup closed by browser UI); the ack must not touch it afterwards.
+TEST_F(RenderWidgetHostTest, DestroyingHostDuringHandleWheelEvent) {
+  delegate_->set_handle_wheel_event(true);
+  delegate_->set_handle_wheel_event_closure(
+      base::BindLambdaForTesting([this]() {
+        view_.reset();
+        host_.reset();
+      }));
+
+  SimulateWheelEvent(-5, 0, 0, true, WebMouseWheelEvent::kPhaseBegan);
+
+  MockWidgetInputHandler::MessageVector dispatched_events =
+      host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+  ASSERT_EQ(1u, dispatched_events.size());
+  ASSERT_TRUE(dispatched_events[0]->ToEvent());
+
+  dispatched_events[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultState::kNotConsumed);
+
+  EXPECT_TRUE(delegate_->handle_wheel_event_called());
+  EXPECT_FALSE(host_);
 }
 
 TEST_F(RenderWidgetHostTest, EventsCausingFocus) {
