@@ -836,7 +836,7 @@ deps = {
       'packages': [
           {
               'package': 'chromium/buildtools/third_party/mold/mold',
-              'version': 'w9QqZ-oP3GovA-zjOawYzb5yca-t47GbT-ejPa0BQmYC',
+              'version': '0OzkVFQi9pj_rQ6fpMiHwNyQZD_0qbOxPxvkXPjMtbYC',
           },
       ],
       'condition': 'host_os == "linux" and non_git_source',
