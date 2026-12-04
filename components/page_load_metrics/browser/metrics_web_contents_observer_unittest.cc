@@ -30,6 +30,8 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/test_renderer_host.h"
+#include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/net_errors.h"
 #include "net/cert/cert_status_flags.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
@@ -1277,6 +1279,50 @@ TEST_P(MetricsWebContentsObserverTest, CustomUserTimingNoTracker) {
   // flushed.
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL(kDefaultTestUrl));
+  EXPECT_EQ(0, CountUpdatedCustomUserTimingReported());
+}
+
+// Custom user timings are only sent by the outermost main frame. Verifies that
+// one sent by a subframe, as a compromised renderer could do, is reported as a
+// bad message and is not passed on to observers.
+TEST_P(MetricsWebContentsObserverTest, CustomUserTimingFromSubFrame) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL(kDefaultTestUrl));
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL(kDefaultTestUrl2), subframe);
+  mojom::CustomUserTimingMark custom_timing;
+  custom_timing.mark_name = "fake_custom_mark";
+  custom_timing.start_time = base::Milliseconds(1000);
+
+  {
+    // Sent on its own, as `AddCustomUserTiming` does.
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    mojo::test::BadMessageObserver bad_message_observer;
+    SimulateCustomUserTimingUpdate(custom_timing, subframe);
+    EXPECT_TRUE(bad_message_observer.got_bad_message());
+  }
+  {
+    // Sent along with a timing update, as `UpdateTiming` does.
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    mojo::test::BadMessageObserver bad_message_observer;
+    mojom::PageLoadTiming timing;
+    PopulatePageLoadTiming(&timing);
+    std::vector<mojom::CustomUserTimingMarkPtr> custom_timings;
+    custom_timings.push_back(custom_timing.Clone());
+    observer()->OnTimingUpdated(
+        subframe, timing.Clone(), mojom::FrameMetadataPtr(std::in_place),
+        std::vector<blink::UseCounterFeature>(),
+        std::vector<mojom::ResourceDataUpdatePtr>(),
+        mojom::FrameRenderDataUpdatePtr(std::in_place),
+        mojom::CpuTimingPtr(std::in_place),
+        std::vector<mojom::EventTimingPtr>(), std::nullopt,
+        std::vector<mojom::SoftNavigationMetricsPtr>(),
+        std::vector<mojom::LargestContentfulPaintTimingPtr>(),
+        std::move(custom_timings), mojom::FontLoadingMetricsPtr());
+    EXPECT_TRUE(bad_message_observer.got_bad_message());
+  }
   EXPECT_EQ(0, CountUpdatedCustomUserTimingReported());
 }
 

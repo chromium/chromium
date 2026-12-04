@@ -1184,6 +1184,13 @@ void MetricsWebContentsObserver::OnTimingUpdated(
     return;
   }
 
+  if (!user_timings.empty() &&
+      render_frame_host->GetOutermostMainFrame() != render_frame_host) {
+    mojo::ReportBadMessage(
+        "Unexpected custom user timings from a non-outermost main frame.");
+    return;
+  }
+
   if (PageLoadTracker* tracker = GetPageLoadTrackerIfValid(render_frame_host)) {
     tracker->UpdateMetrics(
         render_frame_host, std::move(timing), std::move(metadata),
@@ -1201,6 +1208,12 @@ void MetricsWebContentsObserver::OnCustomUserTimingUpdated(
     mojom::CustomUserTimingMarkPtr custom_timing) {
   TRACE_EVENT("loading",
               "MetricsWebContentsObserver::OnCustomUserTimingUpdated");
+  if (rfh->GetOutermostMainFrame() != rfh) {
+    mojo::ReportBadMessage(
+        "Unexpected custom user timing from a non-outermost main frame.");
+    return;
+  }
+
   if (PageLoadTracker* tracker = GetPageLoadTrackerIfValid(rfh)) {
     std::vector<mojom::CustomUserTimingMarkPtr> custom_timings;
     custom_timings.push_back(std::move(custom_timing));
