@@ -175,6 +175,7 @@ chromium-metrics-reviews@google.com.
 <variants name="TopChromeWebUIName">
   <variant name=""/>
   <variant name=".ActorTaskSidePanel"/>
+  <variant name=".AgentsFlyout"/>
   <variant name=".BookmarksSidePanel"/>
   <variant name=".CommentsSidePanel"/>
   <variant name=".CompanionSidePanelUntrusted"/>

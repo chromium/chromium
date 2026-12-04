@@ -1143,6 +1143,7 @@ chromium-metrics-reviews@google.com.
   <int value="762064551" label="chrome://graduation/"/>
   <int value="770641362" label="chrome://shortcut-customization/"/>
   <int value="784140714" label="chrome://predictors/"/>
+  <int value="805976384" label="chrome://agents-flyout.top-chrome/"/>
   <int value="806313658" label="chrome://browser-actuator-internals/"/>
   <int value="807323521" label="chrome://glic-fre/"/>
   <int value="812624791" label="chrome://dom-distiller/"/>

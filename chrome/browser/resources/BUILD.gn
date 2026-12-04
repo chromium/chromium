@@ -68,6 +68,7 @@ group("resources") {
       "about_sys:resources",
       "access_code_cast:resources",
       "actor_overlay:resources",
+      "agents_flyout:resources",
       "app_service_internals:resources",
       "autofill_ml_internals:resources",
       "certificate_manager:resources",

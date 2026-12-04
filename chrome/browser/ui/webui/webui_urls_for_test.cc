@@ -37,6 +37,7 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://actor-internals",
       "chrome://actor-overlay",
       "chrome://actor-task-side-panel.top-chrome",
+      "chrome://agents-flyout.top-chrome",
       "chrome://autofill-ml-internals",
       "chrome://autofill-internals",
 

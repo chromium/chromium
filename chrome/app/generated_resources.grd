@@ -8842,6 +8842,13 @@ Keep your key file in a safe place. You will need it to create new versions of y
         More info
       </message>
 
+      <!-- Agents flyout strings -->
+      <if expr="not is_android">
+        <message name="IDS_AGENTS_FLYOUT_TITLE" desc="Placeholder title of the agents flyout shown from an agent's toolbar button." translateable="false">
+          Agents
+        </message>
+      </if>
+
       <!-- Bookmarks strings -->
       <message name="IDS_BOOKMARKS_MOVE_TO_ACCOUNT_DIALOG_TITLE" desc="Title for the dialog that offers the user to move a bookmark from their device to their signed-in account.">
         Save to a folder in your Google Account?

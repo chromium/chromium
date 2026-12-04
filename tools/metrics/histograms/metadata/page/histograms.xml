@@ -859,6 +859,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".actor-overlay"/>
   <variant name=".actor-task-side-panel.top-chrome"/>
   <variant name=".add-supervision"/>
+  <variant name=".agents-flyout.top-chrome"/>
   <variant name=".ai-overlay-dialog"/>
   <variant name=".app-disabled"/>
   <variant name=".app-install-dialog"/>
@@ -1095,6 +1096,7 @@ chromium-metrics-reviews@google.com.
 <variants name="WebUIName">
   <variant name=""/>
   <variant name=".ActorTaskSidePanel"/>
+  <variant name=".AgentsFlyout"/>
   <variant name=".BookmarksSidePanel"/>
   <variant name=".CommentsSidePanel"/>
   <variant name=".Compose"/>
