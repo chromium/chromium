@@ -49,8 +49,6 @@ def _generate_config_file(args):
       extra_configs.append('noChromeSendConfig')
     if args.enable_no_explicit_any:
       extra_configs.append('noExplicitAnyConfig')
-    if args.enable_use_assert_not_reached_case:
-      extra_configs.append('useAssertNotReachedCaseConfig')
 
     f.write(
       _ESLINT_CONFIG_TEMPLATE
@@ -77,9 +75,6 @@ def main(argv):
   )
   parser.add_argument('--enable_no_chrome_send', action='store_true')
   parser.add_argument('--enable_no_explicit_any', action='store_true')
-  parser.add_argument(
-    '--enable_use_assert_not_reached_case', action='store_true'
-  )
   parser.add_argument('--in_files', nargs='*', required=True)
 
   args = parser.parse_args(argv)

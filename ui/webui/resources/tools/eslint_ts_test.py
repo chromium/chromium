@@ -38,12 +38,7 @@ class EslintTsTest(unittest.TestCase):
     with open(path, "r", encoding="utf-8") as file:
       return file.read()
 
-  def _run_test(
-    self,
-    in_files,
-    enable_web_component_missing_deps=False,
-    enable_use_assert_not_reached_case=False,
-  ):
+  def _run_test(self, in_files, enable_web_component_missing_deps=False):
     config_base = os.path.join(
       _BUILD_DIR,
       "gen",
@@ -99,8 +94,6 @@ class EslintTsTest(unittest.TestCase):
 
     if enable_web_component_missing_deps:
       args += ['--enable_web_component_missing_deps']
-    if enable_use_assert_not_reached_case:
-      args += ['--enable_use_assert_not_reached_case']
 
     eslint_ts.main(args)
 
@@ -2056,8 +2049,7 @@ class EslintTsTest(unittest.TestCase):
   def testWebUiEslintPlugin_UseAssertNotReachedCase(self):
     with self.assertRaises(RuntimeError) as context:
       self._run_test(
-        ["with_webui_plugin_use_assert_not_reached_case_violations.ts"],
-        enable_use_assert_not_reached_case=True,
+        ["with_webui_plugin_use_assert_not_reached_case_violations.ts"]
       )
 
     _EXPECTED_STRING = "@webui-eslint/use-assert-not-reached-case"

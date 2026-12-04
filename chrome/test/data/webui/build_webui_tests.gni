@@ -209,11 +209,6 @@ template("build_webui_tests") {
         ":preprocess",
       ]
 
-      # Enable by default on non-Ash WebUIs.
-      if (!is_ash_webui) {
-        enable_use_assert_not_reached_case = true
-      }
-
       no_explicit_any_exceptions = [
         # Note: DO NOT add new entries to the list below.
         # TODO(crbug.com/494464740): Fix all violations below and turn on this
