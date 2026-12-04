@@ -49,6 +49,7 @@ chromium-metrics-reviews@google.com.
   <int value="17" label="Bolt"/>
   <int value="18" label="Image Create"/>
   <int value="19" label="Prompt Suggestion"/>
+  <int value="20" label="Schedule Auto"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/omnibox/browser/suggest_template_info.mojom:IconType) -->

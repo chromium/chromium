@@ -113,9 +113,10 @@ GetOmniboxSuggestionIconTypeForSuggestTemplateInfoIconType(
     omnibox::SuggestTemplateInfo::IconType type) {
   // Update this assertion and the switch below whenever values are added.
   static_assert(omnibox::SuggestTemplateInfo::IconType_MAX ==
-                omnibox::SuggestTemplateInfo::PROMPT_SUGGESTION);
+                omnibox::SuggestTemplateInfo::SCHEDULE_AUTO);
   switch (type) {
     case omnibox::SuggestTemplateInfo_IconType_HISTORY:
+    case omnibox::SuggestTemplateInfo_IconType_SCHEDULE_AUTO:
       return OmniboxSuggestionIconType::kSearchHistory;
     case omnibox::SuggestTemplateInfo_IconType_SEARCH_LOOP:
       return OmniboxSuggestionIconType::kSearch;

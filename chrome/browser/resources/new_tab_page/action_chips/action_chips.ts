@@ -159,6 +159,7 @@ export class ActionChipsElement extends CrLitElement {
       case IconType.kFavicon:
       case IconType.kNotesSpark:
       case IconType.kPromptSuggestion:
+      case IconType.kScheduleAuto:
         return '';
       default:
         assertNotReachedCase(chip.suggestTemplateInfo.typeIcon);
@@ -201,6 +202,7 @@ export class ActionChipsElement extends CrLitElement {
       case IconType.kTrending:
       case IconType.kNotesSpark:
       case IconType.kPromptSuggestion:
+      case IconType.kScheduleAuto:
         return '';
       default:
         assertNotReachedCase(chip.suggestTemplateInfo.typeIcon);

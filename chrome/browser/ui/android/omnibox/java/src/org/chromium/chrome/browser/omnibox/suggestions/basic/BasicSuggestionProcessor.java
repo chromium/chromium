@@ -93,6 +93,7 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
                 return 0;
 
             case IconType.HISTORY:
+            case IconType.SCHEDULE_AUTO:
                 return R.drawable.ic_history_24dp;
 
             case IconType.SEARCH_LOOP:
