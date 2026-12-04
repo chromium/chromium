@@ -117,17 +117,26 @@ MATCHER_P(EqualsString, s, "") {
 
 // Verifies that an update notification is sent when the file is changed.
 TEST_F(ConfigFileWatcherTest, Update) {
-  EXPECT_CALL(delegate_, OnConfigUpdated(EqualsString("test")))
-      .Times(1)
-      .WillOnce(InvokeWithoutArgs(this, &ConfigFileWatcherTest::StopWatcher));
+  // Write an initial configuration before starting the watcher so the test can
+  // wait for the watcher to finish registering FilePathWatcher and completing
+  // its initial read on the IO thread before modifying the file. Writing
+  // immediately after Watch() races with that initial read, which causes a
+  // sharing violation in base::WriteFile() on Windows.
+  ASSERT_TRUE(base::WriteFile(config_file_, "initial"));
+
   EXPECT_CALL(delegate_, OnConfigWatcherError()).Times(0);
+  {
+    testing::InSequence s;
+    EXPECT_CALL(delegate_, OnConfigUpdated(EqualsString("initial")))
+        .WillOnce([this]() {
+          // Modify the watched file now that the watcher is active and idle.
+          EXPECT_TRUE(base::WriteFile(config_file_, "test"));
+        });
+    EXPECT_CALL(delegate_, OnConfigUpdated(EqualsString("test")))
+        .WillOnce(InvokeWithoutArgs(this, &ConfigFileWatcherTest::StopWatcher));
+  }
 
   watcher_->Watch(&delegate_);
-
-  // Modify the watched file.
-  std::string data("test");
-  EXPECT_TRUE(base::WriteFile(config_file_, data));
-
   run_loop_.Run();
 }
 
