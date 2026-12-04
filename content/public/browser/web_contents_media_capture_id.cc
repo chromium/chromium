@@ -30,11 +30,8 @@ bool ExtractTabCaptureTarget(const std::string& device_id_param,
     return false;
 
   const std::string_view component1(device_id.data(), sep_pos);
-  size_t end_pos = device_id.find('?');
-  if (end_pos == std::string::npos)
-    end_pos = device_id.length();
-  const std::string_view component2(UNSAFE_TODO(device_id.data() + sep_pos + 1),
-                                    end_pos - sep_pos - 1);
+  const std::string_view rest = std::string_view(device_id).substr(sep_pos + 1);
+  const std::string_view component2 = rest.substr(0, rest.find(kOptionStart));
 
   return (base::StringToInt(component1, render_process_id) &&
           base::StringToInt(component2, main_render_frame_id));
