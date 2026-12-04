@@ -232,7 +232,7 @@ if (is_android) {
       "//chrome/browser/ui/android/quickactionsearchwidget:java",
       "//chrome/browser/ui/android/searchactivityutils:java",
       "//chrome/browser/ui/android/signin:java",
-      "//chrome/browser/ui/android/tabstrip:enums_java",
+      "//chrome/browser/ui/android/tabstrip:java",
       "//chrome/browser/ui/android/theme:java",
       "//chrome/browser/ui/android/toolbar:java",
       "//chrome/browser/ui/android/toolbar:optional_button_java",
@@ -714,7 +714,6 @@ if (is_android) {
       "src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinatorUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripContextMenuCoordinatorUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripIphControllerUnitTest.java",
-      "src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManagerTest.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/TabUsageTrackerTest.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/reorder/ExternalViewDragDropReorderStrategyTest.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/reorder/GroupReorderStrategyTest.java",
@@ -731,7 +730,6 @@ if (is_android) {
 
     deps = [
       ":chrome_junit_tests_helper",
-      "//chrome/browser/contextual_tasks:java",
       "//chrome/browser/glic/android:jni_headers_java",
       "//chrome/browser/task_manager/android:factory_java",
       "//chrome/browser/task_manager/android:java",

@@ -8,7 +8,7 @@
 #include "components/tabs/public/tab_interface.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/android/chrome_jni_headers/TabUnderlineManager_jni.h"
+#include "chrome/browser/ui/android/tabstrip/jni_headers/TabUnderlineManager_jni.h"
 
 namespace android {
 

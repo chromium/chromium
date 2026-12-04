@@ -50,6 +50,7 @@ include_rules = [
   "+chrome/browser/ui/android/layouts",
   "+chrome/browser/ui/android/multiwindow",
   "+chrome/browser/ui/android/omnibox",
+  "+chrome/browser/ui/android/tabstrip",
   "+chrome/browser/ui/android/theme",
   "+chrome/browser/ui/android/toolbar",
   "+chrome/browser/ui/messages/android",
@@ -113,9 +114,6 @@ specific_include_rules = {
   "TabHoverCardView\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java",
   ],
-  "TabListConfig\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManager.java",
-  ],
   "TabListContainerViewBinder\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java",
   ],
@@ -132,9 +130,6 @@ specific_include_rules = {
   ],
   "TabListLayoutDelegate\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java",
-  ],
-  "TabListMediator.*\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManager.java",
   ],
   "TabSearchOverlayCoordinator.*\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java",
@@ -169,7 +164,6 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabContextMenuCoordinator.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinator.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripContextMenuCoordinator.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManager.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/reorder/StripDragShadowView.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDragAndDropBrowserDelegate.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtils.java",

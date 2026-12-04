@@ -3,9 +3,12 @@
 # found in the LICENSE file.
 
 import("//build/config/android/rules.gni")
+import("//third_party/jni_zero/jni_zero.gni")
 
 android_library("java") {
+  srcjar_deps = [ ":jni_headers" ]
   sources = [
+    "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManager.java",
     "java/src/org/chromium/chrome/browser/tabstrip/TabStripSceneLayerHolder.java",
     "java/src/org/chromium/chrome/browser/tabstrip/TabStripTopControlLayer.java",
   ]
@@ -14,11 +17,21 @@ android_library("java") {
     "//base:log_java",
     "//base:metrics_java",
     "//base:supplier_java",
+    "//base:tasks_java",
+    "//build/android:build_java",
     "//chrome/browser/browser_controls/android:java",
+    "//chrome/browser/contextual_tasks:java",
+    "//chrome/browser/contextual_tasks:utils_java",
+    "//chrome/browser/tab:java",
     "//chrome/browser/ui/android/toolbar:java",
+    "//third_party/jni_zero:jni_zero_java",
     "//ui/android:ui_no_recycler_view_java",
   ]
   public_deps = [ ":enums_java" ]
+}
+
+generate_jni("jni_headers") {
+  sources = [ "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManager.java" ]
 }
 
 android_library("enums_java") {
@@ -29,15 +42,24 @@ android_library("enums_java") {
 }
 
 robolectric_library("junit") {
-  sources = [ "java/src/org/chromium/chrome/browser/tabstrip/TabStripTopControlLayerUnitTest.java" ]
+  sources = [
+    "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabUnderlineManagerTest.java",
+    "java/src/org/chromium/chrome/browser/tabstrip/TabStripTopControlLayerUnitTest.java",
+  ]
   deps = [
     ":java",
     "//base:base_java_test_support",
     "//base:base_junit_test_support",
+    "//base:build_info_java",
+    "//base:supplier_java",
+    "//base:unowned_user_data_java",
     "//chrome/browser/browser_controls/android:java",
+    "//chrome/browser/contextual_tasks:java",
     "//chrome/browser/flags:java",
+    "//chrome/browser/tab:java",
     "//chrome/browser/ui/android/toolbar:java",
     "//chrome/test/android:chrome_java_unit_test_support",
+    "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
     "//ui/android:ui_no_recycler_view_java",
