@@ -2961,6 +2961,36 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
         chromedriver.InvalidArgument, elem.SendKeys, "/blah/blah/blah"
       )
 
+  def testSendKeysToMultipleInputFileElementAppends(self):
+    """Files sent to a multi-file input are appended to previously sent files.
+
+    ChromeDriver only re-sends previously selected files that it uploaded
+    itself, matching the paths reported by the renderer against the paths it
+    sent (crbug.com/586651946). The first path uses forward slashes, which on
+    Windows checks that the path is reported back verbatim.
+    """
+    if _ANDROID_PACKAGE_KEY:
+      return
+    first_file = os.path.join(_TEST_DATA_DIR, 'anchor_download_test.png')
+    second_file = os.path.join(_TEST_DATA_DIR, 'empty.html')
+    if util.IsWindows():
+      first_file = first_file.replace('\\', '/')
+
+    self._driver.Load(
+      ChromeDriverTest.GetHttpUrlForFile('/chromedriver/file_input.html')
+    )
+    elem = self._driver.FindElement('css selector', '#id_file')
+    self._driver.ExecuteScript(
+      'document.getElementById("id_file").multiple = true;'
+    )
+    elem.SendKeys(first_file)
+    elem.SendKeys(second_file)
+    names = self._driver.ExecuteScript(
+      'return Array.from(document.getElementById("id_file").files)'
+      '.map(f => f.name);'
+    )
+    self.assertEqual(['anchor_download_test.png', 'empty.html'], names)
+
   def testSendKeysToNonTypeableInputElement(self):
     self._driver.Load("about:blank")
     self._driver.ExecuteScript(

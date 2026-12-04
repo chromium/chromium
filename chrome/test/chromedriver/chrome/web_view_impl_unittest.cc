@@ -18,6 +18,7 @@
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
@@ -260,17 +261,84 @@ class RecordingFileInputClient : public FakeDevToolsClient {
     last_method_ = method;
     last_params_ = params.Clone();
     ++command_count_;
-    return Status(kOk);
+    return send_command_status_;
+  }
+
+  // Simulates the files already held by the file input element, as reported
+  // by the renderer through DOM.getFileInfo.
+  void SetExistingFilePaths(std::vector<std::string> paths) {
+    existing_file_paths_ = std::move(paths);
+  }
+  void SetRootLoaderId(std::string loader_id) {
+    root_loader_id_ = std::move(loader_id);
+  }
+  void SetSendCommandStatus(Status status) { send_command_status_ = status; }
+
+  Status SendCommandAndGetResult(const std::string& method,
+                                 const base::DictValue& params,
+                                 base::DictValue* result) override {
+    if (method == "Runtime.callFunctionOn") {
+      const std::optional<std::string_view> function =
+          params.FindStr("functionDeclaration");
+      if (function &&
+          function->find("this.files.length") != std::string_view::npos) {
+        result->SetByDottedPath("result.value",
+                                static_cast<int>(existing_file_paths_.size()));
+        return Status(kOk);
+      }
+      if (function && function->find("this.files[") != std::string_view::npos) {
+        const size_t begin = function->find('[') + 1;
+        const size_t end = function->find(']', begin);
+        result->SetByDottedPath(
+            "result.objectId",
+            base::StrCat({"file-", function->substr(begin, end - begin)}));
+        return Status(kOk);
+      }
+    } else if (method == "DOM.getFileInfo") {
+      ++get_file_info_count_;
+      const std::optional<std::string_view> object_id =
+          params.FindStr("objectId");
+      size_t index = 0;
+      if (!object_id || !object_id->starts_with("file-") ||
+          !base::StringToSizeT(object_id->substr(5), &index) ||
+          index >= existing_file_paths_.size()) {
+        return Status(kUnknownError, "unexpected objectId");
+      }
+      result->Set("path", existing_file_paths_[index]);
+      return Status(kOk);
+    }
+    Status status =
+        FakeDevToolsClient::SendCommandAndGetResult(method, params, result);
+    if (status.IsOk() && method == "Page.getFrameTree" &&
+        !root_loader_id_.empty()) {
+      result->SetByDottedPath("frameTree.frame.loaderId", root_loader_id_);
+    }
+    return status;
   }
 
   int command_count() const { return command_count_; }
+  int get_file_info_count() const { return get_file_info_count_; }
   const std::string& last_method() const { return last_method_; }
   const base::DictValue& last_params() const { return last_params_; }
 
+  std::vector<std::string> last_files() const {
+    std::vector<std::string> files;
+    if (const base::ListValue* list = last_params_.FindList("files")) {
+      for (const base::Value& file : *list) {
+        files.push_back(file.GetString());
+      }
+    }
+    return files;
+  }
+
  private:
   int command_count_ = 0;
+  int get_file_info_count_ = 0;
   std::string last_method_;
   base::DictValue last_params_;
+  std::vector<std::string> existing_file_paths_;
+  std::string root_loader_id_;
+  Status send_command_status_{kOk};
 };
 
 class SetFileInputFilesTest : public testing::Test {
@@ -299,7 +367,9 @@ class SetFileInputFilesTest : public testing::Test {
         std::move(client), std::nullopt, PageLoadStrategy::kEager, true);
   }
 
-  Status SetFiles(std::initializer_list<std::string_view> files) {
+  Status SetFiles(std::initializer_list<std::string_view> files,
+                  bool append = false,
+                  const char* loader_id = "root_loader") {
     std::vector<base::FilePath> paths;
     paths.reserve(files.size());
     for (std::string_view file : files) {
@@ -307,9 +377,9 @@ class SetFileInputFilesTest : public testing::Test {
     }
 
     base::DictValue element;
-    element.Set(kElementKeyW3C, ElementReference("root", "root_loader", 13));
+    element.Set(kElementKeyW3C, ElementReference("root", loader_id, 13));
     return view_->SetFileInputFiles("", base::Value(std::move(element)), paths,
-                                    /*append=*/false);
+                                    append);
   }
 
   BrowserInfo browser_info_;
@@ -928,6 +998,78 @@ TEST_F(SetFileInputFilesTest, RejectsEntireBatchIfLaterPathIsNotCanonical) {
 
   EXPECT_EQ(kInvalidArgument, status.code());
   EXPECT_THAT(status.message(), testing::HasSubstr("/tmp/../second.txt"));
+  EXPECT_EQ(0, client_->command_count());
+}
+
+// Regression test for crbug.com/586651946: a compromised renderer must not be
+// able to make ChromeDriver forward arbitrary paths to DOM.setFileInputFiles.
+TEST_F(SetFileInputFilesTest, AppendDropsPathsNotUploadedByChromeDriver) {
+  Initialize("posix");
+  client_->SetExistingFilePaths({"/etc/passwd", "", "/home/user/secret"});
+  const Status status = SetFiles({"/tmp/allowed.txt"}, /*append=*/true);
+
+  ASSERT_EQ(kOk, status.code()) << status.message();
+  EXPECT_EQ(3, client_->get_file_info_count());
+  ASSERT_EQ(1, client_->command_count());
+  EXPECT_EQ("DOM.setFileInputFiles", client_->last_method());
+  EXPECT_THAT(client_->last_files(), testing::ElementsAre("/tmp/allowed.txt"));
+}
+
+TEST_F(SetFileInputFilesTest, AppendKeepsPathsUploadedToTheSameDocument) {
+  Initialize("posix");
+  ASSERT_EQ(kOk, SetFiles({"/tmp/first.txt"}).code());
+
+  client_->SetExistingFilePaths({"/tmp/first.txt", "/etc/passwd"});
+  const Status status = SetFiles({"/tmp/second.txt"}, /*append=*/true);
+
+  ASSERT_EQ(kOk, status.code()) << status.message();
+  ASSERT_EQ(2, client_->command_count());
+  EXPECT_THAT(client_->last_files(),
+              testing::ElementsAre("/tmp/first.txt", "/tmp/second.txt"));
+
+  // Paths uploaded through an append are remembered as well.
+  client_->SetExistingFilePaths({"/tmp/first.txt", "/tmp/second.txt"});
+  ASSERT_EQ(kOk, SetFiles({"/tmp/third.txt"}, /*append=*/true).code());
+  EXPECT_THAT(client_->last_files(),
+              testing::ElementsAre("/tmp/first.txt", "/tmp/second.txt",
+                                   "/tmp/third.txt"));
+}
+
+TEST_F(SetFileInputFilesTest, AppendForgetsPathsUploadedToPreviousDocument) {
+  Initialize("posix");
+  ASSERT_EQ(kOk, SetFiles({"/tmp/first.txt"}).code());
+
+  // The frame navigated to a new document, which claims to hold the file
+  // uploaded to the previous one.
+  client_->SetRootLoaderId("other_loader");
+  client_->SetExistingFilePaths({"/tmp/first.txt"});
+  const Status status = SetFiles({"/tmp/second.txt"}, /*append=*/true,
+                                 /*loader_id=*/"other_loader");
+
+  ASSERT_EQ(kOk, status.code()) << status.message();
+  EXPECT_THAT(client_->last_files(), testing::ElementsAre("/tmp/second.txt"));
+}
+
+TEST_F(SetFileInputFilesTest, FailedUploadIsNotRemembered) {
+  Initialize("posix");
+  client_->SetSendCommandStatus(Status(kUnknownError, "failed"));
+  ASSERT_EQ(kUnknownError, SetFiles({"/tmp/first.txt"}).code());
+
+  client_->SetSendCommandStatus(Status(kOk));
+  client_->SetExistingFilePaths({"/tmp/first.txt"});
+  const Status status = SetFiles({"/tmp/second.txt"}, /*append=*/true);
+
+  ASSERT_EQ(kOk, status.code()) << status.message();
+  EXPECT_THAT(client_->last_files(), testing::ElementsAre("/tmp/second.txt"));
+}
+
+TEST_F(SetFileInputFilesTest, AppendValidatesNewPathsBeforeQueryingRenderer) {
+  Initialize("posix");
+  client_->SetExistingFilePaths({"/tmp/first.txt"});
+  const Status status = SetFiles({"tmp/relative.txt"}, /*append=*/true);
+
+  EXPECT_EQ(kInvalidArgument, status.code());
+  EXPECT_EQ(0, client_->get_file_info_count());
   EXPECT_EQ(0, client_->command_count());
 }
 

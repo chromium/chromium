@@ -1826,6 +1826,18 @@ Status WebViewImpl::PrintToPDF(const base::DictValue& params,
 Status WebViewImpl::GetBackendNodeIdByElement(const std::string& frame,
                                               const base::Value& element,
                                               int* backend_node_id) {
+  std::string frame_id;
+  std::string loader_id;
+  return GetElementDocumentAndBackendNodeId(frame, element, &frame_id,
+                                            &loader_id, backend_node_id);
+}
+
+Status WebViewImpl::GetElementDocumentAndBackendNodeId(
+    const std::string& frame,
+    const base::Value& element,
+    std::string* out_frame_id,
+    std::string* out_loader_id,
+    int* backend_node_id) {
   Status status{kOk};
 
   WebView* target = GetTargetForFrame(frame);
@@ -1879,6 +1891,8 @@ Status WebViewImpl::GetBackendNodeIdByElement(const std::string& frame,
     return Status{stale_element, GetDefaultMessage(stale_element)};
   }
 
+  *out_frame_id = std::move(frame_id);
+  *out_loader_id = std::move(loader_id);
   *backend_node_id = extracted_backend_node_id;
   return status;
 }
@@ -1947,10 +1961,38 @@ Status WebViewImpl::SetFileInputFiles(const std::string& frame,
     return target->SetFileInputFiles(frame, element, files, append);
   }
 
+  std::string frame_id;
+  std::string loader_id;
   int backend_node_id;
-  status = GetBackendNodeIdByElement(frame, element, &backend_node_id);
+  status = GetElementDocumentAndBackendNodeId(frame, element, &frame_id,
+                                              &loader_id, &backend_node_id);
   if (status.IsError())
     return status;
+
+  const FilePathStyle file_path_style =
+      internal::GetFileInputPathStyle(*browser_info_);
+
+  // Validate the client-supplied files before talking to the renderer.
+  std::vector<std::string> new_files;
+  new_files.reserve(files.size());
+  for (const base::FilePath& file_path : files) {
+    if (!internal::IsFileInputPathAbsolute(file_path, file_path_style)) {
+      return Status(kInvalidArgument,
+                    "path is not absolute: " + file_path.AsUTF8Unsafe());
+    }
+    if (internal::FileInputPathReferencesParent(file_path, file_path_style)) {
+      return Status(kInvalidArgument,
+                    "path is not canonical: " + file_path.AsUTF8Unsafe());
+    }
+    new_files.push_back(file_path.AsUTF8Unsafe());
+  }
+
+  // Paths uploaded to earlier documents in this frame can never be appended
+  // to again.
+  std::erase_if(uploaded_files_by_document_, [&](const auto& entry) {
+    return entry.first.first == frame_id && entry.first.second != loader_id;
+  });
+  const std::pair<std::string, std::string> document_key(frame_id, loader_id);
 
   base::ListValue file_list;
   // if the append flag is true, we need to retrieve the files that
@@ -2013,35 +2055,48 @@ Status WebViewImpl::SetFileInputFiles(const std::string& frame,
                                                   &get_file_info_result);
         if (status.IsError())
           return status;
-        // Add the full path to the file_list
         std::string* full_path = get_file_info_result.FindString("path");
         if (!full_path)
           return Status(kUnknownError, "DevTools didn't return path");
+        // The path is reported by the renderer and must not be trusted:
+        // DOM.setFileInputFiles grants the renderer process read access to
+        // every path it is given. Only re-send paths that ChromeDriver itself
+        // uploaded to this document. Files without a backing path (e.g.
+        // constructed by the page) have an empty path and are dropped, which
+        // matches how the browser treated them before.
+        if (full_path->empty()) {
+          continue;
+        }
+        auto uploaded = uploaded_files_by_document_.find(document_key);
+        if (uploaded == uploaded_files_by_document_.end() ||
+            !uploaded->second.contains(*full_path)) {
+          LOG(WARNING) << "Ignoring a file already selected in the file input "
+                          "that was not uploaded by ChromeDriver: "
+                       << *full_path;
+          continue;
+        }
         file_list.Append(std::move(*full_path));
       }
     }
   }
 
-  const FilePathStyle file_path_style =
-      internal::GetFileInputPathStyle(*browser_info_);
-
   // Now add the new files
-  for (const base::FilePath& file_path : files) {
-    if (!internal::IsFileInputPathAbsolute(file_path, file_path_style)) {
-      return Status(kInvalidArgument,
-                    "path is not absolute: " + file_path.AsUTF8Unsafe());
-    }
-    if (internal::FileInputPathReferencesParent(file_path, file_path_style)) {
-      return Status(kInvalidArgument,
-                    "path is not canonical: " + file_path.AsUTF8Unsafe());
-    }
-    file_list.Append(file_path.AsUTF8Unsafe());
+  for (const std::string& file_path : new_files) {
+    file_list.Append(file_path);
   }
 
   base::DictValue set_files_params;
   set_files_params.Set("backendNodeId", backend_node_id);
   set_files_params.Set("files", std::move(file_list));
-  return client_->SendCommand("DOM.setFileInputFiles", set_files_params);
+  status = client_->SendCommand("DOM.setFileInputFiles", set_files_params);
+  if (status.IsError()) {
+    return status;
+  }
+
+  uploaded_files_by_document_[document_key].insert(
+      std::make_move_iterator(new_files.begin()),
+      std::make_move_iterator(new_files.end()));
+  return status;
 }
 
 Status WebViewImpl::TakeHeapSnapshot(std::unique_ptr<base::Value>* snapshot) {

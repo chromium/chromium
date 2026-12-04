@@ -5,10 +5,13 @@
 #ifndef CHROME_TEST_CHROMEDRIVER_CHROME_WEB_VIEW_IMPL_H_
 #define CHROME_TEST_CHROMEDRIVER_CHROME_WEB_VIEW_IMPL_H_
 
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "chrome/test/chromedriver/chrome/devtools_event_listener.h"
@@ -248,6 +251,13 @@ class WebViewImpl : public WebView {
 
  private:
   WebView* GetTargetForFrame(const std::string& frame);
+  // Same as GetBackendNodeIdByElement, but also returns the frame id and the
+  // loader id of the document that owns the element.
+  Status GetElementDocumentAndBackendNodeId(const std::string& frame,
+                                            const base::Value& element,
+                                            std::string* frame_id,
+                                            std::string* loader_id,
+                                            int* backend_node_id);
   Status GetLoaderId(const std::string& frame_id,
                      const Timeout& timeout,
                      std::string& loader_id);
@@ -308,6 +318,14 @@ class WebViewImpl : public WebView {
   bool is_detached_;
   raw_ptr<const WebViewImpl> parent_;
   raw_ptr<const WebViewImpl> tab_;
+  // Paths that ChromeDriver itself has passed to DOM.setFileInputFiles, keyed
+  // by the (frame id, loader id) of the document they were uploaded to. When
+  // appending to a multi-file input, the paths of already selected files are
+  // reported by the renderer via DOM.getFileInfo; only paths found here are
+  // sent back to the browser, so a compromised renderer cannot make the
+  // browser grant it read access to arbitrary host files.
+  std::map<std::pair<std::string, std::string>, base::flat_set<std::string>>
+      uploaded_files_by_document_;
   // Many trackers hold pointers to DevToolsClient, so client_ must be declared
   // before the trackers, to ensured trackers are destructed before client_.
   std::unique_ptr<DevToolsClient> client_;
