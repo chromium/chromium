@@ -20,7 +20,6 @@
 #include "chrome/browser/glic/host/glic_internals.mojom.h"
 #include "chrome/browser/glic/host/glic_internals_page_handler.h"
 #include "chrome/browser/glic/host/glic_internals_ui.h"
-#include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
@@ -298,7 +297,6 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest,
       contents, GURL("chrome://glic/internals")));
   ASSERT_TRUE(contents->GetWebUI());
   EXPECT_TRUE(contents->GetWebUI()->GetController()->GetAs<GlicInternalsUI>());
-  EXPECT_FALSE(contents->GetWebUI()->GetController()->GetAs<GlicUI>());
 
   EXPECT_EQ(true, content::EvalJs(contents, kWaitForInternalsLoaded));
 }
@@ -312,7 +310,6 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest,
       contents, GURL("chrome://glic/internals/")));
   ASSERT_TRUE(contents->GetWebUI());
   EXPECT_TRUE(contents->GetWebUI()->GetController()->GetAs<GlicInternalsUI>());
-  EXPECT_FALSE(contents->GetWebUI()->GetController()->GetAs<GlicUI>());
 
   EXPECT_EQ(true, content::EvalJs(contents, kWaitForInternalsLoaded));
 }

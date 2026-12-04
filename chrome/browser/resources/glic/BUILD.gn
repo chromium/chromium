@@ -12,7 +12,6 @@ build_webui("build") {
 
   static_files = [
     "glic.css",
-    "glic.html",
     "glic_overlay.html",
     "internals/glic_internals.html",
   ]
@@ -20,22 +19,14 @@ build_webui("build") {
   css_files = [ "internals/glic_internals_app.css" ]
 
   ts_files = [
-    "app_router.ts",
-    "browser_proxy.ts",
-    "glic_app_controller.ts",
     "glic_overlay.ts",
     "glic_overlay_app.ts",
-    "glic.ts",
     "icons.html.ts",
     "internals.ts",
     "internals/glic_internals_app.html.ts",
     "internals/glic_internals_app.ts",
-    "main.ts",
     "observable.ts",
-    "shared/glic_request_headers.ts",
     "task_queue.ts",
-    "timer.ts",
-    "webview.ts",
   ]
 
   webui_context_type = "trusted"
@@ -63,18 +54,7 @@ build_webui("build") {
     "$root_gen_dir/chrome/browser/glic/host/glic_provider_feature.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/glic/host/glic_internals.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/glic/host/glic_overlay.mojom-webui.ts",
-    "$root_gen_dir/chrome/browser/glic/host/glic_webui.mojom-webui.ts",
     "$root_gen_dir/chrome/common/glic_enums.mojom-webui.ts",
-  ]
-
-  ts_definitions = [
-    "//tools/typescript/definitions/chrome_event.d.ts",
-    "//tools/typescript/definitions/context_menus.d.ts",
-    "//tools/typescript/definitions/extension_types.d.ts",
-    "//tools/typescript/definitions/chrome_histograms.d.ts",
-    "//tools/typescript/definitions/tabs.d.ts",
-    "//tools/typescript/definitions/web_request.d.ts",
-    "//tools/typescript/definitions/webview_tag.d.ts",
   ]
 
   if (optimize_webui) {
@@ -82,10 +62,7 @@ build_webui("build") {
     extra_grdp_files += [ "$target_gen_dir/internals_resources.grdp" ]
 
     optimize_webui_host = "glic"
-    optimize_webui_in_files = [
-      "glic.js",
-      "glic_overlay.js",
-    ]
+    optimize_webui_in_files = [ "glic_overlay.js" ]
   }
 
   ts_composite = true

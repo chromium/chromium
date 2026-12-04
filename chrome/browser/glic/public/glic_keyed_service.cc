@@ -37,7 +37,6 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
-#include "chrome/browser/glic/host/auth_controller.h"
 #include "chrome/browser/glic/host/context/glic_page_context_fetcher.h"
 #include "chrome/browser/glic/host/context/glic_share_image_handler.h"
 #include "chrome/browser/glic/host/context/glic_sharing_manager_impl.h"
@@ -213,18 +212,7 @@ GlicKeyedService::GlicKeyedService(
               : std::make_unique<LegacyGlicActivityManager>(
                     profile_,
                     actor_keyed_service)),
-      is_no_webview_enabled_(
-#if BUILDFLAG(IS_ANDROID)
-          true
-#else
-          base::FeatureList::IsEnabled(features::kGlicNoWebview) ||
-          provider_spec().RequiresNoWebview()
-#endif
-          ),
-      auth_controller_(
-          is_no_webview_enabled_
-              ? nullptr
-              : std::make_unique<AuthController>(profile, identity_manager)),
+      is_no_webview_enabled_(true),
       cold_warming_scheduler_(GlicWarmingScheduler::Options{
           .use_performance_manager = base::FeatureList::IsEnabled(
               features::kGlicColdWarmingUsePerformanceManager),
@@ -320,18 +308,10 @@ bool GlicKeyedService::IsNoWebviewEnabled(content::BrowserContext* context) {
   if (auto* service = GlicKeyedService::Get(context)) {
     return service->IsNoWebviewEnabled();
   }
-  // In unit tests (e.g. GlicGuestObserverTest, GlicLocalStorageMigrationTest,
-  // GuestUtilMultiInstanceTest), a TestingProfile may not instantiate
-  // GlicKeyedService; fall back to checking the feature flag for regular
-  // profiles.
+  // TODO(b/534807813): Remove IsNoWebviewEnabled() once external callers are
+  // cleaned up (crrev.com/c/8887646, crrev.com/c/8887648).
   Profile* profile = Profile::FromBrowserContext(context);
-#if BUILDFLAG(IS_ANDROID)
   return profile && profile->IsRegularProfile();
-#else
-  return profile && profile->IsRegularProfile() &&
-         (base::FeatureList::IsEnabled(features::kGlicNoWebview) ||
-          base::FeatureList::IsEnabled(features::kGlicCic));
-#endif
 }
 
 bool GlicKeyedService::IsNoWebviewEnabled() const {

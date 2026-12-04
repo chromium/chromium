@@ -31,6 +31,8 @@ enum class SetAccountsInCookieResult;
 
 namespace glic {
 
+bool IsPrimaryAccountGoogleInternal(signin::IdentityManager& signin_manager);
+
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
 // LINT.IfChange(GlicCookieSyncResult)

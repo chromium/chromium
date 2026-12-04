@@ -81,11 +81,10 @@ class PrimaryMainFrameNavigationTracker : public content::WebContentsObserver {
 };
 
 // Manages the Glic web client and observes the guest frame (WebContents).
-// Owned by GlicUI.
+// Owned by GlicNoWebviewContentsManager.
 class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
  public:
-  // Interface to the owner of GlicWebClientManager. Note, the owner will differ
-  // depending on whether `GlicKeyedService::IsNoWebviewEnabled()` is true.
+  // Interface to the owner of GlicWebClientManager.
   class Delegate {
    public:
     virtual ~Delegate() = default;
@@ -112,10 +111,8 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
   ~GlicWebClientManager() override;
 
   // Maps a guest renderer `base::TerminationStatus` to the corresponding
-  // `ClientLoadErrorReason` (or `mojom::ClientLoadErrorReason` wire value).
+  // `ClientLoadErrorReason`.
   static ClientLoadErrorReason ReasonForGuestProcessGone(
-      base::TerminationStatus status);
-  static mojom::ClientLoadErrorReason MojoReasonForGuestProcessGone(
       base::TerminationStatus status);
 
   GlicWebClientManager(const GlicWebClientManager&) = delete;

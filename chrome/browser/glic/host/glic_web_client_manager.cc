@@ -610,9 +610,6 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
   if (web_client_owned_) {
     UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
   }
-  if (host_) {
-    host_->UpdateNativeLoadingState();
-  }
 }
 
 bool GlicWebClientManager::TryConsumeGuestCanonicalizationBudget() {
@@ -716,9 +713,6 @@ void GlicWebClientManager::OnPrimaryNavigationStarted(
   }
   if (delegate_) {
     delegate_->OnGuestNavigationStarted();
-  }
-  if (host_) {
-    host_->OnGuestNavigationStarted();
   }
 }
 
@@ -834,9 +828,6 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
   if (web_client_owned_) {
     UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
   }
-  if (host_) {
-    host_->UpdateNativeLoadingState();
-  }
 }
 
 void GlicWebClientManager::DocumentOnLoadCompletedInPrimaryMainFrame() {
@@ -858,9 +849,6 @@ void GlicWebClientManager::MaybeMarkGuestMainPageLoaded() {
     guest_main_page_loaded_ = true;
     if (delegate_) {
       delegate_->OnGuestMainPageLoaded();
-    }
-    if (host_) {
-      host_->UpdateNativeLoadingState();
     }
   }
 }
@@ -887,9 +875,6 @@ void GlicWebClientManager::OnPrimaryRenderProcessGone(
   // leaves the guest unusable and must notify the delegate.
   if (!browser_shutdown::HasShutdownStarted() && delegate_) {
     delegate_->OnGuestProcessGone(status);
-  }
-  if (host_) {
-    host_->UpdateNativeLoadingState();
   }
 }
 
@@ -926,28 +911,6 @@ ClientLoadErrorReason GlicWebClientManager::ReasonForGuestProcessGone(
       return ClientLoadErrorReason::kGuestProcessGone;
   }
   return ClientLoadErrorReason::kGuestProcessGone;
-}
-
-// static
-mojom::ClientLoadErrorReason
-GlicWebClientManager::MojoReasonForGuestProcessGone(
-    base::TerminationStatus status) {
-  switch (ReasonForGuestProcessGone(status)) {
-    case ClientLoadErrorReason::kGuestProcessGone:
-      return mojom::ClientLoadErrorReason::kGuestProcessGone;
-    case ClientLoadErrorReason::kGuestProcessCrashed:
-      return mojom::ClientLoadErrorReason::kGuestProcessCrashed;
-    case ClientLoadErrorReason::kGuestProcessKilled:
-      return mojom::ClientLoadErrorReason::kGuestProcessKilled;
-    case ClientLoadErrorReason::kGuestProcessOom:
-      return mojom::ClientLoadErrorReason::kGuestProcessOom;
-    case ClientLoadErrorReason::kGuestProcessLaunchFailed:
-      return mojom::ClientLoadErrorReason::kGuestProcessLaunchFailed;
-    case ClientLoadErrorReason::kGuestProcessIntegrityFailure:
-      return mojom::ClientLoadErrorReason::kGuestProcessIntegrityFailure;
-    default:
-      NOTREACHED();
-  }
 }
 
 }  // namespace glic
