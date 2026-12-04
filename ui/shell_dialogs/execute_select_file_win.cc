@@ -311,8 +311,9 @@ bool RunOpenFileDialog(HWND owner,
   if (FAILED(selected_items->GetCount(&result_count)))
     return false;
 
-  CHECK(result_count == 1 || (dialog_options & FOS_ALLOWMULTISELECT),
-        base::NotFatalUntil::M163);
+  // TODO(crbug.com/592845221): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(result_count == 1 || (dialog_options & FOS_ALLOWMULTISELECT));
 
   std::vector<base::FilePath> result(result_count);
   for (DWORD i = 0; i < result_count; ++i) {
