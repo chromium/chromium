@@ -90,6 +90,7 @@ source_set("core") {
     "session_controller.h",
     "session_view.h",
     "session_view_delegate.h",
+    "speech/speech_source.h",
     "switches.h",
     "ttc_keyed_service.h",
     "ttc_keyed_service_factory.h",
@@ -348,6 +349,8 @@ source_set("impl") {
 source_set("test_support") {
   testonly = true
   sources = [
+    "speech/fake_speech_source.cc",
+    "speech/fake_speech_source.h",
     "test_utils.cc",
     "test_utils.h",
   ]
