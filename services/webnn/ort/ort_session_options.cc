@@ -36,6 +36,10 @@ namespace webnn::ort {
 
 namespace {
 
+// Enables ORT DQ->MatMul fusion to restore MatMulNBits operators decomposed
+// by ORT WebNN EP.
+BASE_FEATURE(kWebNNOrtDQMatMulNBitsFusion, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Execution Provider selection delegate function that selects EPs based on
 // the WebNN context options.
 OrtStatus* ORT_API_CALL
@@ -191,6 +195,13 @@ ScopedOrtSessionOptions CreateBaseSessionOptions(
       session_options.get(),
       /*config_key=*/kOrtSessionOptionsEnableCastChainElimination,
       /*config_value=*/"1"));
+
+  if (base::FeatureList::IsEnabled(kWebNNOrtDQMatMulNBitsFusion)) {
+    CHECK_STATUS(ort_api->AddSessionConfigEntry(
+        session_options.get(),
+        /*config_key=*/kOrtSessionOptionsEnableDQMatMulNBitsFusion,
+        /*config_value=*/"1"));
+  }
 
   // Only set graph optimization level if user provides a valid input.
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
