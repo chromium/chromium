@@ -15,19 +15,17 @@ reload. See notes in the test to fail more reliably when testing locally.
 
 function boom() {
   setTimeout(() => {
-    let iteration = Number.parseInt(document.location.hash.substring(1));
+    let iteration = Number.parseInt(sessionStorage.getItem("iteration"));
     if (isNaN(iteration))
       iteration = 0;
 
     iteration = iteration + 1;
-    location.hash = iteration;
     if (iteration > 3) {
+      sessionStorage.removeItem("iteration");
       document.body.innerHTML = "Done";
-      // remove hash
-      history.pushState("", document.title, window.location.pathname
-			+ window.location.search);
       return;
     }
+    sessionStorage.setItem("iteration", iteration);
     location.reload(true);
   }, 10);
   requestAnimationFrame(() => { setTimeout(() => {
