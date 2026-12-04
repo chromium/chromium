@@ -22,6 +22,9 @@ namespace base::i18n_internal {
 // Implementation of base::i18n::IsUnicodeDefaultIgnorableCodePoint() below.
 BASE_I18N_EXPORT bool IsUnicodeDefaultIgnorableCodePointImpl(char32_t c);
 
+// Implementation of base::i18n::IsUnicodeWidthVariant() below.
+BASE_I18N_EXPORT bool IsUnicodeWidthVariantImpl(char32_t c);
+
 }  // namespace base::i18n_internal
 
 namespace base::i18n {
@@ -92,6 +95,21 @@ template <typename Char>
 bool IsUnicodeDefaultIgnorableCodePoint(Char c) {
   return i18n_internal::IsUnicodeDefaultIgnorableCodePointImpl(
       static_cast<char32_t>(c));
+}
+
+// Returns true if `c` is a width variant: a code point whose compatibility
+// decomposition is tagged <wide> or <narrow>, such as U+3000 IDEOGRAPHIC SPACE,
+// the full-width forms of ASCII and the half-width katakana and Hangul. These
+// are the code points that FoldToOrdinaryWidth() changes. This is unrelated to
+// the East_Asian_Width property: U+20A9 WON SIGN is Halfwidth there but is not
+// a width variant. Returns false for surrogates and for values above U+10FFFF.
+// `c` may be any type wider than eight bits that converts to char32_t, such as
+// char16_t or base_icu::UChar32. Eight-bit characters are rejected because a
+// UTF-8 code unit may be only part of a code point.
+template <typename Char>
+  requires(sizeof(Char) > 1 && std::convertible_to<Char, char32_t>)
+bool IsUnicodeWidthVariant(Char c) {
+  return i18n_internal::IsUnicodeWidthVariantImpl(static_cast<char32_t>(c));
 }
 
 }  // namespace base::i18n

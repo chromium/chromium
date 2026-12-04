@@ -126,4 +126,10 @@ bool IsUnicodeDefaultIgnorableCodePointImpl(char32_t c) {
                              UCHAR_DEFAULT_IGNORABLE_CODE_POINT);
 }
 
+bool IsUnicodeWidthVariantImpl(char32_t c) {
+  const int32_t decomposition_type =
+      u_getIntPropertyValue(static_cast<UChar32>(c), UCHAR_DECOMPOSITION_TYPE);
+  return decomposition_type == U_DT_WIDE || decomposition_type == U_DT_NARROW;
+}
+
 }  // namespace base::i18n_internal
