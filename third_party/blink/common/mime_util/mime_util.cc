@@ -131,8 +131,7 @@ bool IsSupportedNonImageMimeType(std::string_view mime_type) {
          media::IsSupportedMediaMimeType(mime_lower) ||
          (mime_lower.starts_with("text/") &&
           !kUnsupportedTextTypes.contains(mime_lower)) ||
-         (mime_lower.starts_with("application/") &&
-          net::MatchesMimeType("application/*+json", mime_lower));
+         (mime_lower.starts_with("application/") && IsJSONMimeType(mime_lower));
 }
 
 bool IsUnsupportedTextMimeType(std::string_view mime_type) {

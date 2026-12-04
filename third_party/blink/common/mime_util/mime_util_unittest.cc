@@ -143,6 +143,44 @@ TEST(MimeUtilTest, LookupTypes) {
   EXPECT_FALSE(IsSupportedNonImageMimeType("Application/VND.DOC;X=Y+JSON"));
 }
 
+TEST(MimeUtilTest, StructuredJsonMimeTypes) {
+  for (std::string_view mime_type : {
+           "application/x/y+json",
+           "application/vnd<api+json",
+           "application/vnd>api+json",
+           "application/vnd\"api\"+json",
+           "application/vnd=api+json",
+           "application/vnd?api+json",
+           "application/vnd:api+json",
+           "application/vnd@api+json",
+           "application/vnd[api]+json",
+           "application/vnd{api}+json",
+           "application/vnd\\api+json",
+           "application/ha l+json",
+           "application/halé+json",
+           "application/x/y+json;x=1",
+       }) {
+    SCOPED_TRACE(mime_type);
+    EXPECT_FALSE(IsJSONMimeType(mime_type));
+    EXPECT_FALSE(IsSupportedNonImageMimeType(mime_type));
+    EXPECT_FALSE(IsSupportedMimeType(mime_type));
+  }
+
+  for (std::string_view mime_type : {
+           "application/json",
+           "application/json;x=1",
+           "application/+json",
+           "application/x-y+json",
+           "application/vnd.api+json",
+           "application/x-s+json;x=2",
+       }) {
+    SCOPED_TRACE(mime_type);
+    EXPECT_TRUE(IsJSONMimeType(mime_type));
+    EXPECT_TRUE(IsSupportedNonImageMimeType(mime_type));
+    EXPECT_TRUE(IsSupportedMimeType(mime_type));
+  }
+}
+
 #if BUILDFLAG(ENABLE_JXL_DECODER)
 class JxlFeatureFlagTest : public testing::TestWithParam<bool> {};
 
