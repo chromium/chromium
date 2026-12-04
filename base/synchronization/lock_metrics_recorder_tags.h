@@ -6,57 +6,71 @@
 #define BASE_SYNCHRONIZATION_LOCK_METRICS_RECORDER_TAGS_H_
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
 #include "base/base_export.h"
+#include "base/check.h"
 #include "base/check_op.h"
+#include "base/memory/raw_ptr_exclusion.h"
 
 namespace base {
 
-// A tag that can be used to apply unique identifiers to a lock.
+// A C++20 structural tag type that applies unique compile-time identifiers to a
+// lock. Because `LockMetricTag` holds only a pointer to a static
+// `std::string_view` and a precomputed 64-bit hash, instances are 16 bytes on
+// 64-bit platforms, impose no tag-name length cap, and can be passed by value
+// as non-type template parameters (`template <LockMetricTag... kTags>`).
 //
 // Creation:
-// Instances must be created as `constexpr` objects with a unique name for each
-// different lock type, as the tag name is used as part of the suffix in UMA
-// histogram names.
+// Define tags at namespace scope with `DEFINE_LOCK_METRIC_TAG` using a
+// unique name for each lock category, because the tag name forms part of the
+// suffix in UMA histogram names.
 //
-// The `LockMetricTag` should be prefixed with the underlying lock type, for
-// example "BaseLock.CustomLockTag," or just the lock type, e.g. "BaseLock".
+// Prefix the tag name with the underlying lock type, such as
+// "BaseLock.MyFeatureLock", or use the lock type alone, such as "BaseLock":
+//   DEFINE_LOCK_METRIC_TAG(kMyFeatureLockTag, "BaseLock.MyFeatureLock");
 //
-// It is recommended to create a static function getter for the `LockMetricTag`,
-// and use the same getter throughout the subsystem:
-//   const base::LockMetricTag& GetMyFeatureLockMetricTag() {
-//     static constexpr base::LockMetricTag tag("LockType.MyFeatureLock");
-//     return tag;
-//   }
-//
-// Usage:
-// `LockMetricTag` instances are passed by value within `LockMetricTagList` to
-// identify lock types and categories when recording lock acquisition metrics.
-//
-// If creating a new `LockMetricTag` in a subsystem, add a histogram
-// in the appropriate histograms.xml file to capture the lock acquisition times.
-
+// Add a matching histogram entry in histograms.xml when introducing a new tag.
 class BASE_EXPORT LockMetricTag {
  public:
+  // Default-constructs an empty sentinel tag (`is_none() == true`).
+  constexpr LockMetricTag() = default;
   constexpr LockMetricTag(const LockMetricTag&) = default;
   constexpr LockMetricTag& operator=(const LockMetricTag&) = default;
   ~LockMetricTag() = default;
 
-  consteval explicit LockMetricTag(std::string_view name)
-      : name_(name), hash_(HashName(name)) {}
+  consteval explicit LockMetricTag(const std::string_view& name)
+      : name_(&name), hash_(HashName(name)) {
+    CHECK(!name.empty());
+  }
+  // Prevent binding `name_` to a temporary `std::string_view` (such as an
+  // implicit conversion from a string literal), which would leave `name_`
+  // dangling.
+  LockMetricTag(const std::string_view&&) = delete;
 
-  constexpr std::string_view name() const { return name_; }
+  constexpr std::string_view name() const {
+    return name_ ? *name_ : std::string_view();
+  }
   constexpr uint64_t hash() const { return hash_; }
+  constexpr bool is_none() const { return name_ == nullptr && hash_ == 0; }
 
- protected:
-  // Default constructor is protected to prevent clients from creating empty
-  // `LockMetricTag` instances, while exposing it to `LockMetricTagList` and
-  // unit tests for internal storage initialization.
-  constexpr LockMetricTag() = default;
-  friend class LockMetricTagList;
-  friend class LockMetricsRecorderTest;
+  friend constexpr bool operator==(const LockMetricTag& lhs,
+                                   const LockMetricTag& rhs) {
+    return lhs.hash_ == rhs.hash_ && lhs.is_none() == rhs.is_none() &&
+           lhs.name() == rhs.name();
+  }
+
+  // C++20 [temp.param]/7 requires all non-static data members of a non-type
+  // template parameter class to be public and non-mutable. Both members stay
+  // non-const (and `name_` is a pointer rather than a reference) so
+  // `LockMetricTag` remains default-constructible and copy-assignable inside
+  // `LockMetricTagList` and `LockMetricsRecorder`'s ring buffer.
+  // RAW_PTR_EXCLUSION: Points to compile-time static storage; `raw_ptr` is not
+  // a C++20 structural type.
+  RAW_PTR_EXCLUSION const std::string_view* name_ = nullptr;
+  uint64_t hash_ = 0;
 
  private:
   // Generates a precomputed 64-bit hash key for tag names using FNV-1a hashing.
@@ -74,10 +88,30 @@ class BASE_EXPORT LockMetricTag {
     }
     return hash;
   }
-
-  std::string_view name_;
-  uint64_t hash_ = 0;
 };
+
+// Defines a compile-time `LockMetricTag` and its backing `std::string_view` at
+// namespace scope.
+//
+// Why `inline constexpr` storage is required:
+// 1. `static constexpr` gives internal linkage, which creates a distinct
+//    address in each translation unit. Passing a tag whose `name_` pointer
+//    differs across translation units into a lock template violates the One
+//    Definition Rule (ODR).
+// 2. `extern` with `BASE_EXPORT` expands to `__declspec(dllimport)` in Windows
+//    `clang-cl` component builds, and the address of a `dllimport` symbol is
+//    not a constant expression for a C++20 non-type template parameter.
+//
+// In component builds, separate shared libraries (`.so` / `.dll`) can each get
+// a local `inline constexpr` copy. This is safe because `LockMetricsRecorder`
+// keys histograms by `hash()`, not by `name_` pointer identity.
+#define DEFINE_LOCK_METRIC_TAG(name, tag_string)                          \
+  inline constexpr std::string_view name##_LockMetricTagName{tag_string}; \
+  inline constexpr ::base::LockMetricTag name(name##_LockMetricTagName)
+
+// Sentinel tag representing the absence of an optional tag in compile-time lock
+// templates. Skipped when passed to `LockMetricTagList`.
+inline constexpr LockMetricTag kLockMetricTagNone{};
 
 // An array-backed container of `LockMetricTag` values passed to
 // `ScopedLockAcquisitionTimer` to be recorded along with the lock acquisition
@@ -87,29 +121,29 @@ class BASE_EXPORT LockMetricTag {
 // categories/types.
 //
 // Example usage:
-//     base::LockMetricTagList tags(GetBaseLockMetricTag(),
-//                                  GetThreadPoolLockMetricTag(),
-//                                  GetTaskRunnerLockMetricTag());
+//     base::LockMetricTagList tags(base::kBaseLockMetricTag,
+//                                  kThreadPoolLockMetricTag,
+//                                  kTaskRunnerLockMetricTag);
 //     base::LockMetricsRecorder::ScopedLockAcquisitionTimer timer(tags);
 //
 class BASE_EXPORT LockMetricTagList {
  public:
   static constexpr size_t kMaxTags = 3;
 
-  // Constructs a `LockMetricTagList` with 1 required tag.
-  constexpr explicit LockMetricTagList(const LockMetricTag& tag1)
-      : tags_{tag1}, size_(1) {}
-
-  // Constructs a `LockMetricTagList` with 2 tags.
-  constexpr LockMetricTagList(const LockMetricTag& tag1,
-                              const LockMetricTag& tag2)
-      : tags_{tag1, tag2}, size_(2) {}
-
-  // Constructs a `LockMetricTagList` with 3 tags.
-  constexpr LockMetricTagList(const LockMetricTag& tag1,
-                              const LockMetricTag& tag2,
-                              const LockMetricTag& tag3)
-      : tags_{tag1, tag2, tag3}, size_(3) {}
+  // Constructs a `LockMetricTagList` from 1 to `kMaxTags` tags. Any
+  // `kLockMetricTagNone` arguments are skipped; at least one non-none tag is
+  // required.
+  constexpr explicit LockMetricTagList(
+      const LockMetricTag& tag1,
+      const LockMetricTag& tag2 = kLockMetricTagNone,
+      const LockMetricTag& tag3 = kLockMetricTagNone) {
+    for (const LockMetricTag& tag : {tag1, tag2, tag3}) {
+      if (!tag.is_none()) {
+        tags_[size_++] = tag;
+      }
+    }
+    CHECK_GT(size_, 0u);
+  }
 
   constexpr size_t size() const { return size_; }
 
@@ -122,6 +156,7 @@ class BASE_EXPORT LockMetricTagList {
  private:
   friend class LockMetricsRecorder;
   friend class LockMetricsRecorderTest;
+  friend class LockMetricTagTest;
   friend class TaggedMetricLock;
   friend class TaggedMetricLockTest;
 

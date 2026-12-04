@@ -21,20 +21,10 @@ namespace base {
 
 namespace {
 
-const LockMetricTag& GetTestCoreLockMetricTag() {
-  static constinit LockMetricTag tag("BaseLock.TestCoreLockTag");
-  return tag;
-}
-
-const LockMetricTag& GetTestCustomLockMetricTag() {
-  static constinit LockMetricTag tag("BaseLock.TestCustomLockTag");
-  return tag;
-}
-
-const LockMetricTag& GetTestOverrideCustomLockMetricTag() {
-  static constinit LockMetricTag tag("BaseLock.TestOverrideCustomTag");
-  return tag;
-}
+DEFINE_LOCK_METRIC_TAG(kTestCoreLockMetricTag, "BaseLock.TestCoreLockTag");
+DEFINE_LOCK_METRIC_TAG(kTestCustomLockMetricTag, "BaseLock.TestCustomLockTag");
+DEFINE_LOCK_METRIC_TAG(kTestOverrideCustomLockMetricTag,
+                       "BaseLock.TestOverrideCustomTag");
 
 // Helper to perform a loop of Acquire/Try/Release operations and track
 // acquisition count.
@@ -126,17 +116,15 @@ class TaggedMetricLockTest : public ::testing::Test {
   base::test::ScopedFeatureList scoped_feature_list_;
   MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample_;
 
-  const LockMetricTag& base_lock_tag() const {
-    return Lock::GetBaseLockMetricTag();
-  }
+  const LockMetricTag& base_lock_tag() const { return kBaseLockMetricTag; }
   const LockMetricTag& test_core_lock_tag() const {
-    return GetTestCoreLockMetricTag();
+    return kTestCoreLockMetricTag;
   }
   const LockMetricTag& test_custom_lock_tag() const {
-    return GetTestCustomLockMetricTag();
+    return kTestCustomLockMetricTag;
   }
   const LockMetricTag& test_override_custom_lock_tag() const {
-    return GetTestOverrideCustomLockMetricTag();
+    return kTestOverrideCustomLockMetricTag;
   }
 
   static const LockMetricTag* GetTag(const LockMetricTagList& tags,

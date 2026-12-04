@@ -52,11 +52,16 @@ namespace base {
 class LOCKABLE BASE_EXPORT TaggedMetricLock {
  public:
   explicit TaggedMetricLock(const LockMetricTag& core_tag)
-      : tag_list_(Lock::GetBaseLockMetricTag(), core_tag) {}
+      : tag_list_(kBaseLockMetricTag, core_tag) {
+    CHECK(!core_tag.is_none());
+  }
 
   TaggedMetricLock(const LockMetricTag& core_tag,
                    const LockMetricTag& custom_tag)
-      : tag_list_(Lock::GetBaseLockMetricTag(), core_tag, custom_tag) {}
+      : tag_list_(kBaseLockMetricTag, core_tag, custom_tag) {
+    CHECK(!core_tag.is_none());
+    CHECK(!custom_tag.is_none());
+  }
 
   TaggedMetricLock(const TaggedMetricLock&) = delete;
   TaggedMetricLock& operator=(const TaggedMetricLock&) = delete;
@@ -77,8 +82,9 @@ class LOCKABLE BASE_EXPORT TaggedMetricLock {
       EXCLUSIVE_LOCK_FUNCTION() {
     // Only allow overriding the custom tag for locks that have no custom tag.
     CHECK(!this->custom_tag().has_value());
+    CHECK(!custom_tag.is_none());
     lock_.Acquire(
-        LockMetricTagList(Lock::GetBaseLockMetricTag(), core_tag(), custom_tag),
+        LockMetricTagList(kBaseLockMetricTag, core_tag(), custom_tag),
         tracking);
   }
 

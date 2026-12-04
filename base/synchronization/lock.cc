@@ -28,8 +28,7 @@
 namespace base {
 namespace {
 
-constexpr LockMetricTag g_base_lock_tag("BaseLock");
-constexpr LockMetricTagList g_base_lock_tag_list{g_base_lock_tag};
+constexpr LockMetricTagList g_base_lock_tag_list{kBaseLockMetricTag};
 
 #if DCHECK_IS_ON()
 // List of locks held by a thread.
@@ -62,11 +61,6 @@ int GetBaseLockSpinCount() {
 #endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace
-
-// static
-const LockMetricTag& Lock::GetBaseLockMetricTag() {
-  return g_base_lock_tag;
-}
 
 // static
 const LockMetricTagList& Lock::GetBaseLockMetricTagList() {

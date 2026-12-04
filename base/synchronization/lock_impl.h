@@ -33,6 +33,8 @@ class Lock;
 class ConditionVariable;
 class LockMetricTag;
 
+DEFINE_LOCK_METRIC_TAG(kBaseLockMetricTag, "BaseLock");
+
 namespace win {
 namespace internal {
 class AutoNativeLock;

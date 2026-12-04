@@ -42,4 +42,16 @@ void AutoLockWithTaggedMetricLock(TaggedMetricLock& lock) {
   AutoLock auto_lock(lock); // expected-error {{no matching constructor for initialization of 'AutoLock'}}
 }
 
+void LockMetricTagFromTemporary() {
+  LockMetricTag tag("BaseLock.Temporary"); // expected-error {{call to deleted constructor of 'LockMetricTag'}}
+}
+
+// expected-error@+2 {{call to consteval function 'base::LockMetricTag::LockMetricTag' is not a constant expression}}
+// expected-error@+1 {{constexpr variable 'kEmptyTag' must be initialized by a constant expression}}
+DEFINE_LOCK_METRIC_TAG(kEmptyTag, "");
+
+void EmptyLockMetricTagList() {
+  constexpr LockMetricTagList kEmptyList{kLockMetricTagNone}; // expected-error {{constexpr variable 'kEmptyList' must be initialized by a constant expression}}
+}
+
 }  // namespace base
