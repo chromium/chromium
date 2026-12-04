@@ -3,10 +3,8 @@
 // found in the LICENSE file.
 
 import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
-import {dedupingMixin as litDedupingMixin} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import {dedupingMixin} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-import {dedupingMixin as polymerDedupingMixin} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {loadTimeData} from './i18n_setup.js';
 
@@ -523,37 +521,7 @@ export class Router {
 
 type Constructor<T> = new (...args: any[]) => T;
 
-export const RouteObserverMixin = polymerDedupingMixin(
-    <T extends Constructor<PolymerElement>>(superClass: T): T&
-    Constructor<RouteObserverMixinInterface> => {
-      class RouteObserverMixin extends superClass implements
-          RouteObserverMixinInterface {
-        override connectedCallback() {
-          super.connectedCallback();
-
-          assert(routerInstance);
-          routerInstance.addObserver(this);
-
-          // Emulating Polymer data bindings, the observer is called when the
-          // element starts observing the route.
-          this.currentRouteChanged(routerInstance.currentRoute, undefined);
-        }
-
-        override disconnectedCallback() {
-          super.disconnectedCallback();
-
-          assert(routerInstance);
-          routerInstance.removeObserver(this);
-        }
-
-        currentRouteChanged(_newRoute: Route, _oldRoute?: Route) {
-          assertNotReached();
-        }
-      }
-      return RouteObserverMixin;
-    });
-
-export const RouteObserverMixinLit = litDedupingMixin(
+export const RouteObserverMixinLit = dedupingMixin(
     <T extends Constructor<CrLitElement>>(superClass: T): T&
     Constructor<RouteObserverMixinInterface> => {
       class RouteObserverMixinLit extends superClass implements

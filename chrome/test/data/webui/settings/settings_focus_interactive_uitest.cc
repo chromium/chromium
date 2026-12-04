@@ -19,10 +19,6 @@ IN_PROC_BROWSER_TEST_F(SettingsFocusTest, ContactInfoPageFocus) {
   RunTest("settings/contact_info_page_focus_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsFocusTest, CrFocusRowMixin) {
-  RunTest("settings/cr_focus_row_mixin_test.js", "mocha.run()");
-}
-
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, FocusListContainer) {
   RunTest("settings/focus_list_container_test.js", "mocha.run()");
 }
@@ -33,10 +29,6 @@ IN_PROC_BROWSER_TEST_F(SettingsFocusTest, PaymentsPageInteractive) {
 
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, PaymentsPageFocus) {
   RunTest("settings/payments_page_focus_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(SettingsFocusTest, SettingsViewMixin) {
-  RunTest("settings/settings_view_mixin_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, SettingsViewMixinLit) {

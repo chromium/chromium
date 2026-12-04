@@ -124,7 +124,6 @@ ts_library("library") {
     "//chrome/test/data/webui:build_ts",
     "//chrome/test/data/webui/cr_elements:build_ts",
     "//chrome/test/data/webui/lens:build_ts",
-    "//chrome/test/data/webui/settings:build_ts",
     "//ui/webui/resources/cr_elements:build_ts",
   ]
 

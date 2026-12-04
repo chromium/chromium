@@ -2,22 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
-import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-import type {SettingsCollapseRadioButtonElement, SettingsRadioGroupElement, SettingsCookiesPageElement} from 'chrome://settings/lazy_load.js';
-import {ContentSettingsTypes, SITE_EXCEPTION_WILDCARD, SiteSettingsBrowserProxyImpl,ThirdPartyCookieBlockingSetting} from 'chrome://settings/lazy_load.js';
+import type {SettingsCollapseRadioButtonElement, SettingsCookiesPageElement, SettingsRadioGroupElement} from 'chrome://settings/lazy_load.js';
+import {ContentSettingsTypes, SITE_EXCEPTION_WILDCARD, SiteSettingsBrowserProxyImpl, ThirdPartyCookieBlockingSetting} from 'chrome://settings/lazy_load.js';
 import type {SettingsToggleButtonElement} from 'chrome://settings/settings.js';
 import {loadTimeData, MetricsBrowserProxyImpl, PrefsBrowserProxy, PrefService, PrivacyElementInteractions, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
 import {createContentSettingTypeToValuePair, createRawSiteException, createSiteSettingsPrefs} from './test_util.js';
-
-// clang-format on
 
 function getInitialPrefs(): chrome.settingsPrivate.PrefObject[] {
   return [
@@ -104,8 +99,7 @@ suite('CookiesPageTest', function() {
         page.shadowRoot.querySelector('settings-subpage')!.pageTitle);
   });
 
-  test('ElementVisibility', async function() {
-    await flushTasks();
+  test('ElementVisibility', function() {
     assertTrue(isChildVisible(page, '#explanationText'));
     assertTrue(isChildVisible(page, '#generalControls'));
     assertTrue(isChildVisible(page, '#additionalProtections'));
@@ -285,7 +279,6 @@ suite('ExceptionsList', function() {
     siteSettingsBrowserProxy.setPrefs(exceptionPrefs);
     await siteSettingsBrowserProxy.whenCalled('getExceptionList');
     await microtasksFinished();
-    flush();
 
     const exceptionList = page.shadowRoot.querySelector('site-list');
     assertTrue(!!exceptionList);
@@ -293,7 +286,6 @@ suite('ExceptionsList', function() {
 
     page.searchTerm = 'unrelated.com';
     await microtasksFinished();
-    flush();
 
     assertFalse(isChildVisible(exceptionList, 'site-list-entry'));
   });

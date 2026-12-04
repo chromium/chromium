@@ -145,10 +145,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, WalletablePassDetectionToggle) {
   RunTest("settings/walletable_pass_detection_toggle_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsTest, WebUiListenerMixin) {
-  RunTest("settings/web_ui_listener_mixin_test.js", "mocha.run()");
-}
-
 IN_PROC_BROWSER_TEST_F(SettingsTest, BatteryPage) {
   RunTest("settings/battery_page_test.js", "mocha.run()");
 }
@@ -184,10 +180,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, ControlledButton) {
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, ControlledRadioButton) {
   RunTest("settings/controlled_radio_button_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(SettingsTest, CrLazyRender) {
-  RunTest("settings/cr_lazy_render_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, CrPolicyPrefIndicator) {
@@ -307,10 +299,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, HomePageIndex) {
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, HomeUrlInput) {
   RunTest("settings/home_url_input_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(SettingsTest, ListPropertyUpdateMixin) {
-  RunTest("settings/list_property_update_mixin_test.js", "mocha.run()");
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -479,10 +467,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, PrefKeyObserverMixinLit) {
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, PrefService) {
   RunTest("settings/pref_service_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(SettingsTest, PrefServiceObserverMixin) {
-  RunTest("settings/pref_service_observer_mixin_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, PrefServiceObserverMixinLit) {
@@ -1201,10 +1185,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, Search) {
   RunTest("settings/search_settings_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsTest, SearchableViewContainerMixin) {
-  RunTest("settings/searchable_view_container_mixin_test.js", "mocha.run()");
-}
-
 IN_PROC_BROWSER_TEST_F(SettingsTest, SearchableViewContainerMixinLit) {
   RunTest("settings/searchable_view_container_mixin_lit_test.js",
           "mocha.run()");
@@ -1343,10 +1323,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, DISABLED_SiteListChromeOS) {
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, SiteListEntry) {
   RunTest("settings/site_list_entry_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(SettingsTest, SiteSettingsMixin) {
-  RunTest("settings/site_settings_mixin_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, SiteSettingsMixinLit) {
