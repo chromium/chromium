@@ -428,7 +428,7 @@ ViewTransitionStyleTracker::ViewTransitionStyleTracker(
     const blink::ViewTransitionToken& transition_token,
     const HeapVector<Member<ShadowRoot>>* shadow_roots)
     : document_(element.GetDocument()),
-      element_(element),
+      element_(element.IsDocumentElement() ? nullptr : &element),
       transition_token_(transition_token),
       device_pixel_ratio_(DevicePixelRatioFromDocument(element.GetDocument())) {
   participating_tree_roots_.insert(&element.GetTreeScope());
@@ -765,7 +765,7 @@ void ViewTransitionStyleTracker::AddTransitionElementsFromCSSRecursive(
     DCHECK(node->IsElementNode());
     auto* element = To<Element>(node);
 
-    const Element* scope = OriginatingElement();
+    const Element* scope = Scope();
     const bool is_in_flat_tree_scope =
         scope &&
         (scope->IsDocumentElement() ||
@@ -940,7 +940,7 @@ bool ViewTransitionStyleTracker::HasContainmentBoundary(
   // There are several discrepancies between the element hierarchy and
   // layout hierarchy that need to be taken into account to ensure that we
   // properly scan the correct range.
-  const Element* scope_element = OriginatingElement();
+  const Element* scope_element = Scope();
   Node* root_node = root_object.GetNode();
   while (node != root_node) {
     if (Element* element = DynamicTo<Element>(node)) {
@@ -1104,7 +1104,7 @@ bool ViewTransitionStyleTracker::Capture(bool snap_browser_controls) {
     if (element->IsDocumentElement()) {
       is_root_transitioning_ = true;
     }
-    if (element == OriginatingElement()) {
+    if (element == Scope()) {
       scope_tag_ = name;
     }
   }
@@ -1170,11 +1170,11 @@ void ViewTransitionStyleTracker::SetCaptureRectsFromCompositor(
     // This rect no longer matters.
     element_data->cached_captured_rect_in_layout_space.reset();
 
-    auto* originating_element = OriginatingElement();
-    if (!originating_element) {
+    auto* scope = Scope();
+    if (!scope) {
       continue;
     }
-    auto* pseudo_element = originating_element->GetStyledPseudoElement(
+    auto* pseudo_element = scope->GetStyledPseudoElement(
         PseudoId::kPseudoIdViewTransitionOld, entry.key);
     if (!pseudo_element) {
       continue;
@@ -1536,7 +1536,7 @@ bool ViewTransitionStyleTracker::RunPostPrePaintSteps() {
   CHECK_NE(state_, State::kFinished);
 
   // Abort if the originating element is not there.
-  Element* scope = OriginatingElement();
+  Element* scope = Scope();
   if (!scope) {
     return false;
   }
@@ -1693,7 +1693,7 @@ bool ViewTransitionStyleTracker::RunPostPrePaintStepsForElement(
     return true;
   }
 
-  Element* scope = OriginatingElement();
+  Element* scope = Scope();
   DCHECK(scope);
   auto* layout_object = element_data->target_element->GetLayoutObject();
   if (!layout_object) {
@@ -1926,7 +1926,7 @@ gfx::Transform ViewTransitionStyleTracker::ComputeTransformForParticipant(
       << first_fragment.PaintOffset();
   auto paint_properties = first_fragment.LocalBorderBoxProperties();
 
-  auto* scope = OriginatingElement();
+  auto* scope = Scope();
   LayoutBox* scope_box = scope->IsDocumentElement()
                              ? scope->GetDocument().GetLayoutView()
                              : DynamicTo<LayoutBox>(scope->GetLayoutObject());
@@ -1958,8 +1958,8 @@ gfx::Transform ViewTransitionStyleTracker::ComputeTransformForParticipant(
 }
 
 bool ViewTransitionStyleTracker::HasActiveAnimations() const {
-  auto* originating_element = OriginatingElement();
-  if (!originating_element) {
+  auto* scope = Scope();
+  if (!scope) {
     return false;
   }
 
@@ -1979,8 +1979,7 @@ bool ViewTransitionStyleTracker::HasActiveAnimations() const {
     }
     return false;
   };
-  return !!ViewTransitionUtils::FindPseudoIf(*originating_element,
-                                             pseudo_has_animation);
+  return !!ViewTransitionUtils::FindPseudoIf(*scope, pseudo_has_animation);
 }
 
 PaintPropertyChangeType ViewTransitionStyleTracker::UpdateCaptureClip(
@@ -2301,9 +2300,9 @@ bool ViewTransitionStyleTracker::SnapshotRootDidChangeSize() const {
 void ViewTransitionStyleTracker::InvalidatePseudoStyle() {
   ua_style_sheet_ = nullptr;
 
-  if (Element* originating_element = OriginatingElement()) {
+  if (Element* scope = Scope()) {
     if (PseudoElement* pseudo_element =
-            originating_element->GetPseudoElement(kPseudoIdViewTransition)) {
+            scope->GetPseudoElement(kPseudoIdViewTransition)) {
       pseudo_element->SetNeedsStyleRecalc(
           kSubtreeStyleChange, StyleChangeReasonForTracing::Create(
                                    style_change_reason::kViewTransition));
@@ -2312,17 +2311,14 @@ void ViewTransitionStyleTracker::InvalidatePseudoStyle() {
 }
 
 void ViewTransitionStyleTracker::InvalidateStyleAndCompositing() {
-  auto* originating_element = OriginatingElement();
-  if (!originating_element) {
-    return;
-  }
-
   // This is needed even if the pseudo-element tree isn't generated, since it
   // ensures that the lifecycle reruns to apply the paint property updates
   // below (e.g. if the root is the only participant).
-  originating_element->SetNeedsStyleRecalc(
-      kLocalStyleChange, StyleChangeReasonForTracing::Create(
-                             style_change_reason::kViewTransition));
+  if (auto* scope = Scope()) {
+    scope->SetNeedsStyleRecalc(kLocalStyleChange,
+                               StyleChangeReasonForTracing::Create(
+                                   style_change_reason::kViewTransition));
+  }
 
   InvalidatePseudoStyle();
 
@@ -2694,7 +2690,7 @@ void ViewTransitionStyleTracker::SnapBrowserControlsToFullyShown() {
   }
 }
 
-Element* ViewTransitionStyleTracker::OriginatingElement() const {
+Element* ViewTransitionStyleTracker::Scope() const {
   return element_ ? element_.Get() : document_->documentElement();
 }
 
@@ -2737,7 +2733,7 @@ gfx::Transform ViewTransitionStyleTracker::ContainerProperties::
 }
 
 bool ViewTransitionStyleTracker::NeedsSnapshotForCapture() const {
-  auto* element = OriginatingElement();
+  auto* element = Scope();
   if (!element) {
     return false;
   }

@@ -457,7 +457,7 @@ class ViewTransitionStyleTracker
   // This is the scope element in the case of a scoped transition, or the
   // root (html) element in the case of a document transition. It can be null
   // in the rare case that the root element has been removed from the DOM.
-  Element* OriginatingElement() const;
+  Element* Scope() const;
 
   // Returns true if we have potentially created pseudo-elements that should not
   // be exposed via getComputedStyle or should not have author styles applied.

@@ -3562,4 +3562,47 @@ TEST_P(ViewTransitionTest, SubframeAndMainFrameTransitionWithScrollbar) {
   UpdateAllLifecyclePhasesForTest();
 }
 
+TEST_P(ViewTransitionTest, ReplaceDocumentElementAndSkipClearsPseudo) {
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  // Removing old <html> destroys its ::view-transition; style recalc creates a
+  // new one on the replacement <html> while the transition is still active.
+  Element* old_root = GetDocument().documentElement();
+  Element* new_root = GetDocument().CreateRawElement(html_names::kHTMLTag);
+  GetDocument().replaceChild(new_root, old_root, ASSERT_NO_EXCEPTION);
+  GetDocument().UpdateStyleAndLayoutTree();
+  EXPECT_FALSE(old_root->GetPseudoElement(kPseudoIdViewTransition));
+  ASSERT_TRUE(new_root->GetPseudoElement(kPseudoIdViewTransition));
+
+  // Skipping must invalidate the live <html>, not the detached original one.
+  transition->skipTransition();
+  GetDocument().UpdateStyleAndLayoutTree();
+  EXPECT_FALSE(new_root->GetPseudoElement(kPseudoIdViewTransition));
+}
+
+TEST_P(ViewTransitionTest, ReplaceDocumentElementAbortsAndClearsPseudo) {
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  // By default :root participates, so replacing <html> detaches it. The next
+  // full frame auto-aborts and clears ::view-transition from the new <html>.
+  Element* new_root = GetDocument().CreateRawElement(html_names::kHTMLTag);
+  GetDocument().replaceChild(new_root, GetDocument().documentElement(),
+                             ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetState(transition), State::kAborted);
+  EXPECT_FALSE(new_root->GetPseudoElement(kPseudoIdViewTransition));
+}
+
 }  // namespace blink
