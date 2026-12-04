@@ -45,11 +45,13 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/network_connection_change_simulator.h"
+#include "net/base/filename_util.h"
 #include "net/base/ip_address.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_switches.h"
@@ -71,6 +73,7 @@ enum class PredictionModelsFetcherRemoteResponseType {
   kSuccessfulWithNoModelUpdate = 4,
   kSuccessfulWithNullModel = 5,
   kUnsuccessful = 6,
+  kSuccessfulWithFileDownloadUrl = 7,
 };
 
 }  // namespace
@@ -150,6 +153,14 @@ class PredictionManagerBrowserTestBase : public InProcessBrowserTest {
     models_server_->RegisterRequestHandler(base::BindRepeating(
         &PredictionManagerBrowserTestBase::HandleGetModelsRequest,
         base::Unretained(this)));
+
+    base::FilePath src_dir;
+    ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &src_dir));
+    const base::FilePath local_model_file_path =
+        src_dir.AppendASCII("optimization_guide")
+            .AppendASCII("signed_valid_model.crx3");
+    ASSERT_TRUE(base::PathExists(local_model_file_path));
+    local_model_file_url_ = net::FilePathToFileURL(local_model_file_path);
 
     ASSERT_TRUE(models_server_->Start());
     InProcessBrowserTest::SetUp();
@@ -282,6 +293,10 @@ class PredictionManagerBrowserTestBase : public InProcessBrowserTest {
     } else if (response_type_ ==
                PredictionModelsFetcherRemoteResponseType::kUnsuccessful) {
       response->set_code(net::HTTP_NOT_FOUND);
+    } else if (response_type_ == PredictionModelsFetcherRemoteResponseType::
+                                     kSuccessfulWithFileDownloadUrl) {
+      get_models_response->mutable_models(0)->mutable_model()->set_download_url(
+          local_model_file_url_.spec());
     }
 
     std::string serialized_response;
@@ -291,6 +306,7 @@ class PredictionManagerBrowserTestBase : public InProcessBrowserTest {
   }
 
   GURL model_file_url_;
+  GURL local_model_file_url_;
   GURL model_file_with_good_additional_file_url_;
   GURL model_file_with_nonexistent_additional_file_url_;
   GURL https_url_with_content_, https_url_without_content_;
@@ -530,6 +546,70 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // An unverified file should not notify us that it's ready.
   histogram_tester.ExpectTotalCount(
       "OptimizationGuide.PredictionModelUpdateVersion.PainfulPageLoad", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
+                       TestNonHttpsDownloadUrlRejected) {
+  content::NetworkConnectionChangeSimulator().SetConnectionType(
+      net::NetworkChangeNotifier::ConnectionType::CONNECTION_ETHERNET);
+
+  {
+    base::HistogramTester histogram_tester;
+
+    SetResponseType(PredictionModelsFetcherRemoteResponseType::
+                        kSuccessfulWithFileDownloadUrl);
+    SetUpNoModelInfoReceival(model_file_observer());
+
+    RegisterModelFileObserverWithKeyedService();
+
+    RetryForHistogramUntilCountReached(
+        &histogram_tester,
+        "OptimizationGuide.PredictionModelFetcher.GetModelsResponse.Status", 1);
+    RetryForHistogramUntilCountReached(
+        &histogram_tester,
+        "OptimizationGuide.PredictionManager.ModelDeliveryEvents."
+        "PainfulPageLoad",
+        2);
+    base::RunLoop().RunUntilIdle();
+
+    EXPECT_THAT(
+        histogram_tester.GetAllSamples("OptimizationGuide.PredictionManager."
+                                       "ModelDeliveryEvents.PainfulPageLoad"),
+        testing::UnorderedElementsAre(
+            base::Bucket(static_cast<base::HistogramBase::Sample32>(
+                             ModelDeliveryEvent::kGetModelsRequest),
+                         1),
+            base::Bucket(static_cast<base::HistogramBase::Sample32>(
+                             ModelDeliveryEvent::kDownloadURLInvalid),
+                         1)));
+    histogram_tester.ExpectTotalCount(
+        "OptimizationGuide.PredictionModelDownloadManager.State."
+        "PainfulPageLoad",
+        0);
+    histogram_tester.ExpectTotalCount(
+        "OptimizationGuide.PredictionModelDownloadManager.DownloadStatus", 0);
+    histogram_tester.ExpectTotalCount(
+        "OptimizationGuide.PredictionModelUpdateVersion.PainfulPageLoad", 0);
+  }
+
+  // Verify that a subsequent valid HTTPS model download URL succeeds
+  // end-to-end.
+  base::HistogramTester histogram_tester;
+  base::RunLoop run_loop;
+  SetResponseType(
+      PredictionModelsFetcherRemoteResponseType::kSuccessfulWithValidModelFile);
+  SetUpValidModelInfoReceival(model_file_observer(), &run_loop);
+  GetPredictionManager()
+      ->GetPredictionModelFetchTimerForTesting()
+      ->ScheduleImmediateFetchForTesting();
+  {
+    base::test::ScopedRunLoopTimeout file_download_timeout(
+        FROM_HERE, kModelFileDownloadTimeout);
+    run_loop.Run();
+  }
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PredictionModelDownloadManager.DownloadStatus",
+      PredictionModelDownloadStatus::kSuccess, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
