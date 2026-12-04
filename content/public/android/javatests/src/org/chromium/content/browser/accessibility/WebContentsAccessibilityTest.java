@@ -6205,7 +6205,6 @@ public class WebContentsAccessibilityTest {
     /** Test that the performAction for ACTION_SHOW_ON_SCREEN works properly with accessibility. */
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/1294296")
     public void testPerformAction_showOnScreen() throws Throwable {
         // Build a simple web page with a scrollable view.
         setupTestFromFile("content/test/data/android/scroll_element_offscreen.html");
@@ -6214,7 +6213,6 @@ public class WebContentsAccessibilityTest {
         int vvid = waitForNodeMatching(sTextMatcher, "Example Text 77");
         mNodeInfo = createAccessibilityNodeInfo(vvid);
         Assert.assertNotNull(NODE_TIMEOUT_ERROR, mNodeInfo);
-        Assert.assertNotNull(NODE_EXTRAS_UNCLIPPED_ERROR, mNodeInfo.getExtras());
         Rect originalBounds = new Rect(-1, -1, -1, -1);
         mNodeInfo.getBoundsInScreen(originalBounds);
         Assert.assertTrue(BOUNDING_BOX_ERROR, originalBounds.top > 0);
@@ -6223,27 +6221,29 @@ public class WebContentsAccessibilityTest {
                 OFFSCREEN_BUNDLE_EXTRA_ERROR,
                 mNodeInfo.getExtras().containsKey(EXTRAS_KEY_OFFSCREEN));
 
-        // Send an action and poll for update.
-        Assert.assertTrue(
-                performActionOnUiThread(
-                        vvid,
-                        ACTION_SHOW_ON_SCREEN,
-                        null,
-                        () -> {
-                            return !createAccessibilityNodeInfo(vvid)
-                                    .getExtras()
-                                    .containsKey(EXTRAS_KEY_OFFSCREEN);
-                        }));
-        mNodeInfo = createAccessibilityNodeInfo(vvid);
-        Rect updatedBounds = new Rect(-1, -1, -1, -1);
-        mNodeInfo.getBoundsInScreen(updatedBounds);
-
-        // Verify the bounds have decreased (moved up), and the offscreen extra has been removed.
-        Assert.assertTrue(BOUNDING_BOX_ERROR, originalBounds.top > updatedBounds.top);
-        Assert.assertTrue(BOUNDING_BOX_ERROR, originalBounds.bottom > updatedBounds.bottom);
-        Assert.assertFalse(
-                OFFSCREEN_BUNDLE_EXTRA_ERROR,
-                mNodeInfo.getExtras().containsKey(EXTRAS_KEY_OFFSCREEN));
+        // Send an action and poll until scroll offset, bounds, and offscreen state converge.
+        Assert.assertTrue(performActionOnUiThread(vvid, ACTION_SHOW_ON_SCREEN, null));
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    float scrollY = mActivityTestRule.mWcax.getScrollYForTesting();
+                    Criteria.checkThat(scrollY, Matchers.greaterThan(0f));
+                    AccessibilityNodeInfoCompat info = createAccessibilityNodeInfo(vvid);
+                    Criteria.checkThat(NODE_TIMEOUT_ERROR, info, Matchers.notNullValue());
+                    Criteria.checkThat(
+                            OFFSCREEN_BUNDLE_EXTRA_ERROR,
+                            info.getExtras().containsKey(EXTRAS_KEY_OFFSCREEN),
+                            Matchers.is(false));
+                    Rect updatedBounds = new Rect();
+                    info.getBoundsInScreen(updatedBounds);
+                    Criteria.checkThat(
+                            BOUNDING_BOX_ERROR,
+                            updatedBounds.top,
+                            Matchers.lessThan(originalBounds.top));
+                    Criteria.checkThat(
+                            BOUNDING_BOX_ERROR,
+                            updatedBounds.bottom,
+                            Matchers.lessThan(originalBounds.bottom));
+                });
     }
 
     /**
