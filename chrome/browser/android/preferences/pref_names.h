@@ -47,6 +47,21 @@ inline constexpr char kReaderModeActionSuppressionCount[] =
 inline constexpr char kReaderModeActionSuppressionEndTimestamp[] =
     "reader_mode.action_suppression_end_timestamp";
 
+// Boolean that is false while the Synced Set Up cross-device setting import
+// (for all settings, including NTP settings) is still pending after the First
+// Run Experience, and true once it has finished. Migrated from the Android
+// SharedPreferences key "Chrome.CrossDeviceImport.FinishedAllSettings".
+inline constexpr char kCrossDeviceImportFinishedAllSettings[] =
+    "cross_device_import.finished_all_settings";
+
+// Boolean that is true once the Synced Set Up cross-device setting import for
+// settings that affect non-NTP pages has finished. Migrated from the Android
+// SharedPreferences key "Chrome.CrossDeviceImport.FinishedNonNtpSettings" (or,
+// if that is unset, the older
+// "Chrome.CrossDeviceImport.FinishedBottomOmnibox").
+inline constexpr char kCrossDeviceImportFinishedNonNtpSettings[] =
+    "cross_device_import.finished_non_ntp_settings";
+
 }  // namespace prefs
 
 #endif  // CHROME_BROWSER_ANDROID_PREFERENCES_PREF_NAMES_H_

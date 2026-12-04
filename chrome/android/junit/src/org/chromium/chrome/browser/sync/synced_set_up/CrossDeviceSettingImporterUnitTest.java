@@ -50,7 +50,6 @@ import org.robolectric.android.controller.ActivityController;
 
 import org.chromium.base.Callback;
 import org.chromium.base.FeatureOverrides;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -132,7 +131,8 @@ public class CrossDeviceSettingImporterUnitTest {
     @Mock private Tab mTab;
     @Mock private Tab mTab2;
     @Mock private Profile mProfile;
-    @Mock private PrefService mPrefService;
+    // In-memory PrefService, so that prefs written by the importer can be read back.
+    private final PrefService mPrefService = spy(PrefService.createForTesting());
     @Mock private HomeModulesConfigManager mHomeModulesConfigManager;
     @Mock private CrossDevicePrefTracker mCrossDevicePrefTracker;
     @Mock private CrossDeviceThemeTracker.Natives mCrossDeviceThemeTrackerNatives;
@@ -171,12 +171,11 @@ public class CrossDeviceSettingImporterUnitTest {
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.NTP_URL);
 
         // SharedPreferences setup.
-        SharedPreferencesManager sharedPrefManager = ChromeSharedPreferences.getInstance();
-        sharedPrefManager.disableKeyCheckerForTesting();
-        sharedPrefManager.writeBoolean(
-                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        sharedPrefManager.writeBoolean(
-                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        ChromeSharedPreferences.getInstance().disableKeyCheckerForTesting();
+
+        // Import state prefs.
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         // PrefService and ConfigManager mocks.
         UserPrefs.setPrefServiceForTesting(mPrefService);
@@ -223,25 +222,19 @@ public class CrossDeviceSettingImporterUnitTest {
         if (mUserActionTester != null) {
             mUserActionTester.tearDown();
         }
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_BOTTOM_OMNIBOX);
     }
 
     @Test
     public void testShowSnackbarAfterDialogs_noDialogs() {
         when(mModalDialogManager.isShowing()).thenReturn(false);
-        initializeCrossDeviceSettingImporter().showSnackbarAfterDialogs(mSnackbar, false);
+        initializeCrossDeviceSettingImporter().showSnackbarAfterDialogs(mProfile, mSnackbar, false);
         verify(mSnackbarManager).showSnackbar(mSnackbar);
     }
 
     @Test
     public void testShowSnackbarAfterDialogs_withDialog() {
         when(mModalDialogManager.isShowing()).thenReturn(true);
-        initializeCrossDeviceSettingImporter().showSnackbarAfterDialogs(mSnackbar, false);
+        initializeCrossDeviceSettingImporter().showSnackbarAfterDialogs(mProfile, mSnackbar, false);
         verify(mModalDialogManager).addObserver(mModalDialogManagerObserverCaptor.capture());
 
         // Simulate dialog dismissal.
@@ -253,7 +246,7 @@ public class CrossDeviceSettingImporterUnitTest {
     @Test
     public void testDestroy_RemovesModalDialogObserver() {
         when(mModalDialogManager.isShowing()).thenReturn(true);
-        initializeCrossDeviceSettingImporter().showSnackbarAfterDialogs(mSnackbar, false);
+        initializeCrossDeviceSettingImporter().showSnackbarAfterDialogs(mProfile, mSnackbar, false);
         verify(mModalDialogManager).addObserver(mModalDialogManagerObserverCaptor.capture());
 
         mCrossDeviceSettingImporter.destroy();
@@ -411,6 +404,8 @@ public class CrossDeviceSettingImporterUnitTest {
 
     @Test
     public void testPendingSnackbar_recreateSurvival_redoSnackbar() {
+        // Redo is offered after Undo restored the user's previous value.
+        mPrefService.setBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED, true);
         ActivityController<Activity> activityController =
                 Robolectric.buildActivity(Activity.class).setup();
         Activity activity1 = activityController.get();
@@ -510,7 +505,7 @@ public class CrossDeviceSettingImporterUnitTest {
         assertFalse(pending.isRedo);
         assertNull(pending.previousSettings);
         assertEquals(toApply, pending.settingsToApply);
-        assertTrue(CrossDeviceSettingImporter.shouldCreateImporter());
+        assertTrue(CrossDeviceSettingImporter.shouldCreateImporter(mProfile));
 
         Activity activity2 = activityController.get();
         CrossDeviceSettingImporter importer2 =
@@ -570,10 +565,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         importer.onTabChangeOrGainFocus(mTab);
         verify(mSnackbarManager, never()).showSnackbar(any());
-        assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+        assertTrue(mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
         assertEquals(pending, CrossDeviceSettingImporter.getPendingSnackbarForTesting());
 
         importer.destroy();
@@ -862,10 +854,8 @@ public class CrossDeviceSettingImporterUnitTest {
 
     @Test
     public void testOnTabChange_TrackerReady_SettingsImported() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mCrossDevicePrefTracker.getNativePtr()).thenReturn(0L);
@@ -884,17 +874,13 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager).showSnackbar(any());
         assertTrue(
                 "The preference for having imported all settings should be set to true.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
     public void testOnTabChange_TrackerUnavailable_SetsImportedTrue() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus())
                 .thenReturn(ServiceStatus.SYNC_NOT_CONFIGURED);
@@ -909,9 +895,7 @@ public class CrossDeviceSettingImporterUnitTest {
         assertTrue(
                 "The preference for having imported all settings should be set to true even if "
                         + "the tracker is unavailable.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
@@ -951,16 +935,12 @@ public class CrossDeviceSettingImporterUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.XPLAT_SYNCED_SETUP_THEMES)
     public void testOnTabChange_AlreadyImported_NoSnackbar() {
-        SharedPreferencesManager sharedPrefManager = ChromeSharedPreferences.getInstance();
-        sharedPrefManager.writeBoolean(
-                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, true);
-        assertTrue(CrossDeviceSettingImporter.shouldCreateImporter());
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, true);
+        assertTrue(CrossDeviceSettingImporter.shouldCreateImporter(mProfile));
 
-        sharedPrefManager.writeBoolean(
-                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
-        sharedPrefManager.writeBoolean(
-                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, true);
-        assertFalse(CrossDeviceSettingImporter.shouldCreateImporter());
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, true);
+        assertFalse(CrossDeviceSettingImporter.shouldCreateImporter(mProfile));
 
         CrossDeviceSettingImporter.setPendingSnackbarForTesting(
                 new PendingSnackbar(
@@ -970,7 +950,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* hadThemeChange= */ false,
                         /* nonNtp= */ false,
                         INVALID_TASK_ID));
-        assertTrue(CrossDeviceSettingImporter.shouldCreateImporter());
+        assertTrue(CrossDeviceSettingImporter.shouldCreateImporter(mProfile));
         CrossDeviceSettingImporter.setPendingSnackbarForTesting(null);
 
         CrossDeviceSettingImporter importer = initializeCrossDeviceSettingImporter();
@@ -1007,10 +987,8 @@ public class CrossDeviceSettingImporterUnitTest {
 
     @Test
     public void testOnTabChange_TrackerReady_NonNtpSettingsImported() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mCrossDevicePrefTracker.getNativePtr()).thenReturn(0L);
@@ -1028,10 +1006,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager).showSnackbar(any());
         assertTrue(
                 "The preference for having imported non-NTP settings should be set to true.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS,
-                                false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS));
     }
 
     @Test
@@ -1041,15 +1016,14 @@ public class CrossDeviceSettingImporterUnitTest {
 
     @Test
     public void testAskToApplySettingImportIfNeeded_honorsImportedSettings() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, true);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, true);
 
         Map<String, Object> preferencesToApply = new HashMap<>();
         preferencesToApply.put(Pref.IS_OMNIBOX_IN_BOTTOM_POSITION, false);
         SyncedSetUpUtilsBridge.setCrossDeviceSettingsForTesting(preferencesToApply);
 
         // Even if there are diffs, it should return early if nonNtp=false because
-        // CROSS_DEVICE_IMPORTED_ALL_SETTINGS is true.
+        // CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS is true.
         initializeCrossDeviceSettingImporter()
                 .onDependenciesReady(
                         mCrossDevicePrefTracker, ServiceStatus.AVAILABLE, mProfile, mTab, true);
@@ -1059,8 +1033,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
     @Test
     public void testAskToApplySettingImportIfNeeded_honorsImportedNonNtpSettings() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, true);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, true);
 
         LocalStatePrefs.get().setBoolean(Pref.IS_OMNIBOX_IN_BOTTOM_POSITION, true);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
@@ -1070,35 +1043,6 @@ public class CrossDeviceSettingImporterUnitTest {
                         mCrossDevicePrefTracker, ServiceStatus.AVAILABLE, mProfile, mTab, true);
 
         verify(mSnackbarManager, never()).showSnackbar(any());
-    }
-
-    @Test
-    public void testMigration_FromBottomOmniboxToNonNtpSettings() {
-        // Old key was set, new key was not yet set.
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_BOTTOM_OMNIBOX, true);
-
-        LocalStatePrefs.get().setBoolean(Pref.IS_OMNIBOX_IN_BOTTOM_POSITION, true);
-        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
-
-        initializeCrossDeviceSettingImporter()
-                .onDependenciesReady(
-                        mCrossDevicePrefTracker, ServiceStatus.AVAILABLE, mProfile, mTab, true);
-
-        // Should return early, migrate the key to true, and remove the old key.
-        verify(mSnackbarManager, never()).showSnackbar(any());
-        assertTrue(
-                "Old key value should migrate into CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS,
-                                false));
-        assertFalse(
-                "Deprecated CROSS_DEVICE_IMPORTED_BOTTOM_OMNIBOX key should be removed.",
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_BOTTOM_OMNIBOX));
     }
 
     @Test
@@ -1229,10 +1173,8 @@ public class CrossDeviceSettingImporterUnitTest {
     }
 
     private void doTestOnTabChange_TrackerNotReady_Waits(int status) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(status);
         when(mCrossDevicePrefTracker.getNativePtr()).thenReturn(0L);
@@ -1249,9 +1191,7 @@ public class CrossDeviceSettingImporterUnitTest {
         // Haven't imported yet.
         assertTrue(
                 "The preference for having imported all settings should not be set yet.",
-                !ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                !mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
 
         // Simulate tracker becoming ready.
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
@@ -1261,18 +1201,14 @@ public class CrossDeviceSettingImporterUnitTest {
         assertTrue(
                 "The preference for having imported all settings should be set once the "
                         + "tracker becomes ready.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.XPLAT_SYNCED_SETUP_THEMES)
     public void testOnTabChange_ThemesEnabled_TrackerReady_SettingsImported() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mCrossDevicePrefTracker.getNativePtr()).thenReturn(0L);
@@ -1288,18 +1224,14 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager).showSnackbar(any());
         assertTrue(
                 "The preference for having imported all settings should be set to true.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.XPLAT_SYNCED_SETUP_THEMES)
     public void testOnTabChange_ThemesEnabled_ThemeTrackerInitializing_WaitsAndImports() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mCrossDevicePrefTracker.getNativePtr()).thenReturn(0L);
@@ -1315,9 +1247,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager, never()).showSnackbar(any());
         assertTrue(
                 "Settings should not be marked imported yet while theme tracker is initializing.",
-                !ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                !mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
 
         // Simulate theme tracker becoming active.
         when(mCrossDeviceThemeTracker.getServiceStatus()).thenReturn(ACTIVE);
@@ -1327,18 +1257,14 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager).showSnackbar(any());
         assertTrue(
                 "Settings should be marked imported once theme tracker becomes active.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.XPLAT_SYNCED_SETUP_THEMES)
     public void testOnTabChange_ThemesEnabled_ThemeTrackerSyncDisabled_WaitsAndImports() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_NON_NTP_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mCrossDevicePrefTracker.getNativePtr()).thenReturn(0L);
@@ -1360,16 +1286,13 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager).showSnackbar(any());
         assertTrue(
                 "Settings should be marked imported when theme tracker is SYNC_DISABLED.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.XPLAT_SYNCED_SETUP_THEMES)
     public void testOnTabChange_ThemesEnabled_BothTrackersNotReady_WaitsAndThenImports() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false);
+        mPrefService.setBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS, false);
 
         when(mCrossDevicePrefTracker.getServiceStatus())
                 .thenReturn(ServiceStatus.WAITING_FOR_INITIAL_SYNC);
@@ -1396,9 +1319,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager).showSnackbar(any());
         assertTrue(
                 "Settings should be marked imported once both trackers are ready.",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+                mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
@@ -2000,10 +1921,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mCrossDeviceThemeTracker, never()).addObserver(any());
         // Preference import must NOT be stalled.
         verify(mSnackbarManager).showSnackbar(any());
-        assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+        assertTrue(mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test
@@ -2944,7 +2862,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager, times(1)).showSnackbar(any());
 
         // 4. Deliver fetched bitmap -> both theme and NTP card preferences are applied and
-        // CROSS_DEVICE_IMPORTED_ALL_SETTINGS is marked true.
+        // CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS is marked true.
         mBitmapCallbackCaptor.getValue().onResult(fetchedBitmap);
         verify(mImageFetcher).destroy();
         verify(mHomeModulesConfigManager).setPrefAllCardsEnabled(false);
@@ -2952,10 +2870,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager, times(2)).showSnackbar(mSnackbarCaptor.capture());
         assertEquals(
                 mActivity.getString(R.string.undo), mSnackbarCaptor.getValue().getActionText());
-        assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.CROSS_DEVICE_IMPORTED_ALL_SETTINGS, false));
+        assertTrue(mPrefService.getBoolean(Pref.CROSS_DEVICE_IMPORT_FINISHED_ALL_SETTINGS));
     }
 
     @Test

@@ -33,6 +33,10 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(prefs::kReaderModeActionSuppressionCount, 0);
   registry->RegisterInt64Pref(prefs::kReaderModeActionSuppressionEndTimestamp,
                               -1);
+  registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedAllSettings,
+                                true);
+  registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
+                                false);
 }
 
 void MigrateSharedPreferencesToProfilePrefs(
@@ -60,6 +64,27 @@ void MigrateSharedPreferencesToProfilePrefs(
   migrator.Migrate("Chrome.ReaderMode.ActionSuppressionEndTimestamp",
                    prefs::kReaderModeActionSuppressionEndTimestamp,
                    shared_preferences::SharedPreferenceType::kLong);
+
+  // Added 12/2026.
+  migrator.Migrate("Chrome.CrossDeviceImport.FinishedAllSettings",
+                   prefs::kCrossDeviceImportFinishedAllSettings,
+                   shared_preferences::SharedPreferenceType::kBoolean);
+  // The deprecated "FinishedBottomOmnibox" key was only read as the fallback
+  // for an unset "FinishedNonNtpSettings" key, so it is dropped if that key is
+  // set. This checks the key rather than the pref, since the migration below
+  // doesn't copy a value equal to the pref's default. Dropping the key from any
+  // profile is fine since its value is unused.
+  if (shared_preferences::ContainsKey(
+          "Chrome.CrossDeviceImport.FinishedNonNtpSettings")) {
+    shared_preferences::ClearKey(
+        "Chrome.CrossDeviceImport.FinishedBottomOmnibox");
+  }
+  migrator.Migrate("Chrome.CrossDeviceImport.FinishedNonNtpSettings",
+                   prefs::kCrossDeviceImportFinishedNonNtpSettings,
+                   shared_preferences::SharedPreferenceType::kBoolean);
+  migrator.Migrate("Chrome.CrossDeviceImport.FinishedBottomOmnibox",
+                   prefs::kCrossDeviceImportFinishedNonNtpSettings,
+                   shared_preferences::SharedPreferenceType::kBoolean);
 }
 
 }  // namespace android

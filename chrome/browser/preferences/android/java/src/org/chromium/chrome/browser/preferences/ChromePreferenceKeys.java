@@ -156,16 +156,6 @@ public final class ChromePreferenceKeys {
     public static final String CONTEXT_MENU_SEARCH_TAB_WITH_GOOGLE_LENS_CLICKED =
             "Chrome.ContextMenu.SearchTabWithGoogleLensClicked";
 
-    @Deprecated
-    public static final String CROSS_DEVICE_IMPORTED_BOTTOM_OMNIBOX =
-            "Chrome.CrossDeviceImport.FinishedBottomOmnibox";
-
-    public static final String CROSS_DEVICE_IMPORTED_ALL_SETTINGS =
-            "Chrome.CrossDeviceImport.FinishedAllSettings";
-
-    public static final String CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS =
-            "Chrome.CrossDeviceImport.FinishedNonNtpSettings";
-
     public static final String NTP_CUSTOMIZATION_BACKGROUND_ENABLED =
             "Chrome.Policy.NtpCustomBackgroundEnabled";
 
@@ -1042,9 +1032,12 @@ public final class ChromePreferenceKeys {
                 CLOUD_MANAGEMENT_DM_TOKEN,
                 COMMERCE_SUBSCRIPTIONS_CHROME_MANAGED_TIMESTAMP,
                 CONTEXT_MENU_SEARCH_TAB_WITH_GOOGLE_LENS_CLICKED,
-                CROSS_DEVICE_IMPORTED_BOTTOM_OMNIBOX,
-                CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS,
-                CROSS_DEVICE_IMPORTED_ALL_SETTINGS,
+                // Migrated 12/2026 to prefs::kCrossDeviceImportFinishedNonNtpSettings.
+                "Chrome.CrossDeviceImport.FinishedBottomOmnibox",
+                // Migrated 12/2026 to prefs::kCrossDeviceImportFinishedNonNtpSettings.
+                "Chrome.CrossDeviceImport.FinishedNonNtpSettings",
+                // Migrated 12/2026 to prefs::kCrossDeviceImportFinishedAllSettings.
+                "Chrome.CrossDeviceImport.FinishedAllSettings",
                 NTP_CUSTOMIZATION_BACKGROUND_ENABLED,
                 NTP_CUSTOMIZATION_POLICY_THEME_COLOR,
                 NTP_CUSTOMIZATION_BACKGROUND_TYPE,

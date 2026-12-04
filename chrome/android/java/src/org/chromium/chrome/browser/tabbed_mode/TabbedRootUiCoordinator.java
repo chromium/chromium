@@ -1680,7 +1680,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
             }
         }
         mCrossDeviceSettingImporter =
-                DeviceInfo.isDesktop() || !CrossDeviceSettingImporter.shouldCreateImporter()
+                DeviceInfo.isDesktop()
+                                || !CrossDeviceSettingImporter.shouldCreateImporter(originalProfile)
                         ? null
                         : new CrossDeviceSettingImporter(
                                 mActivityLifecycleDispatcher,

@@ -43,6 +43,12 @@ constexpr MigratedPref kMigratedPrefs[] = {
      prefs::kReaderModeActionSuppressionCount, kInt},
     {"Chrome.ReaderMode.ActionSuppressionEndTimestamp",
      prefs::kReaderModeActionSuppressionEndTimestamp, kLong},
+    {"Chrome.CrossDeviceImport.FinishedAllSettings",
+     prefs::kCrossDeviceImportFinishedAllSettings, kBoolean},
+    {"Chrome.CrossDeviceImport.FinishedNonNtpSettings",
+     prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
+    {"Chrome.CrossDeviceImport.FinishedBottomOmnibox",
+     prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
 };
 
 class BrowserPrefsAndroidTest : public testing::Test {
@@ -55,7 +61,10 @@ class BrowserPrefsAndroidTest : public testing::Test {
     ClearSharedPreferences();
   }
 
-  void TearDown() override { ClearSharedPreferences(); }
+  void TearDown() override {
+    RunPostedTasks();
+    ClearSharedPreferences();
+  }
 
   // Runs tasks posted so far, such as the reply to the prefs write.
   void RunPostedTasks() {
@@ -118,6 +127,51 @@ TEST_F(BrowserPrefsAndroidTest, Integration) {
   for (const MigratedPref& pref : kMigratedPrefs) {
     EXPECT_TRUE(prefs_.HasPrefPath(pref.pref_name)) << pref.pref_name;
   }
+}
+
+TEST_F(BrowserPrefsAndroidTest,
+       MigratesCrossDeviceImportBottomOmniboxFallback) {
+  constexpr char kImportedAllSettingsSharedPrefKey[] =
+      "Chrome.CrossDeviceImport.FinishedAllSettings";
+  constexpr char kImportedBottomOmniboxSharedPrefKey[] =
+      "Chrome.CrossDeviceImport.FinishedBottomOmnibox";
+  shared_prefs_.WriteBoolean(kImportedAllSettingsSharedPrefKey, false);
+  shared_prefs_.WriteBoolean(kImportedBottomOmniboxSharedPrefKey, true);
+
+  // Without a non-NTP key, the deprecated bottom omnibox key is copied into
+  // the non-NTP pref.
+  MigrateSharedPreferencesToProfilePrefs(&prefs_, initial_profile_path_);
+  EXPECT_TRUE(
+      prefs_.GetBoolean(prefs::kCrossDeviceImportFinishedNonNtpSettings));
+  EXPECT_TRUE(shared_prefs_.ContainsKey(kImportedBottomOmniboxSharedPrefKey));
+
+  // The keys are cleared once the prefs have been written.
+  RunPostedTasks();
+  EXPECT_FALSE(prefs_.GetBoolean(prefs::kCrossDeviceImportFinishedAllSettings));
+  EXPECT_TRUE(
+      prefs_.GetBoolean(prefs::kCrossDeviceImportFinishedNonNtpSettings));
+  EXPECT_FALSE(shared_prefs_.ContainsKey(kImportedAllSettingsSharedPrefKey));
+  EXPECT_FALSE(shared_prefs_.ContainsKey(kImportedBottomOmniboxSharedPrefKey));
+}
+
+TEST_F(BrowserPrefsAndroidTest,
+       IgnoresCrossDeviceImportBottomOmniboxIfNonNtpSettingsKeySet) {
+  constexpr char kImportedNonNtpSettingsSharedPrefKey[] =
+      "Chrome.CrossDeviceImport.FinishedNonNtpSettings";
+  constexpr char kImportedBottomOmniboxSharedPrefKey[] =
+      "Chrome.CrossDeviceImport.FinishedBottomOmnibox";
+  shared_prefs_.WriteBoolean(kImportedNonNtpSettingsSharedPrefKey, false);
+  shared_prefs_.WriteBoolean(kImportedBottomOmniboxSharedPrefKey, true);
+
+  MigrateSharedPreferencesToProfilePrefs(&prefs_, initial_profile_path_);
+  RunPostedTasks();
+
+  // The non-NTP value equals the pref's default, so it isn't copied, but the
+  // deprecated bottom omnibox key must not be used as a fallback for it.
+  EXPECT_FALSE(
+      prefs_.GetBoolean(prefs::kCrossDeviceImportFinishedNonNtpSettings));
+  EXPECT_FALSE(shared_prefs_.ContainsKey(kImportedNonNtpSettingsSharedPrefKey));
+  EXPECT_FALSE(shared_prefs_.ContainsKey(kImportedBottomOmniboxSharedPrefKey));
 }
 
 }  // namespace
