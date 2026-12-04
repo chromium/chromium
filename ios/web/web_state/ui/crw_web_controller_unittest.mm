@@ -73,6 +73,7 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "third_party/ocmock/ocmock_extensions.h"
 #import "url/scheme_host_port.h"
+#import "url/url_constants.h"
 
 @interface CRWWebController (Testing)
 @property(nonatomic, readonly) CRWWKNavigationHandler* navigationHandler;
@@ -323,6 +324,38 @@ TEST_F(CRWWebControllerTest, TestPendingItem) {
 
   ASSERT_TRUE(item);
   EXPECT_EQ(kTestURLString, item->GetURL());
+}
+
+// Tests that loading a `javascript:` URL leaves `about:blank`, not the
+// `javascript:` URL, on the pending item.
+TEST_F(CRWWebControllerTest, LoadCurrentURLWithJavaScriptURLLoadsAboutBlank) {
+  NavigationManager::WebLoadParams params(GURL("javascript:alert(1)"));
+  params.transition_type = ui::PAGE_TRANSITION_TYPED;
+  web_state()->GetNavigationManager()->LoadURLWithParams(params);
+
+  EXPECT_FALSE(web_state()->GetVisibleURL().SchemeIs(url::kJavaScriptScheme));
+  NavigationItem* pending_item =
+      web_state()->GetNavigationManager()->GetPendingItem();
+  ASSERT_TRUE(pending_item);
+  EXPECT_EQ(GURL(url::kAboutBlankURL), pending_item->GetURL());
+  EXPECT_EQ(GURL(url::kAboutBlankURL), pending_item->GetVirtualURL());
+}
+
+// Tests that loading a `view-source:javascript:` URL does not unwrap it into a
+// `javascript:` URL on the pending item.
+TEST_F(CRWWebControllerTest,
+       LoadCurrentURLWithViewSourceJavaScriptURLDoesNotUnwrapJavaScript) {
+  const GURL view_source_js_url("view-source:javascript:alert(1)");
+  NavigationManager::WebLoadParams params(view_source_js_url);
+  params.transition_type = ui::PAGE_TRANSITION_TYPED;
+  web_state()->GetNavigationManager()->LoadURLWithParams(params);
+
+  EXPECT_FALSE(web_state()->GetVisibleURL().SchemeIs(url::kJavaScriptScheme));
+  NavigationItem* pending_item =
+      web_state()->GetNavigationManager()->GetPendingItem();
+  ASSERT_TRUE(pending_item);
+  EXPECT_EQ(view_source_js_url, pending_item->GetURL());
+  EXPECT_EQ(view_source_js_url, pending_item->GetVirtualURL());
 }
 
 // Tests allowsBackForwardNavigationGestures default value and negating this

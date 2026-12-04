@@ -43,10 +43,13 @@ class NavigationContextImpl;
 
 @property(nonatomic, weak) id<CRWWebRequestControllerDelegate> delegate;
 
-// Checks if a load request of the current navigation item should proceed. If
-// this returns `YES`, caller should create a webView and call
-// `loadRequestForCurrentNavigationItem`. Otherwise this will set the request
-// state to finished and call `didFinishWithURL` with failure.
+// Checks if a load request of the current navigation item should proceed.
+// Returns `NO` if the item's virtual URL is invalid; in that case this also
+// sets the request state to finished and calls `didFinishWithURL` with failure.
+// If this returns `YES`, caller should create a webView and call
+// `loadRequestForCurrentNavigationItem`. It is an error for either the virtual
+// URL or the navigation URL to have the `javascript:` scheme at this point;
+// such a load is aborted the same way.
 - (BOOL)maybeLoadRequestForCurrentNavigationItem;
 
 // Sets up WebUI for URL.
