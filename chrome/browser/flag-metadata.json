@@ -7830,11 +7830,6 @@
     "expiry_milestone": 163
   },
   {
-    "name": "on-startup-window-policy",
-    "owners": ["aishwaryarj@google.com", "zheliooo@google.com", "clank-large-form-factors@google.com"],
-    "expiry_milestone": 160
-  },
-  {
     "name": "one-step-aim-access",
     "owners": ["peterkang@google.com"],
     "expiry_milestone": 165

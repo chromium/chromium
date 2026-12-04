@@ -912,7 +912,7 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
 
     @Override
     public void closeWindows(List<Integer> instanceIds, @CloseWindowAppSource int source) {
-        if (MultiWindowUtils.isNewStartupWindowPolicyEnabled()) {
+        if (MultiWindowUtils.isOnStartupWindowPolicySupported()) {
             Set<Integer> activeInstanceIds =
                     MultiWindowUtils.getPersistedInstanceIds(PersistedInstanceType.ACTIVE);
             if (!activeInstanceIds.isEmpty() && instanceIds.containsAll(activeInstanceIds)) {
@@ -969,13 +969,13 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
             assumeNonNull(mTabModelOrchestratorSupplier.get()).cleanupInstance(instanceId);
         } else {
             // Windows closed via keyboard shortcut (ctrl+shift+w) or menu are marked for deletion
-            // only when the new startup window policy is enabled (so they are available on Recent
+            // only when the on-startup window policy is supported (so they are available on Recent
             // Tabs, but excluded from MRU instance ID allocation).
             boolean isShortcutOrMenu =
                     source == CloseWindowAppSource.KEYBOARD_SHORTCUT
                             || source == CloseWindowAppSource.MENU;
             boolean markedForDeletion =
-                    !isShortcutOrMenu || MultiWindowUtils.isNewStartupWindowPolicyEnabled();
+                    !isShortcutOrMenu || MultiWindowUtils.isOnStartupWindowPolicySupported();
             ChromeMultiInstancePersistentStore.writeMarkedForDeletion(
                     instanceId, markedForDeletion);
             ChromeMultiInstancePersistentStore.writeIsRecoverable(instanceId, false);
@@ -1285,10 +1285,10 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
         // alive (!isFinishing()), the instance remains active and recoverable.
         if (!mActivity.isFinishing()) return true;
 
-        // SessionStartupPolicy.RESTORE_ALL signifies that the session is terminating in bulk
-        // (e.g. app quit), requiring non-empty instances to be preserved for recovery on next
-        // launch.
-        return MultiWindowUtils.isNewStartupWindowPolicyEnabled()
+        // When the on-startup window policy is supported, SessionStartupPolicy.RESTORE_ALL
+        // signifies that the session is terminating in bulk (e.g. app quit), requiring non-empty
+        // instances to be preserved for recovery on next launch.
+        return MultiWindowUtils.isOnStartupWindowPolicySupported()
                 && ChromeMultiInstancePersistentStore.readSessionStartupPolicy()
                         == SessionStartupPolicy.RESTORE_ALL
                 && !MultiWindowUtils.hasNoNormalTabs(instanceId);

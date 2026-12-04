@@ -292,7 +292,7 @@ class ChromeMultiInstancePersistentStore extends MultiInstancePersistentStore {
 
     static void writeIsRecoverable(int instanceId, boolean isRecoverable) {
         if ((MultiWindowUtils.isSessionRestoreAfterCrashEnabled()
-                        || MultiWindowUtils.isNewStartupWindowPolicyEnabled())
+                        || MultiWindowUtils.isOnStartupWindowPolicySupported())
                 && hasInstance(instanceId)) {
             assert sData != null;
             putInstance(

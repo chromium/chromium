@@ -1419,7 +1419,6 @@ public class MultiInstanceOrchestratorImplUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.ON_STARTUP_WINDOW_POLICY)
     public void testOnInitialize_restoreAll_restoresWindows() {
         // Setup.
         ((MultiInstanceOrchestratorImpl) mMultiInstanceOrchestrator).clearAssignmentsForTesting();

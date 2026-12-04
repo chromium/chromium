@@ -7690,10 +7690,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kSessionRestoreAfterCrashDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kSessionRestoreAfterCrash)},
 
-    {"on-startup-window-policy", flag_descriptions::kOnStartupWindowPolicyName,
-     flag_descriptions::kOnStartupWindowPolicyDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(chrome::android::kOnStartupWindowPolicy)},
-
     {"sync-restore-on-startup-pref",
      flag_descriptions::kSyncRestoreOnStartupPrefName,
      flag_descriptions::kSyncRestoreOnStartupPrefDescription, kOsAndroid,

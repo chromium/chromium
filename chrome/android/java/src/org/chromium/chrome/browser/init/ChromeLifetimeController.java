@@ -79,12 +79,12 @@ class ChromeLifetimeController
         // when applicable.
         TabbedStartupCoordinator.onSessionTerminated(SessionStartupPolicy.RESTORE_ALL);
 
-        // Tell all Chrome Activities to finish themselves. When startup window policy is enabled,
-        // the feature supports restoring all windows/tasks on subsequent launch, making it safe to
+        // Tell all Chrome Activities to finish themselves. When the on-startup window policy is
+        // supported, all windows/tasks can be restored on subsequent launch, making it safe to
         // remove tasks from Android Recents so they do not linger as stray tasks or interfere with
         // instance allocation on restart.
         boolean removeTask =
-                MultiWindowUtils.isNewStartupWindowPolicyEnabled()
+                MultiWindowUtils.isOnStartupWindowPolicySupported()
                         || MultiWindowUtils.isRestoreOnStartupPrefSupported();
         for (Activity activity : ApplicationStatus.getRunningActivities()) {
             ApplicationStatus.registerStateListenerForActivity(this, activity);

@@ -1655,12 +1655,12 @@ public class MultiWindowUtils implements ActivityStateListener {
     }
 
     /**
-     * Returns whether the new startup window policy feature is enabled.
+     * Returns whether the on-startup window policy is supported on the current device.
      *
-     * @return {@code true} if the feature is enabled; {@code false} otherwise.
+     * @return {@code true} if supported; {@code false} otherwise.
      */
-    public static boolean isNewStartupWindowPolicyEnabled() {
-        return ChromeFeatureList.sOnStartupWindowPolicy.isEnabled() && DeviceInfo.isDesktop();
+    public static boolean isOnStartupWindowPolicySupported() {
+        return DeviceInfo.isDesktop();
     }
 
     /**

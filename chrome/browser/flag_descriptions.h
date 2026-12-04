@@ -1486,11 +1486,6 @@ inline constexpr char kOnStartupSettingsUiDesktopName[] =
 inline constexpr char kOnStartupSettingsUiDesktopDescription[] =
     "Enables the On startup settings UI surface on desktop Android.";
 
-inline constexpr char kOnStartupWindowPolicyName[] = "On Startup Window Policy";
-inline constexpr char kOnStartupWindowPolicyDescription[] =
-    "Enables updated on-startup window default behavior and settings on "
-    "Android.";
-
 inline constexpr char kSyncRestoreOnStartupPrefName[] =
     "Sync Restore On Startup Pref";
 inline constexpr char kSyncRestoreOnStartupPrefDescription[] =

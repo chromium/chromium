@@ -1596,24 +1596,15 @@ public class MultiWindowUtilsUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.ON_STARTUP_WINDOW_POLICY)
-    public void testIsNewStartupWindowPolicyEnabled_Desktop() {
-        DeviceInfo.setIsDesktopForTesting(/* isDesktop= */ true);
-        assertTrue(MultiWindowUtils.isNewStartupWindowPolicyEnabled());
+    public void testIsOnStartupWindowPolicySupported_Desktop() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        assertTrue(MultiWindowUtils.isOnStartupWindowPolicySupported());
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.ON_STARTUP_WINDOW_POLICY)
-    public void testIsNewStartupWindowPolicyEnabled_NonDesktop() {
-        DeviceInfo.setIsDesktopForTesting(/* isDesktop= */ false);
-        assertFalse(MultiWindowUtils.isNewStartupWindowPolicyEnabled());
-    }
-
-    @Test
-    @DisableFeatures(ChromeFeatureList.ON_STARTUP_WINDOW_POLICY)
-    public void testIsNewStartupWindowPolicyEnabled_FlagDisabled() {
-        DeviceInfo.setIsDesktopForTesting(/* isDesktop= */ true);
-        assertFalse(MultiWindowUtils.isNewStartupWindowPolicyEnabled());
+    public void testIsOnStartupWindowPolicySupported_NonDesktop() {
+        DeviceInfo.setIsDesktopForTesting(false);
+        assertFalse(MultiWindowUtils.isOnStartupWindowPolicySupported());
     }
 
     @Test

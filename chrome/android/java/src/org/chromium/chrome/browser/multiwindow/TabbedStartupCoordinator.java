@@ -39,7 +39,7 @@ public final class TabbedStartupCoordinator {
                 && MultiWindowUtils.isSessionRestoreAfterCrashEnabled()) {
             TabbedCrashRecoveryDelegate.getInstance().registerRestoration(windowId);
         } else if (source == NewWindowAppSource.RELAUNCH
-                && MultiWindowUtils.isNewStartupWindowPolicyEnabled()) {
+                && MultiWindowUtils.isOnStartupWindowPolicySupported()) {
             TabbedStartupWindowPolicyDelegate.getInstance().registerRestoration(windowId);
         }
     }
@@ -163,7 +163,7 @@ public final class TabbedStartupCoordinator {
     }
 
     /* package */ static void onWindowClosed(int windowId) {
-        if (!MultiWindowUtils.isNewStartupWindowPolicyEnabled()) {
+        if (!MultiWindowUtils.isOnStartupWindowPolicySupported()) {
             return;
         }
         TabbedStartupWindowPolicyDelegate.getInstance().onWindowClosed(windowId);

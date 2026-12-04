@@ -67,7 +67,6 @@ import java.util.concurrent.TimeUnit;
 /** Unit tests for {@link TabbedStartupWindowPolicyDelegate}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures({
-    ChromeFeatureList.ON_STARTUP_WINDOW_POLICY,
     ChromeFeatureList.SESSION_RESTORE_AFTER_CRASH,
     ChromeFeatureList.SYNC_RESTORE_ON_STARTUP_PREF
 })
@@ -187,9 +186,9 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.ON_STARTUP_WINDOW_POLICY)
-    public void testApplyPolicy_featureDisabled_doesNotRestoreWindows() {
+    public void testApplyPolicy_nonDesktop_doesNotRestoreWindows() {
         // Setup.
+        DeviceInfo.setIsDesktopForTesting(false);
         setupRecoverableInstances(SessionStartupPolicy.RESTORE_ALL);
         mDelegate.claimStartupPolicy(/* isIncognito= */ false, StartupMode.UNMAPPED_TASK);
 
@@ -425,9 +424,9 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.ON_STARTUP_WINDOW_POLICY)
-    public void testMaybeSaveSessionStateOnTermination_featureDisabled_doesNotSaveState() {
+    public void testMaybeSaveSessionStateOnTermination_nonDesktop_doesNotSaveState() {
         // Setup 2 active instances.
+        DeviceInfo.setIsDesktopForTesting(false);
         MultiWindowTestUtils.createInstance(
                 /* instanceId= */ 1, "https://www.google.com", /* tabCount= */ 1, /* taskId= */ 1);
         MultiWindowTestUtils.createInstance(
@@ -436,7 +435,7 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
         // Act.
         mDelegate.maybeSaveSessionStateOnTermination(SessionStartupPolicy.RESTORE_ALL);
 
-        // Verify startup policy is not updated when feature is disabled.
+        // Verify startup policy is not updated on non-desktop devices.
         assertEquals(
                 SessionStartupPolicy.DEFAULT,
                 ChromeMultiInstancePersistentStore.readSessionStartupPolicy());
@@ -701,17 +700,6 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.ON_STARTUP_WINDOW_POLICY)
-    public void testShouldForceNewInstancePolicy_createNew_featureDisabled_returnsFalse() {
-        // Setup.
-        ChromeMultiInstancePersistentStore.writeSessionStartupPolicy(
-                SessionStartupPolicy.CREATE_NEW);
-
-        // Act & Verify.
-        assertFalse(mDelegate.shouldForceNewInstancePolicy(false));
-    }
-
-    @Test
     public void testShouldForceNewInstancePolicy_newTab_returnsTrue() {
         // Setup.
         ChromeMultiInstancePersistentStore.writeRestoreOnStartupPrefValue(
@@ -742,8 +730,15 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
 
     @Test
     public void testShouldForceNewInstancePolicy_nonDesktop_returnsFalse() {
-        // Simulate a non-desktop device with NEW_TAB startup preference cached.
+        // Simulate a non-desktop device with CREATE_NEW policy or NEW_TAB startup preference.
         DeviceInfo.setIsDesktopForTesting(false);
+        ChromeMultiInstancePersistentStore.writeSessionStartupPolicy(
+                SessionStartupPolicy.CREATE_NEW);
+
+        // Verify that forcing a new instance is disabled under CREATE_NEW policy on non-desktop
+        // devices.
+        assertFalse(mDelegate.shouldForceNewInstancePolicy(/* isIncognito= */ false));
+
         ChromeMultiInstancePersistentStore.writeRestoreOnStartupPrefValue(
                 SessionStartupPref.NEW_TAB);
 

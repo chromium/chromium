@@ -231,7 +231,7 @@ import java.util.Set;
     }
 
     /* package */ void maybeSaveSessionStateOnTermination(@SessionStartupPolicy int startupPolicy) {
-        if (!MultiWindowUtils.isNewStartupWindowPolicyEnabled()) {
+        if (!MultiWindowUtils.isOnStartupWindowPolicySupported()) {
             return;
         }
 
@@ -300,9 +300,9 @@ import java.util.Set;
     /* package */ boolean shouldForceNewInstancePolicy(boolean isIncognito) {
         assert MultiWindowUtils.isMultiInstanceApi31Enabled();
 
-        boolean isStartupPolicyEnabled = MultiWindowUtils.isNewStartupWindowPolicyEnabled();
+        boolean isStartupPolicySupported = MultiWindowUtils.isOnStartupWindowPolicySupported();
         boolean isPrefSupported = MultiWindowUtils.isRestoreOnStartupPrefSupported();
-        if (!isStartupPolicyEnabled && !isPrefSupported) {
+        if (!isStartupPolicySupported && !isPrefSupported) {
             return false;
         }
 
@@ -312,7 +312,7 @@ import java.util.Set;
 
         int startupPref = ChromeMultiInstancePersistentStore.readRestoreOnStartupPrefValue();
         boolean isLastSessionCleanExit =
-                isStartupPolicyEnabled
+                isStartupPolicySupported
                         && ChromeMultiInstancePersistentStore.readSessionStartupPolicy()
                                 == SessionStartupPolicy.CREATE_NEW;
         if (isLastSessionCleanExit
@@ -353,9 +353,9 @@ import java.util.Set;
     /* package */ void claimStartupPolicy(boolean isIncognito, @StartupMode int startupMode) {
         assert MultiWindowUtils.isMultiInstanceApi31Enabled();
 
-        boolean isStartupPolicyEnabled = MultiWindowUtils.isNewStartupWindowPolicyEnabled();
+        boolean isStartupPolicySupported = MultiWindowUtils.isOnStartupWindowPolicySupported();
         boolean isPrefSupported = MultiWindowUtils.isRestoreOnStartupPrefSupported();
-        if (!isStartupPolicyEnabled && !isPrefSupported) {
+        if (!isStartupPolicySupported && !isPrefSupported) {
             return;
         }
 
@@ -395,7 +395,7 @@ import java.util.Set;
 
     /* package */ void applyPolicy(ChromeTabbedActivity activity) {
         if (!MultiWindowUtils.isMultiInstanceApi31Enabled()
-                || !MultiWindowUtils.isNewStartupWindowPolicyEnabled()) {
+                || !MultiWindowUtils.isOnStartupWindowPolicySupported()) {
             return;
         }
 
