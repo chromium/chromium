@@ -1163,6 +1163,7 @@ chromium-metrics-reviews@google.com.
   <int value="109" label="Device Authorization Request"/>
   <int value="110" label="CMTG Device Key Provider"/>
   <int value="111" label="User Cloud Management Status Fetcher"/>
+  <int value="112" label="Glic Web Context Upload"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/signin/public/base/oauth_consumer_id.h:OAuthConsumerId) -->

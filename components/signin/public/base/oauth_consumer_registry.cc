@@ -107,6 +107,8 @@ constexpr char kGCMGroupServerOAuth2Scope[] =
 // OAuth2 scope for DevTools Google Developer Program features.
 constexpr char kGdpOAuth2Scope[] =
     "https://www.googleapis.com/auth/devprofiles.full_control";
+// OAuth2 scope for uploading browser context from Gemini Web.
+constexpr char kGeminiOAuth2Scope[] = "https://www.googleapis.com/auth/gemini";
 // OAuth2 scope for readonly access to Gmail metadata.
 constexpr char kGmailMetadataOAuth2Scope[] =
     "https://www.googleapis.com/auth/gmail.metadata";
@@ -332,6 +334,7 @@ constexpr char kDeviceAuthorizationRequestName[] =
 constexpr char kCmtgDeviceKeyProviderName[] = "cmtg_device_key_provider";
 constexpr char kUserCloudManagementStatusFetcherName[] =
     "user_cloud_management_status_fetcher";
+constexpr char kGlicWebContextUploadName[] = "glic_web_context_upload";
 }  // namespace
 
 namespace signin {
@@ -752,6 +755,10 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
           /*scopes=*/{kSiteAutomationIndexOAuth2Scope});
     case OAuthConsumerId::kGlicInvokeApi:
       return GetOAuthConsumerForGlicInvokeApi();
+    case OAuthConsumerId::kGlicWebContextUpload:
+      return OAuthConsumer(
+          /*name=*/kGlicWebContextUploadName,
+          /*scopes=*/{kGeminiOAuth2Scope});
     case OAuthConsumerId::kSkillsService:
       return GetOAuthConsumerForSkillsService();
     case OAuthConsumerId::kSecureGatewayService:
