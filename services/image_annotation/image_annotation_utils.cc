@@ -4,23 +4,23 @@
 
 #include "services/image_annotation/image_annotation_utils.h"
 
-#include <map>
+#include <string_view>
 
-#include "base/no_destructor.h"
+#include "base/containers/fixed_flat_map.h"
 
 namespace image_annotation {
 
-DescFailureReason ParseDescFailureReason(const std::string& reason_string) {
-  const static base::NoDestructor<std::map<std::string, DescFailureReason>>
-      kFailureReasonStrings(
+DescFailureReason ParseDescFailureReason(std::string_view reason_string) {
+  static constexpr auto kFailureReasonStrings =
+      base::MakeFixedFlatMap<std::string_view, DescFailureReason>(
           {{"UNKNOWN", DescFailureReason::kUnknown},
            {"OTHER", DescFailureReason::kOther},
            {"POLICY_VIOLATION", DescFailureReason::kPolicyViolation},
            {"ADULT", DescFailureReason::kAdult}});
 
-  const auto lookup = kFailureReasonStrings->find(reason_string);
-  return lookup == kFailureReasonStrings->end() ? DescFailureReason::kUnknown
-                                                : lookup->second;
+  const auto lookup = kFailureReasonStrings.find(reason_string);
+  return lookup == kFailureReasonStrings.end() ? DescFailureReason::kUnknown
+                                               : lookup->second;
 }
 
 }  // namespace image_annotation

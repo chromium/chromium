@@ -5,7 +5,7 @@
 #ifndef SERVICES_IMAGE_ANNOTATION_IMAGE_ANNOTATION_UTILS_H_
 #define SERVICES_IMAGE_ANNOTATION_IMAGE_ANNOTATION_UTILS_H_
 
-#include <string>
+#include <string_view>
 
 namespace image_annotation {
 
@@ -22,7 +22,7 @@ enum class DescFailureReason {
 
 // Returns the DescFailureReason enum value that the given string represents, or
 // |kUnknown| if none apply.
-DescFailureReason ParseDescFailureReason(const std::string& reason_string);
+DescFailureReason ParseDescFailureReason(std::string_view reason_string);
 
 }  // namespace image_annotation
 
