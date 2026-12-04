@@ -6,6 +6,7 @@ from pylib import constants
 
 from pylib.local.device import local_device_environment
 from pylib.local.device import local_device_network_environment
+from pylib.local.device import local_starview_device_environment
 from pylib.local.emulator import fuchsia_cuttlefish_emulator_environment
 from pylib.local.machine import local_machine_environment
 
@@ -31,13 +32,18 @@ def CreateEnvironment(args, output_manager, error_func):
                     args, output_manager, error_func
                 )
 
+            if args.connect_over_network:
+                return local_device_network_environment.LocalDeviceNetworkEnvironment(
+                    args, output_manager, error_func
+                )
+
             if fuchsia_cuttlefish_emulator_environment.IsSupported():
                 return (
                     fuchsia_cuttlefish_emulator_environment.FuchsiaCuttlefishEmulatorEnvironment
                 )(args, output_manager, error_func)
 
-            if args.connect_over_network:
-                return local_device_network_environment.LocalDeviceNetworkEnvironment(
+            if local_starview_device_environment.IsSupported():
+                return local_starview_device_environment.LocalStarviewDeviceEnvironment(
                     args, output_manager, error_func
                 )
 

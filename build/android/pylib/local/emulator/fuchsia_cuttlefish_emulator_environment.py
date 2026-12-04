@@ -21,17 +21,7 @@ CUTTLEFISH_SCRIPT = os.path.join(
 )
 
 
-_CUTTLEFISH_DIR = os.path.abspath(
-    os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        os.pardir,
-        os.pardir,
-        os.pardir,
-        os.pardir,
-        os.pardir,
-        'cuttlefish',
-    )
-)
+_CUTTLEFISH_DIR = os.path.join(constants.DIR_SOURCE_ROOT, 'cuttlefish')
 
 
 # TODO(crbug.com/561302001): Fuchsia/Starview tests should explicitly pass
