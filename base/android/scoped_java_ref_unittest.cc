@@ -260,13 +260,33 @@ TEST_F(ScopedJavaRefTest, RefCounts) {
       ScopedJavaLocalRef<jstring> str5;
       str5 = ScopedJavaLocalRef<jstring>(str2);
       EXPECT_EQ(2, g_local_refs);
+      // Move-reassigning over a live ref should immediately delete the old ref.
+      str5 = ScopedJavaLocalRef<jstring>(env, str2);
+      EXPECT_EQ(2, g_local_refs);
+      str5.Reset(str2);
+      EXPECT_EQ(2, g_local_refs);
+      str5.Reset();
+      EXPECT_EQ(1, g_local_refs);
+      EXPECT_FALSE(str5);
     }
     EXPECT_EQ(1, g_local_refs);
+    // Self-copy and self-move assignment should preserve the reference.
+    str2 = *&str2;
+    EXPECT_EQ(1, g_local_refs);
+    EXPECT_TRUE(str2);
+    str2 = std::move(*&str2);
+    EXPECT_EQ(1, g_local_refs);
+    EXPECT_TRUE(str2);
     str2.Reset();
     EXPECT_EQ(0, g_local_refs);
+    global_str = std::move(*&global_str);
+    EXPECT_EQ(2, g_global_refs);
+    EXPECT_TRUE(global_str);
     global_str.Reset();
     EXPECT_EQ(1, g_global_refs);
     ScopedJavaGlobalRef<jobject> global_obj2(global_obj);
+    EXPECT_EQ(2, g_global_refs);
+    global_obj2 = ScopedJavaGlobalRef<jobject>(env, global_obj);
     EXPECT_EQ(2, g_global_refs);
   }
 

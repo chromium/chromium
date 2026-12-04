@@ -13,6 +13,7 @@ testonly = true
 # base_unittests so that CQ bots cover them.
 source_set("jni_zero_unittests_sources") {
   sources = [
+    "java_refs_unittest.cc",
     "jni_raw_ptr_unittest.cc",
     "jni_unique_ptr_unittest.cc",
   ]
