@@ -195,6 +195,9 @@ Please consider using `IfThisThenThat Lint` to keep your journey and enum in syn
 
 See [documentation](https://www.chromium.org/chromium-os/developer-library/guides/development/keep-files-in-sync/) for more details.
 
+### 7. Add Unit Tests
+Add unit tests for desktop feature journeys to `chrome/browser/metrics/critical_user_journeys/critical_user_journey_desktop_journeys_unittest.cc`. Keep `critical_user_journey_service_unittest.cc` and the other core `*_unittest.cc` files reserved for cross-platform framework behavior.
+
 ## Examples
 
 ### Linear Journey

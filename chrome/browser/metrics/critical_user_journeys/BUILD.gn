@@ -73,8 +73,28 @@ source_set("unit_tests") {
   ]
   deps = [
     ":critical_user_journeys",
+    ":desktop_journeys_unit_tests",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/ui/hats",
+    "//chrome/browser/ui/hats:test_support",
+    "//chrome/test:test_support",
+    "//content/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/base/interaction",
+    "//ui/base/interaction:test_support",
+  ]
+}
+
+source_set("desktop_journeys_unit_tests") {
+  testonly = true
+  sources = [ "critical_user_journey_desktop_journeys_unittest.cc" ]
+  deps = [
+    ":critical_user_journeys",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/browsing_data",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/hats",
@@ -82,7 +102,9 @@ source_set("unit_tests") {
     "//chrome/browser/ui/toolbar",
     "//chrome/browser/ui/webui/settings:element_ids",
     "//chrome/test:test_support",
+    "//content/test:test_support",
     "//printing/buildflags",
+    "//testing/gmock",
     "//testing/gtest",
     "//ui/base/interaction",
     "//ui/base/interaction:test_support",
