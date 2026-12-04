@@ -5,15 +5,22 @@
 #include "ash/birch/birch_item_remover.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "ash/birch/birch_item.h"
 #include "base/functional/bind.h"
-#include "base/hash/sha1.h"
+#include "base/strings/string_view_util.h"
 #include "base/task/task_traits.h"
 #include "base/time/time.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace ash {
+
+std::string Sha1ForBirchItemRemover(std::string_view identifier) {
+  return std::string(
+      base::as_string_view(crypto::obsolete::Sha1::Hash(identifier)));
+}
 
 BirchItemRemover::BirchItemRemover(base::FilePath path,
                                    base::OnceClosure on_init_callback)
@@ -37,7 +44,7 @@ void BirchItemRemover::RemoveItem(BirchItem* item) {
   // map value is arbitrary.
   auto hash_and_insert = [&](const std::string& identifier,
                              google::protobuf::Map<std::string, bool>* map) {
-    const std::string hashed_identifier = base::SHA1HashString(identifier);
+    const std::string hashed_identifier = Sha1ForBirchItemRemover(identifier);
     map->insert({hashed_identifier, false});
     removed_items_proto_.StartWrite();
   };
@@ -96,7 +103,7 @@ void BirchItemRemover::RemoveItem(BirchItem* item) {
 void BirchItemRemover::FilterRemovedTabs(std::vector<BirchTabItem>* tab_items) {
   CHECK(removed_items_proto_.initialized());
   std::erase_if(*tab_items, [this](const BirchTabItem& item) {
-    const std::string hashed_url = base::SHA1HashString(item.url().spec());
+    const std::string hashed_url = Sha1ForBirchItemRemover(item.url().spec());
     return removed_items_proto_->removed_tab_items().contains(hashed_url);
   });
 }
@@ -105,7 +112,8 @@ void BirchItemRemover::FilterRemovedLastActiveItems(
     std::vector<BirchLastActiveItem>* items) {
   CHECK(removed_items_proto_.initialized());
   std::erase_if(*items, [this](const BirchLastActiveItem& item) {
-    const std::string hashed_url = base::SHA1HashString(item.page_url().spec());
+    const std::string hashed_url =
+        Sha1ForBirchItemRemover(item.page_url().spec());
     return removed_items_proto_->removed_tab_items().contains(hashed_url);
   });
 }
@@ -114,7 +122,8 @@ void BirchItemRemover::FilterRemovedMostVisitedItems(
     std::vector<BirchMostVisitedItem>* items) {
   CHECK(removed_items_proto_.initialized());
   std::erase_if(*items, [this](const BirchMostVisitedItem& item) {
-    const std::string hashed_url = base::SHA1HashString(item.page_url().spec());
+    const std::string hashed_url =
+        Sha1ForBirchItemRemover(item.page_url().spec());
     return removed_items_proto_->removed_tab_items().contains(hashed_url);
   });
 }
@@ -123,7 +132,7 @@ void BirchItemRemover::FilterRemovedSelfShareItems(
     std::vector<BirchSelfShareItem>* self_share_items) {
   CHECK(removed_items_proto_.initialized());
   std::erase_if(*self_share_items, [this](const BirchSelfShareItem& item) {
-    const std::string hashed_url = base::SHA1HashString(item.url().spec());
+    const std::string hashed_url = Sha1ForBirchItemRemover(item.url().spec());
     return removed_items_proto_->removed_tab_items().contains(hashed_url);
   });
 }
@@ -132,7 +141,7 @@ void BirchItemRemover::FilterRemovedCalendarItems(
     std::vector<BirchCalendarItem>* calendar_items) {
   CHECK(removed_items_proto_.initialized());
   std::erase_if(*calendar_items, [this](const BirchCalendarItem& item) {
-    const std::string hashed_id = base::SHA1HashString(item.event_id());
+    const std::string hashed_id = Sha1ForBirchItemRemover(item.event_id());
     return removed_items_proto_->removed_calendar_items().contains(hashed_id);
   });
 }
@@ -141,7 +150,7 @@ void BirchItemRemover::FilterRemovedAttachmentItems(
     std::vector<BirchAttachmentItem>* attachment_items) {
   CHECK(removed_items_proto_.initialized());
   std::erase_if(*attachment_items, [this](const BirchAttachmentItem& item) {
-    const std::string hashed_id = base::SHA1HashString(item.file_id());
+    const std::string hashed_id = Sha1ForBirchItemRemover(item.file_id());
     return removed_items_proto_->removed_file_items().contains(hashed_id);
   });
 }
@@ -150,7 +159,7 @@ void BirchItemRemover::FilterRemovedFileItems(
     std::vector<BirchFileItem>* file_items) {
   CHECK(removed_items_proto_.initialized());
   std::erase_if(*file_items, [this](const BirchFileItem& item) {
-    const std::string hashed_id = base::SHA1HashString(item.file_id());
+    const std::string hashed_id = Sha1ForBirchItemRemover(item.file_id());
     return removed_items_proto_->removed_file_items().contains(hashed_id);
   });
 }

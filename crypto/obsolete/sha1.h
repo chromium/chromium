@@ -31,6 +31,10 @@ namespace arc {
 std::string GetSha1HashForArcPlayTermsOfService(std::string_view tos_content);
 }
 
+namespace ash {
+std::string Sha1ForBirchItemRemover(std::string_view identifier);
+}  // namespace ash
+
 namespace ash::ambient {
 std::string GetCachedImageHash(std::string_view image);
 std::string Sha1UrlAsHexEncodeForFilename(std::string_view url);
@@ -40,6 +44,10 @@ namespace ash::login {
 std::string GetHashedTosContent(std::string_view tos_content);
 std::string Sha1AsHexForRefreshToken(std::string_view data);
 }  // namespace ash::login
+
+namespace ash::message_center_utils {
+std::string Sha1ForGroupParentNotificationId(std::string_view data);
+}  // namespace ash::message_center_utils
 
 namespace ash::quick_start {
 std::string GetHashedAuthToken(std::string_view authentication_token);
@@ -197,12 +205,16 @@ class CRYPTO_EXPORT Sha1 {
   // compatibility with existing specs, on-disk data, or similar.
   friend std::string account_manager::Sha1AsHexForTokenHash(
       std::string_view data);
+  friend std::string ash::Sha1ForBirchItemRemover(std::string_view identifier);
   friend std::string ash::ambient::GetCachedImageHash(std::string_view image);
   friend std::string ash::ambient::Sha1UrlAsHexEncodeForFilename(
       std::string_view url);
   friend std::string ash::login::GetHashedTosContent(
       std::string_view tos_content);
   friend std::string ash::login::Sha1AsHexForRefreshToken(
+      std::string_view data);
+  friend std::string
+  ash::message_center_utils::Sha1ForGroupParentNotificationId(
       std::string_view data);
   friend std::string ash::quick_start::GetHashedAuthToken(
       std::string_view authentication_token);

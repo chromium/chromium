@@ -5,6 +5,7 @@
 #include "ash/system/notification_center/message_center_utils.h"
 
 #include <algorithm>
+#include <string_view>
 
 #include "ash/constants/ash_constants.h"
 #include "ash/public/cpp/metrics_util.h"
@@ -18,8 +19,9 @@
 #include "ash/system/notification_center/notification_grouping_controller.h"
 #include "ash/system/notification_center/session_state_notification_blocker.h"
 #include "ash/system/status_area_widget.h"
-#include "base/hash/sha1.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/string_view_util.h"
+#include "crypto/obsolete/sha1.h"
 #include "ui/compositor/animation_throughput_reporter.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/geometry/size_conversions.h"
@@ -45,18 +47,22 @@ void ReportAnimationSmoothness(const std::string& animation_histogram_name,
 
 namespace ash::message_center_utils {
 
+std::string Sha1ForGroupParentNotificationId(std::string_view data) {
+  return std::string(base::as_string_view(crypto::obsolete::Sha1::Hash(data)));
+}
+
 std::string GenerateGroupParentNotificationIdSuffix(
     message_center::NotifierId notifier_id) {
   switch (notifier_id.type) {
     case message_center::NotifierType::WEB_PAGE:
-      return base::SHA1HashString(notifier_id.url.spec() +
-                                  notifier_id.web_app_id.value_or(""));
+      return Sha1ForGroupParentNotificationId(
+          notifier_id.url.spec() + notifier_id.web_app_id.value_or(""));
     case message_center::NotifierType::ARC_APPLICATION:
-      return base::SHA1HashString(notifier_id.id +
-                                  notifier_id.group_key.value_or(""));
+      return Sha1ForGroupParentNotificationId(
+          notifier_id.id + notifier_id.group_key.value_or(""));
     case message_center::NotifierType::SYSTEM_COMPONENT:
       if (notifier_id.id == ash::kPrivacyIndicatorsNotifierId) {
-        return base::SHA1HashString(notifier_id.id);
+        return Sha1ForGroupParentNotificationId(notifier_id.id);
       }
       [[fallthrough]];
     case message_center::NotifierType::APPLICATION:

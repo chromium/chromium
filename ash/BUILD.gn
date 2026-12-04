@@ -3468,6 +3468,7 @@ component("ash") {
     "//components/vector_icons",
     "//components/viz/client",
     "//components/viz/host",
+    "//crypto",
     "//dbus",
     "//device/base/public/cpp",
     "//device/bluetooth",
