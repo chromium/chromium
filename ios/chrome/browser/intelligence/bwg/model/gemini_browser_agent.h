@@ -78,6 +78,9 @@ class GeminiBrowserAgent : public BrowserUserData<GeminiBrowserAgent>,
 
   ~GeminiBrowserAgent() override;
 
+  // Returns a weak pointer to this browser agent.
+  base::WeakPtr<GeminiBrowserAgent> AsWeakPtr();
+
   // Adds/removes an observer.
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);

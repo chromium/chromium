@@ -493,6 +493,10 @@ GeminiSharedTabsManager* GeminiBrowserAgent::GetSharedTabsManager() {
   return shared_tabs_manager_.get();
 }
 
+base::WeakPtr<GeminiBrowserAgent> GeminiBrowserAgent::AsWeakPtr() {
+  return weak_factory_.GetWeakPtr();
+}
+
 void GeminiBrowserAgent::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }

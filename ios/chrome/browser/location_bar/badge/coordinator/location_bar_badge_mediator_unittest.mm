@@ -930,3 +930,50 @@ TEST_F(LocationBarBadgeMediatorTest,
 
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
+
+// Tests that destroying `GeminiBrowserAgent` before `-disconnect` leaves the
+// mediator able to process badge updates and disconnect safely.
+TEST_F(LocationBarBadgeMediatorTest,
+       HandlesGeminiBrowserAgentDestroyedBeforeDisconnect) {
+  browser_->RemoveUserData(GeminiBrowserAgent::UserDataKey());
+
+  EXPECT_CALL(*tracker_,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .WillOnce(testing::Return(true));
+  OCMExpect([mock_consumer_ isBadgeVisible]).andReturn(NO);
+  OCMExpect([mock_consumer_ showBadge]);
+
+  [mediator_
+      updateBadgeConfig:CreateBadgeConfiguration(
+                            LocationBarBadgeType::kGeminiContextualCueChip)];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
+
+  [mediator_ disconnect];
+}
+
+// Tests that calling `-disconnect` more than once is safe.
+TEST_F(LocationBarBadgeMediatorTest, DisconnectsSafelyWhenCalledTwice) {
+  [mediator_ disconnect];
+  [mediator_ disconnect];
+}
+
+// Tests that an active `WebState` without `InfobarBadgeTabHelper`,
+// `ContextualPanelTabHelper`, or `ContextualCueingTabHelper` is handled safely.
+TEST_F(LocationBarBadgeMediatorTest,
+       IgnoresActionsWhenActiveWebStateMissingTabHelpers) {
+  std::unique_ptr<web::FakeWebState> web_state =
+      std::make_unique<web::FakeWebState>();
+  web_state->SetBrowserState(profile_.get());
+  web_state_list_->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  OCMReject([mock_contextual_sheet_handler_ openContextualSheet]);
+  [mediator_ cancelContextualPanelEntrypointLoudMoment];
+  [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
+                                              kGeminiContextualCueChip];
+  [mediator_
+      badgeTapped:CreateBadgeConfiguration(LocationBarBadgeType::kReaderMode)];
+  EXPECT_OCMOCK_VERIFY(mock_contextual_sheet_handler_);
+}
