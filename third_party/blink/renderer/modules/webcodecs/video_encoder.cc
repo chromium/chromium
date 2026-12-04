@@ -892,7 +892,9 @@ void VideoEncoder::ContinueConfigureWithGpuFactories(
   DCHECK(active_config_);
   DCHECK_EQ(request->type, Request::Type::kConfigure);
   bool is_platform_encoder = false;
-  media_encoder_.reset();
+  if (media_encoder_) {
+    callback_runner_->DeleteSoon(FROM_HERE, std::move(media_encoder_));
+  }
   auto encoder_or_error = CreateMediaVideoEncoder(
       *active_config_, gpu_factories, is_platform_encoder);
   if (!encoder_or_error.has_value()) {

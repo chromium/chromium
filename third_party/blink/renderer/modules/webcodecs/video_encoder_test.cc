@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_rect_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_encoded_video_chunk.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_hardware_preference.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_cssimagevalue_htmlcanvaselement_htmlimageelement_htmlvideoelement_imagebitmap_offscreencanvas_svgimageelement_videoframe.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_encoder_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_encoder_encode_options.h"
@@ -31,6 +32,7 @@
 #include "third_party/blink/renderer/modules/webcodecs/encoded_video_chunk.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_encoder.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -967,6 +969,129 @@ TEST_F(VideoEncoderTest, SoftwareEncoderCallbacksDeferredWhileFrozenOrPaused) {
     support_tester.WaitUntilSettled();
     EXPECT_TRUE(support_tester.IsFulfilled());
   }
+}
+
+TEST_F(VideoEncoderTest, MediaEncoderDeletedAsynchronouslyOnGC) {
+  V8TestingScope v8_scope;
+  auto& es = v8_scope.GetExceptionState();
+  auto* script_state = v8_scope.GetScriptState();
+
+  // Destroy the context before creating the encoder so ContextDestroyed() does
+  // not run and ActiveScriptWrappable does not keep the encoder alive.
+  v8_scope.GetExecutionContext()->NotifyContextDestroyed();
+
+  base::RunLoop dtor_run_loop;
+  bool media_encoder_destroyed = false;
+  WeakPersistent<MockVideoEncoder> weak_encoder;
+  {
+    MockFunctionScope mock_function(script_state);
+    auto* init = CreateInit(script_state, mock_function.ExpectNoCall(),
+                            mock_function.ExpectNoCall());
+    auto* encoder = CreateMockEncoder(script_state, init, es);
+    ASSERT_FALSE(es.HadException());
+    weak_encoder = encoder;
+
+    auto media_encoder = std::make_unique<media::MockVideoEncoder>();
+    auto* mock_media_encoder = media_encoder.get();
+    EXPECT_CALL(*mock_media_encoder, Dtor()).WillOnce([&] {
+      media_encoder_destroyed = true;
+      dtor_run_loop.Quit();
+    });
+    EXPECT_CALL(*encoder, CreateMediaVideoEncoder(_, _, _))
+        .WillOnce(Return(ByMove(
+            std::unique_ptr<media::VideoEncoder>(std::move(media_encoder)))));
+    EXPECT_CALL(*encoder, CreateVideoEncoderMetricsProvider())
+        .WillOnce(Return(ByMove(
+            std::make_unique<media::MockVideoEncoderMetricsProvider>())));
+    EXPECT_CALL(*mock_media_encoder, Initialize(_, _, _, _, _))
+        .WillOnce(WithArgs<4>([](media::VideoEncoder::EncoderStatusCB done_cb) {
+          std::move(done_cb).Run(media::EncoderStatus::Codes::kOk);
+        }));
+
+    auto* config = CreateConfig();
+    config->setHardwareAcceleration(
+        V8HardwarePreference::Enum::kPreferSoftware);
+    encoder->configure(config, es);
+    ASSERT_FALSE(es.HadException());
+  }
+
+  // Collecting the encoder must defer `media_encoder_` deletion via DeleteSoon
+  // rather than destroying it synchronously during GC sweeping.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_EQ(weak_encoder.Get(), nullptr);
+  EXPECT_FALSE(media_encoder_destroyed);
+
+  dtor_run_loop.Run();
+  EXPECT_TRUE(media_encoder_destroyed);
+}
+
+TEST_F(VideoEncoderTest, MediaEncoderDeletedAsynchronouslyOnReconfigure) {
+  V8TestingScope v8_scope;
+  auto& es = v8_scope.GetExceptionState();
+  auto* script_state = v8_scope.GetScriptState();
+
+  MockFunctionScope mock_function(script_state);
+  auto* init = CreateInit(script_state, mock_function.ExpectNoCall(),
+                          mock_function.ExpectNoCall());
+  auto* encoder = CreateMockEncoder(script_state, init, es);
+  ASSERT_FALSE(es.HadException());
+
+  base::RunLoop dtor_run_loop;
+  auto first_encoder = std::make_unique<media::MockVideoEncoder>();
+  auto* first_mock = first_encoder.get();
+  bool first_destroyed = false;
+  EXPECT_CALL(*first_mock, Dtor()).WillOnce([&] {
+    first_destroyed = true;
+    dtor_run_loop.Quit();
+  });
+  EXPECT_CALL(*encoder, CreateMediaVideoEncoder(_, _, _))
+      .WillOnce(Return(ByMove(
+          std::unique_ptr<media::VideoEncoder>(std::move(first_encoder)))));
+  EXPECT_CALL(*encoder, CreateVideoEncoderMetricsProvider())
+      .WillOnce(Return(
+          ByMove(std::make_unique<media::MockVideoEncoderMetricsProvider>())));
+  EXPECT_CALL(*first_mock, Initialize(_, _, _, _, _))
+      .WillOnce(WithArgs<4>([](media::VideoEncoder::EncoderStatusCB done_cb) {
+        std::move(done_cb).Run(media::EncoderStatus::Codes::kOk);
+      }));
+
+  auto* config = CreateConfig();
+  config->setHardwareAcceleration(V8HardwarePreference::Enum::kPreferSoftware);
+  encoder->configure(config, es);
+  ASSERT_FALSE(es.HadException());
+
+  // Reconfiguring with a different codec flushes the old encoder and creates a
+  // new one synchronously from the flush callback when kPreferSoftware is set.
+  media::VideoEncoder::EncoderStatusCB saved_flush_cb;
+  EXPECT_CALL(*first_mock, Flush(_))
+      .WillOnce([&](media::VideoEncoder::EncoderStatusCB done_cb) {
+        saved_flush_cb = std::move(done_cb);
+      });
+
+  auto second_encoder = std::make_unique<media::MockVideoEncoder>();
+  auto* second_mock = second_encoder.get();
+  EXPECT_CALL(*encoder, CreateMediaVideoEncoder(_, _, _))
+      .WillOnce(Return(ByMove(
+          std::unique_ptr<media::VideoEncoder>(std::move(second_encoder)))));
+  EXPECT_CALL(*second_mock, Initialize(_, _, _, _, _))
+      .WillOnce(WithArgs<4>([](media::VideoEncoder::EncoderStatusCB done_cb) {
+        std::move(done_cb).Run(media::EncoderStatus::Codes::kOk);
+      }));
+
+  auto* new_config = CreateConfig();
+  new_config->setCodec("vp09.00.10.08");
+  new_config->setHardwareAcceleration(
+      V8HardwarePreference::Enum::kPreferSoftware);
+  encoder->configure(new_config, es);
+  ASSERT_FALSE(es.HadException());
+  ASSERT_TRUE(saved_flush_cb);
+
+  // Running the flush callback must not synchronously destroy the old encoder.
+  std::move(saved_flush_cb).Run(media::EncoderStatus::Codes::kOk);
+  EXPECT_FALSE(first_destroyed);
+
+  dtor_run_loop.Run();
+  EXPECT_TRUE(first_destroyed);
 }
 }  // namespace
 
