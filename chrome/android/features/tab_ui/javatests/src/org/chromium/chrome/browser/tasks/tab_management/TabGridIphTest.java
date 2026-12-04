@@ -17,6 +17,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.CoreMatchers.allOf;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -41,6 +42,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
+import org.hamcrest.Matcher;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -48,7 +50,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableLeakChecks;
 import org.chromium.base.test.util.DisabledTest;
@@ -270,13 +274,7 @@ public class TabGridIphTest {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
 
         enterTabSwitcher(cta);
-        ActivityTestUtils.rotateActivityToOrientation(cta, Configuration.ORIENTATION_LANDSCAPE);
-        CriteriaHelper.pollUiThread(TabSwitcherMessageManager::hasAppendedMessagesForTesting);
-        waitForView(
-                        isDescendantOfA(withId(TabUiTestHelper.getTabSwitcherAncestorId(cta))),
-                        withId(R.id.tab_list_recycler_view))
-                .performViewAction(
-                        RecyclerViewActions.scrollTo(withId(R.id.tab_grid_message_item)));
+        rotateToLandscapeAndScrollToIphMessage(cta);
         waitForView(withId(R.id.tab_grid_message_item));
 
         ChromeRenderTestRule.sanitize(cta.findViewById(R.id.tab_grid_message_item));
@@ -317,15 +315,15 @@ public class TabGridIphTest {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
 
         enterTabSwitcher(cta);
-        ActivityTestUtils.rotateActivityToOrientation(cta, Configuration.ORIENTATION_LANDSCAPE);
-        CriteriaHelper.pollUiThread(TabSwitcherMessageManager::hasAppendedMessagesForTesting);
-        // Scroll to the position of the IPH entrance so that it is completely showing for Espresso
-        // click.
+        rotateToLandscapeAndScrollToIphMessage(cta);
         waitForView(
-                        isDescendantOfA(withId(TabUiTestHelper.getTabSwitcherAncestorId(cta))),
-                        withId(R.id.tab_list_recycler_view))
-                .performViewAction(RecyclerViewActions.scrollToPosition(1));
-        waitForView(withId(R.id.action_button), withParent(withId(R.id.tab_grid_message_item)))
+                        allOf(
+                                withId(R.id.action_button),
+                                withParent(withId(R.id.tab_grid_message_item))),
+                        ViewElement.newOptions()
+                                .displayingAtLeast(90)
+                                .initialSettleTime(250)
+                                .build())
                 .click();
         verifyIphDialogShowing(cta);
 
@@ -446,5 +444,20 @@ public class TabGridIphTest {
 
     private void exitIphDialogByClickingButton(ChromeTabbedActivity cta) {
         onView(withId(R.id.positive_button)).perform(click());
+    }
+
+    private void rotateToLandscapeAndScrollToIphMessage(ChromeTabbedActivity cta) {
+        ActivityTestUtils.rotateActivityToOrientation(cta, Configuration.ORIENTATION_LANDSCAPE);
+        View decorView = cta.getWindow().getDecorView();
+        CriteriaHelper.pollUiThread(
+                () -> Criteria.checkThat(decorView.getWidth(), greaterThan(decorView.getHeight())));
+        CriteriaHelper.pollUiThread(TabSwitcherMessageManager::hasAppendedMessagesForTesting);
+        Matcher<View> recyclerViewMatcher =
+                allOf(
+                        isDescendantOfA(withId(TabUiTestHelper.getTabSwitcherAncestorId(cta))),
+                        withId(R.id.tab_list_recycler_view));
+        waitForView(recyclerViewMatcher, ViewElement.initialSettleTimeOption(250))
+                .performViewAction(
+                        RecyclerViewActions.scrollTo(withId(R.id.tab_grid_message_item)));
     }
 }
