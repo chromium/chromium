@@ -16264,27 +16264,6 @@
             ]
         }
     ],
-    "PdfInkSignaturesTextAnnotations": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "enabled",
-                    "params": {
-                        "text-annotations-extra-styles": "true"
-                    },
-                    "enable_features": [
-                        "PdfInk2"
-                    ]
-                }
-            ]
-        }
-    ],
     "PdfUseSkiaRenderer": [
         {
             "platforms": [

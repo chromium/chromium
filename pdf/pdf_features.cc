@@ -82,7 +82,7 @@ const base::FeatureParam<bool> kPdfInk2TextAnnotations{
 
 // Enables extra text styling (e.g. strikethrough, underline).
 const base::FeatureParam<bool> kPdfInk2TextAnnotationsExtraStyles{
-    &kPdfInk2, "text-annotations-extra-styles", false};
+    &kPdfInk2, "text-annotations-extra-styles", true};
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
 
 #if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
