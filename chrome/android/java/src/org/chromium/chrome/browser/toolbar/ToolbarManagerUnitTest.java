@@ -1937,4 +1937,148 @@ public class ToolbarManagerUnitTest {
                 "NOT A CRASH: Unexpected ActivityType reported by UmaActivityObserver",
                 mThrowableCaptor.getValue().getMessage());
     }
+
+    @Test
+    public void testSetToolbarSceneLayerSuppressed_acquireAndRelease() {
+        NonNullObservableSupplier<Boolean> suppressSupplier =
+                mToolbarManager.getSuppressToolbarSceneLayerSupplierForTesting();
+        assertFalse(suppressSupplier.get());
+
+        int token = mToolbarManager.setToolbarSceneLayerSuppressed(true, TokenHolder.INVALID_TOKEN);
+        assertTrue(token != TokenHolder.INVALID_TOKEN);
+        assertTrue(suppressSupplier.get());
+
+        // Calling with true while already holding a valid token returns the same token without
+        // acquiring a second token.
+        int sameToken = mToolbarManager.setToolbarSceneLayerSuppressed(true, token);
+        assertEquals(token, sameToken);
+        assertTrue(suppressSupplier.get());
+
+        // Releasing with false returns INVALID_TOKEN and restores the scene layer.
+        int releasedToken = mToolbarManager.setToolbarSceneLayerSuppressed(false, token);
+        assertEquals(TokenHolder.INVALID_TOKEN, releasedToken);
+        assertFalse(suppressSupplier.get());
+
+        // Calling with false when not holding a token is a safe no-op.
+        assertEquals(
+                TokenHolder.INVALID_TOKEN,
+                mToolbarManager.setToolbarSceneLayerSuppressed(false, TokenHolder.INVALID_TOKEN));
+        assertFalse(suppressSupplier.get());
+    }
+
+    @Test
+    public void testSetToolbarSceneLayerSuppressed_multipleIndependentCallers() {
+        NonNullObservableSupplier<Boolean> suppressSupplier =
+                mToolbarManager.getSuppressToolbarSceneLayerSupplierForTesting();
+        assertFalse(suppressSupplier.get());
+
+        int token1 =
+                mToolbarManager.setToolbarSceneLayerSuppressed(true, TokenHolder.INVALID_TOKEN);
+        int token2 =
+                mToolbarManager.setToolbarSceneLayerSuppressed(true, TokenHolder.INVALID_TOKEN);
+        assertTrue(token1 != TokenHolder.INVALID_TOKEN);
+        assertTrue(token2 != TokenHolder.INVALID_TOKEN);
+        assertTrue(token1 != token2);
+        assertTrue(suppressSupplier.get());
+
+        // Releasing one caller's token keeps suppression active while another caller holds one.
+        assertEquals(
+                TokenHolder.INVALID_TOKEN,
+                mToolbarManager.setToolbarSceneLayerSuppressed(false, token1));
+        assertTrue(suppressSupplier.get());
+
+        // Releasing the final token restores the scene layer.
+        assertEquals(
+                TokenHolder.INVALID_TOKEN,
+                mToolbarManager.setToolbarSceneLayerSuppressed(false, token2));
+        assertFalse(suppressSupplier.get());
+    }
+
+    @Test
+    public void testSuppressToolbarSceneLayer_independentSignalsDoNotClobber() {
+        NonNullObservableSupplier<Boolean> suppressSupplier =
+                mToolbarManager.getSuppressToolbarSceneLayerSupplierForTesting();
+        SettableNonNullObservableSupplier<Boolean> miniOriginSupplier =
+                mToolbarManager.getMiniOriginBarSuppressToolbarSceneLayerSupplierForTesting();
+        assertTrue(miniOriginSupplier.hasObservers());
+
+        setUpTabletLayoutForAutoHiddenVerticalTab(/* initialRightMargin= */ 20);
+        SettableNonNullObservableSupplier<Boolean> isAutoHiddenSupplier =
+                ObservableSuppliers.createNonNull(false);
+        mToolbarManager.setVerticalTabsAutoHiddenSupplier(isAutoHiddenSupplier);
+
+        assertFalse(suppressSupplier.get());
+
+        // Activate all four independent suppressors.
+        int token = mToolbarManager.setToolbarSceneLayerSuppressed(true, TokenHolder.INVALID_TOKEN);
+        assertTrue(suppressSupplier.get());
+
+        mToolbarManager.onXrSpaceModeChanged(true);
+        assertTrue(suppressSupplier.get());
+
+        miniOriginSupplier.set(true);
+        assertTrue(suppressSupplier.get());
+
+        isAutoHiddenSupplier.set(true);
+        assertTrue(suppressSupplier.get());
+
+        // Clearing MiniOriginBar (e.g. IME dismiss) must not clobber token/XR/vertical-tabs.
+        miniOriginSupplier.set(false);
+        assertTrue(suppressSupplier.get());
+
+        // Releasing the token must not clobber XR or vertical tabs.
+        token = mToolbarManager.setToolbarSceneLayerSuppressed(false, token);
+        assertEquals(TokenHolder.INVALID_TOKEN, token);
+        assertTrue(suppressSupplier.get());
+
+        // Exiting XR must not clobber vertical tabs.
+        mToolbarManager.onXrSpaceModeChanged(false);
+        assertTrue(suppressSupplier.get());
+
+        // Exiting vertical tabs auto-hide finally restores suppression to false.
+        isAutoHiddenSupplier.set(false);
+        assertFalse(suppressSupplier.get());
+
+        // Verify MiniOriginBar suppression works on its own and does not leak observer on destroy.
+        miniOriginSupplier.set(true);
+        assertTrue(suppressSupplier.get());
+        token = mToolbarManager.setToolbarSceneLayerSuppressed(true, TokenHolder.INVALID_TOKEN);
+        miniOriginSupplier.set(false);
+        assertTrue(suppressSupplier.get());
+        mToolbarManager.setToolbarSceneLayerSuppressed(false, token);
+        assertFalse(suppressSupplier.get());
+
+        mToolbarManager.destroy();
+        assertFalse(miniOriginSupplier.hasObservers());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER)
+    public void testInitialProgressBarVisibility_controlsInvisible() {
+        mToolbarManager.destroy();
+        when(mControlsSizer.getAndroidControlsVisibility()).thenReturn(View.INVISIBLE);
+        mToolbarManager = createToolbarManager(LazyOneshotSupplier.fromValue(mFindToolbarManager));
+
+        ToolbarProgressBar progressBar =
+                mActivityController.get().findViewById(R.id.toolbar_progress_bar);
+        assertNotNull(progressBar);
+        assertEquals(View.INVISIBLE, progressBar.getDesiredAndroidVisibility());
+        progressBar.setAlpha(1.0f);
+        assertEquals(View.INVISIBLE, progressBar.getVisibility());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER)
+    public void testInitialProgressBarVisibility_controlsVisible() {
+        mToolbarManager.destroy();
+        when(mControlsSizer.getAndroidControlsVisibility()).thenReturn(View.VISIBLE);
+        mToolbarManager = createToolbarManager(LazyOneshotSupplier.fromValue(mFindToolbarManager));
+
+        ToolbarProgressBar progressBar =
+                mActivityController.get().findViewById(R.id.toolbar_progress_bar);
+        assertNotNull(progressBar);
+        assertEquals(View.VISIBLE, progressBar.getDesiredAndroidVisibility());
+        progressBar.setAlpha(1.0f);
+        assertEquals(View.VISIBLE, progressBar.getVisibility());
+    }
 }

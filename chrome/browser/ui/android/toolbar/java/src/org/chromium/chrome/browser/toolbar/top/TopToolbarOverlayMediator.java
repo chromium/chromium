@@ -300,7 +300,6 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                     public void onAndroidControlsVisibilityChanged(int visibility) {
                         mIsBrowserControlsAndroidViewVisible = visibility == View.VISIBLE;
                         updateShadowState();
-                        updateVisibility();
                     }
 
                     @Override
@@ -601,11 +600,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
     private void updateVisibility() {
         Tab tab = mTabSupplier.get();
         if (mSuppressToolbarSceneLayerSupplier.get()
-                || (tab != null && tab.isNativePage() && tab.isDisplayingBackForwardAnimation())
-                || (tab != null
-                        && tab.isTrustedWebActivity()
-                        && ChromeFeatureList.sBrowserControlsHidingToken.isEnabled()
-                        && mBrowserControlsVisibilityManager.hasHidingTokens())) {
+                || (tab != null && tab.isNativePage() && tab.isDisplayingBackForwardAnimation())) {
             // TODO(crbug.com/365818512): Add a screenshot capture test to cover this case.
             mModel.set(TopToolbarOverlayProperties.VISIBLE, false);
         } else if (mIsVisibilityManuallyControlled) {

@@ -893,7 +893,6 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
         mHidingTokenHolder.releaseToken(token);
     }
 
-    @Override
     @VisibleForTesting
     public boolean hasHidingTokens() {
         return mHidingTokenHolder.hasTokens();

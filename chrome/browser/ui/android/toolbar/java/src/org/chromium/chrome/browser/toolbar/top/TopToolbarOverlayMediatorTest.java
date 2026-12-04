@@ -376,6 +376,53 @@ public class TopToolbarOverlayMediatorTest {
     }
 
     @Test
+    public void testInitialVisibility_suppressedBeforeConstruction() {
+        doReturn(LayoutType.BROWSING).when(mLayoutStateProvider).getActiveLayoutType();
+        mSuppressToolbarSceneLayerSupplier.set(true);
+
+        PropertyModel model =
+                new PropertyModel.Builder(TopToolbarOverlayProperties.ALL_KEYS)
+                        .with(TopToolbarOverlayProperties.RESOURCE_ID, 0)
+                        .with(TopToolbarOverlayProperties.URL_BAR_RESOURCE_ID, 0)
+                        .with(TopToolbarOverlayProperties.LEGACY_CONTENT_OFFSET, 0)
+                        .with(TopToolbarOverlayProperties.SHOW_SHADOW, true)
+                        .with(
+                                TopToolbarOverlayProperties.TOOLBAR_BACKGROUND_COLOR,
+                                Color.TRANSPARENT)
+                        .with(TopToolbarOverlayProperties.URL_BAR_COLOR, Color.TRANSPARENT)
+                        .with(TopToolbarOverlayProperties.PROGRESS_BAR_INFO, null)
+                        .with(TopToolbarOverlayProperties.VISIBLE, true)
+                        .build();
+
+        TopToolbarOverlayMediator mediator =
+                new TopToolbarOverlayMediator(
+                        model,
+                        mContext,
+                        mLayoutStateProvider,
+                        (info) -> {},
+                        mTabSupplier,
+                        mBrowserControlsVisibilityManager,
+                        mToolbarThemeColorProvider,
+                        mBottomToolbarControlsOffsetSupplier,
+                        mSuppressToolbarSceneLayerSupplier,
+                        LayoutType.BROWSING,
+                        /* manualVisibilityControl= */ false,
+                        mCaptureResourceIdSupplier,
+                        mProgressBar);
+
+        assertFalse(
+                "View should be hidden when suppressed before construction.",
+                model.get(TopToolbarOverlayProperties.VISIBLE));
+
+        mSuppressToolbarSceneLayerSupplier.set(false);
+        assertTrue(
+                "View should become visible when unsuppressed.",
+                model.get(TopToolbarOverlayProperties.VISIBLE));
+
+        mediator.destroy();
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testUpdateVisibility_controlsInBrowser_hiddenOnValidLayout() {
         // The browser positions the controls, so only the Android toolbar is drawn even though the
@@ -416,60 +463,6 @@ public class TopToolbarOverlayMediatorTest {
         mMediator.setVisibilityManuallyControlledForTesting(false);
         assertFalse(
                 "View should be hidden once no longer manually controlled.",
-                mModel.get(TopToolbarOverlayProperties.VISIBLE));
-    }
-
-    @Test
-    @EnableFeatures(ChromeFeatureList.BROWSER_CONTROLS_HIDING_TOKEN)
-    public void testUpdateVisibility_hasHidingTokens() {
-        when(mTab.isTrustedWebActivity()).thenReturn(true);
-        assertTrue("View should be visible.", mModel.get(TopToolbarOverlayProperties.VISIBLE));
-
-        when(mBrowserControlsVisibilityManager.hasHidingTokens()).thenReturn(true);
-        mBrowserControlsObserverCaptor
-                .getValue()
-                .onAndroidControlsVisibilityChanged(View.INVISIBLE);
-
-        assertFalse(
-                "View should be hidden when hiding tokens are held.",
-                mModel.get(TopToolbarOverlayProperties.VISIBLE));
-
-        when(mBrowserControlsVisibilityManager.hasHidingTokens()).thenReturn(false);
-        mBrowserControlsObserverCaptor.getValue().onAndroidControlsVisibilityChanged(View.VISIBLE);
-
-        assertTrue(
-                "View should be restored when hiding tokens are released.",
-                mModel.get(TopToolbarOverlayProperties.VISIBLE));
-    }
-
-    @Test
-    @EnableFeatures(ChromeFeatureList.BROWSER_CONTROLS_HIDING_TOKEN)
-    public void testUpdateVisibility_hasHidingTokens_notTwa() {
-        when(mTab.isTrustedWebActivity()).thenReturn(false);
-        assertTrue("View should be visible.", mModel.get(TopToolbarOverlayProperties.VISIBLE));
-
-        when(mBrowserControlsVisibilityManager.hasHidingTokens()).thenReturn(true);
-        mBrowserControlsObserverCaptor
-                .getValue()
-                .onAndroidControlsVisibilityChanged(View.INVISIBLE);
-
-        assertTrue(
-                "View should remain visible when not a TWA.",
-                mModel.get(TopToolbarOverlayProperties.VISIBLE));
-    }
-
-    @Test
-    @DisableFeatures(ChromeFeatureList.BROWSER_CONTROLS_HIDING_TOKEN)
-    public void testUpdateVisibility_hasHidingTokens_flagDisabled() {
-        assertTrue("View should be visible.", mModel.get(TopToolbarOverlayProperties.VISIBLE));
-
-        when(mBrowserControlsVisibilityManager.hasHidingTokens()).thenReturn(true);
-        mBrowserControlsObserverCaptor
-                .getValue()
-                .onAndroidControlsVisibilityChanged(View.INVISIBLE);
-
-        assertTrue(
-                "View should remain visible when flag is disabled.",
                 mModel.get(TopToolbarOverlayProperties.VISIBLE));
     }
 

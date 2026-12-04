@@ -384,6 +384,13 @@ public class ToolbarManager
             mBottomAppBarCoordinatorSupplier = ObservableSuppliers.createMonotonic();
     private final SettableNonNullObservableSupplier<Boolean> mSuppressToolbarSceneLayerSupplier =
             ObservableSuppliers.createNonNull(false);
+    private final SettableNonNullObservableSupplier<Boolean>
+            mMiniOriginBarSuppressToolbarSceneLayerSupplier =
+                    ObservableSuppliers.createNonNull(false);
+    private final Callback<Boolean> mOnMiniOriginBarSuppressToolbarSceneLayerChanged =
+            ignored -> updateToolbarSceneLayerSuppression();
+    private final TokenHolder mToolbarSceneLayerSuppressionTokenHolder =
+            new TokenHolder(this::updateToolbarSceneLayerSuppression);
     private final SettableMonotonicObservableSupplier<Long> mCaptureResourceIdSupplier =
             ObservableSuppliers.createMonotonic();
     private @MonotonicNonNull TabModelSelector mTabModelSelector;
@@ -1250,6 +1257,10 @@ public class ToolbarManager
         progressBar.setAnimatingView(
                 mProgressBarContainer.findViewById(R.id.progress_bar_animating_view));
         mBrowserControlsSizer.addObserver(progressBar);
+        int androidControlsVisibility = mBrowserControlsSizer.getAndroidControlsVisibility();
+        if (androidControlsVisibility != View.VISIBLE) {
+            progressBar.onAndroidControlsVisibilityChanged(androidControlsVisibility);
+        }
         mToolbarProgressBarLayer =
                 new ToolbarProgressBarLayer(
                         mControlContainer,
@@ -1914,6 +1925,8 @@ public class ToolbarManager
                     }
                 };
         mWindowAndroid.setProgressBarConfigProvider(mProgressBarConfigProvider);
+        mMiniOriginBarSuppressToolbarSceneLayerSupplier.addSyncObserver(
+                mOnMiniOriginBarSuppressToolbarSceneLayerChanged);
         initializeToolbarPositionController();
 
         mXrSpaceModeObservableSupplier = xrSpaceModeObservableSupplier;
@@ -2167,7 +2180,7 @@ public class ToolbarManager
                         mWindowAndroid.getKeyboardDelegate(),
                         mActivity,
                         mControlContainer,
-                        mSuppressToolbarSceneLayerSupplier,
+                        mMiniOriginBarSuppressToolbarSceneLayerSupplier,
                         mBrowserControlsSizer,
                         assertNonNull(mWindowAndroid.getInsetObserver()),
                         controlContainerTranslationSupplier,
@@ -3085,6 +3098,31 @@ public class ToolbarManager
         mToolbar.setOptionalButtonDelegate(delegate);
     }
 
+    /**
+     * Suppresses or restores the composited toolbar scene layer via a token mechanism.
+     *
+     * <p>Tokens prevent state collisions across independent features (e.g., Trusted Web Activities,
+     * WebAPKs, XR Full Space Mode, narrow vertical tabs, and the mini origin bar).
+     *
+     * @param suppressed True to suppress the scene layer (acquire token), false to restore (release
+     *     token).
+     * @param oldToken The previous token held by the caller, or {@link TokenHolder#INVALID_TOKEN}.
+     * @return A valid token if suppressing, or {@link TokenHolder#INVALID_TOKEN} if not.
+     */
+    public int setToolbarSceneLayerSuppressed(boolean suppressed, int oldToken) {
+        if (suppressed) {
+            if (oldToken == TokenHolder.INVALID_TOKEN) {
+                return mToolbarSceneLayerSuppressionTokenHolder.acquireToken();
+            }
+            return oldToken;
+        } else {
+            if (oldToken != TokenHolder.INVALID_TOKEN) {
+                mToolbarSceneLayerSuppressionTokenHolder.releaseToken(oldToken);
+            }
+            return TokenHolder.INVALID_TOKEN;
+        }
+    }
+
     /** Call to tear down all of the toolbar dependencies. */
     @SuppressWarnings("NullAway")
     public void destroy() {
@@ -3313,6 +3351,8 @@ public class ToolbarManager
         mWindowAndroid.setProgressBarConfigProvider(null);
 
         mXrSpaceModeObservableSupplier.removeObserver(mOnXrSpaceModeChanged);
+        mMiniOriginBarSuppressToolbarSceneLayerSupplier.removeObserver(
+                mOnMiniOriginBarSuppressToolbarSceneLayerChanged);
     }
 
     private void removeSideUiObservers() {
@@ -4091,7 +4131,11 @@ public class ToolbarManager
     }
 
     private void updateToolbarSceneLayerSuppression() {
-        mSuppressToolbarSceneLayerSupplier.set(mIsXrFsm || mIsVerticalTabsHiddenDueToNarrow);
+        mSuppressToolbarSceneLayerSupplier.set(
+                mIsXrFsm
+                        || mIsVerticalTabsHiddenDueToNarrow
+                        || mMiniOriginBarSuppressToolbarSceneLayerSupplier.get()
+                        || mToolbarSceneLayerSuppressionTokenHolder.hasTokens());
     }
 
     @VisibleForTesting
@@ -4257,6 +4301,15 @@ public class ToolbarManager
 
     BrowserControlsStateProvider.Observer getBrowserControlsObserverForTesting() {
         return mBrowserControlsObserver;
+    }
+
+    public NonNullObservableSupplier<Boolean> getSuppressToolbarSceneLayerSupplierForTesting() {
+        return mSuppressToolbarSceneLayerSupplier;
+    }
+
+    public SettableNonNullObservableSupplier<Boolean>
+            getMiniOriginBarSuppressToolbarSceneLayerSupplierForTesting() {
+        return mMiniOriginBarSuppressToolbarSceneLayerSupplier;
     }
 
     private static class WebappRegistryAppInstalledDelegate

@@ -85,8 +85,12 @@ public class CustomTabToolbarCoordinator {
     private @Nullable AppHeaderObserver mAppHeaderObserver;
     private @Nullable CustomTabToolbarButtonsCoordinator mToolbarButtonsCoordinator;
 
+    private @BrowserControlsState int mControlsState = BrowserControlsState.BOTH;
     private int mControlsHidingToken = TokenHolder.INVALID_TOKEN;
     private int mMenuButtonHideToken = TokenHolder.INVALID_TOKEN;
+    // Shares the activity lifetime with ToolbarManager (like mControlsHidingToken and
+    // mMenuButtonHideToken), so no separate teardown release is needed.
+    private int mSceneLayerSuppressionToken = TokenHolder.INVALID_TOKEN;
     private boolean mInitializedToolbarWithNative;
     private PendingIntent.@Nullable OnFinished mButtonClickOnFinishedForTesting;
 
@@ -219,6 +223,11 @@ public class CustomTabToolbarCoordinator {
                 && mDesktopWindowStateManager != null) {
             updateToolbarControlsVisibilityForDesktopWindowing();
         }
+        if (mControlsState == BrowserControlsState.HIDDEN
+                && ChromeFeatureList.sBrowserControlsHidingToken.isEnabled()) {
+            mSceneLayerSuppressionToken =
+                    manager.setToolbarSceneLayerSuppressed(true, mSceneLayerSuppressionToken);
+        }
     }
 
     /**
@@ -332,6 +341,7 @@ public class CustomTabToolbarCoordinator {
     }
 
     public void setBrowserControlsState(@BrowserControlsState int controlsState) {
+        mControlsState = controlsState;
         mVisibilityDelegate.setControlsState(controlsState);
         if (controlsState == BrowserControlsState.HIDDEN) {
             mControlsHidingToken =
@@ -343,6 +353,12 @@ public class CustomTabToolbarCoordinator {
             if (ChromeFeatureList.sBrowserControlsHidingToken.isEnabled()) {
                 mControlsHidingToken = TokenHolder.INVALID_TOKEN;
             }
+        }
+        if (mToolbarManager != null && ChromeFeatureList.sBrowserControlsHidingToken.isEnabled()) {
+            mSceneLayerSuppressionToken =
+                    mToolbarManager.setToolbarSceneLayerSuppressed(
+                            controlsState == BrowserControlsState.HIDDEN,
+                            mSceneLayerSuppressionToken);
         }
     }
 
