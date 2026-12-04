@@ -54,6 +54,7 @@
 #import "ios/web/find_in_page/find_in_page_java_script_feature.h"
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/web_frame.h"
+#import "ios/web/public/js_messaging/web_frame_user_data.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/ui/crw_web_view_scroll_view_proxy.h"
@@ -281,6 +282,34 @@ result.links = linksArray;
 // TODO(crbug.com/485311221): make this configurable per-provider, e.g.
 // via Gemini's configurable params, instead of hardcoding it here.
 const NSUInteger kMaxPDFByteLimit = 64 * 1024 * 1024;
+
+// Holds the main frame `DocumentIdentifier` token for the life of the
+// document, like `DocumentIdentifierUserData` on desktop, since the actor
+// server keys element IDs on it across turns. Unlike desktop, a back/forward
+// cache restore gets a new token. The server keeps IDs only for the latest
+// document, so this does not change its behavior today.
+class MainFrameDocumentIdentifier
+    : public web::WebFrameUserData<MainFrameDocumentIdentifier> {
+ public:
+  MainFrameDocumentIdentifier(const MainFrameDocumentIdentifier&) = delete;
+  MainFrameDocumentIdentifier& operator=(const MainFrameDocumentIdentifier&) =
+      delete;
+  ~MainFrameDocumentIdentifier() override = default;
+
+  // Returns the token of the document in `web_frame`. Creates it on first use.
+  static autofill::RemoteFrameToken GetOrCreateToken(web::WebFrame& web_frame) {
+    CreateForWebFrame(&web_frame);
+    return FromWebFrame(&web_frame)->token_;
+  }
+
+ private:
+  friend class web::WebFrameUserData<MainFrameDocumentIdentifier>;
+
+  explicit MainFrameDocumentIdentifier(web::WebFrame* web_frame) {}
+
+  const autofill::RemoteFrameToken token_ =
+      autofill::RemoteFrameToken(base::UnguessableToken::Create());
+};
 
 }  // namespace
 
@@ -1316,15 +1345,27 @@ const NSUInteger kMaxPDFByteLimit = 64 * 1024 * 1024;
     destinationFrameData = _rootAPCNode->mutable_main_frame_data();
 
     // Populate DocumentIdentifier for the Main Frame. It is not provided from
-    // the renderer so we need to do it here.
-    autofill::RemoteFrameToken token = static_cast<autofill::RemoteFrameToken>(
-        base::UnguessableToken::Create());
+    // the renderer. Reuse the token of the frame's document so that it stays
+    // the same across extractions. Look the frame up by `localFrameToken`, so
+    // a result that arrives after a navigation gets a one-off token instead of
+    // the new document's token.
+    web::WebFrame* mainFrame = _webState && localFrameToken
+                                   ? [self webFramesManager]->GetFrameWithId(
+                                         localFrameToken->ToString())
+                                   : nullptr;
+    CHECK(!mainFrame || mainFrame->IsMainFrame());
+    autofill::RemoteFrameToken token =
+        mainFrame
+            ? MainFrameDocumentIdentifier::GetOrCreateToken(*mainFrame)
+            : autofill::RemoteFrameToken(base::UnguessableToken::Create());
     destinationFrameData->mutable_document_identifier()->set_serialized_token(
         token.ToString());
 
     // Register the Main Frame token to allow lookups (e.g. for actions).
+    // Skip stale results whose `mainFrame` is already gone so they do not
+    // leak an entry in the registrar.
     autofill::ChildFrameRegistrar* registrar = [self frameRegistrar];
-    if (registrar && localFrameToken) {
+    if (registrar && mainFrame) {
       registrar->RegisterMapping(token, *localFrameToken);
     }
 

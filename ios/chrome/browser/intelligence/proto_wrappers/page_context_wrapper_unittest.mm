@@ -11676,6 +11676,157 @@ TEST_P(PageContextWrapperTest,
   EXPECT_EQ(redaction_box.size.height, 20);
 }
 
+// Tests that the main frame `DocumentIdentifier` stays the same across
+// extractions of the same document, like on desktop, and changes when a new
+// document loads. Consumers key element IDs on this token across turns.
+TEST_P(PageContextWrapperTest,
+       PopulatePageContext_ApcV2_MainFrameDocumentIdentifierIsStable) {
+  if (!IsRefactored()) {
+    GTEST_SKIP()
+        << "Rich Extraction not supported for the non-refactored APC wrapper";
+  }
+
+  test_server_.RegisterRequestHandler(base::BindRepeating(
+      &net::test_server::HandlePrefixedRequest, "/first.html",
+      base::BindRepeating(&testing::HandlePageWithHtml,
+                          "<html><body><button>First</button></body></html>")));
+  test_server_.RegisterRequestHandler(base::BindRepeating(
+      &net::test_server::HandlePrefixedRequest, "/second.html",
+      base::BindRepeating(
+          &testing::HandlePageWithHtml,
+          "<html><body><button>Second</button></body></html>")));
+  ASSERT_TRUE(test_server_.Start());
+
+  web::WebFramesManager* frames_manager = web_state()->GetWebFramesManager(
+      extractor_feature()->GetSupportedContentWorld());
+  autofill::ChildFrameRegistrar* registrar =
+      autofill::ChildFrameRegistrar::GetOrCreateForWebState(web_state());
+
+  // Waits until a page loads in a main frame other than `old_frame_id`.
+  auto wait_for_new_main_frame = [&](const std::string& old_frame_id) {
+    return base::test::ios::WaitUntilConditionOrTimeout(
+        TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
+          web::WebFrame* main_frame = frames_manager->GetMainWebFrame();
+          return !web_state()->IsLoading() && main_frame &&
+                 main_frame->GetFrameId() != old_frame_id;
+        });
+  };
+
+  // Extracts the APC and returns its main frame `DocumentIdentifier` token
+  // and the DOM node ID of the first node under the root.
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+  auto extract = [&]() -> std::pair<std::string, int32_t> {
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(), config, ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+            });
+    if (!response.has_value()) {
+      ADD_FAILURE() << "Extraction failed with error "
+                    << static_cast<int>(response.error());
+      return {};
+    }
+    const auto& apc = response.value()->annotated_page_content();
+    if (apc.root_node().children_nodes_size() == 0) {
+      ADD_FAILURE() << "Root node has no children";
+      return {};
+    }
+    return {apc.main_frame_data().document_identifier().serialized_token(),
+            apc.root_node()
+                .children_nodes(0)
+                .content_attributes()
+                .common_ancestor_dom_node_id()};
+  };
+
+  // Returns the main frame that `token` resolves to through the registrar.
+  auto lookup_local_token = [&](const std::string& token) {
+    std::optional<autofill::RemoteFrameToken> remote_token =
+        DeserializeFrameIdAsRemoteFrameToken(token);
+    return remote_token ? registrar->LookupChildFrame(*remote_token)
+                        : std::nullopt;
+  };
+
+  web_state()->GetNavigationManager()->LoadURLWithParams(
+      web::NavigationManager::WebLoadParams(
+          test_server_.GetURL("/first.html")));
+  ASSERT_TRUE(wait_for_new_main_frame(""));
+  const std::string first_frame_id =
+      frames_manager->GetMainWebFrame()->GetFrameId();
+
+  // Two extractions of the same document report the same token and DOM node
+  // IDs, and the token resolves to the main frame.
+  auto [token1, node_id1] = extract();
+  auto [token2, node_id2] = extract();
+  ASSERT_FALSE(token1.empty());
+  EXPECT_EQ(token1, token2);
+  EXPECT_NE(node_id1, 0);
+  EXPECT_EQ(node_id1, node_id2);
+  EXPECT_EQ(lookup_local_token(token1),
+            DeserializeFrameIdAsLocalFrameToken(first_frame_id));
+
+  // A same-document navigation keeps the document and its token. Only the
+  // fragment changes, so the reload below still requests "/first.html".
+  ASSERT_TRUE([web::test::ExecuteJavaScript(
+      @"history.pushState({}, '', '#same-doc'); location.hash === '#same-doc';",
+      web_state()) isEqual:@YES]);
+  auto [same_doc_token, same_doc_node_id] = extract();
+  EXPECT_EQ(same_doc_token, token1);
+  EXPECT_EQ(same_doc_node_id, node_id1);
+
+  // A reload loads a new document with a new token, and the old token no
+  // longer resolves.
+  web_state()->GetNavigationManager()->Reload(web::ReloadType::NORMAL,
+                                              /*check_for_reposts=*/false);
+  ASSERT_TRUE(wait_for_new_main_frame(first_frame_id));
+  const std::string reloaded_frame_id =
+      frames_manager->GetMainWebFrame()->GetFrameId();
+  const std::string reload_token = extract().first;
+  ASSERT_FALSE(reload_token.empty());
+  EXPECT_NE(reload_token, token1);
+  EXPECT_FALSE(lookup_local_token(token1).has_value());
+  EXPECT_EQ(lookup_local_token(reload_token),
+            DeserializeFrameIdAsLocalFrameToken(reloaded_frame_id));
+
+  // A cross-document navigation also loads a new document with a new token.
+  web_state()->GetNavigationManager()->LoadURLWithParams(
+      web::NavigationManager::WebLoadParams(
+          test_server_.GetURL("/second.html")));
+  ASSERT_TRUE(wait_for_new_main_frame(reloaded_frame_id));
+  const std::string second_frame_id =
+      frames_manager->GetMainWebFrame()->GetFrameId();
+  const std::string second_token = extract().first;
+  ASSERT_FALSE(second_token.empty());
+  EXPECT_NE(second_token, reload_token);
+  EXPECT_FALSE(lookup_local_token(reload_token).has_value());
+  EXPECT_EQ(lookup_local_token(second_token),
+            DeserializeFrameIdAsLocalFrameToken(second_frame_id));
+
+  // A stale result arriving after navigation gets a one-off token distinct
+  // from the current and previous documents' tokens, and is not registered.
+  PageContextWrapper* stale_wrapper =
+      [[PageContextWrapper alloc] initWithWebState:web_state()
+                                            config:config
+                                completionCallback:base::DoNothing()];
+  base::DictValue stale_dict;
+  stale_dict.Set("rootNode", base::DictValue());
+  [stale_wrapper
+      populateForRichExtractionWithValue:stale_dict
+                          securityOrigin:url::Origin::Create(
+                                             test_server_.GetURL("/first.html"))
+                             isMainFrame:YES
+                         localFrameToken:DeserializeFrameIdAsLocalFrameToken(
+                                             reloaded_frame_id)];
+  const std::string stale_token = [stale_wrapper rootAPCNodeForTesting]
+                                      ->main_frame_data()
+                                      .document_identifier()
+                                      .serialized_token();
+  ASSERT_FALSE(stale_token.empty());
+  EXPECT_NE(stale_token, second_token);
+  EXPECT_NE(stale_token, reload_token);
+  EXPECT_FALSE(lookup_local_token(stale_token).has_value());
+}
+
 INSTANTIATE_TEST_SUITE_P(,
                          PageContextWrapperTest,
                          testing::Bool(),
