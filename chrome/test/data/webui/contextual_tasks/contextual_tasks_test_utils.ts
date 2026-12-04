@@ -194,17 +194,21 @@ export interface CtComposeboxAppParts {
   innerComposebox: ContextualTasksInnerComposeboxElement;
 }
 
+// Suppresses the initial `<webview>` guest navigation in composebox-only unit
+// tests so each mount does not pay guest-process creation and navigation abort
+// overhead. Call it before attaching `app` to the document.
+export function suppressInitialGuestNavigation(app: ContextualTasksAppElement) {
+  (app as unknown as {maybeLoadPendingUrl_: () => void}).maybeLoadPendingUrl_ =
+      () => {};
+}
+
 /**
  * Mounts a fresh `<contextual-tasks-app>` and resolves the composebox chain.
  * Mock proxies must already be installed by the caller.
  */
 export async function createCtComposeboxApp(): Promise<CtComposeboxAppParts> {
   const app = document.createElement('contextual-tasks-app');
-  // Suppress the initial `<webview>` guest navigation in composebox-only
-  // unit tests so each mount does not pay guest-process creation and
-  // navigation abort overhead.
-  (app as unknown as {maybeLoadPendingUrl_: () => void}).maybeLoadPendingUrl_ =
-      () => {};
+  suppressInitialGuestNavigation(app);
   document.body.appendChild(app);
   await microtasksFinished();
   const wrapper = app.$.composebox;
