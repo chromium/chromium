@@ -4,11 +4,35 @@
 
 #include "components/page_load_metrics/browser/navigation_initiator.h"
 
+#include <optional>
+
 #include "base/functional/bind.h"
+#include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/base/page_transition_types.h"
 
 namespace page_load_metrics {
+
+namespace {
+
+std::optional<NavigationInitiator> GetEmbedderNavigationInitiator(
+    content::NavigationHandle& navigation_handle) {
+  content::WebContents* web_contents = navigation_handle.GetWebContents();
+  if (!web_contents) {
+    return std::nullopt;
+  }
+
+  const auto* observer =
+      MetricsWebContentsObserver::FromWebContents(web_contents);
+  if (!observer) {
+    return std::nullopt;
+  }
+
+  return observer->GetEmbedderNavigationInitiator(navigation_handle);
+}
+
+}  // namespace
 
 NAVIGATION_HANDLE_USER_DATA_KEY_IMPL(NavigationInitiatorHolder);
 
@@ -32,7 +56,15 @@ NavigationInitiatorHolder::AttacherCallback(NavigationInitiator initiator) {
 
 NavigationInitiator GetNavigationInitiator(
     content::NavigationHandle& navigation_handle) {
-  // The initiator explicitly attached by a trigger, e.g. `kBookmarkBar`.
+  // The initiator supplied upfront by the embedder (e.g. via
+  // `NavigationUIData`), available starting at `DidStartNavigation()`.
+  if (std::optional<NavigationInitiator> initiator =
+          GetEmbedderNavigationInitiator(navigation_handle)) {
+    return *initiator;
+  }
+
+  // Legacy attachment path via `NavigationInitiatorHolder`, kept until all
+  // triggers are migrated to upfront `NavigationUIData`.
   if (NavigationInitiatorHolder* holder =
           NavigationInitiatorHolder::GetForNavigationHandle(
               navigation_handle)) {

@@ -5,11 +5,13 @@
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 
 #include <algorithm>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <utility>
 
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/read_only_shared_memory_region.h"
@@ -302,6 +304,7 @@ MetricsWebContentsObserver::MetricsWebContentsObserver(
       embedder_interface_(std::move(embedder_interface)),
       has_navigated_(false),
       page_load_metrics_receivers_(web_contents, this) {
+  CHECK(embedder_interface_);
   // NoStatePrefetch loads erroneously report that they are initially visible,
   // so we manually override visibility state for prerender.
   if (embedder_interface_->IsNoStatePrefetch(web_contents)) {
@@ -619,6 +622,12 @@ MetricsWebContentsObserver::GetDelegateForCommittedLoad() {
 const PageLoadMetricsObserverDelegate*
 MetricsWebContentsObserver::GetDelegateForCommittedLoadOrNull() {
   return primary_page_.get();
+}
+
+std::optional<NavigationInitiator>
+MetricsWebContentsObserver::GetEmbedderNavigationInitiator(
+    content::NavigationHandle& navigation_handle) const {
+  return embedder_interface_->GetNavigationInitiator(navigation_handle);
 }
 
 void MetricsWebContentsObserver::ReadyToCommitNavigation(

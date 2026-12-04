@@ -6,8 +6,10 @@
 #define COMPONENTS_PAGE_LOAD_METRICS_BROWSER_PAGE_LOAD_METRICS_EMBEDDER_INTERFACE_H_
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/navigation_scenario.h"
 
 class GURL;
@@ -42,6 +44,11 @@ class PageLoadMetricsEmbedderInterface {
   // counts).
   virtual NavigationScenario GetNavigationScenario(
       content::NavigationHandle* navigation_handle) const = 0;
+
+  // Returns the embedder-supplied `NavigationInitiator` for
+  // `navigation_handle`, if any (e.g. from upfront `NavigationUIData`).
+  virtual std::optional<NavigationInitiator> GetNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const = 0;
 
   virtual std::unique_ptr<base::OneShotTimer> CreateTimer() = 0;
   virtual bool HasWebUIConfig(const GURL& url) = 0;

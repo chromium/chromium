@@ -5,8 +5,10 @@
 #include "components/page_load_metrics/browser/test_metrics_web_contents_observer_embedder.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/page_load_tracker.h"
 #include "content/public/browser/navigation_handle.h"
@@ -248,6 +250,12 @@ NavigationScenario
 TestMetricsWebContentsObserverEmbedder::GetNavigationScenario(
     content::NavigationHandle* navigation_handle) const {
   return navigation_scenario_;
+}
+
+std::optional<NavigationInitiator>
+TestMetricsWebContentsObserverEmbedder::GetNavigationInitiator(
+    content::NavigationHandle& navigation_handle) const {
+  return std::nullopt;
 }
 
 }  // namespace page_load_metrics

@@ -5,6 +5,7 @@
 #include "components/page_load_metrics/browser/observers/page_load_metrics_observer_tester.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -17,6 +18,7 @@
 #include "components/page_load_metrics/common/page_load_timing.h"
 #include "content/public/browser/cookie_access_details.h"
 #include "content/public/browser/media_player_id.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -83,6 +85,11 @@ class TestPageLoadMetricsEmbedderInterface
   NavigationScenario GetNavigationScenario(
       content::NavigationHandle* navigation_handle) const override {
     return test_->GetNavigationScenario(navigation_handle);
+  }
+
+  std::optional<NavigationInitiator> GetNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const override {
+    return test_->GetNavigationInitiator(navigation_handle);
   }
 
  private:
@@ -440,6 +447,16 @@ void PageLoadMetricsObserverTester::RegisterObservers(
     PageLoadTracker* tracker) {
   if (!register_callback_.is_null())
     register_callback_.Run(tracker);
+}
+
+std::optional<NavigationInitiator>
+PageLoadMetricsObserverTester::GetNavigationInitiator(
+    content::NavigationHandle& navigation_handle) const {
+  auto it = navigation_initiators_.find(navigation_handle.GetNavigationId());
+  if (it == navigation_initiators_.end()) {
+    return std::nullopt;
+  }
+  return it->second;
 }
 
 }  // namespace page_load_metrics

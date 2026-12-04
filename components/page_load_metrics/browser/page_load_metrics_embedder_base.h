@@ -5,7 +5,10 @@
 #ifndef COMPONENTS_PAGE_LOAD_METRICS_BROWSER_PAGE_LOAD_METRICS_EMBEDDER_BASE_H_
 #define COMPONENTS_PAGE_LOAD_METRICS_BROWSER_PAGE_LOAD_METRICS_EMBEDDER_BASE_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/page_load_metrics_embedder_interface.h"
 
 namespace page_load_metrics {
@@ -26,6 +29,8 @@ class PageLoadMetricsEmbedderBase : public PageLoadMetricsEmbedderInterface {
                          content::NavigationHandle* navigation_handle) override;
   NavigationScenario GetNavigationScenario(
       content::NavigationHandle* navigation_handle) const override;
+  std::optional<NavigationInitiator> GetNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const override;
   std::unique_ptr<base::OneShotTimer> CreateTimer() override;
   bool HasWebUIConfig(const GURL& url) override;
   bool IsInternalWebUI(const GURL& url) override;

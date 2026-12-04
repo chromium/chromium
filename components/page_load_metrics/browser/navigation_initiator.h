@@ -175,13 +175,25 @@ class NavigationInitiatorHolder
 };
 
 // Returns the `NavigationInitiator` for `navigation_handle`, derived from an
-// attached `NavigationInitiatorHolder` or `ui::PageTransition`, falling back to
+// embedder-supplied upfront `NavigationUIData`, an attached
+// `NavigationInitiatorHolder`, or `ui::PageTransition`, falling back to
 // `kOther`.
 //
-// Timing of availability: The attachment is not guaranteed to be done at
-// `PageLoadMetricsObserver::OnStart()`. `PageLoadMetricsObserver::OnCommit()`
-// (or `DidActivatePrerenderedPage()` for prerender activation) is a reliable
-// timing.
+// Timing of availability: Initiators supplied upfront via `NavigationUIData`
+// are available on that navigation's `NavigationHandle` starting at
+// `DidStartNavigation()` / `PageLoadMetricsObserver::OnStart()` (or
+// `OnPrerenderStart()`). Note that for embedder-initiated prerenders, the
+// initial prerender navigation (`OnPrerenderStart()` / `OnCommit()`) and the
+// subsequent activation navigation (`DidActivatePrerenderedPage()`) have
+// distinct `NavigationHandle`s and `NavigationUIData` instances, so triggers
+// must supply `NavigationUIData` on both `WebContents::StartPrerendering()` and
+// the activating navigation. Legacy `NavigationInitiatorHolder` attachments are
+// only guaranteed at `OnCommit()` / `DidActivatePrerenderedPage()` until all
+// triggers are migrated.
+//
+// Note: Resolving an embedder-supplied upfront `NavigationUIData` requires
+// `MetricsWebContentsObserver` (with a `PageLoadMetricsEmbedderInterface`) to
+// be attached to `navigation_handle.GetWebContents()`.
 NavigationInitiator GetNavigationInitiator(
     content::NavigationHandle& navigation_handle);
 

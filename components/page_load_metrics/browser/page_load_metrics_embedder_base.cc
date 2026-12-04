@@ -4,8 +4,11 @@
 
 #include "components/page_load_metrics/browser/page_load_metrics_embedder_base.h"
 
+#include <optional>
+
 #include "base/feature_list.h"
 #include "base/timer/timer.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/navigation_scenario.h"
 #include "components/page_load_metrics/browser/observers/back_forward_cache_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/observers/core/uma_page_load_metrics_observer.h"
@@ -43,6 +46,12 @@ void PageLoadMetricsEmbedderBase::RegisterObservers(
 NavigationScenario PageLoadMetricsEmbedderBase::GetNavigationScenario(
     content::NavigationHandle* navigation_handle) const {
   return NavigationScenario::kUnknown;
+}
+
+std::optional<NavigationInitiator>
+PageLoadMetricsEmbedderBase::GetNavigationInitiator(
+    content::NavigationHandle& navigation_handle) const {
+  return std::nullopt;
 }
 
 void PageLoadMetricsEmbedderBase::RegisterCommonObservers(

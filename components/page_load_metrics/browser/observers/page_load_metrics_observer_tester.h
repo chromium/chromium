@@ -5,11 +5,16 @@
 #ifndef COMPONENTS_PAGE_LOAD_METRICS_BROWSER_OBSERVERS_PAGE_LOAD_METRICS_OBSERVER_TESTER_H_
 #define COMPONENTS_PAGE_LOAD_METRICS_BROWSER_OBSERVERS_PAGE_LOAD_METRICS_OBSERVER_TESTER_H_
 
+#include <cstdint>
+#include <optional>
 #include <vector>
 
+#include "base/check.h"
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/navigation_scenario.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
 #include "components/page_load_metrics/common/page_load_metrics.mojom-forward.h"
@@ -183,6 +188,17 @@ class PageLoadMetricsObserverTester : public test::WeakMockTimerProvider {
       content::NavigationHandle* navigation_handle) const {
     return navigation_scenario_;
   }
+  // Registers the embedder-supplied `NavigationInitiator` for the navigation
+  // identified by `navigation_id`. Expected to be called at most once per
+  // `navigation_id`.
+  void SetNavigationInitiator(int64_t navigation_id,
+                              NavigationInitiator initiator) {
+    auto [_, inserted] =
+        navigation_initiators_.emplace(navigation_id, initiator);
+    CHECK(inserted);
+  }
+  std::optional<NavigationInitiator> GetNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const;
 
  private:
   void SimulatePageLoadTimingUpdate(
@@ -213,6 +229,7 @@ class PageLoadMetricsObserverTester : public test::WeakMockTimerProvider {
 
   bool is_non_tab_webui_ = false;
   NavigationScenario navigation_scenario_ = NavigationScenario::kUnknown;
+  base::flat_map<int64_t, NavigationInitiator> navigation_initiators_;
 };
 
 }  // namespace page_load_metrics

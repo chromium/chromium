@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/navigation_scenario.h"
 #include "components/page_load_metrics/browser/page_load_metrics_embedder_interface.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
@@ -37,6 +38,8 @@ class TestMetricsWebContentsObserverEmbedder
   bool ShouldObserveScheme(std::string_view scheme) override;
   NavigationScenario GetNavigationScenario(
       content::NavigationHandle* navigation_handle) const override;
+  std::optional<NavigationInitiator> GetNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const override;
 
   void set_is_ntp(bool is_ntp) { is_ntp_ = is_ntp; }
   void set_navigation_scenario(NavigationScenario scenario) {

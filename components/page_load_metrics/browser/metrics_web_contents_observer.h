@@ -7,6 +7,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/time/time.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/common/page_end_reason.h"
 #include "components/page_load_metrics/common/page_load_metrics.mojom.h"
 #include "components/page_load_metrics/common/page_load_timing.h"
@@ -173,6 +175,11 @@ class MetricsWebContentsObserver
   //
   // Callers must check the returned pointer for null before using it.
   const PageLoadMetricsObserverDelegate* GetDelegateForCommittedLoadOrNull();
+
+  // Returns the embedder-supplied `NavigationInitiator` for
+  // `navigation_handle`, if any.
+  std::optional<NavigationInitiator> GetEmbedderNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const;
 
   // Returns the embedder interface. Public for testing.
   PageLoadMetricsEmbedderInterface* GetEmbedderInterfaceForTesting() const {

@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/host/glic_guest_page_load_metrics_observer.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/page_load_metrics_embedder_interface.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer_delegate.h"
@@ -86,6 +88,10 @@ class GuestPageLoadMetricsEmbedder
   page_load_metrics::NavigationScenario GetNavigationScenario(
       content::NavigationHandle* navigation_handle) const override {
     return page_load_metrics::NavigationScenario::kUnknown;
+  }
+  std::optional<page_load_metrics::NavigationInitiator> GetNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const override {
+    return std::nullopt;
   }
   std::unique_ptr<base::OneShotTimer> CreateTimer() override {
     return std::make_unique<base::OneShotTimer>();
