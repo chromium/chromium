@@ -1445,5 +1445,35 @@ suite('NewTabPageModulesModulesV2Test', () => {
           [['foo'], /*disabled=*/ true, /*is_user_action=*/ true],
           handler.getArgs('setModulesDisabled')[0]);
     });
+
+    test('reorders moduleInstances on widget-order-changed', async () => {
+      // Arrange.
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+      });
+      const fooDescriptor = new ModuleDescriptor('foo', initNullModule);
+      const barDescriptor = new ModuleDescriptor('bar', initNullModule);
+      const modulesElement =
+          await createModulesElementFromDescriptors(
+              /*enabledDescriptors=*/[fooDescriptor, barDescriptor]) as
+          ModulesElement;
+      await microtasksFinished();
+      const grid =
+          modulesElement.shadowRoot.querySelector('ntp-widget-platform');
+      assertTrue(!!grid);
+
+      // Act.
+      grid.fire('widget-order-changed', {moduleIds: ['bar', 'foo']});
+      await microtasksFinished();
+
+      // Assert.
+      assertDeepEquals(
+          ['bar', 'foo'],
+          grid.moduleInstances.map(instance => instance.descriptor.id));
+      const items = Array.from(
+          grid.shadowRoot.querySelectorAll<HTMLElement>('.grid-item'));
+      assertDeepEquals(
+          ['bar', 'foo'], items.map(item => item.dataset['moduleId']));
+    });
   });
 });

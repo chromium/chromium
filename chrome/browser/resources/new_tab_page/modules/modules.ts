@@ -24,6 +24,7 @@ import {ModuleRegistry} from './module_registry.js';
 import type {ModuleInstance, ModuleWrapperElement} from './module_wrapper.js';
 import {getCss} from './modules.css.js';
 import {getHtml} from './modules.html.js';
+import type {WidgetOrderChangedEvent} from './widget_platform/widget_platform.js';
 
 export interface NamedWidth {
   name: string;
@@ -604,6 +605,31 @@ export class ModulesElement extends ModulesElementBase {
     this.$.undoToast.show();
 
     this.pageHandler_.onDismissModule(module.descriptor.id);
+  }
+
+  protected onWidgetOrderChanged_(e: WidgetOrderChangedEvent) {
+    const orderIndex = new Map<string, number>();
+    e.detail.moduleIds.forEach((id, index) => {
+      if (!orderIndex.has(id)) {
+        orderIndex.set(id, index);
+      }
+    });
+    // Reorder only the listed modules, keeping every other (e.g. disabled)
+    // module in its slot. The sort is stable, so multiple instances of the
+    // same module keep their relative order.
+    const ordered =
+        this.moduleInstances_
+            .filter(instance => orderIndex.has(instance.descriptor.id))
+            .sort(
+                (a, b) => orderIndex.get(a.descriptor.id)! -
+                    orderIndex.get(b.descriptor.id)!);
+    let orderedIndex = 0;
+    this.moduleInstances_ = this.moduleInstances_.map(
+        instance => orderIndex.has(instance.descriptor.id) ?
+            ordered[orderedIndex++]! :
+            instance);
+    // TODO(crbug.com/584876177): Persist the updated order via the browser
+    // widget platform layout handler once available.
   }
 
   protected onDismissModuleElement_(e: DismissModuleElementEvent) {

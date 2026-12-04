@@ -37,9 +37,11 @@
   background-color: var(--color-new-tab-page-module-background);
   border-radius: var(--ntp-module-border-radius);
   box-sizing: border-box;
+  cursor: grab;
   display: block;
   height: fit-content;
   position: relative;
+  user-select: none;
   width: var(--ntp-grid-column-width, 312px);
 }
 
@@ -47,8 +49,107 @@
   width: 100%;
 }
 
+/* The live card floats under the cursor while it is being dragged. */
+.grid-item[drag-floating] {
+  box-shadow: var(--cr-elevation-1);
+  cursor: grabbing;
+  margin: 0;
+  pointer-events: none;
+  position: fixed;
+  transition: box-shadow 160ms ease, scale 160ms ease;
+  will-change: transform;
+  z-index: 150;
+}
+
+.grid-item[drag-floating][lifted] {
+  box-shadow: var(--cr-elevation-5);
+  scale: 1.02;
+}
+
+.grid-item[drag-floating][dropping] {
+  box-shadow: var(--cr-elevation-1);
+  scale: 1;
+  transition: transform 170ms cubic-bezier(0.2, 0, 0, 1), scale 170ms ease,
+      box-shadow 170ms ease;
+}
+
+.grip {
+  background-color: var(--color-new-tab-page-secondary-foreground);
+  border-radius: 1px;
+  height: 2px;
+  inset-inline-start: 50%;
+  margin-inline-start: -7px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 6px;
+  transition: opacity 150ms ease;
+  width: 14px;
+  z-index: 4;
+}
+
+.grid-item:hover .grip {
+  opacity: 0.4;
+}
+
+.grid-item[drag-floating][lifted] .grip {
+  opacity: 0.35;
+}
+
+/* Soft primary-tinted dashed placeholder holding the lifted module's slot. */
+.drag-placeholder {
+  background-color: color-mix(
+      in srgb,
+      var(--color-new-tab-page-link) 8%,
+      var(--color-new-tab-page-background));
+  border-radius: var(--ntp-module-border-radius);
+  box-sizing: border-box;
+  outline: 2px dashed color-mix(
+      in srgb, var(--color-new-tab-page-link) 55%, transparent);
+  outline-offset: -2px;
+  pointer-events: none;
+  width: var(--ntp-grid-column-width, 312px);
+}
+
 @media (forced-colors: active) {
   .grid-item {
     outline: var(--cr-border-hcm);
+  }
+
+  .grip {
+    background-color: CanvasText;
+  }
+
+  .grid-item[drag-floating] {
+    outline: 2px solid Highlight;
+  }
+
+  .drag-placeholder {
+    background-color: Canvas;
+    outline: 2px dashed Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid-item[drag-floating],
+  .grid-item[drag-floating][dropping],
+  .grip {
+    transition: none;
+  }
+
+  .grid-item[drag-floating][lifted] {
+    scale: 1;
+  }
+}
+
+@container style(--cr-animations-disabled: 1) {
+  .grid-item[drag-floating],
+  .grid-item[drag-floating][dropping],
+  .grip {
+    transition: none;
+  }
+
+  .grid-item[drag-floating][lifted] {
+    scale: 1;
   }
 }

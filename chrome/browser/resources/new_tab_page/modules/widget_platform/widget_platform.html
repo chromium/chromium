@@ -1,9 +1,23 @@
+<!-- #html_wrapper_imports_start
+import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+#html_wrapper_imports_end -->
 <div id="frame">
   <div id="grid">
-    ${this.getVisibleInstances_().map(item => html`
-      <div class="grid-item" data-module-id="${item.descriptor.id}">
-        <ntp-module-wrapper .module="${item}"></ntp-module-wrapper>
+    ${repeat(this.getRenderEntries_(), item => item.key, item => html`
+      <div class="grid-item"
+          data-module-id="${item.key}"
+          ?drag-floating="${this.draggedKey_ === item.key}"
+          ?lifted="${this.isCardLifted_(item.key)}"
+          ?dropping="${this.isCardDropping_(item.key)}"
+          @pointerdown="${this.onCardPointerdown_}"
+          @dragstart="${this.onCardDragstart_}">
+        <div class="grip"></div>
+        <ntp-module-wrapper .module="${item.instance}"></ntp-module-wrapper>
       </div>
     `)}
+    ${this.draggedKey_ !== null ? html`
+      <div class="drag-placeholder"
+          style="${this.getPlaceholderStyle_()}"></div>
+    ` : ''}
   </div>
 </div>

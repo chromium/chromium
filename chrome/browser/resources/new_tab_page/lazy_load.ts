@@ -100,6 +100,7 @@ export {OnboardingBannerElement} from './modules/widget_platform/onboarding_bann
 export {findBestOrder, isSameOrder, reconcileOrder, simulateSlotDistance, WidgetDragController} from './modules/widget_platform/widget_drag_controller.js';
 export type {DragPhase, DragState, WidgetDragHost} from './modules/widget_platform/widget_drag_controller.js';
 export {GRID_GAP_WIDTH, GRID_MAX_SINGLE_COLUMN_WIDTH, GRID_MEDIUM_COLUMN_WIDTH, GRID_NARROW_COLUMN_WIDTH, GRID_WIDE_FORMAT_MIN_WIDTH, WidgetPlatformElement} from './modules/widget_platform/widget_platform.js';
+export type {WidgetOrderChangedEvent} from './modules/widget_platform/widget_platform.js';
 export {calculateSnappedSpan} from './modules/widget_resize_controller.js';
 export {NtpComposeboxElement} from './ntp_composebox.js';
 export {IndividualPromosElement} from './ntp_promo/individual_promos.js';
