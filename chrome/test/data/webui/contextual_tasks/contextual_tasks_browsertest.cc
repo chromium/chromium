@@ -31,10 +31,13 @@
 #include <cstddef>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/i18n/rtl.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/synchronization/lock.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -678,6 +681,182 @@ IN_PROC_BROWSER_TEST_F(
   VerifyEmbeddedExtensionIframesStayTransparentForHostPage(
       "https://www.google.com/search?udm=50&cs=1",
       /*expected_browser_dark_mode=*/false, /*search_dark_mode=*/true);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionBrowserTestBase,
+                       TabPickerFontSyncAndContextLibraryTypography) {
+  const std::string host_page_url = "https://www.google.com/search?udm=50&cs=0";
+  const std::string host_page_html = base::ReplaceStringPlaceholders(
+      "<!DOCTYPE html><html><body>"
+      "<iframe "
+      "src='chrome-extension://$1/tab_picker.html?cs=0&font=google_sans'></"
+      "iframe>"
+      "<iframe "
+      "src='chrome-extension://$1/"
+      "tab_picker.html?cs=0&font=google_sans_flex'></iframe>"
+      "<iframe "
+      "src='chrome-extension://$1/tab_picker.html?cs=0&font=arial'></iframe>"
+      "<iframe "
+      "src='chrome-extension://$1/tab_picker.html?cs=0&font=roboto'></iframe>"
+      "<iframe src='chrome-extension://$1/tab_picker.html?cs=0'></iframe>"
+      "<iframe "
+      "src='chrome-extension://$1/tab_picker.html?cs=0&font=evil'></iframe>"
+      "<iframe src='chrome-extension://$1/context_library.html?cs=0'></iframe>"
+      "</body></html>",
+      {extension_misc::kContextualTasksExtensionId}, nullptr);
+
+  base::Lock intercepted_urls_lock;
+  std::vector<std::string> intercepted_font_urls;
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        const GURL& url = params->url_request.url;
+        if (url.spec() == host_page_url) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n\n",
+              host_page_html, params->client.get());
+          return true;
+        }
+        if (url.SchemeIs(url::kHttpsScheme) &&
+            url.host() == "fonts.googleapis.com") {
+          {
+            base::AutoLock auto_lock(intercepted_urls_lock);
+            intercepted_font_urls.push_back(url.spec());
+          }
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/css; charset=utf-8\n\n",
+              "/* empty */", params->client.get());
+          return true;
+        }
+        if (url.SchemeIs(url::kHttpsScheme) &&
+            url.host() == "fonts.gstatic.com") {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/css; charset=utf-8\n\n", "",
+              params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(host_page_url)));
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::RenderFrameHost* main_rfh = web_contents->GetPrimaryMainFrame();
+
+  struct TabPickerFontCase {
+    size_t child_index;
+    const char* expected_font;
+    bool expects_webfont_links;
+    const char* expected_stylesheet_href;
+  };
+  constexpr TabPickerFontCase kCases[] = {
+      {0, "google_sans", true,
+       "https://fonts.googleapis.com/"
+       "css2?family=Google+Sans:opsz,wght@17..18,400;17..18,500&display=swap"},
+      {1, "google_sans_flex", true,
+       "https://fonts.googleapis.com/"
+       "css2?family=Google+Sans+Flex:opsz,wght@6..144,400;6..144,500&display="
+       "swap"},
+      {2, "arial", false, ""},
+      {3, "roboto", false, ""},
+      {4, "", false, ""},
+      {5, "", false, ""},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.child_index);
+    content::RenderFrameHost* child_rfh =
+        content::ChildFrameAt(main_rfh, test_case.child_index);
+    ASSERT_NE(child_rfh, nullptr);
+    ASSERT_TRUE(content::WaitForRenderFrameReady(child_rfh));
+
+    content::EvalJsResult eval_result = content::EvalJs(child_rfh, R"js(
+      (async () => {
+        await customElements.whenDefined('tab-picker-app');
+        const el = document.querySelector('tab-picker-app');
+        await el.updateComplete;
+        const fontLinks = Array.from(document.head.querySelectorAll(
+            'link[href*="fonts.googleapis.com"], ' +
+            'link[href*="fonts.gstatic.com"], ' +
+            'link[data-tab-picker-font]'));
+        const stylesheet = document.head.querySelector(
+            'link[rel="stylesheet"][data-tab-picker-font]');
+        const preconnectApi = document.head.querySelector(
+            'link[rel="preconnect"][href="https://fonts.googleapis.com"]');
+        const preconnectStatic = document.head.querySelector(
+            'link[rel="preconnect"][href="https://fonts.gstatic.com"]' +
+            '[crossorigin]');
+        return {
+          linkCount: fontLinks.length,
+          hasPreconnectApi: Boolean(preconnectApi),
+          hasPreconnectStatic: Boolean(preconnectStatic),
+          stylesheetAttr:
+              stylesheet?.getAttribute('data-tab-picker-font') ?? '',
+          stylesheetHref: stylesheet?.getAttribute('href') ?? '',
+          stylesheetLoaded: Boolean(stylesheet?.sheet),
+          fontAttr: el.getAttribute('font') ?? '',
+          fontProp: el.font,
+        };
+      })()
+    )js");
+    const base::DictValue& result = eval_result.ExtractDict();
+
+    if (test_case.expects_webfont_links) {
+      EXPECT_EQ(3, result.FindInt("linkCount"));
+      EXPECT_EQ(true, result.FindBool("hasPreconnectApi"));
+      EXPECT_EQ(true, result.FindBool("hasPreconnectStatic"));
+      EXPECT_EQ(test_case.expected_font, *result.FindString("stylesheetAttr"));
+      EXPECT_EQ(test_case.expected_stylesheet_href,
+                *result.FindString("stylesheetHref"));
+      EXPECT_EQ(true, result.FindBool("stylesheetLoaded"));
+    } else {
+      EXPECT_EQ(0, result.FindInt("linkCount"));
+      EXPECT_EQ(false, result.FindBool("hasPreconnectApi"));
+      EXPECT_EQ(false, result.FindBool("hasPreconnectStatic"));
+    }
+
+    EXPECT_EQ(test_case.expected_font, *result.FindString("fontAttr"));
+    EXPECT_EQ(test_case.expected_font, *result.FindString("fontProp"));
+  }
+
+  {
+    base::AutoLock auto_lock(intercepted_urls_lock);
+    EXPECT_THAT(
+        intercepted_font_urls,
+        testing::UnorderedElementsAre(
+            "https://fonts.googleapis.com/"
+            "css2?family=Google+Sans:opsz,wght@17..18,400;17..18,500&display="
+            "swap",
+            "https://fonts.googleapis.com/"
+            "css2?family=Google+Sans+Flex:opsz,wght@6..144,400;6..144,500&"
+            "display=swap"));
+  }
+
+  content::RenderFrameHost* context_library_rfh =
+      content::ChildFrameAt(main_rfh, 6);
+  ASSERT_NE(context_library_rfh, nullptr);
+  ASSERT_TRUE(content::WaitForRenderFrameReady(context_library_rfh));
+
+  content::EvalJsResult library_eval =
+      content::EvalJs(context_library_rfh, R"js(
+        (async () => {
+          await customElements.whenDefined('context-library');
+          const el = document.querySelector('context-library');
+          await el.updateComplete;
+          return {
+            bodyFontFamily: getComputedStyle(document.body).fontFamily,
+            elementFontFamily: getComputedStyle(el).fontFamily,
+          };
+        })()
+      )js");
+  const base::DictValue& library_result = library_eval.ExtractDict();
+  const std::string body_font = *library_result.FindString("bodyFontFamily");
+  const std::string element_font =
+      *library_result.FindString("elementFontFamily");
+  EXPECT_FALSE(body_font.empty());
+  EXPECT_EQ(element_font, body_font);
+  const std::string lower_body_font = base::ToLowerASCII(body_font);
+  EXPECT_NE(lower_body_font, "serif");
+  EXPECT_EQ(lower_body_font.find("times"), std::string::npos);
 }
 
 class ContextualTasksForcedDarkModeBrowserTest

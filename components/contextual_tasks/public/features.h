@@ -780,8 +780,11 @@ inline constexpr char kContextualTasksSearchCapabilitiesHeaderName[] =
 // Version 1.4: Adds `OnContextLibraryStateChanged` on
 //              `ClientToSearchMessage` to report the shared tab count
 //              displayed in the context library.
+// Version 1.5: `tab_picker.html` supports the `font` query parameter
+//              (`google_sans`, `google_sans_flex`, `arial`, `roboto`) and
+//              loads Google Sans webfonts when requested by Search.
 inline constexpr char kContextualTasksSearchCapabilitiesDefaultVersion[] =
-    "1.4";
+    "1.5";
 
 extern const base::FeatureParam<std::string>
     kContextualTasksSearchCapabilitiesVersion;

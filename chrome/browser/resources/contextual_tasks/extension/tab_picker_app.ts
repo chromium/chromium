@@ -31,6 +31,8 @@ import {TabPickerBrowserProxyImpl} from './tab_picker_browser_proxy.js';
 import type {TabPickerBrowserProxy} from './tab_picker_browser_proxy.js';
 
 const CLOSE_MENU_DELAY_MS = 50;
+const ALLOWED_FONTS =
+    new Set(['google_sans', 'google_sans_flex', 'arial', 'roboto']);
 
 export interface TabPickerAppElement {
   $: {
@@ -82,6 +84,10 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
         type: Boolean,
         reflect: true,
       },
+      font: {
+        type: String,
+        reflect: true,
+      },
       inputState: {type: Object},
       // Set through the `dogfood-feedback-enabled` attribute by
       // tab_picker.html.
@@ -100,6 +106,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   accessor smartTabSharingVisible: boolean = false;
   accessor useUnbounded: boolean = true;
   accessor darkMode: boolean = false;
+  accessor font: string = '';
   accessor inputState: InputState|null = null;
   accessor dogfoodFeedbackEnabled: boolean = false;
 
@@ -134,6 +141,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     super.connectedCallback();
     this.setFocusOutlineVisible_(false);
     this.darkMode = this.isDarkModeEnabled_();
+    this.font = this.getFontParam_();
     this.singleTabMenuItemEnabled_ = this.isSingleTabMenuItemEnabled_();
     this.resizeObserver_ = new ResizeObserver(() => {
       try {
@@ -353,6 +361,11 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   private isDarkModeEnabled_(): boolean {
     const params = new URLSearchParams(window.location.search);
     return params.get('cs') === '1';
+  }
+
+  private getFontParam_(): string {
+    const param = new URLSearchParams(window.location.search).get('font');
+    return param && ALLOWED_FONTS.has(param) ? param : '';
   }
 
   private get hasTabSuggestions_(): boolean {
