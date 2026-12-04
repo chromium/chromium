@@ -45,7 +45,6 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.offlinepages.RequestCoordinatorBridge;
 import org.chromium.chrome.browser.offlinepages.RequestCoordinatorBridgeJni;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -110,7 +109,7 @@ public class ReadLaterContextMenuTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     BookmarkModel model =
-                            BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
+                            BookmarkModel.getForProfile(mActivityTestRule.getProfile(false));
                     if (model.isBookmarkModelLoaded()) {
                         model.removeAllUserBookmarks();
                     }
@@ -119,7 +118,7 @@ public class ReadLaterContextMenuTest {
         CriteriaHelper.pollUiThread(
                 () -> {
                     BookmarkModel model =
-                            BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
+                            BookmarkModel.getForProfile(mActivityTestRule.getProfile(false));
                     if (!model.isBookmarkModelLoaded()) return true;
                     BookmarkId readingListFolder = model.getDefaultReadingListFolder();
                     return readingListFolder == null
