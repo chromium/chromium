@@ -15,7 +15,6 @@
 #include "ash/shelf/shelf_controller.h"
 #include "ash/shelf/shelf_test_util.h"
 #include "ash/shelf/shelf_view_test_api.h"
-#include "ash/shelf/shelf_widget.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
