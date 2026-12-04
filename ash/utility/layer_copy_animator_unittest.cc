@@ -250,6 +250,52 @@ TEST_F(LayerCopyAnimatorTest, CancelByResize) {
   EXPECT_EQ(1, observer.last_aborted_sequence_epoch());
 }
 
+TEST_F(LayerCopyAnimatorTest, CancelByResizeAfterAnimationRequest) {
+  gfx::ScopedAnimationDurationScaleMode non_zero(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  auto* anim_layer = anim_root()->layer();
+
+  auto* animator = new TestLayerCopyAnimator(anim_root());
+  ui::TestLayerAnimationObserver observer;
+  animator->MaybeStartAnimation(
+      &observer, base::BindOnce([](ui::Layer* layer,
+                                   ui::LayerAnimationObserver* observer) {
+        ADD_FAILURE() << "Callback should not be called";
+      }));
+  ASSERT_FALSE(animator->copied_layer_for_test());
+  EXPECT_EQ(-1, observer.last_aborted_sequence_epoch());
+
+  // Resizing `anim_root()` before the copy completes must abort `observer` and
+  // delete the animator so callers do not hang waiting for animation end.
+  anim_root()->SetBounds(gfx::Rect(210, 210));
+  EXPECT_FALSE(LayerCopyAnimator::Get(anim_root()));
+  EXPECT_EQ(1, observer.last_aborted_sequence_epoch());
+  EXPECT_EQ(1.f, anim_layer->GetTargetOpacity());
+}
+
+TEST_F(LayerCopyAnimatorTest, CancelByNullCopyAfterAnimationRequest) {
+  gfx::ScopedAnimationDurationScaleMode non_zero(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  auto* anim_layer = anim_root()->layer();
+
+  auto* animator = new TestLayerCopyAnimator(anim_root());
+  ui::TestLayerAnimationObserver observer;
+  animator->MaybeStartAnimation(
+      &observer, base::BindOnce([](ui::Layer* layer,
+                                   ui::LayerAnimationObserver* observer) {
+        ADD_FAILURE() << "Callback should not be called";
+      }));
+  ASSERT_FALSE(animator->copied_layer_for_test());
+  EXPECT_EQ(-1, observer.last_aborted_sequence_epoch());
+
+  // A failed layer copy after `MaybeStartAnimation()` must abort `observer`
+  // and delete the animator.
+  animator->OnLayerCopied(nullptr);
+  EXPECT_FALSE(LayerCopyAnimator::Get(anim_root()));
+  EXPECT_EQ(1, observer.last_aborted_sequence_epoch());
+  EXPECT_EQ(1.f, anim_layer->GetTargetOpacity());
+}
+
 TEST_F(LayerCopyAnimatorTest, CancelByDelete) {
   gfx::ScopedAnimationDurationScaleMode non_zero(
       gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);

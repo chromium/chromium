@@ -36,12 +36,19 @@ class LockStateControllerTestApi {
     return controller_->session_state_change_timer_.IsRunning();
   }
   bool is_animating_lock() const { return controller_->animating_lock_; }
+  bool is_animating_unlock() const { return controller_->animating_unlock_; }
+  bool post_unlock_fail_timer_is_running() const {
+    return controller_->post_unlock_fail_timer_.IsRunning();
+  }
 
   void trigger_shutdown_timeout() {
     controller_->cancelable_shutdown_timer_.FireNow();
   }
   void trigger_real_shutdown_timeout() {
     controller_->session_state_change_timer_.FireNow();
+  }
+  void trigger_post_unlock_fail_timeout() {
+    controller_->post_unlock_fail_timer_.FireNow();
   }
 
   void set_informed_restore_image_callback(base::OnceClosure callback) {
