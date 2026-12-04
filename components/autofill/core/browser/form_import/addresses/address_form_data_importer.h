@@ -78,8 +78,10 @@ class AddressFormDataImporter : public AddressDataManager::Observer {
 
   // Processes the extracted address profiles. `extracted_address_profiles`
   // contains the addresses extracted from the form. `allow_prompt` denotes if a
-  // prompt can be shown. Returns `true` if the import of a complete profile is
-  // initiated.
+  // prompt can be shown. Returns `true` if a save, update, migration, or merge
+  // UI prompt was initiated for at least one candidate, and `false` otherwise
+  // (e.g., if all candidates were no-ops, suppressed, or applied silently
+  // without prompting).
   bool ProcessExtractedAddressProfiles(
       const std::vector<ExtractedAddressProfile>& extracted_address_profiles,
       bool allow_prompt,

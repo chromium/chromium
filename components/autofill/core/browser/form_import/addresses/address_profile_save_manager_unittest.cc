@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
+#include "components/autofill/core/browser/data_manager/addresses/address_data_manager_test_api.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_i18n_api.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile_test_api.h"
@@ -326,12 +327,15 @@ void AddressProfileSaveManagerTest::TestImportScenario(
     address_data_manager().AddProfile(profile);
   }
 
-  // Initiate the profile import.
-  save_manager.ImportProfileFromForm(
-      test_scenario.observed_profile, base::i18n::GetKnownLanguageTag("en-US"),
-      form_url(), ukm_source_id(),
-      /*allow_only_silent_updates=*/test_scenario.allow_only_silent_updates,
-      import_metadata());
+  // Initiate the profile import and verify that the return value matches
+  // whether a UI prompt was expected.
+  EXPECT_EQ(
+      save_manager.ImportProfileFromForm(
+          test_scenario.observed_profile,
+          base::i18n::GetKnownLanguageTag("en-US"), form_url(), ukm_source_id(),
+          /*allow_only_silent_updates=*/test_scenario.allow_only_silent_updates,
+          import_metadata()),
+      test_scenario.is_prompt_expected);
 
   // Assert that there is a finished import process on record.
   ASSERT_NE(save_manager.last_import(), nullptr);
@@ -1659,6 +1663,38 @@ TEST_P(AddressProfileSaveManagerTest, NameEmail_Home_SaveProfile_Declined) {
 INSTANTIATE_TEST_SUITE_P(,
                          AddressProfileSaveManagerTest,
                          testing::Combine(testing::Bool(), testing::Bool()));
+
+// Tests that when `auto_accept_address_imports_for_testing()` is enabled,
+// `ImportProfileFromForm()` still returns `true` when a prompt would have been
+// required (without calling `OfferSavePrompt()`), and `false` for a duplicate
+// import.
+TEST(AddressProfileSaveManagerAutoAcceptTest,
+     ImportProfileFromForm_ReturnsWhetherPromptRequired) {
+  base::test::TaskEnvironment task_environment;
+  TestAutofillClient autofill_client;
+  TestAddressDataManager& adm =
+      autofill_client.GetPersonalDataManager().test_address_data_manager();
+  test_api(adm).set_auto_accept_address_imports(true);
+
+  TestAddressProfileSaveManager save_manager(&autofill_client);
+  EXPECT_CALL(save_manager, OfferSavePrompt).Times(0);
+
+  const AutofillProfile profile = test::StandardProfile();
+  const GURL url("https://www.importmyform.com/index.html");
+  const base::i18n::LanguageTag locale =
+      base::i18n::GetKnownLanguageTag("en-US");
+
+  // First import requires a save prompt (auto-accepted in tests).
+  EXPECT_TRUE(save_manager.ImportProfileFromForm(
+      profile, locale, url, /*ukm_source_id=*/123,
+      /*allow_only_silent_updates=*/false, ProfileImportMetadata{}));
+  ASSERT_EQ(adm.GetProfiles().size(), 1u);
+
+  // Re-importing the identical profile is a duplicate and requires no prompt.
+  EXPECT_FALSE(save_manager.ImportProfileFromForm(
+      profile, locale, url, /*ukm_source_id=*/123,
+      /*allow_only_silent_updates=*/false, ProfileImportMetadata{}));
+}
 
 }  // namespace
 

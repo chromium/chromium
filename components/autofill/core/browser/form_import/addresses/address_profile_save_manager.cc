@@ -95,31 +95,32 @@ AddressProfileSaveManager::AddressProfileSaveManager(AutofillClient* client)
 
 AddressProfileSaveManager::~AddressProfileSaveManager() = default;
 
-void AddressProfileSaveManager::ImportProfileFromForm(
+bool AddressProfileSaveManager::ImportProfileFromForm(
     const AutofillProfile& observed_profile,
     const base::i18n::LanguageTag& app_locale,
     const GURL& url,
     ukm::SourceId ukm_source_id,
     bool allow_only_silent_updates,
     ProfileImportMetadata import_metadata) {
-  MaybeOfferSavePrompt(std::make_unique<ProfileImportProcess>(
+  return MaybeOfferSavePrompt(std::make_unique<ProfileImportProcess>(
       observed_profile, app_locale, url, ukm_source_id, &address_data_manager(),
       allow_only_silent_updates, import_metadata));
 }
 
-void AddressProfileSaveManager::MaybeOfferSavePrompt(
+bool AddressProfileSaveManager::MaybeOfferSavePrompt(
     std::unique_ptr<ProfileImportProcess> import_process) {
   if (import_process->requires_user_prompt()) {
     if (address_data_manager().auto_accept_address_imports_for_testing()) {
       import_process->AcceptWithoutEdits();
       FinalizeProfileImport(std::move(import_process));
-      return;
+      return true;
     }
     OfferSavePrompt(std::move(import_process));
-  } else {
-    import_process->AcceptWithoutPrompt();
-    FinalizeProfileImport(std::move(import_process));
+    return true;
   }
+  import_process->AcceptWithoutPrompt();
+  FinalizeProfileImport(std::move(import_process));
+  return false;
 }
 
 void AddressProfileSaveManager::OfferSavePrompt(

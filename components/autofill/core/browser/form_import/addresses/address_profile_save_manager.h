@@ -46,7 +46,10 @@ class AddressProfileSaveManager {
   // the import requirements.
   // |import_metadata| is passed through, to collect metrics based on the
   // profile import decision.
-  void ImportProfileFromForm(const AutofillProfile& profile,
+  // Returns true if a save, update, migration, or merge UI prompt was initiated
+  // for `profile`, and false if the import was a no-op, suppressed, or applied
+  // silently without prompting.
+  bool ImportProfileFromForm(const AutofillProfile& profile,
                              const base::i18n::LanguageTag& app_locale,
                              const GURL& url,
                              ukm::SourceId ukm_source_id,
@@ -78,8 +81,9 @@ class AddressProfileSaveManager {
       std::unique_ptr<ProfileImportProcess> import_process);
 
   // Called to make the final decision if the UI should be shown, or if the
-  // import process should be continued silently.
-  void MaybeOfferSavePrompt(
+  // import process should be continued silently. Returns true if a user prompt
+  // was required (and initiated, or auto-accepted in tests).
+  bool MaybeOfferSavePrompt(
       std::unique_ptr<ProfileImportProcess> import_process);
 
   // Increases or resets the strike count depending on the user decision for

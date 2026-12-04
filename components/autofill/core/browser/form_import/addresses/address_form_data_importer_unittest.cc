@@ -1340,14 +1340,16 @@ TEST_F(AddressFormDataImporterTest, ImportAddressProfiles_MissingInfoInNew) {
   ExtractAddressProfilesAndVerifyExpectation(*superset_form_structure,
                                              {superset_profile});
 
-  // Than extract the subset profile and verify that the stored profile is still
+  // Then extract the subset profile and verify that the stored profile is still
   // the superset.
   std::unique_ptr<FormStructure> subset_form_structure =
       ConstructFormStructureFromTypeValuePairs(subset_type_value_pairs);
   std::vector<AddressFormDataImporter::ExtractedAddressProfile>
       extracted_profiles = ExtractAddressProfiles(*subset_form_structure);
   ASSERT_THAT(extracted_profiles, Not(IsEmpty()));
-  EXPECT_TRUE(ProcessExtractedAddressProfiles(extracted_profiles));
+  // The subset profile is a duplicate of the stored superset, so no UI prompt
+  // is offered.
+  EXPECT_FALSE(ProcessExtractedAddressProfiles(extracted_profiles));
   VerifyExpectationForExtractedAddressProfiles({superset_profile});
 }
 

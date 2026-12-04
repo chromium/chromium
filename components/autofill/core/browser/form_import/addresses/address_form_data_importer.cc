@@ -278,21 +278,22 @@ bool AddressFormDataImporter::ProcessExtractedAddressProfiles(
     bool allow_prompt,
     ukm::SourceId ukm_source_id) {
   int imported_profiles = 0;
+  bool prompt_offered = false;
   // `allow_prompt` is true if no credit card or IBAN prompt was shown. If it is
   // true, we know there is no UI currently displaying, so we can display UI to
   // import addresses. If it is false, we should not display UI to import
   // addresses due to a possible dialog or bubble conflict.
   bool allow_only_silent_updates = !allow_prompt;
   for (const ExtractedAddressProfile& candidate : extracted_address_profiles) {
-    address_profile_save_manager_->ImportProfileFromForm(
+    prompt_offered |= address_profile_save_manager_->ImportProfileFromForm(
         candidate.profile, client_->GetAppLocale(), candidate.url,
         ukm_source_id, allow_only_silent_updates, candidate.import_metadata);
     // Limit the number of importable profiles to 2.
     if (!allow_only_silent_updates && ++imported_profiles >= 2) {
-      return true;
+      break;
     }
   }
-  return imported_profiles > 0;
+  return prompt_offered;
 }
 
 base::flat_set<std::string>
