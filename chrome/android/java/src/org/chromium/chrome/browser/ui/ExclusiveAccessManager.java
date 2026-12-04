@@ -56,6 +56,22 @@ public class ExclusiveAccessManager
     @VisibleForTesting
     public static final String LATEST_FULLSCREEN_OPTIONS = "latest_fullscreen_options";
 
+    /**
+     * Bundle key saved across Activity recreation (e.g. dark mode toggle) to record that browser
+     * immersive mode was active before the Activity was recreated.
+     */
+    @VisibleForTesting
+    public static final String IS_BROWSER_IMMERSIVE_MODE = "is_browser_immersive_mode";
+
+    /**
+     * Bundle key saved across Activity recreation to remember whether exiting browser immersive
+     * mode should shrink the window back to its previous floating desktop window (vs. staying
+     * maximized).
+     */
+    @VisibleForTesting
+    public static final String SHOULD_RESTORE_DESKTOP_WINDOW_ON_EXIT =
+            "should_restore_desktop_window_on_exit";
+
     private @Nullable JniUniquePtr<NativeExclusiveAccessManagerAndroid>
             mExclusiveAccessManagerAndroidNativePointer;
     private final FullscreenManager mFullscreenManager;
@@ -64,8 +80,14 @@ public class ExclusiveAccessManager
     private final TabModelObserver mTabModelObserver;
     private final SettableNonNullObservableSupplier<Boolean> mExclusiveAccessState =
             ObservableSuppliers.createNonNull(false);
+    // Tracks pending HTML/tab fullscreen restore across Activity recreation (not browser immersive
+    // mode, which is tracked by mPendingBrowserImmersiveMode).
     private boolean mPendingFullscreen;
+    // Tracks pending browser immersive mode restore across Activity recreation.
+    private boolean mPendingBrowserImmersiveMode;
+    private boolean mPendingShouldRestoreDesktopWindowOnExit;
     @Nullable private FullscreenOptions mLatestFullscreenOptions;
+    private FullscreenManager.@Nullable Observer mDeferredFullscreenRestoreObserver;
 
     public ExclusiveAccessManager(
             FullscreenManager fullscreenManager,
@@ -83,6 +105,7 @@ public class ExclusiveAccessManager
                             return;
                         }
                         mLatestFullscreenOptions = null;
+                        clearPendingFullscreenRestore();
                         if (tab == null) {
                             exitAllExclusiveAccess();
                         } else {
@@ -97,6 +120,7 @@ public class ExclusiveAccessManager
                             List<Tab> tabs, boolean isAllTabs, boolean allowUndo) {
                         assert mExclusiveAccessManagerAndroidNativePointer != null;
                         mLatestFullscreenOptions = null;
+                        clearPendingFullscreenRestore();
                         for (Tab tab : tabs) {
                             ExclusiveAccessManagerJni.get()
                                     .onTabClosing(
@@ -126,9 +150,61 @@ public class ExclusiveAccessManager
 
         modelSelector.addObserverToAllModels(mTabModelObserver);
 
+        boolean isDeferredRestoreBrowserFullscreenMode = false;
+        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled() && mPendingBrowserImmersiveMode) {
+            Tab tab = mTabModelSelector.getCurrentTab();
+            if (tab != null) {
+                // ActivityTabProvider has not notified ExclusiveAccessContext yet during
+                // initialization, so explicitly set the active tab before restoring browser
+                // immersive mode.
+                ExclusiveAccessManagerJni.get()
+                        .forceActiveTab(mExclusiveAccessManagerAndroidNativePointer, tab);
+                if (mPendingShouldRestoreDesktopWindowOnExit) {
+                    mFullscreenManager.setRestoreDesktopWindowOnExit(true);
+                }
+                mFullscreenManager.onEnterBrowserImmersiveMode();
+                ExclusiveAccessManagerJni.get()
+                        .restoreBrowserFullscreenMode(mExclusiveAccessManagerAndroidNativePointer);
+                // If the tab is not yet interactable, FullscreenHtmlApiHandlerBase defers
+                // entering persistent fullscreen until it becomes interactable.
+                isDeferredRestoreBrowserFullscreenMode =
+                        !mFullscreenManager.getPersistentFullscreenMode();
+            }
+            if (!isDeferredRestoreBrowserFullscreenMode) {
+                mPendingBrowserImmersiveMode = false;
+                mPendingShouldRestoreDesktopWindowOnExit = false;
+            }
+        }
+
+        if (isDeferredRestoreBrowserFullscreenMode) {
+            // Browser immersive restore was deferred (e.g. tab not yet interactable). Keep
+            // mPendingBrowserImmersiveMode set until fullscreen actually enters so back-to-back
+            // Activity recreations preserve it, and defer any nested HTML/tab fullscreen restore
+            // until native sees IsFullscreenForBrowser() == true.
+            mDeferredFullscreenRestoreObserver =
+                    new FullscreenManager.Observer() {
+                        @Override
+                        public void onEnterFullscreen(Tab tab, FullscreenOptions options) {
+                            mPendingBrowserImmersiveMode = false;
+                            mPendingShouldRestoreDesktopWindowOnExit = false;
+                            clearDeferredFullscreenRestoreObserver();
+                            restorePendingFullscreen();
+                        }
+                    };
+            mFullscreenManager.addObserver(mDeferredFullscreenRestoreObserver);
+        } else {
+            restorePendingFullscreen();
+        }
+    }
+
+    private void restorePendingFullscreen() {
         if (mPendingFullscreen) {
-            // Fullscreen options are always available if mPendingFullscreen is on.
-            assert mLatestFullscreenOptions != null;
+            if (mExclusiveAccessManagerAndroidNativePointer == null
+                    || mTabModelSelector == null
+                    || mLatestFullscreenOptions == null) {
+                mPendingFullscreen = false;
+                return;
+            }
             Tab tab = mTabModelSelector.getCurrentTab();
             if (tab == null) {
                 // The current tab can be missing when the Activity adds it to the tab model
@@ -160,6 +236,20 @@ public class ExclusiveAccessManager
         }
     }
 
+    private void clearPendingFullscreenRestore() {
+        mPendingFullscreen = false;
+        mPendingBrowserImmersiveMode = false;
+        mPendingShouldRestoreDesktopWindowOnExit = false;
+        clearDeferredFullscreenRestoreObserver();
+    }
+
+    private void clearDeferredFullscreenRestoreObserver() {
+        if (mDeferredFullscreenRestoreObserver != null) {
+            mFullscreenManager.removeObserver(mDeferredFullscreenRestoreObserver);
+            mDeferredFullscreenRestoreObserver = null;
+        }
+    }
+
     /**
      * This function should be called when the state of fullscreen is known but it cannot be entered
      * yet as native side is not initialized. The state will be used during EAM initialization.
@@ -171,13 +261,20 @@ public class ExclusiveAccessManager
         if (savedInstanceState == null) {
             return;
         }
+        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
+                && savedInstanceState.getBoolean(
+                        IS_BROWSER_IMMERSIVE_MODE, /* defaultValue= */ false)) {
+            mPendingBrowserImmersiveMode = true;
+            mPendingShouldRestoreDesktopWindowOnExit =
+                    savedInstanceState.getBoolean(
+                            SHOULD_RESTORE_DESKTOP_WINDOW_ON_EXIT, /* defaultValue= */ false);
+        }
         FullscreenOptions options =
                 IntentUtils.safeGetParcelable(savedInstanceState, LATEST_FULLSCREEN_OPTIONS);
-        if (options == null) {
-            return;
+        if (options != null) {
+            mPendingFullscreen = true;
+            mLatestFullscreenOptions = options;
         }
-        mPendingFullscreen = true;
-        mLatestFullscreenOptions = options;
     }
 
     public NonNullObservableSupplier<Boolean> getExclusiveAccessStateSupplier() {
@@ -244,6 +341,7 @@ public class ExclusiveAccessManager
             return;
         }
         mLatestFullscreenOptions = null;
+        clearPendingFullscreenRestore();
         ExclusiveAccessManagerJni.get()
                 .exitFullscreenModeForTab(mExclusiveAccessManagerAndroidNativePointer, webContents);
     }
@@ -288,12 +386,22 @@ public class ExclusiveAccessManager
         exitExclusiveAccess();
     }
 
+    /** Returns whether browser-initiated fullscreen (immersive mode) is currently active. */
+    public boolean isFullscreenForBrowser() {
+        if (mExclusiveAccessManagerAndroidNativePointer == null) {
+            return false;
+        }
+        return ExclusiveAccessManagerJni.get()
+                .isFullscreenForBrowser(mExclusiveAccessManagerAndroidNativePointer);
+    }
+
     /** Force exit of all exclusive access controllers */
     public void exitExclusiveAccess() {
         if (mExclusiveAccessManagerAndroidNativePointer == null) {
             return;
         }
         mLatestFullscreenOptions = null;
+        clearPendingFullscreenRestore();
         mFullscreenManager.setPendingBrowserImmersiveExitReasonIfUnset(
                 ImmersiveModeExitReason.OTHER);
         ExclusiveAccessManagerJni.get()
@@ -315,6 +423,7 @@ public class ExclusiveAccessManager
             return;
         }
         mLatestFullscreenOptions = null;
+        clearPendingFullscreenRestore();
         // Default to OTHER if a caller (e.g. desktop windowing or activity hidden) has not already
         // set a specific exit reason (for example, TabHidingType.TAB_SWITCHER_SHOWN), so the
         // native ExitFullscreen callback does not misattribute the exit to PRESS_AND_HOLD_ESCAPE.
@@ -538,8 +647,22 @@ public class ExclusiveAccessManager
      */
     public void saveFullscreenState(@Nullable Bundle outState) {
         if (outState == null) return;
-        if (mLatestFullscreenOptions == null) return;
-        outState.putParcelable(LATEST_FULLSCREEN_OPTIONS, mLatestFullscreenOptions);
+        if (mLatestFullscreenOptions != null) {
+            outState.putParcelable(LATEST_FULLSCREEN_OPTIONS, mLatestFullscreenOptions);
+        }
+        // Also preserve mPendingBrowserImmersiveMode so a back-to-back Activity recreation
+        // (before EAM#initialize() runs or while deferred restore is waiting for the tab to become
+        // interactable, when isFullscreenForBrowser() is still false) does not drop browser
+        // immersive mode or the desktop-window restore flag.
+        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
+                && (isFullscreenForBrowser() || mPendingBrowserImmersiveMode)) {
+            outState.putBoolean(IS_BROWSER_IMMERSIVE_MODE, true);
+            outState.putBoolean(
+                    SHOULD_RESTORE_DESKTOP_WINDOW_ON_EXIT,
+                    mPendingBrowserImmersiveMode
+                            ? mPendingShouldRestoreDesktopWindowOnExit
+                            : mFullscreenManager.shouldRestoreDesktopWindowOnExit());
+        }
     }
 
     @Override
@@ -561,6 +684,7 @@ public class ExclusiveAccessManager
     /** Cleanup function which should be called when owning object is destroyed. */
     @Override
     public void destroy() {
+        clearPendingFullscreenRestore();
         if (mTabModelSelector != null) {
             mTabModelSelector.removeObserverFromAllModels(mTabModelObserver);
             mTabModelSelector = null;
@@ -596,6 +720,10 @@ public class ExclusiveAccessManager
 
         void toggleBrowserFullscreenMode(
                 JniPtr<NativeExclusiveAccessManagerAndroid> self, boolean userInitiated);
+
+        void restoreBrowserFullscreenMode(JniPtr<NativeExclusiveAccessManagerAndroid> self);
+
+        boolean isFullscreenForBrowser(JniPtr<NativeExclusiveAccessManagerAndroid> self);
 
         boolean isFullscreenForTabOrPending(
                 JniPtr<NativeExclusiveAccessManagerAndroid> self, WebContents webContents);

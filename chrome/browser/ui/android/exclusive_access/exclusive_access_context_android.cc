@@ -61,6 +61,10 @@ void ExclusiveAccessContextAndroid::EnterFullscreen(
       fullscreen_tab_params.prefers_navigation_bar,
       fullscreen_tab_params.prefers_status_bar);
 
+  if (suppress_bubble_updates_) {
+    return;
+  }
+
   auto params = ExclusiveAccessBubbleParams{origin, bubble_type};
   if (!exclusive_access_bubble_) {
     exclusive_access_bubble_ = std::make_unique<ExclusiveAccessBubbleAndroid>(

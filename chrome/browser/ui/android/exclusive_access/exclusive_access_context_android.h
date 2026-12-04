@@ -80,9 +80,10 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
 
   void ForceActiveTab(JNIEnv* env, const jni_zero::JavaRef<jobject>& j_tab);
 
-  // Suppresses non-empty exclusive access bubble updates while the returned
-  // AutoReset is alive (e.g. while tearing down all exclusive access layers in
-  // ExitAllExclusiveAccess()).
+  // Suppresses non-empty exclusive access bubble updates and bubble display
+  // during EnterFullscreen() while the returned AutoReset is alive (e.g. while
+  // tearing down all exclusive access layers in ExitAllExclusiveAccess() or
+  // restoring browser fullscreen across Activity recreation).
   base::AutoReset<bool> SuppressBubbleUpdates();
 
  private:

@@ -403,4 +403,323 @@ public class ExclusiveAccessManagerUnitTest {
         assertTrue(mManager.preHandleEscapeKeyEvent(escDown));
         assertFalse(mManager.getExclusiveAccessStateSupplier().get());
     }
+
+    private static Bundle createBrowserImmersiveSavedState(boolean restoreDesktopWindowOnExit) {
+        Bundle bundle = new Bundle();
+        bundle.putBoolean(ExclusiveAccessManager.IS_BROWSER_IMMERSIVE_MODE, true);
+        bundle.putBoolean(
+                ExclusiveAccessManager.SHOULD_RESTORE_DESKTOP_WINDOW_ON_EXIT,
+                restoreDesktopWindowOnExit);
+        return bundle;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testSaveFullscreenState_browserImmersiveMode_savesBundleFlags() {
+        initialize();
+        when(mJni.isFullscreenForBrowser(mNativePtr)).thenReturn(true);
+        when(mFullscreenManager.shouldRestoreDesktopWindowOnExit()).thenReturn(true);
+
+        Bundle outState = new Bundle();
+        mManager.saveFullscreenState(outState);
+
+        assertTrue(outState.getBoolean(ExclusiveAccessManager.IS_BROWSER_IMMERSIVE_MODE));
+        assertTrue(
+                outState.getBoolean(ExclusiveAccessManager.SHOULD_RESTORE_DESKTOP_WINDOW_ON_EXIT));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testSaveFullscreenState_featureDisabled_doesNotSaveBrowserImmersiveMode() {
+        initialize();
+
+        Bundle outState = new Bundle();
+        mManager.saveFullscreenState(outState);
+
+        assertFalse(outState.containsKey(ExclusiveAccessManager.IS_BROWSER_IMMERSIVE_MODE));
+        verify(mJni, never()).isFullscreenForBrowser(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testInitialize_pendingBrowserImmersiveMode_restoresWithoutReshowingBubble() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        mManager.setFullscreenPendingState(
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ true));
+
+        initialize();
+
+        verify(mJni).forceActiveTab(mNativePtr, mTab);
+        verify(mFullscreenManager).setRestoreDesktopWindowOnExit(true);
+        verify(mFullscreenManager).onEnterBrowserImmersiveMode();
+        verify(mJni).restoreBrowserFullscreenMode(mNativePtr);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testInitialize_pendingBrowserImmersiveMode_doesNotRestoreDesktopWindowWhenFalse() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        mManager.setFullscreenPendingState(
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ false));
+
+        initialize();
+
+        verify(mJni).forceActiveTab(mNativePtr, mTab);
+        verify(mFullscreenManager, never()).setRestoreDesktopWindowOnExit(anyBoolean());
+        verify(mFullscreenManager).onEnterBrowserImmersiveMode();
+        verify(mJni).restoreBrowserFullscreenMode(mNativePtr);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testInitialize_pendingBrowserImmersiveModeWithoutCurrentTab_doesNotRestore() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(null);
+        mManager.setFullscreenPendingState(
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ true));
+
+        initialize();
+
+        verify(mJni, never()).forceActiveTab(any(), any());
+        verify(mFullscreenManager, never()).setRestoreDesktopWindowOnExit(anyBoolean());
+        verify(mFullscreenManager, never()).onEnterBrowserImmersiveMode();
+        verify(mJni, never()).restoreBrowserFullscreenMode(any());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testInitialize_pendingBrowserImmersiveMode_featureDisabled_doesNotRestore() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        mManager.setFullscreenPendingState(
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ true));
+
+        initialize();
+
+        verify(mJni, never()).forceActiveTab(any(), any());
+        verify(mFullscreenManager, never()).setRestoreDesktopWindowOnExit(anyBoolean());
+        verify(mFullscreenManager, never()).onEnterBrowserImmersiveMode();
+        verify(mJni, never()).restoreBrowserFullscreenMode(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testInitialize_nestedFullscreen_immediateWhenBrowserImmersiveEntered() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
+
+        // Saving both IS_BROWSER_IMMERSIVE_MODE and LATEST_FULLSCREEN_OPTIONS simulates Activity
+        // recreation during nested fullscreen (browser immersive mode + HTML/tab fullscreen).
+        Bundle savedState =
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ false);
+        savedState.putParcelable(ExclusiveAccessManager.LATEST_FULLSCREEN_OPTIONS, SAVED_OPTIONS);
+        mManager.setFullscreenPendingState(savedState);
+
+        initialize();
+
+        verify(mJni).restoreBrowserFullscreenMode(mNativePtr);
+        verify(mFullscreenManager, never()).addObserver(any());
+        verify(mJni)
+                .enterFullscreenModeForTab(
+                        mNativePtr,
+                        mMainFrame,
+                        SAVED_OPTIONS.showNavigationBar,
+                        SAVED_OPTIONS.showStatusBar,
+                        SAVED_OPTIONS.displayId);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testInitialize_nestedFullscreen_defersTabRestoreUntilBrowserImmersiveEnters() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        // Simulate browser immersive restore being deferred (e.g. tab not yet interactable).
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(false);
+
+        // Saving both IS_BROWSER_IMMERSIVE_MODE and LATEST_FULLSCREEN_OPTIONS simulates Activity
+        // recreation during nested fullscreen (browser immersive mode + HTML/tab fullscreen).
+        Bundle savedState =
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ false);
+        savedState.putParcelable(ExclusiveAccessManager.LATEST_FULLSCREEN_OPTIONS, SAVED_OPTIONS);
+        mManager.setFullscreenPendingState(savedState);
+
+        initialize();
+
+        verify(mJni).restoreBrowserFullscreenMode(mNativePtr);
+        verify(mJni, never())
+                .enterFullscreenModeForTab(any(), any(), anyBoolean(), anyBoolean(), anyLong());
+
+        ArgumentCaptor<FullscreenManager.Observer> observerCaptor =
+                ArgumentCaptor.forClass(FullscreenManager.Observer.class);
+        verify(mFullscreenManager).addObserver(observerCaptor.capture());
+
+        // Once browser immersive mode enters, nested tab fullscreen should be restored and the
+        // one-shot observer removed.
+        observerCaptor.getValue().onEnterFullscreen(mTab, SAVED_OPTIONS);
+
+        verify(mFullscreenManager).removeObserver(observerCaptor.getValue());
+        verify(mJni)
+                .enterFullscreenModeForTab(
+                        mNativePtr,
+                        mMainFrame,
+                        SAVED_OPTIONS.showNavigationBar,
+                        SAVED_OPTIONS.showStatusBar,
+                        SAVED_OPTIONS.displayId);
+    }
+
+    /**
+     * Puts {@link #mManager} into the deferred nested-fullscreen restore state: Activity recreation
+     * saved both browser immersive mode and tab fullscreen, and after {@link #initialize()}
+     * requests browser immersive restore, {@link FullscreenManager#getPersistentFullscreenMode()}
+     * is still {@code false} (e.g. tab not yet interactable), so tab fullscreen restore is waiting
+     * on the returned {@link FullscreenManager.Observer}.
+     */
+    private FullscreenManager.Observer setupDeferredNestedFullscreenRestore() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        // Browser immersive mode is still deferred.
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(false);
+
+        // Simulate saved state from nested fullscreen (browser immersive + tab fullscreen).
+        Bundle savedState =
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ false);
+        savedState.putParcelable(ExclusiveAccessManager.LATEST_FULLSCREEN_OPTIONS, SAVED_OPTIONS);
+        mManager.setFullscreenPendingState(savedState);
+
+        initialize();
+        // Confirm mPendingFullscreen is still true while waiting for onEnterFullscreen().
+        assertTrue(mManager.isFullscreenForTabOrPending(null));
+
+        ArgumentCaptor<FullscreenManager.Observer> observerCaptor =
+                ArgumentCaptor.forClass(FullscreenManager.Observer.class);
+        verify(mFullscreenManager).addObserver(observerCaptor.capture());
+        return observerCaptor.getValue();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDeferredNestedFullscreenRestore_clearedOnExitFullscreen() {
+        FullscreenManager.Observer observer = setupDeferredNestedFullscreenRestore();
+        ArgumentCaptor<FullscreenManager.FullscreenManagerDelegate> delegateCaptor =
+                ArgumentCaptor.forClass(FullscreenManager.FullscreenManagerDelegate.class);
+        verify(mFullscreenManager).setFullscreenManagerDelegate(delegateCaptor.capture());
+
+        // Exiting fullscreen for a tab before onEnterFullscreen() fires must clear pending state
+        // and unregister the deferred observer.
+        delegateCaptor.getValue().onExitFullscreen(mTab);
+
+        assertFalse(mManager.isFullscreenForTabOrPending(null));
+        verify(mFullscreenManager).removeObserver(observer);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDeferredNestedFullscreenRestore_clearedOnExitFullscreenNullTab() {
+        FullscreenManager.Observer observer = setupDeferredNestedFullscreenRestore();
+        ArgumentCaptor<FullscreenManager.FullscreenManagerDelegate> delegateCaptor =
+                ArgumentCaptor.forClass(FullscreenManager.FullscreenManagerDelegate.class);
+        verify(mFullscreenManager).setFullscreenManagerDelegate(delegateCaptor.capture());
+
+        // Null-tab exit triggers exitAllExclusiveAccess(); verify pending state and observer are
+        // cleared.
+        delegateCaptor.getValue().onExitFullscreen(/* tab= */ null);
+
+        assertFalse(mManager.isFullscreenForTabOrPending(null));
+        verify(mFullscreenManager).removeObserver(observer);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDeferredNestedFullscreenRestore_clearedOnWillCloseTabs() {
+        FullscreenManager.Observer observer = setupDeferredNestedFullscreenRestore();
+        ArgumentCaptor<TabModelObserver> tabObserverCaptor =
+                ArgumentCaptor.forClass(TabModelObserver.class);
+        verify(mTabModelSelector).addObserverToAllModels(tabObserverCaptor.capture());
+
+        // Closing the tab before onEnterFullscreen() fires must clear pending state and unregister
+        // the deferred observer.
+        tabObserverCaptor
+                .getValue()
+                .willCloseTabs(List.of(mTab), /* isAllTabs= */ false, /* allowUndo= */ true);
+
+        assertFalse(mManager.isFullscreenForTabOrPending(null));
+        verify(mFullscreenManager).removeObserver(observer);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDeferredNestedFullscreenRestore_clearedOnExitFullscreenModeForTab() {
+        FullscreenManager.Observer observer = setupDeferredNestedFullscreenRestore();
+
+        // Direct tab-fullscreen exit before onEnterFullscreen() fires must clear pending state and
+        // unregister the deferred observer.
+        mManager.exitFullscreenModeForTab(mWebContents);
+
+        assertFalse(mManager.isFullscreenForTabOrPending(null));
+        verify(mFullscreenManager).removeObserver(observer);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDeferredNestedFullscreenRestore_clearedOnExitExclusiveAccess() {
+        FullscreenManager.Observer observer = setupDeferredNestedFullscreenRestore();
+
+        // Exiting exclusive access (e.g. back press) before onEnterFullscreen() fires must clear
+        // pending state and unregister the deferred observer.
+        mManager.exitExclusiveAccess();
+
+        assertFalse(mManager.isFullscreenForTabOrPending(null));
+        verify(mFullscreenManager).removeObserver(observer);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testSaveFullscreenState_beforeInitialize_preservesPendingBrowserImmersiveMode() {
+        mManager.setFullscreenPendingState(
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ true));
+        // Native has not initialized yet, so isFullscreenForBrowser() is false; saveFullscreenState
+        // must still preserve the pending flags.
+        assertFalse(mManager.isFullscreenForBrowser());
+
+        Bundle outState = new Bundle();
+        mManager.saveFullscreenState(outState);
+
+        assertTrue(outState.getBoolean(ExclusiveAccessManager.IS_BROWSER_IMMERSIVE_MODE));
+        assertTrue(
+                outState.getBoolean(ExclusiveAccessManager.SHOULD_RESTORE_DESKTOP_WINDOW_ON_EXIT));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testSaveFullscreenState_deferredBrowserImmersiveRestore_preservesBundleFlags() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(false);
+        when(mJni.isFullscreenForBrowser(mNativePtr)).thenReturn(false);
+        mManager.setFullscreenPendingState(
+                createBrowserImmersiveSavedState(/* restoreDesktopWindowOnExit= */ true));
+
+        initialize();
+
+        // Simulate the Activity being destroyed by a second configuration change while deferred
+        // restore is still waiting for onEnterFullscreen(): saveFullscreenState() must still
+        // preserve browser immersive mode and the desktop-window restore flag.
+        Bundle outState = new Bundle();
+        mManager.saveFullscreenState(outState);
+        assertTrue(outState.getBoolean(ExclusiveAccessManager.IS_BROWSER_IMMERSIVE_MODE));
+        assertTrue(
+                outState.getBoolean(ExclusiveAccessManager.SHOULD_RESTORE_DESKTOP_WINDOW_ON_EXIT));
+
+        // Once fullscreen actually enters, the observer clears the pending restore flags and
+        // unregisters itself via clearDeferredFullscreenRestoreObserver().
+        ArgumentCaptor<FullscreenManager.Observer> observerCaptor =
+                ArgumentCaptor.forClass(FullscreenManager.Observer.class);
+        verify(mFullscreenManager).addObserver(observerCaptor.capture());
+        observerCaptor.getValue().onEnterFullscreen(mTab, SAVED_OPTIONS);
+        verify(mFullscreenManager).removeObserver(observerCaptor.getValue());
+
+        // Confirm mPendingBrowserImmersiveMode was cleared (since isFullscreenForBrowser() is
+        // stubbed false, a later saveFullscreenState() must no longer save browser immersive mode).
+        Bundle afterEnterState = new Bundle();
+        mManager.saveFullscreenState(afterEnterState);
+        assertFalse(afterEnterState.containsKey(ExclusiveAccessManager.IS_BROWSER_IMMERSIVE_MODE));
+    }
 }

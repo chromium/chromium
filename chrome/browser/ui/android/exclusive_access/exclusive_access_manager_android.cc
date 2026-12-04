@@ -90,6 +90,20 @@ void ExclusiveAccessManagerAndroid::ToggleBrowserFullscreenMode(
   eam_.fullscreen_controller()->ToggleBrowserFullscreenMode(user_initiated);
 }
 
+void ExclusiveAccessManagerAndroid::RestoreBrowserFullscreenMode(JNIEnv* env) {
+  // Suppress the exit bubble because the user is already in browser immersive
+  // mode and only triggered an Activity recreation (e.g. dark theme toggle);
+  // re-showing the exit hint would be redundant and diverges from Desktop
+  // behavior.
+  base::AutoReset<bool> suppress_bubble = eac_->SuppressBubbleUpdates();
+  eam_.fullscreen_controller()->ToggleBrowserFullscreenMode(
+      /*user_initiated=*/false);
+}
+
+bool ExclusiveAccessManagerAndroid::IsFullscreenForBrowser(JNIEnv* env) {
+  return eam_.fullscreen_controller()->IsFullscreenForBrowser();
+}
+
 bool ExclusiveAccessManagerAndroid::HasExclusiveAccess(JNIEnv* env) {
   return eam_.fullscreen_controller()->IsTabFullscreen() ||
          eam_.fullscreen_controller()->IsFullscreenForBrowser() ||

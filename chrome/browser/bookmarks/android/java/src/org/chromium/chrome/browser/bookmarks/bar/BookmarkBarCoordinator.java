@@ -207,9 +207,12 @@ public class BookmarkBarCoordinator
                         : mContext.getResources()
                                 .getDimensionPixelSize(R.dimen.toolbar_hairline_height);
 
-        // The Bookmark Bar may first be turned on in fullscreen mode, in which case we want its
-        // initial state to be hidden, which is tracked by this member variable.
-        mIsInFullscreenMode = fullscreenManager.getPersistentFullscreenMode();
+        // The Bookmark Bar may first be turned on (or recreated during a config change) while in
+        // fullscreen mode, in which case we want its initial state to be hidden unless
+        // LockTopControls is enabled (matching onEnterFullscreen/onExitFullscreen).
+        mIsInFullscreenMode =
+                fullscreenManager.getPersistentFullscreenMode()
+                        && !BrowserControlsUtils.doSyncMinHeightWithTotalHeightV2(mContext);
 
         // Inflate the Bookmark Bar. The bar is a ViewStub which contains a container to hold all
         // the content of the Bookmark Bar, and a hairline footer.

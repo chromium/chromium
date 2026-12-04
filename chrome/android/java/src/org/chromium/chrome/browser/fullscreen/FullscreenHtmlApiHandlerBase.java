@@ -387,6 +387,15 @@ public abstract class FullscreenHtmlApiHandlerBase
 
                     @Override
                     public void onHidden(Tab tab, @TabHidingType int reason) {
+                        if (reason == TabHidingType.ACTIVITY_HIDDEN
+                                && isPersistentImmersiveModeEnabled()
+                                && mActivity.isChangingConfigurations()
+                                && mIsBrowserImmersiveSessionActive) {
+                            // Keep browser immersive mode intact when ChromeActivity#onStop hides
+                            // the tab during a configuration-change Activity recreation without tab
+                            // reparenting.
+                            return;
+                        }
                         // FullscreenManagerDelegate#onExitFullscreen exits all fullscreen modes
                         // (including browser immersive mode) when given `null`, whereas passing a
                         // non-null `tab` only exits tab-initiated fullscreen for that tab. On tab
@@ -792,7 +801,12 @@ public abstract class FullscreenHtmlApiHandlerBase
      */
     private void enterPersistentFullscreenMode(FullscreenOptions options) {
         if (!shouldSkipEnterFullscreenRequest(options)) {
-            if (isDisplayEdgeToEdgeFullscreenFeatureEnabledOn2DDevice()) {
+            // Skip requesting Activity fullscreen if mDisplayEdgeToEdgeFullscreenToBeExited was
+            // already restored across Activity recreation: the Android window is already
+            // fullscreen, so requesting Activity.FULLSCREEN_MODE_REQUEST_ENTER again would fail
+            // with onError() and reset mDisplayEdgeToEdgeFullscreenToBeExited back to false.
+            if (isDisplayEdgeToEdgeFullscreenFeatureEnabledOn2DDevice()
+                    && !mDisplayEdgeToEdgeFullscreenToBeExited) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     maybeEnterActivityFullscreenMode(new EnterActivityFullscreenCallback(this));
                 }
@@ -867,6 +881,16 @@ public abstract class FullscreenHtmlApiHandlerBase
             ImmersiveModeMetrics.recordExitSnackbarShown(
                     ImmersiveModeExitSnackbarShown.RETRIGGERED);
         }
+    }
+
+    @Override
+    public boolean shouldRestoreDesktopWindowOnExit() {
+        return mDisplayEdgeToEdgeFullscreenToBeExited;
+    }
+
+    @Override
+    public void setRestoreDesktopWindowOnExit(boolean restoreOnExit) {
+        mDisplayEdgeToEdgeFullscreenToBeExited = restoreOnExit;
     }
 
     @Override
@@ -1148,6 +1172,14 @@ public abstract class FullscreenHtmlApiHandlerBase
     @Override
     public void onActivityStateChange(Activity activity, int newState) {
         if (newState == ActivityState.STOPPED && mExitFullscreenOnStop) {
+            if (isPersistentImmersiveModeEnabled()
+                    && activity.isChangingConfigurations()
+                    && mIsBrowserImmersiveSessionActive) {
+                // Keep browser immersive mode's window state intact across configuration-change
+                // Activity recreation (e.g. dark mode toggle); the recreated Activity
+                // restores browser immersive state via ExclusiveAccessManager.
+                return;
+            }
             // Exit fullscreen in onStop to ensure the system UI flags are set
             // correctly when
             // showing again (on JB MR2+ builds, the omnibox would be covered by the

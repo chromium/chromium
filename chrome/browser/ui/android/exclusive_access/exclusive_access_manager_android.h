@@ -50,6 +50,13 @@ class ExclusiveAccessManagerAndroid {
 
   void ToggleBrowserFullscreenMode(JNIEnv* env, bool user_initiated);
 
+  // Restores browser fullscreen (Android immersive mode) across Activity
+  // recreation without re-showing the exclusive access exit bubble.
+  void RestoreBrowserFullscreenMode(JNIEnv* env);
+
+  // Returns whether browser fullscreen (Android immersive mode) is active.
+  bool IsFullscreenForBrowser(JNIEnv* env);
+
   bool IsFullscreenForTabOrPending(
       JNIEnv* env,
       const jni_zero::JavaRef<jobject>& jweb_contents);

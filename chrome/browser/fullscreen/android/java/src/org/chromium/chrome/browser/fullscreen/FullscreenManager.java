@@ -112,4 +112,18 @@ public interface FullscreenManager {
 
     /** Notifies the manager that the Browser immersive mode exit snackbar was shown. */
     default void onBrowserFullscreenSnackbarShown() {}
+
+    /**
+     * Returns whether exiting browser immersive mode should shrink the window back to its previous
+     * floating desktop window (rather than staying maximized).
+     */
+    default boolean shouldRestoreDesktopWindowOnExit() {
+        return false;
+    }
+
+    /**
+     * Restores whether exiting browser immersive mode should shrink the window back to its previous
+     * floating desktop window after Activity recreation.
+     */
+    default void setRestoreDesktopWindowOnExit(boolean restoreOnExit) {}
 }

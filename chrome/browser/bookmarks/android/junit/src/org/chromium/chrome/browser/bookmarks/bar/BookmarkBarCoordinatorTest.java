@@ -67,6 +67,7 @@ import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -819,5 +820,20 @@ public class BookmarkBarCoordinatorTest {
 
         verify(mDynamicResourceLoader).registerResource(anyInt(), any());
         verify(mBookmarkBarSceneLayerJniMock).showBookmarkBar(any());
+    }
+
+    @Test
+    public void testOnExitFullscreen_createdDuringFullscreenWithLockTopControls_doesNotAssert() {
+        BrowserControlsUtils.setsSyncMinHeightWithTotalHeightForTesting(true);
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
+
+        onActivity(this::createCoordinator);
+
+        // With LockTopControls enabled, the coordinator must not treat itself as hidden by
+        // fullscreen during construction, and exiting fullscreen must complete without tripping
+        // the LockTopControls assertion.
+        assertEquals(View.VISIBLE, mView.getVisibility());
+        mCoordinator.onExitFullscreen(mCurrentTab);
+        verify(mTopControlsStacker).requestLayerUpdateSync(false);
     }
 }
