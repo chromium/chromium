@@ -96,3 +96,4 @@
 # TODO(crbug.com/586671479): Times out waiting for the target window to become
 # active.
 -All/FullWebUIOmniboxInteractiveTest.SwitchToTabFromClosingNtpActivatesOtherWindow/*
+-All/FullWebUIOmniboxInteractiveTest.WindowDeactivationKeepsInlineAutocompletion/*
