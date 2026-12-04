@@ -338,6 +338,7 @@ source_set("unit_tests") {
     "crl_set_component_installer_unittest.cc",
     "indigo_component_installer_unittest.cc",
     "install_product_component_unittest.cc",
+    "mei_preload_component_installer_unittest.cc",
     "optimization_guide_on_device_model_installer_unittest.cc",
     "origin_trials_component_installer_unittest.cc",
     "pki_metadata_component_installer_unittest.cc",
@@ -352,6 +353,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/browser/ai",
+    "//chrome/browser/media",
     "//chrome/browser/optimization_guide:optimization_guide_on_device_model_installer",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
@@ -364,6 +366,12 @@ source_set("unit_tests") {
     "//services/cert_verifier:lib",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
+  ]
+
+  data_deps = [
+    "//chrome/test/data/media/engagement/preload:generate_preload_list",
+    "//chrome/test/data/media/engagement/preload:test_data",
   ]
 
   if (enable_extensions_core) {
@@ -446,7 +454,7 @@ source_set("unit_tests") {
       "//components/update_client",
       "//components/update_client:test_support",
     ]
-    data_deps =
+    data_deps +=
         [ "//components/update_client:recovery_component_tests_bundle_data" ]
   }
 }
