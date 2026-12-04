@@ -6,12 +6,11 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base64.h"
-#include "base/containers/span.h"
 #include "base/feature_list.h"
-#include "base/hash/sha1.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
@@ -23,6 +22,7 @@
 #include "chrome/common/request_header_integrity/platform_runtime_headers.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/google/core/common/google_util.h"
+#include "crypto/obsolete/sha1.h"
 #include "google_apis/google_api_keys.h"
 #include "net/http/http_request_headers.h"
 #include "net/url_request/redirect_info.h"
@@ -162,6 +162,10 @@ void RecordDynamicHeaderPresent(ResourceType resource_type, bool present) {
 
 }  // namespace
 
+std::string Sha1AsBase64ForRequestHeaderIntegrity(std::string_view data) {
+  return base::Base64Encode(crypto::obsolete::Sha1::Hash(data));
+}
+
 RequestHeaderIntegrityURLLoaderThrottle::
     RequestHeaderIntegrityURLLoaderThrottle()
     : RequestHeaderIntegrityURLLoaderThrottle(
@@ -227,9 +231,9 @@ void RequestHeaderIntegrityURLLoaderThrottle::AddRequestIntegrityHeaders(
     net::HttpRequestHeaders* headers,
     ChromeCompaneroLoader& companero_loader,
     std::optional<ResourceType> resource_type) {
-  const std::string digest = base::Base64Encode(base::SHA1Hash(
-      base::as_byte_span(base::StrCat({kIntegritySeed, google_apis::GetAPIKey(),
-                                       embedder_support::GetUserAgent()}))));
+  const std::string digest = Sha1AsBase64ForRequestHeaderIntegrity(
+      base::StrCat({kIntegritySeed, google_apis::GetAPIKey(),
+                    embedder_support::GetUserAgent()}));
   const std::string channel_name = GetChannelName();
   if (!channel_name.empty()) {
     headers->SetHeader(CHANNEL_NAME_HEADER_NAME, channel_name);

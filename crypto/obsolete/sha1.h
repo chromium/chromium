@@ -117,6 +117,10 @@ std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForMachineId(
     std::string_view input);
 }  // namespace policy
 
+namespace request_header_integrity {
+std::string Sha1AsBase64ForRequestHeaderIntegrity(std::string_view data);
+}  // namespace request_header_integrity
+
 namespace safe_browsing {
 std::string Sha1ForExtensionJSCallStacks(std::string_view data);
 }  // namespace safe_browsing
@@ -213,6 +217,9 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string net::ComputeSecWebSocketAccept(std::string_view key);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size> net::Sha1ForWinTrust(
       base::span<const uint8_t> data);
+  friend std::string
+  request_header_integrity::Sha1AsBase64ForRequestHeaderIntegrity(
+      std::string_view data);
   friend std::string safe_browsing::Sha1ForExtensionJSCallStacks(
       std::string_view data);
   friend std::string signin::Sha1AsBase64ForAccountInvestigator(

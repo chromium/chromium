@@ -55,6 +55,7 @@ if (enable_request_header_integrity) {
       "//components/embedder_support:user_agent",
       "//components/google/core/common",
       "//content/public/common",
+      "//crypto",
       "//google_apis",
       "//net",
       "//services/network/public/cpp",
