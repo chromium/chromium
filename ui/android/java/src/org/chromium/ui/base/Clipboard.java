@@ -26,6 +26,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.url.GURL;
 
+import java.util.List;
 import java.util.Map;
 
 /** Simple proxy that provides C++ code with an access pathway to the Android clipboard. */
@@ -421,13 +422,29 @@ public class Clipboard {
 
     /**
      * Copy the specified URL to the clipboard and show a toast indicating the action occurred.
+     *
      * @param url The URL to copy to the clipboard.
      */
     public void copyUrlToClipboard(GURL url) {}
 
     /**
+     * Copy the specified URLs to the clipboard, one URL per line, and optionally show a toast
+     * indicating the action occurred. A single URL is written in the same format as {@link
+     * #copyUrlToClipboard(GURL)}.
+     *
+     * @param urls The non-empty list of URLs to copy to the clipboard.
+     * @param isSensitive Whether to mark the clip with {@link
+     *     android.content.ClipDescription#EXTRA_IS_SENSITIVE}, for example when copying from an
+     *     off-the-record profile.
+     * @param toastText Optional toast message to show on success on Android 12L and below.
+     */
+    public void copyUrlsToClipboard(
+            List<GURL> urls, boolean isSensitive, @Nullable String toastText) {}
+
+    /**
      * Because Android may not notify apps in the background that the content of clipboard has
      * changed, this method proactively considers clipboard invalidated, when the app loses focus.
+     *
      * @param hasFocus Whether or not {@code activity} gained or lost focus.
      */
     public void onWindowFocusChanged(boolean hasFocus) {}

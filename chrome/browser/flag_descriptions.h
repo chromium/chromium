@@ -5237,6 +5237,10 @@ inline constexpr char kOnDeviceWebSpeechSmallExpertModelDescription[] =
     "Enables the small expert model for on-device Web Speech API "
     "recognition.";
 
+inline constexpr char kTabCopyLinksName[] = "Copy link(s)";
+inline constexpr char kTabCopyLinksDescription[] =
+    "Enables 'Copy link(s)' in the tab and tab group context menus.";
+
 // Android ---------------------------------------------------------------------
 // FLAG_DESCRIPTIONS_ANDROID_START
 
@@ -7103,10 +7107,6 @@ inline constexpr char kHappinessTrackingSurveysForDesktopDemoName[] =
     "Happiness Tracking Surveys Demo";
 inline constexpr char kHappinessTrackingSurveysForDesktopDemoDescription[] =
     "Enable showing Happiness Tracking Surveys Demo to users on Desktop";
-
-inline constexpr char kTabCopyLinksName[] = "Copy link(s)";
-inline constexpr char kTabCopyLinksDescription[] =
-    "Enables 'Copy link(s)' in the tab and tab group context menus.";
 
 inline constexpr char kWebAuthenticationPermitEnterpriseAttestationName[] =
     "Web Authentication Enterprise Attestation";

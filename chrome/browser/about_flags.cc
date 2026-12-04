@@ -7105,11 +7105,11 @@ const FeatureEntry kFeatureEntries[] = {
                                     kMBIModeVariations,
                                     "MBIMode")},
 
-#if !BUILDFLAG(IS_ANDROID)
-
     {"tab-copy-links", flag_descriptions::kTabCopyLinksName,
-     flag_descriptions::kTabCopyLinksDescription, kOsDesktop,
+     flag_descriptions::kTabCopyLinksDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kTabCopyLinks)},
+
+#if !BUILDFLAG(IS_ANDROID)
 
     {"tab-groups-focusing", flag_descriptions::kTabGroupsFocusingName,
      flag_descriptions::kTabGroupsFocusingDescription, kOsDesktop,

@@ -162,6 +162,7 @@ import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.ActivityResultTracker;
+import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.base.TestActivity;
@@ -328,6 +329,7 @@ public class TabContextMenuCoordinatorUnitTest {
     @Mock private Tab mTab2;
     @Mock private Tab mTabOutsideOfGroup;
     @Mock private Tab mNonUrlTab;
+    @Mock private Clipboard mClipboard;
     @Mock private TabRemover mTabRemover;
     @Mock private TabWindowManager mTabWindowManager;
     @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
@@ -3055,6 +3057,99 @@ public class TabContextMenuCoordinatorUnitTest {
         mOnItemClickedCallback.onClick(
                 R.id.unmute_site_menu_id, new AnchorInfo(TAB_ID, List.of(TAB_ID)), null, null);
         verify(mTabModel).setMuteSetting(List.of(mTab1), false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_singleTab() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        var modelList = new ModelList();
+        mTabContextMenuCoordinator.configureMenuItemsForTesting(
+                modelList, new AnchorInfo(TAB_ID, List.of(TAB_ID)));
+
+        ListItem copyLinksItem = findItemByMenuId(modelList, R.id.copy_links_menu_id);
+        assertNotNull(copyLinksItem);
+        assertEquals(
+                mActivity.getResources().getQuantityString(R.plurals.tab_cxmenu_copy_links, 1),
+                copyLinksItem.model.get(TITLE));
+        assertTrue(copyLinksItem.model.get(ENABLED));
+
+        mOnItemClickedCallback.onClick(
+                R.id.copy_links_menu_id, new AnchorInfo(TAB_ID, List.of(TAB_ID)), null, null);
+        verify(mClipboard)
+                .copyUrlsToClipboard(List.of(EXAMPLE_URL), /* isSensitive= */ false, "Link copied");
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_incognito_marksSensitive() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+
+        mOnItemClickedCallback.onClick(
+                R.id.copy_links_menu_id, new AnchorInfo(TAB_ID, List.of(TAB_ID)), null, null);
+        verify(mClipboard)
+                .copyUrlsToClipboard(List.of(EXAMPLE_URL), /* isSensitive= */ true, "Link copied");
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_multipleTabs_skipsNonWebUrls() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        GURL otherUrl = new GURL("https://example.org/path");
+        when(mTabOutsideOfGroup.getUrl()).thenReturn(otherUrl);
+        AnchorInfo anchorInfo =
+                new AnchorInfo(TAB_ID, List.of(TAB_ID, NON_URL_TAB_ID, TAB_OUTSIDE_OF_GROUP_ID));
+        var modelList = new ModelList();
+        mTabContextMenuCoordinator.configureMenuItemsForTesting(modelList, anchorInfo);
+
+        ListItem copyLinksItem = findItemByMenuId(modelList, R.id.copy_links_menu_id);
+        assertNotNull(copyLinksItem);
+        assertEquals(
+                mActivity.getResources().getQuantityString(R.plurals.tab_cxmenu_copy_links, 3),
+                copyLinksItem.model.get(TITLE));
+        assertTrue(copyLinksItem.model.get(ENABLED));
+
+        mOnItemClickedCallback.onClick(R.id.copy_links_menu_id, anchorInfo, null, null);
+        verify(mClipboard)
+                .copyUrlsToClipboard(
+                        List.of(EXAMPLE_URL, otherUrl), /* isSensitive= */ false, "Links copied");
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_multipleTabs_sortsByTabStripOrder() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        GURL secondUrl = new GURL("https://example.org/second");
+        GURL thirdUrl = new GURL("https://example.net/third");
+        when(mTab2.getUrl()).thenReturn(secondUrl);
+        when(mTabOutsideOfGroup.getUrl()).thenReturn(thirdUrl);
+        when(mTabModel.indexOf(mTab1)).thenReturn(0);
+        when(mTabModel.indexOf(mTab2)).thenReturn(1);
+        when(mTabModel.indexOf(mTabOutsideOfGroup)).thenReturn(2);
+
+        AnchorInfo anchorInfo =
+                new AnchorInfo(
+                        TAB_OUTSIDE_OF_GROUP_ID,
+                        List.of(TAB_OUTSIDE_OF_GROUP_ID, TAB_ID, TAB_ID_2));
+        mOnItemClickedCallback.onClick(R.id.copy_links_menu_id, anchorInfo, null, null);
+        verify(mClipboard)
+                .copyUrlsToClipboard(
+                        List.of(EXAMPLE_URL, secondUrl, thirdUrl),
+                        /* isSensitive= */ false,
+                        "Links copied");
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_noWebUrls_disabled() {
+        var modelList = new ModelList();
+        mTabContextMenuCoordinator.configureMenuItemsForTesting(
+                modelList, new AnchorInfo(NON_URL_TAB_ID, List.of(NON_URL_TAB_ID)));
+
+        ListItem copyLinksItem = findItemByMenuId(modelList, R.id.copy_links_menu_id);
+        assertNotNull(copyLinksItem);
+        assertFalse(copyLinksItem.model.get(ENABLED));
     }
 
     @Test

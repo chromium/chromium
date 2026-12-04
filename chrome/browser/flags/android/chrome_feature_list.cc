@@ -229,6 +229,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kSafetyHubLocalPasswordsModule,
     &features::kSafetyHubUnifiedPasswordsModule,
     &features::kSafetyHubWeakAndReusedPasswords,
+    &features::kTabCopyLinks,
     &features::kTaskManagerClank,
     &features::kTaskManagerToolbar,
     &feed::kAndroidOpenIncognitoAsWindow,

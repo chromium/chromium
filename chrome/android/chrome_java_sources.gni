@@ -414,6 +414,7 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/compositor/overlays/strip/StripStacker.java",
   "java/src/org/chromium/chrome/browser/compositor/overlays/strip/StripTabModelActionListener.java",
   "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabContextMenuCoordinator.java",
+  "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabCopyLinksUtils.java",
   "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabGroupContextMenuCoordinator.java",
   "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabLoadTracker.java",
   "java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripContextMenuCoordinator.java",

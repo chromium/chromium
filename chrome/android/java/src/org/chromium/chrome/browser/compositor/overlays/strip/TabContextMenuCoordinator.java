@@ -103,6 +103,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -351,6 +352,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                 shareTabItemCallback(shareDelegateSupplier.get(), tabs);
             } else if (menuId == R.id.duplicate_tab_menu_id) {
                 duplicateTabItemCallback(tabModel, tabs);
+            } else if (menuId == R.id.copy_links_menu_id) {
+                copyLinksItemCallback(activity, tabModel, tabs);
             } else if (menuId == R.id.pin_tab_menu_id) {
                 pinTabItemCallback(tabModel, tabs);
             } else if (menuId == R.id.unpin_tab_menu_id) {
@@ -442,6 +445,13 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             tabModel.duplicateTab(tab);
         }
         tabModel.clearMultiSelection(/* notifyObservers= */ true);
+    }
+
+    private static void copyLinksItemCallback(
+            Activity activity, TabModel tabModel, List<Tab> tabs) {
+        List<Tab> orderedTabs = new ArrayList<>(tabs);
+        orderedTabs.sort(Comparator.comparingInt(tabModel::indexOf));
+        TabCopyLinksUtils.copyLinks(activity, orderedTabs, tabModel.isOffTheRecord());
     }
 
     private static void pinTabItemCallback(TabModel tabModel, List<Tab> tabs) {
@@ -727,6 +737,9 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             // Share is only available for single tab selection.
             itemList.add(createShareItem(isIncognito));
         }
+        if (ChromeFeatureList.sTabCopyLinks.isEnabled()) {
+            itemList.add(TabCopyLinksUtils.createCopyLinksItem(mActivity, tabs, isIncognito));
+        }
         itemList.add(createDuplicateTabsItem(isIncognito));
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
@@ -763,6 +776,9 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         List<ListItem> reorderItems = createReorderItems(anchorInfo, isIncognito);
         if (!reorderItems.isEmpty()) itemList.addAll(reorderItems);
         itemList.add(buildMenuDivider(isIncognito));
+        if (ChromeFeatureList.sTabCopyLinks.isEnabled()) {
+            itemList.add(TabCopyLinksUtils.createCopyLinksItem(mActivity, tabs, isIncognito));
+        }
         itemList.add(createDuplicateTabsItem(isIncognito));
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
@@ -1240,6 +1256,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         } else if (menuId == R.id.duplicate_tab_menu_id) {
             TabStripMenuMetricsUtils.recordTabMenuUserAction(
                     TabMenuAction.DUPLICATE_TAB, isMultipleTabs, tabStripLayout);
+        } else if (menuId == R.id.copy_links_menu_id) {
+            // TODO(crbug.com/563067141): Add a `TabMenuAction` for "Copy link(s)".
         } else if (menuId == R.id.close_all_tabs_menu_id) {
             TabStripMenuMetricsUtils.recordTabMenuUserAction(
                     TabMenuAction.CLOSE_ALL_TABS, /* isMultipleTabs= */ false, tabStripLayout);

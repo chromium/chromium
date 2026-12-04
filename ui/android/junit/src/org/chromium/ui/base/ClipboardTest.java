@@ -14,7 +14,10 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,6 +46,7 @@ import android.os.TransactionTooLargeException;
 import android.provider.OpenableColumns;
 import android.text.SpannableString;
 import android.text.style.RelativeSizeSpan;
+import android.view.textclassifier.TextClassifier;
 import android.widget.TextView;
 
 import androidx.annotation.StringRes;
@@ -78,6 +82,7 @@ import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -201,6 +206,121 @@ public class ClipboardTest {
         verify(clipboardManager).setPrimaryClip(clipCaptor.capture());
         assertEquals("url", clipCaptor.getValue().getDescription().getLabel());
         assertEquals(url.getSpec(), clipCaptor.getValue().getItemAt(0).getText());
+    }
+
+    @Test
+    public void testClipboardCopyUrlsToClipboard_singleUrl() {
+        mClipboard.overrideClipboardManagerForTesting(mMockClipboardManager);
+
+        GURL url = JUnitTestGURLs.SEARCH_URL;
+        mClipboard.copyUrlsToClipboard(List.of(url), /* isSensitive= */ false, "Link copied");
+
+        verify(mMockClipboardManager).setPrimaryClip(mClipDataCaptor.capture());
+        ClipData clip = mClipDataCaptor.getValue();
+        assertEquals("url", clip.getDescription().getLabel());
+        assertEquals(1, clip.getItemCount());
+        assertEquals(url.getSpec(), clip.getItemAt(0).getText());
+        assertNull(clip.getDescription().getExtras());
+    }
+
+    @Test
+    public void testClipboardCopyUrlsToClipboard_sensitive() {
+        mClipboard.overrideClipboardManagerForTesting(mMockClipboardManager);
+
+        mClipboard.copyUrlsToClipboard(
+                List.of(JUnitTestGURLs.SEARCH_URL), /* isSensitive= */ true, "Link copied");
+        mClipboard.copyUrlsToClipboard(
+                List.of(JUnitTestGURLs.SEARCH_URL, JUnitTestGURLs.EXAMPLE_URL),
+                /* isSensitive= */ true,
+                "Links copied");
+
+        verify(mMockClipboardManager, Mockito.times(2)).setPrimaryClip(mClipDataCaptor.capture());
+        for (ClipData clip : mClipDataCaptor.getAllValues()) {
+            PersistableBundle extras = clip.getDescription().getExtras();
+            assertNotNull(extras);
+            assertTrue(extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE));
+        }
+    }
+
+    @Test
+    @Config(shadows = ShadowToast.class)
+    public void testClipboardCopyUrlsToClipboard_toast() {
+        mClipboard.overrideClipboardManagerForTesting(mMockClipboardManager);
+
+        mClipboard.copyUrlsToClipboard(
+                List.of(JUnitTestGURLs.SEARCH_URL),
+                /* isSensitive= */ false,
+                /* toastText= */ null);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertNull(ShadowToast.getLatestToast());
+
+        mClipboard.copyUrlsToClipboard(
+                List.of(JUnitTestGURLs.SEARCH_URL, JUnitTestGURLs.EXAMPLE_URL),
+                /* isSensitive= */ false,
+                "Links copied");
+        RobolectricUtil.runAllBackgroundAndUi();
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+            assertNotNull(ShadowToast.getLatestToast());
+            TextView view = (TextView) ShadowToast.getLatestToast().getView();
+            assertEquals("Links copied", view.getText().toString());
+        } else {
+            assertNull(ShadowToast.getLatestToast());
+        }
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.CLIPBOARD_CONFUSED_DEPUTY_DEFENSE_TEXT)
+    public void testClipboardCopyUrlsToClipboard_multipleUrls() {
+        mClipboard.overrideClipboardManagerForTesting(mMockClipboardManager);
+
+        GURL url1 = JUnitTestGURLs.SEARCH_URL;
+        GURL url2 = JUnitTestGURLs.EXAMPLE_URL;
+        mClipboard.copyUrlsToClipboard(
+                List.of(url1, url2), /* isSensitive= */ false, "Links copied");
+
+        verify(mMockClipboardManager).setPrimaryClip(mClipDataCaptor.capture());
+        ClipData clip = mClipDataCaptor.getValue();
+        assertEquals("urls", clip.getDescription().getLabel());
+        assertTrue(clip.getDescription().hasMimeType("text/uri-list"));
+        assertTrue(clip.getDescription().hasMimeType("text/plain"));
+        assertEquals(1, clip.getItemCount());
+        assertEquals(url1.getSpec() + "\n" + url2.getSpec(), clip.getItemAt(0).getText());
+        assertNull(clip.getDescription().getExtras());
+
+        ClipDescription description = spy(clip.getDescription());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            lenient()
+                    .doReturn(ClipDescription.CLASSIFICATION_COMPLETE)
+                    .when(description)
+                    .getClassificationStatus();
+            lenient().doReturn(1.0f).when(description).getConfidenceScore(TextClassifier.TYPE_URL);
+        }
+        lenient().when(mMockClipboardManager.getPrimaryClip()).thenReturn(clip);
+        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(description);
+        assertFalse(mClipboard.hasUrl());
+        verify(mMockClipboardManager, never()).getPrimaryClip();
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.CLIPBOARD_CONFUSED_DEPUTY_DEFENSE_TEXT)
+    public void testHasUrl_allowsExternalSingleUriListClip() {
+        mClipboard.overrideClipboardManagerForTesting(mMockClipboardManager);
+
+        ClipData clip =
+                new ClipData(
+                        "url",
+                        new String[] {"text/uri-list", "text/plain"},
+                        new ClipData.Item(JUnitTestGURLs.EXAMPLE_URL.getSpec()));
+        ClipDescription description = spy(clip.getDescription());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            doReturn(ClipDescription.CLASSIFICATION_COMPLETE)
+                    .when(description)
+                    .getClassificationStatus();
+            doReturn(1.0f).when(description).getConfidenceScore(TextClassifier.TYPE_URL);
+        }
+        lenient().when(mMockClipboardManager.getPrimaryClip()).thenReturn(clip);
+        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(description);
+        assertTrue(mClipboard.hasUrl());
     }
 
     @Test

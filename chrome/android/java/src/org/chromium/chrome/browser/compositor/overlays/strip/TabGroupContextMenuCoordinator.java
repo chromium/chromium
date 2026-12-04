@@ -297,6 +297,12 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tok
                 TabUiUtils.ungroupTabGroup(tabModel, tabGroupId);
                 TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                         GroupMenuAction.UNGROUP, tabStripLayout);
+            } else if (menuId == R.id.copy_links_menu_id) {
+                TabCopyLinksUtils.copyLinks(
+                        activity,
+                        tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)),
+                        tabModel.isOffTheRecord());
+                // TODO(crbug.com/563067141): Add a `GroupMenuAction` for "Copy links".
             } else if (menuId == R.id.close_tab_group) {
                 boolean allowUndo = TabClosureParamsUtils.shouldAllowUndo(listViewTouchTracker);
                 TabUiUtils.closeTabGroup(
@@ -445,6 +451,12 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tok
                         .withMenuId(R.id.open_new_tab_in_group)
                         .withIsIncognito(isIncognito)
                         .build());
+
+        if (ChromeFeatureList.sTabCopyLinks.isEnabled()) {
+            List<Tab> tabs =
+                    mTabModelSupplier.get().getTabsInGroup(TabGroupId.fromOptionalToken(id));
+            itemList.add(TabCopyLinksUtils.createCopyLinksItem(mContext, tabs, isIncognito));
+        }
 
         if (!hasCollaborationData) {
             itemList.add(
