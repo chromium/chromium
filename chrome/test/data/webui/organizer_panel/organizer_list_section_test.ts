@@ -1620,8 +1620,6 @@ suite('OrganizerListSectionTest', () => {
     await section.waitForLoadComplete();
 
     getComputedStyle(crIcon).getPropertyValue('transform');
-    assertFalse(section.$.header.noAnimation);
-    assertTrue(expandButton.animateRotation);
     assertEquals(0, crIcon.getAnimations().length);
 
     expandButton.click();

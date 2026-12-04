@@ -10,7 +10,7 @@ export function getHtml(this: OrganizerListSectionHeaderElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 <cr-expand-button id="expandButton" role="heading" aria-level="2" no-hover
-    ?animate-rotation="${!this.noAnimation}" ?expanded="${this.expanded}"
+    ?no-animation="${this.noAnimation}" ?expanded="${this.expanded}"
     ?disabled="${this.disabled}" @expanded-changed="${this.onExpandedChanged_}"
     @keydown="${this.onExpandButtonKeydown_}" expand-title="$i18n{expand}"
     collapse-title="$i18n{collapse}" aria-label="${this.title}"

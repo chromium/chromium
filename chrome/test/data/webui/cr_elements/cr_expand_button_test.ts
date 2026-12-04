@@ -60,6 +60,9 @@ suite('cr-expand-button', function() {
     await icon.updateComplete;
     const crIcon = icon.shadowRoot.querySelector('cr-icon');
     assertTrue(!!crIcon);
+    // Finish any running rotation transition so the final direction is tested.
+    getComputedStyle(crIcon).getPropertyValue('transform');
+    crIcon.getAnimations().forEach(a => a.finish());
     const iconMatrix = new DOMMatrix(getComputedStyle(icon).transform);
     const crIconMatrix = new DOMMatrix(getComputedStyle(crIcon).transform);
     const tip =
@@ -224,47 +227,35 @@ suite('cr-expand-button', function() {
     assertEquals('0', icon.getAttribute('tabindex'));
   });
 
-  test('animate-rotation animates direction changes', async () => {
+  test('animates direction changes by default', async () => {
     const crIcon = icon.shadowRoot.querySelector('cr-icon')!;
-    // Does not animate by default.
     getComputedStyle(crIcon).getPropertyValue('transform');
-    button.expanded = true;
-    await button.updateComplete;
-    assertEquals(0, crIcon.getAnimations().length);
-
-    button.animateRotation = true;
-    await button.updateComplete;
-    assertTrue(
-        getComputedStyle(crIcon).transitionProperty.includes('transform'));
 
     let whenTransitionEnd =
         eventToPromise<TransitionEvent>('transitionend', crIcon);
-    button.expanded = false;
+    button.expanded = true;
     assertEquals('transform', (await whenTransitionEnd).propertyName);
 
     whenTransitionEnd =
         eventToPromise<TransitionEvent>('transitionend', crIcon);
-    button.expanded = true;
+    button.expanded = false;
     assertEquals('transform', (await whenTransitionEnd).propertyName);
   });
 
-  test('toggling animate-rotation suppresses transition', async () => {
+  test('no-animation suppresses transition', async () => {
     const crIcon = icon.shadowRoot.querySelector('cr-icon')!;
-    button.animateRotation = true;
-    await button.updateComplete;
     getComputedStyle(crIcon).getPropertyValue('transform');
 
-    button.animateRotation = false;
+    button.noAnimation = true;
     button.expanded = true;
     await button.updateComplete;
     assertEquals(0, crIcon.getAnimations().length);
 
-    // Re-enabling animateRotation in the next microtask must not trigger a
+    // Re-enabling animation in the next microtask must not trigger a
     // transition for the already-committed state change.
-    button.animateRotation = true;
+    button.noAnimation = false;
     await button.updateComplete;
-    assertTrue(
-        getComputedStyle(crIcon).transitionProperty.includes('transform'));
+    getComputedStyle(crIcon).getPropertyValue('transform');
     assertEquals(0, crIcon.getAnimations().length);
 
     const whenTransitionEnd =
@@ -273,20 +264,18 @@ suite('cr-expand-button', function() {
     assertEquals('transform', (await whenTransitionEnd).propertyName);
   });
 
-  test('no transition on initial render with animate-rotation', async () => {
-    const animatedButton = document.createElement('cr-expand-button');
-    animatedButton.animateRotation = true;
-    animatedButton.expanded = true;
-    document.body.appendChild(animatedButton);
+  test('no transition on initial render', async () => {
+    const expandedButton = document.createElement('cr-expand-button');
+    expandedButton.expanded = true;
+    document.body.appendChild(expandedButton);
 
-    const crIcon = animatedButton.$.icon.shadowRoot.querySelector('cr-icon')!;
-    assertTrue(
-        getComputedStyle(crIcon).transitionProperty.includes('transform'));
+    const crIcon = expandedButton.$.icon.shadowRoot.querySelector('cr-icon')!;
+    getComputedStyle(crIcon).getPropertyValue('transform');
     assertEquals(0, crIcon.getAnimations().length);
 
     const whenTransitionEnd =
         eventToPromise<TransitionEvent>('transitionend', crIcon);
-    animatedButton.expanded = false;
+    expandedButton.expanded = false;
     assertEquals('transform', (await whenTransitionEnd).propertyName);
   });
 });

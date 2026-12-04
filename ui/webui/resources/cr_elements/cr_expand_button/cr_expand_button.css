@@ -47,14 +47,14 @@
   transform: rotate(-90deg);
 }
 
-:host([animate-rotation_]) #icon::part(icon) {
+:host(:not([no-animation])) #icon::part(icon) {
   transition: fill var(--cr-icon-button-transition),
       stroke var(--cr-icon-button-transition),
       transform 300ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :host([animate-rotation_]) #icon::part(icon) {
+  :host(:not([no-animation])) #icon::part(icon) {
     transition: none;
   }
 }

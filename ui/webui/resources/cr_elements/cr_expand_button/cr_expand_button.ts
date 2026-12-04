@@ -58,9 +58,13 @@ export class CrExpandButtonElement extends CrLitElement {
       },
 
       /**
-       * If true, the chevron icon will smoothly rotate when `expanded` changes.
+       * If true, the chevron icon will not animate when `expanded` or direction
+       * changes.
        */
-      animateRotation: {type: Boolean},
+      noAnimation: {
+        type: Boolean,
+        reflect: true,
+      },
 
       /**
        * If true, the button will be disabled and grayed out.
@@ -94,7 +98,7 @@ export class CrExpandButtonElement extends CrLitElement {
   }
 
   accessor expanded: boolean = false;
-  accessor animateRotation: boolean = false;
+  accessor noAnimation: boolean = false;
   accessor disabled: boolean = false;
   override accessor ariaDescription: string|null = null;
   override accessor ariaLabel: string = '';
@@ -129,18 +133,18 @@ export class CrExpandButtonElement extends CrLitElement {
       this.onAriaLabelChange_();
     }
 
-    if (changedProperties.has('animateRotation')) {
-      if (this.animateRotation &&
-          changedProperties.get('animateRotation') !== undefined) {
-        // Flush any pending transform change before enabling the CSS
-        // transition so re-enabling `animateRotation` in the next microtask
-        // does not animate an already-committed state change.
-        const crIcon = this.$.icon.shadowRoot.querySelector('cr-icon');
-        if (crIcon) {
-          getComputedStyle(crIcon).getPropertyValue('transform');
-        }
+    if (this.noAnimation &&
+        (changedProperties.has('noAnimation') ||
+         changedProperties.has('expanded') ||
+         changedProperties.has('expandDirection') ||
+         changedProperties.has('collapseDirection'))) {
+      // Flush any pending transform change while `no-animation` is active so
+      // re-enabling animations later does not transition an already-committed
+      // state change.
+      const crIcon = this.$.icon.shadowRoot.querySelector('cr-icon');
+      if (crIcon) {
+        getComputedStyle(crIcon).getPropertyValue('transform');
       }
-      this.toggleAttribute('animate-rotation_', this.animateRotation);
     }
   }
 
