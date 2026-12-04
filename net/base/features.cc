@@ -1283,4 +1283,7 @@ BASE_FEATURE(kBlockCredentialsInPacFileFetcher,
 BASE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kWebSocketExtensionParserInRust,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace net::features

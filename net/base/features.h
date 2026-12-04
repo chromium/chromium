@@ -1274,6 +1274,9 @@ NET_EXPORT BASE_DECLARE_FEATURE(kBlockCredentialsInPacFileFetcher);
 // key.
 NET_EXPORT BASE_DECLARE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots);
 
+// Controls whether `ParseWebSocketExtensions()` uses the Rust implementation.
+NET_EXPORT BASE_DECLARE_FEATURE(kWebSocketExtensionParserInRust);
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

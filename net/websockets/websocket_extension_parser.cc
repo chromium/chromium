@@ -12,8 +12,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/feature_list.h"
+#include "net/base/features.h"
 #include "net/http/http_util.h"
 #include "net/websockets/websocket_extension.h"
+#include "net/websockets/websocket_extension_parser_ffi.h"
+#include "net/websockets/websocket_extension_parser_rust.h"
 
 namespace net {
 namespace {
@@ -148,9 +153,50 @@ class WebSocketExtensionParser {
 
 }  // namespace
 
-std::vector<WebSocketExtension> ParseWebSocketExtensions(
+namespace websocket_extension_parser_rust {
+
+void Extensions::AddExtension(std::string_view name) {
+  extensions_.emplace_back(std::string(name));
+}
+
+void Extensions::AddParameter(std::string_view name) {
+  CHECK(!extensions_.empty());
+  extensions_.back().Add(WebSocketExtension::Parameter(std::string(name)));
+}
+
+void Extensions::AddParameterWithValue(std::string_view name,
+                                       std::string_view value) {
+  CHECK(!extensions_.empty());
+  extensions_.back().Add(
+      WebSocketExtension::Parameter(std::string(name), std::string(value)));
+}
+
+}  // namespace websocket_extension_parser_rust
+
+namespace internal {
+
+std::vector<WebSocketExtension> ParseWebSocketExtensionsCpp(
     std::string_view data) {
   return WebSocketExtensionParser(data).Parse();
+}
+
+std::vector<WebSocketExtension> ParseWebSocketExtensionsRust(
+    std::string_view data) {
+  std::vector<WebSocketExtension> extensions;
+  if (!websocket_extension_parser_rust::parse_websocket_extensions(
+          data, websocket_extension_parser_rust::Extensions(extensions))) {
+    return {};
+  }
+  return extensions;
+}
+
+}  // namespace internal
+
+std::vector<WebSocketExtension> ParseWebSocketExtensions(
+    std::string_view data) {
+  return base::FeatureList::IsEnabled(features::kWebSocketExtensionParserInRust)
+             ? internal::ParseWebSocketExtensionsRust(data)
+             : internal::ParseWebSocketExtensionsCpp(data);
 }
 
 }  // namespace net

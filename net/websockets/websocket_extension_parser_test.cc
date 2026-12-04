@@ -4,22 +4,47 @@
 
 #include "net/websockets/websocket_extension_parser.h"
 
-#include <string>
+#include <stddef.h>
 
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "base/test/scoped_feature_list.h"
+#include "net/base/features.h"
 #include "net/websockets/websocket_extension.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/fuzztest/src/fuzztest/fuzztest.h"
 
 namespace net {
 
 namespace {
 
-TEST(WebSocketExtensionParserTest, ParseEmpty) {
+class WebSocketExtensionParserTest : public ::testing::TestWithParam<bool> {
+ public:
+  WebSocketExtensionParserTest() {
+    features_.InitWithFeatureState(features::kWebSocketExtensionParserInRust,
+                                   GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+INSTANTIATE_TEST_SUITE_P(,
+                         WebSocketExtensionParserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Rust" : "Cpp";
+                         });
+
+TEST_P(WebSocketExtensionParserTest, ParseEmpty) {
   const std::vector<WebSocketExtension> extensions =
       ParseWebSocketExtensions("");
   EXPECT_EQ(0U, extensions.size());
 }
 
-TEST(WebSocketExtensionParserTest, ParseSimple) {
+TEST_P(WebSocketExtensionParserTest, ParseSimple) {
   WebSocketExtension expected("foo");
 
   const std::vector<WebSocketExtension> extensions =
@@ -29,7 +54,8 @@ TEST(WebSocketExtensionParserTest, ParseSimple) {
   EXPECT_TRUE(expected.Equivalent(extensions[0]));
 }
 
-TEST(WebSocketExtensionParserTest, ParseOneExtensionWithOneParamWithoutValue) {
+TEST_P(WebSocketExtensionParserTest,
+       ParseOneExtensionWithOneParamWithoutValue) {
   WebSocketExtension expected("foo");
   expected.Add(WebSocketExtension::Parameter("bar"));
 
@@ -40,7 +66,7 @@ TEST(WebSocketExtensionParserTest, ParseOneExtensionWithOneParamWithoutValue) {
   EXPECT_TRUE(expected.Equivalent(extensions[0]));
 }
 
-TEST(WebSocketExtensionParserTest, ParseOneExtensionWithOneParamWithValue) {
+TEST_P(WebSocketExtensionParserTest, ParseOneExtensionWithOneParamWithValue) {
   WebSocketExtension expected("foo");
   expected.Add(WebSocketExtension::Parameter("bar", "baz"));
 
@@ -51,7 +77,7 @@ TEST(WebSocketExtensionParserTest, ParseOneExtensionWithOneParamWithValue) {
   EXPECT_TRUE(expected.Equivalent(extensions[0]));
 }
 
-TEST(WebSocketExtensionParserTest, ParseOneExtensionWithParams) {
+TEST_P(WebSocketExtensionParserTest, ParseOneExtensionWithParams) {
   WebSocketExtension expected("foo");
   expected.Add(WebSocketExtension::Parameter("bar", "baz"));
   expected.Add(WebSocketExtension::Parameter("hoge", "fuga"));
@@ -63,7 +89,7 @@ TEST(WebSocketExtensionParserTest, ParseOneExtensionWithParams) {
   EXPECT_TRUE(expected.Equivalent(extensions[0]));
 }
 
-TEST(WebSocketExtensionParserTest, ParseTwoExtensions) {
+TEST_P(WebSocketExtensionParserTest, ParseTwoExtensions) {
   WebSocketExtension expected0("foo");
   expected0.Add(WebSocketExtension::Parameter("alpha", "x"));
 
@@ -79,7 +105,7 @@ TEST(WebSocketExtensionParserTest, ParseTwoExtensions) {
   EXPECT_TRUE(expected1.Equivalent(extensions[1]));
 }
 
-TEST(WebSocketExtensionParserTest, InvalidPatterns) {
+TEST_P(WebSocketExtensionParserTest, InvalidPatterns) {
   const char* const patterns[] = {
       ",",                    // just a comma
       " , ",                  // just a comma with surrounding spaces
@@ -129,7 +155,7 @@ TEST(WebSocketExtensionParserTest, InvalidPatterns) {
   }
 }
 
-TEST(WebSocketExtensionParserTest, QuotedParameterValue) {
+TEST_P(WebSocketExtensionParserTest, QuotedParameterValue) {
   WebSocketExtension expected("foo");
   expected.Add(WebSocketExtension::Parameter("bar", "baz"));
 
@@ -141,12 +167,25 @@ TEST(WebSocketExtensionParserTest, QuotedParameterValue) {
 }
 
 // This is a regression test for crbug.com/647156
-TEST(WebSocketExtensionParserTest, InvalidToken) {
+TEST_P(WebSocketExtensionParserTest, InvalidToken) {
   static constexpr char kInvalidInput[] = "\304;\304!*777\377=\377\254\377";
   const std::vector<WebSocketExtension> extensions =
       ParseWebSocketExtensions(kInvalidInput);
   EXPECT_TRUE(extensions.empty());
 }
+
+void ParseWebSocketExtensionsParity(std::string_view data) {
+  const std::vector<WebSocketExtension> cpp_result =
+      internal::ParseWebSocketExtensionsCpp(data);
+  const std::vector<WebSocketExtension> rust_result =
+      internal::ParseWebSocketExtensionsRust(data);
+  ASSERT_EQ(cpp_result.size(), rust_result.size());
+  for (size_t i = 0; i < cpp_result.size(); ++i) {
+    EXPECT_EQ(cpp_result[i].name(), rust_result[i].name());
+    EXPECT_EQ(cpp_result[i].parameters(), rust_result[i].parameters());
+  }
+}
+FUZZ_TEST(WebSocketExtensionParserParityTest, ParseWebSocketExtensionsParity);
 
 }  // namespace
 

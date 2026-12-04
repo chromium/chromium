@@ -29,6 +29,12 @@ if (is_android) {
   import("//build/config/ios/bundle_data_from_filelist.gni")
 }
 
+if (enable_websockets) {
+  # Guarded because Cronet does not support `rust_api_from_cpp`
+  # (https://crbug.com/576651451).
+  import("//build/rust/rust_api_from_cpp.gni")
+}
+
 enable_built_in_dns = use_blink
 
 # TODO(droger): Support client auth on iOS. See http://crbug.com/145954).
@@ -236,6 +242,62 @@ if (!disable_brotli_filter) {
     deps = [
       ":net_deps",
       ":rust_brotli_decoder_bindings",
+    ]
+    public_deps = [ ":net_public_deps" ]
+
+    # Like `:net`.
+    if (!is_debug && !optimize_for_size) {
+      configs -= [ "//build/config/compiler:default_optimization" ]
+      configs += [ "//build/config/compiler:optimize_max" ]
+    }
+  }
+}
+
+if (enable_websockets) {
+  source_set("websocket_extension_parser_ffi") {
+    visibility = [ ":*" ]
+    public = [ "websockets/websocket_extension_parser_ffi.h" ]
+    public_deps = [ "//base" ]
+  }
+
+  rust_api_from_cpp("websocket_extension_parser_ffi_rs_api") {
+    visibility = [ ":*" ]
+    bindings_target = ":websocket_extension_parser_ffi"
+    public_headers = [ "websockets/websocket_extension_parser_ffi.h" ]
+    root_namespaces = [ "net::websocket_extension_parser_rust" ]
+  }
+
+  rust_static_library("websocket_extension_parser_rust") {
+    crate_root = "websockets/websocket_extension_parser.rs"
+    sources = [ crate_root ]
+    visibility = [ ":*" ]
+    deps = [ ":websocket_extension_parser_ffi_rs_api" ]
+    cpp_api_from_rust = {
+      target_name = "websocket_extension_parser_rust_bindings"
+      cpp_namespace = "net::websocket_extension_parser_rust"
+      h_out = "${target_gen_dir}/websockets/websocket_extension_parser_rust.h"
+      bindings_deps = [ ":websocket_extension_parser_ffi_rs_api" ]
+    }
+
+    # Like `:net`.
+    if (!is_debug && !optimize_for_size) {
+      configs -= [ "//build/config/compiler:default_optimization" ]
+      configs += [ "//build/config/compiler:optimize_max" ]
+    }
+  }
+
+  # The sources of `:net` that `#include` the Crubit bindings of
+  # `:websocket_extension_parser_rust`. With `public = []`, the rest of `:net`
+  # and the targets that depend on it don't wait for the Rust compilation (see
+  # //docs/rust/crubit/build_performance.md).
+  source_set("websocket_extension_parser") {
+    visibility = [ ":net" ]
+    public = []
+    sources = [ "websockets/websocket_extension_parser.cc" ]
+    deps = [
+      ":net_deps",
+      ":websocket_extension_parser_ffi",
+      ":websocket_extension_parser_rust_bindings",
     ]
     public_deps = [ ":net_public_deps" ]
 
@@ -1943,7 +2005,6 @@ component("net") {
       "websockets/websocket_event_interface.h",
       "websockets/websocket_extension.cc",
       "websockets/websocket_extension.h",
-      "websockets/websocket_extension_parser.cc",
       "websockets/websocket_extension_parser.h",
       "websockets/websocket_frame.cc",
       "websockets/websocket_frame.h",
@@ -1971,6 +2032,8 @@ component("net") {
       "websockets/websocket_stream.cc",
       "websockets/websocket_stream.h",
     ]
+    deps += [ ":websocket_extension_parser" ]
+    allow_circular_includes_from += [ ":websocket_extension_parser" ]
   }
 
   # ICU support.
@@ -2103,6 +2166,7 @@ source_set("net_deps") {
   visibility = [
     ":brotli",
     ":net",
+    ":websocket_extension_parser",
     "//crypto",
     "//net/dns",
     "//net/dns:dns_client",
@@ -2184,6 +2248,7 @@ source_set("net_public_deps") {
   visibility = [
     ":brotli",
     ":net",
+    ":websocket_extension_parser",
     "//net/dns",
     "//net/dns:dns_client",
     "//net/dns:host_resolver",
@@ -3744,6 +3809,8 @@ target(_test_target_type, "net_unittests") {
       "websockets/websocket_test_util.cc",
       "websockets/websocket_test_util.h",
     ]
+    fuzztests +=
+        [ "WebSocketExtensionParserParityTest.ParseWebSocketExtensionsParity" ]
   }
 
   if (!disable_file_support) {

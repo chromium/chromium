@@ -23,6 +23,16 @@ namespace net {
 NET_EXPORT_PRIVATE std::vector<WebSocketExtension> ParseWebSocketExtensions(
     std::string_view data);
 
+// Separate implementations exposed for parity testing.
+// TODO(crbug.com/587836890): Remove C++ implementation once the Rust
+// implementation has launched.
+namespace internal {
+NET_EXPORT_PRIVATE std::vector<WebSocketExtension> ParseWebSocketExtensionsCpp(
+    std::string_view data);
+NET_EXPORT_PRIVATE std::vector<WebSocketExtension> ParseWebSocketExtensionsRust(
+    std::string_view data);
+}  // namespace internal
+
 }  // namespace net
 
 #endif  // NET_WEBSOCKETS_WEBSOCKET_EXTENSION_PARSER_H_
