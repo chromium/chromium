@@ -26,7 +26,6 @@
 #include "third_party/boringssl/src/include/openssl/curve25519.h"
 #include "third_party/boringssl/src/include/openssl/ec.h"
 #include "third_party/boringssl/src/include/openssl/ec_key.h"
-#include "third_party/boringssl/src/include/openssl/ecdsa.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
 #include "third_party/boringssl/src/include/openssl/mem.h"
 #include "third_party/boringssl/src/include/openssl/nid.h"
@@ -303,36 +302,15 @@ bool VerifyJwt(const Jwk& jwk,
                                 signature);
   }
 
-  // ES256 requires an exception because JWS signature format is raw
-  // concatenated r and s (64 bytes), but BoringSSL expects DER encoded ASN.1
-  // structure.
-  if (signature.size() != 64u) {
-    return false;
-  }
-  bssl::UniquePtr<BIGNUM> r(BN_bin2bn(signature.data(), 32, nullptr));
-  bssl::UniquePtr<BIGNUM> s(
-      BN_bin2bn(signature.subspan(32u).data(), 32, nullptr));
-  if (!r || !s) {
-    return false;
-  }
-
-  bssl::UniquePtr<ECDSA_SIG> ecdsa_sig(ECDSA_SIG_new());
-  if (!ecdsa_sig ||
-      !ECDSA_SIG_set0(ecdsa_sig.get(), r.release(), s.release())) {
-    return false;
-  }
-  std::vector<uint8_t> sig_vec;
-  const int len = i2d_ECDSA_SIG(ecdsa_sig.get(), nullptr);
-  if (len <= 0) {
-    return false;
-  }
-  sig_vec.resize(len);
-  uint8_t* ptr = sig_vec.data();
-  if (i2d_ECDSA_SIG(ecdsa_sig.get(), &ptr) <= 0) {
+  // ES256 JWS signatures use the raw IEEE P1363 format (concatenated r || s),
+  // whereas crypto::sign::Verify expects a DER-encoded ECDSA-Sig-Value.
+  std::optional<std::vector<uint8_t>> der_signature =
+      crypto::ConvertEcdsaRawSignatureToDer(*public_key, signature);
+  if (!der_signature) {
     return false;
   }
   return crypto::sign::Verify(kind, *public_key, base::as_byte_span(data),
-                              sig_vec);
+                              *der_signature);
 }
 
 Verifier CreateJwtVerifier(const Jwk& jwk, const Header& header) {
