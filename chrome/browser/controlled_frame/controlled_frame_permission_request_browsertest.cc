@@ -2,8 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <initializer_list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,6 +27,7 @@
 #include "base/test/values_test_util.h"
 #include "base/thread_annotations.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -46,6 +49,11 @@
 #include "components/permissions/mock_chooser_controller_view.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/test/mock_permission_prompt_factory.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -69,10 +77,16 @@
 #include "media/base/media_switches.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/device/public/cpp/test/fake_hid_manager.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
+#include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/ip_address_space_overrides_test_utils.h"
+#include "services/network/public/mojom/ip_address_space.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-forward.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/views/test/widget_test.h"
@@ -1571,6 +1585,11 @@ class ControlledFramePermissionIsolationBrowserTest
        "prompt"},
       {"clipboard-write", ContentSettingsType::CLIPBOARD_SANITIZED_WRITE, false,
        "prompt"},
+      {"local-network", ContentSettingsType::LOCAL_NETWORK, true, "denied"},
+      {"loopback-network", ContentSettingsType::LOOPBACK_NETWORK, true,
+       "denied"},
+      {"local-network-access", ContentSettingsType::LOCAL_NETWORK_ACCESS, false,
+       "denied"},
       {"notifications", ContentSettingsType::NOTIFICATIONS, true, "denied"},
   };
 
@@ -1586,7 +1605,8 @@ class ControlledFramePermissionIsolationBrowserTest
   }
 
   static constexpr char kAllowAll[] =
-      "camera; microphone; geolocation; clipboard-read; clipboard-write";
+      "camera; microphone; geolocation; clipboard-read; clipboard-write; "
+      "local-network; loopback-network; local-network-access";
 
   std::map<std::string, std::string> QueryAll(content::RenderFrameHost* frame) {
     std::map<std::string, std::string> states;
@@ -2382,6 +2402,205 @@ IN_PROC_BROWSER_TEST_F(MAYBE_ControlledFrameClipboardPermissionBrowserTest,
   FocusControlledFrame(app_frame, navigated_frame);
   EXPECT_EQ("FAIL: NotAllowedError", RunReadText(navigated_frame));
   EXPECT_EQ(2, content::EvalJs(app_frame, "window.requestCount"));
+}
+
+class ControlledFrameLocalNetworkAccessBrowserTest
+    : public ControlledFrameTestBase {
+ public:
+  ControlledFrameLocalNetworkAccessBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        network::features::kLocalNetworkAccessChecks,
+        {{"LocalNetworkAccessChecksWarn", "false"}});
+  }
+
+ protected:
+  static constexpr char kNoFaviconPath[] =
+      "/local_network_access/no-favicon.html";
+  static constexpr char kLnaPath[] =
+      "/set-header?Access-Control-Allow-Origin: *";
+
+  void SetUpInProcessBrowserTestFixture() override {
+    ControlledFrameTestBase::SetUpInProcessBrowserTestFixture();
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+        &policy_provider_);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ControlledFrameTestBase::SetUpCommandLine(command_line);
+
+    https_loopback_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    https_loopback_server_.SetCertHostnames({"target.com"});
+    https_local_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    https_local_server_.SetCertHostnames({"target.com"});
+    https_public_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    https_public_server_.SetCertHostnames({"guest.com"});
+    ASSERT_TRUE(https_loopback_server_.Start());
+    ASSERT_TRUE(https_local_server_.Start());
+    ASSERT_TRUE(https_public_server_.Start());
+
+    network::AddIpAddressSpaceOverridesToCommandLine(
+        {network::GenerateIpAddressSpaceOverride(
+             https_local_server_, network::mojom::IPAddressSpace::kLocal),
+         network::GenerateIpAddressSpaceOverride(
+             https_public_server_, network::mojom::IPAddressSpace::kPublic)},
+        *command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ControlledFrameTestBase::SetUpOnMainThread();
+  }
+
+  void UpdatePolicies(const policy::PolicyMap& policies) {
+    policy::PolicyMap policies_with_defaults = policies.Clone();
+#if BUILDFLAG(IS_CHROMEOS)
+    policy::SetEnterpriseUsersDefaults(&policies_with_defaults);
+#endif
+    policy_provider_.UpdateChromePolicy(policies_with_defaults);
+  }
+
+  static void SetPolicy(policy::PolicyMap* policies,
+                        const char* key,
+                        base::Value value) {
+    policies->Set(key, policy::POLICY_LEVEL_MANDATORY,
+                  policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_CLOUD,
+                  std::move(value), nullptr);
+  }
+
+  static base::Value MakeUrlList(
+      std::initializer_list<std::string_view> patterns) {
+    base::ListValue list;
+    for (std::string_view pattern : patterns) {
+      list.Append(pattern);
+    }
+    return base::Value(std::move(list));
+  }
+
+  static web_app::ManifestBuilder GetLnaManifestBuilder() {
+    web_app::ManifestBuilder manifest_builder;
+    manifest_builder.AddPermissionsPolicyWildcard(
+        network::mojom::PermissionsPolicyFeature::kLocalNetwork);
+    manifest_builder.AddPermissionsPolicyWildcard(
+        network::mojom::PermissionsPolicyFeature::kLoopbackNetwork);
+    return manifest_builder;
+  }
+
+  std::pair<content::RenderFrameHost*, content::RenderFrameHost*>
+  OpenIwaAndCreateControlledFrameForPublicUrl(
+      const GURL& guest_url,
+      const web_app::ManifestBuilder& manifest_builder =
+          GetLnaManifestBuilder()) {
+    web_app::IsolatedWebAppUrlInfo url_info =
+        CreateAndInstallEmptyApp(manifest_builder);
+    content::RenderFrameHost* app_frame = OpenApp(url_info.app_id());
+    CHECK(app_frame);
+    CHECK(CreateControlledFrame(app_frame, guest_url));
+    extensions::WebViewGuest* guest = GetWebViewGuest(app_frame);
+    CHECK(guest);
+    return {app_frame, guest->GetGuestMainFrame()};
+  }
+
+  std::string QueryPermission(content::RenderFrameHost* frame,
+                              std::string_view name) {
+    return content::EvalJs(
+               frame, content::JsReplace(
+                          "navigator.permissions.query({name: $1}).then(r => "
+                          "r.state)",
+                          name))
+        .ExtractString();
+  }
+
+  net::EmbeddedTestServer& https_loopback_server() {
+    return https_loopback_server_;
+  }
+  net::EmbeddedTestServer& https_local_server() { return https_local_server_; }
+  net::EmbeddedTestServer& https_public_server() {
+    return https_public_server_;
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+  net::EmbeddedTestServer https_loopback_server_{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+  net::EmbeddedTestServer https_local_server_{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+  net::EmbeddedTestServer https_public_server_{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+};
+
+IN_PROC_BROWSER_TEST_F(ControlledFrameLocalNetworkAccessBrowserTest,
+                       DeniedEvenWithUserGrantsAndEnterprisePolicies) {
+  GURL guest_url = https_public_server().GetURL("guest.com", kNoFaviconPath);
+  std::string guest_origin = url::Origin::Create(guest_url).Serialize();
+  auto [app_frame, controlled_frame] =
+      OpenIwaAndCreateControlledFrameForPublicUrl(guest_url);
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+
+  ASSERT_TRUE(content::ExecJs(app_frame, R"(
+    window.permissionRequestFired = false;
+    document.querySelector('controlledframe').addEventListener(
+        'permissionrequest', () => { window.permissionRequestFired = true; });
+  )"));
+
+  GURL loopback_url = https_loopback_server().GetURL("target.com", kLnaPath);
+  GURL local_url = https_local_server().GetURL("target.com", kLnaPath);
+
+  auto expect_all_denied = [&]() {
+    EXPECT_FALSE(content::ExecJs(
+        controlled_frame,
+        content::JsReplace("fetch($1).then(r => r.ok)", loopback_url)));
+    EXPECT_FALSE(content::ExecJs(
+        controlled_frame,
+        content::JsReplace("fetch($1).then(r => r.ok)", local_url)));
+    EXPECT_EQ("denied", QueryPermission(controlled_frame, "local-network"));
+    EXPECT_EQ("denied", QueryPermission(controlled_frame, "loopback-network"));
+    EXPECT_EQ("denied",
+              QueryPermission(controlled_frame, "local-network-access"));
+    EXPECT_EQ(false,
+              content::EvalJs(app_frame, "window.permissionRequestFired"));
+  };
+
+  // Profile-wide user grants for both the guest origin and the embedding IWA
+  // must not leak into Controlled Frame.
+  auto* settings_map = HostContentSettingsMapFactory::GetForProfile(profile());
+  for (const GURL& url :
+       {guest_url, app_frame->GetLastCommittedOrigin().GetURL()}) {
+    settings_map->SetContentSettingDefaultScope(
+        url, url, ContentSettingsType::LOCAL_NETWORK, CONTENT_SETTING_ALLOW);
+    settings_map->SetContentSettingDefaultScope(
+        url, url, ContentSettingsType::LOOPBACK_NETWORK, CONTENT_SETTING_ALLOW);
+  }
+  expect_all_denied();
+
+  // Wildcard LNA enterprise policies must not grant LNA in Controlled Frame,
+  // even when the IWA manifest declares LNA permissions policies.
+  {
+    policy::PolicyMap policies;
+    SetPolicy(&policies, policy::key::kLocalNetworkAccessAllowedForUrls,
+              MakeUrlList({"*"}));
+    UpdatePolicies(policies);
+    expect_all_denied();
+  }
+
+  // Origin-specific and split LNA enterprise policies must not grant LNA in
+  // Controlled Frame.
+  {
+    policy::PolicyMap policies;
+    SetPolicy(&policies, policy::key::kLocalNetworkAccessAllowedForUrls,
+              MakeUrlList({guest_origin,
+                           app_frame->GetLastCommittedOrigin().Serialize()}));
+    SetPolicy(&policies, policy::key::kLocalNetworkAllowedForUrls,
+              MakeUrlList({guest_origin}));
+    SetPolicy(&policies, policy::key::kLoopbackNetworkAllowedForUrls,
+              MakeUrlList({guest_origin}));
+    UpdatePolicies(policies);
+    expect_all_denied();
+  }
 }
 
 }  // namespace controlled_frame

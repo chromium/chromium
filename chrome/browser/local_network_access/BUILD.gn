@@ -67,5 +67,10 @@ if (!is_android) {
       "//services/network/public/cpp:ip_address_space_overrides_test_utils",
       "//testing/gtest",
     ]
+
+    if (is_chromeos) {
+      sources += [ "local_network_access_chrome_apps_browsertest.cc" ]
+      deps += [ "//components/guest_view/browser" ]
+    }
   }
 }

@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 #include <cmath>
+#include <initializer_list>
+#include <string_view>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/files/file_util.h"
@@ -15,11 +18,13 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "build/config/coverage/buildflags.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/extensions/tab_helper.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/profiles/profile.h"
@@ -33,13 +38,24 @@
 #include "chrome/test/base/test_switches.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/host_zoom_map.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -51,13 +67,21 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/web_transport_simple_test_server.h"
+#include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "extensions/common/extension_features.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
+#include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/ip_address_space_overrides_test_utils.h"
+#include "services/network/public/mojom/ip_address_space.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 // Turn these tests off on Mac while we collect data on windows server crashes
 // on mac chromium builders.
@@ -612,6 +636,218 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, ContextMenuInspectElement) {
       browser()->tab_strip_model()->GetActiveWebContents();
   TestRenderViewContextMenu menu(*web_contents->GetPrimaryMainFrame(), params);
   EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_INSPECTELEMENT));
+}
+
+class WebUIWebViewLocalNetworkAccessBrowserTest
+    : public WebUIWebViewBrowserTest {
+ public:
+  WebUIWebViewLocalNetworkAccessBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        network::features::kLocalNetworkAccessChecks,
+        {{"LocalNetworkAccessChecksWarn", "false"}});
+  }
+
+ protected:
+  static constexpr char kNoFaviconPath[] =
+      "/local_network_access/no-favicon.html";
+  static constexpr char kLnaPath[] =
+      "/set-header?Access-Control-Allow-Origin: *";
+
+  void SetUpInProcessBrowserTestFixture() override {
+    WebUIWebViewBrowserTest::SetUpInProcessBrowserTestFixture();
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+        &policy_provider_);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WebUIWebViewBrowserTest::SetUpCommandLine(command_line);
+
+    base::FilePath test_data_dir = chrome_test_utils::GetChromeTestDataDir();
+    https_loopback_server_.AddDefaultHandlers(test_data_dir);
+    https_loopback_server_.SetCertHostnames({"b.com"});
+    https_local_server_.AddDefaultHandlers(test_data_dir);
+    https_local_server_.SetCertHostnames({"b.com"});
+    https_public_server_.AddDefaultHandlers(test_data_dir);
+    https_public_server_.SetCertHostnames({"a.com"});
+    ASSERT_TRUE(https_loopback_server_.Start());
+    ASSERT_TRUE(https_local_server_.Start());
+    ASSERT_TRUE(https_public_server_.Start());
+
+    network::AddIpAddressSpaceOverridesToCommandLine(
+        {network::GenerateIpAddressSpaceOverride(
+             https_local_server_, network::mojom::IPAddressSpace::kLocal),
+         network::GenerateIpAddressSpaceOverride(
+             https_public_server_, network::mojom::IPAddressSpace::kPublic)},
+        *command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    WebUIWebViewBrowserTest::SetUpOnMainThread();
+  }
+
+  content::RenderFrameHost* NavigateWebViewAndGetGuestFrame(const GURL& url) {
+    content::WebContents* embedder = GetWebContentsForTesting();
+    // The <webview> starts out loading about:blank, and that load may still be
+    // in flight here. Setting `src` cancels it, which fires a `loadabort` that
+    // is unrelated to `url`. Only settle on events for the top-level navigation
+    // to `url`; `loadstop` carries no URL, so wait for the matching
+    // `loadcommit` first.
+    EXPECT_EQ(true, content::EvalJs(embedder, content::JsReplace(R"(
+      new Promise((resolve, reject) => {
+        const url = $1;
+        const webview = document.querySelector('webview');
+        const listeners = new AbortController();
+        const signal = listeners.signal;
+        let committed = false;
+        webview.addEventListener('loadcommit', e => {
+          if (e.isTopLevel && e.url === url) {
+            committed = true;
+          }
+        }, {signal});
+        webview.addEventListener('loadstop', () => {
+          if (committed) {
+            listeners.abort();
+            resolve(true);
+          }
+        }, {signal});
+        webview.addEventListener('loadabort', e => {
+          if (e.isTopLevel && e.url === url) {
+            listeners.abort();
+            reject(`loadabort: ${e.reason}`);
+          }
+        }, {signal});
+        webview.src = url;
+      })
+    )",
+                                                                 url)));
+
+    content::RenderFrameHost* guest_rfh = nullptr;
+    embedder->GetPrimaryMainFrame()->ForEachRenderFrameHost(
+        [&](content::RenderFrameHost* rfh) {
+          if (rfh->GetLastCommittedURL() == url) {
+            guest_rfh = rfh;
+          }
+        });
+    return guest_rfh;
+  }
+
+  void UpdatePolicies(const policy::PolicyMap& policies) {
+    policy::PolicyMap policies_with_defaults = policies.Clone();
+#if BUILDFLAG(IS_CHROMEOS)
+    policy::SetEnterpriseUsersDefaults(&policies_with_defaults);
+#endif
+    policy_provider_.UpdateChromePolicy(policies_with_defaults);
+  }
+
+  static void SetPolicy(policy::PolicyMap* policies,
+                        const char* key,
+                        base::Value value) {
+    policies->Set(key, policy::POLICY_LEVEL_MANDATORY,
+                  policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_CLOUD,
+                  std::move(value), nullptr);
+  }
+
+  static base::Value MakeUrlList(
+      std::initializer_list<std::string_view> patterns) {
+    base::ListValue list;
+    for (std::string_view pattern : patterns) {
+      list.Append(pattern);
+    }
+    return base::Value(std::move(list));
+  }
+
+  std::string QueryPermission(content::RenderFrameHost* frame,
+                              std::string_view name) {
+    return content::EvalJs(
+               frame, content::JsReplace(
+                          "navigator.permissions.query({name: $1}).then(r => "
+                          "r.state)",
+                          name))
+        .ExtractString();
+  }
+
+  net::EmbeddedTestServer& https_loopback_server() {
+    return https_loopback_server_;
+  }
+  net::EmbeddedTestServer& https_local_server() { return https_local_server_; }
+  net::EmbeddedTestServer& https_public_server() {
+    return https_public_server_;
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+  net::EmbeddedTestServer https_loopback_server_{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+  net::EmbeddedTestServer https_local_server_{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+  net::EmbeddedTestServer https_public_server_{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIWebViewLocalNetworkAccessBrowserTest,
+                       DeniedEvenWithUserGrantsAndEnterprisePolicies) {
+  GURL guest_url = https_public_server().GetURL("a.com", kNoFaviconPath);
+  std::string guest_origin = url::Origin::Create(guest_url).Serialize();
+  content::RenderFrameHost* guest_rfh =
+      NavigateWebViewAndGetGuestFrame(guest_url);
+  ASSERT_TRUE(guest_rfh);
+  EXPECT_TRUE(guest_rfh->GetSiteInstance()->GetSecurityPrincipal().IsGuest());
+  auto* web_view = extensions::WebViewGuest::FromRenderFrameHost(guest_rfh);
+  ASSERT_TRUE(web_view);
+  EXPECT_TRUE(web_view->IsOwnedByWebUI());
+
+  GURL loopback_url = https_loopback_server().GetURL("b.com", kLnaPath);
+  GURL local_url = https_local_server().GetURL("b.com", kLnaPath);
+
+  auto expect_all_denied = [&]() {
+    EXPECT_FALSE(content::ExecJs(
+        guest_rfh,
+        content::JsReplace("fetch($1).then(r => r.ok)", loopback_url)));
+    EXPECT_FALSE(content::ExecJs(
+        guest_rfh, content::JsReplace("fetch($1).then(r => r.ok)", local_url)));
+    EXPECT_EQ("denied", QueryPermission(guest_rfh, "local-network"));
+    EXPECT_EQ("denied", QueryPermission(guest_rfh, "loopback-network"));
+    EXPECT_EQ("denied", QueryPermission(guest_rfh, "local-network-access"));
+  };
+
+  // Profile-wide user grants for the guest or WebUI embedder must not apply.
+  auto* settings_map =
+      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
+  for (const GURL& url : {guest_url, GURL(kTestWebViewURL)}) {
+    settings_map->SetContentSettingDefaultScope(
+        url, url, ContentSettingsType::LOCAL_NETWORK, CONTENT_SETTING_ALLOW);
+    settings_map->SetContentSettingDefaultScope(
+        url, url, ContentSettingsType::LOOPBACK_NETWORK, CONTENT_SETTING_ALLOW);
+  }
+  expect_all_denied();
+
+  // Wildcard LNA enterprise policies must not grant LNA in WebUI <webview>.
+  {
+    policy::PolicyMap policies;
+    SetPolicy(&policies, policy::key::kLocalNetworkAccessAllowedForUrls,
+              MakeUrlList({"*"}));
+    UpdatePolicies(policies);
+    expect_all_denied();
+  }
+
+  // Origin-specific and split LNA enterprise policies must not grant LNA in
+  // WebUI <webview>.
+  {
+    policy::PolicyMap policies;
+    SetPolicy(&policies, policy::key::kLocalNetworkAccessAllowedForUrls,
+              MakeUrlList({guest_origin, kTestWebViewURL}));
+    SetPolicy(&policies, policy::key::kLocalNetworkAllowedForUrls,
+              MakeUrlList({guest_origin}));
+    SetPolicy(&policies, policy::key::kLoopbackNetworkAllowedForUrls,
+              MakeUrlList({guest_origin}));
+    UpdatePolicies(policies);
+    expect_all_denied();
+  }
 }
 
 #endif  // !BUILDFLAG(IS_MAC)

@@ -5,11 +5,13 @@
 #include "chrome/browser/guest_view/web_view/chrome_web_view_permission_helper_delegate.h"
 
 #include <map>
+#include <optional>
 #include <utility>
 
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/metrics/user_metrics.h"
+#include "base/notreached.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/permissions/permission_manager_factory.h"
@@ -17,6 +19,7 @@
 #include "chrome/common/buildflags.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/guest_view/browser/guest_view_base.h"
 #include "components/permissions/permission_manager.h"
@@ -37,6 +40,7 @@
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -127,6 +131,101 @@ void UpdateControlledFrameMediaPermissionCache(
                             requesting_origin, type);
   }
 #endif
+}
+
+ContentSetting GetPolicyContentSetting(
+    const HostContentSettingsMap* content_settings,
+    const GURL& url,
+    ContentSettingsType content_settings_type) {
+  content_settings::SettingInfo info;
+  ContentSetting setting = content_settings->GetContentSetting(
+      url, url, content_settings_type, &info);
+  if (info.source == content_settings::SettingSource::kPolicy) {
+    return setting;
+  }
+  return CONTENT_SETTING_ASK;
+}
+
+content::PermissionResult ContentSettingToGuestLnaPermissionResult(
+    ContentSetting setting) {
+  if (setting == CONTENT_SETTING_ALLOW) {
+    return content::PermissionResult(
+        content::PermissionStatus::GRANTED,
+        content::PermissionStatusSource::UNSPECIFIED, CONTENT_SETTING_ALLOW);
+  }
+  return content::PermissionResult(content::PermissionStatus::DENIED,
+                                   content::PermissionStatusSource::UNSPECIFIED,
+                                   CONTENT_SETTING_BLOCK);
+}
+
+// Guests cannot prompt for Local Network Access and must not inherit user
+// grants from outside the guest's StoragePartition which are stored
+// profile-wide (see https://crbug.com/40066989). So only enterprise policy
+// settings apply, as the policies are applied at the profile level and are
+// appropriate to share across StoragePartitions.
+//
+// Scoped to attached Chrome App <webview> guests; WebUI <webview> and
+// <controlledframe> guests stay denied.
+std::optional<content::PermissionResult>
+OverrideLocalNetworkAccessPermissionResult(WebViewGuest* web_view_guest,
+                                           ContentSettingsType type) {
+  if (!web_view_guest->attached() || !web_view_guest->embedder_rfh()) {
+    return ContentSettingToGuestLnaPermissionResult(CONTENT_SETTING_BLOCK);
+  }
+
+  // Only Chrome App <webview> guests consult LNA enterprise URL policies;
+  // WebUI-owned <webview> guests and <controlledframe> guests stay denied.
+  if (!web_view_guest->IsOwnedByExtension()) {
+    return std::nullopt;
+  }
+
+  // Match policy against the guest's top-level origin rather than the
+  // requesting frame's own origin, so that subframes the guest page delegates
+  // to via Permissions Policy are covered by the guest page's policy entry.
+  content::RenderFrameHost* guest_main_frame =
+      web_view_guest->GetGuestMainFrame();
+  if (!guest_main_frame) {
+    return ContentSettingToGuestLnaPermissionResult(CONTENT_SETTING_BLOCK);
+  }
+  const GURL url = guest_main_frame->GetLastCommittedOrigin().GetURL();
+  if (!url.is_valid()) {
+    return ContentSettingToGuestLnaPermissionResult(CONTENT_SETTING_BLOCK);
+  }
+
+  const HostContentSettingsMap* const content_settings =
+      HostContentSettingsMapFactory::GetForProfile(
+          web_view_guest->browser_context());
+  if (!content_settings) {
+    return ContentSettingToGuestLnaPermissionResult(CONTENT_SETTING_BLOCK);
+  }
+
+  switch (type) {
+    case ContentSettingsType::LOCAL_NETWORK:
+    case ContentSettingsType::LOOPBACK_NETWORK:
+      return ContentSettingToGuestLnaPermissionResult(
+          GetPolicyContentSetting(content_settings, url, type));
+    case ContentSettingsType::LOCAL_NETWORK_ACCESS: {
+      // Enterprise policies populate LOCAL_NETWORK and LOOPBACK_NETWORK rather
+      // than LOCAL_NETWORK_ACCESS; mirror
+      // LocalNetworkAccessCompatPermissionContext over policy-sourced settings
+      // before defaulting unset values to DENIED.
+      ContentSetting local_setting = GetPolicyContentSetting(
+          content_settings, url, ContentSettingsType::LOCAL_NETWORK);
+      ContentSetting loopback_setting = GetPolicyContentSetting(
+          content_settings, url, ContentSettingsType::LOOPBACK_NETWORK);
+      if (local_setting == CONTENT_SETTING_BLOCK ||
+          loopback_setting == CONTENT_SETTING_BLOCK) {
+        return ContentSettingToGuestLnaPermissionResult(CONTENT_SETTING_BLOCK);
+      }
+      if (local_setting == CONTENT_SETTING_ALLOW ||
+          loopback_setting == CONTENT_SETTING_ALLOW) {
+        return ContentSettingToGuestLnaPermissionResult(CONTENT_SETTING_ALLOW);
+      }
+      return ContentSettingToGuestLnaPermissionResult(CONTENT_SETTING_BLOCK);
+    }
+    default:
+      NOTREACHED();
+  }
 }
 
 }  // anonymous namespace
@@ -729,6 +828,12 @@ std::optional<content::PermissionResult>
 ChromeWebViewPermissionHelperDelegate::OverridePermissionResult(
     ContentSettingsType type,
     const url::Origin& requesting_origin) {
+  if (type == ContentSettingsType::LOCAL_NETWORK ||
+      type == ContentSettingsType::LOOPBACK_NETWORK ||
+      type == ContentSettingsType::LOCAL_NETWORK_ACCESS) {
+    return OverrideLocalNetworkAccessPermissionResult(web_view_guest(), type);
+  }
+
   const url::Origin& origin =
       web_view_guest()->owner_rfh()->GetLastCommittedOrigin();
   // chrome://glic and chrome://contextual-tasks requires additional
