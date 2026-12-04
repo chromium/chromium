@@ -248,16 +248,6 @@ void GoFullscreen(Element& element,
     DCHECK(!HasFullscreenFlag(element));
   }
 
-  // Proposed new behavior: top layer elements like dialogs and fullscreen
-  // elements can be nested inside popovers.
-  // Old/existing behavior: showing a modal dialog or fullscreen
-  // element should hide all open popovers.
-  auto* hide_until = HTMLElement::TopLayerElementPopoverAncestor(
-      element, TopLayerElementType::kFullscreen);
-  HTMLElement::HideAllPopoversUntil(
-      hide_until, document, HidePopoverFocusBehavior::kNone,
-      HidePopoverTransitionBehavior::kFireEventsAndWaitForTransitions);
-
   // To fullscreen an |element| within a |document|, set the |element|'s
   // fullscreen flag and add it to |document|'s top layer.
   SetFullscreenFlag(element, request_type, options);
@@ -266,6 +256,16 @@ void GoFullscreen(Element& element,
   DCHECK_EQ(&element, Fullscreen::FullscreenElementFrom(document));
   FullscreenElementChanged(document, old_element, &element, request_type,
                            options);
+
+  // Hide popovers after adding |element| to the top layer so that if a
+  // synchronous `beforetoggle` handler moves or removes |element|,
+  // `Fullscreen::ElementRemoved` cleanly exits fullscreen and removes it from
+  // |document|'s top layer.
+  auto* hide_until = HTMLElement::TopLayerElementPopoverAncestor(
+      element, TopLayerElementType::kFullscreen);
+  HTMLElement::HideAllPopoversUntil(
+      hide_until, document, HidePopoverFocusBehavior::kNone,
+      HidePopoverTransitionBehavior::kFireEventsAndWaitForTransitions);
 }
 
 // https://fullscreen.spec.whatwg.org/#unfullscreen-an-element
