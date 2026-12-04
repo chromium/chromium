@@ -793,6 +793,7 @@
 <translation id="1851551847729706116">이 탭에 <ph name="TAB_NAME" /> 공유 중</translation>
 <translation id="1854180393107901205">전송 중지</translation>
 <translation id="1857044401921988155">저장을 클릭하면 이 탭 그룹이 북마크 폴더가 되고 모든 기기의 그룹에서 삭제됩니다</translation>
+<translation id="1858652634014471688">현재 이 확장 프로그램은 아이콘을 클릭할 때만 이 사이트의 데이터에 액세스할 수 있습니다.</translation>
 <translation id="1859294693760125695">더 이상 관심 없음</translation>
 <translation id="1859339856433307593">이 계정의 비밀번호가 <ph name="BRAND" />(<ph name="USER_EMAIL" />)에 이미 저장되어 있습니다.</translation>
 <translation id="1861262398884155592">폴더가 비어 있습니다.</translation>
@@ -1017,6 +1018,7 @@
 <translation id="2114326799768592691">프레임 새로고침(&amp;F)</translation>
 <translation id="2115808389282428160">사이트에서 이 기기의 다른 앱 및 서비스에 액세스하도록 허용하지 않음</translation>
 <translation id="2116619964159595185">사이트에서는 주로 저전력 비콘, 건강 또는 피트니스 추적기, 스마트 조명 전구를 설정 또는 동기화하는 기능을 지원하기 위해 블루투스 기기에 연결합니다.</translation>
+<translation id="2117418736479959999">확장 프로그램 아이콘을 클릭하여 확장 프로그램을 관리하세요.</translation>
 <translation id="2118594521750010466">지금 해결하기</translation>
 <translation id="2119602978828978573">지원되는 실시간 자막 언어</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> 권한이 차단됨</translation>
@@ -3642,6 +3644,7 @@
 <translation id="490375751687810070">세로</translation>
 <translation id="4906679076183257864">기본 설정으로 돌아가기</translation>
 <translation id="4907129260985716018">확장 프로그램에서 사이트 데이터를 읽고 변경할 수 있는 경우 선택</translation>
+<translation id="4908893273698037926">모든 권한 옵션을 보려면 '확장 프로그램을 클릭한 경우에만'을 클릭하세요.</translation>
 <translation id="4912643508233590958">유휴 상태 해제</translation>
 <translation id="4913209098186576320">위험한 파일일 수 있습니다<ph name="LINE_BREAK" />검사가 평소보다 오래 걸리고 있습니다...</translation>
 <translation id="4915961947098019832">이미지 표시가 허용됨</translation>
@@ -4254,6 +4257,7 @@
 <translation id="5616571005307953937">오래된 순</translation>
 <translation id="561698261642843490">Firefox 닫기</translation>
 <translation id="5616991717083739666">북마크바에 그룹 고정</translation>
+<translation id="5617102698820048861">일부 확장 프로그램은 정상 작동을 위해 영구적인 액세스 권한이 필요할 수 있습니다. 언제든지 변경할 수 있습니다.</translation>
 <translation id="561748693926762192">탭 그룹 동기화</translation>
 <translation id="5620163320393916465">저장된 비밀번호 없음</translation>
 <translation id="5620540760831960151">이 목록은 <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4910,6 +4914,7 @@
 <translation id="6379228010899751161"><ph name="ACCOUNT_EMAIL" /> 계정에서 언제든지 비밀번호를 사용할 수 있도록 본인 인증을 완료하세요</translation>
 <translation id="6379827283296619736">아니요, 이 프로필에서 계속 작업</translation>
 <translation id="6380618366311601172"><ph name="DOMAIN" />에 로그인해야 하는 작업은 Gemini가 완료할 수 없습니다.</translation>
+<translation id="6382325494528333354">이 확장 프로그램의 데이터 액세스 관리</translation>
 <translation id="6383382161803538830">이 페이지에서는 읽기 모드를 사용할 수 없음</translation>
 <translation id="638418309848716977">지원되는 링크</translation>
 <translation id="6384275966486438344">다음으로 검색 설정 변경: <ph name="SEARCH_HOST" /></translation>
@@ -6403,6 +6408,8 @@
 <translation id="8000020256436988724">툴바</translation>
 <translation id="800117767980299235">음성 하이라이트</translation>
 <translation id="8001561107130904792">페이지 콘텐츠 공유</translation>
+<translation id="8001891211663742263">확장 프로그램 메뉴 열기</translation>
+<translation id="8001985815636144092">데이터에 액세스하는 방법 선택</translation>
 <translation id="8002597610026749658">Chrome에서는 여기에 표시된 언어의 자막을 생성할 수 있습니다</translation>
 <translation id="8004092996156083991">비밀번호가 유출되면 알려드립니다.</translation>
 <translation id="8004582292198964060">브라우저</translation>
@@ -7195,6 +7202,7 @@
 <translation id="8845001906332463065">도움말 보기</translation>
 <translation id="8846132060409673887">이 컴퓨터의 제조업체 및 모델을 읽습니다.</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838"><ph name="EXTENSION_NAME" />에서 내 데이터에 액세스할 수 있는 시점 관리</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" />/<ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API 함수 인수</translation>
 <translation id="8853586775156634952">이 카드는 이 기기에만 저장됩니다.</translation>
