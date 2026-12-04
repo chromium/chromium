@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -12,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
+#include "base/strings/to_string.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -41,28 +43,40 @@
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/color/color_id.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/views/accessibility/ax_update_notifier.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/image_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/layout/layout_provider.h"
 #include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/dialog_test.h"
 #include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
@@ -889,6 +903,121 @@ INSTANTIATE_TEST_SUITE_P(
       std::string os_type = base::ToString(std::get<0>(info.param));
       std::string dialog_type = base::ToString(std::get<1>(info.param));
       return os_type + "_" + dialog_type;
+    });
+
+class WebAppInstallDialogIllustrationTest
+    : public WebAppInstallDialogBrowserTest {};
+
+IN_PROC_BROWSER_TEST_P(WebAppInstallDialogIllustrationTest,
+                       IllustrationVerticalSpacing) {
+  ShowUi("Intro");
+  ASSERT_TRUE(widget_);
+  views::BubbleDialogDelegate* bubble_delegate =
+      widget_->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_NE(bubble_delegate, nullptr);
+  views::BubbleFrameView* frame_view = bubble_delegate->GetBubbleFrameView();
+  ASSERT_NE(frame_view, nullptr);
+
+  if (GetDialogType() == InstallDialogType::kDetailed) {
+    EXPECT_EQ(frame_view->GetHeaderViewForTesting(), nullptr);
+  } else {
+    views::View* header_view = frame_view->GetHeaderViewForTesting();
+    ASSERT_NE(header_view, nullptr);
+    auto* header_image = views::AsViewClass<views::ImageView>(header_view);
+    ASSERT_NE(header_image, nullptr);
+
+    const gfx::ImageSkia illustration = header_image->GetImage();
+    ASSERT_FALSE(illustration.isNull());
+    EXPECT_EQ(illustration.size(), gfx::Size(248, 136));
+    const gfx::Rect image_bounds = header_image->GetImageBounds();
+    EXPECT_EQ(image_bounds.size(), illustration.size());
+
+    gfx::Canvas canvas(illustration.size(), /*image_scale=*/1.0f,
+                       /*is_opaque=*/false);
+    canvas.DrawImageInt(illustration, 0, 0);
+    const SkBitmap bitmap = canvas.GetBitmap();
+    int min_y = bitmap.height();
+    int max_y = -1;
+    for (int y = 0; y < bitmap.height(); ++y) {
+      for (int x = 0; x < bitmap.width(); ++x) {
+        if (SkColorGetA(bitmap.getColor(x, y)) > 0) {
+          min_y = std::min(min_y, y);
+          max_y = std::max(max_y, y);
+        }
+      }
+    }
+    ASSERT_LE(min_y, max_y);
+    // The illustration canvas includes 20dp of top padding (shifting the
+    // original artwork down from ~y=11 to ~y=31) while keeping bottom clearance
+    // so the shadow stroke is not clipped.
+    EXPECT_GE(min_y, 30);
+    EXPECT_GE(bitmap.height() - 1 - max_y, 6);
+
+    const gfx::Rect title_bounds = views::View::ConvertRectToTarget(
+        frame_view->title(), frame_view, frame_view->title()->GetLocalBounds());
+    const gfx::Rect header_image_bounds = views::View::ConvertRectToTarget(
+        header_image, frame_view, image_bounds);
+    const int top_visual_margin =
+        (header_image_bounds.y() - frame_view->GetContentsBounds().y()) + min_y;
+    const int bottom_visual_margin =
+        (bitmap.height() - 1 - max_y) +
+        (title_bounds.y() - header_image_bounds.bottom());
+    // UX spec places the original 120dp illustration box 20dp below the dialog
+    // top (20dp + 11dp internal top padding = 31dp) and 16dp above the title
+    // (7dp remaining transparent 1x rows below the shadow stroke in the
+    // 248x136 asset + `INSETS_DIALOG_TITLE.top()`).
+    const int expected_bottom_visual_margin =
+        views::LayoutProvider::Get()
+            ->GetInsetsMetric(views::INSETS_DIALOG_TITLE)
+            .top() +
+        7;
+    EXPECT_NEAR(top_visual_margin, 31, 1)
+        << "min_y=" << min_y << " max_y=" << max_y
+        << " top_visual_margin=" << top_visual_margin
+        << " bottom_visual_margin=" << bottom_visual_margin;
+    EXPECT_NEAR(bottom_visual_margin, expected_bottom_visual_margin, 1)
+        << "min_y=" << min_y << " max_y=" << max_y
+        << " top_visual_margin=" << top_visual_margin
+        << " bottom_visual_margin=" << bottom_visual_margin;
+  }
+
+  views::test::WidgetDestroyedWaiter destruction_waiter(widget_.get());
+  widget_->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  destruction_waiter.Wait();
+}
+
+IN_PROC_BROWSER_TEST_P(WebAppInstallDialogIllustrationTest,
+                       CancelButtonUsesTonalStyle) {
+  ShowUi("Intro");
+  ASSERT_TRUE(widget_);
+  views::DialogDelegate* dialog_delegate =
+      widget_->widget_delegate()->AsDialogDelegate();
+  ASSERT_NE(dialog_delegate, nullptr);
+
+  EXPECT_EQ(dialog_delegate->GetDefaultDialogButton(),
+            static_cast<int>(ui::mojom::DialogButton::kCancel));
+  ASSERT_NE(dialog_delegate->GetCancelButton(), nullptr);
+  ASSERT_NE(dialog_delegate->GetOkButton(), nullptr);
+  EXPECT_EQ(dialog_delegate->GetCancelButton()->GetStyle(),
+            ui::ButtonStyle::kTonal);
+  EXPECT_EQ(dialog_delegate->GetOkButton()->GetStyle(),
+            ui::ButtonStyle::kTonal);
+
+  views::test::WidgetDestroyedWaiter destruction_waiter(widget_.get());
+  dialog_delegate->CancelDialog();
+  destruction_waiter.Wait();
+}
+
+// Illustration placement is independent of `InstallOsType`.
+INSTANTIATE_TEST_SUITE_P(
+    /* prefix */,
+    WebAppInstallDialogIllustrationTest,
+    testing::Combine(testing::Values(InstallOsType::kOther),
+                     testing::Values(InstallDialogType::kSimple,
+                                     InstallDialogType::kDetailed,
+                                     InstallDialogType::kDiy)),
+    [](const testing::TestParamInfo<WebAppInstallDialogTestParams>& info) {
+      return base::ToString(std::get<1>(info.param));
     });
 
 }  // namespace web_app

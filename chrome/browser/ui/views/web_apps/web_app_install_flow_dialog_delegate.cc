@@ -82,6 +82,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
@@ -1162,11 +1163,18 @@ WebAppInstallFlowDialogDelegate::Show(
                                   IDS_WEB_APP_INSTALL_FLOW_NEXT))
               .SetId(WebAppInstallFlowDialogDelegate::kInstallButton)
               .SetEnabled(init_ok_button_enabled))
+      // Keep the Cancel button styled as `ui::ButtonStyle::kTonal` even though
+      // `OverrideDefaultButton()` makes it the default button for security
+      // (preventing Enter-holding attacks from accepting install), so `Cancel`
+      // does not appear more prominent than `Next`/`Install` on non-Mac
+      // platforms.
       .AddCancelButton(
           base::BindOnce(
               &WebAppInstallFlowDialogDelegate::OnCancelOrCloseClicked,
               delegate_weak_ptr),
-          ui::DialogModel::Button::Params().SetId(kCancelButtonId))
+          ui::DialogModel::Button::Params()
+              .SetId(kCancelButtonId)
+              .SetStyle(ui::ButtonStyle::kTonal))
       .SetCloseActionCallback(base::BindOnce(
           &WebAppInstallFlowDialogDelegate::OnClose, delegate_weak_ptr))
       .SetDialogDestroyingCallback(base::BindOnce(
@@ -1198,6 +1206,10 @@ WebAppInstallFlowDialogDelegate::Show(
     dialog_model_builder.SetInitiallyFocusedField(kIntroViewId);
   }
   if (install_type != InstallDialogType::kDetailed) {
+    // `IDR_WEB_APP_INSTALL_ILLUSTRATION` embeds 20dp of top padding and trims
+    // 4dp of transparent bottom margin (248x136) so the original 120dp box sits
+    // 20dp below the dialog top and 16dp above the title (20dp title top
+    // inset).
     dialog_model_builder.SetBannerImage(ui::ImageModel::FromImageSkia(
         *ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(
             IDR_WEB_APP_INSTALL_ILLUSTRATION)));
