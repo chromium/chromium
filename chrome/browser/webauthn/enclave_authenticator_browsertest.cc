@@ -15,6 +15,7 @@
 
 #include "base/base64.h"
 #include "base/base64url.h"
+#include "base/callback_list.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
@@ -44,6 +45,7 @@
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/browser/password_manager/factories/account_password_store_factory.h"
 #include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -73,7 +75,11 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/affiliations/core/browser/affiliation_utils.h"
+#include "components/affiliations/core/browser/fake_affiliation_service.h"
 #include "components/device_event_log/device_event_log.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
@@ -94,6 +100,7 @@
 #include "components/webauthn/core/browser/fake_cmtg_device_key_provider.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_change.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -4578,6 +4585,36 @@ class EnclaveAuthenticatorConditionalCreateBrowserTest
     sync_feature_enabled_ = GetParam();
   }
 
+  void SetUpInProcessBrowserTestFixture() override {
+    EnclaveAuthenticatorBrowserTest::SetUpInProcessBrowserTestFixture();
+    affiliation_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindRepeating([](content::BrowserContext* context) {
+                  if (context->IsOffTheRecord()) {
+                    return;
+                  }
+                  AffiliationServiceFactory::GetInstance()->SetTestingFactory(
+                      context,
+                      base::BindRepeating([](content::BrowserContext*)
+                                              -> std::unique_ptr<KeyedService> {
+                        return std::make_unique<
+                            affiliations::FakeAffiliationService>();
+                      }));
+                }));
+  }
+
+  affiliations::FakeAffiliationService* fake_affiliation_service() {
+    return static_cast<affiliations::FakeAffiliationService*>(
+        AffiliationServiceFactory::GetForProfile(browser()->GetProfile()));
+  }
+
+  affiliations::Facet MakeFacetForHost(std::string_view host) const {
+    return affiliations::Facet(
+        affiliations::FacetURI::FromPotentiallyInvalidSpec(
+            https_server_.GetURL(host, "/").spec()));
+  }
+
   bool use_account_password_store() { return !sync_feature_enabled_; }
 
   password_manager::PasswordStoreInterface* password_store() {
@@ -4620,11 +4657,12 @@ class EnclaveAuthenticatorConditionalCreateBrowserTest
     EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
   }
 
-  void InjectPassword(base::Time last_used) {
+  void InjectPassword(base::Time last_used,
+                      std::string_view host = "example.com") {
     password_manager::PasswordForm saved_form;
-    saved_form.signon_realm = https_server_.GetURL("example.com", "/").spec();
-    saved_form.url = https_server_.GetURL("example.com",
-                                          "/password/prefilled_username.html");
+    saved_form.signon_realm = https_server_.GetURL(host, "/").spec();
+    saved_form.url =
+        https_server_.GetURL(host, "/password/prefilled_username.html");
     saved_form.username_value = base::UTF8ToUTF16(std::string(kSyncEmail));
     saved_form.password_value = password_manager::PasswordString(u"hunter1");
     saved_form.date_last_used = last_used;
@@ -4643,6 +4681,9 @@ class EnclaveAuthenticatorConditionalCreateBrowserTest
     passkey_model().AddNewPasskeyForTesting(passkey);
     return passkey;
   }
+
+ private:
+  base::CallbackListSubscription affiliation_services_subscription_;
 };
 
 INSTANTIATE_TEST_SUITE_P(WithSyncFeatureEnabled,
@@ -4935,6 +4976,46 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
       /*sample=*/PasskeyUpgradeResult::kOffTheRecord,
       /*expected_bucket_count=*/1);
+}
+
+// Upgrading from a grouped password should fail with NotAllowedError.
+IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
+                       ConditionalCreate_FailsWithGroupedCredential) {
+  BootstrapEnclave();
+  affiliations::GroupedFacets grouped_facets;
+  grouped_facets.facets = {MakeFacetForHost("www.example.com"),
+                           MakeFacetForHost("grouped.example.org")};
+  fake_affiliation_service()->AddGroupedFacets(grouped_facets);
+  InjectPassword(base::Time::Now(), "grouped.example.org");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), https_server_.GetURL("www.example.com", "/title1.html")));
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsyncWithoutUserGesture(
+      web_contents, kMakeCredentialConditionalCreate);
+  delegate_observer()->WaitForUI();
+
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_THAT(script_result, testing::HasSubstr("NotAllowedError"));
+
+  sync_pb::WebauthnCredentialSpecifics passkey = InjectPasskey();
+  std::string exclude_script = base::ReplaceStringPlaceholders(
+      kMakeCredentialConditionalCreateWithExcludeList,
+      {base::Base64Encode(passkey.credential_id())},
+      /*offsets=*/nullptr);
+  content::ExecuteScriptAsyncWithoutUserGesture(web_contents, exclude_script);
+  delegate_observer()->WaitForUI();
+
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_THAT(script_result, testing::HasSubstr("NotAllowedError"));
+
+  histogram_tester_.ExpectUniqueSample(
+      "WebAuthentication.AutomaticPasskeyUpgrade.Result",
+      /*sample=*/PasskeyUpgradeResult::kNoMatchingPassword,
+      /*expected_bucket_count=*/2);
 }
 
 using EnclaveAuthenticatorImmediateMediationBrowserTest =

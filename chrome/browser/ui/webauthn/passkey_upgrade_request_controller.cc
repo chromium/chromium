@@ -34,12 +34,15 @@
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/password_manager/core/browser/form_parsing/form_data_parser.h"
+#include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
+#include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_store/password_store.h"
 #include "components/password_manager/core/browser/password_store/password_store_backend_error.h"
 #include "components/password_manager/core/browser/password_store/password_store_consumer.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/password_manager/core/browser/password_store/password_store_util.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_sync_util.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -53,6 +56,7 @@
 #include "device/fido/fido_discovery_base.h"
 #include "device/fido/fido_discovery_factory.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "url/scheme_host_port.h"
 
 using RenderFrameHost = content::RenderFrameHost;
 
@@ -191,7 +195,16 @@ void PasskeyUpgradeRequestController::OnGetPasswordStoreResultsOrErrorFrom(
   base::TimeDelta kLastUsedThreshold = base::Minutes(5);
   const auto min_last_used = base::Time::Now() - kLastUsedThreshold;
   for (const password_manager::StoredCredential& credential : result) {
-    if (credential.username_value != username_) {
+    // Exclude credentials matched only via UI grouping (`kGrouped`) as well as
+    // non-password or empty-username entries.
+    if (!credential.match_type.has_value() ||
+        password_manager_util::GetMatchType(credential) ==
+            password_manager_util::GetLoginMatchType::kGrouped ||
+        credential.blocked_by_user || credential.federation_origin.IsValid() ||
+        credential.scheme != password_manager::PasswordForm::Scheme::kHtml ||
+        credential.username_value.empty() ||
+        credential.password_value.empty() ||
+        credential.username_value != username_) {
       continue;
     }
     // Consider multiple last use attributes for robustness. N.B.

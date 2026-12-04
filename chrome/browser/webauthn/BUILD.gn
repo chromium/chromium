@@ -644,8 +644,13 @@ if (!is_android) {
 
     if (!is_chromeos) {
       deps += [
+        "//chrome/browser/affiliations",
         "//chrome/browser/ui:browser_tabstrip",
         "//chrome/browser/ui:browser_window_header",
+        "//components/affiliations/core/browser:affiliations",
+        "//components/affiliations/core/browser:test_support",
+        "//components/keyed_service/content",
+        "//components/keyed_service/core",
       ]
       sources += [
         "change_pin_controller_impl_browsertest.cc",
