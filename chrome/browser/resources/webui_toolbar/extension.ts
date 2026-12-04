@@ -9,6 +9,7 @@ import {assertNotReachedCase} from '//resources/js/assert.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
+import {MenuSourceType} from '//resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
 import {getExtensionActionKey, isExtensionAction, isExtensionsMenuButton, isRequestAccessButton} from '/shared/extension_action_id.js';
 import {FlatEdge} from '/shared/extensions_bar_data_model.mojom-webui.js';
 import type {ExtensionActionInfo} from '/shared/extensions_bar_data_model.mojom-webui.js';
@@ -161,8 +162,38 @@ export class ExtensionElement extends ExtensionElementBase {
     if (this.highlightTracker.shouldSkipClick(e)) {
       return;
     }
+    this.activate_();
+  }
+
+  private activate_() {
     TrackedElementManager.getInstance().notifyElementActivated(this);
     this.browserProxy_.toolbarUIHandler.executeExtensionAction(this.state.id);
+  }
+
+  override onKeydown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (isExtensionAction(this.state.id)) {
+        // Matches Views' ToolbarActionView::OnKeyPressed and
+        // MenuButtonController::OnKeyPressed: Down opens the extension's
+        // context menu, and Up activates the extension action.
+        e.preventDefault();
+        if (e.key === 'ArrowDown') {
+          this.browserProxy_.toolbarUIHandler.showExtensionContextMenu(
+              this.state.id, MenuSourceType.kKeyboard);
+        } else {
+          this.activate_();
+        }
+        return;
+      }
+      if (isExtensionsMenuButton(this.state.id)) {
+        // Matches Views' MenuButtonController::OnKeyPressed: Up and Down open
+        // the extensions menu on keydown.
+        e.preventDefault();
+        this.activate_();
+        return;
+      }
+    }
+    super.onKeydown(e);
   }
 
   protected onContextmenu_(e: Event) {

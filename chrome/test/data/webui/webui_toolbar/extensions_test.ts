@@ -5,6 +5,7 @@
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import type {HelpBubbleClientRemote, HelpBubbleHandlerInterface} from 'chrome://resources/cr_components/help_bubble/help_bubble.mojom-webui.js';
+import {MenuSourceType} from 'chrome://resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
 import type {TrackedElementIdentifier} from 'chrome://resources/mojo/ui/webui/resources/js/tracked_element/tracked_element.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
@@ -39,7 +40,8 @@ suite('Extensions', function() {
   let container: ExtensionsElement;
   let helpBubbleRemote: HelpBubbleClientRemote;
   let executeCalls: ExtensionActionId[] = [];
-  let contextMenuCalls: ExtensionActionId[] = [];
+  let contextMenuCalls: Array<{id: ExtensionActionId, source: MenuSourceType}> =
+      [];
   let moveCalls: Array<{extensionId: string, index: number}> = [];
   let moveByCalls: Array<{extensionId: string, delta: number}> = [];
   let startTrackingCalls:
@@ -94,9 +96,10 @@ suite('Extensions', function() {
       executeExtensionAction: (id: ExtensionActionId) => {
         executeCalls.push(id);
       },
-      showExtensionContextMenu: (id: ExtensionActionId) => {
-        contextMenuCalls.push(id);
-      },
+      showExtensionContextMenu:
+          (id: ExtensionActionId, source: MenuSourceType) => {
+            contextMenuCalls.push({id, source});
+          },
       moveExtensionAction: (extensionId: string, index: number) => {
         moveCalls.push({extensionId, index});
       },
@@ -1513,6 +1516,72 @@ suite('Extensions', function() {
     button.click();
     assertEquals(1, executeCalls.length);
     assertEquals(1, executeCalls[0]!.requestAccessButton);
+
+    // Arrow keys do not open a context menu or activate the request access
+    // button.
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      const event = new KeyboardEvent(
+          'keydown', {key, bubbles: true, cancelable: true, composed: true});
+      button.dispatchEvent(event);
+      assertFalse(event.defaultPrevented);
+    }
+    assertEquals(0, contextMenuCalls.length);
+    assertEquals(1, executeCalls.length);
+  });
+
+  test(
+      'ArrowDown opens context menu and ArrowUp activates extension action',
+      () => {
+        const actionElements =
+            container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+        assertEquals(3, actionElements.length);
+        const firstAction = actionElements[0]!;
+        const button =
+            firstAction.shadowRoot.querySelector('toolbar-chip-button')!;
+
+        const downEvent = new KeyboardEvent('keydown', {
+          key: 'ArrowDown',
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        button.dispatchEvent(downEvent);
+        assertTrue(downEvent.defaultPrevented);
+        assertEquals(1, contextMenuCalls.length);
+        assertEquals('action-1', contextMenuCalls[0]!.id.extensionId);
+        assertEquals(MenuSourceType.kKeyboard, contextMenuCalls[0]!.source);
+        assertEquals(0, executeCalls.length);
+
+        const upEvent = new KeyboardEvent('keydown', {
+          key: 'ArrowUp',
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        button.dispatchEvent(upEvent);
+        assertTrue(upEvent.defaultPrevented);
+        assertEquals(1, contextMenuCalls.length);
+        assertEquals(1, executeCalls.length);
+        assertEquals('action-1', executeCalls[0]!.extensionId);
+      });
+
+  test('ArrowUp and ArrowDown open extensions menu on menu button', () => {
+    const actionElements =
+        container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+    assertEquals(3, actionElements.length);
+    const menuButton = actionElements[2]!;
+    const button = menuButton.shadowRoot.querySelector('toolbar-chip-button')!;
+
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      const event = new KeyboardEvent(
+          'keydown', {key, bubbles: true, cancelable: true, composed: true});
+      button.dispatchEvent(event);
+      assertTrue(event.defaultPrevented);
+    }
+    assertEquals(2, executeCalls.length);
+    assertTrue(executeCalls[0]!.extensionsMenuButton !== undefined);
+    assertTrue(executeCalls[1]!.extensionsMenuButton !== undefined);
+    assertEquals(0, contextMenuCalls.length);
   });
 
   function createExtensionsStates(): ExtensionActionInfo[] {
