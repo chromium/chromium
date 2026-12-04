@@ -5207,6 +5207,14 @@ bool StyleEngine::AllowSkipStyleRecalcForScope() const {
   if (InContainerQueryStyleRecalc()) {
     return true;
   }
+  if (InPositionTryStyleRecalc()) {
+    // Speculative @position-try fallback can't skip style, because a fallback
+    // that overflows and reverts before laying out descendants can leave a
+    // skipped size container inside a subtree that will no longer be laid out
+    // (for example, a content-visibility: auto lock temporarily allowed by an
+    // anchored() scroll-marker-group rule), so its recalc would never resume.
+    return false;
+  }
   if (LocalFrameView* view = GetDocument().View()) {
     // Existing layout roots before starting style recalc may end up being
     // inside skipped subtrees if we allowed skipping. If we start out with an

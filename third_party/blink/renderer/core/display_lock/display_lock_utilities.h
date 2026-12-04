@@ -347,6 +347,11 @@ class CORE_EXPORT DisplayLockUtilities {
   // See StyleEngine::style_recalc_root_.
   static bool IsPotentialStyleRecalcRoot(const Node& node);
 
+  // Notifies inclusive display-lock ancestors that a size container skipped
+  // style recalc and therefore requires layout to reach it in order to resume
+  // style.
+  static void NotifyStyleWasSkippedForContainer(const Node& node);
+
  private:
   static bool IsDisplayLockedPreventingPaintUnmemoized(const Node& node,
                                                        bool inclusive_check);

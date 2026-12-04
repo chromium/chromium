@@ -7,6 +7,7 @@
 #include "base/feature_list.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
+#include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -16,6 +17,7 @@
 #include "third_party/blink/renderer/core/dom/scroll_marker_group_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/scroll_marker_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/editing/editing_boundary.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
@@ -31,6 +33,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -1157,6 +1160,41 @@ bool DisplayLockUtilities::IsPotentialStyleRecalcRoot(const Node& node) {
   if (!context->ShouldStyleChildren())
     return context->IsElementDirtyForStyleRecalc();
   return false;
+}
+
+void DisplayLockUtilities::NotifyStyleWasSkippedForContainer(const Node& node) {
+  if (!RuntimeEnabledFeatures::
+          DisplayLockPropagateDirtyBitsWhenAllowedEnabled()) {
+    return;
+  }
+  Document& document = node.GetDocument();
+  if (!document.GetDisplayLockDocumentState().HasActivatableLocks() ||
+      !DisplayLockContext::ShouldAllowStyleForAccessibility(document)) {
+    return;
+  }
+  const StyleEngine& style_engine = document.GetStyleEngine();
+  Element* interleaving_root = nullptr;
+  if (style_engine.InInterleavedStyleRecalc()) {
+    interleaving_root = style_engine.GetInterleavingRecalcRoot();
+    // A null interleaving root during interleaved style recalc means the root
+    // is a pseudo-element, whose ancestors are already in layout.
+    if (!interleaving_root) {
+      return;
+    }
+  }
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(document);
+  for (Node& ancestor : FlatTreeTraversal::InclusiveAncestorsOf(node)) {
+    if (&ancestor == interleaving_root) {
+      break;
+    }
+    auto* element = DynamicTo<Element>(ancestor);
+    if (!element) {
+      continue;
+    }
+    if (DisplayLockContext* context = element->GetDisplayLockContext()) {
+      context->NotifyStyleWasSkippedForContainer();
+    }
+  }
 }
 
 }  // namespace blink

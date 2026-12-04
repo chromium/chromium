@@ -4173,11 +4173,12 @@ inline void LayoutObject::ClearNeedsLayoutWithoutPaintInvalidation() {
   if (!ChildLayoutBlockedByDisplayLock()) {
     SetChildNeedsFullLayout(false);
     SetNeedsSimplifiedLayout(false);
-  } else if (!ChildNeedsFullLayout() && !NeedsSimplifiedLayout()) {
+  } else if (!ChildNeedsFullLayout()) {
     // We aren't clearing the child dirty bits because the node is locked and
-    // layout for children is not done. If the children aren't dirty,  we need
-    // to notify the display lock that child traversal was blocked so that when
-    // the subtree gets updated/unlocked we will traverse the children.
+    // layout for children was skipped. If ChildNeedsFullLayout() is already
+    // set, the next unlocked layout is already guaranteed to perform full
+    // child layout. Otherwise, notify the display lock so it marks full child
+    // layout when the subtree is updated or unlocked.
     auto* context = GetDisplayLockContext();
     DCHECK(context);
     context->NotifyChildLayoutWasBlocked();

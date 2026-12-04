@@ -5428,9 +5428,15 @@ const ComputedStyle* Element::StyleForLayoutObject(
       context = &EnsureDisplayLockContext();
     }
     context->SetRequestedState(style->ContentVisibility());
-    context->SetHasScrollerWithScrollMarkerGroup(
-        style_recalc_context
-            .has_scroller_ancestor_with_scroll_marker_group_property);
+    // Do not toggle scroll-marker-group lock state on the out-of-flow root
+    // itself during interleaved OOF fallback evaluation (consistent with
+    // skipping TakeBlockedStyleRecalcChange() in RecalcOwnStyle()). Descendants
+    // still update so winning fallbacks apply.
+    if (!style_recalc_context.anchor_evaluator) {
+      context->SetHasScrollerWithScrollMarkerGroup(
+          style_recalc_context
+              .has_scroller_ancestor_with_scroll_marker_group_property);
+    }
     style = context->AdjustElementStyle(style);
   }
 
@@ -5532,6 +5538,7 @@ bool Element::SkipStyleRecalcForContainer(
       .SkipStyleRecalc(child_change.ForceMarkReattachLayoutTree());
 
   GetDocument().GetStyleEngine().IncrementSkippedContainerRecalc();
+  DisplayLockUtilities::NotifyStyleWasSkippedForContainer(*this);
 
   if (HasCustomStyleCallbacks()) {
     DidRecalcStyle(child_change);

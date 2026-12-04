@@ -2768,6 +2768,10 @@
       // Android P+.
       status: { "Android": "stable" },
     },
+    {
+      name: "DisplayLockPropagateDirtyBitsWhenAllowed",
+      status: "stable",
+    },
 
     {
       // https://crbug.com/41248621: document.applets must return an
