@@ -1,5 +1,5 @@
 This is a testharness.js-based test.
-Found 36 FAIL, 0 TIMEOUT, 0 NOTRUN.
+Found 50 FAIL, 0 TIMEOUT, 0 NOTRUN.
 [FAIL] SVGNumberList (rotate on text): getItem returns the same object for one index, with no attribute change
   assert_equals: getItem must return the same object for the same index expected object "[object SVGNumber]" but got object "[object SVGNumber]"
 [FAIL] SVGNumberList (rotate on text): a same-count change updates the values of the held items
@@ -66,11 +66,39 @@ Found 36 FAIL, 0 TIMEOUT, 0 NOTRUN.
   assert_equals: type expected 3 but got 2
 [FAIL] SVGTransformList (transform): swapping two transform functions keeps both held items
   assert_equals: index 0 expected object "[object SVGTransform]" but got object "[object SVGTransform]"
+[FAIL] SVGTransformList (transform): rotate(30 5 5) changed to translate(1,2) updates the held item's type, angle and matrix
+  assert_equals: type expected 2 but got 4
+[FAIL] SVGTransformList (transform): translate(1,2) changed to rotate(45 10 10) updates the held item's type, angle and matrix
+  assert_equals: type expected 4 but got 2
+[FAIL] SVGTransformList (transform): translate(1,2) changed to skewX(20) updates the held item's type, angle and matrix
+  assert_equals: type expected 5 but got 2
+[FAIL] SVGTransformList (transform): rotate(30) changed to skewY(20) updates the held item's type, angle and matrix
+  assert_equals: type expected 6 but got 4
+[FAIL] SVGTransformList (transform): rotate(30) changed to matrix(1 0 0 1 7 8) updates the held item's type, angle and matrix
+  assert_equals: type expected 1 but got 4
+[FAIL] SVGTransformList (transform): the held item is still attached after a changed transform function
+  assert_equals: the list reports the value written through the held item expected 7 but got 0
+[FAIL] SVGTransformList (transform): a grow with a changed transform function updates the held item and sets the appended one
+  assert_equals: the held item's type expected 3 but got 2
 [FAIL] SVGTransformList (gradientTransform): a changed transform function keeps the held item in the list
   assert_equals: the object at index 0 is unchanged expected object "[object SVGTransform]" but got object "[object SVGTransform]"
 [FAIL] SVGTransformList (gradientTransform): a changed transform function updates the held item's type and matrix
   assert_equals: type expected 3 but got 2
 [FAIL] SVGTransformList (gradientTransform): swapping two transform functions keeps both held items
   assert_equals: index 0 expected object "[object SVGTransform]" but got object "[object SVGTransform]"
+[FAIL] SVGTransformList (gradientTransform): rotate(30 5 5) changed to translate(1,2) updates the held item's type, angle and matrix
+  assert_equals: type expected 2 but got 4
+[FAIL] SVGTransformList (gradientTransform): translate(1,2) changed to rotate(45 10 10) updates the held item's type, angle and matrix
+  assert_equals: type expected 4 but got 2
+[FAIL] SVGTransformList (gradientTransform): translate(1,2) changed to skewX(20) updates the held item's type, angle and matrix
+  assert_equals: type expected 5 but got 2
+[FAIL] SVGTransformList (gradientTransform): rotate(30) changed to skewY(20) updates the held item's type, angle and matrix
+  assert_equals: type expected 6 but got 4
+[FAIL] SVGTransformList (gradientTransform): rotate(30) changed to matrix(1 0 0 1 7 8) updates the held item's type, angle and matrix
+  assert_equals: type expected 1 but got 4
+[FAIL] SVGTransformList (gradientTransform): the held item is still attached after a changed transform function
+  assert_equals: the list reports the value written through the held item expected 7 but got 0
+[FAIL] SVGTransformList (gradientTransform): a grow with a changed transform function updates the held item and sets the appended one
+  assert_equals: the held item's type expected 3 but got 2
 Harness: the test ran to completion.
 
