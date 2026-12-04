@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -58,6 +59,11 @@ class TabHoverCardController : public views::ViewObserver,
   void PreventImmediateReshow();
 
   std::unique_ptr<ScopedHideHoverCardLock> GetHoverCardHideLock();
+
+  // Returns a scoped guard that prevents new hover cards from showing or
+  // retargeting without hiding any currently showing hover card or stopping a
+  // pending show timer.
+  [[nodiscard]] base::AutoReset<bool> ScopedSuppressHoverCardShow();
 
   const HoverCardAnchorTarget* target_tab() const { return target_tab_.get(); }
 
@@ -230,6 +236,7 @@ class TabHoverCardController : public views::ViewObserver,
   bool hover_card_memory_usage_enabled_ = false;
 
   int hide_hover_card_lock_count_ = 0;
+  bool suppress_hover_card_show_ = false;
 
   // Ensure that this timer is destroyed before anything else is cleaned up.
   base::OneShotTimer delayed_show_timer_;

@@ -5,16 +5,22 @@
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 
 #include <cmath>
+#include <optional>
 
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/check_op.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
+#include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
+#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "ui/base/class_property.h"
 #include "ui/compositor/layer.h"
 #include "ui/events/event.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -102,4 +108,22 @@ void ReleaseViewLayer(views::View* view) {
   } else {
     view->SetProperty(kViewLayerRefCount, count - 1);
   }
+}
+
+void SynthesizeMouseMoveWithoutHoverCardUpdate(
+    views::Widget* widget,
+    TabStripCollectionController* controller) {
+  CHECK(widget);
+  CHECK(controller);
+  if (!widget->IsVisible() || controller->IsDragging()) {
+    return;
+  }
+  controller->OnHoverStateRefreshed();
+  std::optional<base::AutoReset<bool>> suppress_hover_card_show;
+  if (TabHoverCardController* hover_card_controller =
+          controller->GetHoverCardController()) {
+    suppress_hover_card_show.emplace(
+        hover_card_controller->ScopedSuppressHoverCardShow());
+  }
+  widget->SynthesizeMouseMoveEvent();
 }

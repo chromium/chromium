@@ -134,6 +134,8 @@ class BaseTabStripRegionView : public TabStripRegionView {
                                const tabs::TabInterface* tab) const;
   views::View* GetGroupHeaderView(const tab_groups::TabGroupId& group_id) const;
   bool IsDragging() const;
+  virtual bool IsAnimatingOrResizing() const;
+  void MaybeRefreshHoverState();
 
   BrowserView* browser_view() const { return browser_view_; }
   actions::ActionItem* root_action_item() const { return root_action_item_; }

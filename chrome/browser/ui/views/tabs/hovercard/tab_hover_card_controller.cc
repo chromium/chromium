@@ -304,6 +304,10 @@ void TabHoverCardController::UpdateHoverCard(
     update_type = HoverCardUpdateType::kAnimating;
   }
 
+  if (suppress_hover_card_show_ && anchor_target) {
+    return;
+  }
+
   // Never display a hover card for an invalid tab.
   if (anchor_target && !anchor_target->IsValidHoverCardTarget()) {
     anchor_target = nullptr;
@@ -371,6 +375,10 @@ void TabHoverCardController::PreventImmediateReshow() {
 std::unique_ptr<TabHoverCardController::ScopedHideHoverCardLock>
 TabHoverCardController::GetHoverCardHideLock() {
   return std::make_unique<ScopedHideHoverCardLock>(this);
+}
+
+base::AutoReset<bool> TabHoverCardController::ScopedSuppressHoverCardShow() {
+  return base::AutoReset<bool>(&suppress_hover_card_show_, true);
 }
 
 void TabHoverCardController::OnLockCreated() {

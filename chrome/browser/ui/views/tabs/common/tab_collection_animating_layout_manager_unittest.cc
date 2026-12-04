@@ -49,6 +49,7 @@ class MockAnimatingLayoutManagerController
   MOCK_METHOD(bool, IsDragging, (), (const, override));
   MOCK_METHOD(bool, IsViewDragging, (const views::View&), (const, override));
   MOCK_METHOD(bool, ShouldAnimateLayout, (), (const, override));
+  MOCK_METHOD(void, InvalidateHoverState, (), (override));
 };
 
 class TestLayoutManager : public views::LayoutManagerBase {

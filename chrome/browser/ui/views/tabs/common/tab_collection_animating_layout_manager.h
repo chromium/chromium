@@ -112,6 +112,7 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
     virtual bool IsDragging() const = 0;
     virtual bool IsViewDragging(const views::View& child_view) const = 0;
     virtual bool ShouldAnimateLayout() const = 0;
+    virtual void InvalidateHoverState() = 0;
 
    protected:
     virtual ~Controller() = default;

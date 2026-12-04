@@ -1481,7 +1481,14 @@ IN_PROC_BROWSER_TEST_F(VerticalTabViewTest, CloseButtonVisibilityHover) {
 
   // Deactivate the tab and explicitly reset hovered state so mouse cursor
   // placement doesn't keep the close button visible.
-  AppendTab();
+  {
+    // Disable tab add animation as that could cause the hover state to be
+    // reset during the rest of this test.
+    const auto disable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    AppendTab();
+  }
   tab_view->UpdateHovered(false);
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return !close_button->GetVisible(); }));

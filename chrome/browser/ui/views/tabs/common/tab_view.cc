@@ -882,16 +882,14 @@ void TabView::AddedToWidget() {
   if (collection_node_) {
     UpdateAccessibleName();
   }
-
-  // Recompute the hovered state as mouse events are not processed if a view
-  // removed from the widget and added.
-  if (!split_) {
-    UpdateHovered(IsMouseHovered());
-  }
 }
 
 void TabView::RemovedFromWidget() {
   paint_as_active_subscription_ = {};
+
+  // When a view is removed from a widget, the root view's mouse_move_handler_
+  // is cleared so we do not receive an OnMouseExited event, so manually clear
+  // the hover state.
   if (!split_) {
     UpdateHovered(false);
   }

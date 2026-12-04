@@ -201,6 +201,7 @@ class VerticalTabStripRegionView final
 
   // Get whether the collapse/expand animation is running.
   bool IsAnimatingSize() const;
+  bool IsAnimatingOrResizing() const override;
 
   bool IsCollapseButtonHovered() const;
 

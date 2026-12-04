@@ -323,6 +323,10 @@ bool VerticalTabStripRegionView::IsAnimatingSize() const {
       ->IsAnimating(TabStripAnimations::kVerticalTabStrip);
 }
 
+bool VerticalTabStripRegionView::IsAnimatingOrResizing() const {
+  return IsAnimatingSize() || starting_width_on_resize_.has_value();
+}
+
 void VerticalTabStripRegionView::OnAnimationProgressed(
     const BrowserAnimationController* controller,
     BrowserAnimationUpdate status) {
@@ -909,6 +913,11 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
     // If we are still in the expanding animation, invalidating the layout will
     // happen in AnimationProgressed, instead of here.
     InvalidateLayout();
+  } else if (done_resizing && !IsAnimatingSize()) {
+    // If a drag-to-collapse animation finishes before the mouse is released
+    // over a tab, there will not be another scheduled layout so manually
+    // refresh the hover state.
+    MaybeRefreshHoverState();
   }
 }
 

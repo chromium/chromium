@@ -1112,6 +1112,7 @@ void TabStripCollectionController::EndFocusTransition() {
   // animating a second time.
   ephemeral_group_removal_lock_.RunAndReset();
   focus_transition_.reset();
+  InvalidateHoverState();
 }
 
 std::optional<TabStripCollectionController::FocusTransition>
@@ -1140,6 +1141,10 @@ bool TabStripCollectionController::CanPaintThrobberToLayer() const {
 
 base::AutoReset<bool> TabStripCollectionController::ScopedAnimateLayout() {
   return base::AutoReset<bool>(&is_animating_layout_change_, true);
+}
+
+void TabStripCollectionController::OnHoverStateRefreshed() {
+  hover_state_needs_refresh_ = false;
 }
 
 bool TabStripCollectionController::IsDragging() const {
@@ -1173,4 +1178,13 @@ bool TabStripCollectionController::ShouldAnimateLayout() const {
     return false;
   }
   return is_animating_layout_change_ || drag_handler_->IsDragging();
+}
+
+void TabStripCollectionController::InvalidateHoverState() {
+  // While dragging, the mouse is always over an active tab, so hover state
+  // does not need to be refreshed.
+  if (IsDragging()) {
+    return;
+  }
+  hover_state_needs_refresh_ = true;
 }

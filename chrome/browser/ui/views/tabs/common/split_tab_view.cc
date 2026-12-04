@@ -81,11 +81,14 @@ void SplitTabView::AddedToWidget() {
   if (collection_node_) {
     OnDataChanged();
   }
-  UpdateHovered(IsMouseHovered());
 }
 
 void SplitTabView::RemovedFromWidget() {
   paint_as_active_subscription_ = {};
+
+  // When a view is removed from a widget, the root view's mouse_move_handler_
+  // is cleared so we do not receive an OnMouseExited event, so manually clear
+  // the hover state.
   UpdateHovered(false);
 }
 

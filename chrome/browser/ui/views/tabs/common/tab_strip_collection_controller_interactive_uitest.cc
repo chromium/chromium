@@ -6,6 +6,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -18,13 +19,17 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
+#include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
+#include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h"
+#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/browser/ui/views/test/tab_strip_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
@@ -34,6 +39,7 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/test/views_test_utils.h"
@@ -72,6 +78,53 @@ class TabStripCollectionControllerInteractiveUiTest
     return base_region ? views::AsViewClass<TabStripView>(
                              base_region->GetTabStripView())
                        : nullptr;
+  }
+
+  TabView* GetTabViewAt(int index) {
+    auto* base_region = views::AsViewClass<BaseTabStripRegionView>(
+        BrowserView::GetBrowserViewForBrowser(browser())->tab_strip_view());
+    if (!base_region) {
+      return nullptr;
+    }
+    tabs::TabInterface* tab =
+        browser()->GetTabStripModel()->GetTabAtIndex(index);
+    TabCollectionNode* node =
+        base_region->root_node_for_testing()->GetNodeForHandle(
+            tab->GetHandle());
+    return node ? views::AsViewClass<TabView>(node->view()) : nullptr;
+  }
+
+  TabHoverCardController* GetHoverCardController() {
+    auto* base_region = views::AsViewClass<BaseTabStripRegionView>(
+        BrowserView::GetBrowserViewForBrowser(browser())->tab_strip_view());
+    return base_region ? base_region->GetHoverCardController() : nullptr;
+  }
+
+  void OverflowUnpinnedTabStrip() {
+    auto animation_mode_reset =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+    gfx::Rect bounds = browser_view->GetWidget()->GetWindowBoundsInScreen();
+    bounds.set_size(gfx::Size(600, 450));
+    browser_view->GetWidget()->SetBounds(bounds);
+
+    views::ScrollView* scroll_view =
+        GetTabStripView()->unpinned_tabs_scroll_view();
+    auto is_overflowing = [&]() {
+      return is_horizontal() ? scroll_view->IsHorizontalContentOverflowing()
+                             : scroll_view->IsVerticalContentOverflowing();
+    };
+    while (!is_overflowing()) {
+      chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1,
+                       /*foreground=*/false);
+      views::test::RunScheduledLayout(browser_view);
+    }
+    for (int i = 0; i < 3; ++i) {
+      chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1,
+                       /*foreground=*/false);
+    }
+    views::test::RunScheduledLayout(browser_view);
   }
 
   ui::ElementIdentifier tab_strip_anchor_element() const {
@@ -789,6 +842,157 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
 
         EXPECT_EQ(model->count(), 1);
         EXPECT_FALSE(model->GetActiveTab()->GetGroup().has_value());
+      }));
+}
+
+IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
+                       HoverStateAfterReparentIntoGroupAndSwitchTab) {
+  auto animation_mode_reset = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTabId);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kThirdTabId);
+  RunTestSequence(
+      AddInstrumentedTab(kSecondTabId, GURL(chrome::kChromeUIBookmarksURL)),
+      AddInstrumentedTab(kThirdTabId, GURL(chrome::kChromeUISettingsURL)),
+      NameDescendantViewByType<TabView>(kBrowserViewElementId, kFirstTabName,
+                                        0),
+      NameDescendantViewByType<TabView>(kBrowserViewElementId, kSecondTabName,
+                                        1),
+      NameDescendantViewByType<TabView>(kBrowserViewElementId, kThirdTabName,
+                                        2),
+      MoveMouseTo(kFirstTabName), ClickMouse(), Do([this]() {
+        browser()->GetTabStripModel()->AddToNewGroup({0});
+        views::test::RunScheduledLayout(
+            BrowserView::GetBrowserViewForBrowser(browser()));
+      }),
+      // Move cursor to other tabs within the tab strip and click the second
+      // tab.
+      MoveMouseTo(kSecondTabName), ClickMouse(), MoveMouseTo(kThirdTabName),
+      MoveMouseTo(kSecondTabName), Do([this]() {
+        TabView* reparented_tab = GetTabViewAt(0);
+        ASSERT_NE(nullptr, reparented_tab);
+        EXPECT_FALSE(reparented_tab->IsActive());
+        EXPECT_FALSE(reparented_tab->IsHovering());
+      }),
+      Do([this]() {
+        // Activate a second browser window (deactivating Window 1).
+        BrowserWindowInterface* second_browser =
+            CreateBrowser(browser()->GetProfile());
+        EXPECT_TRUE(ui_test_utils::BringBrowserWindowToFront(second_browser));
+      }),
+      Do([this]() {
+        TabView* reparented_tab = GetTabViewAt(0);
+        ASSERT_NE(nullptr, reparented_tab);
+        EXPECT_FALSE(reparented_tab->IsHovering());
+      }));
+}
+
+IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
+                       HoverStateAfterPinAndSwitchTab) {
+  auto animation_mode_reset = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTabId);
+  RunTestSequence(
+      AddInstrumentedTab(kSecondTabId, GURL(chrome::kChromeUIBookmarksURL)),
+      NameDescendantViewByType<TabView>(kBrowserViewElementId, kFirstTabName,
+                                        0),
+      NameDescendantViewByType<TabView>(kBrowserViewElementId, kSecondTabName,
+                                        1),
+      MoveMouseTo(kFirstTabName), ClickMouse(), Do([this]() {
+        browser()->GetTabStripModel()->SetTabPinned(0, true);
+        views::test::RunScheduledLayout(
+            BrowserView::GetBrowserViewForBrowser(browser()));
+      }),
+      MoveMouseTo(kSecondTabName), ClickMouse(), Do([this]() {
+        TabView* pinned_tab = GetTabViewAt(0);
+        ASSERT_NE(nullptr, pinned_tab);
+        EXPECT_FALSE(pinned_tab->IsActive());
+        EXPECT_FALSE(pinned_tab->IsHovering());
+      }));
+}
+
+IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
+                       HoverStateUpdatedWhenScrollingTabStrip) {
+  RunTestSequence(
+      WaitForShow(kNewTabButtonElementId), Do([this]() {
+        auto animation_mode_reset =
+            gfx::AnimationTestApi::SetRichAnimationRenderMode(
+                gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+        OverflowUnpinnedTabStrip();
+
+        // Tab 0 is a regular tab; tabs 1 & 2 form a split tab.
+        TabStripModel* model = browser()->GetTabStripModel();
+        model->ActivateTabAt(1);
+        model->AddToNewSplit(
+            {2}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+        views::test::RunScheduledLayout(
+            BrowserView::GetBrowserViewForBrowser(browser()));
+      }),
+      MoveMouseTo(kNewTabButtonElementId),
+      NameDescendantViewByType<TabView>(kBrowserViewElementId, kFirstTabName,
+                                        0),
+      MoveMouseTo(kFirstTabName),
+      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      Do([this]() {
+        views::ScrollView* scroll_view =
+            GetTabStripView()->unpinned_tabs_scroll_view();
+        TabView* tab0 = GetTabViewAt(0);
+        TabView* tab1 = GetTabViewAt(1);
+        auto* split_tab = views::AsViewClass<SplitTabView>(tab1->parent());
+        ASSERT_TRUE(tab0);
+        ASSERT_TRUE(tab1);
+        ASSERT_TRUE(split_tab);
+
+        EXPECT_TRUE(tab0->IsHovering());
+        EXPECT_FALSE(split_tab->IsHovering());
+
+        // Scroll so the split tab moves under the stationary cursor.
+        const gfx::Point tab0_center = views::View::ConvertPointToTarget(
+            tab0, scroll_view->contents(),
+            tab0->GetLocalBounds().CenterPoint());
+        const gfx::Point tab1_center = views::View::ConvertPointToTarget(
+            tab1, scroll_view->contents(),
+            tab1->GetLocalBounds().CenterPoint());
+        const gfx::PointF offset =
+            is_horizontal() ? gfx::PointF(tab1_center.x() - tab0_center.x(), 0)
+                            : gfx::PointF(0, tab1_center.y() - tab0_center.y());
+        scroll_view->ScrollToOffset(offset);
+        EXPECT_FALSE(tab0->IsHovering());
+        EXPECT_TRUE(split_tab->IsHovering());
+        EXPECT_TRUE(tab1->IsHovering());
+
+        TabHoverCardController* hover_card_controller =
+            GetHoverCardController();
+        ASSERT_TRUE(hover_card_controller);
+        EXPECT_EQ(hover_card_controller->target_tab(), nullptr);
+        if (TabHoverCardBubbleView* hover_card =
+                hover_card_controller->hover_card_for_testing()) {
+          EXPECT_EQ(hover_card->GetAnchorView(), tab0);
+        }
+      }),
+      WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      Do([this]() {
+        views::ScrollView* scroll_view =
+            GetTabStripView()->unpinned_tabs_scroll_view();
+        TabView* tab0 = GetTabViewAt(0);
+        TabView* tab1 = GetTabViewAt(1);
+        auto* split_tab = views::AsViewClass<SplitTabView>(tab1->parent());
+        ASSERT_TRUE(tab0);
+        ASSERT_TRUE(tab1);
+        ASSERT_TRUE(split_tab);
+
+        TabHoverCardController* hover_card_controller =
+            GetHoverCardController();
+        ASSERT_TRUE(hover_card_controller);
+        EXPECT_FALSE(hover_card_controller->IsHoverCardVisible());
+
+        // Scroll back to the origin.
+        scroll_view->ScrollToOffset(gfx::PointF(0, 0));
+        EXPECT_TRUE(tab0->IsHovering());
+        EXPECT_FALSE(split_tab->IsHovering());
+        EXPECT_FALSE(tab1->IsHovering());
+        EXPECT_FALSE(hover_card_controller->IsHoverCardVisible());
       }));
 }
 

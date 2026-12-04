@@ -178,10 +178,14 @@ class TabStripCollectionController
 
   [[nodiscard]] base::AutoReset<bool> ScopedAnimateLayout();
 
+  void OnHoverStateRefreshed();
+  bool hover_state_needs_refresh() const { return hover_state_needs_refresh_; }
+
   // TabCollectionAnimatingLayoutManager::Controller:
   bool IsDragging() const override;
   bool IsViewDragging(const views::View& child_view) const override;
   bool ShouldAnimateLayout() const override;
+  void InvalidateHoverState() override;
 
  private:
   // TabContextMenuController::Delegate:
@@ -238,6 +242,7 @@ class TabStripCollectionController
   base::ScopedClosureRunner ephemeral_group_removal_lock_;
 
   bool is_animating_layout_change_ = false;
+  bool hover_state_needs_refresh_ = false;
 
   std::unique_ptr<HorizontalTabClosingHelper> tab_closing_helper_;
 

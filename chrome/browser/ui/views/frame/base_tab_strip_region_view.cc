@@ -29,6 +29,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
+#include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
@@ -578,6 +579,7 @@ void BaseTabStripRegionView::Layout(PassKey) {
   if (drag_handler_) {
     drag_handler_->GetDragContext()->SetBoundsRect(GetLocalBounds());
   }
+  MaybeRefreshHoverState();
 }
 
 views::View* BaseTabStripRegionView::GetDefaultFocusableChild() {
@@ -721,6 +723,22 @@ views::View* BaseTabStripRegionView::GetGroupHeaderView(
 
 bool BaseTabStripRegionView::IsDragging() const {
   return drag_handler_ && drag_handler_->IsDragging();
+}
+
+bool BaseTabStripRegionView::IsAnimatingOrResizing() const {
+  return false;
+}
+
+void BaseTabStripRegionView::MaybeRefreshHoverState() {
+  if (!tab_strip_controller_ ||
+      !tab_strip_controller_->hover_state_needs_refresh() ||
+      IsAnimatingOrResizing() || tab_strip_controller_->IsDragging() ||
+      tab_strip_controller_->animation_coordinator().IsAnimating() ||
+      tab_strip_controller_->GetFocusTransition().has_value()) {
+    return;
+  }
+  SynthesizeMouseMoveWithoutHoverCardUpdate(GetWidget(),
+                                            tab_strip_controller_.get());
 }
 
 gfx::Rect BaseTabStripRegionView::GetLinkDropBounds(

@@ -61,6 +61,7 @@
 #include "ui/views/view_targeter.h"
 #include "ui/views/view_targeter_delegate.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 // Excludes visible leading and seam overflow indicator overlaps from
 // scroll view hit-testing so events pass through to the overlapping view.
@@ -351,6 +352,12 @@ void TabStripView::OnMouseExited(const ui::MouseEvent& event) {
   }
 }
 
+void TabStripView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
+  if (previous_bounds.size() != size()) {
+    collection_node_->GetController()->InvalidateHoverState();
+  }
+}
+
 void TabStripView::OnWidgetActivationChanged(views::Widget* widget,
                                              bool active) {
   if (active &&
@@ -388,6 +395,12 @@ void TabStripView::OnWidgetVisibilityChanged(views::Widget* widget,
     // Only scroll-in the active tab for the first window presentation.
     OnActiveTabChanged(collection_node_->GetController()->GetActiveTab());
   }
+}
+
+void TabStripView::OnWidgetBoundsChanged(views::Widget* widget,
+                                         const gfx::Rect& new_bounds) {
+  SynthesizeMouseMoveWithoutHoverCardUpdate(widget,
+                                            collection_node_->GetController());
 }
 
 void TabStripView::OnChildrenAdded(const tabs::TabCollectionNodes& handles) {
@@ -1194,12 +1207,13 @@ void TabStripView::UpdateScrollViewLayers() {
 void TabStripView::OnContentsScrolled() {
   UpdateScrollViewLayers();
   HideHoverCardOnScroll();
+  SynthesizeMouseMoveWithoutHoverCardUpdate(GetWidget(),
+                                            collection_node_->GetController());
 }
 
 void TabStripView::HideHoverCardOnScroll() {
   if (TabHoverCardController* hover_card_controller =
-          collection_node_->GetController()->GetHoverCardController();
-      hover_card_controller && hover_card_controller->IsHoverCardVisible()) {
+          collection_node_->GetController()->GetHoverCardController()) {
     hover_card_controller->UpdateHoverCard(nullptr,
                                            HoverCardUpdateType::kAnimating);
   }
