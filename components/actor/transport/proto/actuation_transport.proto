@@ -359,9 +359,14 @@ message ResolveYieldResponse {
     STATUS_OK = 1;
 
     // The browser has no such yield: it expired, was already resolved, or was
-    // lost (e.g. the browser restarted), or `opaque_choice_id` is not one of
-    // its choices.
+    // lost (e.g. the browser restarted).
     STATUS_YIELD_NOT_FOUND_OR_EXPIRED = 2;
+
+    // The browser rejected the resolution payload (for example,
+    // `opaque_choice_id` is not one of the yield's choices or the resolution
+    // kind does not match). The yield remains active and retryable until its
+    // expiration time.
+    STATUS_INVALID_ANSWER = 3;
   }
 
   // Outcome of the resolve yield request.
