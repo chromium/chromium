@@ -5361,6 +5361,10 @@ TEST_F(UpdateClientTest, BadCrxDataCallback) {
   runloop_.Run();
 
   EXPECT_TRUE(items.empty());
+  for (const auto& id : ids) {
+    CrxUpdateItem item;
+    EXPECT_FALSE(update_client->GetCrxUpdateState(id, &item));
+  }
 }
 
 // Tests cancellation of an install before the task is run.

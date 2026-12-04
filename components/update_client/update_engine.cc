@@ -206,9 +206,7 @@ void UpdateEngine::StartOperation(
     const std::vector<std::optional<CrxComponent>>& crx_components) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (crx_components.size() != update_context->ids.size()) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(update_context->callback),
-                                  Error::BAD_CRX_DATA_CALLBACK));
+    UpdateComplete(update_context, Error::BAD_CRX_DATA_CALLBACK);
     return;
   }
 
