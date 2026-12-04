@@ -417,3 +417,25 @@ class CheckStableMojomCompatibilityTest(unittest.TestCase):
         )
       ]
     )
+
+  def testUnverifiedOnStableInterface(self):
+    # Adding or removing [Unverified] on an existing method parameter does not
+    # alter the wire format and must be [Stable] backward-compatible.
+    self.assertBackwardCompatible(
+      [
+        Change(
+          'foo/foo.mojom',
+          old='[Stable] interface I { F@0(string s) => (); };',
+          new='[Stable] interface I { F@0([Unverified] string s) => (); };',
+        )
+      ]
+    )
+    self.assertBackwardCompatible(
+      [
+        Change(
+          'foo/foo.mojom',
+          old='[Stable] interface I { F@0([Unverified] string s) => (); };',
+          new='[Stable] interface I { F@0(string s) => (); };',
+        )
+      ]
+    )
