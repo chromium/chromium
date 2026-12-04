@@ -63,10 +63,10 @@ a secondary allocation and indirection on use.
 
 It is, unfortunately, a common pattern in Chromium code to use macros and
 typedefs to declare a platform-neutral name for a core platform UI type (e.g.
-`ui/gfx/native_ui_types.h`’s `gfx::NativeView`,
-`ui/events/platform_event.h`’s `ui::PlatformEvent`) and then for pure C++ code
-to pass those types around. For those cases, where the previous two approaches
-can’t be used, the wrappers in `/ui/gfx/apple/owned_objc.h` can be used.
+`ui/gfx/native_ui_types.h`’s `gfx::NativeView`, `ui/events/platform_event.h`’s
+`ui::PlatformEvent`) and then for pure C++ code to pass those types around. For
+that case, where the previous approach can’t be used, the wrappers in
+`/ui/gfx/apple/owned_objc.h` can be used.
 
 ## Banned methods
 
@@ -96,14 +96,25 @@ retain/release semantics.
 
 This is a banned practice. Do not introduce any usage of this technique.
 
-### Banned: Inclusion of `<objc/objc.h>`
+### Banned: Inclusion of `<objc/*>`
 
-Do not include `<objc/objc.h>`. It has all the pitfalls of double-declaration
-for the `id` type (note that even though it defines `id` as `struct
-objc_object*`, the Objective-C compiler does not see them as equivalent), but
-has the additional pitfall of defining away the ARC ownership annotations if not
-compiling with Objective-C ARC. The inclusion of it is therefore banned, as it
-causes conflicts if included in header files, and while C++ implementation files
-should not be involving themselves with Objective-C types anyway, Objective-C
-implementation files implicitly have it included through their inclusion of
-framework headers.
+Do not include `<objc/objc.h>` or any other file in `<objc/*>` for the purpose
+of getting an `id` type in a header file that needs to be included by both C++
+and Objective-C code.
+
+Not only does this not avoid any of the pitfalls of the double-declaration
+technique, it adds several.
+
+First, the `id` type you get isn’t actually seen as equivalent by the
+Objective-C compiler to the “real” `id` type, even though it is “correctly”
+defined.
+
+Second, if the file is compiled with Objective-C ARC disabled, then the `id`
+type has the ARC ownership annotations `#define`-d away, causing even more
+conflicts.
+
+If your header file is only included in Objective-C files, get an `id` type by
+`#import`ing the usual framework headers (e.g. `<Foundation/Foundation.h>`). If
+your header file needs to be included by C++ code, use one of the approved
+methods above to get your Objective-C types out of the header. It is a banned
+practice to include `<objc/*>` headers to get an `id` type.
