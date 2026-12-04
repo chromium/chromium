@@ -124,6 +124,10 @@ by a child template that "extends" this file.
     <!-- Permission for using android.hardware.hid.HidManager on Android 17+ -->
     <uses-permission android:name="android.permission.ACCESS_HID"/>
 
+    <!-- Allows sensitive activities (e.g., ManageSpaceActivity) to hide non-system overlay windows
+         on Android 12+ to mitigate tapjacking. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
+
     <!-- Needed for allowing cross-app and cross-profile communication over the loopback interface. -->
     <uses-permission android:name="android.permission.USE_LOOPBACK_INTERFACE"/>
 

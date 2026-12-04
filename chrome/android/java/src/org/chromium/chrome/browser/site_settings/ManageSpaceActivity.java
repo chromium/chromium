@@ -13,14 +13,16 @@ import android.content.DialogInterface;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.res.Resources;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.text.format.Formatter;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.TextView;
 
-import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AlertDialog;
 
 import org.chromium.base.Log;
@@ -49,6 +51,7 @@ import org.chromium.components.browser_ui.site_settings.Website;
 import org.chromium.components.browser_ui.site_settings.Website.StoredDataClearedCallback;
 import org.chromium.components.browser_ui.site_settings.WebsitePermissionsFetcher;
 import org.chromium.components.browsing_data.content.BrowsingDataModel;
+import org.chromium.ui.widget.Toast;
 
 import java.util.Collection;
 
@@ -68,12 +71,14 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
     private Button mClearUnimportantButton;
     private Button mManageSiteDataButton;
     private Button mClearAllDataButton;
-    // Stored for testing.
+    // Stored for testing and cleanup.
     private @Nullable AlertDialog mUnimportantDialog;
+    private @Nullable AlertDialog mClearAllDataDialog;
 
     private static boolean sActivityNotExportedChecked;
 
     private boolean mIsNativeInitialized;
+    private boolean mIsActivityOverlayHidden;
     private @Nullable ChromeSiteSettingsDelegate mChromeSiteSettingsDelegate;
     private @Nullable BrowsingDataModel mBrowsingDataModel;
 
@@ -81,6 +86,11 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         ensureActivityNotExported();
+
+        // Window#setHideOverlayWindows was added in Android 12 (API 31 / S) to hide non-system
+        // overlays. On older versions (or if hiding overlays fails), tapjacking is mitigated via
+        // touch event filtering for both full and partial obscuration.
+        mIsActivityOverlayHidden = hideOverlayWindows(getWindow(), "Activity");
 
         setContentView(R.layout.manage_space_activity);
         Resources r = getResources();
@@ -105,9 +115,11 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
         mClearUnimportantButton.setEnabled(false);
         mManageSiteDataButton.setOnClickListener(this);
         mClearUnimportantButton.setOnClickListener(this);
+        setupFilterTouchForView(mClearUnimportantButton, !mIsActivityOverlayHidden);
 
         mClearAllDataButton = findViewById(R.id.clear_all_data);
         mClearAllDataButton.setOnClickListener(this);
+        setupFilterTouchForView(mClearAllDataButton, !mIsActivityOverlayHidden);
         super.onCreate(savedInstanceState);
 
         BrowserParts parts =
@@ -201,6 +213,12 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
             mBrowsingDataModel.releaseModel();
             mBrowsingDataModel = null;
         }
+        if (mUnimportantDialog != null && mUnimportantDialog.isShowing()) {
+            mUnimportantDialog.dismiss();
+        }
+        if (mClearAllDataDialog != null && mClearAllDataDialog.isShowing()) {
+            mClearAllDataDialog.dismiss();
+        }
         super.onDestroy();
     }
 
@@ -210,14 +228,32 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
         return true;
     }
 
-    @VisibleForTesting
-    public Button getClearUnimportantButton() {
+    Button getClearUnimportantButtonForTesting() {
         return mClearUnimportantButton;
     }
 
-    @VisibleForTesting
-    public @Nullable AlertDialog getUnimportantConfirmDialog() {
+    Button getClearAllDataButtonForTesting() {
+        return mClearAllDataButton;
+    }
+
+    Button getManageSiteDataButtonForTesting() {
+        return mManageSiteDataButton;
+    }
+
+    @Nullable AlertDialog getUnimportantConfirmDialogForTesting() {
         return mUnimportantDialog;
+    }
+
+    @Nullable AlertDialog getClearAllDataDialogForTesting() {
+        return mClearAllDataDialog;
+    }
+
+    boolean isOverlayWindowsHiddenForTesting() {
+        return mIsActivityOverlayHidden;
+    }
+
+    void setupFilterTouchForViewForTesting(View view, boolean filterPartiallyObscured) {
+        setupFilterTouchForView(view, filterPartiallyObscured);
     }
 
     /** This refreshes the storage numbers by fetching all site permissions. */
@@ -265,7 +301,7 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
                 builder.setMessage(R.string.storage_management_clear_unimportant_dialog_text);
                 mUnimportantDialog = builder.create();
             }
-            mUnimportantDialog.show();
+            showAndProtectDialog(mUnimportantDialog);
         } else if (view == mManageSiteDataButton) {
             Bundle initialArguments = new Bundle();
             initialArguments.putString(
@@ -278,24 +314,97 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
                     SettingsNavigationFactory.createSettingsNavigation();
             settingsNavigation.startSettings(this, AllSiteSettings.class, initialArguments);
         } else if (view == mClearAllDataButton) {
-            final ActivityManager activityManager =
-                    (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-            AlertDialog.Builder builder = new AlertDialog.Builder(this);
-            builder.setPositiveButton(
-                    R.string.ok,
-                    new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int id) {
-                            SearchActivityPreferencesManager.resetCachedValues();
-                            SiteChannelsManager.getInstance().deleteAllSiteChannels();
-                            activityManager.clearApplicationUserData();
-                        }
-                    });
-            builder.setNegativeButton(R.string.cancel, null);
-            builder.setTitle(R.string.storage_management_reset_app_dialog_title);
-            builder.setMessage(R.string.storage_management_reset_app_dialog_text);
-            builder.create().show();
+            if (mClearAllDataDialog == null) {
+                final ActivityManager activityManager =
+                        (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                AlertDialog.Builder builder = new AlertDialog.Builder(this);
+                builder.setPositiveButton(
+                        R.string.ok,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int id) {
+                                mClearAllDataDialog = null;
+                                SearchActivityPreferencesManager.resetCachedValues();
+                                SiteChannelsManager.getInstance().deleteAllSiteChannels();
+                                activityManager.clearApplicationUserData();
+                            }
+                        });
+                builder.setNegativeButton(R.string.cancel, null);
+                builder.setTitle(R.string.storage_management_reset_app_dialog_title);
+                builder.setMessage(R.string.storage_management_reset_app_dialog_text);
+                mClearAllDataDialog = builder.create();
+            }
+            showAndProtectDialog(mClearAllDataDialog);
         }
+    }
+
+    /**
+     * Attempts to hide non-system overlay windows on Android 12+ (API 31+). Returns true if overlay
+     * hiding was successfully enabled on the given window.
+     */
+    private boolean hideOverlayWindows(@Nullable Window window, String windowName) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
+            try {
+                window.setHideOverlayWindows(true);
+                return true;
+            } catch (SecurityException e) {
+                Log.w(TAG, "Failed to setHideOverlayWindows on " + windowName + " window", e);
+            }
+        }
+        return false;
+    }
+
+    private void showAndProtectDialog(AlertDialog dialog) {
+        // On Android 12+, hide non-system overlays over confirmation dialogs as well.
+        boolean hideOverlaysEnabled = hideOverlayWindows(dialog.getWindow(), "Dialog");
+        boolean filterPartiallyObscured = !hideOverlaysEnabled;
+        dialog.setOnShowListener(
+                d -> {
+                    // Protect the destructive action button against tapjacking across all Android
+                    // versions when shown or re-shown.
+                    Button btn = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+                    if (btn != null) {
+                        setupFilterTouchForView(btn, filterPartiallyObscured);
+                    }
+                });
+        dialog.show();
+        // Protect the destructive action button immediately after show() so touch filtering is
+        // active synchronously before the OnShowListener handler message is processed.
+        Button positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        if (positiveButton != null) {
+            setupFilterTouchForView(positiveButton, filterPartiallyObscured);
+        }
+    }
+
+    // Filters obscured touches to prevent tapjacking, showing a toast to explain the blocked tap.
+    // On Android 12+ when Window#setHideOverlayWindows(true) succeeds, non-system overlays are
+    // already hidden by the OS, so only FLAG_WINDOW_IS_OBSCURED is filtered to avoid blocking
+    // clicks when non-overlay windows (e.g., PiP or multi-window) overlap the activity.
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupFilterTouchForView(View view, boolean filterPartiallyObscured) {
+        int obscuredMask =
+                filterPartiallyObscured
+                        ? MotionEvent.FLAG_WINDOW_IS_OBSCURED
+                                | MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
+                        : MotionEvent.FLAG_WINDOW_IS_OBSCURED;
+        view.setOnTouchListener(
+                (v, event) -> {
+                    if ((event.getFlags() & obscuredMask) != 0) {
+                        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                            Toast.makeText(
+                                            v.getContext().getApplicationContext(),
+                                            R.string.overlay_detected_dialog_message,
+                                            Toast.LENGTH_SHORT)
+                                    .show();
+                        }
+                        MotionEvent cancelEvent = MotionEvent.obtain(event);
+                        cancelEvent.setAction(MotionEvent.ACTION_CANCEL);
+                        v.onTouchEvent(cancelEvent);
+                        cancelEvent.recycle();
+                        return true;
+                    }
+                    return false;
+                });
     }
 
     private void onSiteStorageSizeCalculated(long totalSize, long unimportantSize) {
