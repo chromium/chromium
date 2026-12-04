@@ -68,9 +68,7 @@ public class FakeAndroidCache {
         final long mAddedToCacheTimestamp;
 
         private CachedNodeState(AccessibilityNodeInfoCompat mNodeInfo, List<Integer> childIds) {
-            Parcel nodeParcel = Parcel.obtain();
-            mNodeInfo.unwrap().writeToParcel(nodeParcel, 0);
-            mNodeInfoParcelData = nodeParcel.marshall();
+            mNodeInfoParcelData = marshallNodeInfo(mNodeInfo);
             mChildIds = new ArrayList<>(childIds);
             mAddedToCacheTimestamp = SystemClock.elapsedRealtime();
         }
@@ -105,9 +103,7 @@ public class FakeAndroidCache {
                 continue;
             }
 
-            Parcel freshInfoParcel = Parcel.obtain();
-            freshInfo.unwrap().writeToParcel(freshInfoParcel, 0);
-            if (!Arrays.equals(freshInfoParcel.marshall(), cachedState.mNodeInfoParcelData)) {
+            if (!Arrays.equals(marshallNodeInfo(freshInfo), cachedState.mNodeInfoParcelData)) {
                 mStaleNodeCount++;
             }
         }
@@ -117,6 +113,17 @@ public class FakeAndroidCache {
 
         mRemovedNodeCount = 0;
         mStaleNodeCount = 0;
+    }
+
+    /** Marshalls {@code nodeInfo} into a byte array and recycles the temporary {@link Parcel}. */
+    private static byte[] marshallNodeInfo(AccessibilityNodeInfoCompat nodeInfo) {
+        Parcel parcel = Parcel.obtain();
+        try {
+            nodeInfo.unwrap().writeToParcel(parcel, 0);
+            return parcel.marshall();
+        } finally {
+            parcel.recycle();
+        }
     }
 
     /**
