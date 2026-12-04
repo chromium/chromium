@@ -25,5 +25,6 @@ schema:
 supported_on:
 - chrome_os:86-
 - chrome.*:86-
+- android:161-
 tags:
 - website-sharing
