@@ -4,14 +4,12 @@
 
 #include "extensions/browser/extension_navigation_ui_data.h"
 
-#include "base/memory/ptr_util.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
-#include "content/public/common/content_features.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #endif
 
@@ -121,30 +119,6 @@ ExtensionNavigationUIData::ExtensionNavigationUIData(
           ExtensionApiFrameIdMap::GetDocumentLifecycle(frame_host),
           GetWebViewData(frame_host),
           frame_host->GetFrameTreeNodeId()) {}
-
-// static
-std::unique_ptr<ExtensionNavigationUIData>
-ExtensionNavigationUIData::CreateForMainFrameNavigation(
-    content::WebContents* web_contents,
-    int tab_id,
-    int window_id) {
-#if BUILDFLAG(ENABLE_GUEST_VIEW)
-  CHECK(base::FeatureList::IsEnabled(features::kGuestViewMPArch) ||
-        !WebViewGuest::FromWebContents(web_contents));
-#endif
-  return base::WrapUnique(new ExtensionNavigationUIData(
-      web_contents, tab_id, window_id, ExtensionApiFrameIdMap::kTopFrameId,
-      ExtensionApiFrameIdMap::kInvalidFrameId,
-      content::GlobalRenderFrameHostId(),
-      // Do not pass a valid document id in for the current document since
-      // the current document isn't relevant to the new navigation.
-      /*document_id=*/ExtensionApiFrameIdMap::DocumentId(),
-      /*parent_document_id=*/ExtensionApiFrameIdMap::DocumentId(),
-      api::extension_types::FrameType::kOutermostFrame,
-      api::extension_types::DocumentLifecycle::kActive,
-      /*web_view_data=*/std::nullopt,
-      web_contents->GetPrimaryMainFrame()->GetFrameTreeNodeId()));
-}
 
 ExtensionNavigationUIData::ExtensionNavigationUIData(
     content::WebContents* web_contents,

@@ -5,7 +5,6 @@
 #ifndef EXTENSIONS_BROWSER_EXTENSION_NAVIGATION_UI_DATA_H_
 #define EXTENSIONS_BROWSER_EXTENSION_NAVIGATION_UI_DATA_H_
 
-#include <memory>
 #include <optional>
 
 #include "content/public/browser/frame_tree_node_id.h"
@@ -38,11 +37,6 @@ class ExtensionNavigationUIData {
   ExtensionNavigationUIData(ExtensionNavigationUIData&&) noexcept;
   ExtensionNavigationUIData& operator=(ExtensionNavigationUIData&&) noexcept;
   ~ExtensionNavigationUIData();
-
-  static std::unique_ptr<ExtensionNavigationUIData>
-  CreateForMainFrameNavigation(content::WebContents* web_contents,
-                               int tab_id,
-                               int window_id);
 
   const ExtensionApiFrameIdMap::FrameData& frame_data() const {
     return frame_data_;

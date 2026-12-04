@@ -816,19 +816,13 @@ TEST_F(HistoryTabHelperTest,
   EXPECT_EQ(handle_ui_data.actor_task_id(), task_id);
   EXPECT_TRUE(handle_ui_data.skip_actor_history_recording());
 
-  std::unique_ptr<ChromeNavigationUIData> ui_data =
-      ChromeNavigationUIData::CreateForMainFrameNavigation(
-          web_contents(), /*is_using_https_as_default_scheme=*/false,
-          /*force_no_https_upgrade=*/false);
-  EXPECT_EQ(ui_data->actor_task_id(), task_id);
-  EXPECT_TRUE(ui_data->skip_actor_history_recording());
-
-  std::unique_ptr<content::NavigationUIData> cloned_ui_data = ui_data->Clone();
+  std::unique_ptr<content::NavigationUIData> cloned_ui_data =
+      handle_ui_data.Clone();
   EXPECT_TRUE(static_cast<ChromeNavigationUIData*>(cloned_ui_data.get())
                   ->skip_actor_history_recording());
 
   ON_CALL(navigation_handle, GetNavigationUIData())
-      .WillByDefault(testing::Return(ui_data.get()));
+      .WillByDefault(testing::Return(&handle_ui_data));
 
   actor_service->StopTaskForTesting(
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);

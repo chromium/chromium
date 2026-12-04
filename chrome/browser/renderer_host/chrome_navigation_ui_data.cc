@@ -103,43 +103,6 @@ void ChromeNavigationUIData::PopulateFromNavigationHandle(
 
 // static
 std::unique_ptr<ChromeNavigationUIData>
-ChromeNavigationUIData::CreateForMainFrameNavigation(
-    content::WebContents* web_contents,
-    bool is_using_https_as_default_scheme,
-    bool force_no_https_upgrade) {
-  auto navigation_ui_data = std::make_unique<ChromeNavigationUIData>();
-  navigation_ui_data->is_using_https_as_default_scheme_ =
-      is_using_https_as_default_scheme;
-  navigation_ui_data->force_no_https_upgrade_ = force_no_https_upgrade;
-
-  EnvironmentData env;
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  int tab_id = extension_misc::kUnknownTabId;
-  int window_id = extension_misc::kUnknownWindowId;
-  // The browser client can be null in unittests.
-  if (extensions::ExtensionsBrowserClient::Get()) {
-    extensions::ExtensionsBrowserClient::Get()->GetTabAndWindowIdForWebContents(
-        web_contents, &tab_id, &window_id);
-  }
-
-  if (std::unique_ptr<extensions::ExtensionNavigationUIData> extension_data =
-          extensions::ExtensionNavigationUIData::CreateForMainFrameNavigation(
-              web_contents, tab_id, window_id)) {
-    env.extension_data = std::move(*extension_data);
-  }
-#endif
-
-  if (const actor::ActorTask* task = GetActingActorTask(*web_contents)) {
-    env.actor_task_id = task->id();
-    env.skip_actor_history_recording = task->skip_history_recording();
-  }
-  navigation_ui_data->env_ = std::move(env);
-
-  return navigation_ui_data;
-}
-
-// static
-std::unique_ptr<ChromeNavigationUIData>
 ChromeNavigationUIData::CloneUnboundOrNew(
     const ChromeNavigationUIData* navigation_ui_data) {
   if (!navigation_ui_data) {

@@ -23,7 +23,6 @@
 
 namespace content {
 class NavigationHandle;
-class WebContents;
 }  // namespace content
 
 // Carries `//chrome` navigation metadata across navigation params,
@@ -60,17 +59,6 @@ class ChromeNavigationUIData : public content::NavigationUIData {
   ~ChromeNavigationUIData() override;
 
   ChromeNavigationUIData& operator=(const ChromeNavigationUIData&) = delete;
-
-  // Creates an instance of ChromeNavigationUIData associated with the given
-  // |web_contents|.
-  // If |is_using_https_as_default_scheme|, this is a typed main frame
-  // navigation where the omnibox used HTTPS as the default URL scheme because
-  // the user didn't type a scheme (e.g. they entered "example.com" and we
-  // are navigating to https://example.com).
-  static std::unique_ptr<ChromeNavigationUIData> CreateForMainFrameNavigation(
-      content::WebContents* web_contents,
-      bool is_using_https_as_default_scheme,
-      bool force_no_https_upgrade);
 
   // Copies an unbound `navigation_ui_data` into a new unbound
   // `ChromeNavigationUIData` if non-null, or returns a default unbound instance
@@ -171,8 +159,6 @@ class ChromeNavigationUIData : public content::NavigationUIData {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     // Lifecycle:
     //
-    // - Creation: Snapshotted from the `WebContents` via
-    //   `CreateForMainFrameNavigation()`; left unset otherwise.
     // - Navigation start: Snapshotted from the `NavigationHandle` /
     //   `WebContents`.
     // - Same-navigation copy: Copied.
@@ -192,8 +178,6 @@ class ChromeNavigationUIData : public content::NavigationUIData {
     //
     // Lifecycle:
     //
-    // - Creation: Snapshotted from the `WebContents` via
-    //   `CreateForMainFrameNavigation()`; left unset otherwise.
     // - Navigation start: Snapshotted from the `WebContents`.
     // - Same-navigation copy: Copied.
     // - Re-dispatch: Dropped.
@@ -204,8 +188,6 @@ class ChromeNavigationUIData : public content::NavigationUIData {
     //
     // Lifecycle:
     //
-    // - Creation: Snapshotted from the `WebContents` via
-    //   `CreateForMainFrameNavigation()`; left false otherwise.
     // - Navigation start: Snapshotted from the `WebContents`.
     // - Same-navigation copy: Copied.
     // - Re-dispatch: Dropped.
