@@ -8,7 +8,7 @@ import {TestImportManager} from '/common/testing/test_import_manager.js';
 export {};
 
 interface TenjiData {
-  wrapperJs: Uint8Array;
+  wrapperJs: ArrayBuffer|Uint8Array;
   wasm: ArrayBuffer;
 }
 
@@ -99,7 +99,13 @@ interface TenjiModule {
 
 declare global {
   interface Window {
-    loadTenjiWasm(options: {wasmBinary: ArrayBuffer}): Promise<TenjiModule>;
+    loadTenjiWasm(options: {
+      instantiateWasm:
+          (imports: WebAssembly.Imports,
+           successCallback:
+               (instance: WebAssembly.Instance,
+                module?: WebAssembly.Module) => void) => WebAssembly.Exports,
+    }): Promise<TenjiModule>;
   }
 }
 
@@ -122,17 +128,72 @@ function errorToMessage(error: unknown): string {
 
 let tenjiModule: TenjiModule|null = null;
 
-async function handleInitMessage_(initMessage: InitMessage): Promise<void> {
-  const tenjiData: TenjiData = initMessage.tenjiData;
+function evalWrapperJs_(wrapperJs: ArrayBuffer|Uint8Array): void {
+  const indirectEval = eval;
+  const script = new TextDecoder().decode(wrapperJs);
   try {
-    const indirectEval = eval;
-    const wrapperJs = new TextDecoder().decode(tenjiData.wrapperJs);
-    try {
-      indirectEval(wrapperJs);
-    } catch (error) {
-      throw new Error(
-          'Failed to evaluate Tenji wrapper JS: ' + errorToMessage(error));
-    }
+    indirectEval(script);
+  } catch (error) {
+    throw new Error(
+        'Failed to evaluate Tenji wrapper JS: ' + errorToMessage(error));
+  }
+}
+
+async function instantiateTenjiModule_(
+    loadTenjiWasm: Window['loadTenjiWasm'],
+    wasm: ArrayBuffer|null): Promise<TenjiModule> {
+  // Use `instantiateWasm` (and omit `wasmBinary`) so both older and newer
+  // Emscripten DLC wrappers instantiate directly from the transferred
+  // ArrayBuffer without fetch(), and without pinning the raw ~60 MiB
+  // ArrayBuffer on `Module.wasmBinary` or Emscripten's closure-local
+  // `var wasmBinary`.
+  let rejectInstantiate: ((reason: unknown) => void)|null = null;
+  const instantiateError = new Promise<never>((_resolve, reject) => {
+    rejectInstantiate = reject;
+  });
+  const moduleOptions: {
+    instantiateWasm?: (imports: WebAssembly.Imports,
+                       successCallback: (
+                           instance: WebAssembly.Instance,
+                           module?: WebAssembly.Module) => void) =>
+                       WebAssembly.Exports,
+  } = {
+    instantiateWasm:
+        (imports: WebAssembly.Imports,
+         successCallback:
+             (instance: WebAssembly.Instance, module?: WebAssembly.Module) =>
+                 void) => {
+          const bytes = wasm;
+          wasm = null;
+          if (!bytes) {
+            rejectInstantiate?.(
+                new Error('Tenji WASM binary was already consumed.'));
+            return {};
+          }
+          WebAssembly.instantiate(bytes, imports)
+              .then(({instance, module}) => successCallback(instance, module))
+              .catch((error) => rejectInstantiate?.(error));
+          return {};
+        },
+  };
+  try {
+    const module = await Promise.race([
+      loadTenjiWasm(moduleOptions as Parameters<Window['loadTenjiWasm']>[0]),
+      instantiateError,
+    ]);
+    delete (module as {instantiateWasm?: unknown}).instantiateWasm;
+    delete (module as {wasmBinary?: unknown}).wasmBinary;
+    return module;
+  } finally {
+    wasm = null;
+    rejectInstantiate = null;
+    delete moduleOptions.instantiateWasm;
+  }
+}
+
+async function handleInitMessage_(initMessage: InitMessage): Promise<void> {
+  try {
+    evalWrapperJs_(initMessage.tenjiData.wrapperJs);
 
     const loadTenjiWasm = (globalThis as any).loadTenjiWasm;
     if (typeof loadTenjiWasm !== 'function') {
@@ -140,8 +201,15 @@ async function handleInitMessage_(initMessage: InitMessage): Promise<void> {
           'Failed to load Tenji WASM module: loadTenjiWasm is unavailable.');
     }
 
+    let wasm: ArrayBuffer|null = initMessage.tenjiData.wasm;
+    // Drop references on the incoming message before async instantiation so
+    // the transferred ArrayBuffers can be GC'd once WebAssembly consumes them.
+    (initMessage as {tenjiData?: TenjiData}).tenjiData = undefined;
+
     try {
-      tenjiModule = await loadTenjiWasm({wasmBinary: tenjiData.wasm});
+      const modulePromise = instantiateTenjiModule_(loadTenjiWasm, wasm);
+      wasm = null;
+      tenjiModule = await modulePromise;
     } catch (error) {
       throw new Error(
           'Failed to load Tenji WASM module: ' + errorToMessage(error));
@@ -324,6 +392,13 @@ function handleMessage_(event: MessageEvent): void {
 }
 
 globalThis.addEventListener('message', handleMessage_);
+// Notify the parent offscreen document once the message listener is registered.
+// Guard against service worker imports where `window` is undefined (this file
+// is also imported by tenji_translator.ts to expose TestImportManager exports).
+if (typeof window !== 'undefined' && window.parent &&
+    window.parent !== window) {
+  postToParent({type: 'ready'});
+}
 
 TestImportManager.exportForTesting(
     [

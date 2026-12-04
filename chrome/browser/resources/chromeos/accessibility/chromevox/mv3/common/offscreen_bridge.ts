@@ -20,7 +20,30 @@ const OffscreenAction = BridgeConstants.Offscreen.Action;
 const OffscreenTestTarget = BridgeConstants.OffscreenTest.TARGET;
 const OffscreenTestAction = BridgeConstants.OffscreenTest.Action;
 
+// Timeouts for transferring Tenji DLC buffers and starting the worker in the
+// offscreen document. TENJI_START_TIMEOUT_MS exceeds TenjiWorker's combined
+// sandbox load and WASM init timeouts so specific sandbox errors propagate
+// back over the MessagePort before this fallback fires.
+const TENJI_READY_TIMEOUT_MS = 10000;
+const TENJI_START_TIMEOUT_MS = 35000;
+
+// Subset of ServiceWorkerGlobalScope/Clients APIs used to transfer large
+// ArrayBuffers directly to the offscreen document via MessageChannel without
+// hitting chrome.runtime.sendMessage's 64 MiB JSON serialization limit.
+interface ServiceWorkerClient {
+  readonly url: string;
+  postMessage(message: unknown, transfer?: Transferable[]): void;
+}
+
+interface ServiceWorkerClients {
+  matchAll(options?: {includeUncontrolled?: boolean, type?: string}):
+      Promise<ServiceWorkerClient[]>;
+}
+
 export class OffscreenBridge {
+  private static tenjiReadyTimeoutMs_ = TENJI_READY_TIMEOUT_MS;
+  private static tenjiStartTimeoutMs_ = TENJI_START_TIMEOUT_MS;
+
   static chromeVoxReady(): Promise<void> {
     return BridgeHelper.sendMessage(
         OffscreenTarget, OffscreenAction.CHROMEVOX_READY);
@@ -113,9 +136,99 @@ export class OffscreenBridge {
         OffscreenTarget, OffscreenAction.TENJI_CONVERT, reading, maxCandidates);
   }
 
-  static tenjiStartWorker(tenjiData: object): Promise<void> {
-    return BridgeHelper.sendMessage(
-        OffscreenTarget, OffscreenAction.TENJI_START_WORKER, tenjiData);
+  static async tenjiStartWorker(
+      tenjiData: chrome.accessibilityPrivate.TenjiData): Promise<void> {
+    const swClients =
+        (self as unknown as {clients?: ServiceWorkerClients}).clients;
+    if (!swClients) {
+      throw new Error('Service worker clients API is unavailable.');
+    }
+
+    const offscreenContexts = await chrome.runtime.getContexts({
+      contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
+      frameIds: [0],
+    });
+    const offscreenUrl = offscreenContexts[0]?.documentUrl;
+    if (!offscreenUrl) {
+      throw new Error('Offscreen document context not found.');
+    }
+
+    const clients = await swClients.matchAll({
+      includeUncontrolled: true,
+      type: 'window',
+    });
+    const offscreenClient = clients.find(client => client.url === offscreenUrl);
+    if (!offscreenClient) {
+      throw new Error('Offscreen document client not found.');
+    }
+
+    const channel = new MessageChannel();
+    return new Promise<void>((resolve, reject) => {
+      let timerId: ReturnType<typeof setTimeout>|undefined;
+      const clearTimer = () => {
+        if (timerId !== undefined) {
+          clearTimeout(timerId);
+          timerId = undefined;
+        }
+      };
+      const cleanup = () => {
+        clearTimer();
+        channel.port1.onmessage = null;
+        channel.port1.onmessageerror = null;
+        channel.port1.close();
+      };
+
+      timerId = setTimeout(() => {
+        cleanup();
+        reject(
+            new Error('Timed out waiting for offscreen document to be ready.'));
+      }, OffscreenBridge.tenjiReadyTimeoutMs_);
+
+      channel.port1.onmessage = (event: MessageEvent) => {
+        const data = event.data;
+        if (data?.type === 'ready') {
+          clearTimer();
+          timerId = setTimeout(() => {
+            cleanup();
+            reject(new Error(
+                'Timed out waiting for Tenji worker initialization.'));
+          }, OffscreenBridge.tenjiStartTimeoutMs_);
+          try {
+            channel.port1.postMessage(
+                {type: 'start', tenjiData},
+                [tenjiData.wrapperJs, tenjiData.wasm]);
+          } catch (error) {
+            cleanup();
+            reject(error);
+          }
+          return;
+        }
+
+        cleanup();
+        if (data?.ok) {
+          resolve();
+        } else {
+          reject(new Error(data?.error ?? 'Failed to start Tenji worker.'));
+        }
+      };
+
+      channel.port1.onmessageerror = () => {
+        cleanup();
+        reject(new Error('Failed to receive Tenji worker response.'));
+      };
+
+      try {
+        offscreenClient.postMessage(
+            {
+              target: OffscreenTarget,
+              action: OffscreenAction.TENJI_START_WORKER,
+            },
+            [channel.port2]);
+      } catch (error) {
+        cleanup();
+        reject(error);
+      }
+    });
   }
 
   static tenjiTranslate(text: string): Promise<

@@ -2,20 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-
-import {ArrayBufferUtil} from '/common/array_buffer_util.js';
 import {BridgeHelper} from '/common/bridge_helper.js';
 
 import {BridgeConstants} from '../common/bridge_constants.js';
 
 const TARGET = BridgeConstants.Offscreen.TARGET;
 const Action = BridgeConstants.Offscreen.Action;
+const SANDBOX_URL =
+    '/chromevox/mv3/services/tenji/sandboxed_tenji_wrapper.html';
+const PORT_START_TIMEOUT_MS = 10000;
+const SANDBOX_READY_TIMEOUT_MS = 10000;
+const SANDBOX_INIT_TIMEOUT_MS = 20000;
 
 export class TenjiWorker {
   static instance?: TenjiWorker;
   private sandbox_: HTMLIFrameElement|null = null;
   private workerStarted_ = false;
   private workerStartPromise_: Promise<void>|null = null;
+  private sandboxReadyResolver_?: () => void;
+  private sandboxReadyRejector_?: (reason?: unknown) => void;
   private startWorkerResolver_?: () => void;
   private startWorkerRejector_?: (reason?: unknown) => void;
   private translateResolver_?: (value: {
@@ -31,9 +36,6 @@ export class TenjiWorker {
 
   constructor() {
     BridgeHelper.registerHandler(
-        TARGET, Action.TENJI_START_WORKER,
-        (data: object) => this.startWorker_(data));
-    BridgeHelper.registerHandler(
         TARGET, Action.TENJI_TRANSLATE,
         (text: string) => this.translate_(text));
     BridgeHelper.registerHandler(
@@ -43,6 +45,12 @@ export class TenjiWorker {
         TARGET, Action.TENJI_CONVERT,
         (reading: string, maxCandidates: number) =>
             this.convert_(reading, maxCandidates));
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.addEventListener(
+          'message',
+          (event: MessageEvent) => this.onServiceWorkerMessage_(event));
+      navigator.serviceWorker.startMessages();
+    }
     window.addEventListener(
         'message', (event) => this.onSandboxResponse_(event));
   }
@@ -60,7 +68,67 @@ export class TenjiWorker {
         document.getElementById('sandboxed-tenji-wrapper') as HTMLIFrameElement;
   }
 
-  private async startWorker_(data: object): Promise<void> {
+  private onServiceWorkerMessage_(event: MessageEvent): void {
+    if (event.data?.target !== TARGET ||
+        event.data?.action !== Action.TENJI_START_WORKER) {
+      return;
+    }
+
+    const port = event.ports[0];
+    if (!port) {
+      console.error('Missing MessagePort in tenjiStartWorker message.');
+      return;
+    }
+
+    if (this.workerStarted_) {
+      port.postMessage({ok: true});
+      port.close();
+      return;
+    }
+
+    let startTimerId: ReturnType<typeof setTimeout>|undefined;
+    const clearPortHandlers = () => {
+      if (startTimerId !== undefined) {
+        clearTimeout(startTimerId);
+        startTimerId = undefined;
+      }
+      port.onmessage = null;
+      port.onmessageerror = null;
+    };
+
+    startTimerId = setTimeout(() => {
+      clearPortHandlers();
+      port.close();
+    }, PORT_START_TIMEOUT_MS);
+
+    port.onmessage = async (portEvent: MessageEvent) => {
+      clearPortHandlers();
+      try {
+        const tenjiData =
+            portEvent.data?.tenjiData as chrome.accessibilityPrivate.TenjiData |
+            undefined;
+        if (!tenjiData || !tenjiData.wrapperJs || !tenjiData.wasm) {
+          throw new Error('Missing Tenji data.');
+        }
+        await this.startWorker_(tenjiData);
+        port.postMessage({ok: true});
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        port.postMessage({ok: false, error: message});
+      } finally {
+        port.close();
+      }
+    };
+    port.onmessageerror = () => {
+      clearPortHandlers();
+      port.postMessage({ok: false, error: 'Failed to deserialize Tenji data.'});
+      port.close();
+    };
+    port.postMessage({type: 'ready'});
+  }
+
+  private async startWorker_(data: chrome.accessibilityPrivate.TenjiData):
+      Promise<void> {
     if (this.workerStarted_) {
       return;
     }
@@ -78,31 +146,95 @@ export class TenjiWorker {
     }
   }
 
-  private async doStartWorker_(data: object): Promise<void> {
+  private loadSandbox_(): Promise<void> {
     if (!this.sandbox_) {
       this.initializeSandbox_();
     }
 
-    if (this.startWorkerRejector_) {
-      this.startWorkerRejector_('Error: startWorker request already pending.');
-      this.startWorkerResolver_ = undefined;
-      this.startWorkerRejector_ = undefined;
+    let sandbox = this.sandbox_!;
+    if (sandbox.hasAttribute('src')) {
+      // Replace the iframe on retry so any partially initialized sandbox state
+      // is discarded and a fresh navigation emits a new 'ready' message.
+      const freshSandbox = document.createElement('iframe');
+      freshSandbox.id = sandbox.id;
+      freshSandbox.style.display = 'none';
+      sandbox.replaceWith(freshSandbox);
+      this.sandbox_ = freshSandbox;
+      sandbox = freshSandbox;
     }
 
-    this.sandbox_!.src =
-        '/chromevox/mv3/services/tenji/sandboxed_tenji_wrapper.html';
-    const tenjiData: chrome.accessibilityPrivate.TenjiData = {} as
-        chrome.accessibilityPrivate.TenjiData;
-    tenjiData.wrapperJs =
-        await ArrayBufferUtil.base64ToArrayBuffer((data as any).wrapperJs);
-    tenjiData.wasm =
-        await ArrayBufferUtil.base64ToArrayBuffer((data as any).wasm);
+    if (this.sandboxReadyRejector_) {
+      this.sandboxReadyRejector_(
+          new Error('Sandbox load interrupted by a new startWorker request.'));
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      let timerId: ReturnType<typeof setTimeout>|undefined;
+      const cleanup = () => {
+        if (timerId !== undefined) {
+          clearTimeout(timerId);
+          timerId = undefined;
+        }
+        sandbox.removeEventListener('error', onError);
+        this.sandboxReadyResolver_ = undefined;
+        this.sandboxReadyRejector_ = undefined;
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error('Failed to load sandboxed Tenji wrapper.'));
+      };
+      timerId = setTimeout(() => {
+        cleanup();
+        reject(new Error('Timed out waiting for sandboxed Tenji wrapper.'));
+      }, SANDBOX_READY_TIMEOUT_MS);
+      this.sandboxReadyResolver_ = () => {
+        cleanup();
+        resolve();
+      };
+      this.sandboxReadyRejector_ = (reason?: unknown) => {
+        cleanup();
+        reject(reason);
+      };
+      sandbox.addEventListener('error', onError);
+      sandbox.src = SANDBOX_URL;
+    });
+  }
+
+  private async doStartWorker_(
+      tenjiData: chrome.accessibilityPrivate.TenjiData): Promise<void> {
+    if (this.startWorkerRejector_) {
+      this.startWorkerRejector_(
+          new Error('startWorker request already pending.'));
+    }
+
+    await this.loadSandbox_();
 
     const resultPromise = new Promise<void>((resolve, reject) => {
-      this.startWorkerResolver_ = resolve;
-      this.startWorkerRejector_ = reject;
+      let timerId: ReturnType<typeof setTimeout>|undefined;
+      const cleanup = () => {
+        if (timerId !== undefined) {
+          clearTimeout(timerId);
+          timerId = undefined;
+        }
+        this.startWorkerResolver_ = undefined;
+        this.startWorkerRejector_ = undefined;
+      };
+      timerId = setTimeout(() => {
+        cleanup();
+        this.workerStarted_ = false;
+        reject(new Error('Timed out initializing Tenji worker.'));
+      }, SANDBOX_INIT_TIMEOUT_MS);
+      this.startWorkerResolver_ = () => {
+        cleanup();
+        resolve();
+      };
+      this.startWorkerRejector_ = (reason?: unknown) => {
+        cleanup();
+        reject(reason);
+      };
     });
-    this.sandbox_!.contentWindow!.postMessage({type: 'init', tenjiData}, '*');
+    this.sandbox_!.contentWindow!.postMessage(
+        {type: 'init', tenjiData}, '*', [tenjiData.wrapperJs, tenjiData.wasm]);
     return resultPromise;
   }
 
@@ -181,26 +313,28 @@ export class TenjiWorker {
       return;
     }
 
+    if (event.data.type === 'ready') {
+      const resolver = this.sandboxReadyResolver_;
+      if (resolver) {
+        resolver();
+      }
+      return;
+    }
+
     if (event.data.type === 'init') {
       if (event.data.error) {
         const rejector = this.startWorkerRejector_;
-        this.startWorkerResolver_ = undefined;
-        this.startWorkerRejector_ = undefined;
-        this.workerStartPromise_ = null;
-        this.workerStarted_ = false;
-
         if (rejector) {
-          rejector(event.data.error);
+          this.workerStartPromise_ = null;
+          this.workerStarted_ = false;
+          rejector(new Error(String(event.data.error)));
         }
         return;
       }
 
       const resolver = this.startWorkerResolver_;
-      this.startWorkerResolver_ = undefined;
-      this.startWorkerRejector_ = undefined;
-      this.workerStarted_ = true;
-
       if (resolver) {
+        this.workerStarted_ = true;
         resolver();
       }
       return;

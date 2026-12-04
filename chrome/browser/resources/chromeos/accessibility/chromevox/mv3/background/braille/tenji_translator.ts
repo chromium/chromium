@@ -7,7 +7,6 @@
 // sandboxed_tenji_wrapper_test.js.
 import '../../services/tenji/sandboxed_tenji_wrapper.js';
 
-import {ArrayBufferUtil} from '/common/array_buffer_util.js';
 import {TestImportManager} from '/common/testing/test_import_manager.js';
 
 import {OffscreenBridge} from '../../common/offscreen_bridge.js';
@@ -82,6 +81,10 @@ export class TenjiTranslator implements BrailleTranslator {
     return new Promise<void>((resolve, reject) => {
       chrome.accessibilityPrivate.installTenji(
           (data: chrome.accessibilityPrivate.TenjiData) => {
+            if (chrome.runtime.lastError) {
+              reject(new Error(chrome.runtime.lastError.message));
+              return;
+            }
             void TenjiTranslator.onTenjiInstalled_(data).then(resolve).catch(
                 reject);
           });
@@ -90,8 +93,8 @@ export class TenjiTranslator implements BrailleTranslator {
 
   private static async onTenjiInstalled_(
       data: chrome.accessibilityPrivate.TenjiData): Promise<void> {
-    if (!data) {
-      console.error('Tenji installation failed');
+    if (!data || !data.wrapperJs || !data.wasm) {
+      throw new Error('Tenji installation failed');
     }
 
     await TenjiTranslator.startWorker_(data);
@@ -99,11 +102,7 @@ export class TenjiTranslator implements BrailleTranslator {
 
   private static async startWorker_(
       data: chrome.accessibilityPrivate.TenjiData): Promise<void> {
-    const tenjiData = {
-      wrapperJs: await ArrayBufferUtil.arrayBufferToBase64(data.wrapperJs),
-      wasm: await ArrayBufferUtil.arrayBufferToBase64(data.wasm),
-    };
-    await OffscreenBridge.tenjiStartWorker(tenjiData);
+    await OffscreenBridge.tenjiStartWorker(data);
   }
 
   translate(
