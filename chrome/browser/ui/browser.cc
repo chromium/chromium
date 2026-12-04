@@ -835,8 +835,9 @@ void Browser::OnActiveTabChanged(const TabStripModelChange& change,
   // focused object, which should happen before we update the toolbar below,
   // since the omnibox expects the correct element to already be focused when
   // it is updated.
-  int index = selection.new_model.active().has_value()
-                  ? static_cast<int>(selection.new_model.active().value())
+  int index = selection.new_state.active_tab()
+                  ? tab_strip_model_->GetIndexOfTab(
+                        selection.new_state.active_tab_handle())
                   : TabStripModel::kNoTab;
   window_->OnActiveTabChanged(old_contents, new_contents, index,
                               selection.reason);

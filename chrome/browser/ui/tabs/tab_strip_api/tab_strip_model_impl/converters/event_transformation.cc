@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/event_transformation.h"
 
-#include "base/stl_util.h"
+#include <algorithm>
+#include <iterator>
+
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.h"
@@ -180,23 +182,10 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
   }
 
   if (selection.selection_changed()) {
-    auto old_selected = selection.old_model.selected_indices();
-    auto new_selected = selection.new_model.selected_indices();
-    auto selected_diff =
-        base::STLSetDifference<std::set<size_t>>(old_selected, new_selected);
-
-    auto tabs = adapter.GetTabs();
-    // TODO(crbug.com/crbug.com/542677767): There is a bug here where a selected
-    // state might not be correctly cleared due to index shift. This is very
-    // difficult to solve at this point, so we should probably change the
-    // selection change event to use handles instead of indices to fix this
-    // issue.
-    for (auto& diff_tab_idx : selected_diff) {
-      if (diff_tab_idx >= tabs.size()) {
-        continue;
-      }
-      affected_tabs.insert(tabs.at(diff_tab_idx));
-    }
+    std::ranges::set_symmetric_difference(
+        selection.old_state.selected_tabs(),
+        selection.new_state.selected_tabs(),
+        std::inserter(affected_tabs, affected_tabs.end()));
   }
 
   std::vector<Event> events;
@@ -210,12 +199,9 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
         (selection.old_state.active_tab_handle() == affected_tab ||
          selection.new_state.active_tab_handle() == affected_tab);
 
-    bool selection_changed = false;
-    if (selection.selection_changed()) {
-      auto index = adapter.GetIndexForHandle(affected_tab).value();
-      selection_changed = selection.old_model.IsSelected(index) !=
-                          selection.new_model.IsSelected(index);
-    }
+    bool selection_changed = selection.selection_changed() &&
+                             selection.old_state.IsSelected(affected_tab) !=
+                                 selection.new_state.IsSelected(affected_tab);
 
     const ui::ColorProvider& color_provider = adapter.GetColorProvider();
     auto tab_change = mojom::TabChange::New();

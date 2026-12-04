@@ -142,7 +142,7 @@ void TabStripModelStatsRecorder::OnTabStripModelChanged(
 #if !BUILDFLAG(IS_CHROMEOS)
   if (selection.selection_changed()) {
     UMA_HISTOGRAM_COUNTS_1000("Tabs.Selections.Count",
-                              selection.new_model.selected_indices().size());
+                              selection.new_state.selected_tabs().size());
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

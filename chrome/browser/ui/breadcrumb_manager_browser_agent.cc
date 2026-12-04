@@ -99,8 +99,15 @@ void BreadcrumbManagerBrowserAgent::OnTabStripModelChanged(
             old_tab ? std::make_optional(GetTabId(old_tab)) : std::nullopt;
         std::optional<int> new_tab_id =
             new_tab ? std::make_optional(GetTabId(new_tab)) : std::nullopt;
-        LogActiveTabChanged(old_tab_id, new_tab_id,
-                            selection.new_model.active());
+        const int new_index = new_tab
+                                  ? tab_strip_model->GetIndexOfTab(
+                                        selection.new_state.active_tab_handle())
+                                  : TabStripModel::kNoTab;
+        LogActiveTabChanged(
+            old_tab_id, new_tab_id,
+            new_index != TabStripModel::kNoTab
+                ? std::make_optional(static_cast<size_t>(new_index))
+                : std::nullopt);
       }
       return;
     }

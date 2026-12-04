@@ -294,8 +294,10 @@ class TabScrubberTest : public InProcessBrowserTest,
       return;
     }
 
-    ASSERT_TRUE(selection.new_model.active().has_value());
-    activation_order_.push_back(selection.new_model.active().value());
+    const int active_index =
+        tab_strip_model->GetIndexOfTab(selection.new_state.active_tab_handle());
+    ASSERT_NE(TabStripModel::kNoTab, active_index);
+    activation_order_.push_back(static_cast<size_t>(active_index));
   }
 
   std::unique_ptr<ui::test::EventGenerator> CreateEventGenerator(

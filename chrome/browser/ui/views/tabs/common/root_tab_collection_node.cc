@@ -267,11 +267,7 @@ void RootTabCollectionNode::OnTabStripModelChanged(
   }
 
   if (selection.selection_changed()) {
-    SelectionHandles selected_tabs;
-    for (auto index : selection.new_model.selected_indices()) {
-      tabs::TabInterface* tab = tab_strip_model->GetTabAtIndex(index);
-      selected_tabs.insert(tab->GetHandle());
-    }
+    const SelectionHandles& selected_tabs = selection.new_state.selected_tabs();
     auto old_selections =
         base::STLSetDifference<SelectionHandles>(selected_tabs_, selected_tabs);
     auto new_selections =
