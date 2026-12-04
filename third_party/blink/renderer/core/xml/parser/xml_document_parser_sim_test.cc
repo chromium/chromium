@@ -268,6 +268,7 @@ TEST_P(XMLDocumentParserParameterizedSimTest,
 // creating and pushing the element onto the current node stack.
 TEST_P(XMLDocumentParserParameterizedSimTest,
        ReentrantAppendDuringStartElementNs) {
+  ScopedAvoidSynchronousBlurOnFieldsetChangeForTest avoid_sync_blur(false);
   SimRequest main_resource("https://example.com/test.xhtml",
                            "application/xhtml+xml");
   SimSubresourceRequest external_script("https://example.com/ext.js",

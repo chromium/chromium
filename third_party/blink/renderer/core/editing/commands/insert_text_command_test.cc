@@ -14,6 +14,7 @@
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
 
@@ -370,6 +371,7 @@ TEST_F(InsertTextCommandTest, MultilineSelectionCrash) {
 }
 
 TEST_F(InsertTextCommandTest, TrivialReplaceWithTargetTextShortenedDuringBlur) {
+  ScopedAvoidSynchronousBlurOnFieldsetChangeForTest avoid_sync_blur(false);
   GetPage().GetFocusController().SetActive(true);
   GetPage().GetFocusController().SetFocused(true);
   SetBodyContent(
@@ -407,6 +409,7 @@ TEST_F(InsertTextCommandTest, TrivialReplaceWithTargetTextShortenedDuringBlur) {
 }
 
 TEST_F(InsertTextCommandTest, TrivialReplaceWithTargetTextRemovedDuringBlur) {
+  ScopedAvoidSynchronousBlurOnFieldsetChangeForTest avoid_sync_blur(false);
   GetPage().GetFocusController().SetActive(true);
   GetPage().GetFocusController().SetFocused(true);
   SetBodyContent(

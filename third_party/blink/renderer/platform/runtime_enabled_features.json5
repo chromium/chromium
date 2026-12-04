@@ -960,6 +960,11 @@
       name: "AvoidSynchronousBlurOnDisabledAttributeChange",
       status: "stable",
     },
+    {
+      // https://crbug.com/591240690.
+      name: "AvoidSynchronousBlurOnFieldsetChange",
+      status: "stable",
+    },
     // When enabled, enforces new interoperable semantics for 3D transforms.
     // See crbug.com/1008483.
     {
