@@ -63,6 +63,7 @@
 #include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/test_ash_web_view_factory.h"
+#include "ash/wm/desks/desks_util.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
 #include "ash/wm/window_util.h"
 #include "base/auto_reset.h"
@@ -865,6 +866,45 @@ TEST_F(SunfishTest, CheckDlpRestrictions) {
   SelectCaptureModeRegion(event_generator, gfx::Rect(100, 100, 600, 500),
                           /*release_mouse=*/true, /*verify_region=*/false);
   EXPECT_FALSE(controller->IsActive());
+  test_delegate->set_is_allowed_by_dlp(true);
+}
+
+// Tests that if DLP blocks the text-detection capture triggered during session
+// initialization for a remembered region, the session ends cleanly and is not
+// registered as a `ShellObserver`.
+TEST_F(SunfishTest, SessionStoppedByDlpDuringInitialization) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kCaptureModeOnDeviceOcr);
+
+  auto* controller = CaptureModeController::Get();
+  controller->SetType(CaptureModeType::kImage);
+  controller->SetSource(CaptureModeSource::kRegion);
+  controller->SetUserCaptureRegion(gfx::Rect(100, 100, 200, 200),
+                                   /*by_user=*/true);
+
+  auto* test_delegate =
+      static_cast<TestCaptureModeDelegate*>(controller->delegate_for_testing());
+  // Allow the session-init DLP check to pass, then block the capture-operation
+  // DLP check that runs synchronously during `CaptureModeSession::InitInternal`
+  // for text detection.
+  test_delegate->set_on_session_state_changed_callback(
+      base::BindLambdaForTesting(
+          [test_delegate]() { test_delegate->set_is_allowed_by_dlp(false); }));
+
+  base::test::TestFuture<bool> start_future;
+  controller->Start(CaptureModeEntryType::kQuickSettings,
+                    start_future.GetCallback());
+
+  EXPECT_FALSE(start_future.Get());
+  EXPECT_FALSE(controller->IsActive());
+  EXPECT_FALSE(test_delegate->is_session_active());
+
+  // Dispatching a `ShellObserver` notification should not reach the stopped
+  // session.
+  Shell::Get()->NotifyFullscreenStateChanged(
+      /*is_fullscreen=*/false,
+      desks_util::GetActiveDeskContainerForRoot(Shell::GetPrimaryRootWindow()));
+
   test_delegate->set_is_allowed_by_dlp(true);
 }
 

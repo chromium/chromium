@@ -2915,6 +2915,9 @@ void CaptureModeController::OnDlpRestrictionCheckedAtSessionInit(
   capture_mode_session_ =
       CreateSession(session_type, this, GetBehavior(behavior_type));
   capture_mode_session_->Initialize();
+  if (!IsActive()) {
+    return;
+  }
   camera_controller_->OnCaptureSessionStarted();
 }
 

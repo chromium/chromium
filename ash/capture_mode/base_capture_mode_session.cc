@@ -13,6 +13,7 @@
 #include "ash/shell.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_item.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/aura/client/capture_client.h"
 #include "ui/compositor/layer_textured.h"
 #include "ui/wm/core/coordinate_conversion.h"
@@ -35,7 +36,12 @@ void BaseCaptureModeSession::Initialize() {
   layer()->SetName("BaseCaptureModeSession");
   layer()->SetFillsBoundsOpaquely(false);
 
+  base::WeakPtr<BaseCaptureModeSession> weak_ptr =
+      weak_ptr_factory_.GetWeakPtr();
   InitInternal();
+  if (!weak_ptr) {
+    return;
+  }
 
   // Selfie cam is not needed for the null session, but the recording will take
   // ownership if/when it starts.

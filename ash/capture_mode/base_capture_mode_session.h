@@ -58,7 +58,8 @@ class ASH_EXPORT BaseCaptureModeSession : public ui::LayerOwner,
   void set_can_exit_on_escape(bool value) { can_exit_on_escape_ = value; }
 
   // Initializes the capture mode session. This should be called right after the
-  // object is created.
+  // object is created. Subclass initialization may synchronously stop and
+  // destroy the session.
   void Initialize();
 
   // Shuts down the capture mode session. This should be called right before the
@@ -287,6 +288,8 @@ class ASH_EXPORT BaseCaptureModeSession : public ui::LayerOwner,
   // Handles subclass specific setup and cleanup.
   virtual void InitInternal() = 0;
   virtual void ShutdownInternal() = 0;
+
+  base::WeakPtrFactory<BaseCaptureModeSession> weak_ptr_factory_{this};
 };
 
 }  // namespace ash
