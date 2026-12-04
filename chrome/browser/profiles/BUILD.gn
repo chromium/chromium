@@ -157,7 +157,6 @@ source_set("misc") {
     "//components/webui/flags",
     "//components/zoom",
     "//content/public/browser",
-    "//media/mojo/services",
     "//net",
     "//sql",
     "//ui/base",

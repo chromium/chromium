@@ -458,7 +458,6 @@ include_rules = [
   "+media/media_buildflags.h",
   "+media/audio", # For media audio hang monitor.
   "+media/base",  # For media switches
-  "+media/capabilities", # For InMemoryVideoDecodeStatsDB
   "+media/cdm",
   "+media/gpu/buildflags.h",
   "+media/remoting/device_capability_checker.h",

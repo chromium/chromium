@@ -37,11 +37,14 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "media/base/media_switches.h"
+#include "media/base/video_codecs.h"
 #include "media/mojo/mojom/media_types.mojom.h"
 #include "media/mojo/services/video_decode_perf_history.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS)
@@ -334,6 +337,54 @@ IN_PROC_BROWSER_TEST_F(IncognitoBrowsingDataBrowserTest,
   }
   EXPECT_TRUE(is_smooth);
   EXPECT_TRUE(is_power_efficient);
+}
+
+IN_PROC_BROWSER_TEST_F(IncognitoBrowsingDataBrowserTest,
+                       VideoDecodePerfHistoryDoesNotInheritRegularHistory) {
+  media::mojom::PredictionFeatures features;
+  features.profile = media::VP8PROFILE_ANY;
+  features.video_size = gfx::Size(640, 480);
+  features.frames_per_sec = 30;
+
+  // Record software decoding without depending on playback timing or hardware
+  // decoder availability.
+  media::mojom::PredictionTargets targets;
+  targets.frames_decoded = 1000;
+  targets.frames_dropped = 0;
+  targets.frames_power_efficient = 0;
+  auto* regular_history =
+      GetRegularBrowser()->GetProfile()->GetVideoDecodePerfHistory();
+  base::test::TestFuture<void> saved;
+  regular_history->GetSaveCallback().Run(
+      ukm::kInvalidSourceId, /*is_top_frame=*/true, features, targets,
+      /*player_id=*/1, saved.GetCallback());
+  ASSERT_TRUE(saved.Wait());
+
+  base::test::TestFuture<bool, bool> regular_info;
+  regular_history->GetPerfInfo(media::mojom::PredictionFeatures::New(features),
+                               regular_info.GetCallback());
+  ASSERT_TRUE(regular_info.Wait());
+  EXPECT_TRUE(regular_info.Get<0>());
+  EXPECT_FALSE(regular_info.Get<1>());
+
+  // With no history of its own, Incognito should return the optimistic default,
+  // not the regular profile's prediction of software decoding.
+  base::test::TestFuture<bool, bool> incognito_info;
+  GetIncognitoBrowser()->GetProfile()->GetVideoDecodePerfHistory()->GetPerfInfo(
+      media::mojom::PredictionFeatures::New(features),
+      incognito_info.GetCallback());
+  ASSERT_TRUE(incognito_info.Wait());
+  EXPECT_TRUE(incognito_info.Get<0>());
+  EXPECT_TRUE(incognito_info.Get<1>());
+
+  RestartIncognitoBrowser();
+  incognito_info.Clear();
+  GetIncognitoBrowser()->GetProfile()->GetVideoDecodePerfHistory()->GetPerfInfo(
+      media::mojom::PredictionFeatures::New(features),
+      incognito_info.GetCallback());
+  ASSERT_TRUE(incognito_info.Wait());
+  EXPECT_TRUE(incognito_info.Get<0>());
+  EXPECT_TRUE(incognito_info.Get<1>());
 }
 
 // Verifies that cache is reset after restarting Incognito.

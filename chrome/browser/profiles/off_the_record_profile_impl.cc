@@ -87,8 +87,6 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/buildflags.h"
 #include "extensions/buildflags/buildflags.h"
-#include "media/capabilities/in_memory_video_decode_stats_db_impl.h"
-#include "media/mojo/services/video_decode_perf_history.h"
 #include "net/http/transport_security_state.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -513,24 +511,6 @@ OffTheRecordProfileImpl::GetBackgroundSyncController() {
 content::BrowsingDataRemoverDelegate*
 OffTheRecordProfileImpl::GetBrowsingDataRemoverDelegate() {
   return ChromeBrowsingDataRemoverDelegateFactory::GetForProfile(this);
-}
-
-std::unique_ptr<media::VideoDecodePerfHistory>
-OffTheRecordProfileImpl::CreateVideoDecodePerfHistory() {
-  // Use the original profile's DB to seed the OTR VideoDecodePerfHistory. The
-  // original DB is treated as read-only, while OTR playbacks will write stats
-  // to the InMemory version (cleared on profile destruction). Guest profiles
-  // don't have a root profile like incognito, meaning they don't have a seed
-  // DB to call on and we can just pass null.
-  media::VideoDecodeStatsDBProvider* seed_db_provider =
-      IsGuestSession() ? nullptr
-                       // Safely passing raw pointer to VideoDecodePerfHistory
-                       // because original profile will outlive this profile.
-                       : GetOriginalProfile()->GetVideoDecodePerfHistory();
-
-  auto stats_db =
-      std::make_unique<media::InMemoryVideoDecodeStatsDBImpl>(seed_db_provider);
-  return std::make_unique<media::VideoDecodePerfHistory>(std::move(stats_db));
 }
 
 content::FileSystemAccessPermissionContext*

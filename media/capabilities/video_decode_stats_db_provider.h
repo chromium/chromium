@@ -14,10 +14,9 @@ class VideoDecodeStatsDB;
 
 // Interface for extracting a pointer to the DB from its owner. DB lifetime is
 // assumed to match that of the provider. Callers must not use DB after provider
-// has been destroyed. This allows sharing a "seed" DB instance between an
-// Incognito profile and the original profile, which re-uses the in-memory
-// cache for that DB and avoids race conditions of instantiating a second DB
-// that reads the same files.
+// has been destroyed. This allows an InMemoryVideoDecodeStatsDBImpl to read
+// another owner's DB as a seed without instantiating a second DB that reads the
+// same files.
 class MEDIA_EXPORT VideoDecodeStatsDBProvider {
  public:
   // Request a pointer to the *initialized* DB owned by this provider. Call

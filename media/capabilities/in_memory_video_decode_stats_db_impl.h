@@ -25,15 +25,16 @@ class VideoDecodeStatsDBProvider;
 // privacy of off-the-record (OTR) browsing profiles (Guest and Incognito). It
 // also allows the MediaCapabilities API to behave the same both on and
 // off-the-record which prevents sites from detecting when users are OTR modes.
-// VideoDecodeStatsDBProvider gives incognito profiles a hook to read the stats
-// of the of the originating profile. Guest profiles are conceptually a blank
-// slate and will not have a "seed" DB.
+// An optional VideoDecodeStatsDBProvider supplies a read-only "seed" DB that is
+// queried for keys missing from the in-memory DB. Off-the-record
+// BrowserContexts pass no seed, so their predictions never reflect another
+// context's playback.
+// TODO(crbug.com/592511780): Remove seeding support; no caller passes a seed.
 class MEDIA_EXPORT InMemoryVideoDecodeStatsDBImpl : public VideoDecodeStatsDB {
  public:
   // |seed_db_provider| provides access to a seed (read-only) DB instance.
-  // Callers must ensure the |seed_db_provider| outlives this factory and any
-  // databases it creates via CreateDB(). |seed_db_provider| may be null when no
-  // seed DB is available.
+  // Callers must ensure the |seed_db_provider| outlives this object.
+  // |seed_db_provider| may be null when no seed DB is available.
   explicit InMemoryVideoDecodeStatsDBImpl(
       VideoDecodeStatsDBProvider* seed_db_provider);
 
@@ -78,14 +79,11 @@ class MEDIA_EXPORT InMemoryVideoDecodeStatsDBImpl : public VideoDecodeStatsDB {
   // Indicates whether initialization is completed.
   bool db_init_ = false;
 
-  // Lazily provides |seed_db_| from original profile. Owned by original profile
-  // and may be null.
+  // Lazily provides |seed_db_|. Owned by the caller and may be null.
   raw_ptr<VideoDecodeStatsDBProvider> seed_db_provider_ = nullptr;
 
-  // On-disk DB owned by the base profile for the off-the-record session. For
-  // incognito sessions, this will contain the original profile's stats. For
-  // guest sessions, this will be null (no notion of base profile). See
-  // |in_memory_db_|.
+  // Read-only DB from |seed_db_provider_|, or null when no seed is provided.
+  // See |in_memory_db_|.
   raw_ptr<VideoDecodeStatsDB> seed_db_ = nullptr;
 
   // In-memory DB, mapping VideoDescKey strings -> DecodeStatsEntries. This is

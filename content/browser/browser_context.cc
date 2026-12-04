@@ -514,7 +514,9 @@ BrowserContext::CreateVideoDecodePerfHistory() {
       kUseInMemoryDBDefault);
 
   std::unique_ptr<media::VideoDecodeStatsDB> stats_db;
-  if (use_in_memory_db) {
+  // Off-the-record contexts keep their statistics in memory, independent of
+  // any other context's history.
+  if (IsOffTheRecord() || use_in_memory_db) {
     stats_db = std::make_unique<media::InMemoryVideoDecodeStatsDBImpl>(nullptr);
   } else {
     auto* db_provider =
