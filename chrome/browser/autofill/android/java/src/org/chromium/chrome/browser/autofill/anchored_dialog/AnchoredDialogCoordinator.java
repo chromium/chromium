@@ -10,6 +10,7 @@ import android.view.View;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -42,6 +43,18 @@ public class AnchoredDialogCoordinator {
         mView.hide();
     }
 
+    /**
+     * Shows the content in the dialog.
+     *
+     * @param content The content to be shown.
+     * @return {@link ShowContentResult#SHOWN} if the content was shown (or is already shown), or
+     *     {@link ShowContentResult#QUEUED} if it was queued for display.
+     */
+    public @ShowContentResult int requestShowContentWithResult(BottomSheetContent content) {
+        return mMediator.requestShowContentWithResult(content);
+    }
+
+    // TODO(crbug.com/574436138): Remove once all callers migrate to requestShowContentWithResult.
     /**
      * Show the content in the dialog.
      *

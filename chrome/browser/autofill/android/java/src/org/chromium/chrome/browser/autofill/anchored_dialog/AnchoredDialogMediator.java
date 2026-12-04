@@ -11,6 +11,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -42,13 +43,14 @@ class AnchoredDialogMediator {
         mObservers.clear();
     }
 
-    boolean requestShowContent(BottomSheetContent content) {
+    @ShowContentResult
+    int requestShowContentWithResult(BottomSheetContent content) {
         BottomSheetContent currentContent = mModel.get(AnchoredDialogProperties.CONTENT);
         if (content == currentContent) { // The content is already shown.
-            return true;
+            return ShowContentResult.SHOWN;
         }
         if (mContentQueue.contains(content)) { // The content is already queued.
-            return false;
+            return ShowContentResult.QUEUED;
         }
         // Add the content to the queue.
         mContentQueue.add(content);
@@ -56,9 +58,14 @@ class AnchoredDialogMediator {
         // If there is no current content, show the content now.
         if (currentContent == null) {
             showNextContent();
-            return true;
+            return ShowContentResult.SHOWN;
         }
-        return false;
+        return ShowContentResult.QUEUED;
+    }
+
+    // TODO(crbug.com/574436138): Remove once all callers migrate to requestShowContentWithResult.
+    boolean requestShowContent(BottomSheetContent content) {
+        return requestShowContentWithResult(content) == ShowContentResult.SHOWN;
     }
 
     void hideContent(@Nullable BottomSheetContent content, @StateChangeReason int reason) {

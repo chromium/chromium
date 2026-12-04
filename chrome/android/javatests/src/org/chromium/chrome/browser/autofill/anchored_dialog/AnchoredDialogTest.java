@@ -40,10 +40,14 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.bottomsheet.TestBottomSheetContent;
 import org.chromium.ui.base.DeviceFormFactor;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** This class tests the functionality of the {@link AnchoredDialogCoordinator}. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -56,6 +60,7 @@ public class AnchoredDialogTest {
     public AutoResetCtaTransitTestRule mTestRule =
             ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
+    private final List<BottomSheetContent> mExtraContents = new ArrayList<>();
     private TestBottomSheetContent mContent;
     private AnchoredDialogCoordinator mCoordinator;
     @Mock private BottomSheetObserver mObserver;
@@ -82,6 +87,11 @@ public class AnchoredDialogTest {
         runOnUiThreadBlocking(
                 () -> {
                     mCoordinator.removeObserver(mObserver);
+                    for (int i = mExtraContents.size() - 1; i >= 0; i--) {
+                        mCoordinator.hideContent(mExtraContents.get(i), StateChangeReason.NONE);
+                    }
+                    mExtraContents.clear();
+                    mCoordinator.hideContent(mContent, StateChangeReason.NONE);
                 });
     }
 
@@ -168,6 +178,74 @@ public class AnchoredDialogTest {
         inOrder.verify(mObserver)
                 .onSheetStateChanged(SheetState.HIDDEN, StateChangeReason.INTERACTION_COMPLETE);
         inOrder.verify(mObserver).onSheetContentChanged(null);
+    }
+
+    @Test
+    @MediumTest
+    public void testRequestShowContentWithResult() {
+        InOrder inOrder = inOrder(mObserver);
+
+        // Show mContent in an empty dialog.
+        assertEquals(
+                ShowContentResult.SHOWN,
+                (int)
+                        runOnUiThreadBlocking(
+                                () -> mCoordinator.requestShowContentWithResult(mContent)));
+        inOrder.verify(mObserver).onSheetContentChanged(mContent);
+        inOrder.verify(mObserver).onSheetOpened(StateChangeReason.NONE);
+        inOrder.verify(mObserver).onSheetStateChanged(SheetState.FULL, StateChangeReason.NONE);
+        clearInvocations(mObserver);
+
+        // Re-requesting the currently shown content returns SHOWN without re-notifying observers.
+        assertEquals(
+                ShowContentResult.SHOWN,
+                (int)
+                        runOnUiThreadBlocking(
+                                () -> mCoordinator.requestShowContentWithResult(mContent)));
+        verifyNoInteractions(mObserver);
+
+        // Requesting different content while mContent is showing queues it.
+        final TestBottomSheetContent newContent =
+                runOnUiThreadBlocking(
+                        () ->
+                                new TestBottomSheetContent(
+                                        mTestRule.getActivity(),
+                                        BottomSheetContent.ContentPriority.HIGH,
+                                        false));
+        mExtraContents.add(newContent);
+        assertEquals(
+                ShowContentResult.QUEUED,
+                (int)
+                        runOnUiThreadBlocking(
+                                () -> mCoordinator.requestShowContentWithResult(newContent)));
+        verifyNoInteractions(mObserver);
+
+        // Re-requesting already-queued content returns QUEUED without duplicating it in the queue.
+        assertEquals(
+                ShowContentResult.QUEUED,
+                (int)
+                        runOnUiThreadBlocking(
+                                () -> mCoordinator.requestShowContentWithResult(newContent)));
+        verifyNoInteractions(mObserver);
+
+        // Hide mContent and verify queued newContent is shown.
+        runOnUiThreadBlocking(() -> mCoordinator.hideContent(mContent, StateChangeReason.NONE));
+        inOrder.verify(mObserver).onSheetClosed(StateChangeReason.NONE);
+        inOrder.verify(mObserver).onSheetStateChanged(SheetState.HIDDEN, StateChangeReason.NONE);
+        inOrder.verify(mObserver).onSheetContentChanged(null);
+        inOrder.verify(mObserver).onSheetContentChanged(newContent);
+        inOrder.verify(mObserver).onSheetOpened(StateChangeReason.NONE);
+        inOrder.verify(mObserver).onSheetStateChanged(SheetState.FULL, StateChangeReason.NONE);
+        clearInvocations(mObserver);
+
+        // Hide newContent and verify it is not shown a second time.
+        runOnUiThreadBlocking(
+                () -> mCoordinator.hideContent(newContent, StateChangeReason.INTERACTION_COMPLETE));
+        inOrder.verify(mObserver).onSheetClosed(StateChangeReason.INTERACTION_COMPLETE);
+        inOrder.verify(mObserver)
+                .onSheetStateChanged(SheetState.HIDDEN, StateChangeReason.INTERACTION_COMPLETE);
+        inOrder.verify(mObserver).onSheetContentChanged(null);
+        inOrder.verifyNoMoreInteractions();
     }
 
     @Test

@@ -12,6 +12,7 @@ import org.chromium.chrome.browser.autofill.anchored_dialog.AnchoredDialogCoordi
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -23,6 +24,12 @@ public class AutofillSheetUiControllerFactory {
 
         BottomSheetAdapter(BottomSheetController controller) {
             mController = controller;
+        }
+
+        @Override
+        public @ShowContentResult int requestShowContentWithResult(
+                BottomSheetContent content, boolean animate) {
+            return mController.requestShowContentWithResult(content, animate);
         }
 
         @Override
@@ -60,6 +67,12 @@ public class AutofillSheetUiControllerFactory {
 
         AnchoredDialogAdapter(AnchoredDialogCoordinator controller) {
             mController = controller;
+        }
+
+        @Override
+        public @ShowContentResult int requestShowContentWithResult(
+                BottomSheetContent content, boolean animate) {
+            return mController.requestShowContentWithResult(content);
         }
 
         @Override
