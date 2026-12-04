@@ -5,12 +5,15 @@
 #ifndef CHROME_BROWSER_WEB_APPLICATIONS_OS_INTEGRATION_WEB_APP_SHORTCUT_LINUX_H_
 #define CHROME_BROWSER_WEB_APPLICATIONS_OS_INTEGRATION_WEB_APP_SHORTCUT_LINUX_H_
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "ui/gfx/image/image_family.h"
 #include "url/gurl.h"
 
@@ -18,6 +21,12 @@ namespace base {
 class FilePath;
 class Environment;
 }  // namespace base
+
+#if BUILDFLAG(USE_DBUS)
+namespace dbus_utils {
+class Variant;
+}  // namespace dbus_utils
+#endif
 
 namespace web_app {
 
@@ -127,7 +136,25 @@ void PreparePortalInstallOnUIThread(
     GURL target_url,
     base::OnceCallback<void(std::optional<std::string> token)> callback);
 
+// Runs `callback` on the calling sequence with whether shortcuts created on the
+// desktop are shown to the user. They aren't if the desktop directory doesn't
+// exist, on Pantheon, on GNOME Shell without a desktop icons extension, or in a
+// Flatpak. Must be called on the UI thread.
+void IsDesktopShortcutSupported(base::OnceCallback<void(bool)> callback);
+
+// Makes `IsDesktopShortcutSupported()` synchronously return `supported`.
+base::AutoReset<std::optional<bool>> SetDesktopShortcutSupportedForTesting(
+    bool supported);
+
 namespace internals {
+
+#if BUILDFLAG(USE_DBUS)
+// Returns whether `extensions`, the result of GNOME Shell's ListExtensions
+// D-Bus method, contains an active extension that shows desktop icons.
+bool HasActiveDesktopIconsExtension(
+    std::map<std::string, std::map<std::string, dbus_utils::Variant>>
+        extensions);
+#endif
 
 // Returns the shortcuts that match profile for |profile_path| and
 // web app with id |appid| using the default environment.

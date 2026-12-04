@@ -7,13 +7,16 @@
 #include <fcntl.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/barrier_callback.h"
 #include "base/check_is_test.h"
+#include "base/containers/fixed_flat_set.h"
 #include "base/environment.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -41,8 +44,10 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/version_info/nix/version_extra_utils.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/web_applications/os_integration/dynamic_launcher_portal.h"
@@ -59,6 +64,15 @@
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_util.h"
+
+#if BUILDFLAG(USE_DBUS)
+#include "components/dbus/thread_linux/dbus_thread_linux.h"
+#include "components/dbus/utils/call_method.h"
+#include "components/dbus/utils/variant.h"
+#include "dbus/bus.h"
+#include "dbus/object_path.h"
+#include "dbus/object_proxy.h"
+#endif
 
 namespace web_app {
 
@@ -512,6 +526,15 @@ bool CreateShortcutInApplicationsMenuLegacy(
     return true;
   }
 
+  // The applications directory may not exist yet in a new home directory, and
+  // not every xdg-desktop-menu version creates it.
+  if (!base::CreateDirectory(
+          shell_integration_linux::GetHostXDGDataWriteLocation(env).Append(
+              "applications"))) {
+    RecordCreateShortcut(CreateShortcutResult::kFailToInstallShortcut);
+    return false;
+  }
+
   base::ScopedTempDir temp_dir;
   if (!temp_dir.CreateUniqueTempDir()) {
     RecordCreateShortcut(CreateShortcutResult::kFailToCreateTempDir);
@@ -723,6 +746,103 @@ void PreparePortalInstallOnUIThread(
       },
       std::move(portal), std::move(display_name), std::move(icon_bytes),
       std::move(target_url), std::move(callback)));
+}
+
+namespace {
+
+std::optional<bool> g_desktop_shortcut_supported_for_testing;
+
+// Returns whether the desktop directory exists and isn't disabled.
+bool IsDesktopDirectoryUsable() {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  std::unique_ptr<base::Environment> env = base::Environment::Create();
+  base::FilePath desktop_path =
+      shell_integration_linux::GetHostDesktopDirectory(env.get());
+  base::FilePath home = shell_integration_linux::GetSnapRealHome(env.get());
+  if (home.empty()) {
+    home = base::GetHomeDir();
+  }
+  // xdg-user-dirs disables a directory by setting it to the home directory.
+  return !desktop_path.empty() &&
+         desktop_path.StripTrailingSeparators() !=
+             home.StripTrailingSeparators() &&
+         base::DirectoryExists(desktop_path);
+}
+
+#if BUILDFLAG(USE_DBUS)
+void OnGnomeShellExtensionsListed(
+    base::OnceCallback<void(bool)> callback,
+    dbus_utils::CallMethodResultSig<"a{sa{sv}}"> result) {
+  // Without GNOME Shell (e.g. GNOME Flashback or MATE), the desktop is drawn by
+  // the file manager, which shows icons.
+  if (!result.has_value()) {
+    std::move(callback).Run(true);
+    return;
+  }
+  std::move(callback).Run(internals::HasActiveDesktopIconsExtension(
+      std::get<0>(std::move(*result))));
+}
+
+void CheckGnomeShellDesktopIcons(base::OnceCallback<void(bool)> callback,
+                                 bool desktop_directory_usable) {
+  if (!desktop_directory_usable) {
+    std::move(callback).Run(false);
+    return;
+  }
+  scoped_refptr<dbus::Bus> bus = dbus_thread_linux::GetSharedSessionBus();
+  if (!bus) {
+    std::move(callback).Run(true);
+    return;
+  }
+  // Not org.gnome.Shell.Extensions, which is D-Bus activatable.
+  dbus::ObjectProxy* proxy = bus->GetObjectProxy(
+      "org.gnome.Shell", dbus::ObjectPath("/org/gnome/Shell"));
+  dbus_utils::CallMethod<"", "a{sa{sv}}">(
+      proxy, "org.gnome.Shell.Extensions", "ListExtensions",
+      base::BindOnce(&OnGnomeShellExtensionsListed, std::move(callback)));
+}
+#endif  // BUILDFLAG(USE_DBUS)
+
+}  // namespace
+
+void IsDesktopShortcutSupported(base::OnceCallback<void(bool)> callback) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (g_desktop_shortcut_supported_for_testing.has_value()) {
+    std::move(callback).Run(*g_desktop_shortcut_supported_for_testing);
+    return;
+  }
+  // `OsIntegrationTestOverride` verifies shortcuts on the fake desktop.
+  if (OsIntegrationTestOverride::Get()) {
+    std::move(callback).Run(true);
+    return;
+  }
+  std::unique_ptr<base::Environment> env = base::Environment::Create();
+  base::nix::DesktopEnvironment desktop =
+      base::nix::GetDesktopEnvironment(env.get());
+  // Pantheon doesn't show desktop icons, and a Flatpak's launchers can't be
+  // started from the host desktop.
+  if (desktop == base::nix::DESKTOP_ENVIRONMENT_PANTHEON ||
+      base::nix::GetAppSandbox() == base::nix::AppSandbox::kFlatpak) {
+    std::move(callback).Run(false);
+    return;
+  }
+#if BUILDFLAG(USE_DBUS)
+  // GNOME Shell only shows desktop icons with an extension.
+  if (desktop == base::nix::DESKTOP_ENVIRONMENT_GNOME) {
+    callback =
+        base::BindOnce(&CheckGnomeShellDesktopIcons, std::move(callback));
+  }
+#endif
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
+      base::BindOnce(&IsDesktopDirectoryUsable), std::move(callback));
+}
+
+base::AutoReset<std::optional<bool>> SetDesktopShortcutSupportedForTesting(
+    bool supported) {
+  return base::AutoReset<std::optional<bool>>(
+      &g_desktop_shortcut_supported_for_testing, supported);
 }
 
 DesktopActionInfo::DesktopActionInfo() = default;
@@ -1546,6 +1666,30 @@ void FinishPortalInstall(base::FilePath applications_dir,
                                std::move(legacy_install), std::move(callback),
                                portal_success);
 }
+
+#if BUILDFLAG(USE_DBUS)
+bool HasActiveDesktopIconsExtension(
+    std::map<std::string, std::map<std::string, dbus_utils::Variant>>
+        extensions) {
+  static constexpr auto kDesktopIconsExtensions =
+      base::MakeFixedFlatSet<std::string_view>({
+          "ding@rastersoft.com",
+          "gtk4-ding@smedius.gitlab.com",
+          "desktop-icons@csoriano",
+          "zorin-desktop-icons@zorinos.com",
+      });
+  // ExtensionState.ACTIVE (named ENABLED before GNOME 45).
+  constexpr double kExtensionStateActive = 1;
+  for (auto& [uuid, properties] : extensions) {
+    auto state = properties.find("state");
+    if (kDesktopIconsExtensions.contains(uuid) && state != properties.end() &&
+        std::move(state->second).Take<double>() == kExtensionStateActive) {
+      return true;
+    }
+  }
+  return false;
+}
+#endif  // BUILDFLAG(USE_DBUS)
 
 }  // namespace internals
 

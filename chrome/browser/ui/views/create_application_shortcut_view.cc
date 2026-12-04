@@ -35,6 +35,12 @@
 #include "chrome/installer/util/taskbar_util.h"
 #endif  // BUILDFLAG(IS_WIN)
 
+#if BUILDFLAG(IS_LINUX)
+#include "chrome/browser/web_applications/os_integration/web_app_shortcut_linux.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/window/non_client_view.h"
+#endif  // BUILDFLAG(IS_LINUX)
+
 namespace chrome {
 
 void ShowCreateChromeAppShortcutsDialog(
@@ -116,6 +122,11 @@ CreateChromeApplicationShortcutView::CreateChromeApplicationShortcutView(
   SetCancelCallback(base::BindOnce(canceled, base::Unretained(this)));
   SetCloseCallback(base::BindOnce(canceled, base::Unretained(this)));
   InitControls();
+#if BUILDFLAG(IS_LINUX)
+  web_app::IsDesktopShortcutSupported(base::BindOnce(
+      &CreateChromeApplicationShortcutView::OnDesktopShortcutSupportDetermined,
+      weak_ptr_factory_.GetWeakPtr()));
+#endif
 }
 
 CreateChromeApplicationShortcutView::~CreateChromeApplicationShortcutView() =
@@ -181,12 +192,15 @@ bool CreateChromeApplicationShortcutView::IsDialogButtonEnabled(
     return true;  // It's always possible to cancel out of creating a shortcut.
   }
 
-  if (!shortcut_info_) {
-    return false;  // Dialog's not ready because app info hasn't been loaded.
+  if (!shortcut_info_ || !desktop_support_determined_) {
+    // Dialog's not ready because app info or desktop shortcut support isn't
+    // known yet.
+    return false;
   }
 
   // One of the three location checkboxes must be checked:
-  return desktop_check_box_->GetChecked() ||
+  return (desktop_check_box_->GetVisible() &&
+          desktop_check_box_->GetChecked()) ||
          (menu_check_box_ && menu_check_box_->GetChecked()) ||
          (quick_launch_check_box_ && quick_launch_check_box_->GetChecked());
 }
@@ -209,7 +223,8 @@ void CreateChromeApplicationShortcutView::OnDialogAccepted() {
   }
 
   web_app::ShortcutLocations creation_locations;
-  creation_locations.on_desktop = desktop_check_box_->GetChecked();
+  creation_locations.on_desktop =
+      desktop_check_box_->GetVisible() && desktop_check_box_->GetChecked();
   if (menu_check_box_ && menu_check_box_->GetChecked()) {
     creation_locations.applications_menu_location =
         web_app::APP_MENU_LOCATION_SUBDIR_CHROMEAPPS;
@@ -261,6 +276,21 @@ void CreateChromeApplicationShortcutView::CheckboxPressed(
   prefs_->SetBoolean(pref_path, checkbox->GetChecked());
   DialogModelChanged();
 }
+
+#if BUILDFLAG(IS_LINUX)
+void CreateChromeApplicationShortcutView::OnDesktopShortcutSupportDetermined(
+    bool supported) {
+  desktop_support_determined_ = true;
+  if (!supported) {
+    desktop_check_box_->SetVisible(false);
+    // The widget doesn't exist yet if the result was known synchronously.
+    if (views::Widget* widget = GetWidget()) {
+      widget->SetSize(widget->non_client_view()->GetPreferredSize());
+    }
+  }
+  DialogModelChanged();
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 void CreateChromeApplicationShortcutView::OnAppInfoLoaded(
     std::unique_ptr<web_app::ShortcutInfo> shortcut_info) {

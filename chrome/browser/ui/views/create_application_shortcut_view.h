@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/web_applications/os_integration/web_app_shortcut.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -74,16 +75,24 @@ class CreateChromeApplicationShortcutView : public views::DialogDelegateView {
   // Called when the app's ShortcutInfo (with icon) is loaded.
   void OnAppInfoLoaded(std::unique_ptr<web_app::ShortcutInfo> shortcut_info);
 
+#if BUILDFLAG(IS_LINUX)
+  // Hides the desktop option if desktop shortcuts wouldn't be shown.
+  void OnDesktopShortcutSupportDetermined(bool supported);
+#endif
+
   void OnDialogAccepted();
 
   raw_ptr<Profile> profile_;
   raw_ptr<PrefService> prefs_;
   bool is_extension_;
+  // Whether the visibility of `desktop_check_box_` is final.
+  bool desktop_support_determined_ = !BUILDFLAG(IS_LINUX);
 
   base::OnceCallback<void(bool)> close_callback_;
 
-  // May be null if the platform doesn't support a particular location.
+  // Hidden if the platform doesn't support desktop shortcuts.
   raw_ptr<views::Checkbox> desktop_check_box_ = nullptr;
+  // May be null if the platform doesn't support a particular location.
   raw_ptr<views::Checkbox> menu_check_box_ = nullptr;
   raw_ptr<views::Checkbox> quick_launch_check_box_ = nullptr;
 

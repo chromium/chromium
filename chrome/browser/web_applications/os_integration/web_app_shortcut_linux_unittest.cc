@@ -29,6 +29,7 @@
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_test_override.h"
 #include "chrome/browser/web_applications/os_integration/web_app_shortcut.h"
@@ -47,6 +48,10 @@
 #include "ui/gfx/image/image_family.h"
 #include "ui/gfx/image/image_skia.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(USE_DBUS)
+#include "components/dbus/utils/variant.h"
+#endif
 
 namespace web_app {
 
@@ -756,6 +761,28 @@ TEST_P(WebAppShortcutLinuxTest,
         base::ReadFileToString(autostart_shortcut_path, &actual_contents));
     EXPECT_EQ(expected_contents, actual_contents);
   }
+}
+
+TEST_P(WebAppShortcutLinuxTest,
+       CreateApplicationsMenuShortcutCreatesApplicationsDir) {
+  ASSERT_TRUE(base::DeletePathRecursively(GetApplicationsPath()));
+
+  bool applications_dir_existed_on_install = false;
+  SetLaunchXdgUtilityForTesting(base::BindLambdaForTesting(
+      [&](const std::vector<std::string>& argv, int* exit_code) -> bool {
+        if (argv[0] == "xdg-desktop-menu" && argv[1] == "install") {
+          applications_dir_existed_on_install =
+              base::DirectoryExists(GetApplicationsPath());
+        }
+        *exit_code = 0;
+        return true;
+      }));
+
+  ShortcutLocations locations;
+  locations.applications_menu_location = APP_MENU_LOCATION_SUBDIR_CHROMEAPPS;
+  EXPECT_TRUE(CreateDesktopShortcutForTest(*GetShortcutInfo(), locations));
+  EXPECT_TRUE(applications_dir_existed_on_install);
+  SetLaunchXdgUtilityForTesting(LaunchXdgUtilityForTesting());
 }
 
 TEST_P(WebAppShortcutLinuxTest, CreateDesktopShortcutEmptyExtension) {
@@ -1535,5 +1562,25 @@ TEST_P(WebAppShortcutLinuxSnapTest, RelativeRealHomeUsesXdgUtils) {
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(WebAppShortcutLinuxSnapTest);
+
+#if BUILDFLAG(USE_DBUS)
+TEST(WebAppShortcutLinuxDesktopIconsTest, HasActiveDesktopIconsExtension) {
+  auto list_extensions = [](const std::string& uuid, double state) {
+    std::map<std::string, std::map<std::string, dbus_utils::Variant>>
+        extensions;
+    extensions["status-icons@gnome-shell-extensions.gcampax.github.com"]
+              ["state"] = dbus_utils::Variant::Wrap<"d">(1.0);
+    extensions[uuid]["state"] = dbus_utils::Variant::Wrap<"d">(state);
+    return extensions;
+  };
+  // GNOME Shell's ExtensionState is 1 for active and 2 for inactive.
+  EXPECT_TRUE(internals::HasActiveDesktopIconsExtension(
+      list_extensions("ding@rastersoft.com", 1)));
+  EXPECT_FALSE(internals::HasActiveDesktopIconsExtension(
+      list_extensions("ding@rastersoft.com", 2)));
+  EXPECT_FALSE(internals::HasActiveDesktopIconsExtension(
+      list_extensions("other@example.com", 1)));
+}
+#endif  // BUILDFLAG(USE_DBUS)
 
 }  // namespace web_app
