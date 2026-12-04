@@ -247,10 +247,10 @@ export function sortViews(views: chrome.developerPrivate.ExtensionView[]):
       case ViewType.BACKGROUND_CONTENTS:
       case ViewType.COMPONENT:
       case ViewType.DEVELOPER_TOOLS:
-      case ViewType.EXTENSION_DIALOG:
       case ViewType.EXTENSION_GUEST:
       case ViewType.EXTENSION_POPUP:
       case ViewType.EXTENSION_SIDE_PANEL:
+      case ViewType.OFFSCREEN_DOCUMENT:
       case ViewType.TAB_CONTENTS:
         return 0;
       default:

@@ -28,20 +28,22 @@ declare global {
         UNKNOWN = 'UNKNOWN',
       }
 
+      // LINT.IfChange(ViewType)
       export enum ViewType {
         APP_WINDOW = 'APP_WINDOW',
         BACKGROUND_CONTENTS = 'BACKGROUND_CONTENTS',
         COMPONENT = 'COMPONENT',
         EXTENSION_BACKGROUND_PAGE = 'EXTENSION_BACKGROUND_PAGE',
-        EXTENSION_DIALOG = 'EXTENSION_DIALOG',
         EXTENSION_GUEST = 'EXTENSION_GUEST',
         EXTENSION_POPUP = 'EXTENSION_POPUP',
         EXTENSION_SERVICE_WORKER_BACKGROUND =
             'EXTENSION_SERVICE_WORKER_BACKGROUND',
         TAB_CONTENTS = 'TAB_CONTENTS',
+        OFFSCREEN_DOCUMENT = 'OFFSCREEN_DOCUMENT',
         EXTENSION_SIDE_PANEL = 'EXTENSION_SIDE_PANEL',
         DEVELOPER_TOOLS = 'DEVELOPER_TOOLS',
       }
+      // LINT.ThenChange(//chrome/common/extensions/api/developer_private.webidl:ViewType)
 
       export enum ErrorType {
         MANIFEST = 'MANIFEST',
