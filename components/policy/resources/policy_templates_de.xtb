@@ -10059,9 +10059,6 @@ Die Richtlinie kann folgendermaßen konfiguriert werden:
 Ist diese Richtlinie nicht konfiguriert oder auf „Keine“ oder „Nutzer entscheiden lassen“ gesetzt, können Nutzer die automatische Zeitzonenerkennung über die normalen Steuerelemente unter <ph name="OS_SETTINGS_URL" /> verwalten.
 
 Hinweis: Wenn du diese Richtlinie verwendest, um die Zeitzone automatisch zu ermitteln, denke daran, die Richtlinie „<ph name="CROS_GLS_POLICY_NAME" />“ auf „<ph name="GLS_ALLOWED" />“ oder „<ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />“ zu setzen.</translation>
-<translation id="7179187054027029272">Wenn die Richtlinie auf "True" gesetzt oder nicht konfiguriert ist, steht Nutzern, Apps und Erweiterungen mit entsprechenden Berechtigungen der Vollbildmodus (in dem nur Webinhalte angezeigt werden) zur Verfügung.
-
-      Ist sie auf "False" gesetzt, können Nutzer, Apps und Erweiterungen nicht in den Vollbildmodus wechseln.</translation>
 <translation id="7180529638251181928">Eingeschränkten Modus in <ph name="YOUTUBE_PRODUCT_NAME" /> nicht erzwingen</translation>
 <translation id="718126088895133062">Mit dieser Richtlinie wird die Nutzer-ID zur <ph name="PLUGIN_VM_NAME" />-Lizenzierung für dieses Gerät angegeben.</translation>
 <translation id="7182622189057326705">Diese Richtlinie wird nicht mehr unterstützt und hat keine Auswirkungen, da die Funktion „Geteilte Zwischenablage“ aus Chrome entfernt wurde.

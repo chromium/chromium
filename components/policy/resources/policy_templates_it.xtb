@@ -10242,9 +10242,6 @@ Se la policy viene impostata su:
 Se la policy non viene configurata, viene impostata su Consenti agli utenti di decidere o su Nessuno, gli utenti possono gestire il rilevamento automatico del fuso orario usando i normali controlli in <ph name="OS_SETTINGS_URL" />.
 
 Nota: se utilizzi questa policy per risolvere automaticamente il fuso orario, non dimenticare di impostare la policy <ph name="CROS_GLS_POLICY_NAME" /> su <ph name="GLS_ALLOWED" /> o <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />.</translation>
-<translation id="7179187054027029272">Se la policy è impostata su True o se non viene configurata, con le autorizzazioni adeguate, gli utenti, le app e le estensioni possono utilizzare la modalità a schermo intero (in cui vengono visualizzati solo i contenuti web).
-
-      Se la policy è impostata su False, gli utenti, le app e le estensioni non possono utilizzare la modalità a schermo intero.</translation>
 <translation id="7180529638251181928">Non forzare l'applicazione della Modalità con restrizioni su <ph name="YOUTUBE_PRODUCT_NAME" /></translation>
 <translation id="718126088895133062">Questa policy consente di specificare l'ID utente della licenza <ph name="PLUGIN_VM_NAME" /> di questo dispositivo.</translation>
 <translation id="7182622189057326705">Questa policy è deprecata e non ha alcun effetto, in quanto la funzionalità Appunti condivisi è stata rimossa da Chrome.

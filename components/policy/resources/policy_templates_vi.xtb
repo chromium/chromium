@@ -10286,9 +10286,6 @@ Giá trị chính sách là danh sách chứng chỉ X.509 được mã hoá bas
 Nếu bạn không đặt chính sách, đặt thành Để người dùng quyết định hoặc thành Không có thì người dùng có thể kiểm soát tính năng tự động phát hiện múi giờ bằng các chế độ kiểm soát thông thường trong <ph name="OS_SETTINGS_URL" />.
 
 Lưu ý: Nếu bạn đang dùng chính sách này để hệ thống tự động phân giải dữ liệu múi giờ, hãy nhớ đặt chính sách <ph name="CROS_GLS_POLICY_NAME" /> thành <ph name="GLS_ALLOWED" /> hoặc <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />.</translation>
-<translation id="7179187054027029272">Nếu bạn đặt chính sách này thành True hoặc không đặt chính sách này, thì người dùng, ứng dụng và tiện ích có thể chuyển sang chế độ Toàn màn hình (trong đó chỉ hiển thị nội dung web) khi có các quyền thích hợp.
-
-      Nếu bạn đặt chính sách này thành False, thì người dùng, ứng dụng và tiện ích không thể chuyển sang chế độ Toàn màn hình.</translation>
 <translation id="7180529638251181928">Không buộc sử dụng Chế độ hạn chế trên <ph name="YOUTUBE_PRODUCT_NAME" /></translation>
 <translation id="718126088895133062">Chính sách này chỉ định mã người dùng cấp phép <ph name="PLUGIN_VM_NAME" /> cho thiết bị này.</translation>
 <translation id="7182622189057326705">Chính sách này không còn được dùng nữa và không có hiệu lực vì tính năng Bảng nhớ tạm dùng chung đã bị loại bỏ khỏi Chrome.

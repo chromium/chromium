@@ -9826,9 +9826,6 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如果未設定、設為讓使用者決定或設為 None，使用者將可透過 <ph name="OS_SETTINGS_URL" /> 中的一般控制選項控制自動偵測時區功能。
 
 注意：如果使用這項政策自動解析時區，請記得將 <ph name="CROS_GLS_POLICY_NAME" /> 政策設為 <ph name="GLS_ALLOWED" /> 或 <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />。</translation>
-<translation id="7179187054027029272">如果將這項政策設為 True 或不設定，具有適當權限的使用者、應用程式和擴充功能將可進入全螢幕模式 (僅顯示網頁內容)。
-
-      如果將這項政策設為 False，使用者、應用程式和擴充功能將無法進入全螢幕模式。</translation>
 <translation id="7180529638251181928">不強制執行 <ph name="YOUTUBE_PRODUCT_NAME" /> 嚴格篩選模式</translation>
 <translation id="718126088895133062">這項政策會為這部裝置指定 <ph name="PLUGIN_VM_NAME" /> 授權使用者 ID。</translation>
 <translation id="7182622189057326705">由於 Chrome 已移除「剪貼簿共用」功能，這項政策已淘汰且不再具有任何效力。

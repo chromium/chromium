@@ -10484,9 +10484,6 @@ Se a política for definida como:
 Se a política não for definida, especifique a opção "Deixar os usuários decidirem" ou defina como "Nenhuma". Assim, os usuários controlarão a detecção automática de fuso horário usando os controles normais em <ph name="OS_SETTINGS_URL" />.
 
 Observação: se você estiver usando esta política para resolver o fuso horário automaticamente, não se esqueça de definir a política <ph name="CROS_GLS_POLICY_NAME" /> como <ph name="GLS_ALLOWED" /> ou <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />.</translation>
-<translation id="7179187054027029272">Se a política for definida como verdadeira ou não for definida, com as permissões adequadas, os usuários, apps e extensões poderão entrar no modo de tela cheia para que só o conteúdo da Web seja exibido.
-
-      Se ela for definida como falsa, os usuários, apps e extensões não poderão entrar no modo de tela cheia.</translation>
 <translation id="7180529638251181928">Não aplicar o Modo Restrito no <ph name="YOUTUBE_PRODUCT_NAME" /></translation>
 <translation id="718126088895133062">Esta política especifica o código de licenciamento do usuário do <ph name="PLUGIN_VM_NAME" /> para este dispositivo.</translation>
 <translation id="7182622189057326705">Esta política foi descontinuada e não tem efeito porque o recurso de área de transferência compartilhada foi removido do Chrome.

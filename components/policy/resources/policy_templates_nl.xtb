@@ -10027,9 +10027,6 @@ Je kunt het beleid instellen op:
 Als je het beleid niet instelt, 'Gebruikers laten bepalen' instelt of het beleid instelt op Geen, bepalen gebruikers de automatische tijdzonedetectie via de normale opties in <ph name="OS_SETTINGS_URL" />.
 
 Opmerking: Als je dit beleid gebruikt om de tijdzone automatisch te wijzigen, moet je niet vergeten het beleid <ph name="CROS_GLS_POLICY_NAME" /> in te stellen op <ph name="GLS_ALLOWED" /> of <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />.</translation>
-<translation id="7179187054027029272">Als je het beleid instelt op 'True' of niet instelt, kunnen gebruikers, apps en extensies (met de juiste rechten) de modus voor volledig scherm openen, waarin uitsluitend webcontent wordt weergegeven.
-
-      Als je het beleid instelt op 'False', kunnen gebruikers, apps en extensies de modus voor volledig scherm niet openen.</translation>
 <translation id="7180529638251181928">Beperkte modus niet afdwingen op <ph name="YOUTUBE_PRODUCT_NAME" /></translation>
 <translation id="718126088895133062">Met dit beleid wordt de licentiegebruikers-ID voor <ph name="PLUGIN_VM_NAME" /> voor dit apparaat opgegeven.</translation>
 <translation id="7182622189057326705">Dit beleid is beëindigd en heeft geen effect omdat de functie voor gedeeld klembord is verwijderd uit Chrome.

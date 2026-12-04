@@ -10500,9 +10500,6 @@ El comportamiento varía según el valor con el que se establezca la política:
 Si no la estableces o la estableces como Dejar que los usuarios decidan o Ninguno, los usuarios podrán administrar la detección automática de la zona horaria con los controles normales que se encuentran en <ph name="OS_SETTINGS_URL" />.
 
 Nota: Si utilizas esta política para definir la zona horaria de forma automática, no olvides establecer la política <ph name="CROS_GLS_POLICY_NAME" /> como <ph name="GLS_ALLOWED" /> o <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />.</translation>
-<translation id="7179187054027029272">Si estableces la política como verdadera o no la estableces, los usuarios, las apps y las extensiones que cuenten con los permisos correspondientes podrán acceder al modo de pantalla completa (en el cual solo aparece el contenido web).
-
-      Si la estableces como falsa, los usuarios, las apps y las extensiones no podrán acceder al modo de pantalla completa.</translation>
 <translation id="7180529638251181928">No aplicar el modo restringido en <ph name="YOUTUBE_PRODUCT_NAME" /></translation>
 <translation id="718126088895133062">Esta política especifica el ID de usuario de la licencia de <ph name="PLUGIN_VM_NAME" /> para este dispositivo.</translation>
 <translation id="7182622189057326705">Esta política quedó obsoleta y no tiene efecto porque se quitó la función de portapapeles compartido de Chrome.

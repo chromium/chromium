@@ -8059,7 +8059,7 @@ IP 地址空间覆盖有两种形式：
 <translation id="6075316301208933536">如果 <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> 设为<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />，您便可通过设置 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 根据电池充电百分比自定义电池停止充电的时间。<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> 必须比 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 低至少 5 个百分点。
 
       如果您未设置此政策，系统会采用<ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" />电池充电模式。</translation>
-<translation id="6077759101739558312">如果此政策已启用，“安全浏览”功能将会信任您指定的网域。此功能将不会检查这类网域是否含有危险资源（例如钓鱼式攻击、恶意软件或垃圾软件）。“安全浏览”功能的下载保护服务（iOS 上不支持）将不会检查托管在这类网域上的下载内容。此功能的密码保护服务将不会检查密码重用情况。
+<translation id="6077759101739558312">如果启用此政策，“安全浏览”功能将信任您指定的网域，不会检查这类网域是否含有危险资源（例如钓鱼式攻击、恶意软件或垃圾软件）。“安全浏览”的下载保护服务（iOS 上不支持）将不会检查托管在这类网域上的下载内容，密码保护服务也将不会检查密码重用情况。
 
 如果未设置此政策，系统便会将默认开启的“安全浏览”保护功能应用于所有资源。
 
@@ -9977,9 +9977,6 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 如果此政策未设置、设为“由用户决定”或设为“无”，用户便可使用 <ph name="OS_SETTINGS_URL" /> 中的常规控件来控制“自动检测时区”功能。
 
 注意：如果您要使用此政策自动解析时区，请记得将 <ph name="CROS_GLS_POLICY_NAME" /> 政策设为 <ph name="GLS_ALLOWED" /> 或 <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />。</translation>
-<translation id="7179187054027029272">如果此政策设为 True 或未设置，具有适当权限的用户、应用和扩展程序可进入全屏模式（在该模式下系统只显示网页内容）。
-
-      如果此政策设为 False，用户、应用和扩展程序均无法进入全屏模式。</translation>
 <translation id="7180529638251181928">不强制启用 <ph name="YOUTUBE_PRODUCT_NAME" /> 受限模式</translation>
 <translation id="718126088895133062">此政策旨在为该设备指定 <ph name="PLUGIN_VM_NAME" /> 许可用户 ID。</translation>
 <translation id="7182622189057326705">此政策已被弃用，不会产生任何效力，因为 Chrome 已移除“共享剪贴板”功能。

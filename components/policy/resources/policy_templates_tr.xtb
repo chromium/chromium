@@ -10262,9 +10262,6 @@ Politika ayarları:
 Ayarlanmaz, Kullanıcıların karar vermesine izin ver veya Yok olarak ayarlanırsa kullanıcılar otomatik saat dilimi algılama seçeneğini <ph name="OS_SETTINGS_URL" /> sayfasındaki normal kontrolleri kullanarak ayarlar.
 
 Not: Bu politikayı, saat dilimini otomatik olarak çözümlemek için kullanıyorsanız <ph name="CROS_GLS_POLICY_NAME" /> politikasını, <ph name="GLS_ALLOWED" /> veya <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" /> değerine ayarlamayı unutmayın.</translation>
-<translation id="7179187054027029272">Politikayı True (Doğru) değerine ayarlamak veya ayarlamadan bırakmak, uygun izinleri olan kullanıcıların, uygulamaların ve uzantıların Tam ekran moduna (yalnızca web içeriğinin göründüğü) girebileceği anlamına gelir.
-
-      Politikayı False (Yanlış) değerine ayarlamak kullanıcıların, uygulamaların ve uzantıların Tam ekran moduna giremeyeceği anlamına gelir.</translation>
 <translation id="7180529638251181928"><ph name="YOUTUBE_PRODUCT_NAME" /> uygulamasında Kısıtlı Mod'u zorunlu kılma</translation>
 <translation id="718126088895133062">Bu politika, bu cihaz için <ph name="PLUGIN_VM_NAME" /> lisanslama kullanıcı kimliğini belirtmektedir.</translation>
 <translation id="7182622189057326705">Paylaşılan pano özelliği Chrome'dan kaldırıldığı için bu politika artık geçersizdir.

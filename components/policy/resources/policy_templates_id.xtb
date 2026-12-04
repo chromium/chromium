@@ -10515,9 +10515,6 @@ Jika kebijakan disetel ke:
 Jika kebijakan ini tidak disetel, disetel ke Biarkan pengguna memutuskan, atau disetel ke Tidak Ada, pengguna akan mengontrol deteksi zona waktu otomatis menggunakan kontrol normal di <ph name="OS_SETTINGS_URL" />.
 
 Catatan: Jika Anda menggunakan kebijakan ini untuk menentukan zona waktu secara otomatis, jangan lupa untuk menyetel kebijakan <ph name="CROS_GLS_POLICY_NAME" /> ke <ph name="GLS_ALLOWED" /> atau <ph name="GLS_ONLY_ALLOWED_FOR_SYSTEM" />.</translation>
-<translation id="7179187054027029272">Jika kebijakan ditetapkan ke Benar (True) atau tidak ditetapkan, pengguna, aplikasi, dan ekstensi akan dapat memasuki mode Layar penuh (yang hanya memunculkan konten web) dengan izin yang sesuai.
-
-      Jika kebijakan ditetapkan ke Salah (False), pengguna, aplikasi, dan ekstensi tidak akan dapat memasuki mode Layar penuh.</translation>
 <translation id="7180529638251181928">Jangan terapkan Mode Terbatas di <ph name="YOUTUBE_PRODUCT_NAME" /></translation>
 <translation id="718126088895133062">Kebijakan ini menetapkan ID pengguna lisensi <ph name="PLUGIN_VM_NAME" /> untuk perangkat ini.</translation>
 <translation id="7182622189057326705">Kebijakan ini tidak lagi digunakan dan tidak berpengaruh karena fitur Papan Klip Bersama telah dihapus dari Chrome.
