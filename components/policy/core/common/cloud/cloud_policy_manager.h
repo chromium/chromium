@@ -82,11 +82,17 @@ class POLICY_EXPORT CloudPolicyManager
   // Virtual for mocking.
   virtual bool IsClientRegistered() const;
 
-  virtual void Connect(PrefService* local_state,
-                       std::unique_ptr<CloudPolicyClient> client) {}
+  // Initializes the cloud connection and tracks refresh delay using
+  // `pref_service`. `pref_service` must outlive `Shutdown()` /
+  // `DisconnectAndRemovePolicy()`.
+  virtual void Connect(PrefService* pref_service,
+                       std::unique_ptr<CloudPolicyClient> client);
 
+  // Initializes extension install policies and tracks refresh delay using
+  // `pref_service`. `pref_service` must outlive `Shutdown()` /
+  // `DisconnectAndRemovePolicy()`.
   virtual void InitExtensionInstallPolicies(
-      PrefService* local_state,
+      PrefService* pref_service,
       std::unique_ptr<CloudPolicyClient> client,
       network::NetworkConnectionTrackerGetter
           network_connection_tracker_getter);

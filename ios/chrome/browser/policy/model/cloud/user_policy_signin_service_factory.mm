@@ -50,7 +50,7 @@ UserPolicySigninServiceFactory::BuildServiceInstanceFor(
   DCHECK(device_management_service);
 
   return std::make_unique<UserPolicySigninService>(
-      profile.GetPrefs(), GetApplicationContext()->GetLocalState(),
+      profile.GetPrefs(),
       enterprise::ProfileIdServiceFactoryIOS::GetForProfile(profile),
       device_management_service, profile.GetUserCloudPolicyManager(),
       IdentityManagerFactory::GetForProfile(profile),

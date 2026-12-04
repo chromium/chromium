@@ -80,9 +80,10 @@ class POLICY_EXPORT UserPolicySigninServiceBase
   // parameter is set to true if the policy fetch succeeded.
   typedef base::OnceCallback<void(bool)> PolicyFetchCallback;
 
-  // Creates a UserPolicySigninServiceBase associated with the passed |profile|.
+  // Creates a `UserPolicySigninServiceBase` associated with the passed
+  // `profile_prefs`.
   UserPolicySigninServiceBase(
-      PrefService* local_state,
+      PrefService* profile_prefs,
       DeviceManagementService* device_management_service,
       std::variant<UserCloudPolicyManager*, ProfileCloudPolicyManager*>
           policy_manager,
@@ -198,7 +199,7 @@ class POLICY_EXPORT UserPolicySigninServiceBase
   // IdentityManager.
   CloudPolicyManager* policy_manager() { return policy_manager_; }
   signin::IdentityManager* identity_manager() { return identity_manager_; }
-  PrefService* local_state() { return local_state_; }
+  PrefService* profile_prefs() { return profile_prefs_; }
   DeviceManagementService* device_management_service() {
     return device_management_service_;
   }
@@ -248,7 +249,7 @@ class POLICY_EXPORT UserPolicySigninServiceBase
   raw_ptr<CloudPolicyManager> policy_manager_;
   raw_ptr<signin::IdentityManager> identity_manager_;
 
-  raw_ptr<PrefService> local_state_;
+  raw_ptr<PrefService> profile_prefs_;
   raw_ptr<DeviceManagementService> device_management_service_;
   scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory_;
 

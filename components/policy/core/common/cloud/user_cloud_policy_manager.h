@@ -68,10 +68,8 @@ class POLICY_EXPORT UserCloudPolicyManager : public CloudPolicyManager {
   void SetPoliciesRequired(bool required, PolicyFetchReason reason);
   bool ArePoliciesRequired() const;
 
-  // Initializes the cloud connection. |local_state| must stay valid until this
-  // object is deleted or DisconnectAndRemovePolicy() gets called. Virtual for
-  // mocking.
-  void Connect(PrefService* local_state,
+  // CloudPolicyManager:
+  void Connect(PrefService* pref_service,
                std::unique_ptr<CloudPolicyClient> client) override;
 
   // Shuts down the UserCloudPolicyManager (removes and stops refreshing the

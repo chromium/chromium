@@ -187,7 +187,7 @@ class CloudPolicyManagerTest : public PlatformBrowserTest {
 
     ASSERT_TRUE(policy_manager());
     policy_manager()->Connect(
-        g_browser_process->local_state(),
+        chrome_test_utils::GetProfile(this)->GetPrefs(),
         std::make_unique<CloudPolicyClient>(
             connector->device_management_service(),
             test_url_loader_factory_->GetSafeWeakWrapper()));

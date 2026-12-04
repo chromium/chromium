@@ -18,7 +18,6 @@
 #include "base/test/protobuf_matchers.h"
 #include "base/types/optional_util.h"
 #include "base/values.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/enterprise/connectors/reporting/realtime_reporting_client.h"
 #include "chrome/browser/enterprise/connectors/reporting/realtime_reporting_client_factory.h"
@@ -506,8 +505,8 @@ void SetProfileDMToken(Profile* profile, const std::string& dm_token) {
   auto client = std::make_unique<policy::MockCloudPolicyClient>();
   client->SetDMToken(dm_token);
 
-  profile->GetUserCloudPolicyManager()->Connect(
-      g_browser_process->local_state(), std::move(client));
+  profile->GetUserCloudPolicyManager()->Connect(profile->GetPrefs(),
+                                                std::move(client));
 }
 #endif
 

@@ -48,11 +48,10 @@ ProfileTokenPolicyWebSigninService::ProfileManagerObserverBridge::
 
 ProfileTokenPolicyWebSigninService::ProfileTokenPolicyWebSigninService(
     Profile* profile,
-    PrefService* local_state,
     DeviceManagementService* device_management_service,
     ProfileCloudPolicyManager* policy_manager,
     scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory)
-    : UserPolicySigninServiceBase(local_state,
+    : UserPolicySigninServiceBase(profile->GetPrefs(),
                                   device_management_service,
                                   policy_manager,
                                   /*identity_manager=*/nullptr,
@@ -148,7 +147,7 @@ void ProfileTokenPolicyWebSigninService::InitializeCloudPolicyManager(
   CHECK(!account_id.is_valid(), base::NotFatalUntil::M162);
   CloudPolicyManager* manager = policy_manager();
   CHECK(!manager->core()->client(), base::NotFatalUntil::M162);
-  manager->Connect(local_state(), std::move(client));
+  manager->Connect(profile_prefs(), std::move(client));
   CHECK(manager->core()->service(), base::NotFatalUntil::M162);
 
   // Observe the client to detect errors fetching policy.

@@ -141,7 +141,7 @@ class ExtensionInstallPolicyServiceTest : public PolicyTest {
     policy::UserCloudPolicyManager* policy_manager =
         GetProfile()->GetUserCloudPolicyManager();
     policy_manager->Connect(
-        g_browser_process->local_state(),
+        GetProfile()->GetPrefs(),
         std::make_unique<policy::CloudPolicyClient>(
             g_browser_process->browser_policy_connector()
                 ->device_management_service(),

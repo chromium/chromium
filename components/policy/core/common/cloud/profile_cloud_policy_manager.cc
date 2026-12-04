@@ -114,7 +114,7 @@ std::unique_ptr<ProfileCloudPolicyManager> ProfileCloudPolicyManager::Create(
 }
 
 void ProfileCloudPolicyManager::Connect(
-    PrefService* local_state,
+    PrefService* pref_service,
     std::unique_ptr<CloudPolicyClient> client) {
   CHECK(!core()->client());
 
@@ -127,7 +127,7 @@ void ProfileCloudPolicyManager::Connect(
       component_policy_cache_path_, client.get(), schema_registry());
   core()->Connect(std::move(client));
   core()->StartRefreshScheduler();
-  core()->TrackRefreshDelayPref(local_state,
+  core()->TrackRefreshDelayPref(pref_service,
                                 policy_prefs::kUserPolicyRefreshRate);
   if (external_data_manager_) {
     external_data_manager_->Connect(std::move(url_loader_factory));

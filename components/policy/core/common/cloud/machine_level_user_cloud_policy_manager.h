@@ -37,9 +37,8 @@ class POLICY_EXPORT MachineLevelUserCloudPolicyManager
       const MachineLevelUserCloudPolicyManager&) = delete;
   ~MachineLevelUserCloudPolicyManager() override;
 
-  // Initializes the cloud connection. |local_state| must stay valid until this
-  // object is deleted or DisconnectAndRemovePolicy gets called.
-  void Connect(PrefService* local_state,
+  // CloudPolicyManager:
+  void Connect(PrefService* pref_service,
                std::unique_ptr<CloudPolicyClient> client) override;
 
   // Add or remove |observer| to/from the CloudPolicyClient embedded in |core_|.

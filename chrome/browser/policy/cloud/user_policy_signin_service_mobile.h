@@ -58,7 +58,6 @@ class UserPolicySigninService : public UserPolicySigninServiceBase,
   // Creates a UserPolicySigninService associated with the passed |profile|.
   UserPolicySigninService(
       Profile* profile,
-      PrefService* local_state,
       DeviceManagementService* device_management_service,
       UserCloudPolicyManager* policy_manager,
       signin::IdentityManager* identity_manager,
@@ -133,9 +132,6 @@ class UserPolicySigninService : public UserPolicySigninServiceBase,
   base::ScopedObservation<ProfileAttributesStorage,
                           ProfileAttributesStorage::Observer>
       observed_profile_{this};
-
-  // The PrefService associated with the profile.
-  raw_ptr<PrefService> profile_prefs_;
 
   // Parent profile for this service.
   raw_ptr<Profile> profile_;

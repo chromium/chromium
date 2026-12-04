@@ -209,11 +209,10 @@ class FakeUserPolicyOidcSigninService
       bool will_policy_fetch_succeed)
       : policy::UserPolicyOidcSigninService(
             profile,
-            g_browser_process->local_state(),
             static_cast<DeviceManagementService*>(device_management_service),
             policy_manager,
             IdentityManagerFactory::GetForProfile(profile),
-            nullptr),
+            /*system_url_loader_factory=*/nullptr),
         test_profile_(profile),
         job_creation_handler_(job_creation_handler),
         device_management_service_(device_management_service),

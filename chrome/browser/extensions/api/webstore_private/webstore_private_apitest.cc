@@ -82,7 +82,6 @@
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/supervised_user/supervised_user_extensions_delegate_impl.h"
 #include "chrome/browser/supervised_user/supervised_user_test_util.h"  // nogncheck
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -1397,7 +1396,7 @@ IN_PROC_BROWSER_TEST_F(WebstorePrivateEnterprisePromotionApiTest,
       browser()->GetProfile()->GetCloudPolicyManager();
   auto client = std::make_unique<policy::MockCloudPolicyClient>();
   client->SetDMToken("fake-dm-token");
-  manager->Connect(g_browser_process->local_state(), std::move(client));
+  manager->Connect(browser()->GetProfile()->GetPrefs(), std::move(client));
 #endif  // !BUILDFLAG(IS_CHROMEOS)
   PrefService* prefs = browser()->GetProfile()->GetPrefs();
   prefs->SetBoolean(pref_names::kHasDismissedEnterprisePromotion, true);

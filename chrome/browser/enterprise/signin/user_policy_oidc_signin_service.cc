@@ -155,13 +155,12 @@ OidcProfileManagerObserverBridge::~OidcProfileManagerObserverBridge() = default;
 
 UserPolicyOidcSigninService::UserPolicyOidcSigninService(
     Profile* profile,
-    PrefService* local_state,
     DeviceManagementService* device_management_service,
     std::variant<UserCloudPolicyManager*, ProfileCloudPolicyManager*>
         policy_manager,
     signin::IdentityManager* identity_manager,
     scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory)
-    : UserPolicySigninServiceBase(local_state,
+    : UserPolicySigninServiceBase(profile->GetPrefs(),
                                   device_management_service,
                                   policy_manager,
                                   identity_manager,

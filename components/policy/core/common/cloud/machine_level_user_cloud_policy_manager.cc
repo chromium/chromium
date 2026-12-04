@@ -46,7 +46,7 @@ MachineLevelUserCloudPolicyManager::~MachineLevelUserCloudPolicyManager() =
     default;
 
 void MachineLevelUserCloudPolicyManager::Connect(
-    PrefService* local_state,
+    PrefService* pref_service,
     std::unique_ptr<CloudPolicyClient> client) {
   CHECK(!core()->client());
 
@@ -59,7 +59,7 @@ void MachineLevelUserCloudPolicyManager::Connect(
       schema_registry());
   core()->Connect(std::move(client));
   core()->StartRefreshScheduler();
-  core()->TrackRefreshDelayPref(local_state,
+  core()->TrackRefreshDelayPref(pref_service,
                                 policy_prefs::kUserPolicyRefreshRate);
   if (external_data_manager_)
     external_data_manager_->Connect(std::move(url_loader_factory));

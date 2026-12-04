@@ -55,7 +55,7 @@ void ManagementContextMixinBrowser::ManageCloudUser() {
   client->SetDMToken(kProfileDmToken);
   client->SetClientId(kProfileClientId);
 
-  profile()->GetCloudPolicyManager()->Connect(g_browser_process->local_state(),
+  profile()->GetCloudPolicyManager()->Connect(profile()->GetPrefs(),
                                               std::move(client));
 }
 

@@ -140,7 +140,7 @@ class ExtensionInstallPolicyServiceTest : public testing::Test {
 #if BUILDFLAG(IS_CHROMEOS)
     manager->core()->Connect(std::move(client_));
 #else
-    manager->Connect(g_browser_process->local_state(), std::move(client_));
+    manager->Connect(profile_->GetPrefs(), std::move(client_));
 #endif
     service_ = static_cast<ExtensionInstallPolicyServiceImpl*>(
         ExtensionInstallPolicyServiceFactory::GetForBrowserContext(profile()));

@@ -60,7 +60,6 @@ class UserPolicySigninService : public UserPolicySigninServiceBase,
   // |policy_manager| and |identity_manager|.
   UserPolicySigninService(
       Profile* profile,
-      PrefService* local_state,
       DeviceManagementService* device_management_service,
       UserCloudPolicyManager* policy_manager,
       signin::IdentityManager* identity_manager,

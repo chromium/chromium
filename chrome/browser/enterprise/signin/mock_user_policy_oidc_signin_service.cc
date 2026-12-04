@@ -14,14 +14,12 @@ namespace policy {
 
 MockUserPolicyOidcSigninService::MockUserPolicyOidcSigninService(
     Profile* profile,
-    PrefService* local_state,
     DeviceManagementService* device_management_service,
     std::variant<UserCloudPolicyManager*, ProfileCloudPolicyManager*>
         policy_manager,
     signin::IdentityManager* identity_manager,
     scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory)
     : UserPolicyOidcSigninService(profile,
-                                  local_state,
                                   device_management_service,
                                   policy_manager,
                                   identity_manager,

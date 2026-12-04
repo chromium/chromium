@@ -76,17 +76,15 @@ void ProfileManagerObserverBridge::OnProfileManagerDestroying() {
 
 UserPolicySigninService::UserPolicySigninService(
     Profile* profile,
-    PrefService* local_state,
     DeviceManagementService* device_management_service,
     UserCloudPolicyManager* policy_manager,
     signin::IdentityManager* identity_manager,
     scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory)
-    : UserPolicySigninServiceBase(local_state,
+    : UserPolicySigninServiceBase(profile->GetPrefs(),
                                   device_management_service,
                                   policy_manager,
                                   identity_manager,
                                   system_url_loader_factory),
-      profile_prefs_(profile->GetPrefs()),
       profile_(profile) {
   if (ProfileManager* profile_manager = g_browser_process->profile_manager()) {
     observed_profile_.Observe(&profile_manager->GetProfileAttributesStorage());
@@ -111,8 +109,8 @@ void UserPolicySigninService::ShutdownCloudPolicyManager() {
   if (enterprise_groups_handler) {
     enterprise_groups_handler->ResetAndClearGroups();
   }
-  if (profile_prefs_) {
-    profile_prefs_->ClearPref(policy_prefs::kLastPolicyCheckTime);
+  if (profile_prefs()) {
+    profile_prefs()->ClearPref(policy_prefs::kLastPolicyCheckTime);
   }
   UserPolicySigninServiceBase::ShutdownCloudPolicyManager();
 }
@@ -189,8 +187,8 @@ void UserPolicySigninService::OnProfileUserManagementAcceptanceChanged(
     return;
   }
   has_logged_profile_can_be_managed_metric_ = false;
-  if (profile_prefs_) {
-    profile_prefs_->ClearPref(policy_prefs::kLastPolicyCheckTime);
+  if (profile_prefs()) {
+    profile_prefs()->ClearPref(policy_prefs::kLastPolicyCheckTime);
   }
   VLOG_POLICY(1, POLICY_FETCHING)
       << "UserPolicySigninService::OnProfileUserManagementAcceptanceChanged - "
@@ -333,14 +331,14 @@ base::TimeDelta UserPolicySigninService::GetTryRegistrationDelay() {
       policy_manager()->core()->store() &&
       policy_manager()->core()->store()->status() !=
           CloudPolicyStore::STATUS_OK) {
-    if (profile_prefs_) {
-      profile_prefs_->ClearPref(policy_prefs::kLastPolicyCheckTime);
+    if (profile_prefs()) {
+      profile_prefs()->ClearPref(policy_prefs::kLastPolicyCheckTime);
     }
     return base::TimeDelta();
   }
 
   int64_t last_check_time_internal =
-      profile_prefs_->GetInt64(policy_prefs::kLastPolicyCheckTime);
+      profile_prefs()->GetInt64(policy_prefs::kLastPolicyCheckTime);
   if (last_check_time_internal == 0) {
     return base::TimeDelta();
   }
@@ -375,8 +373,8 @@ base::TimeDelta UserPolicySigninService::GetTryRegistrationDelay() {
 
 void UserPolicySigninService::UpdateLastPolicyCheckTime() {
   // Persist the current time as the last policy registration attempt time.
-  profile_->GetPrefs()->SetInt64(policy_prefs::kLastPolicyCheckTime,
-                                 base::Time::Now().ToInternalValue());
+  profile_prefs()->SetInt64(policy_prefs::kLastPolicyCheckTime,
+                            base::Time::Now().ToInternalValue());
 }
 
 }  // namespace policy

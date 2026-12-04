@@ -16,7 +16,6 @@
 #include "components/policy/core/browser/cloud/user_policy_signin_service_base.h"
 
 class AccountId;
-class PrefService;
 class Profile;
 class ProfileManager;
 
@@ -57,7 +56,6 @@ class ProfileTokenPolicyWebSigninService : public UserPolicySigninServiceBase {
 
   ProfileTokenPolicyWebSigninService(
       Profile* profile,
-      PrefService* local_state,
       DeviceManagementService* device_management_service,
       ProfileCloudPolicyManager* policy_manager,
       scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory);

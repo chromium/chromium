@@ -98,8 +98,11 @@ bool CloudPolicyManager::IsClientRegistered() const {
   return client() && client()->is_registered();
 }
 
+void CloudPolicyManager::Connect(PrefService* pref_service,
+                                 std::unique_ptr<CloudPolicyClient> client) {}
+
 void CloudPolicyManager::InitExtensionInstallPolicies(
-    PrefService* local_state,
+    PrefService* pref_service,
     std::unique_ptr<CloudPolicyClient> client,
     network::NetworkConnectionTrackerGetter network_connection_tracker_getter) {
   CHECK(IsClientRegistered());
@@ -128,7 +131,7 @@ void CloudPolicyManager::InitExtensionInstallPolicies(
   if (has_service) {
     extension_install_core()->StartRefreshScheduler();
     extension_install_core()->TrackRefreshDelayPref(
-        local_state, policy_prefs::kUserPolicyRefreshRate);
+        pref_service, policy_prefs::kUserPolicyRefreshRate);
   }
 }
 

@@ -58,7 +58,6 @@ class UserPolicyOidcSigninService : public UserPolicySigninServiceBase,
  public:
   UserPolicyOidcSigninService(
       Profile* profile,
-      PrefService* local_state,
       DeviceManagementService* device_management_service,
       std::variant<UserCloudPolicyManager*, ProfileCloudPolicyManager*>
           policy_manager,

@@ -55,9 +55,8 @@ class POLICY_EXPORT ProfileCloudPolicyManager : public CloudPolicyManager {
   // ConfigurationPolicyProvider:
   void Shutdown() override;
 
-  // Initializes the cloud connection. |local_state| must stay valid until this
-  // object is deleted or DisconnectAndRemovePolicy gets called.
-  void Connect(PrefService* local_state,
+  // CloudPolicyManager:
+  void Connect(PrefService* pref_service,
                std::unique_ptr<CloudPolicyClient> client) override;
 
   // Shuts down the ProfileCloudPolicyManager (removes and stops

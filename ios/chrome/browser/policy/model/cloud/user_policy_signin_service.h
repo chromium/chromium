@@ -28,7 +28,6 @@ class UserPolicySigninService : public UserPolicySigninServiceBase,
   // Creates a UserPolicySigninService associated with the profile.
   UserPolicySigninService(
       PrefService* pref_service,
-      PrefService* local_state,
       enterprise::ProfileIdService* profile_id_service,
       DeviceManagementService* device_management_service,
       UserCloudPolicyManager* policy_manager,
@@ -70,8 +69,7 @@ class UserPolicySigninService : public UserPolicySigninServiceBase,
   // Helper used to register for user policy.
   std::unique_ptr<CloudPolicyClientRegistrationHelper> registration_helper_;
 
-  // The PrefService and ProfileIdService associated with the Profile.
-  raw_ptr<PrefService> pref_service_;
+  // The `ProfileIdService` associated with the profile.
   raw_ptr<enterprise::ProfileIdService> profile_id_service_;
   raw_ptr<EnterpriseGroupsProfileHandler> enterprise_groups_profile_handler_;
 

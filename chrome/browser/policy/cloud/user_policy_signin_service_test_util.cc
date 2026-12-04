@@ -36,11 +36,10 @@ FakeUserPolicySigninService::FakeUserPolicySigninService(
     const std::string& dm_token,
     const std::string& client_id)
     : UserPolicySigninService(profile,
-                              nullptr,
-                              nullptr,
-                              nullptr,
+                              /*device_management_service=*/nullptr,
+                              /*policy_manager=*/nullptr,
                               identity_manager,
-                              nullptr),
+                              /*system_url_loader_factory=*/nullptr),
       dm_token_(dm_token),
       client_id_(client_id) {}
 

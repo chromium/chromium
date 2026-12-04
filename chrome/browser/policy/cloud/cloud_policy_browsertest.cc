@@ -236,7 +236,7 @@ class CloudPolicyTest : public PlatformBrowserTest,
         profile->GetUserCloudPolicyManager();
     ASSERT_TRUE(policy_manager);
     policy_manager->Connect(
-        g_browser_process->local_state(),
+        profile->GetPrefs(),
         std::make_unique<CloudPolicyClient>(
             connector->device_management_service(),
             g_browser_process->shared_url_loader_factory()));

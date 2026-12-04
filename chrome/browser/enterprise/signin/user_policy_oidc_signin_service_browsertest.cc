@@ -88,14 +88,12 @@ class FakeGaiaPolicySigninService : public policy::UserPolicySigninService {
  public:
   FakeGaiaPolicySigninService(
       Profile* profile,
-      PrefService* local_state,
       DeviceManagementService* device_management_service,
       UserCloudPolicyManager* policy_manager,
       signin::IdentityManager* identity_manager,
       scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory,
       bool can_apply_policies)
       : UserPolicySigninService(profile,
-                                local_state,
                                 device_management_service,
                                 policy_manager,
                                 identity_manager,
@@ -471,8 +469,7 @@ class UserPolicyOidcSigninServiceTestBase
                                 kExampleUserEmail,
                                 signin::ConsentLevel::kSignin);
       auto service = std::make_unique<UserPolicySigninService>(
-          profile, g_browser_process->local_state(),
-          device_management_service_.get(),
+          profile, device_management_service_.get(),
           profile->GetUserCloudPolicyManager(),
           IdentityManagerFactory::GetForProfile(profile),
           g_browser_process->shared_url_loader_factory());
@@ -480,8 +477,7 @@ class UserPolicyOidcSigninServiceTestBase
       return service;
     } else {
       return std::make_unique<FakeGaiaPolicySigninService>(
-          profile, g_browser_process->local_state(),
-          device_management_service_.get(),
+          profile, device_management_service_.get(),
           profile->GetUserCloudPolicyManager(),
           IdentityManagerFactory::GetForProfile(profile),
           g_browser_process->shared_url_loader_factory(), is_managed);
@@ -500,7 +496,7 @@ class UserPolicyOidcSigninServiceTestBase
     }
 
     return std::make_unique<UserPolicyOidcSigninService>(
-        profile, g_browser_process->local_state(),
+        profile,
         device_management_service_.get(),  // Inject faked DM service directly!
         manager, IdentityManagerFactory::GetForProfile(profile),
         test_url_loader_factory_.GetSafeWeakWrapper());

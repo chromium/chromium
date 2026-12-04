@@ -237,7 +237,7 @@ class UserPolicySigninServiceTest : public PlatformTest {
   // service that is hold by `user_policy_signin_service_`.
   void InitUserPolicySigninService() {
     user_policy_signin_service_ = std::make_unique<UserPolicySigninService>(
-        profile_->GetPrefs(), pref_service_,
+        profile_->GetPrefs(),
         enterprise::ProfileIdServiceFactoryIOS::GetForProfile(profile_.get()),
         &device_management_service_, profile_->GetUserCloudPolicyManager(),
         identity_test_env_.identity_manager(),

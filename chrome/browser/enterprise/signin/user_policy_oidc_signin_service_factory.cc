@@ -85,8 +85,7 @@ UserPolicyOidcSigninServiceFactory::BuildServiceInstanceForBrowserContext(
   // server registration, this policy signin service needs to be reactive when
   // the value of IsDasherlessManagement changes.
   return std::make_unique<UserPolicyOidcSigninService>(
-      profile, g_browser_process->local_state(), device_management_service,
-      GetCloudPolicyManager(profile),
+      profile, device_management_service, GetCloudPolicyManager(profile),
       IdentityManagerFactory::GetForProfile(profile),
       g_browser_process->shared_url_loader_factory());
 }

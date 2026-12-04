@@ -21,7 +21,6 @@ class MockUserPolicyOidcSigninService : public UserPolicyOidcSigninService {
  public:
   MockUserPolicyOidcSigninService(
       Profile* profile,
-      PrefService* local_state,
       DeviceManagementService* device_management_service,
       std::variant<UserCloudPolicyManager*, ProfileCloudPolicyManager*>
           policy_manager,

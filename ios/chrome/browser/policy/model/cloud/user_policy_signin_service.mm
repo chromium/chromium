@@ -50,19 +50,17 @@ namespace policy {
 
 UserPolicySigninService::UserPolicySigninService(
     PrefService* pref_service,
-    PrefService* local_state,
     enterprise::ProfileIdService* profile_id_service,
     DeviceManagementService* device_management_service,
     UserCloudPolicyManager* policy_manager,
     signin::IdentityManager* identity_manager,
     EnterpriseGroupsProfileHandler* enterprise_groups_profile_handler,
     scoped_refptr<network::SharedURLLoaderFactory> system_url_loader_factory)
-    : UserPolicySigninServiceBase(local_state,
+    : UserPolicySigninServiceBase(pref_service,
                                   device_management_service,
                                   policy_manager,
                                   identity_manager,
                                   system_url_loader_factory),
-      pref_service_(pref_service),
       profile_id_service_(profile_id_service),
       enterprise_groups_profile_handler_(enterprise_groups_profile_handler) {
   if (identity_manager) {
@@ -96,7 +94,7 @@ void UserPolicySigninService::OnPrimaryAccountChanged(
 void UserPolicySigninService::OnPolicyFetched(CloudPolicyClient* client) {
   std::optional<std::string> profile_id = client->profile_id();
   if (profile_id.has_value() && !profile_id.value().empty()) {
-    pref_service_->SetBoolean(
+    profile_prefs()->SetBoolean(
         enterprise_reporting::kPoliciesEverFetchedWithProfileId, true);
   }
 }
@@ -145,11 +143,11 @@ base::TimeDelta UserPolicySigninService::GetTryRegistrationDelay() {
       CloudPolicyStore::STATUS_OK) {
     return base::TimeDelta();
   }
-  return GetTryRegistrationDelayFromPrefs(pref_service_);
+  return GetTryRegistrationDelayFromPrefs(profile_prefs());
 }
 
 void UserPolicySigninService::UpdateLastPolicyCheckTime() {
-  UpdateLastPolicyCheckTimeInPrefs(pref_service_);
+  UpdateLastPolicyCheckTimeInPrefs(profile_prefs());
 }
 
 void UserPolicySigninService::OnUserPolicyNotificationSeen() {

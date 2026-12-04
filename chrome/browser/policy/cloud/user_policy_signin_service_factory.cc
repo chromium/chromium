@@ -16,7 +16,6 @@
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
-#include "components/prefs/pref_service.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -83,8 +82,7 @@ UserPolicySigninServiceFactory::BuildServiceInstanceForBrowserContext(
                                   : connector->device_management_service();
 
   return std::make_unique<UserPolicySigninService>(
-      profile, g_browser_process->local_state(), device_management_service,
-      profile->GetUserCloudPolicyManager(),
+      profile, device_management_service, profile->GetUserCloudPolicyManager(),
       IdentityManagerFactory::GetForProfile(profile),
       g_browser_process->shared_url_loader_factory());
 }

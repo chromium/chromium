@@ -55,7 +55,7 @@ constexpr char kRegisterCloudPolicyServiceHistogramName[] =
     "Enterprise.RegisterCloudPolicyService";
 
 UserPolicySigninServiceBase::UserPolicySigninServiceBase(
-    PrefService* local_state,
+    PrefService* profile_prefs,
     DeviceManagementService* device_management_service,
     std::variant<UserCloudPolicyManager*, ProfileCloudPolicyManager*>
         policy_manager,
@@ -72,7 +72,7 @@ UserPolicySigninServiceBase::UserPolicySigninServiceBase(
               : static_cast<CloudPolicyManager*>(
                     std::get<ProfileCloudPolicyManager*>(policy_manager))),
       identity_manager_(identity_manager),
-      local_state_(local_state),
+      profile_prefs_(profile_prefs),
       device_management_service_(device_management_service),
       system_url_loader_factory_(system_url_loader_factory) {
   if (base::FeatureList::IsEnabled(
@@ -269,7 +269,7 @@ void UserPolicySigninServiceBase::InitializeCloudPolicyManager(
     user_policy_manager_->SetSigninAccountId(account_id);
   }
   DCHECK(!manager->core()->client());
-  manager->Connect(local_state_, std::move(client));
+  manager->Connect(profile_prefs_, std::move(client));
   DCHECK(manager->core()->service());
 
   // Observe the client to detect errors fetching policy.
