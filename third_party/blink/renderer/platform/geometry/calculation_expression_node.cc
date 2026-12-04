@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/platform/geometry/length.h"
 #include "third_party/blink/renderer/platform/geometry/length_functions.h"
 #include "third_party/blink/renderer/platform/geometry/math_functions.h"
+#include "third_party/blink/renderer/platform/wtf/math_extras.h"
 
 namespace blink {
 
@@ -31,7 +32,7 @@ bool CalculationExpressionNumberNode::Equals(
   if (!other_number) {
     return false;
   }
-  return value_ == other_number->Value();
+  return EqualsPreservingZeroSign(value_, other_number->Value());
 }
 
 // ------ CalculationExpressionSizingKeywordNode ------
@@ -152,8 +153,10 @@ bool CalculationExpressionPixelsAndPercentNode::Equals(
   if (!other_pixels_and_percent) {
     return false;
   }
-  return value_.pixels == other_pixels_and_percent->value_.pixels &&
-         value_.percent == other_pixels_and_percent->value_.percent;
+  return EqualsPreservingZeroSign(value_.pixels,
+                                  other_pixels_and_percent->value_.pixels) &&
+         EqualsPreservingZeroSign(value_.percent,
+                                  other_pixels_and_percent->value_.percent);
 }
 
 const CalculationExpressionNode*
