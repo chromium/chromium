@@ -95,6 +95,20 @@ export class DrivePickerSanitizer {
       throw new Error(String(SanitizationError.INVALID_FILE_METADATA));
     }
 
+    // LINT.IfChange(SanitizeDriveFileName)
+    // Strip invisible/non-printing Unicode categories: controls (Cc), format
+    // characters (Cf), line/paragraph breaks (Zl, Zp), and default-ignorable
+    // code points (UAX #44; covers zero-width chars, BiDi controls, tags, and
+    // variation selectors). Uses standard ICU-backed property escapes matching
+    // `IsInvisibleCodePoint` and `u_isUWhiteSpace` in
+    // `chrome/browser/ui/views/drive_picker_host/drive_picker_sanitizer.cc`.
+    const sanitizedName = name.replace(
+        /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, '');
+    if (!/[^\p{White_Space}]/u.test(sanitizedName)) {
+      throw new Error(String(SanitizationError.INVALID_FILE_METADATA));
+    }
+    // LINT.ThenChange(//chrome/browser/ui/views/drive_picker_host/drive_picker_sanitizer.cc:SanitizeDriveFileName)
+
     if (typeof type !== 'string' || !allowedTypes.has(type)) {
       throw new Error(String(SanitizationError.UNSUPPORTED_FILE_TYPE));
     }
@@ -114,7 +128,7 @@ export class DrivePickerSanitizer {
     return {
       id,
       mimeType: mimeType,
-      name,
+      name: sanitizedName,
       type,
       sizeBytes: sizeBytesBigInt,
       resourceKey: this.isValidId(resourceKey) ? resourceKey : null,

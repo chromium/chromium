@@ -4,13 +4,68 @@
 
 #include "chrome/browser/ui/views/drive_picker_host/drive_picker_sanitizer.h"
 
+#include <stddef.h>
+
 #include <cmath>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/containers/fixed_flat_set.h"
 #include "base/logging.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversion_utils.h"
+#include "base/third_party/icu/icu_utf.h"
 #include "net/base/mime_util.h"
+#include "third_party/icu/source/common/unicode/uchar.h"
+
+namespace {
+
+// LINT.IfChange(SanitizeDriveFileName)
+// Returns whether `code_point` is invisible or non-printing. By Unicode UAX #44
+// (DerivedCoreProperties), `Default_Ignorable_Code_Point` and `Cf` cover all
+// zero-width/format characters (zero-width joiners/spaces, BiDi controls,
+// Unicode tags, variation selectors, fillers; cf. `base/strings/escape.cc`),
+// while `Cc`, `Zl`, and `Zp` cover C0/C1 controls and line/paragraph breaks.
+// Intentionally preserves visible spacing (`Zs`) and combining marks (`Mn`).
+// Keep in sync with `DrivePickerSanitizer` in
+// `chrome/browser/resources/drive_picker_host/untrusted/sanitizer.ts` (a
+// browser-only rejection triggers `ReportBadMessage()` in AI Mode).
+bool IsInvisibleCodePoint(base_icu::UChar32 code_point) {
+  return (U_GET_GC_MASK(code_point) &
+          (U_GC_CC_MASK | U_GC_CF_MASK | U_GC_ZL_MASK | U_GC_ZP_MASK)) ||
+         u_hasBinaryProperty(code_point, UCHAR_DEFAULT_IGNORABLE_CODE_POINT);
+}
+
+// Returns `name` with invisible code points removed, or `std::nullopt` if
+// `name` is not valid UTF-8 or has no non-whitespace characters left. The name
+// is shown to the user and sent to the model, so it must not carry text the
+// user cannot see.
+std::optional<std::string> SanitizeFileName(std::string_view name) {
+  std::string result;
+  result.reserve(name.size());
+  bool has_non_whitespace = false;
+  for (size_t i = 0; i < name.size(); ++i) {
+    base_icu::UChar32 code_point;
+    if (!base::ReadUnicodeCharacter(name, &i, &code_point)) {
+      return std::nullopt;
+    }
+    if (!IsInvisibleCodePoint(code_point)) {
+      if (!u_isUWhiteSpace(code_point)) {
+        has_non_whitespace = true;
+      }
+      base::WriteUnicodeCharacter(code_point, &result);
+    }
+  }
+  if (!has_non_whitespace) {
+    return std::nullopt;
+  }
+  return result;
+}
+// LINT.ThenChange(//chrome/browser/resources/drive_picker_host/untrusted/sanitizer.ts:SanitizeDriveFileName)
+
+}  // namespace
 
 SanitizedDriveFileData::SanitizedDriveFileData() = default;
 SanitizedDriveFileData::SanitizedDriveFileData(const SanitizedDriveFileData&) =
@@ -31,7 +86,8 @@ std::optional<SanitizedDriveFileData> DrivePickerSanitizer::Sanitize(
   }
 
   // Validate Metadata: Essential fields must be non-empty and well-formed.
-  if (file->name.empty() || file->mime_type.empty() ||
+  std::optional<std::string> file_name = SanitizeFileName(file->name);
+  if (!file_name || file->mime_type.empty() ||
       !net::ParseMimeTypeWithoutParameter(file->mime_type, nullptr, nullptr)) {
     DLOG(WARNING) << "Missing or invalid essential metadata for file: "
                   << file->id;
@@ -48,7 +104,7 @@ std::optional<SanitizedDriveFileData> DrivePickerSanitizer::Sanitize(
   SanitizedDriveFileData sanitized;
   sanitized.drive_id = file->id;
   sanitized.mime_type = file->mime_type;
-  sanitized.file_name = file->name;
+  sanitized.file_name = std::move(*file_name);
   sanitized.size_bytes = file->size_bytes;
 
   // Validate Resource Key: Match ID validation if present.

@@ -45,6 +45,7 @@ source_set("drive_picker_host") {
     "//content/public/browser",
     "//net",
     "//skia",
+    "//third_party/icu",
     "//ui/base",
     "//ui/base/metadata",
     "//ui/compositor",
