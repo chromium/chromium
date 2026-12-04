@@ -21,6 +21,7 @@ export class TestBookmarksApiProxy extends TestBrowserProxy implements
     super([
       'create',
       'getTree',
+      'move',
       'update',
       'delete',
     ]);
@@ -52,6 +53,11 @@ export class TestBookmarksApiProxy extends TestBrowserProxy implements
       title: title,
       url: url,
     });
+  }
+
+  move(id: string, parentId: string, index: number|null) {
+    this.methodCalled('move', [id, parentId, index]);
+    return Promise.resolve();
   }
 
   delete(idList: string[]) {

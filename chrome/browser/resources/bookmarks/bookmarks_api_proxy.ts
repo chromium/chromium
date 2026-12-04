@@ -19,7 +19,8 @@ export type Query = string|{
   title?: string,
 };
 
-class BookmarkEventForwarder<T extends Function> implements ChromeEvent<T> {
+export class BookmarkEventForwarder<T extends Function> implements
+    ChromeEvent<T> {
   private listeners_: T[] = [];
 
   addListener(listener: T) {
@@ -31,7 +32,7 @@ class BookmarkEventForwarder<T extends Function> implements ChromeEvent<T> {
   }
 
   forward(...args: any[]) {
-    this.listeners_.forEach(l => l(...args));
+    [...this.listeners_].forEach(l => l(...args));
   }
 }
 
@@ -55,6 +56,7 @@ export interface BookmarksApiProxy {
       Promise<BookmarkNode>;
   create(parentId: string, index: number|null, title: string, url?: string):
       Promise<BookmarkNode>;
+  move(id: string, parentId: string, index: number|null): Promise<void>;
   delete(idList: string[]): Promise<void>;
 
   onCreated: ChromeEvent<
@@ -143,6 +145,12 @@ export class BookmarksApiProxyImpl implements BookmarksApiProxy {
         .createBookmarkNode({value: parentId}, index, mojoNode)
         .then(
             mojoResponseNode => normalizeMojoNode(mojoResponseNode, parentId));
+  }
+
+  move(id: string, parentId: string, index: number|null) {
+    return BookmarksService.getRemote()
+        .moveBookmarkNode({value: id}, {value: parentId}, index)
+        .then(() => {});
   }
 
   delete(idList: string[]) {
