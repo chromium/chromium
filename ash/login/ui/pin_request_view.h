@@ -6,16 +6,16 @@
 #define ASH_LOGIN_UI_PIN_REQUEST_VIEW_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "ash/ash_export.h"
 #include "ash/login/ui/access_code_input.h"
 #include "ash/public/cpp/login_types.h"
-#include "ash/public/cpp/tablet_mode_observer.h"
 #include "ash/style/system_decoration.h"
-#include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/display/display_observer.h"
 #include "ui/views/controls/button/button.h"
