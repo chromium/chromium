@@ -13,6 +13,7 @@ import androidx.annotation.StringRes;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
+import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.sync.UserActionableError;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -158,8 +159,21 @@ public class AccountMenuProperties {
         public static final WritableObjectPropertyKey<OnClickListener>
                 MANAGED_HEADER_CLICK_LISTENER = new WritableObjectPropertyKey<>();
 
+        /**
+         * The space, in pixels, that the avatar image leaves around the avatar for the AI tier
+         * ring, see {@link ProfileDataCache#getAiTierRingPadding()}. Only set when the avatar can
+         * have the AI tier ring: the card then makes room for the ring.
+         *
+         * <p>TODO(crbug.com/576944682): Remove the non-ring path after flag cleanup.
+         */
+        public static final WritableIntPropertyKey AI_TIER_RING_PADDING =
+                new WritableIntPropertyKey();
+
         public static final PropertyKey[] ALL_KEYS = {
-            PROFILE_DATA, SHOULD_DISPLAY_MANAGED_HEADER, MANAGED_HEADER_CLICK_LISTENER
+            PROFILE_DATA,
+            SHOULD_DISPLAY_MANAGED_HEADER,
+            MANAGED_HEADER_CLICK_LISTENER,
+            AI_TIER_RING_PADDING
         };
 
         private IdentityCardProperties() {}

@@ -10,9 +10,11 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Resources;
 import android.view.View.OnClickListener;
 
 import androidx.annotation.IntDef;
+import androidx.annotation.Px;
 
 import org.chromium.base.CallbackController;
 import org.chromium.base.CallbackUtils;
@@ -35,6 +37,7 @@ import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninManager.SignInStateObserver;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
+import org.chromium.chrome.browser.subscription_eligibility.SubscriptionEligibilityServiceFactory;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
@@ -312,7 +315,7 @@ public class AccountMenuMediator
 
         final @Event int shownEvent;
         if (accountInfo != null) {
-            addIdentityCard(mIdentityManager, accountInfo);
+            addIdentityCard(accountInfo);
             maybeAddErrorCard(accountInfo);
             boolean hasIdentityError =
                     mSyncService.getUserActionableError() != UserActionableError.NONE;
@@ -336,36 +339,68 @@ public class AccountMenuMediator
         }
     }
 
-    private void addIdentityCard(IdentityManager identityManager, AccountInfo accountInfo) {
+    private void addIdentityCard(AccountInfo accountInfo) {
         if (mProfileDataCache == null) {
-            mProfileDataCache =
-                    ProfileDataCache.create(
-                            mContext, identityManager, R.dimen.account_menu_avatar_size);
+            mProfileDataCache = createProfileDataCache();
             mProfileDataCache.addObserver(this);
         }
         DisplayableProfileData profileData = mProfileDataCache.getById(accountInfo.getId());
-        if (!SigninFeatureMap.isEnabled(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS)) {
-            mModelList.add(
-                    new ListItem(
-                            ItemType.IDENTITY_CARD,
-                            IdentityCardProperties.createModel(profileData)));
-            return;
-        }
-        boolean isProfileManaged = ManagedBrowserUtils.isProfileManaged(mProfile);
-        mModelList.add(
-                new ListItem(
-                        ItemType.IDENTITY_CARD,
-                        IdentityCardProperties.createModel(
+        boolean hasRefinements =
+                SigninFeatureMap.isEnabled(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS);
+        boolean isProfileManaged = hasRefinements && ManagedBrowserUtils.isProfileManaged(mProfile);
+        PropertyModel model =
+                hasRefinements
+                        ? IdentityCardProperties.createModel(
                                 profileData,
                                 isProfileManaged,
-                                isProfileManaged ? createManagedHeaderClickListener() : null)));
-        if (!isProfileManaged && mCallbackController != null) {
+                                isProfileManaged ? createManagedHeaderClickListener() : null)
+                        : IdentityCardProperties.createModel(profileData);
+        // Lets the card make room for the AI tier ring.
+        if (mProfileDataCache.isAiTierRingEnabled()) {
+            model.set(
+                    IdentityCardProperties.AI_TIER_RING_PADDING,
+                    mProfileDataCache.getAiTierRingPadding());
+        }
+        mModelList.add(new ListItem(ItemType.IDENTITY_CARD, model));
+        if (hasRefinements && !isProfileManaged && mCallbackController != null) {
             CoreAccountId accountId = accountInfo.getId();
             mSigninManager.isAccountManaged(
                     accountInfo,
                     mCallbackController.makeCancelable(
                             isManaged -> updateAccountManagedHeader(accountId, isManaged)));
         }
+    }
+
+    /**
+     * Creates the cache of the identity card's avatar. With the AI tier ring, the images are larger
+     * than the avatar to leave room for the ring, which is hidden while there is an identity error.
+     */
+    private ProfileDataCache createProfileDataCache() {
+        // TODO(crbug.com/576944682): Keep only the ring path after flag cleanup.
+        if (!SigninFeatureMap.getInstance().isAiTierRingFollowupEnabled()) {
+            return ProfileDataCache.create(
+                    mContext, mIdentityManager, R.dimen.account_menu_avatar_size);
+        }
+        Resources resources = mContext.getResources();
+        @Px
+        int ringThickness = resources.getDimensionPixelSize(R.dimen.ai_tier_ring_thickness_large);
+        // The cache shrinks the avatar by the ring and its spacing on each side. Adding them in
+        // pixels, rather than using a dimen with the image size in dp, keeps the avatar exactly as
+        // large as without the ring at every density.
+        @Px
+        int imageSize =
+                resources.getDimensionPixelSize(R.dimen.account_menu_avatar_size)
+                        + 2
+                                * (ringThickness
+                                        + resources.getDimensionPixelSize(
+                                                R.dimen.ai_tier_ring_spacing));
+        return ProfileDataCache.createWithAiTierRing(
+                mContext,
+                mIdentityManager,
+                SubscriptionEligibilityServiceFactory.getForProfile(mProfile),
+                mSyncService,
+                imageSize,
+                ringThickness);
     }
 
     private void maybeAddErrorCard(AccountInfo accountInfo) {

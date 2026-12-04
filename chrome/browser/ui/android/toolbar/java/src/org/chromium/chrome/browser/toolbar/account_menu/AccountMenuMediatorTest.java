@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -63,6 +64,10 @@ import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtilsJni;
+import org.chromium.chrome.browser.subscription_eligibility.AiSubscriptionTierNames;
+import org.chromium.chrome.browser.subscription_eligibility.AiSubscriptionTierNamesJni;
+import org.chromium.chrome.browser.subscription_eligibility.SubscriptionEligibilityService;
+import org.chromium.chrome.browser.subscription_eligibility.SubscriptionEligibilityServiceFactory;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
@@ -89,6 +94,7 @@ import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninPromoAction;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.SyncService;
+import org.chromium.components.sync.SyncService.SyncStateChangedListener;
 import org.chromium.components.sync.UserActionableError;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -106,9 +112,15 @@ import java.util.List;
 })
 @DisableFeatures({
     SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD,
-    SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
+    SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS,
+    SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
+    SigninFeatures.AI_SUBSCRIPTION_AVATAR_RING_FOLLOWUP
 })
 public class AccountMenuMediatorTest {
+    // Any tier: the tier is an opaque value from the server, and the tests mock its names for any
+    // tier.
+    private static final int AI_SUBSCRIPTION_TIER = 1;
+
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
@@ -132,7 +144,10 @@ public class AccountMenuMediatorTest {
     @Mock private SigninMetricsUtils.Natives mSigninMetricsUtilsNativeMock;
     @Mock private ManagedBrowserUtils.Natives mManagedBrowserUtilsNatives;
     @Mock private ProfileManager.Natives mProfileManagerNatives;
+    @Mock private SubscriptionEligibilityService mSubscriptionEligibilityService;
+    @Mock private AiSubscriptionTierNames.Natives mTierNamesJni;
     @Captor private ArgumentCaptor<Callback<Boolean>> mCallbackCaptor;
+    @Captor private ArgumentCaptor<SyncStateChangedListener> mSyncStateChangedListenerCaptor;
 
     private final FakeProfileAttributesStorage mProfileAttributesStorage =
             new FakeProfileAttributesStorage();
@@ -169,6 +184,9 @@ public class AccountMenuMediatorTest {
         ProfileAttributesStorage.setInstanceForTesting(mProfileAttributesStorage);
         ProfileManagerJni.setInstanceForTesting(mProfileManagerNatives);
         doReturn("Default").when(mProfile).getBaseName();
+        SubscriptionEligibilityServiceFactory.setForTesting(mSubscriptionEligibilityService);
+        AiSubscriptionTierNamesJni.setInstanceForTesting(mTierNamesJni);
+        doReturn(true).when(mTierNamesJni).shouldShowDecoration(anyInt());
 
         mModelList = new ModelList();
         mMediator =
@@ -640,6 +658,112 @@ public class AccountMenuMediatorTest {
         clickManagedHeaderButton();
 
         watcher.assertExpected();
+    }
+
+    @Test
+    public void testSignedIn_aiTierRingDisabled_identityCardWithoutRing() {
+        doReturn(AI_SUBSCRIPTION_TIER)
+                .when(mSubscriptionEligibilityService)
+                .getAiSubscriptionTier();
+        signInAndUpdateMenu();
+
+        PropertyModel model = getIdentityCardModel();
+        assertFalse(model.get(IdentityCardProperties.PROFILE_DATA).hasAiTierRing());
+        assertEquals(0, model.get(IdentityCardProperties.AI_TIER_RING_PADDING));
+        verify(mSubscriptionEligibilityService, never()).getAiSubscriptionTier();
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING)
+    @DisableFeatures(SigninFeatures.AI_SUBSCRIPTION_AVATAR_RING_FOLLOWUP)
+    public void testSignedIn_aiTierRingFollowupDisabled_identityCardWithoutRing() {
+        doReturn(AI_SUBSCRIPTION_TIER)
+                .when(mSubscriptionEligibilityService)
+                .getAiSubscriptionTier();
+        signInAndUpdateMenu();
+
+        PropertyModel model = getIdentityCardModel();
+        assertFalse(model.get(IdentityCardProperties.PROFILE_DATA).hasAiTierRing());
+        assertEquals(0, model.get(IdentityCardProperties.AI_TIER_RING_PADDING));
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
+        SigninFeatures.AI_SUBSCRIPTION_AVATAR_RING_FOLLOWUP
+    })
+    public void testSignedIn_aiTierRingEnabled_identityCardWithRing() {
+        doReturn(AI_SUBSCRIPTION_TIER)
+                .when(mSubscriptionEligibilityService)
+                .getAiSubscriptionTier();
+        signInAndUpdateMenu();
+
+        PropertyModel model = getIdentityCardModel();
+        assertTrue(model.get(IdentityCardProperties.PROFILE_DATA).hasAiTierRing());
+        assertTrue(model.get(IdentityCardProperties.AI_TIER_RING_PADDING) > 0);
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
+        SigninFeatures.AI_SUBSCRIPTION_AVATAR_RING_FOLLOWUP,
+        SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS
+    })
+    public void testSignedIn_aiTierRingEnabledWithRefinements_identityCardWithRing() {
+        doReturn(AI_SUBSCRIPTION_TIER)
+                .when(mSubscriptionEligibilityService)
+                .getAiSubscriptionTier();
+        signInAndUpdateMenu();
+
+        PropertyModel model = getIdentityCardModel();
+        assertTrue(model.get(IdentityCardProperties.PROFILE_DATA).hasAiTierRing());
+        assertTrue(model.get(IdentityCardProperties.AI_TIER_RING_PADDING) > 0);
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
+        SigninFeatures.AI_SUBSCRIPTION_AVATAR_RING_FOLLOWUP
+    })
+    public void testSignedIn_aiTierRingEnabledWithoutTier_identityCardWithoutRing() {
+        signInAndUpdateMenu();
+
+        PropertyModel model = getIdentityCardModel();
+        assertFalse(model.get(IdentityCardProperties.PROFILE_DATA).hasAiTierRing());
+        // The card still makes room for the ring, so that the avatar doesn't move.
+        assertTrue(model.get(IdentityCardProperties.AI_TIER_RING_PADDING) > 0);
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
+        SigninFeatures.AI_SUBSCRIPTION_AVATAR_RING_FOLLOWUP
+    })
+    public void testSignedIn_aiTierRingEnabledWithIdentityError_hidesRing() {
+        doReturn(AI_SUBSCRIPTION_TIER)
+                .when(mSubscriptionEligibilityService)
+                .getAiSubscriptionTier();
+        signInAndUpdateMenu();
+        assertTrue(getIdentityCardModel().get(IdentityCardProperties.PROFILE_DATA).hasAiTierRing());
+
+        doReturn(UserActionableError.NEEDS_PASSPHRASE).when(mSyncService).getUserActionableError();
+        // Notifies all the listeners, like the SyncService: the mediator and the ProfileDataCache.
+        verify(mSyncService, atLeastOnce())
+                .addSyncStateChangedListener(mSyncStateChangedListenerCaptor.capture());
+        for (SyncStateChangedListener listener : mSyncStateChangedListenerCaptor.getAllValues()) {
+            listener.syncStateChanged();
+        }
+
+        PropertyModel model = getIdentityCardModel();
+        DisplayableProfileData profileData = model.get(IdentityCardProperties.PROFILE_DATA);
+        assertFalse(profileData.hasAiTierRing());
+        assertEquals("", profileData.getAiTierPillName());
+    }
+
+    private PropertyModel getIdentityCardModel() {
+        ListItem item = mModelList.get(0);
+        assertEquals(ItemType.IDENTITY_CARD, item.type);
+        return item.model;
     }
 
     private void signInAndUpdateMenu() {

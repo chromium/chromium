@@ -583,6 +583,7 @@ robolectric_library("junit") {
     "//chrome/browser/search_engines/android:java",
     "//chrome/browser/settings:java",
     "//chrome/browser/signin/services/android:java",
+    "//chrome/browser/subscription_eligibility:java",
     "//chrome/browser/sync/android:java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tab_ui/android:java",
