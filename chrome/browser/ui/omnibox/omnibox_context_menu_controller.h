@@ -136,7 +136,7 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   bool IsCommandIdEnabled(int command_id) const override;
   bool IsCommandIdEnabledHelper(
       int command_id,
-      omnibox::ToolMode aim_tool_mode,
+      omnibox::ToolKey aim_tool_mode,
       const std::vector<contextual_search::FileInfo>& file_infos,
       int max_num_files,
       OmniboxPopupState popup_state) const;
@@ -294,20 +294,20 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   ui::ImageModel GetIconForInputType(omnibox::InputType input_type) const;
 
   /* Helpers for ToolMode input_state fields. */
-  const omnibox::ToolConfig* GetToolConfig(omnibox::ToolMode tool) const;
+  const omnibox::ToolConfig* GetToolConfig(omnibox::ToolKey tool) const;
   std::optional<omnibox::SectionConfig> GetToolSectionConfig() const;
-  bool IsToolEnabled(omnibox::ToolMode tool) const;
-  std::u16string GetMenuLabelForTool(omnibox::ToolMode tool) const;
-  ui::ImageModel GetIconForTool(omnibox::ToolMode tool) const;
-  std::u16string GetTooltipForTool(omnibox::ToolMode tool) const;
+  bool IsToolEnabled(omnibox::ToolKey tool) const;
+  std::u16string GetMenuLabelForTool(omnibox::ToolKey tool) const;
+  ui::ImageModel GetIconForTool(omnibox::ToolKey tool) const;
+  std::u16string GetTooltipForTool(omnibox::ToolKey tool) const;
 
   /* Helpers for ModelMode input_state fields. */
-  const omnibox::ModelConfig* GetModelConfig(omnibox::ModelMode model) const;
+  const omnibox::ModelConfig* GetModelConfig(omnibox::ModelKey model) const;
   std::optional<omnibox::SectionConfig> GetModelSectionConfig() const;
-  bool IsModelEnabled(omnibox::ModelMode model) const;
-  std::u16string GetMenuLabelForModel(omnibox::ModelMode model) const;
-  ui::ImageModel GetIconForModel(omnibox::ModelMode model) const;
-  std::u16string GetTooltipForModel(omnibox::ModelMode model) const;
+  bool IsModelEnabled(omnibox::ModelKey model) const;
+  std::u16string GetMenuLabelForModel(omnibox::ModelKey model) const;
+  ui::ImageModel GetIconForModel(omnibox::ModelKey model) const;
+  std::u16string GetTooltipForModel(omnibox::ModelKey model) const;
 
   OmniboxController* GetOmniboxController() const;
   OmniboxEditModel* GetEditModel();
@@ -318,8 +318,8 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   // the selection. Without a handler, which happens before the AI Mode page
   // loads, adds the selection to the pending searchbox context, which the
   // page receives and applies when it is shown.
-  void SetActiveToolMode(omnibox::ToolMode tool_mode);
-  void SetActiveModelMode(omnibox::ModelMode model_mode);
+  void SetActiveToolMode(omnibox::ToolKey tool_mode);
+  void SetActiveModelMode(omnibox::ModelKey model_mode);
   virtual OmniboxPopupUI* GetOmniboxPopupUI() const;
   virtual bool IsLoomnibox() const;
   virtual ContextualSearchboxHandler* GetContextualSearchboxHandler() const;
@@ -347,11 +347,11 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   std::map<omnibox::InputType, MenuItemInfo> input_type_info_;
   std::map<int, omnibox::InputType> input_type_for_command_id_;
 
-  std::map<omnibox::ToolMode, MenuItemInfo> tool_info_;
-  std::map<int, omnibox::ToolMode> tool_for_command_id_;
+  std::map<omnibox::ToolKey, MenuItemInfo> tool_info_;
+  std::map<int, omnibox::ToolKey> tool_for_command_id_;
 
-  std::map<omnibox::ModelMode, MenuItemInfo> model_info_;
-  std::map<int, omnibox::ModelMode> model_for_command_id_;
+  std::map<omnibox::ModelKey, MenuItemInfo> model_info_;
+  std::map<int, omnibox::ModelKey> model_for_command_id_;
 
   mutable std::optional<std::vector<OmniboxContextMenuController::TabInfo>>
       cached_recent_tabs_;

@@ -59,6 +59,8 @@ source_set("contextual_search") {
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/flags:flags_android",
     ]
+  } else {
+    public_deps += [ "//components/omnibox/common" ]
   }
 }
 
