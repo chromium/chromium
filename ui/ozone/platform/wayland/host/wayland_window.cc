@@ -1932,7 +1932,12 @@ void WaylandWindow::MaybeApplyLatestStateRequest(bool force) {
   auto reentrant_requests = std::move(reentrant_requests_);
   reentrant_requests_.clear();
   for (const auto& [req_state, req_serial, req_force] : reentrant_requests) {
+    // Each replayed request may call `OnStateUpdate()`, which may destroy
+    // `this`.
     RequestState(req_state, req_serial, req_force);
+    if (!weak_this) {
+      return;
+    }
   }
 
   // If we have state requests which don't require synchronization to latch, or
@@ -1942,6 +1947,9 @@ void WaylandWindow::MaybeApplyLatestStateRequest(bool force) {
   // to re-map -1 to a large number to handle GPU process crashes.
   constexpr int64_t kLatchAllWithoutVizSeq = -2;
   ProcessSequencePoint(kLatchAllWithoutVizSeq);
+  if (!weak_this) {
+    return;
+  }
 
   // Latch in tests immediately if the test config is set.
   // Otherwise, such tests as interactive_ui_tests fail.
