@@ -277,6 +277,7 @@ struct CORE_EXPORT GridItemData : public GarbageCollected<GridItemData> {
   bool is_overflow_safe_for_columns : 1 {false};
   bool is_overflow_safe_for_rows : 1 {false};
   bool is_parallel_with_root_grid : 1 {false};
+  bool is_parent_subgrid : 1 {false};
   bool is_sizing_dependent_on_block_size : 1 {false};
   bool is_subgridded_to_parent_grid : 1 {false};
   bool must_consider_grid_items_for_column_sizing : 1 {false};
