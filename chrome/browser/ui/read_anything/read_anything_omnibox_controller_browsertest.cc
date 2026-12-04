@@ -46,6 +46,7 @@
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/animations/side_panel_animations.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -516,8 +517,25 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
       ReadAnythingOmniboxChipDecision::kShowPdf, 0);
 }
 
+// TODO(crbug.com/591920947): Re-enable under WebUILocationBar once
+// `WebUIPageActionControl` resets `PageActionModel::is_chip_showing_` on hide
+// and merge back into `ReadAnythingOmniboxControllerBrowserTest`.
+// `kWebUIToolbar` is also disabled because it enables
+// `IsWebUILocationBarEnabled()`.
+class ReadAnythingOmniboxControllerChipResetBrowserTest
+    : public ReadAnythingOmniboxControllerBrowserTest {
+ public:
+  ReadAnythingOmniboxControllerChipResetBrowserTest() {
+    disabled_features_.InitWithFeatures(
+        {}, {features::kWebUILocationBar, features::kWebUIToolbar});
+  }
+
+ private:
+  base::test::ScopedFeatureList disabled_features_;
+};
+
 IN_PROC_BROWSER_TEST_F(
-    ReadAnythingOmniboxControllerBrowserTest,
+    ReadAnythingOmniboxControllerChipResetBrowserTest,
     PrimaryPageChanged_ShowsIconOnDistillablePageAfterIgnoredManyTimes) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
@@ -534,7 +552,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(GetCurrentPageActionState().chip_showing);
 }
 
-IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerChipResetBrowserTest,
                        PrimaryPageChanged_CollapsesOnFourthPage) {
   RegisterPageActionObserver();
   // 1st page: chip is expanded.

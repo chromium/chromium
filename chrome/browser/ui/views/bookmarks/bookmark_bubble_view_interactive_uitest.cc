@@ -303,7 +303,11 @@ IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewCrossDeviceSigninInteractiveTest,
   RunTestSequence(
       NavigateWebContents(kTestTab,
                           embedded_test_server()->GetURL("/bookmark2.html")),
-      PressButton(kBookmarkStarViewElementId),
+      // Use keyboard input so WebUI's 100ms post-unhighlight mouse-click
+      // suppression window after closing the QR bubble does not drop this press
+      // when local navigation finishes quickly (matching Views' default
+      // `InputType::kDontCare` behavior).
+      PressButton(kBookmarkStarViewElementId, InputType::kKeyboard),
       WaitForShow(kBookmarkBubbleOkButtonId),
       PressButton(kBookmarkBubbleOkButtonId),
       WaitForHide(kBookmarkBubbleOkButtonId),
