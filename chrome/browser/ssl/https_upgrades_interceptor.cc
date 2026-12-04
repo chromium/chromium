@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ssl/https_upgrades_interceptor.h"
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_number_conversions.h"
@@ -67,6 +68,12 @@ using security_interstitials::https_only_mode::
 
 namespace {
 
+// Kill switch for preventing synthetic redirects in HttpsUpgradesInterceptor
+// from copying URL fragments from the in-flight request URL onto the target
+// URL.
+BASE_FEATURE(kHttpsUpgradesDoNotCopyFragmentOnRedirect,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Used to handle upgrading/fallback for tests using EmbeddedTestServer which
 // uses random ports.
 int g_https_port_for_testing = 0;
@@ -116,6 +123,12 @@ net::RedirectInfo SetupRedirect(
       net::HTTP_TEMPORARY_REDIRECT, new_url.spec().c_str());
   response_head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
       net::HttpUtil::AssembleRawHeaders(header_string));
+  // Synthetic upgrade and fallback redirects already specify the exact target
+  // URL (including any fragment from the original URL), so do not copy a
+  // fragment from `request.url` onto `new_url`.
+  const bool copy_fragment =
+      request.url.has_ref() && !new_url.has_ref() &&
+      !base::FeatureList::IsEnabled(kHttpsUpgradesDoNotCopyFragmentOnRedirect);
   net::RedirectInfo redirect_info = net::RedirectInfo::ComputeRedirectInfo(
       request.method, request.url, request.site_for_cookies,
       request.update_first_party_url_on_redirect
@@ -124,7 +137,7 @@ net::RedirectInfo SetupRedirect(
       request.referrer_policy, request.referrer.spec(),
       request.request_initiator, net::HTTP_TEMPORARY_REDIRECT, new_url,
       /*referrer_policy_header=*/std::nullopt,
-      /*insecure_scheme_was_upgraded=*/false);
+      /*insecure_scheme_was_upgraded=*/false, copy_fragment);
   return redirect_info;
 }
 

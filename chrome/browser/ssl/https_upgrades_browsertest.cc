@@ -77,6 +77,7 @@
 #include "net/test/cert_test_util.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/request_handler_util.h"
 #include "net/test/test_data_directory.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -2686,6 +2687,218 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeFailed, 1);
   histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeRedirectLoop,
                                   1);
+}
+
+namespace {
+
+// Registers a handler on `server` that redirects `/simple.html` to
+// `redirect_target` and marks `redirect_served` when invoked. `redirect_served`
+// must outlive `server`.
+void RegisterRedirectHandlerForSimplePage(net::EmbeddedTestServer* server,
+                                          const GURL& redirect_target,
+                                          std::atomic<bool>* redirect_served) {
+  server->RegisterRequestHandler(base::BindLambdaForTesting(
+      [redirect_target,
+       redirect_served](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.GetURL().GetPath() == "/simple.html") {
+          redirect_served->store(true);
+          return RedirectResponseHandler(redirect_target, request);
+        }
+        return nullptr;
+      }));
+}
+
+}  // namespace
+
+// Tests that when an upgraded navigation redirects to a cross-origin HTTPS URL
+// with a fragment and subsequently fails, the fallback redirect to the original
+// HTTP URL does not copy the redirected URL's fragment.
+IN_PROC_BROWSER_TEST_P(
+    HttpsUpgradesBrowserTest,
+    FallbackAfterCrossOriginRedirectWithFragment_DoesNotCopyFragment) {
+  const GURL cross_origin_target_url =
+      https_server()->GetURL("bad-https.com", "/simple.html#sample_fragment");
+  ASSERT_TRUE(cross_origin_target_url.has_ref());
+
+  std::atomic<bool> redirect_served{false};
+  net::EmbeddedTestServer redirect_https_server{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+  RegisterRedirectHandlerForSimplePage(
+      &redirect_https_server, cross_origin_target_url, &redirect_served);
+  ASSERT_TRUE(redirect_https_server.Start());
+  HttpsUpgradesInterceptor::SetHttpsPortForTesting(
+      redirect_https_server.port());
+
+  const GURL http_url = http_server()->GetURL("foo.com", "/simple.html");
+  ASSERT_FALSE(http_url.has_ref());
+  auto* contents = GetBrowser()->GetTabStripModel()->GetActiveWebContents();
+  NavigateAndWaitForFallback(contents, http_url);
+
+  EXPECT_TRUE(redirect_served.load());
+  EXPECT_EQ(http_url, contents->GetLastCommittedURL());
+  EXPECT_FALSE(contents->GetLastCommittedURL().has_ref());
+
+  if (IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
+    EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
+    ProceedThroughHttpsFirstModeInterstitial(contents);
+    EXPECT_EQ(http_url, contents->GetLastCommittedURL());
+    EXPECT_FALSE(contents->GetLastCommittedURL().has_ref());
+  } else {
+    EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(contents));
+  }
+
+  EXPECT_EQ("", content::EvalJs(contents, "window.location.hash"));
+
+  histograms()->ExpectTotalCount(kEventHistogram, 3);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeAttempted, 1);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeFailed, 1);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeCertError, 1);
+}
+
+// Tests that when an upgraded navigation redirects to a same-host HTTPS URL
+// with a fragment and subsequently fails with a network error, the fallback
+// redirect to the original HTTP URL does not copy the redirected URL's
+// fragment.
+IN_PROC_BROWSER_TEST_P(
+    HttpsUpgradesBrowserTest,
+    FallbackAfterSameHostRedirectWithFragment_DoesNotCopyFragment) {
+  const GURL same_host_target_url =
+      https_server()->GetURL("foo.com", "/close-socket#sample_fragment");
+  ASSERT_TRUE(same_host_target_url.has_ref());
+
+  std::atomic<bool> redirect_served{false};
+  net::EmbeddedTestServer redirect_https_server{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+  RegisterRedirectHandlerForSimplePage(&redirect_https_server,
+                                       same_host_target_url, &redirect_served);
+  ASSERT_TRUE(redirect_https_server.Start());
+  HttpsUpgradesInterceptor::SetHttpsPortForTesting(
+      redirect_https_server.port());
+
+  const GURL http_url = http_server()->GetURL("foo.com", "/simple.html");
+  ASSERT_FALSE(http_url.has_ref());
+  auto* contents = GetBrowser()->GetTabStripModel()->GetActiveWebContents();
+  NavigateAndWaitForFallback(contents, http_url);
+
+  EXPECT_TRUE(redirect_served.load());
+  EXPECT_EQ(http_url, contents->GetLastCommittedURL());
+  EXPECT_FALSE(contents->GetLastCommittedURL().has_ref());
+
+  if (IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
+    EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
+    ProceedThroughHttpsFirstModeInterstitial(contents);
+    EXPECT_EQ(http_url, contents->GetLastCommittedURL());
+    EXPECT_FALSE(contents->GetLastCommittedURL().has_ref());
+  } else {
+    EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(contents));
+  }
+
+  EXPECT_EQ("", content::EvalJs(contents, "window.location.hash"));
+
+  histograms()->ExpectTotalCount(kEventHistogram, 3);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeAttempted, 1);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeFailed, 1);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeNetError, 1);
+}
+
+// Tests that a fragment present on the original HTTP URL (including an empty
+// `#` fragment) is preserved on successful HTTPS upgrades, direct HTTP
+// fallbacks, and HTTP fallbacks after cross-origin redirects carrying a
+// different fragment.
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+                       OriginalFragmentPreservedOnUpgradeAndFallback) {
+  auto* contents = GetBrowser()->GetTabStripModel()->GetActiveWebContents();
+
+  // 1. Successful HTTPS upgrade preserves the original fragment.
+  const GURL good_http_url =
+      http_server()->GetURL("foo.com", "/simple.html#original_fragment");
+  const GURL good_https_url =
+      https_server()->GetURL("foo.com", "/simple.html#original_fragment");
+  ASSERT_TRUE(
+      NavigateToURLWithLinkTransition(contents, good_http_url, good_https_url));
+  EXPECT_EQ("original_fragment", contents->GetLastCommittedURL().ref());
+  EXPECT_EQ("#original_fragment",
+            content::EvalJs(contents, "window.location.hash"));
+
+  // 2. Direct fallback to HTTP preserves the original fragment.
+  const GURL bad_http_url =
+      http_server()->GetURL("bad-https.com", "/simple.html#original_fragment");
+  NavigateAndWaitForFallback(contents, bad_http_url);
+  EXPECT_EQ(bad_http_url, contents->GetLastCommittedURL());
+  EXPECT_EQ("original_fragment", contents->GetLastCommittedURL().ref());
+  if (IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
+    EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
+    ProceedThroughHttpsFirstModeInterstitial(contents);
+    EXPECT_EQ(bad_http_url, contents->GetLastCommittedURL());
+    EXPECT_EQ("original_fragment", contents->GetLastCommittedURL().ref());
+  } else {
+    EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(contents));
+  }
+  EXPECT_EQ("#original_fragment",
+            content::EvalJs(contents, "window.location.hash"));
+
+  // 3. Fallback after a cross-origin redirect with a different fragment
+  // preserves the original fragment.
+  const GURL cross_origin_target_url =
+      https_server()->GetURL("bad-https2.com", "/simple.html#other_fragment");
+  ASSERT_TRUE(cross_origin_target_url.has_ref());
+  std::atomic<bool> redirect_served{false};
+  net::EmbeddedTestServer redirect_https_server{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+  RegisterRedirectHandlerForSimplePage(
+      &redirect_https_server, cross_origin_target_url, &redirect_served);
+  ASSERT_TRUE(redirect_https_server.Start());
+  HttpsUpgradesInterceptor::SetHttpsPortForTesting(
+      redirect_https_server.port());
+
+  const GURL redirect_http_url =
+      http_server()->GetURL("bar.com", "/simple.html#original_fragment");
+  NavigateAndWaitForFallback(contents, redirect_http_url);
+  EXPECT_TRUE(redirect_served.load());
+  EXPECT_EQ(redirect_http_url, contents->GetLastCommittedURL());
+  EXPECT_EQ("original_fragment", contents->GetLastCommittedURL().ref());
+  if (IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
+    EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
+    ProceedThroughHttpsFirstModeInterstitial(contents);
+    EXPECT_EQ(redirect_http_url, contents->GetLastCommittedURL());
+    EXPECT_EQ("original_fragment", contents->GetLastCommittedURL().ref());
+  } else {
+    EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(contents));
+  }
+  EXPECT_EQ("#original_fragment",
+            content::EvalJs(contents, "window.location.hash"));
+
+  // 4. Fallback when the original URL has an empty `#` fragment preserves the
+  // empty fragment and does not adopt the redirected URL's fragment.
+  redirect_served.store(false);
+  const GURL empty_ref_http_url =
+      http_server()->GetURL("baz.com", "/simple.html#");
+  ASSERT_TRUE(empty_ref_http_url.has_ref());
+  ASSERT_TRUE(empty_ref_http_url.ref().empty());
+  NavigateAndWaitForFallback(contents, empty_ref_http_url);
+  EXPECT_TRUE(redirect_served.load());
+  EXPECT_EQ(empty_ref_http_url, contents->GetLastCommittedURL());
+  EXPECT_TRUE(contents->GetLastCommittedURL().has_ref());
+  EXPECT_EQ("", contents->GetLastCommittedURL().ref());
+  if (IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
+    EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
+    ProceedThroughHttpsFirstModeInterstitial(contents);
+    EXPECT_EQ(empty_ref_http_url, contents->GetLastCommittedURL());
+    EXPECT_TRUE(contents->GetLastCommittedURL().has_ref());
+    EXPECT_EQ("", contents->GetLastCommittedURL().ref());
+  } else {
+    EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(contents));
+  }
+  EXPECT_EQ("", content::EvalJs(contents, "window.location.hash"));
+  EXPECT_EQ(true,
+            content::EvalJs(contents, "window.location.href.endsWith('#')"));
+
+  histograms()->ExpectTotalCount(kEventHistogram, 11);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeAttempted, 4);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeSucceeded, 1);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeFailed, 3);
+  histograms()->ExpectBucketCount(kEventHistogram, Event::kUpgradeCertError, 3);
 }
 
 // Tests that the security level is WARNING when the HTTPS-Only Mode
