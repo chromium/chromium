@@ -4,6 +4,8 @@
 
 #include "content/browser/webid/delegation/email_verification_request.h"
 
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -13,6 +15,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -33,7 +36,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_render_frame_host.h"
-#include "crypto/sha2.h"
+#include "crypto/hash.h"
 #include "crypto/sign.h"
 #include "net/http/structured_headers.h"
 #include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
@@ -84,8 +87,9 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
   ASSERT_TRUE(sha256_byte_sequence)
       << "sha-256 in Content-Digest header is not a byte sequence";
   if (!post_data.empty()) {
-    std::string expected_hash = crypto::SHA256HashString(post_data);
-    ASSERT_EQ(*sha256_byte_sequence, expected_hash)
+    std::array<uint8_t, crypto::hash::kSha256Size> expected_hash =
+        crypto::hash::Sha256(post_data);
+    ASSERT_EQ(*sha256_byte_sequence, base::as_string_view(expected_hash))
         << "Content-Digest hash mismatch with post_data";
   }
 
@@ -704,8 +708,8 @@ TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
   EXPECT_GE(iat_time, before - base::Seconds(1));
   EXPECT_LE(iat_time, after + base::Seconds(1));
 
-  std::string sd_jwt_sha256 =
-      crypto::SHA256HashString(sd_jwt_kb->sd_jwt.Serialize());
+  std::array<uint8_t, crypto::hash::kSha256Size> sd_jwt_sha256 =
+      crypto::hash::Sha256(sd_jwt_kb->sd_jwt.Serialize());
   std::string sd_hash_expected = base::Base64UrlEncode(
       sd_jwt_sha256, base::Base64UrlEncodePolicy::OMIT_PADDING);
   ASSERT_EQ(kb_payload->sd_hash.value(), sd_hash_expected);

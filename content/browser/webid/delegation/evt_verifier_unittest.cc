@@ -4,6 +4,8 @@
 
 #include "content/browser/webid/delegation/evt_verifier.h"
 
+#include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,8 +18,8 @@
 #include "base/values.h"
 #include "content/browser/webid/delegation/jwt_signer.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
+#include "crypto/hash.h"
 #include "crypto/keypair.h"
-#include "crypto/sha2.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -109,7 +111,8 @@ TokenContext CreateTokenContext(const TokenOptions& options = TokenOptions()) {
   kb_payload.nonce = options.kb_nonce;
   kb_payload.iat = options.kb_iat;
 
-  std::string sd_jwt_sha256 = crypto::SHA256HashString(evt_string);
+  std::array<uint8_t, crypto::hash::kSha256Size> sd_jwt_sha256 =
+      crypto::hash::Sha256(evt_string);
   kb_payload.sd_hash = sdjwt::Base64String(base::Base64UrlEncode(
       sd_jwt_sha256, base::Base64UrlEncodePolicy::OMIT_PADDING));
 

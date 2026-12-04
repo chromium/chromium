@@ -4,12 +4,14 @@
 
 #include "content/browser/webid/delegation/evt_verifier.h"
 
+#include <array>
+#include <cstdint>
+
 #include "base/base64url.h"
 #include "base/json/json_reader.h"
 #include "base/types/expected.h"
 #include "content/browser/webid/delegation/jwt_signer.h"
-#include "crypto/sha2.h"
-#include "crypto/sign.h"
+#include "crypto/hash.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -157,7 +159,8 @@ base::expected<void, Result> VerifyKB(const sdjwt::Jwt& kb_jwt,
   }
 
   // - Compute the SHA-256 hash of the EVT and verify it matches sd_hash
-  std::string computed_hash = crypto::SHA256HashString(evt_string);
+  std::array<uint8_t, crypto::hash::kSha256Size> computed_hash =
+      crypto::hash::Sha256(evt_string);
   std::string computed_hash_b64 = base::Base64UrlEncode(
       computed_hash, base::Base64UrlEncodePolicy::OMIT_PADDING);
 

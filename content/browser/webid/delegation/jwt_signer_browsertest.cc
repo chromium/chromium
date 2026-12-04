@@ -10,8 +10,8 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "crypto/hash.h"
 #include "crypto/keypair.h"
-#include "crypto/sha2.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -20,9 +20,7 @@ namespace content::sdjwt {
 namespace {
 
 std::vector<std::uint8_t> Sha256(std::string_view data) {
-  std::string str = crypto::SHA256HashString(data);
-  std::vector<uint8_t> result(str.begin(), str.end());
-  return result;
+  return crypto::hash::Hash(crypto::hash::kSha256, data);
 }
 
 }  // namespace

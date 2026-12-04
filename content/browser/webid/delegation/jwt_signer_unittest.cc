@@ -13,9 +13,8 @@
 #include "base/values.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
 #include "crypto/ecdsa_utils.h"
+#include "crypto/hash.h"
 #include "crypto/keypair.h"
-#include "crypto/random.h"
-#include "crypto/sha2.h"
 #include "crypto/sign.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -28,9 +27,7 @@ using ::testing::NiceMock;
 
 namespace {
 std::vector<uint8_t> TestSha256(std::string_view data) {
-  std::string str = crypto::SHA256HashString(data);
-  std::vector<uint8_t> result(str.begin(), str.end());
-  return result;
+  return crypto::hash::Hash(crypto::hash::kSha256, data);
 }
 }  // namespace
 
