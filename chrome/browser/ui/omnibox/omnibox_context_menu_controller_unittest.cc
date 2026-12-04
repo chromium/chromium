@@ -57,7 +57,19 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/color/color_id.h"
 #include "ui/gfx/image/image_unittest_util.h"
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/resource/resource_bundle.h"
+#include "ui/color/color_provider.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_rep.h"
+#include "ui/webui/resources/grit/webui_resources.h"
+#endif
 
 class FakeContextualSearchboxHandler : public ContextualSearchboxHandler {
  public:
@@ -488,6 +500,47 @@ TEST_F(OmniboxContextMenuControllerTest,
   EXPECT_EQ(
       controller()->GetIconForTool(omnibox::ToolMode::TOOL_MODE_DEEP_BROWSE),
       ui::ImageModel());
+}
+
+TEST_F(OmniboxContextMenuControllerTest, GetIconForTool_PtmTool) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(omnibox::kAimUseSearchboxConfigIconIds);
+
+  omnibox::InputState state;
+  omnibox::ToolConfig gemini_pro_config;
+  gemini_pro_config.set_tool(omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  gemini_pro_config.mutable_icon()->set_icon_id(
+      omnibox::IconResourceIds::PTM_TOOL);
+  state.tool_configs.push_back(gemini_pro_config);
+  controller()->OnGetInputState(state);
+
+  ui::ImageModel ptm_tool_icon =
+      controller()->GetIconForTool(omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  constexpr gfx::Size kExpectedSize(ui::SimpleMenuModel::kDefaultIconSize,
+                                    ui::SimpleMenuModel::kDefaultIconSize);
+  ASSERT_TRUE(ptm_tool_icon.IsImageGenerator());
+  EXPECT_EQ(ptm_tool_icon.Size(), kExpectedSize);
+
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  auto expect_icon_for_background = [&](SkColor background_color,
+                                        int expected_resource_id) {
+    ui::ColorProvider color_provider;
+    color_provider.SetColorForTesting(ui::kColorMenuBackground,
+                                      background_color);
+    gfx::ImageSkia image = ptm_tool_icon.Rasterize(&color_provider);
+    EXPECT_EQ(image.size(), kExpectedSize);
+    EXPECT_TRUE(gfx::test::AreBitmapsEqual(
+        image.GetRepresentation(2.0f).GetBitmap(),
+        bundle.GetImageNamed(expected_resource_id).AsBitmap()));
+  };
+  expect_icon_for_background(SK_ColorWHITE,
+                             IDR_SEARCHBOX_ICONS_PTM_TOOL_LIGHT_32_PNG);
+  expect_icon_for_background(SK_ColorBLACK,
+                             IDR_SEARCHBOX_ICONS_PTM_TOOL_DARK_32_PNG);
+#else
+  EXPECT_TRUE(ptm_tool_icon.IsEmpty());
+#endif
 }
 
 TEST_F(OmniboxContextMenuControllerTest, GetIconForTool_LegacyFallback) {

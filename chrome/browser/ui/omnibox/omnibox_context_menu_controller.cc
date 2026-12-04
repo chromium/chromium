@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/message_formatter.h"
@@ -24,6 +25,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "build/branding_buildflags.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
@@ -88,7 +90,17 @@
 #include "ui/base/models/menu_model.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/color/color_id.h"
 #include "ui/gfx/image/image.h"
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "ui/color/color_provider.h"
+#include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_rep.h"
+#include "ui/webui/resources/grit/webui_resources.h"
+#endif
 
 namespace {
 constexpr int kMinOmniboxContextMenuRecentTabsCommandId = 33000;
@@ -195,6 +207,30 @@ bool IsThinkingModel(omnibox::ModelKey model) {
          model == omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_NO_GEN_UI;
 }
 
+ui::ImageModel GetPtmToolImageModel() {
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  return ui::ImageModel::FromImageGenerator(
+      base::BindRepeating([](const ui::ColorProvider* color_provider) {
+        CHECK(color_provider);
+        const bool is_dark = color_utils::IsDark(
+            color_provider->GetColor(ui::kColorMenuBackground));
+        const int resource_id = is_dark
+                                    ? IDR_SEARCHBOX_ICONS_PTM_TOOL_DARK_32_PNG
+                                    : IDR_SEARCHBOX_ICONS_PTM_TOOL_LIGHT_32_PNG;
+        // Tag the 32px asset as 2x so Views treats it as 16 DIP.
+        return gfx::ImageSkia(
+            gfx::ImageSkiaRep(ui::ResourceBundle::GetSharedInstance()
+                                  .GetImageNamed(resource_id)
+                                  .AsBitmap(),
+                              2.0f));
+      }),
+      gfx::Size(ui::SimpleMenuModel::kDefaultIconSize,
+                ui::SimpleMenuModel::kDefaultIconSize));
+#else
+  return ui::ImageModel();
+#endif
+}
+
 // Helper to resolve an IconResourceIds to its corresponding ImageModel.
 // LINT.IfChange(SearchboxConfigIcons)
 std::optional<ui::ImageModel> GetImageModelForIconResourceId(
@@ -254,6 +290,8 @@ std::optional<ui::ImageModel> GetImageModelForIconResourceId(
       return ui::ImageModel::FromVectorIcon(
           kImageCreateIcon, ui::kColorMenuIcon,
           ui::SimpleMenuModel::kDefaultIconSize);
+    case omnibox::IconResourceIds::PTM_TOOL:
+      return GetPtmToolImageModel();
     default:
       return std::nullopt;
   }
