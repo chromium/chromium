@@ -4,7 +4,6 @@
 
 package org.chromium.chromecast.shell;
 
-import android.content.Context;
 import android.content.Intent;
 
 import org.chromium.base.Log;
@@ -27,7 +26,7 @@ public class CastBrowserHelper {
         return sIsBrowserInitialized;
     }
 
-    public static void initializeBrowserAsync(Context context, Intent intent) {
+    public static void initializeBrowserAsync(Intent intent) {
         ThreadUtils.checkUiThread();
         if (sIsBrowserInitialized) {
             return;

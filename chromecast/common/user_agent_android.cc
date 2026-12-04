@@ -8,9 +8,7 @@
 #include <string>
 
 #include "base/android/device_info.h"
-#include "base/feature_list.h"
 #include "components/embedder_support/user_agent_utils.h"
-#include "third_party/blink/public/common/features.h"
 
 namespace chromecast {
 
@@ -29,20 +27,14 @@ std::string GetChromiumUserAgent() {
     return custom_ua.value();
   }
 
-  // Build the non-mobile Chromium User-Agent product token directly without
-  // checking kUseMobileUserAgent. On Android TV (1920x1080 at 320 dpi =
-  // 960x540 dp), BrowserStartupControllerImpl / DeviceUtilsImpl classifies the
-  // 540dp smallest screen width as sub-600dp and appends
-  // --use-mobile-user-agent, which would cause embedder_support::GetUserAgent()
-  // to inject "Mobile" into the Cast receiver User-Agent string.
-  std::string product = embedder_support::GetProductAndVersion();
-  if (base::FeatureList::IsEnabled(
-          blink::features::kReduceUserAgentMinorVersion)) {
-    return embedder_support::BuildUnifiedPlatformUserAgentFromProduct(product);
-  }
-  return embedder_support::BuildUserAgentFromProductAndExtraOSInfo(
-      product, /*extra_os_info=*/"",
-      embedder_support::IncludeAndroidBuildNumber::Exclude);
+  // Build the non-mobile reduced Chromium User-Agent directly without checking
+  // kUseMobileUserAgent. On Android TV (1920x1080 at 320 dpi = 960x540 dp),
+  // BrowserStartupControllerImpl / DeviceUtilsImpl classifies the 540dp
+  // smallest screen width as sub-600dp and appends --use-mobile-user-agent,
+  // which would cause embedder_support::GetUserAgent() to inject "Mobile" into
+  // the Cast receiver User-Agent string.
+  return embedder_support::BuildUnifiedPlatformUserAgentFromProduct(
+      embedder_support::GetProductAndVersion());
 }
 
 }  // namespace chromecast

@@ -10,7 +10,6 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.Process;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 
 /**
@@ -30,7 +29,7 @@ public class CastBrowserService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         Log.d(TAG, "onBind");
-        CastBrowserHelper.initializeBrowserAsync(ContextUtils.getApplicationContext(), intent);
+        CastBrowserHelper.initializeBrowserAsync(intent);
         // Must return a non-null IBinder instance to notify Core of a successful start up via
         // ServiceConnection.onServiceConnected callback.
         if (mBinder == null) {
