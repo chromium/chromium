@@ -142,6 +142,10 @@ namespace site_protection {
 class SiteProtectionMetricsObserver;
 }  // namespace site_protection
 
+namespace supervised_user {
+class SupervisedUserGoogleSearchObserver;
+}  // namespace supervised_user
+
 namespace tasks {
 class TaskTabHelper;
 }  // namespace tasks
@@ -329,6 +333,8 @@ class TabFeatures {
   std::unique_ptr<chrome_browser_net::NetErrorTabHelper> net_error_tab_helper_;
   std::unique_ptr<SupervisedUserNavigationObserver>
       supervised_user_navigation_observer_;
+  std::unique_ptr<supervised_user::SupervisedUserGoogleSearchObserver>
+      supervised_user_google_search_observer_;
   std::unique_ptr<sync_sessions::SyncSessionsRouterTabHelper>
       sync_sessions_router_;
   std::unique_ptr<offline_pages::OfflinePageTabHelper> offline_page_tab_helper_;

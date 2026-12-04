@@ -16,6 +16,7 @@ source_set("supervised_user") {
     "family_link_settings_service_factory.h",
     "supervised_user_browser_utils.h",
     "supervised_user_google_auth_navigation_throttle.h",
+    "supervised_user_google_search_observer.h",
     "supervised_user_interstitial_tab_closer.h",
     "supervised_user_metrics_service_factory.h",
     "supervised_user_navigation_observer.h",
@@ -122,6 +123,7 @@ source_set("impl") {
     "family_link_settings_service_factory.cc",
     "supervised_user_browser_utils.cc",
     "supervised_user_google_auth_navigation_throttle.cc",
+    "supervised_user_google_search_observer.cc",
     "supervised_user_interstitial_tab_closer.cc",
     "supervised_user_metrics_service_factory.cc",
     "supervised_user_navigation_observer.cc",
@@ -253,6 +255,7 @@ source_set("unit_tests") {
     "classify_url_navigation_throttle_unittest.cc",
     "supervised_user_browser_utils_unittest.cc",
     "supervised_user_google_auth_navigation_throttle_unittest.cc",
+    "supervised_user_google_search_observer_unittest.cc",
   ]
 
   deps = [
@@ -274,6 +277,7 @@ source_set("unit_tests") {
     "//components/supervised_user/core/browser:test_support",
     "//components/supervised_user/core/common",
     "//components/supervised_user/test_support",
+    "//components/tabs:test_support",
     "//content/test:test_support",
     "//testing/gtest",
   ]
@@ -768,6 +772,7 @@ if (is_android) {
       testonly = true
       defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
       sources = [
+        "supervised_user_google_search_observer_android_browsertest.cc",
         "supervised_user_navigation_observer_android_browsertest.cc",
         "supervised_user_service_android_browsertest.cc",
         "supervised_user_url_filtering_service_android_browsertest.cc",

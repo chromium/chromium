@@ -101,6 +101,7 @@
 #include "chrome/browser/storage_access_api/storage_access_api_service_impl.h"
 #include "chrome/browser/storage_access_api/storage_access_api_tab_helper.h"
 #include "chrome/browser/subresource_filter/chrome_content_subresource_filter_web_contents_helper_factory.h"
+#include "chrome/browser/supervised_user/supervised_user_google_search_observer.h"
 #include "chrome/browser/supervised_user/supervised_user_navigation_observer.h"
 #include "chrome/browser/sync/sessions/sync_sessions_router_tab_helper.h"
 #include "chrome/browser/sync/sessions/sync_sessions_web_contents_router_factory.h"
@@ -610,6 +611,14 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
     supervised_user_navigation_observer_ =
         GetUserDataFactory().CreateInstance<SupervisedUserNavigationObserver>(
             *tab, *tab, web_contents);
+    // Reloads Google Search results when SafeSearch gets forced by Device
+    // Parental Controls. These controls are only implemented on Android, so
+    // the desktop TabFeatures don't create this observer.
+    supervised_user_google_search_observer_ =
+        GetUserDataFactory()
+            .CreateInstance<
+                supervised_user::SupervisedUserGoogleSearchObserver>(
+                *tab, *tab, web_contents);
   }
 
   sync_sessions_router_ =

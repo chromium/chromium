@@ -16,7 +16,6 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/supervised_user/classify_url_navigation_throttle.h"
 #include "chrome/common/supervised_user_commands.mojom.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/supervised_user/core/browser/supervised_user_error_page.h"
 #include "components/supervised_user/core/browser/supervised_user_utils.h"
@@ -162,12 +161,6 @@ class SupervisedUserNavigationObserver
   supervised_user::SupervisedUserUrlFilteringService*
   supervised_user_url_filtering_service() const;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Observes changes to the force google safe search pref and reloads the
-  // current page if client-side safe search was turned on for supervised users.
-  void OnForceGoogleSafeSearchChanged(std::string_view safe_search_pref_name);
-#endif  // BUILDFLAG(IS_ANDROID)
-
   base::ScopedObservation<
       supervised_user::SupervisedUserUrlFilteringService,
       supervised_user::SupervisedUserUrlFilteringService::Observer>
@@ -187,11 +180,6 @@ class SupervisedUserNavigationObserver
   content::RenderFrameHostReceiverSet<
       supervised_user::mojom::SupervisedUserCommands>
       receivers_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Observes safe search feature driver in pref service.
-  PrefChangeRegistrar pref_change_registrar_;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   ui::ScopedUnownedUserData<SupervisedUserNavigationObserver>
       scoped_unowned_user_data_;
