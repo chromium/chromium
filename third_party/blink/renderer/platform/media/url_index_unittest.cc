@@ -901,4 +901,47 @@ TEST_F(UrlIndexTest, EmptyOrInvalidResponseUrlRejectedByCanAcceptDataFrom) {
   }
 }
 
+TEST_F(UrlIndexTest, CrossOriginRedirectRequiresExactResponseUrlInNoCorsMode) {
+  const KURL upload_url("https://victim.example/download?id=1");
+  const KURL private_url("https://victim.example/download?id=2");
+
+  scoped_refptr<UrlData> redirected =
+      GetByUrl(upload_url, UrlData::CORS_UNSPECIFIED);
+  redirected->SetDataOrigin(upload_url, /*is_cors_cross_origin=*/true,
+                            /*has_cross_origin_redirect=*/true,
+                            /*was_fetched_via_service_worker=*/false);
+  EXPECT_TRUE(
+      redirected->CanAcceptDataFrom(upload_url, /*is_cors_cross_origin=*/true,
+                                    /*has_cross_origin_redirect=*/true,
+                                    /*was_fetched_via_service_worker=*/false));
+  EXPECT_FALSE(
+      redirected->CanAcceptDataFrom(private_url, /*is_cors_cross_origin=*/true,
+                                    /*has_cross_origin_redirect=*/true,
+                                    /*was_fetched_via_service_worker=*/false));
+
+  // Without any cross-origin redirect or Service Worker involvement, a direct
+  // same-origin redirect on the destination origin remains permitted.
+  scoped_refptr<UrlData> direct =
+      GetByUrl(upload_url, UrlData::CORS_UNSPECIFIED);
+  direct->SetDataOrigin(upload_url, /*is_cors_cross_origin=*/true,
+                        /*has_cross_origin_redirect=*/false,
+                        /*was_fetched_via_service_worker=*/false);
+  EXPECT_TRUE(
+      direct->CanAcceptDataFrom(private_url, /*is_cors_cross_origin=*/true,
+                                /*has_cross_origin_redirect=*/false,
+                                /*was_fetched_via_service_worker=*/false));
+
+  // Disabling `kDisallowMixedOpaqueMediaResponses` restores legacy same-origin
+  // matching for cross-origin-redirected no-cors loads.
+  {
+    base::test::ScopedFeatureList disable_mixed_opaque;
+    disable_mixed_opaque.InitAndDisableFeature(
+        media::kDisallowMixedOpaqueMediaResponses);
+    EXPECT_TRUE(redirected->CanAcceptDataFrom(
+        private_url, /*is_cors_cross_origin=*/true,
+        /*has_cross_origin_redirect=*/true,
+        /*was_fetched_via_service_worker=*/false));
+  }
+}
+
 }  // namespace blink

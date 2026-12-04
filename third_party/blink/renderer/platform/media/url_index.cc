@@ -391,6 +391,17 @@ bool UrlData::CanAcceptDataFrom(const KURL& origin,
   }
 
   if (cors_mode_ == UrlData::CORS_UNSPECIFIED && *data_origin_ != origin) {
+    // Once a no-cors load has followed a cross-origin redirect (e.g. a
+    // cross-site bounce-back where follow-up requests replay an untrusted
+    // cross-origin redirector), require exact response URL consistency so that
+    // redirector cannot splice two distinct resources on the same destination
+    // origin (crbug.com/592649364). Gated on
+    // `kDisallowMixedOpaqueMediaResponses` so Finch can roll back if needed.
+    if ((has_cross_origin_redirect_ || has_cross_origin_redirect) &&
+        base::FeatureList::IsEnabled(
+            media::kDisallowMixedOpaqueMediaResponses)) {
+      return false;
+    }
     // Compare URLs directly first so identical URLs whose origins serialize as
     // unique opaque nonces (e.g. `KURL()`, `data:` URLs from extension
     // `declarativeNetRequest` or Service Worker redirects, or `blob:null/...`

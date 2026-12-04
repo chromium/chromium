@@ -54,6 +54,10 @@ class PLATFORM_EXPORT ResourceMultiBufferDataProvider
     // True if any redirect hop in the current request crossed origins.
     bool has_cross_origin_redirect = false;
 
+    // True if any redirect hop in the current request was served by a Service
+    // Worker when `media::kDisallowMixedOpaqueMediaResponses` is enabled.
+    bool had_service_worker_redirect = false;
+
     // Service worker bypass mode for retargeted follow-up range requests.
     // Matching `blink::ResourceLoader::WillFollowRedirect`, any redirect hop
     // not synthesized by a Service Worker latches `kSkip` when
