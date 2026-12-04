@@ -58,6 +58,7 @@
 #import "net/base/net_errors.h"
 #import "net/cert/x509_util_apple.h"
 #import "net/http/http_content_disposition.h"
+#import "net/http/http_status_code.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -644,6 +645,19 @@ NSError* SanitizeNavigationError(
   [self updatePendingNavigationInfoFromNavigationResponse:WKResponse
                                               HTTPHeaders:headers];
 
+  if (![self shouldRenderResponse:WKResponse HTTPHeaders:headers.get()]) {
+    handler(WKNavigationResponsePolicyDownload);
+    return;
+  }
+
+  BOOL isNoContentResponse = NO;
+  if (WKResponse.forMainFrame) {
+    const int responseCode = headers ? headers->response_code() : 0;
+    isNoContentResponse = responseCode == net::HTTP_NO_CONTENT ||
+                          responseCode == net::HTTP_RESET_CONTENT;
+    self.pendingNavigationInfo.hasNoContentResponse = isNoContentResponse;
+  }
+
   __weak CRWPendingNavigationInfo* weakPendingNavigationInfo =
       self.pendingNavigationInfo;
   auto callback = base::BindOnce(
@@ -655,20 +669,27 @@ NSError* SanitizeNavigationError(
               policyDecision.GetDisplayError();
         }
 
-        handler(policyDecision.ShouldAllowNavigation()
-                    ? WKNavigationResponsePolicyAllow
-                    : WKNavigationResponsePolicyCancel);
+        WKNavigationResponsePolicy responsePolicy =
+            WKNavigationResponsePolicyCancel;
+        if (policyDecision.ShouldAllowNavigation()) {
+          if (@available(iOS 26, *)) {
+            responsePolicy = WKNavigationResponsePolicyAllow;
+          } else if (!isNoContentResponse) {
+            // Prior to iOS 26, WKWebView commits an empty document for
+            // 204/205 responses when allowed. Cancel without marking
+            // `pendingNavigationInfo.cancelled` so
+            // `didFailProvisionalNavigation:` invokes
+            // `handleNoContentNavigation:`.
+            responsePolicy = WKNavigationResponsePolicyAllow;
+          }
+        }
+        handler(responsePolicy);
       });
 
-  if ([self shouldRenderResponse:WKResponse HTTPHeaders:headers.get()]) {
-    const web::WebStatePolicyDecider::ResponseInfo response_info(
-        WKResponse.forMainFrame);
-    self.webStateImpl->ShouldAllowResponse(WKResponse.response, response_info,
-                                           std::move(callback));
-    return;
-  }
-
-  handler(WKNavigationResponsePolicyDownload);
+  const web::WebStatePolicyDecider::ResponseInfo response_info(
+      WKResponse.forMainFrame);
+  self.webStateImpl->ShouldAllowResponse(WKResponse.response, response_info,
+                                         std::move(callback));
 }
 
 - (void)webView:(WKWebView*)webView
@@ -845,6 +866,12 @@ NSError* SanitizeNavigationError(
                    forNavigation:navigation
                  provisionalLoad:YES];
     }
+  } else if (self.pendingNavigationInfo.hasNoContentResponse &&
+             [error.domain isEqualToString:base::SysUTF8ToNSString(
+                                               web::kWebKitErrorDomain)] &&
+             error.code ==
+                 web::kWebKitErrorFrameLoadInterruptedByPolicyChange) {
+    [self handleNoContentNavigation:navigation];
   } else if (error.code == NSURLErrorUnsupportedURL &&
              self.webStateImpl->HasWebUI()) {
     // This is a navigation to WebUI page.
@@ -2387,6 +2414,29 @@ NSError* SanitizeNavigationError(
       self.webStateImpl->OnNavigationFinished(navigationContext.get());
     }
   }
+}
+
+// Finishes a provisional navigation aborted by WebKit after receiving an HTTP
+// 204 No Content or 205 Reset Content response.
+- (void)handleNoContentNavigation:(WKNavigation*)navigation {
+  std::unique_ptr<web::NavigationContextImpl> navigationContext =
+      [self.navigationStates removeNavigation:navigation];
+  const bool isPost = [self isCurrentNavigationItemPOST];
+  [self loadCancelled];
+  self.navigationManagerImpl->DiscardNonCommittedItems();
+  if (!navigationContext) {
+    return;
+  }
+  if (self.pendingNavigationInfo.HTTPHeaders) {
+    navigationContext->SetResponseHeaders(
+        self.pendingNavigationInfo.HTTPHeaders);
+  }
+  if (self.pendingNavigationInfo.MIMEType) {
+    navigationContext->SetMimeType(self.pendingNavigationInfo.MIMEType);
+  }
+  navigationContext->SetIsPost(isPost);
+  navigationContext->ReleaseItem();
+  self.webStateImpl->OnNavigationFinished(navigationContext.get());
 }
 
 // Used to decide whether a load that generates errors with the
