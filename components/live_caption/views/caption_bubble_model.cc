@@ -4,13 +4,10 @@
 
 #include "components/live_caption/views/caption_bubble_model.h"
 
-#include <string_view>
-
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/strings/utf_string_conversions.h"
 #include "components/live_caption/caption_bubble_context.h"
 #include "components/live_caption/views/caption_bubble.h"
 #include "media/base/media_switches.h"
@@ -190,17 +187,9 @@ void CaptionBubbleModel::CommitPartialText() {
   // observer that the text has changed.
   const size_t num_lines = observer_->GetNumLinesInLabel();
   if (num_lines > max_lines) {
-    // GetTextIndexOfLineInLabel returns a UTF-16 code-unit index, whereas
-    // `final_text_` is UTF-8. Slice in UTF-16 space to avoid mid-codepoint
-    // truncation and keep scroll anchoring intact on non-ASCII captions.
     const size_t truncate_index =
         observer_->GetTextIndexOfLineInLabel(num_lines - max_lines);
-    const std::u16string final_text_u16 = base::UTF8ToUTF16(final_text_);
-    final_text_ =
-        truncate_index < final_text_u16.size()
-            ? base::UTF16ToUTF8(
-                  std::u16string_view(final_text_u16).substr(truncate_index))
-            : std::string();
+    final_text_.erase(0, truncate_index);
     OnTextChanged();
   }
 }

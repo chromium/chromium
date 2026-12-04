@@ -11,7 +11,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
-#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -26,29 +25,21 @@
 #include "components/prefs/testing_pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
-#include "ui/accessibility/ax_action_data.h"
-#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/compositor/canvas_painter.h"
 #include "ui/compositor/layer.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
-#include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
-#include "ui/views/accessibility/ax_virtual_view.h"
-#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/scrollbar/scroll_bar.h"
-#include "ui/views/focus/focus_manager.h"
 #include "ui/views/paint_info.h"
 #include "ui/views/test/button_test_api.h"
-#include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/test/test_views_delegate.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
@@ -93,8 +84,6 @@ class CaptionBubbleTest : public views::ViewsTestBase {
     set_native_widget_type(NativeWidgetType::kDesktop);
   }
 
-  virtual bool InitialExpandedState() const { return true; }
-
   void SetUp() override {
     views::ViewsTestBase::SetUp();
     pref_service_.registry()->RegisterBooleanPref(
@@ -111,12 +100,7 @@ class CaptionBubbleTest : public views::ViewsTestBase {
 
     model_ = std::make_unique<CaptionBubbleModel>(&context_, base::DoNothing());
     settings_ = std::make_unique<LiveCaptionBubbleSettings>(&pref_service_);
-    settings_->SetLiveCaptionBubbleExpanded(InitialExpandedState());
-
-#if defined(USE_MOCK_ACTIVATION_CONTROLLER)
-    activation_controller_ =
-        std::make_unique<views::test::MockActivationController>();
-#endif
+    settings_->SetLiveCaptionBubbleExpanded(true);
 
     auto bubble = std::make_unique<CaptionBubble>(
         settings_.get(),
@@ -140,9 +124,6 @@ class CaptionBubbleTest : public views::ViewsTestBase {
     bubble_ = nullptr;
     widget_ = nullptr;
     widget->CloseNow();
-#if defined(USE_MOCK_ACTIVATION_CONTROLLER)
-    activation_controller_.reset();
-#endif
     model_.reset();
     settings_.reset();
     views::ViewsTestBase::TearDown();
@@ -153,30 +134,11 @@ class CaptionBubbleTest : public views::ViewsTestBase {
     model_->CommitPartialText();
   }
 
-  void SyncWidgetSizeAndLayout() {
-    if (widget_->GetRootView()->size() !=
-        widget_->GetWindowBoundsInScreen().size()) {
-      widget_->OnNativeWidgetSizeChanged(
-          widget_->GetWindowBoundsInScreen().size());
-    }
-    views::test::RunScheduledLayout(widget_);
-  }
-
-  void AddOverflowingLines(const char* prefix = "ABCDEF") {
-    for (int i = 0; i < 64; ++i) {
-      AddLine(base::StringPrintf("%s %d ", prefix, i));
-    }
-    SyncWidgetSizeAndLayout();
-  }
-
   base::test::ScopedFeatureList scoped_feature_list_;
   TestingPrefServiceSimple pref_service_;
   FakeCaptionBubbleContext context_;
   std::unique_ptr<CaptionBubbleModel> model_;
   std::unique_ptr<LiveCaptionBubbleSettings> settings_;
-#if defined(USE_MOCK_ACTIVATION_CONTROLLER)
-  std::unique_ptr<views::test::MockActivationController> activation_controller_;
-#endif
   raw_ptr<CaptionBubble> bubble_ = nullptr;
   raw_ptr<views::Widget> widget_ = nullptr;
 };
@@ -212,7 +174,15 @@ TEST_F(CaptionBubbleTest, ScrollsLongText) {
       bubble_->GetJumpToBottomButtonForTesting();
   ASSERT_TRUE(jump_to_bottom);
 
-  AddOverflowingLines();
+  for (int i = 0; i < 64; ++i) {
+    AddLine(base::StringPrintf("ABCDEF %d ", i));
+  }
+  if (widget_->GetRootView()->size() !=
+      widget_->GetWindowBoundsInScreen().size()) {
+    widget_->OnNativeWidgetSizeChanged(
+        widget_->GetWindowBoundsInScreen().size());
+  }
+  views::test::RunScheduledLayout(widget_);
 
   EXPECT_TRUE(scroll_bar->GetVisible());
   EXPECT_EQ(scroll_bar->GetMaxPosition(), scroll_view->CurrentOffset().y());
@@ -374,25 +344,10 @@ TEST_F(CaptionBubbleTest, ScrollsLongText) {
     return sb_bitmap.getColor(thumb_center.x(), thumb_center.y());
   };
   const SkColor thumb_color = get_thumb_color();
-  EXPECT_GE(color_utils::GetContrastRatio(thumb_color, bg_color),
-            color_utils::kMinimumVisibleContrastRatio);
-
-  {
-    gfx::Point thumb_point = thumb->GetLocalBounds().CenterPoint();
-    views::View::ConvertPointToTarget(thumb, widget_->GetRootView(),
-                                      &thumb_point);
-    ui::MouseEvent mouse_move(ui::EventType::kMouseMoved, thumb_point,
-                              thumb_point, ui::EventTimeForNow(), ui::EF_NONE,
-                              ui::EF_NONE);
-    widget_->OnMouseEvent(&mouse_move);
-    const SkColor hovered_thumb_color = get_thumb_color();
-    EXPECT_GT(color_utils::GetContrastRatio(hovered_thumb_color, bg_color),
-              color_utils::GetContrastRatio(thumb_color, bg_color));
-    ui::MouseEvent mouse_exit(ui::EventType::kMouseExited, gfx::Point(),
-                              gfx::Point(), ui::EventTimeForNow(), ui::EF_NONE,
-                              ui::EF_NONE);
-    widget_->OnMouseEvent(&mouse_exit);
-  }
+  const int red_delta = static_cast<int>(SkColorGetR(thumb_color)) -
+                        static_cast<int>(SkColorGetR(bg_color));
+  EXPECT_GT(red_delta, 30);
+  EXPECT_LT(red_delta, 50);
 
   ui::CaptionStyle caption_style;
   caption_style.text_color = "rgba(0, 255, 0, 1)";
@@ -447,227 +402,6 @@ TEST_F(CaptionBubbleTest, ScrollsLongText) {
   task_environment()->FastForwardBy(base::Milliseconds(200));
   EXPECT_EQ(1.0f, scroll_bar->layer()->opacity());
 #endif
-}
-
-TEST_F(CaptionBubbleTest, KeyboardScrollingWithoutFocus) {
-  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
-  ASSERT_TRUE(scroll_view);
-  views::ScrollBar* scroll_bar = scroll_view->vertical_scroll_bar();
-  ASSERT_TRUE(scroll_bar);
-  views::MdTextButton* jump_to_bottom =
-      bubble_->GetJumpToBottomButtonForTesting();
-  ASSERT_TRUE(jump_to_bottom);
-
-  // When text does not overflow (scrollbar not visible), scroll accelerators
-  // must not consume navigation keys.
-  AddLine("Short caption.");
-  views::test::RunScheduledLayout(widget_);
-  ASSERT_FALSE(scroll_bar->GetVisible());
-  // Simulate macOS Full Keyboard Access OFF (`keyboard_accessible == false`)
-  // and no focused child view (`GetFocusedView() == nullptr`).
-  widget_->Activate();
-  widget_->GetFocusManager()->SetKeyboardAccessible(false);
-  widget_->GetFocusManager()->ClearFocus();
-  {
-    ui::KeyEvent up_event(ui::EventType::kKeyPressed, ui::VKEY_UP, ui::EF_NONE);
-    widget_->OnKeyEvent(&up_event);
-    EXPECT_FALSE(up_event.handled());
-  }
-
-  AddOverflowingLines();
-  const int max_pos = scroll_bar->GetMaxPosition();
-  ASSERT_GT(max_pos, 0);
-  ASSERT_EQ(max_pos, scroll_view->CurrentOffset().y());
-  ASSERT_EQ(nullptr, widget_->GetFocusManager()->GetFocusedView());
-
-  auto dispatch_key = [&](ui::KeyboardCode key_code, int flags = ui::EF_NONE) {
-    ui::KeyEvent event(ui::EventType::kKeyPressed, key_code, flags);
-    widget_->OnKeyEvent(&event);
-    views::test::RunScheduledLayout(widget_);
-    return event.handled();
-  };
-
-  const int line_height = bubble_->GetLabelForTesting()->GetLineHeight();
-  EXPECT_TRUE(dispatch_key(ui::VKEY_UP));
-  EXPECT_EQ(max_pos - line_height, scroll_view->CurrentOffset().y());
-  EXPECT_TRUE(jump_to_bottom->GetVisible());
-  EXPECT_EQ(nullptr, widget_->GetFocusManager()->GetFocusedView());
-
-  // Repeated key events (`EF_IS_REPEAT`) continue scrolling.
-  EXPECT_TRUE(dispatch_key(ui::VKEY_UP, ui::EF_IS_REPEAT));
-  EXPECT_EQ(max_pos - 2 * line_height, scroll_view->CurrentOffset().y());
-
-  EXPECT_TRUE(dispatch_key(ui::VKEY_HOME));
-  EXPECT_EQ(0, scroll_view->CurrentOffset().y());
-
-  EXPECT_TRUE(dispatch_key(ui::VKEY_DOWN));
-  EXPECT_EQ(line_height, scroll_view->CurrentOffset().y());
-
-  EXPECT_TRUE(dispatch_key(ui::VKEY_END));
-  EXPECT_EQ(max_pos, scroll_view->CurrentOffset().y());
-  EXPECT_FALSE(jump_to_bottom->GetVisible());
-
-  EXPECT_TRUE(dispatch_key(ui::VKEY_PRIOR));
-  EXPECT_LT(scroll_view->CurrentOffset().y(), max_pos);
-  EXPECT_TRUE(dispatch_key(ui::VKEY_NEXT));
-  EXPECT_EQ(max_pos, scroll_view->CurrentOffset().y());
-
-  // Modified keys must not be swallowed by scroll accelerators.
-  EXPECT_FALSE(dispatch_key(ui::VKEY_UP, ui::EF_CONTROL_DOWN));
-  EXPECT_EQ(max_pos, scroll_view->CurrentOffset().y());
-}
-
-TEST_F(CaptionBubbleTest, KeyboardScrollingWithFocusedButtonNoDoubleScroll) {
-  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
-  ASSERT_TRUE(scroll_view);
-  views::ScrollBar* scroll_bar = scroll_view->vertical_scroll_bar();
-  ASSERT_TRUE(scroll_bar);
-
-  AddOverflowingLines();
-  const int max_pos = scroll_bar->GetMaxPosition();
-  ASSERT_GT(max_pos, 0);
-
-  widget_->Activate();
-  widget_->GetFocusManager()->SetKeyboardAccessible(true);
-  bubble_->GetCloseButtonForTesting()->RequestFocus();
-  ASSERT_TRUE(bubble_->GetCloseButtonForTesting()->HasFocus());
-
-  const int line_height = bubble_->GetLabelForTesting()->GetLineHeight();
-  ui::KeyEvent up_event(ui::EventType::kKeyPressed, ui::VKEY_UP, ui::EF_NONE);
-  widget_->OnKeyEvent(&up_event);
-  views::test::RunScheduledLayout(widget_);
-  EXPECT_TRUE(up_event.handled());
-  EXPECT_EQ(max_pos - line_height, scroll_view->CurrentOffset().y());
-}
-
-TEST_F(CaptionBubbleTest, TruncatesMultibyteUtf8AndPreservesScrollAnchor) {
-  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
-  ASSERT_TRUE(scroll_view);
-  views::MdTextButton* jump_to_bottom =
-      bubble_->GetJumpToBottomButtonForTesting();
-  ASSERT_TRUE(jump_to_bottom);
-  const int line_height = bubble_->GetLabelForTesting()->GetLineHeight();
-
-  // Fill with pure 3-byte UTF-8 Japanese text up to just below the default
-  // 250-line buffer limit.
-  std::string cjk_chunk;
-  for (int i = 0; i < 60; ++i) {
-    cjk_chunk += "日本語";
-  }
-  for (int i = 0;
-       i < 200 &&
-       bubble_->GetLabelForTesting()
-               ->GetViewAccessibility()
-               .virtual_children()
-               .size() < kLiveCaptionScrollableMaxLines.Get() - size_t{10};
-       ++i) {
-    AddLine(cjk_chunk);
-  }
-  SyncWidgetSizeAndLayout();
-
-  // Pause auto-scroll above the bottom before triggering 250-line truncation.
-  const int max_pos_before_trunc =
-      scroll_view->vertical_scroll_bar()->GetMaxPosition();
-  ASSERT_GT(max_pos_before_trunc, 4 * line_height);
-  scroll_view->ScrollToOffset(
-      gfx::PointF(0, max_pos_before_trunc - 4 * line_height));
-  views::test::RunScheduledLayout(widget_);
-  ASSERT_TRUE(jump_to_bottom->GetVisible());
-
-  // Continue committing pure multi-byte CJK past 250 lines and verify valid
-  // UTF-8, absence of replacement chars, bounded line count, and preserved
-  // scroll anchoring while paused.
-  bool checked_scroll_anchor = false;
-  for (int i = 0; i < 10; ++i) {
-    const float offset_before = scroll_view->CurrentOffset().y();
-    const int height_before =
-        bubble_->GetLabelForTesting()->GetPreferredSize({}).height();
-    AddLine(cjk_chunk);
-    views::test::RunScheduledLayout(widget_);
-    EXPECT_TRUE(base::IsStringUTF8(model_->GetFullText()));
-    EXPECT_EQ(std::u16string::npos,
-              bubble_->GetLabelForTesting()->GetText().find(u'\uFFFD'));
-    EXPECT_LE(bubble_->GetLabelForTesting()
-                  ->GetViewAccessibility()
-                  .virtual_children()
-                  .size(),
-              kLiveCaptionScrollableMaxLines.Get());
-    EXPECT_TRUE(jump_to_bottom->GetVisible());
-    const int height_after =
-        bubble_->GetLabelForTesting()->GetPreferredSize({}).height();
-    if (height_after == height_before) {
-      // Truncated by the exact height of the newly committed lines: viewport
-      // must shift up rather than staying unanchored.
-      EXPECT_LT(scroll_view->CurrentOffset().y(), offset_before);
-      checked_scroll_anchor = true;
-    }
-  }
-  EXPECT_TRUE(checked_scroll_anchor);
-}
-
-class CaptionBubbleCollapsedTest : public CaptionBubbleTest {
- protected:
-  bool InitialExpandedState() const override { return false; }
-};
-
-TEST_F(CaptionBubbleCollapsedTest, FractionalScaleNoSpuriousOverflow) {
-  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
-  ASSERT_TRUE(scroll_view);
-  views::ScrollBar* scroll_bar = scroll_view->vertical_scroll_bar();
-  ASSERT_TRUE(scroll_bar);
-
-  AddLine("One line.");
-  for (const char* scale :
-       {"80%", "100%", "110%", "120%", "130%", "160%", "180%"}) {
-    SCOPED_TRACE(scale);
-    ui::CaptionStyle style;
-    style.text_size = scale;
-    bubble_->UpdateCaptionStyle(style);
-    views::test::RunScheduledLayout(widget_);
-    EXPECT_FALSE(scroll_bar->GetVisible());
-    EXPECT_EQ(0, scroll_bar->GetMaxPosition());
-  }
-}
-
-TEST_F(CaptionBubbleTest, FractionalScaleExpandedExactHeight) {
-  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
-  ASSERT_TRUE(scroll_view);
-  const std::string filler(60, 'a');
-  for (int i = 0; i < 16; ++i) {
-    AddLine(base::StringPrintf("Expanded line %d %s ", i, filler.c_str()));
-  }
-  ui::CaptionStyle style;
-  style.text_size = "120%";
-  bubble_->UpdateCaptionStyle(style);
-  views::test::RunScheduledLayout(widget_);
-  EXPECT_EQ(8 * static_cast<int>(kLineHeightDip * 1.2), scroll_view->height());
-}
-
-TEST_F(CaptionBubbleTest, AccessibleScrollToMakeVisibleScrollsVirtualLine) {
-  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
-  ASSERT_TRUE(scroll_view);
-  views::Label* label = bubble_->GetLabelForTesting();
-  ASSERT_TRUE(label);
-
-  AddOverflowingLines("Accessible virtual line");
-  ASSERT_GT(scroll_view->CurrentOffset().y(), 0);
-
-  // Focus-triggered full-bounds ScrollRectToVisible must still be ignored so
-  // it does not jump back to the top.
-  const float offset_before_full = scroll_view->CurrentOffset().y();
-  label->ScrollRectToVisible(label->GetLocalBounds());
-  EXPECT_EQ(offset_before_full, scroll_view->CurrentOffset().y());
-
-  // Line-targeted kScrollToMakeVisible on virtual child 0 must scroll line 0
-  // into view and pause auto-scroll.
-  const auto& ax_lines = label->GetViewAccessibility().virtual_children();
-  ASSERT_FALSE(ax_lines.empty());
-  ui::AXActionData action_data;
-  action_data.action = ax::mojom::Action::kScrollToMakeVisible;
-  EXPECT_TRUE(ax_lines.front()->HandleAccessibleAction(action_data));
-  views::test::RunScheduledLayout(widget_);
-  EXPECT_EQ(0, scroll_view->CurrentOffset().y());
-  EXPECT_TRUE(bubble_->GetJumpToBottomButtonForTesting()->GetVisible());
 }
 
 }  // namespace

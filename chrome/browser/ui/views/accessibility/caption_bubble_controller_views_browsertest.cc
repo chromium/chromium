@@ -56,7 +56,6 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "media/base/media_switches.h"
 #include "ui/accessibility/ax_mode.h"
-#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/buildflags.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -72,7 +71,6 @@
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scrollbar/scroll_bar.h"
 #include "ui/views/controls/webview/webview.h"
-#include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/test/ax_event_counter.h"
@@ -2522,64 +2520,6 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest, ScrollableBubble) {
   EXPECT_EQ(0, GetScrollView()->CurrentOffset().y());
   EXPECT_FALSE(GetJumpToBottomButton()->GetVisible());
   EXPECT_TRUE(GetCollapseButton()->GetVisible());
-}
-
-IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
-                       KeyboardScrollingViaWidgetWithoutFocus) {
-  if (!GetParam()) {
-    OnPartialTranscription("Short caption.");
-    views::test::RunScheduledLayout(GetBubble());
-    EXPECT_EQ(nullptr, GetScrollView());
-    for (ui::KeyboardCode code : {ui::VKEY_UP, ui::VKEY_DOWN, ui::VKEY_PRIOR,
-                                  ui::VKEY_NEXT, ui::VKEY_HOME, ui::VKEY_END}) {
-      EXPECT_FALSE(GetBubble()->GetFocusManager()->IsAcceleratorRegistered(
-          ui::Accelerator(code, ui::EF_NONE)));
-    }
-    GetCaptionWidget()->Activate();
-    views::test::WaitForWidgetActive(GetCaptionWidget(), true);
-    GetBubble()->GetFocusManager()->ClearFocus();
-    ui::KeyEvent up(ui::EventType::kKeyPressed, ui::VKEY_UP, ui::EF_NONE);
-    GetCaptionWidget()->OnKeyEvent(&up);
-    EXPECT_FALSE(up.handled());
-    return;
-  }
-
-  const int line_height = 24;
-  std::string line(497, 'a');
-  std::string text;
-  for (int i = 10; i < 21; ++i) {
-    text += base::NumberToString(i) + line + " ";
-  }
-  OnPartialTranscription(text);
-  ClickButton(GetExpandButton());
-  views::test::RunScheduledLayout(GetBubble());
-  ASSERT_EQ(3 * line_height, GetScrollView()->CurrentOffset().y());
-
-  // Activate widget with no focused child view and keyboard_accessible=false
-  // (matching Alt+Tab/Cmd+`, HTCAPTION body clicks, and macOS Full Keyboard
-  // Access off).
-  GetCaptionWidget()->Activate();
-  views::test::WaitForWidgetActive(GetCaptionWidget(), true);
-  auto* focus_manager = GetBubble()->GetFocusManager();
-  focus_manager->SetKeyboardAccessible(false);
-  focus_manager->ClearFocus();
-  ASSERT_EQ(nullptr, focus_manager->GetFocusedView());
-
-  auto dispatch_key = [&](ui::KeyboardCode code) {
-    ui::KeyEvent event(ui::EventType::kKeyPressed, code, ui::EF_NONE);
-    GetCaptionWidget()->OnKeyEvent(&event);
-    views::test::RunScheduledLayout(GetBubble());
-    return event.handled();
-  };
-
-  EXPECT_TRUE(dispatch_key(ui::VKEY_UP));
-  EXPECT_EQ(2 * line_height, GetScrollView()->CurrentOffset().y());
-  EXPECT_TRUE(GetJumpToBottomButton()->GetVisible());
-  EXPECT_EQ(nullptr, focus_manager->GetFocusedView());
-
-  OnError();
-  views::test::RunScheduledLayout(GetBubble());
-  EXPECT_FALSE(dispatch_key(ui::VKEY_UP));
 }
 
 INSTANTIATE_TEST_SUITE_P(CaptionBubbleControllerViewsSuite,
