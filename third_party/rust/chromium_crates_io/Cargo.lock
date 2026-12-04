@@ -295,8 +295,7 @@ dependencies = [
  "libz-rs-sys",
  "llguidance",
  "log",
- "minijinja 2.24.0",
- "minijinja 3.1.0",
+ "minijinja",
  "moxcms",
  "num-traits",
  "ordered-float",
@@ -1594,11 +1593,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "memo-map"
-version = "0.3.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-
-[[package]]
 name = "memoffset"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1616,15 +1610,6 @@ dependencies = [
  "mach2",
  "rustversion",
  "windows",
-]
-
-[[package]]
-name = "minijinja"
-version = "2.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-dependencies = [
- "memo-map",
- "serde",
 ]
 
 [[package]]

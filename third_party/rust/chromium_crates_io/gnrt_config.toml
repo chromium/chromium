@@ -707,9 +707,6 @@ allow_unsafe = true
 [crate.meminterval]
 extra_kv = { allow_unsafe = false }
 
-[crate.memo-map]
-extra_kv = { allow_unsafe = true }
-
 [crate.memoffset]
 extra_kv = { allow_unsafe = false }
 
@@ -719,11 +716,8 @@ extra_kv = { allow_unsafe = true }
 # TODO(crbug.com/484072401): Removing windows support due to huge size of import, but plan on adding later.
 remove_deps = ['windows']
 
-# TODO(https://crbug.com/591898817): Remove multiple versions of the `minijinja` crate:
-# minijinja@2.24.0, minijinja@3.1.0
-[crate.minijinja.extra_kv]
-allow_unsafe = true
-multiversion_cleanup_bug = "https://crbug.com/591898817"
+[crate.minijinja]
+extra_kv = { allow_unsafe = true }
 
 # TODO: Remove multiple versions of the `miniz_oxide` crate:
 # miniz_oxide@0.8.9, miniz_oxide@0.9.1

@@ -161,15 +161,9 @@ version = "0.4"
 # when debug asserts are off, which is when DCHECK_IS_ON() is false.
 features = ["std", "release_max_level_info"]
 
-# TODO(https://crbug.com/591898817): Remove direct dependency on minijinja-v2
-# after migrating minijinja_template to minijinja-v3.
 [dependencies.minijinja]
 version = "3"
 features = ["preserve_order", "serde"]
-
-[dependencies.minijinja_v2]
-package = "minijinja"
-version = "2.14.0"
 
 [dependencies.moxcms]
 version = "0.8.1"
