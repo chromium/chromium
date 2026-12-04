@@ -316,7 +316,8 @@ ChromeMetricsServicesManagerClient::GetMetricsStateManager() {
                     switches::kEnableGpuBenchmarking),
         },
         base::BindRepeating(&PostStoreMetricsClientInfo),
-        base::BindRepeating(&GoogleUpdateSettings::LoadMetricsClientInfo));
+        base::BindRepeating(&GoogleUpdateSettings::LoadMetricsClientInfo),
+        /*enable_birth_year_offset=*/true);
   }
   return metrics_state_manager_.get();
 }

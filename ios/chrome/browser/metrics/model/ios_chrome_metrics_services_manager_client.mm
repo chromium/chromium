@@ -82,7 +82,11 @@ IOSChromeMetricsServicesManagerClient::GetMetricsStateManager() {
     base::PathService::Get(ios::DIR_USER_DATA, &user_data_dir);
     metrics_state_manager_ = metrics::MetricsStateManager::Create(
         local_state_, enabled_state_provider_.get(), std::wstring(),
-        user_data_dir, metrics::StartupVisibility::kUnknown);
+        user_data_dir, metrics::StartupVisibility::kUnknown,
+        metrics::EntropyParams{},
+        metrics::MetricsStateManager::StoreClientInfoCallback(),
+        metrics::MetricsStateManager::LoadClientInfoCallback(),
+        /*enable_birth_year_offset=*/true);
   }
   return metrics_state_manager_.get();
 }

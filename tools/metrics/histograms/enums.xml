@@ -28568,6 +28568,8 @@ Called by update_net_error_codes.py.-->
   <int value="1" label="RequestMobile"/>
 </enum>
 
+<!-- LINT.IfChange(UserDemographicsStatus) -->
+
 <enum name="UserDemographicsStatus">
   <int value="0" label="Success - user demographics are available for report"/>
   <int value="1" label="Sync is not enabled"/>
@@ -28578,7 +28580,12 @@ Called by update_net_error_codes.py.-->
       label="There is more than one profile in the user data directory of the
              browser"/>
   <int value="5" label="There is no sync service available"/>
+  <int value="6"
+      label="Birth-year noise offset cannot be safely determined for the
+             current client ID"/>
 </enum>
+
+<!-- LINT.ThenChange(//components/metrics/demographics/user_demographics.h:UserDemographicsStatus) -->
 
 <enum name="UserDeviceMatrix">
 <!--

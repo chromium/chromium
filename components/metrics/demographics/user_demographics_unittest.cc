@@ -8,6 +8,8 @@
 
 #include "base/time/time.h"
 #include "base/values.h"
+#include "components/metrics/metrics_pref_names.h"
+#include "components/metrics/metrics_state_manager.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/user_demographics.pb.h"
@@ -58,7 +60,7 @@ TEST(UserDemographicsTest, UserDemographicsResult_ForStatus) {
 class UserDemographicsPrefsTest : public testing::Test {
  protected:
   UserDemographicsPrefsTest() {
-    RegisterDemographicsLocalStatePrefs(pref_service_.registry());
+    MetricsStateManager::RegisterPrefs(pref_service_.registry());
     RegisterDemographicsProfilePrefs(pref_service_.registry());
   }
 
@@ -88,79 +90,84 @@ class UserDemographicsPrefsTest : public testing::Test {
   sync_preferences::TestingPrefServiceSyncable pref_service_;
 };
 
-TEST_F(UserDemographicsPrefsTest, ReadDemographicsWithRandomOffset) {
+TEST_F(UserDemographicsPrefsTest,
+       SuppressesDemographicsWhenBirthYearOffsetUnset) {
   int user_demographics_birth_year = 1983;
   UserDemographicsProto_Gender user_demographics_gender =
       UserDemographicsProto::GENDER_MALE;
 
-  // Set user demographic prefs.
+  // Set user demographic prefs without populating a birth-year offset in
+  // Local State. GetUserNoisedBirthYearAndGenderFromPrefs() must fail closed
+  // rather than lazily rolling an offset.
   SetDemographics(user_demographics_birth_year, user_demographics_gender);
 
-  int provided_birth_year;
+  {
+    UserDemographicsResult demographics_result =
+        GetUserNoisedBirthYearAndGenderFromPrefs(GetNowTime(), GetLocalState(),
+                                                 GetProfilePrefs());
+    EXPECT_FALSE(demographics_result.IsSuccess());
+    EXPECT_EQ(UserDemographicsStatus::kBirthYearOffsetUnavailable,
+              demographics_result.status());
+    EXPECT_FALSE(GetLocalState()->HasPrefPath(
+        prefs::kMetricsUserDemographicsBirthYearOffset));
+  }
+
+  // Once MetricsStateManager populates a valid offset in Local State, a read
+  // returns the expected noised birth year.
+  constexpr int kOffset = -1;
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              kOffset);
   {
     UserDemographicsResult demographics_result =
         GetUserNoisedBirthYearAndGenderFromPrefs(GetNowTime(), GetLocalState(),
                                                  GetProfilePrefs());
     ASSERT_TRUE(demographics_result.IsSuccess());
     EXPECT_EQ(user_demographics_gender, demographics_result.value().gender);
-    // Verify that the provided birth year is within the range.
-    provided_birth_year = demographics_result.value().birth_year;
-    int delta = provided_birth_year - user_demographics_birth_year;
-    EXPECT_LE(delta, kUserDemographicsBirthYearNoiseOffsetRange);
-    EXPECT_GE(delta, -kUserDemographicsBirthYearNoiseOffsetRange);
-  }
-
-  // Verify that the offset is cached and that the randomized birth year is the
-  // same when doing more that one read of the birth year.
-  {
-    ASSERT_TRUE(
-        GetLocalState()->HasPrefPath(kUserDemographicsBirthYearOffsetPrefName));
-    UserDemographicsResult demographics_result =
-        GetUserNoisedBirthYearAndGenderFromPrefs(GetNowTime(), GetLocalState(),
-                                                 GetProfilePrefs());
-    ASSERT_TRUE(demographics_result.IsSuccess());
-    EXPECT_EQ(provided_birth_year, demographics_result.value().birth_year);
+    EXPECT_EQ(user_demographics_birth_year + kOffset,
+              demographics_result.value().birth_year);
   }
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-TEST_F(UserDemographicsPrefsTest, ReadOsDemographicsWithRandomOffset) {
+TEST_F(UserDemographicsPrefsTest,
+       SuppressesOsDemographicsWhenBirthYearOffsetUnset) {
   int user_demographics_birth_year = 1983;
   UserDemographicsProto_Gender user_demographics_gender =
       UserDemographicsProto::GENDER_MALE;
 
-  // Set user demographic prefs.
   SetOsDemographics(user_demographics_birth_year, user_demographics_gender);
 
-  int provided_birth_year;
+  {
+    UserDemographicsResult demographics_result =
+        GetUserNoisedBirthYearAndGenderFromPrefs(GetNowTime(), GetLocalState(),
+                                                 GetProfilePrefs());
+    EXPECT_FALSE(demographics_result.IsSuccess());
+    EXPECT_EQ(UserDemographicsStatus::kBirthYearOffsetUnavailable,
+              demographics_result.status());
+    EXPECT_FALSE(GetLocalState()->HasPrefPath(
+        prefs::kMetricsUserDemographicsBirthYearOffset));
+  }
+
+  constexpr int kOffset = 1;
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              kOffset);
   {
     UserDemographicsResult demographics_result =
         GetUserNoisedBirthYearAndGenderFromPrefs(GetNowTime(), GetLocalState(),
                                                  GetProfilePrefs());
     ASSERT_TRUE(demographics_result.IsSuccess());
     EXPECT_EQ(user_demographics_gender, demographics_result.value().gender);
-    // Verify that the provided birth year is within the range.
-    provided_birth_year = demographics_result.value().birth_year;
-    int delta = provided_birth_year - user_demographics_birth_year;
-    EXPECT_LE(delta, kUserDemographicsBirthYearNoiseOffsetRange);
-    EXPECT_GE(delta, -kUserDemographicsBirthYearNoiseOffsetRange);
-  }
-
-  // Verify that the offset is cached and that the randomized birth year is the
-  // same when doing more that one read of the birth year.
-  {
-    ASSERT_TRUE(
-        GetLocalState()->HasPrefPath(kUserDemographicsBirthYearOffsetPrefName));
-    UserDemographicsResult demographics_result =
-        GetUserNoisedBirthYearAndGenderFromPrefs(GetNowTime(), GetLocalState(),
-                                                 GetProfilePrefs());
-    ASSERT_TRUE(demographics_result.IsSuccess());
-    EXPECT_EQ(provided_birth_year, demographics_result.value().birth_year);
+    EXPECT_EQ(user_demographics_birth_year + kOffset,
+              demographics_result.value().birth_year);
   }
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(UserDemographicsPrefsTest, ReadAndClearUserDemographicPreferences) {
+  // Set birth-year noise offset in Local State (as MetricsStateManager does).
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              2);
+
   // Verify demographic prefs are not available when there is nothing set.
   ASSERT_FALSE(GetUserNoisedBirthYearAndGenderFromPrefs(
                    GetNowTime(), GetLocalState(), GetProfilePrefs())
@@ -170,9 +177,6 @@ TEST_F(UserDemographicsPrefsTest, ReadAndClearUserDemographicPreferences) {
   // demographic prefs will only be set on the server-side. The SyncPrefs
   // interface cannot set demographic prefs.
   SetDemographics(1983, UserDemographicsProto::GENDER_FEMALE);
-
-  // Set birth year noise offset to not have it randomized.
-  GetProfilePrefs()->SetInteger(kUserDemographicsBirthYearOffsetPrefName, 2);
 
   // Verify that demographics are provided.
   {
@@ -196,8 +200,46 @@ TEST_F(UserDemographicsPrefsTest, ReadAndClearUserDemographicPreferences) {
 #if BUILDFLAG(IS_CHROMEOS)
   EXPECT_FALSE(GetProfilePrefs()->HasPrefPath(kSyncOsDemographicsPrefName));
 #endif
-  EXPECT_TRUE(
-      GetLocalState()->HasPrefPath(kUserDemographicsBirthYearOffsetPrefName));
+  EXPECT_TRUE(GetLocalState()->HasPrefPath(
+      prefs::kMetricsUserDemographicsBirthYearOffset));
+}
+
+TEST_F(UserDemographicsPrefsTest,
+       SuppressesDemographicsWhenBirthYearOffsetUnavailable) {
+  GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset,
+      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+
+  // Eligible demographics: must return kBirthYearOffsetUnavailable and must
+  // leave the unavailable sentinel untouched.
+  SetDemographics(1983, UserDemographicsProto::GENDER_FEMALE);
+  {
+    UserDemographicsResult result = GetUserNoisedBirthYearAndGenderFromPrefs(
+        GetNowTime(), GetLocalState(), GetProfilePrefs());
+    EXPECT_FALSE(result.IsSuccess());
+    EXPECT_EQ(UserDemographicsStatus::kBirthYearOffsetUnavailable,
+              result.status());
+    EXPECT_EQ(MetricsStateManager::kBirthYearOffsetUnavailableValue,
+              GetLocalState()->GetInteger(
+                  prefs::kMetricsUserDemographicsBirthYearOffset));
+  }
+
+  // Ineligible demographics (minor / non-binary gender) and null `now`: must
+  // still return kBirthYearOffsetUnavailable so the status cannot act as an
+  // eligibility side-channel.
+  SetDemographics(2015, UserDemographicsProto::GENDER_CUSTOM_OR_OTHER);
+  {
+    UserDemographicsResult result = GetUserNoisedBirthYearAndGenderFromPrefs(
+        GetNowTime(), GetLocalState(), GetProfilePrefs());
+    EXPECT_EQ(UserDemographicsStatus::kBirthYearOffsetUnavailable,
+              result.status());
+  }
+  {
+    UserDemographicsResult result = GetUserNoisedBirthYearAndGenderFromPrefs(
+        base::Time(), GetLocalState(), GetProfilePrefs());
+    EXPECT_EQ(UserDemographicsStatus::kBirthYearOffsetUnavailable,
+              result.status());
+  }
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -211,7 +253,8 @@ TEST_F(UserDemographicsPrefsTest, ChromeOsAsh) {
   SetOsDemographics(1983, UserDemographicsProto::GENDER_FEMALE);
 
   // Set  birth year noise offset in the UserPrefs
-  GetLocalState()->SetInteger(kUserDemographicsBirthYearOffsetPrefName, 2);
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              2);
 
   // Verify that demographics are provided.
   {
@@ -223,8 +266,8 @@ TEST_F(UserDemographicsPrefsTest, ChromeOsAsh) {
 
   EXPECT_FALSE(GetProfilePrefs()->HasPrefPath(kSyncDemographicsPrefName));
   EXPECT_TRUE(GetProfilePrefs()->HasPrefPath(kSyncOsDemographicsPrefName));
-  EXPECT_TRUE(
-      GetLocalState()->HasPrefPath(kUserDemographicsBirthYearOffsetPrefName));
+  EXPECT_TRUE(GetLocalState()->HasPrefPath(
+      prefs::kMetricsUserDemographicsBirthYearOffset));
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -233,7 +276,7 @@ struct DemographicsTestParam {
   int birth_year = kUserDemographicsBirthYearDefaultValue;
 
   // Non-random offset to apply to |birth_year| as noise.
-  int birth_year_offset = kUserDemographicsBirthYearNoiseOffsetDefaultValue;
+  int birth_year_offset = MetricsStateManager::kBirthYearOffsetUnsetValue;
 
   // Gender of the user.
   UserDemographicsProto_Gender gender = kUserDemographicGenderDefaultEnumValue;
@@ -255,7 +298,7 @@ TEST_P(UserDemographicsPrefsTestWithParam, ReadDemographics_OffsetIsNotRandom) {
   SetDemographics(param.birth_year, param.gender);
 
   // Set birth year noise offset to not have it randomized.
-  GetLocalState()->SetInteger(kUserDemographicsBirthYearOffsetPrefName,
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
                               param.birth_year_offset);
 
   // Verify provided demographics for the different parameterized test cases.

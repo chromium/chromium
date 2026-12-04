@@ -148,9 +148,39 @@ class MetricsStateManager final {
   void LogHasSessionShutdownCleanly(bool has_session_shutdown_cleanly,
                                     bool is_extended_safe_mode = false);
 
+  // Default value for `prefs::kMetricsUserDemographicsBirthYearOffset` when no
+  // offset has been generated yet. Must remain outside
+  // `[-kBirthYearOffsetRange, kBirthYearOffsetRange]`.
+  static constexpr int kBirthYearOffsetUnsetValue = 100;
+
+  // Sentinel value persisted in
+  // `prefs::kMetricsUserDemographicsBirthYearOffset` when the offset cannot be
+  // safely determined for the current client ID (for example, after external
+  // client ID recovery or a cloned-install reset before an offset was
+  // persisted). Distinct from `kBirthYearOffsetUnsetValue` so older Chrome
+  // milestones also fail closed on downgrade without rolling a new offset, and
+  // large enough that `year - (birth_year + offset)` stays below the minimum
+  // eligible age (21) even for bogus historical birth years while staying well
+  // clear of 32-bit integer overflow.
+  static constexpr int kBirthYearOffsetUnavailableValue = 10000;
+
+  // Inclusive +/- range in years for randomly choosing the birth-year noise
+  // offset.
+  static constexpr int kBirthYearOffsetRange = 2;
+
   // Forces the client ID to be generated. This is useful in case it's needed
   // before recording.
   void ForceClientIdCreation();
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Clears the cached and persisted client ID (plus any provisional ID) and
+  // generates a brand-new ID without consulting the external backup, then
+  // updates the backup with the new ID. Unlike a cloned-install reset, this
+  // leaves `EntropyState`, `ClonedInstallInfo`, and `metrics_ids_were_reset_`
+  // unchanged. Callers must ensure metrics consent is given (or reporting is
+  // force-enabled / recording-only, matching `ForceClientIdCreation()`).
+  void ResetClientId();
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Checks if this install was cloned or imaged from another machine. If a
   // clone is detected, resets the client id and low entropy source. This
@@ -193,6 +223,14 @@ class MetricsStateManager final {
   //
   // |startup_visibility| denotes whether this session is expected to come to
   // the foreground.
+  //
+  // When `enable_birth_year_offset` is true, this instance manages
+  // `prefs::kMetricsUserDemographicsBirthYearOffset` (generating, persisting,
+  // suppressing, resetting, and flushing it alongside the client ID). Defaults
+  // to false so embedders that do not collect user demographics (such as
+  // Android WebView, Chromecast, and Headless) do not touch the pref. The pref
+  // remains registered with `kBirthYearOffsetUnsetValue` so any unexpected
+  // reader fails closed.
   static std::unique_ptr<MetricsStateManager> Create(
       PrefService* local_state,
       EnabledStateProvider* enabled_state_provider,
@@ -201,7 +239,8 @@ class MetricsStateManager final {
       StartupVisibility startup_visibility = StartupVisibility::kUnknown,
       EntropyParams entropy_params = {},
       StoreClientInfoCallback store_client_info = StoreClientInfoCallback(),
-      LoadClientInfoCallback load_client_info = LoadClientInfoCallback());
+      LoadClientInfoCallback load_client_info = LoadClientInfoCallback(),
+      bool enable_birth_year_offset = false);
 
   // Registers local state prefs used by this class.
   static void RegisterPrefs(PrefRegistrySimple* registry);
@@ -290,13 +329,25 @@ class MetricsStateManager final {
                       EntropyParams entropy_params,
                       StartupVisibility startup_visibility,
                       StoreClientInfoCallback store_client_info,
-                      LoadClientInfoCallback load_client_info);
+                      LoadClientInfoCallback load_client_info,
+                      bool enable_birth_year_offset);
 
   // Returns the ClonedInstallDetector. This is useful in case we're checking
   // whether an install was detected in this session.
   // Marked as private (exposed selectively via friend classes) for the metrics
   // team to be able to control and monitor if/how this function gets called.
   const ClonedInstallDetector& GetClonedInstallDetector() const;
+
+  // Implementation of `ForceClientIdCreation()` (and ChromeOS
+  // `ResetClientId()`). External backup recovery is skipped when
+  // `allow_backup_recovery` is false or `metrics_ids_were_reset_` is true (so
+  // an async backup clear from `ResetMetricsIDsIfNecessary()` cannot race with
+  // `LoadClientInfo()`), minting a brand-new client ID instead.
+  void ForceClientIdCreationInternal(bool allow_backup_recovery);
+
+  // Ensures `prefs::kMetricsUserDemographicsBirthYearOffset` is populated when
+  // demographics are not suppressed. Returns true if a new offset was written.
+  bool EnsureBirthYearOffset();
 
   // Backs up the current client info via |store_client_info_|.
   void BackUpCurrentClientInfo();
@@ -364,6 +415,10 @@ class MetricsStateManager final {
   // A callback run if this MetricsStateManager can't get the client id from
   // its typical location and wants to attempt loading it from this backup.
   const LoadClientInfoCallback load_client_info_;
+
+  // Whether this embedder manages
+  // `prefs::kMetricsUserDemographicsBirthYearOffset`.
+  const bool enable_birth_year_offset_;
 
   // A beacon used to determine whether the previous Chrome browser session
   // terminated gracefully.

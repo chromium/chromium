@@ -14,7 +14,6 @@
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/component_updater/component_updater_service.h"
 #import "components/component_updater/timer_update_scheduler.h"
-#import "components/metrics/demographics/user_demographics.h"
 #import "components/os_crypt/async/browser/keychain_key_provider.h"
 #import "components/os_crypt/async/browser/os_crypt_async.h"
 #import "components/prefs/json_pref_store.h"
@@ -129,7 +128,6 @@ PrefService* ApplicationContext::GetLocalState() {
     signin::IdentityManager::RegisterLocalStatePrefs(pref_registry.get());
     component_updater::RegisterComponentUpdateServicePrefs(pref_registry.get());
     update_client::RegisterPrefs(pref_registry.get());
-    metrics::RegisterDemographicsLocalStatePrefs(pref_registry.get());
     sessions::SessionIdGenerator::RegisterPrefs(pref_registry.get());
 
     base::FilePath local_state_path;

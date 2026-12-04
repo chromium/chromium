@@ -8,9 +8,10 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/rand_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/metrics/metrics_pref_names.h"
+#include "components/metrics/metrics_state_manager.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 
@@ -29,8 +30,6 @@ constexpr auto kSyncDemographicsPrefFlags =
     user_prefs::PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF;
 #endif
 
-constexpr auto kUserDemographicsBirthYearOffsetPrefFlags =
-    PrefRegistry::NO_REGISTRATION_FLAGS;
 constexpr auto kDeprecatedDemographicsBirthYearOffsetPrefFlags =
     PrefRegistry::NO_REGISTRATION_FLAGS;
 
@@ -46,21 +45,6 @@ const base::DictValue& GetDemographicsDict(PrefService* profile_prefs) {
   }
 #endif
   return profile_prefs->GetDict(kSyncDemographicsPrefName);
-}
-
-// Returns the noise offset for the birth year. If not found in |local_state|,
-// the offset will be randomly generated within the offset range and cached in
-// |local_state|.
-int GetBirthYearOffset(PrefService* local_state) {
-  int offset =
-      local_state->GetInteger(kUserDemographicsBirthYearOffsetPrefName);
-  if (offset == kUserDemographicsBirthYearNoiseOffsetDefaultValue) {
-    // Generate a new random offset when not already cached.
-    offset = base::RandIntInclusive(-kUserDemographicsBirthYearNoiseOffsetRange,
-                                    kUserDemographicsBirthYearNoiseOffsetRange);
-    local_state->SetInteger(kUserDemographicsBirthYearOffsetPrefName, offset);
-  }
-  return offset;
 }
 
 // Determines whether the synced user has provided a birth year to Google which
@@ -168,13 +152,6 @@ UserDemographicsResult::UserDemographicsResult(UserDemographics value,
                                                UserDemographicsStatus status)
     : value_(std::move(value)), status_(status) {}
 
-void RegisterDemographicsLocalStatePrefs(PrefRegistrySimple* registry) {
-  registry->RegisterIntegerPref(
-      kUserDemographicsBirthYearOffsetPrefName,
-      kUserDemographicsBirthYearNoiseOffsetDefaultValue,
-      kUserDemographicsBirthYearOffsetPrefFlags);
-}
-
 void RegisterDemographicsProfilePrefs(PrefRegistrySimple* registry) {
 #if BUILDFLAG(IS_CHROMEOS)
   registry->RegisterDictionaryPref(kSyncOsDemographicsPrefName,
@@ -184,18 +161,20 @@ void RegisterDemographicsProfilePrefs(PrefRegistrySimple* registry) {
                                    kSyncDemographicsPrefFlags);
   registry->RegisterIntegerPref(
       kDeprecatedDemographicsBirthYearOffsetPrefName,
-      kUserDemographicsBirthYearNoiseOffsetDefaultValue,
+      MetricsStateManager::kBirthYearOffsetUnsetValue,
       kDeprecatedDemographicsBirthYearOffsetPrefFlags);
 }
 
 void ClearDemographicsPrefs(PrefService* profile_prefs) {
   // Clear the dict holding the user's birth year and gender.
   //
-  // Note: We never clear kUserDemographicsBirthYearOffset from local state.
-  // The device should continue to use the *same* noise value as long as the
-  // device's UMA client id remains the same. If the noise value were allowed
-  // to change for a given user + client id, then the min/max noisy birth year
-  // values could both be reported, revealing the true value in the middle.
+  // Note: ClearDemographicsPrefs() does not clear
+  // `prefs::kMetricsUserDemographicsBirthYearOffset` from local state.
+  // MetricsStateManager preserves a valid offset as long as the device's UMA
+  // client ID remains the same, only replacing the unavailable sentinel when
+  // minting a fresh, unlinked client ID. If the noise value were allowed to
+  // change for a given user + client ID, then multiple noised birth year values
+  // could be reported, revealing the true value.
   profile_prefs->ClearPref(kSyncDemographicsPrefName);
 #if BUILDFLAG(IS_CHROMEOS)
   profile_prefs->ClearPref(kSyncOsDemographicsPrefName);
@@ -206,6 +185,20 @@ UserDemographicsResult GetUserNoisedBirthYearAndGenderFromPrefs(
     base::Time now,
     PrefService* local_state,
     PrefService* profile_prefs) {
+  // Suppress demographics before inspecting `now` or `profile_prefs` when the
+  // birth-year noise offset is marked unavailable or has not yet been
+  // populated by MetricsStateManager, so this status cannot act as an
+  // eligibility side-channel and callers never lazily roll an uncoordinated
+  // offset. Read the pref directly so missing registration fails loudly instead
+  // of failing open.
+  const int offset =
+      local_state->GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
+  if (offset == MetricsStateManager::kBirthYearOffsetUnsetValue ||
+      offset == MetricsStateManager::kBirthYearOffsetUnavailableValue) {
+    return UserDemographicsResult::ForStatus(
+        UserDemographicsStatus::kBirthYearOffsetUnavailable);
+  }
+
   // Verify that the now time is available. There are situations where the now
   // time cannot be provided.
   if (now.is_null()) {
@@ -236,12 +229,11 @@ UserDemographicsResult GetUserNoisedBirthYearAndGenderFromPrefs(
         UserDemographicsStatus::kIneligibleDemographicsData);
   }
 
-  // Get the offset from local_state/profile_prefs and do one last check that
-  // the birth year is eligible.
+  // Clear the deprecated profile pref and do one last check that the noised
+  // birth year is eligible.
   // TODO(crbug.com/40240008): Remove these after 2026/12.
   // ClearPref() call added 2025/12.
   profile_prefs->ClearPref(kDeprecatedDemographicsBirthYearOffsetPrefName);
-  int offset = GetBirthYearOffset(local_state);
   if (!HasEligibleBirthYear(now, *birth_year, offset)) {
     return UserDemographicsResult::ForStatus(
         UserDemographicsStatus::kIneligibleDemographicsData);

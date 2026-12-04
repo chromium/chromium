@@ -15,30 +15,21 @@ class PrefRegistrySimple;
 namespace metrics {
 
 // Default value for user gender when no value has been set.
-constexpr int kUserDemographicsGenderDefaultValue = -1;
+inline constexpr int kUserDemographicsGenderDefaultValue = -1;
 
 // Default value for user gender enum when no value has been set.
-constexpr UserDemographicsProto_Gender kUserDemographicGenderDefaultEnumValue =
-    UserDemographicsProto_Gender_Gender_MIN;
+inline constexpr UserDemographicsProto_Gender
+    kUserDemographicGenderDefaultEnumValue =
+        UserDemographicsProto_Gender_Gender_MIN;
 
 // Default value for user birth year when no value has been set.
-constexpr int kUserDemographicsBirthYearDefaultValue = -1;
-
-// Default value for birth year offset when no value has been set. Set to a
-// really high value that |kUserDemographicsBirthYearNoiseOffsetRange| will
-// never go over.
-constexpr int kUserDemographicsBirthYearNoiseOffsetDefaultValue = 100;
-
-// Boundary of the +/- range in years within witch to randomly pick an offset to
-// add to the user birth year. This adds noise to the birth year to not allow
-// someone to accurately know a user's age. Possible offsets range from -2 to 2.
-constexpr int kUserDemographicsBirthYearNoiseOffsetRange = 2;
+inline constexpr int kUserDemographicsBirthYearDefaultValue = -1;
 
 // Minimal user age in years to provide demographics for.
-constexpr int kUserDemographicsMinAgeInYears = 20;
+inline constexpr int kUserDemographicsMinAgeInYears = 20;
 
 // Max user age to provide demopgrahics for.
-constexpr int kUserDemographicsMaxAgeInYears = 85;
+inline constexpr int kUserDemographicsMaxAgeInYears = 85;
 
 // Root dictionary pref to store the user's birth year and gender that are
 // provided by the sync server. This is a read-only syncable priority pref on
@@ -54,13 +45,6 @@ inline constexpr char kSyncOsDemographicsPrefName[] = "sync.os_demographics";
 inline constexpr char kSyncDemographicsPrefName[] = "sync.demographics";
 #endif
 
-// Stores a "secret" offset that is used to randomize the birth year for metrics
-// reporting. This value should not be logged to UMA directly; instead, it
-// should be summed with the kSyncDemographicsBirthYear. This value is generated
-// locally on the client the first time a user begins to merge birth year data
-// into their UMA reports.
-inline constexpr char kUserDemographicsBirthYearOffsetPrefName[] =
-    "demographics_birth_year_offset";
 // TODO(crbug.com/40240008): Delete after 2023/09
 inline constexpr char kDeprecatedDemographicsBirthYearOffsetPrefName[] =
     "sync.demographics_birth_year_offset";
@@ -95,6 +79,7 @@ struct UserDemographics {
 // be provided. A finer grained division of kIneligibleDemographicsData (e.g.,
 // INVALID_BIRTH_YEAR) might help inferring categories of demographics that
 // should not be exposed to protect privacy.
+// LINT.IfChange(UserDemographicsStatus)
 enum class UserDemographicsStatus {
   // Could get the user's noised birth year and gender.
   kSuccess = 0,
@@ -112,9 +97,15 @@ enum class UserDemographicsStatus {
   // There is no sync service available for the loaded Profile. This entry is
   // used by the DemographicMetricsProvider client.
   kNoSyncService = 5,
+  // The birth-year noise offset cannot be safely determined for the current
+  // client ID (e.g., because the client ID was recovered from an external
+  // backup after Local State was lost, or a cloned install was reset before an
+  // offset was persisted).
+  kBirthYearOffsetUnavailable = 6,
   // Upper boundary of the enum that is needed for the histogram.
-  kMaxValue = kNoSyncService
+  kMaxValue = kBirthYearOffsetUnavailable
 };
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:UserDemographicsStatus)
 
 // Container and handler for data related to the retrieval of user demographics.
 // Holds either valid demographics data or an error code.
@@ -146,10 +137,6 @@ class UserDemographicsResult {
   UserDemographicsStatus status_ = UserDemographicsStatus::kMaxValue;
 };
 
-// Registers the local state preferences that are needed to persist demographics
-// information exposed via GetUserNoisedBirthYearAndGenderFromPrefs().
-void RegisterDemographicsLocalStatePrefs(PrefRegistrySimple* registry);
-
 // Registers the profile preferences that are needed to persist demographics
 // information exposed via GetUserNoisedBirthYearAndGenderFromPrefs().
 void RegisterDemographicsProfilePrefs(PrefRegistrySimple* registry);
@@ -159,11 +146,13 @@ void RegisterDemographicsProfilePrefs(PrefRegistrySimple* registry);
 void ClearDemographicsPrefs(PrefService* profile_prefs);
 
 // Gets the synced user’s birth year and gender from |profile_prefs|, and noise
-// from |local_state|. See docs for metrics::DemographicMetricsProvider in
-// components/metrics/demographic_metrics_provider.h for more details. Returns
-// an error status with an empty value when the user's birth year or gender
-// cannot be provided. You need to provide an accurate |now| time that
-// represents the current time.
+// from |local_state| (populated by MetricsStateManager). See docs for
+// metrics::DemographicMetricsProvider in
+// components/metrics/demographics/demographic_metrics_provider.h for more
+// details. Returns an error status with an empty value when the birth-year
+// offset is unavailable/unset or the user's birth year or gender cannot be
+// provided. Never mutates the birth-year offset pref in |local_state|. You need
+// to provide an accurate |now| time that represents the current time.
 UserDemographicsResult GetUserNoisedBirthYearAndGenderFromPrefs(
     base::Time now,
     PrefService* local_state,

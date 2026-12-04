@@ -96,9 +96,22 @@ class MetricsStateManagerTest : public testing::Test {
                 base::Unretained(this)),
             base::BindRepeating(
                 &MetricsStateManagerTest::LoadFakeClientInfoBackup,
-                base::Unretained(this)));
+                base::Unretained(this)),
+            /*enable_birth_year_offset=*/true);
     state_manager->InstantiateFieldTrialList();
     return state_manager;
+  }
+
+  std::unique_ptr<MetricsStateManager>
+  CreateStateManagerWithoutBirthYearOffset() {
+    // Relies on the default `enable_birth_year_offset = false`.
+    return MetricsStateManager::Create(
+        &prefs_, enabled_state_provider_.get(), std::wstring(),
+        base::FilePath(), StartupVisibility::kUnknown, {},
+        base::BindRepeating(&MetricsStateManagerTest::MockStoreClientInfoBackup,
+                            base::Unretained(this)),
+        base::BindRepeating(&MetricsStateManagerTest::LoadFakeClientInfoBackup,
+                            base::Unretained(this)));
   }
 
   // Sets metrics reporting as enabled for testing.
@@ -1010,5 +1023,273 @@ TEST_F(MetricsStateManagerTest,
   }
 }
 #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_IOS)
+
+TEST_F(MetricsStateManagerTest,
+       BirthYearOffsetUnavailable_SetOnBackupRecoveryAndClearedOnFreshId) {
+  ClientInfo backup;
+  backup.client_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  backup.installation_date = 1111;
+  backup.reporting_enabled_date = 2222;
+  SetFakeClientInfoBackup(backup);
+
+  EnableMetricsReporting();
+
+  // Recovering the client ID from backup must suppress demographics and avoid
+  // rolling a new birth-year noise offset.
+  {
+    std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+    EXPECT_EQ(state_manager->client_id(), backup.client_id);
+    EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  }
+
+  // Subsequent normal loads from Local State (and matching
+  // ForceClientIdCreation calls) must keep suppression active and must not
+  // generate an offset.
+  {
+    std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+    state_manager->ForceClientIdCreation();
+    EXPECT_EQ(state_manager->client_id(), backup.client_id);
+    EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  }
+
+  // Opting out (clearing client ID + backup) and opting back in mints a
+  // brand-new, unlinked client ID, clears suppression, and eagerly populates a
+  // valid birth-year noise offset.
+  prefs_.ClearPref(prefs::kMetricsClientID);
+  fake_client_info_backup_.reset();
+  {
+    std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+    EXPECT_NE(state_manager->client_id(), backup.client_id);
+    const int offset =
+        prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
+    EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
+    EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+  }
+}
+
+TEST_F(MetricsStateManagerTest,
+       BirthYearOffset_EagerlyGeneratedForExistingLocalStateClientId) {
+  ClientInfo client_info;
+  client_info.client_id = "11111111-2222-3333-4444-555555555555";
+  client_info.installation_date = 1112;
+  client_info.reporting_enabled_date = 2223;
+  SetClientInfoPrefs(client_info);
+
+  ASSERT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+            MetricsStateManager::kBirthYearOffsetUnsetValue);
+
+  EnableMetricsReporting();
+  std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+
+  const int offset =
+      prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
+  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+}
+
+TEST_F(MetricsStateManagerTest,
+       BirthYearOffset_ClonedInstallPreservesExistingOffset) {
+  ClientInfo client_info;
+  client_info.client_id = "11111111-2222-3333-4444-555555555555";
+  client_info.installation_date = 1112;
+  client_info.reporting_enabled_date = 2223;
+  SetClientInfoPrefs(client_info);
+  prefs_.SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset, -1);
+  prefs_.SetBoolean(prefs::kMetricsResetIds, true);
+
+  EnableMetricsReporting();
+  std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+
+  EXPECT_NE(state_manager->client_id(), client_info.client_id);
+  EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+            -1);
+}
+
+TEST_F(
+    MetricsStateManagerTest,
+    BirthYearOffset_ClonedInstallSuppressesWhenOffsetUnsetOrAlreadySuppressed) {
+  // Case 1: cloned before any offset was persisted.
+  {
+    ClientInfo client_info;
+    client_info.client_id = "11111111-2222-3333-4444-555555555555";
+    client_info.installation_date = 1112;
+    client_info.reporting_enabled_date = 2223;
+    SetClientInfoPrefs(client_info);
+    prefs_.SetBoolean(prefs::kMetricsResetIds, true);
+
+    EnableMetricsReporting();
+    std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+
+    EXPECT_NE(state_manager->client_id(), client_info.client_id);
+    EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  }
+
+  // Case 2: already suppressed before clone reset -> stays suppressed.
+  {
+    prefs_.SetBoolean(prefs::kMetricsResetIds, true);
+    std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+    EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  }
+}
+
+TEST_F(MetricsStateManagerTest,
+       BirthYearOffset_ClonedInstallResetSkipsStaleBackupRecovery) {
+  // `ResetMetricsIDsIfNecessary()` clears the external backup asynchronously.
+  // Verify that if `LoadClientInfo()` would still return the stale backup right
+  // after a reset, backup recovery is skipped so neither the old client ID is
+  // restored nor the preserved valid offset is overwritten with the sentinel.
+  ClientInfo client_info;
+  client_info.client_id = "11111111-2222-3333-4444-555555555555";
+  client_info.installation_date = 1112;
+  client_info.reporting_enabled_date = 2223;
+  SetClientInfoPrefs(client_info);
+  SetFakeClientInfoBackup(client_info);
+  prefs_.SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset, 1);
+  prefs_.SetBoolean(prefs::kMetricsResetIds, true);
+
+  EnableMetricsReporting();
+  std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+
+  EXPECT_EQ(client_info_load_count_, 0);
+  EXPECT_NE(state_manager->client_id(), client_info.client_id);
+  EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+            1);
+}
+
+TEST_F(MetricsStateManagerTest,
+       BirthYearOffset_GoldenImageCloneWithoutPriorClientIdAllowsDemographics) {
+  // Golden-image clone with no prior kMetricsClientID: no cloned_from_client_id
+  // link exists, so minting a brand-new client ID must not suppress
+  // demographics.
+  prefs_.SetBoolean(prefs::kMetricsResetIds, true);
+  EnableMetricsReporting();
+  std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+
+  EXPECT_FALSE(state_manager->client_id().empty());
+  const int offset =
+      prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
+  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+}
+
+TEST_F(MetricsStateManagerTest,
+       BirthYearOffset_ProvisionalClientIdPromotionEagerlyGeneratesOffset) {
+  const std::string provisional_id = "22222222-3333-4444-5555-666666666666";
+  prefs_.SetString(prefs::kMetricsProvisionalClientID, provisional_id);
+  prefs_.SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                    MetricsStateManager::kBirthYearOffsetUnavailableValue);
+
+  EnableMetricsReporting();
+  std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+
+  EXPECT_EQ(state_manager->client_id(), provisional_id);
+  const int offset =
+      prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
+  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(MetricsStateManagerTest,
+       ResetClientId_SkipsBackupRecoveryClearsProvisionalAndClearsSuppression) {
+  ClientInfo client_info;
+  client_info.client_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  client_info.installation_date = 1111;
+  client_info.reporting_enabled_date = 2222;
+  SetClientInfoPrefs(client_info);
+  SetFakeClientInfoBackup(client_info);
+  prefs_.SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                    MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  const std::string stale_provisional_id =
+      "33333333-4444-5555-6666-777777777777";
+  prefs_.SetString(prefs::kMetricsProvisionalClientID, stale_provisional_id);
+
+  EnableMetricsReporting();
+  std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+  EXPECT_EQ(state_manager->client_id(), client_info.client_id);
+
+  client_info_load_count_ = 0;
+  stored_client_info_backup_.reset();
+
+  state_manager->ResetClientId();
+
+  EXPECT_NE(state_manager->client_id(), client_info.client_id);
+  EXPECT_NE(state_manager->client_id(), stale_provisional_id);
+  EXPECT_TRUE(prefs_.GetString(prefs::kMetricsProvisionalClientID).empty());
+  EXPECT_EQ(prefs_.GetString(prefs::kMetricsClientID),
+            state_manager->client_id());
+  EXPECT_EQ(client_info_load_count_, 0);
+  ASSERT_TRUE(stored_client_info_backup_);
+  EXPECT_EQ(stored_client_info_backup_->client_id, state_manager->client_id());
+  const int offset =
+      prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
+  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(MetricsStateManagerTest,
+       BirthYearOffset_DisabledByDefaultNeverTouchesPref) {
+  EnableMetricsReporting();
+
+  // 1. Fresh client ID creation and repeated ForceClientIdCreation().
+  std::string created_id;
+  {
+    std::unique_ptr<MetricsStateManager> state_manager =
+        CreateStateManagerWithoutBirthYearOffset();
+    created_id = state_manager->client_id();
+    ASSERT_FALSE(created_id.empty());
+    state_manager->ForceClientIdCreation();
+    EXPECT_FALSE(
+        prefs_.HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
+    EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+              MetricsStateManager::kBirthYearOffsetUnsetValue);
+  }
+
+  // 2. Existing client ID loaded from Local State.
+  {
+    std::unique_ptr<MetricsStateManager> state_manager =
+        CreateStateManagerWithoutBirthYearOffset();
+    EXPECT_EQ(state_manager->client_id(), created_id);
+    EXPECT_FALSE(
+        prefs_.HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
+  }
+
+  // 3. External client ID backup recovery.
+  ClientInfo backup;
+  backup.client_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  backup.installation_date = 1111;
+  backup.reporting_enabled_date = 2222;
+  SetFakeClientInfoBackup(backup);
+  prefs_.ClearPref(prefs::kMetricsClientID);
+  {
+    std::unique_ptr<MetricsStateManager> state_manager =
+        CreateStateManagerWithoutBirthYearOffset();
+    EXPECT_EQ(state_manager->client_id(), backup.client_id);
+    EXPECT_FALSE(
+        prefs_.HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
+  }
+
+  // 4. Cloned-install reset on next startup (and ChromeOS ResetClientId()).
+  prefs_.SetBoolean(prefs::kMetricsResetIds, true);
+  {
+    std::unique_ptr<MetricsStateManager> state_manager =
+        CreateStateManagerWithoutBirthYearOffset();
+    EXPECT_NE(state_manager->client_id(), backup.client_id);
+    EXPECT_FALSE(
+        prefs_.HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
+#if BUILDFLAG(IS_CHROMEOS)
+    state_manager->ResetClientId();
+    EXPECT_FALSE(
+        prefs_.HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
+#endif  // BUILDFLAG(IS_CHROMEOS)
+    EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
+              MetricsStateManager::kBirthYearOffsetUnsetValue);
+  }
+}
 
 }  // namespace metrics

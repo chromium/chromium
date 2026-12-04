@@ -29,8 +29,11 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/metrics/metrics_log.h"
 #include "components/metrics/metrics_pref_names.h"
+#include "components/metrics/metrics_service.h"
 #include "components/metrics/metrics_service_accessor.h"
+#include "components/metrics/metrics_state_manager.h"
 #include "components/policy/core/common/cloud/test/policy_builder.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
@@ -178,6 +181,12 @@ class MetricsReportingStateClearDataTest
   bool IsMetricsReportingEnabledInitialValue() const override { return false; }
 };
 
+class MetricsReportingStateDemographicsSuppressionTest
+    : public MetricsReportingStateTest {
+ public:
+  bool IsMetricsReportingEnabledInitialValue() const override { return true; }
+};
+
 void ChromeBrowserMainExtraPartsChecker::PostEarlyInitialization() {
   ASSERT_EQ(expected_metrics_reporting_enabled_,
             MetricsReportingStateTest::IsMetricsAndCrashReportingEnabled());
@@ -305,6 +314,76 @@ IN_PROC_BROWSER_TEST_P(MetricsReportingStateClearDataTest,
       "Test.Before.StabilityHistogram");
   base::StatisticsRecorder::ForgetHistogramForTesting("Test.After.Histogram");
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+// Verifies that toggling metrics reporting off preserves the
+// `kBirthYearOffsetUnavailableValue` sentinel in
+// `kMetricsUserDemographicsBirthYearOffset`, and that re-enabling metrics
+// reporting in the same session mints a brand-new client ID, replaces any stale
+// open `current_log_` from an early opt-out, clears suppression, and populates
+// a valid birth-year offset.
+IN_PROC_BROWSER_TEST_F(MetricsReportingStateDemographicsSuppressionTest,
+                       PreservesSuppressionOnOptOutAndClearsOnReOptIn) {
+  PrefService* local_state = g_browser_process->local_state();
+  const std::string initial_client_id =
+      local_state->GetString(metrics::prefs::kMetricsClientID);
+  ASSERT_FALSE(initial_client_id.empty());
+  metrics::MetricsLog* initial_log =
+      g_browser_process->metrics_service()->GetCurrentLogForTest();
+  ASSERT_TRUE(initial_log);
+  EXPECT_EQ(initial_log->uma_proto()->client_id(),
+            metrics::MetricsLog::Hash(initial_client_id));
+
+  // Simulate a recovered client ID state where no offset was rolled.
+  local_state->SetInteger(
+      metrics::prefs::kMetricsUserDemographicsBirthYearOffset,
+      metrics::MetricsStateManager::kBirthYearOffsetUnavailableValue);
+
+  // Opt out: suppression sentinel must remain set and no offset may be rolled.
+  {
+    base::RunLoop run_loop;
+    bool value_after_change = true;
+    metrics::ChangeMetricsReportingStateWithReply(
+        false,
+        base::BindOnce(&OnMetricsReportingStateChanged, &value_after_change,
+                       run_loop.QuitClosure()),
+        metrics::ChangeMetricsReportingStateCalledFrom::kUiSettings);
+    run_loop.Run();
+    ASSERT_FALSE(value_after_change);
+  }
+  EXPECT_EQ(local_state->GetInteger(
+                metrics::prefs::kMetricsUserDemographicsBirthYearOffset),
+            metrics::MetricsStateManager::kBirthYearOffsetUnavailableValue);
+
+  // Opt back in: a fresh, unlinked client ID is minted, any stale current_log_
+  // pinned to `initial_client_id` is replaced, suppression is cleared, and a
+  // birth-year offset is eagerly populated.
+  {
+    base::RunLoop run_loop;
+    bool value_after_change = false;
+    metrics::ChangeMetricsReportingStateWithReply(
+        true,
+        base::BindOnce(&OnMetricsReportingStateChanged, &value_after_change,
+                       run_loop.QuitClosure()),
+        metrics::ChangeMetricsReportingStateCalledFrom::kUiSettings);
+    run_loop.Run();
+    ASSERT_TRUE(value_after_change);
+  }
+  const std::string new_client_id =
+      local_state->GetString(metrics::prefs::kMetricsClientID);
+  EXPECT_FALSE(new_client_id.empty());
+  EXPECT_NE(new_client_id, initial_client_id);
+  metrics::MetricsLog* current_log =
+      g_browser_process->metrics_service()->GetCurrentLogForTest();
+  ASSERT_TRUE(current_log);
+  EXPECT_EQ(current_log->uma_proto()->client_id(),
+            metrics::MetricsLog::Hash(new_client_id));
+  const int offset = local_state->GetInteger(
+      metrics::prefs::kMetricsUserDemographicsBirthYearOffset);
+  EXPECT_GE(offset, -metrics::MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_LE(offset, metrics::MetricsStateManager::kBirthYearOffsetRange);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 INSTANTIATE_TEST_SUITE_P(
     MetricsReportingStateTests,

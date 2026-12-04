@@ -511,6 +511,15 @@ void MetricsService::EnableRecording() {
   state_manager_->ForceClientIdCreation();
   client_->SetMetricsClientId(state_manager_->client_id());
 
+  // If recording was disabled while `IsTooEarlyToCloseLog()` was true,
+  // `current_log_` may still be open with a prior client ID (for example after
+  // opting out and opting back in during the same session). Discard it so a
+  // fresh log is opened under the current client ID and its birth-year offset.
+  if (current_log_ && current_log_->uma_proto()->client_id() !=
+                          MetricsLog::Hash(state_manager_->client_id())) {
+    current_log_.reset();
+  }
+
   if (!current_log_) {
     OpenNewLog();
   }
@@ -836,13 +845,18 @@ void MetricsService::UpdateCurrentUserMetricsChoice(bool user_choice) {
 }
 
 void MetricsService::ResetClientId() {
-  // Pref must be cleared in order for ForceClientIdCreation to generate a new
-  // client ID.
-  local_state_->ClearPref(prefs::kMetricsClientID);
+  // Discard any open log bound to the prior client ID before resetting, so
+  // clearing demographics suppression and rolling a fresh offset cannot attach
+  // the new offset to a log stamped with the old client ID.
+  current_log_.reset();
   local_state_->ClearPref(prefs::kMetricsLogFinalizedRecordId);
   local_state_->ClearPref(prefs::kMetricsLogRecordId);
-  state_manager_->ForceClientIdCreation();
+  state_manager_->ResetClientId();
   client_->SetMetricsClientId(state_manager_->client_id());
+  if (recording_active()) {
+    OpenNewLog(/*call_providers=*/!pending_ongoing_log_);
+    RecordCurrentEnvironment(current_log_.get(), /*complete=*/false);
+  }
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

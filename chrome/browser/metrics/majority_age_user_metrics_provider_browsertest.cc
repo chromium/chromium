@@ -17,7 +17,9 @@
 #include "components/metrics/demographics/demographic_metrics_provider.h"
 #include "components/metrics/demographics/demographic_metrics_test_utils.h"
 #include "components/metrics/demographics/user_demographics.h"
+#include "components/metrics/metrics_pref_names.h"
 #include "components/metrics/metrics_service.h"
+#include "components/prefs/pref_service.h"
 #include "components/sync/test/fake_server.h"
 #include "content/public/test/browser_test.h"
 #include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
@@ -92,6 +94,11 @@ IN_PROC_BROWSER_TEST_P(MajorityAgeUserMetricsProviderTest,
           browser()->GetProfile(),
           SyncServiceImplHarness::SigninType::FAKE_SIGNIN);
   ASSERT_TRUE(harness->SetupSync());
+
+  // Seed a valid birth-year noise offset because this test invokes
+  // ProvideCurrentSessionData() directly without enabling metrics consent.
+  local_state()->SetInteger(
+      metrics::prefs::kMetricsUserDemographicsBirthYearOffset, 0);
 
   // Simulate calling ProvideCurrentSessionData() after logging in.
   ProvideCurrentSessionData();

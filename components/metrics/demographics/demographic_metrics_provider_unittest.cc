@@ -13,6 +13,8 @@
 #include "base/values.h"
 #include "components/metrics/demographics/user_demographics.h"
 #include "components/metrics/metrics_log_uploader.h"
+#include "components/metrics/metrics_pref_names.h"
+#include "components/metrics/metrics_state_manager.h"
 #include "components/sync/service/sync_prefs.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -54,7 +56,7 @@ class TestProfileClient : public DemographicMetricsProvider::ProfileClient {
   TestProfileClient(int number_of_profiles,
                     TestSyncServiceState sync_service_state)
       : number_of_profiles_(number_of_profiles) {
-    RegisterDemographicsLocalStatePrefs(pref_service_.registry());
+    MetricsStateManager::RegisterPrefs(pref_service_.registry());
     RegisterDemographicsProfilePrefs(pref_service_.registry());
 
     switch (sync_service_state) {
@@ -183,8 +185,8 @@ TEST_F(DemographicMetricsProviderTest,
 
   // Set birth year noise offset to not have it randomized.
   const int kBirthYearOffset = 3;
-  client->GetLocalState()->SetInteger(kUserDemographicsBirthYearOffsetPrefName,
-                                      kBirthYearOffset);
+  client->GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset, kBirthYearOffset);
 
   // Run demographics provider.
   DemographicMetricsProvider provider(
@@ -327,6 +329,8 @@ TEST_F(DemographicMetricsProviderTest,
   auto client = std::make_unique<TestProfileClient>(/*number_of_profiles=*/2,
                                                     SYNC_FEATURE_ENABLED);
   client->SetDemographicsInPrefs(kTestBirthYear, kTestGender);
+  client->GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset, 0);
 
   // Run demographics provider with not exactly one Profile on disk.
   DemographicMetricsProvider provider(
@@ -360,6 +364,8 @@ TEST_F(DemographicMetricsProviderTest,
 
   auto client = std::make_unique<TestProfileClient>(/*number_of_profiles=*/1,
                                                     SYNC_FEATURE_ENABLED);
+  client->GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset, 0);
   // Set some ineligible values to prefs.
   client->SetDemographicsInPrefs(/*birth_year=*/-17,
                                  UserDemographicsProto::GENDER_UNKNOWN);
@@ -391,8 +397,8 @@ TEST_F(DemographicMetricsProviderTest,
 
   // Set birth year noise offset to not have it randomized.
   const int kBirthYearOffset = 3;
-  client->GetLocalState()->SetInteger(kUserDemographicsBirthYearOffsetPrefName,
-                                      kBirthYearOffset);
+  client->GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset, kBirthYearOffset);
 
   // Run demographics provider.
   DemographicMetricsProvider provider(
@@ -417,8 +423,8 @@ TEST_F(DemographicMetricsProviderTest,
 
   // Set birth year noise offset to not have it randomized.
   const int kBirthYearOffset = 3;
-  client->GetLocalState()->SetInteger(kUserDemographicsBirthYearOffsetPrefName,
-                                      kBirthYearOffset);
+  client->GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset, kBirthYearOffset);
 
   // Run demographics provider.
   DemographicMetricsProvider provider(
@@ -435,6 +441,76 @@ TEST_F(DemographicMetricsProviderTest,
   // Verify histograms.
   histogram.ExpectUniqueSample("UMA.UserDemographics.Status",
                                UserDemographicsStatus::kSuccess, 1);
+}
+
+TEST_F(DemographicMetricsProviderTest,
+       ProvideSyncedUserNoisedBirthYearAndGender_BirthYearOffsetUnavailable) {
+  base::HistogramTester histogram;
+
+  auto client = std::make_unique<TestProfileClient>(/*number_of_profiles=*/1,
+                                                    SYNC_FEATURE_ENABLED);
+  client->SetDemographicsInPrefs(kTestBirthYear, kTestGender);
+  client->GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset,
+      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+
+  // Run UMA demographics provider.
+  DemographicMetricsProvider provider(
+      std::move(client), MetricsLogUploader::MetricServiceType::UMA);
+  ChromeUserMetricsExtension uma_proto;
+  provider.ProvideSyncedUserNoisedBirthYearAndGender(&uma_proto);
+
+  EXPECT_FALSE(uma_proto.has_user_demographics());
+  histogram.ExpectUniqueSample(
+      "UMA.UserDemographics.Status",
+      UserDemographicsStatus::kBirthYearOffsetUnavailable, 1);
+  histogram.ExpectUniqueSample("UMA.UserDemographics.IsNoisedAgeOver21Under85",
+                               false, 1);
+}
+
+TEST_F(
+    DemographicMetricsProviderTest,
+    ProvideSyncedUserNoisedBirthYearAndGenderToUkmReport_BirthYearOffsetUnavailable) {
+  base::HistogramTester histogram;
+
+  auto client = std::make_unique<TestProfileClient>(/*number_of_profiles=*/1,
+                                                    SYNC_FEATURE_ENABLED);
+  client->SetDemographicsInPrefs(kTestBirthYear, kTestGender);
+  client->GetLocalState()->SetInteger(
+      prefs::kMetricsUserDemographicsBirthYearOffset,
+      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+
+  DemographicMetricsProvider provider(
+      std::move(client), MetricsLogUploader::MetricServiceType::UKM);
+  ukm::Report report;
+  provider.ProvideSyncedUserNoisedBirthYearAndGenderToReport(&report);
+
+  EXPECT_FALSE(report.has_user_demographics());
+  histogram.ExpectTotalCount("UMA.UserDemographics.Status", 0);
+}
+
+TEST_F(DemographicMetricsProviderTest,
+       ProvideSyncedUserNoisedBirthYearAndGender_BirthYearOffsetUnset) {
+  base::HistogramTester histogram;
+
+  auto client = std::make_unique<TestProfileClient>(/*number_of_profiles=*/1,
+                                                    SYNC_FEATURE_ENABLED);
+  client->SetDemographicsInPrefs(kTestBirthYear, kTestGender);
+  PrefService* local_state = client->GetLocalState();
+  ASSERT_FALSE(
+      local_state->HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
+
+  DemographicMetricsProvider provider(
+      std::move(client), MetricsLogUploader::MetricServiceType::UMA);
+  ChromeUserMetricsExtension uma_proto;
+  provider.ProvideSyncedUserNoisedBirthYearAndGender(&uma_proto);
+
+  EXPECT_FALSE(uma_proto.has_user_demographics());
+  EXPECT_FALSE(
+      local_state->HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
+  histogram.ExpectUniqueSample(
+      "UMA.UserDemographics.Status",
+      UserDemographicsStatus::kBirthYearOffsetUnavailable, 1);
 }
 
 }  // namespace
