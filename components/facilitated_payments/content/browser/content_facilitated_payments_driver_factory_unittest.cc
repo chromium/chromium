@@ -777,7 +777,7 @@ TEST_F(ContentFacilitatedPaymentsDriverFactoryTest,
 }
 
 // Tests that, by default, a square candidate is still required and pages
-// handled by the payment link flow are still skipped.
+// handled by the payment link flow are still skipped on Android.
 TEST_F(ContentFacilitatedPaymentsDriverFactoryTest,
        OnHeuristicSignalsReported_ByDefault_StillNeedsSquareNoLink) {
   NavigateAndCommit(GURL("https://merchant.example/checkout"));
@@ -786,9 +786,10 @@ TEST_F(ContentFacilitatedPaymentsDriverFactoryTest,
   link_signals->has_square_candidate = true;
 
   factory_->OnHeuristicSignalsReported(main_rfh(), mojom::HeuristicSignals());
-  factory_->OnHeuristicSignalsReported(main_rfh(), *link_signals);
-
   EXPECT_EQ(barcode_detector_->detect_count(), 0);
+
+  factory_->OnHeuristicSignalsReported(main_rfh(), *link_signals);
+  EXPECT_EQ(barcode_detector_->detect_count(), BUILDFLAG(IS_ANDROID) ? 0 : 1);
 }
 
 // Parameters: `has_facilitated_payment_link`, `has_square_candidate`,
@@ -822,7 +823,8 @@ TEST_P(ContentFacilitatedPaymentsDriverFactorySignalsTest,
   factory_->OnHeuristicSignalsReported(main_rfh(), *signals);
 
   EXPECT_EQ(factory_->is_evaluating_qr_code_for_testing(),
-            !has_link && has_square && (url_match || text_match));
+            !(BUILDFLAG(IS_ANDROID) && has_link) && has_square &&
+                (url_match || text_match));
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
