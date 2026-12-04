@@ -72,7 +72,6 @@ public class ActorForegroundServiceControllerImplTest {
     @Mock private Notification mNotification;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private Tab mTab;
-    @Mock private ActorTask.Natives mActorTaskJni;
     @Mock private Profile mProfile;
 
     private ActorForegroundServiceControllerImpl mController;
@@ -590,39 +589,6 @@ public class ActorForegroundServiceControllerImplTest {
         verify(actorKeyedService, never()).getTaskByConversationId(null);
 
         ActorKeyedServiceFactory.setForTesting(null);
-    }
-
-    // TODO(crbug.com/585092074): Move this test to a dedicated ActorTaskTest.
-    @Test
-    public void testActorTask_getTargetTabId() {
-        long nativeTaskPtr = 123L;
-        ActorTaskJni.setInstanceForTesting(mActorTaskJni);
-        ActorTask task =
-                new ActorTask(
-                        nativeTaskPtr,
-                        1,
-                        "Task",
-                        mProfile,
-                        /* glicConversationId= */ null,
-                        /* isExperimentalTriggering= */ false);
-
-        when(mActorTaskJni.getLastActuatedTabId(nativeTaskPtr)).thenReturn(789);
-        when(mActorTaskJni.getTabs(nativeTaskPtr)).thenReturn(new int[] {456});
-        assertEquals(789, task.getTargetTabId());
-
-        // Fall back to any associated tab when last actuated tab ID is invalid.
-        when(mActorTaskJni.getLastActuatedTabId(nativeTaskPtr)).thenReturn(Tab.INVALID_TAB_ID);
-        assertEquals(456, task.getTargetTabId());
-
-        when(mActorTaskJni.getTabs(nativeTaskPtr)).thenReturn(new int[0]);
-        assertEquals(Tab.INVALID_TAB_ID, task.getTargetTabId());
-
-        // Fallback tab ID is preserved after native destruction while getLastActuatedTabId()
-        // still returns Tab.INVALID_TAB_ID.
-        when(mActorTaskJni.getTabs(nativeTaskPtr)).thenReturn(new int[] {456});
-        task.clearNativePtr();
-        assertEquals(Tab.INVALID_TAB_ID, task.getLastActuatedTabId());
-        assertEquals(456, task.getTargetTabId());
     }
 
     @Test

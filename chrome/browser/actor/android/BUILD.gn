@@ -218,6 +218,7 @@ robolectric_library("junit") {
   sources = [
     "java/src/org/chromium/chrome/browser/actor/ActorMetricsTest.java",
     "java/src/org/chromium/chrome/browser/actor/ActorTaskHelperTest.java",
+    "java/src/org/chromium/chrome/browser/actor/ActorTaskTest.java",
     "java/src/org/chromium/chrome/browser/actor/ActorTaskTimeoutManagerTest.java",
     "java/src/org/chromium/chrome/browser/actor/ActorTaskTimeoutParametersTest.java",
     "java/src/org/chromium/chrome/browser/actor/background_tabs/ActorTabStateHelperTest.java",
