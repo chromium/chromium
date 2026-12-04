@@ -1195,7 +1195,30 @@ void SimulateMouseEvent(WebContents* web_contents,
   auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents);
   auto* rwhvb = static_cast<RenderWidgetHostViewBase*>(
       web_contents->GetRenderWidgetHostView());
-  blink::WebMouseEvent mouse_event(type, 0, ui::EventTimeForNow());
+  int modifiers = 0;
+  if (type == blink::WebInputEvent::Type::kMouseDown ||
+      type == blink::WebInputEvent::Type::kMouseMove) {
+    switch (button) {
+      case blink::WebMouseEvent::Button::kLeft:
+        modifiers = blink::WebInputEvent::kLeftButtonDown;
+        break;
+      case blink::WebMouseEvent::Button::kRight:
+        modifiers = blink::WebInputEvent::kRightButtonDown;
+        break;
+      case blink::WebMouseEvent::Button::kMiddle:
+        modifiers = blink::WebInputEvent::kMiddleButtonDown;
+        break;
+      case blink::WebMouseEvent::Button::kBack:
+        modifiers = blink::WebInputEvent::kBackButtonDown;
+        break;
+      case blink::WebMouseEvent::Button::kForward:
+        modifiers = blink::WebInputEvent::kForwardButtonDown;
+        break;
+      default:
+        break;
+    }
+  }
+  blink::WebMouseEvent mouse_event(type, modifiers, ui::EventTimeForNow());
   mouse_event.button = button;
   mouse_event.SetPositionInWidget(point.x(), point.y());
   // Mac needs positionInScreen for events to plugins.

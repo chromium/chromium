@@ -103,6 +103,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/mock_client_hints_controller_delegate.h"
 #include "content/public/test/mock_web_contents_observer.h"
 #include "content/public/test/navigation_handle_observer.h"
@@ -8274,8 +8275,10 @@ IN_PROC_BROWSER_TEST_F(
                      "new Promise(resolve => setTimeout(() => {"
                      "  resolve(window.receivedMouseDown);"
                      "}));"));
-  EXPECT_TRUE(web_contents->GetInputEventRouter()
-                  ->root_view_receive_additional_mouse_up_);
+  EXPECT_EQ(
+      static_cast<RenderWidgetHostViewBase*>(
+          web_contents->GetRenderWidgetHostView()),
+      web_contents->GetInputEventRouter()->additional_mouse_up_target_.get());
 
   SimulateMouseEvent(web_contents, blink::WebMouseEvent::Type::kMouseUp,
                      blink::WebMouseEvent::Button::kLeft,
@@ -8286,8 +8289,8 @@ IN_PROC_BROWSER_TEST_F(
                      "new Promise(resolve => setTimeout(() => {"
                      "  resolve(window.receivedMouseUp);"
                      "}));"));
-  EXPECT_FALSE(web_contents->GetInputEventRouter()
-                   ->root_view_receive_additional_mouse_up_);
+  EXPECT_EQ(nullptr,
+            web_contents->GetInputEventRouter()->additional_mouse_up_target_);
 
   // Type again in input element, insert text should be left to right.
   SimulateCharTyped(web_contents, 'E');
@@ -8306,6 +8309,178 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ("EF",
             EvalJs(web_contents, "document.getElementById('input1').value")
                 .ExtractString());
+}
+
+// Regression test for crbug.com/577983352 and crbug.com/574635311: navigating
+// while a main-frame selection autoscroll drag is active, or sending the
+// SetAutoscrollSelectionActiveInMainFrame IPC without a matching MouseDown on
+// the root view, must not leak subsequent cross-origin iframe MouseUp events to
+// the embedding main frame.
+IN_PROC_BROWSER_TEST_F(WebContentsImplBrowserTest,
+                       AutoscrollSelectionMouseUpDoesNotLeakToCrossOriginPage) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  auto* router = web_contents->GetInputEventRouter();
+  ASSERT_TRUE(router);
+
+  GURL page1_url = embedded_test_server()->GetURL("a.com", "/title1.html");
+  auto arm_selection_autoscroll_on_page1 = [&]() {
+    ASSERT_TRUE(NavigateToURL(shell(), page1_url));
+    ASSERT_TRUE(ExecJs(web_contents, R"JS(
+      document.body.style.margin = '0';
+      document.body.innerHTML = `
+        <div id="scroller" style="overflow: scroll; width: 300px; height: 60px;
+                                  font-size: 20px; line-height: 24px;">
+          SELECT ME SELECT ME SELECT ME SELECT ME
+          <div style="height: 500px;"></div>
+        </div>`;
+    )JS"));
+    WaitForHitTestData(web_contents->GetPrimaryMainFrame());
+
+    auto* view = static_cast<RenderWidgetHostViewBase*>(
+        web_contents->GetRenderWidgetHostView());
+    SimulateMouseEvent(web_contents, blink::WebInputEvent::Type::kMouseDown,
+                       blink::WebMouseEvent::Button::kLeft, gfx::Point(10, 15));
+    SimulateMouseEvent(web_contents, blink::WebInputEvent::Type::kMouseMove,
+                       blink::WebMouseEvent::Button::kLeft,
+                       gfx::Point(150, 15));
+    RunUntilInputProcessed(
+        web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return router->additional_mouse_up_target_for_testing() == view;
+    }));
+  };
+
+  // 1. Start a text-selection drag in P to arm selection autoscroll, keeping
+  // the mouse button held down.
+  ASSERT_NO_FATAL_FAILURE(arm_selection_autoscroll_on_page1());
+
+  // 2. Navigate the main frame while the mouse button is still held down to a
+  // new page P2 that embeds a cross-origin OOPIF (b.com).
+  GURL page2_url = embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)");
+  ASSERT_TRUE(NavigateToURL(shell(), page2_url));
+  WaitForLoadStop(web_contents);
+
+  RenderFrameHostImpl* main_frame = web_contents->GetPrimaryMainFrame();
+  RenderFrameHostImpl* child_frame =
+      main_frame->child_at(0)->current_frame_host();
+  ASSERT_TRUE(child_frame->IsCrossProcessSubframe());
+  WaitForHitTestData(main_frame);
+  WaitForHitTestData(child_frame);
+
+  // The latch and mouse-down state from P must have been cleared on navigation,
+  // so even attempting to re-arm before MouseUp is rejected.
+  EXPECT_EQ(nullptr, router->additional_mouse_up_target_for_testing());
+  main_frame->GetRenderWidgetHost()->SetAutoscrollSelectionActiveInMainFrame(
+      true);
+  EXPECT_EQ(nullptr, router->additional_mouse_up_target_for_testing());
+
+  // 3. Listen for mouseup events in both the embedding main frame and the
+  // cross-origin iframe, then release the held mouse button directly over the
+  // cross-origin iframe and click inside it again.
+  ASSERT_TRUE(ExecJs(main_frame, R"JS(
+    window.mainMouseUpCount = 0;
+    document.addEventListener('mouseup', () => { window.mainMouseUpCount++; });
+  )JS"));
+  ASSERT_TRUE(ExecJs(child_frame, R"JS(
+    window.childMouseUpCount = 0;
+    document.addEventListener('mouseup', () => { window.childMouseUpCount++; });
+  )JS"));
+
+  gfx::Point iframe_center = gfx::ToFlooredPoint(
+      GetCenterCoordinatesOfElementWithId(main_frame, "child-0"));
+  SimulateMouseEvent(web_contents, blink::WebInputEvent::Type::kMouseUp,
+                     blink::WebMouseEvent::Button::kLeft, iframe_center);
+  RunUntilInputProcessed(child_frame->GetRenderWidgetHost());
+  RunUntilInputProcessed(main_frame->GetRenderWidgetHost());
+  EXPECT_EQ(1, EvalJs(child_frame, "window.childMouseUpCount"));
+  EXPECT_EQ(0, EvalJs(main_frame, "window.mainMouseUpCount"));
+
+  SimulateMouseClickAt(web_contents, 0, blink::WebMouseEvent::Button::kLeft,
+                       iframe_center);
+  RunUntilInputProcessed(child_frame->GetRenderWidgetHost());
+  RunUntilInputProcessed(main_frame->GetRenderWidgetHost());
+
+  EXPECT_EQ(2, EvalJs(child_frame, "window.childMouseUpCount"));
+  EXPECT_EQ(0, EvalJs(main_frame, "window.mainMouseUpCount"));
+
+  // 4. Also verify a compromised primary-main-frame renderer cannot arm the
+  // latch directly via IPC when no mouse button is down on the root view.
+  main_frame->GetRenderWidgetHost()->SetAutoscrollSelectionActiveInMainFrame(
+      true);
+  EXPECT_EQ(nullptr, router->additional_mouse_up_target_for_testing());
+
+  SimulateMouseClickAt(web_contents, 0, blink::WebMouseEvent::Button::kLeft,
+                       iframe_center);
+  RunUntilInputProcessed(child_frame->GetRenderWidgetHost());
+  RunUntilInputProcessed(main_frame->GetRenderWidgetHost());
+
+  EXPECT_EQ(3, EvalJs(child_frame, "window.childMouseUpCount"));
+  EXPECT_EQ(0, EvalJs(main_frame, "window.mainMouseUpCount"));
+
+  // 5. Verify cross-site navigation while selection autoscroll is active also
+  // clears the latch (even when the outgoing page enters BFCache).
+  ASSERT_NO_FATAL_FAILURE(arm_selection_autoscroll_on_page1());
+
+  GURL cross_site_url = embedded_test_server()->GetURL(
+      "c.com", "/cross_site_iframe_factory.html?c(b)");
+  ASSERT_TRUE(NavigateToURL(shell(), cross_site_url));
+  WaitForLoadStop(web_contents);
+  EXPECT_EQ(nullptr, router->additional_mouse_up_target_for_testing());
+
+  // Release the held mouse button so global Aura mouse state is restored.
+  SimulateMouseEvent(web_contents, blink::WebInputEvent::Type::kMouseUp,
+                     blink::WebMouseEvent::Button::kLeft, gfx::Point(5, 5));
+  RunUntilInputProcessed(
+      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
+}
+
+// Regression test verifying that hiding the page/widget clears the browser-side
+// autoscroll selection additional mouse-up latch.
+IN_PROC_BROWSER_TEST_F(WebContentsImplBrowserTest,
+                       WasHiddenClearsAutoscrollSelectionAdditionalMouseUp) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  auto* router = web_contents->GetInputEventRouter();
+  ASSERT_TRUE(router);
+
+  GURL url = embedded_test_server()->GetURL("a.com", "/title1.html");
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+  ASSERT_TRUE(ExecJs(web_contents, R"JS(
+    document.body.style.margin = '0';
+    document.body.innerHTML = `
+      <div id="scroller" style="overflow: scroll; width: 300px; height: 60px;
+                                font-size: 20px; line-height: 24px;">
+        SELECT ME SELECT ME SELECT ME SELECT ME
+        <div style="height: 500px;"></div>
+      </div>`;
+  )JS"));
+  WaitForHitTestData(web_contents->GetPrimaryMainFrame());
+
+  auto* view = static_cast<RenderWidgetHostViewBase*>(
+      web_contents->GetRenderWidgetHostView());
+  SimulateMouseEvent(web_contents, blink::WebInputEvent::Type::kMouseDown,
+                     blink::WebMouseEvent::Button::kLeft, gfx::Point(10, 15));
+  SimulateMouseEvent(web_contents, blink::WebInputEvent::Type::kMouseMove,
+                     blink::WebMouseEvent::Button::kLeft, gfx::Point(150, 15));
+  RunUntilInputProcessed(
+      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return router->additional_mouse_up_target_for_testing() == view;
+  }));
+
+  web_contents->WasHidden();
+  EXPECT_EQ(nullptr, router->additional_mouse_up_target_for_testing());
+
+  // Release the held mouse button so global Aura mouse state is restored.
+  web_contents->WasShown();
+  SimulateMouseEvent(web_contents, blink::WebInputEvent::Type::kMouseUp,
+                     blink::WebMouseEvent::Button::kLeft, gfx::Point(5, 5));
+  RunUntilInputProcessed(
+      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

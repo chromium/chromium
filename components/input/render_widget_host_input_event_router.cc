@@ -420,6 +420,10 @@ void RenderWidgetHostInputEventRouter::OnRenderWidgetHostViewInputDestroyed(
     mouse_capture_target_ = nullptr;
   }
 
+  if (view == additional_mouse_up_target_) {
+    additional_mouse_up_target_ = nullptr;
+  }
+
   if (view == touchpad_gesture_target_) {
     touchpad_gesture_target_ = nullptr;
   }
@@ -698,6 +702,11 @@ void RenderWidgetHostInputEventRouter::DispatchMouseEvent(
       target->GetInputWeakPtr();
   const bool target_is_root_view = (target == root_view);
 
+  const bool should_dispatch_additional_mouse_up_to_root =
+      mouse_event.GetType() == blink::WebInputEvent::Type::kMouseUp &&
+      !target_is_root_view && additional_mouse_up_target_ == root_view &&
+      last_mouse_down_target_ == root_view;
+
   // Implicitly release any capture when a MouseUp arrives, so that if any
   // events arrive before the renderer can explicitly release capture, we can
   // target those correctly. This also releases if there are no mouse buttons
@@ -709,6 +718,7 @@ void RenderWidgetHostInputEventRouter::DispatchMouseEvent(
       (mouse_event.GetType() != blink::WebInputEvent::Type::kMouseDown &&
        !IsMouseButtonDown(mouse_event))) {
     last_mouse_down_target_ = nullptr;
+    additional_mouse_up_target_ = nullptr;
     if (mouse_capture_target_) {
       mouse_capture_target_ = nullptr;
 
@@ -800,9 +810,7 @@ void RenderWidgetHostInputEventRouter::DispatchMouseEvent(
     target->ProcessMouseEvent(event, latency);
   }
 
-  if (weak_this && root_view_receive_additional_mouse_up_ &&
-      !target_is_root_view &&
-      mouse_event.GetType() == blink::WebInputEvent::Type::kMouseUp &&
+  if (weak_this && should_dispatch_additional_mouse_up_to_root &&
       weak_root_view && IsViewInMap(weak_root_view.get())) {
     ScopedInputDispatchPin root_pin(weak_root_view.get());
     weak_root_view->ProcessMouseEvent(mouse_event, latency);
@@ -2193,10 +2201,14 @@ void RenderWidgetHostInputEventRouter::DispatchEventToTarget(
   if (target && target->ScreenRectIsUnstableFor(*event))
     event->SetTargetFrameMovedRecently();
   if (blink::WebInputEvent::IsMouseEventType(event->GetType())) {
-    if (target && event->GetType() == blink::WebInputEvent::Type::kMouseDown) {
-      mouse_down_post_transformed_coordinate_.SetPoint(target_location->x(),
-                                                       target_location->y());
-      last_mouse_down_target_ = target;
+    if (event->GetType() == blink::WebInputEvent::Type::kMouseDown) {
+      additional_mouse_up_target_ = nullptr;
+      last_mouse_down_target_ = nullptr;
+      if (target) {
+        mouse_down_post_transformed_coordinate_.SetPoint(target_location->x(),
+                                                         target_location->y());
+        last_mouse_down_target_ = target;
+      }
     }
     DispatchMouseEvent(root_view, target,
                        *static_cast<blink::WebMouseEvent*>(event), latency,
@@ -2345,8 +2357,29 @@ void RenderWidgetHostInputEventRouter::SetMouseCaptureTarget(
 }
 
 void RenderWidgetHostInputEventRouter::RootViewReceivesMouseUpIfNecessary(
+    RenderWidgetHostViewInput* target,
     bool root_view_receives_mouse_up) {
-  root_view_receive_additional_mouse_up_ = root_view_receives_mouse_up;
+  if (root_view_receives_mouse_up) {
+    // Only a root view that was the target of the last mouse down event may
+    // receive an additional mouse up. This prevents a renderer from
+    // intercepting mouse up events intended for other frames.
+    if (!target || target->GetParentViewInput() ||
+        target != last_mouse_down_target_) {
+      return;
+    }
+    additional_mouse_up_target_ = target;
+    return;
+  }
+
+  if (additional_mouse_up_target_ == target) {
+    additional_mouse_up_target_ = nullptr;
+  }
+}
+
+void RenderWidgetHostInputEventRouter::ResetMouseTargets() {
+  mouse_capture_target_ = nullptr;
+  last_mouse_down_target_ = nullptr;
+  additional_mouse_up_target_ = nullptr;
 }
 
 RenderWidgetTargeter::AutoscrollStatus

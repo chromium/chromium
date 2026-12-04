@@ -8792,6 +8792,14 @@ void WebContentsImpl::DidNavigateMainFramePostCommit(
       // page.
       ClearTargetURL();
 
+      // Reset cached mouse targets so stale mouse-down, capture, or autoscroll
+      // mouse-up state cannot persist across a primary main-frame navigation
+      // (including same-site or BFCache navigations where the view may
+      // survive).
+      if (rwh_input_event_router_) {
+        rwh_input_event_router_->ResetMouseTargets();
+      }
+
       // Run the post-commit tasks on the new View.
       if (rwhvb) {
         rwhvb->OnNewViewDidNavigatePostCommit();

@@ -955,6 +955,12 @@ void RenderWidgetHostImpl::WasHidden() {
     view_->DestroyUnboundedSurfaceForThisView();
   }
 
+  if (view_) {
+    if (auto* router = GetInputEventRouter()) {
+      router->RootViewReceivesMouseUpIfNecessary(view_.get(), false);
+    }
+  }
+
   NotifyVizOfPageVisibilityUpdates();
 
   for (auto& observer : observers_) {
@@ -3834,8 +3840,13 @@ void RenderWidgetHostImpl::SetAutoscrollSelectionActiveInMainFrame(
     return;
   }
 
+  RenderWidgetHostViewBase* view = GetView();
+  if (!view || view->IsRenderWidgetHostViewChildFrame()) {
+    return;
+  }
+
   if (auto* router = GetInputEventRouter()) {
-    router->RootViewReceivesMouseUpIfNecessary(autoscroll_selection);
+    router->RootViewReceivesMouseUpIfNecessary(view, autoscroll_selection);
   }
 }
 

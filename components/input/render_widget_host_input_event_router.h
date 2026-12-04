@@ -204,9 +204,16 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostInputEventRouter final
   void SetMouseCaptureTarget(RenderWidgetHostViewInput* target,
                              bool captures_dragging);
 
-  // Toggle if mouse up event should be dispatched to root RenderWidgetHostView
-  // in addition to the target RenderWidgethostView.
-  void RootViewReceivesMouseUpIfNecessary(bool root_view_receives_mouse_up);
+  // Toggle if mouse up event should be dispatched to |target| (the root
+  // RenderWidgetHostView) in addition to the event's target
+  // RenderWidgetHostView.
+  void RootViewReceivesMouseUpIfNecessary(RenderWidgetHostViewInput* target,
+                                          bool root_view_receives_mouse_up);
+
+  // Resets cached mouse target state (capture, last mouse-down, and additional
+  // mouse-up targets), e.g. when the primary main frame navigates to a
+  // different page.
+  void ResetMouseTargets();
 
   std::vector<RenderWidgetHostViewInput*>
   GetRenderWidgetHostViewInputsForTests() const;
@@ -244,6 +251,10 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostInputEventRouter final
   const gfx::PointF& mouse_down_post_transformed_coordinate_for_testing()
       const {
     return mouse_down_post_transformed_coordinate_;
+  }
+  const RenderWidgetHostViewInput* additional_mouse_up_target_for_testing()
+      const {
+    return additional_mouse_up_target_.get();
   }
 
   void set_route_to_root_for_devtools(bool route) {
@@ -438,12 +449,12 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostInputEventRouter final
   raw_ptr<RenderWidgetHostViewInput> mouse_capture_target_ = nullptr;
   // There is no mouse capture set if a mouse down event dispatches to main
   // frame. The subsequent mouse events might not be delivered to the main frame
-  // if mouse is moved over to an OOP iframe. There is caches mouse state in
+  // if mouse is moved over to an OOP iframe. There is cached mouse state in
   // main frame such as autoscroll selection. In this case we should dispatch an
   // additional mouse up event to the main frame to clear any cached mouse
-  // state. This flag indicates the state is active and mouse up event will be
-  // dispatched to main frame in addition to the target frame.
-  bool root_view_receive_additional_mouse_up_ = false;
+  // state. Tracks the root view that requested this behavior; only valid while
+  // it remains `last_mouse_down_target_` for the current mouse gesture.
+  raw_ptr<RenderWidgetHostViewInput> additional_mouse_up_target_ = nullptr;
 
   // Tracked for the purpose of generating MouseEnter and MouseLeave events.
   raw_ptr<RenderWidgetHostViewInput> last_mouse_move_target_;
