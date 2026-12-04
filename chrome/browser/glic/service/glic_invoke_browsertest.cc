@@ -1705,9 +1705,6 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
 // invocation rather than stranding WaitForClientReadyTask.
 IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
                        ShowOnlyInvokeEndsWithHibernatedOnHibernationTimer) {
-  if (!IsNoWebviewEnabled()) {
-    GTEST_SKIP();
-  }
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   base::test::TestFuture<GlicInvokeError> error_future;
   GlicInvokeOptions options(glic::Target(*tab),
@@ -1760,20 +1757,17 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
   EXPECT_FALSE(instance->IsHibernated());
   EXPECT_TRUE(instance->IsInvoking());
 
-  if (IsNoWebviewEnabled()) {
-    auto* manager = static_cast<GlicNoWebviewContentsManager*>(
-        instance->host().contents_manager());
-    ASSERT_TRUE(manager);
-    ASSERT_TRUE(base::test::RunUntil([&]() {
-      return manager->unconnected_hibernation_timer_for_testing().IsRunning();
-    }));
+  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+      instance->host().contents_manager());
+  ASSERT_TRUE(manager);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return manager->unconnected_hibernation_timer_for_testing().IsRunning();
+  }));
 
-    manager->unconnected_hibernation_timer_for_testing().FireNow();
-    ASSERT_FALSE(instance->IsHibernated());
-    EXPECT_TRUE(
-        manager->unconnected_hibernation_timer_for_testing().IsRunning());
-    EXPECT_TRUE(instance->IsInvoking());
-  }
+  manager->unconnected_hibernation_timer_for_testing().FireNow();
+  ASSERT_FALSE(instance->IsHibernated());
+  EXPECT_TRUE(manager->unconnected_hibernation_timer_for_testing().IsRunning());
+  EXPECT_TRUE(instance->IsInvoking());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeSuccess) {
