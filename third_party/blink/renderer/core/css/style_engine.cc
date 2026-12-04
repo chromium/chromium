@@ -609,12 +609,12 @@ void StyleEngine::MediaQueryAffectingValueChanged(
   }
 }
 
-void StyleEngine::AddTextTrack(TextTrack* text_track) {
-  text_tracks_.insert(text_track);
+bool StyleEngine::AddTextTrack(TextTrack& text_track) {
+  return text_tracks_.insert(&text_track).is_new_entry;
 }
 
-void StyleEngine::RemoveTextTrack(TextTrack* text_track) {
-  text_tracks_.erase(text_track);
+void StyleEngine::RemoveTextTrack(TextTrack& text_track) {
+  text_tracks_.erase(&text_track);
 }
 
 Element* StyleEngine::EnsureVTTOriginatingElement() {
@@ -632,21 +632,10 @@ void StyleEngine::MediaQueryAffectingValueChanged(
     return;
   }
 
-  for (auto& text_track : text_tracks) {
-    bool style_needs_recalc = false;
-    auto style_sheets = text_track->GetCSSStyleSheets();
-    for (const auto& sheet : style_sheets) {
-      StyleSheetContents* contents = sheet->Contents();
-      if (contents->HasMediaQueries()) {
-        style_needs_recalc = true;
-        contents->ClearRuleSet();
-      }
-    }
-
-    if (style_needs_recalc && text_track->Owner()) {
-      // Use kSubtreeTreeStyleChange instead of RuleSet style invalidation
-      // because it won't be expensive for tracks and we won't have dynamic
-      // changes.
+  for (TextTrack* text_track : text_tracks) {
+    if (text_track->ClearMediaQueryRuleSets()) {
+      // Use kSubtreeStyleChange instead of RuleSet style invalidation because
+      // it won't be expensive for tracks and we won't have dynamic changes.
       text_track->Owner()->SetNeedsStyleRecalc(
           kSubtreeStyleChange,
           StyleChangeReasonForTracing::Create(style_change_reason::kShadow));
@@ -1144,6 +1133,7 @@ void StyleEngine::DidDetach() {
   global_rule_set_ = nullptr;
   dirty_tree_scopes_.clear();
   active_tree_scopes_.clear();
+  text_tracks_.clear();
   viewport_resolver_ = nullptr;
   media_query_evaluator_ = nullptr;
   style_invalidation_root_.Clear();

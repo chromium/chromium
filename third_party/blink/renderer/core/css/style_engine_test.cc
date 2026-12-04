@@ -67,6 +67,9 @@
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_span_element.h"
 #include "third_party/blink/renderer/core/html/html_style_element.h"
+#include "third_party/blink/renderer/core/html/media/html_media_element.h"
+#include "third_party/blink/renderer/core/html/track/text_track.h"
+#include "third_party/blink/renderer/core/html/track/text_track_list.h"
 #include "third_party/blink/renderer/core/layout/custom_scrollbar.h"
 #include "third_party/blink/renderer/core/layout/layout_counter.h"
 #include "third_party/blink/renderer/core/layout/layout_custom_scrollbar_part.h"
@@ -186,6 +189,11 @@ class StyleEngineTest : public PageTestBase {
   wtf_size_t GetRandomBaseValueCacheSize() {
     return GetStyleEngine().random_base_value_cache_.size() +
            GetStyleEngine().element_shared_random_base_value_cache_.size();
+  }
+
+ public:
+  static bool HasRegisteredTextTrack(StyleEngine& engine, TextTrack* track) {
+    return engine.text_tracks_.Contains(track);
   }
 };
 
@@ -9231,6 +9239,219 @@ TEST_F(StyleEngineDeathTest, RebuildLayoutTreeForbidsSlotAssignmentRecalc) {
         GetStyleEngine().RebuildLayoutTree();
       },
       "recalc-forbidden");
+}
+
+namespace {
+
+void AddMediaQueryStyleSheetToTextTrack(Document& document, TextTrack& track) {
+  auto* contents = MakeGarbageCollected<StyleSheetContents>(
+      MakeGarbageCollected<CSSParserContext>(document));
+  contents->ParseString("@media (prefers-color-scheme: dark) {}");
+  ASSERT_TRUE(contents->HasMediaQueries());
+  HeapVector<Member<CSSStyleSheet>> sheets;
+  sheets.push_back(MakeGarbageCollected<CSSStyleSheet>(contents, document));
+  track.SetCSSStyleSheets(std::move(sheets));
+}
+
+}  // namespace
+
+TEST_F(StyleEngineSimTest,
+       TextTrackStyleEngineRegistrationAcrossDocumentAdoption) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest frame_resource("https://example.com/frame.html", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!doctype html>
+    <iframe id="f" src="https://example.com/frame.html"></iframe>
+    <div id="host"></div>
+  )HTML");
+  frame_resource.Complete("<!doctype html><body></body>");
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("f"));
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  StyleEngine& parent_engine = GetDocument().GetStyleEngine();
+  StyleEngine& child_engine = child_doc->GetStyleEngine();
+
+  // Disconnected video in child_doc must not register its showing track.
+  auto* video =
+      To<HTMLMediaElement>(child_doc->CreateRawElement(html_names::kVideoTag));
+  Element* track_el = child_doc->CreateRawElement(html_names::kTrackTag);
+  video->AppendChild(track_el);
+  TextTrack* track = video->textTracks()->AnonymousIndexedGetter(0);
+  ASSERT_TRUE(track);
+  AddMediaQueryStyleSheetToTextTrack(*child_doc, *track);
+  track->setMode(V8TextTrackMode(V8TextTrackMode::Enum::kShowing));
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(parent_engine, track));
+
+  // Connecting in child_doc registers in child_engine only.
+  child_doc->body()->AppendChild(video);
+  EXPECT_TRUE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(parent_engine, track));
+  Compositor().BeginFrame();
+
+  // Build a cached RuleSet under child_doc's evaluator before adoption.
+  StyleSheetContents* sheet_contents =
+      track->GetCSSStyleSheets()[0]->Contents();
+  sheet_contents->EnsureRuleSet(MediaQueryEvaluator(child_doc->GetFrame()),
+                                /*mixins=*/{});
+  ASSERT_TRUE(sheet_contents->HasRuleSet());
+
+  // Adopting into the parent document transfers registration to parent_engine
+  // and clears cached media-query RuleSets built under the old document.
+  GetDocument().body()->AppendChild(video);
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  EXPECT_TRUE(StyleEngineTest::HasRegisteredTextTrack(parent_engine, track));
+  EXPECT_FALSE(sheet_contents->HasRuleSet());
+  Compositor().BeginFrame();
+
+  // Triggering a media query change on the iframe during parent style recalc
+  // must not dirty the adopted video or leave pending recalc/layout state.
+  iframe->SetInlineStyleProperty(CSSPropertyID::kColorScheme, "dark");
+  Compositor().BeginFrame();
+  EXPECT_FALSE(video->NeedsStyleRecalc());
+  EXPECT_FALSE(GetDocument().body()->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+
+  // Changing a media value on the parent document invalidates the adopted
+  // video's track.
+  parent_engine.MediaQueryAffectingValueChanged(MediaValueChange::kOther);
+  EXPECT_TRUE(video->NeedsStyleRecalc());
+  Compositor().BeginFrame();
+
+  // Moving into a shadow tree in the parent document and back out preserves
+  // accurate registration across connectivity transitions.
+  Element* host = GetElementById("host");
+  ShadowRoot& shadow = host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow.AppendChild(video);
+  EXPECT_TRUE(StyleEngineTest::HasRegisteredTextTrack(parent_engine, track));
+
+  video->remove();
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(parent_engine, track));
+  parent_engine.MediaQueryAffectingValueChanged(MediaValueChange::kOther);
+  EXPECT_FALSE(video->NeedsStyleRecalc());
+}
+
+TEST_F(StyleEngineSimTest,
+       TextTrackStyleEngineRegistrationKindModeAndReparenting) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest frame_resource("https://example.com/frame.html", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!doctype html>
+    <iframe id="f" src="https://example.com/frame.html"></iframe>
+    <video id="parent-video"></video>
+  )HTML");
+  frame_resource.Complete("<!doctype html><body></body>");
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("f"));
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  StyleEngine& parent_engine = GetDocument().GetStyleEngine();
+  StyleEngine& child_engine = child_doc->GetStyleEngine();
+  auto* parent_video = To<HTMLMediaElement>(GetElementById("parent-video"));
+
+  // Programmatic addTextTrack tracks register only when connected and showing.
+  TextTrack* added_track = parent_video->addTextTrack(
+      V8TextTrackKind(V8TextTrackKind::Enum::kSubtitles),
+      /*label=*/g_empty_atom, /*language=*/g_empty_atom, ASSERT_NO_EXCEPTION);
+  ASSERT_TRUE(added_track);
+  EXPECT_FALSE(
+      StyleEngineTest::HasRegisteredTextTrack(parent_engine, added_track));
+  added_track->setMode(V8TextTrackMode(V8TextTrackMode::Enum::kShowing));
+  EXPECT_TRUE(
+      StyleEngineTest::HasRegisteredTextTrack(parent_engine, added_track));
+  added_track->setMode(V8TextTrackMode(V8TextTrackMode::Enum::kHidden));
+  EXPECT_FALSE(
+      StyleEngineTest::HasRegisteredTextTrack(parent_engine, added_track));
+
+  // Toggling <track kind> between non-visual (metadata) and visual (subtitles)
+  // while showing updates registration and invalidates media queries.
+  auto* child_video =
+      To<HTMLMediaElement>(child_doc->CreateRawElement(html_names::kVideoTag));
+  Element* track_el = child_doc->CreateRawElement(html_names::kTrackTag);
+  track_el->setAttribute(html_names::kKindAttr, AtomicString("metadata"));
+  child_video->AppendChild(track_el);
+  child_doc->body()->AppendChild(child_video);
+  TextTrack* track = child_video->textTracks()->AnonymousIndexedGetter(0);
+  ASSERT_TRUE(track);
+  AddMediaQueryStyleSheetToTextTrack(*child_doc, *track);
+  track->setMode(V8TextTrackMode(V8TextTrackMode::Enum::kShowing));
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  Compositor().BeginFrame();
+
+  track_el->setAttribute(html_names::kKindAttr, AtomicString("subtitles"));
+  EXPECT_TRUE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  EXPECT_TRUE(child_video->NeedsStyleRecalc());
+  Compositor().BeginFrame();
+
+  track_el->setAttribute(html_names::kKindAttr, AtomicString("metadata"));
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  track_el->setAttribute(html_names::kKindAttr, AtomicString("subtitles"));
+  EXPECT_TRUE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  Compositor().BeginFrame();
+
+  // Reparenting <track> from child_video to parent_video transfers registration
+  // and invalidates media queries on the new owner without leaving stale state
+  // in child_engine.
+  parent_video->AppendChild(track_el);
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  EXPECT_TRUE(StyleEngineTest::HasRegisteredTextTrack(parent_engine, track));
+  EXPECT_TRUE(parent_video->NeedsStyleRecalc());
+  Compositor().BeginFrame();
+
+  iframe->SetInlineStyleProperty(CSSPropertyID::kColorScheme, "dark");
+  Compositor().BeginFrame();
+  EXPECT_FALSE(parent_video->NeedsStyleRecalc());
+  EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+}
+
+TEST_F(StyleEngineSimTest, TextTrackStyleEngineClearedOnDetach) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest frame_resource("https://example.com/frame.html", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!doctype html>
+    <iframe id="f" src="https://example.com/frame.html"></iframe>
+  )HTML");
+  frame_resource.Complete("<!doctype html><body></body>");
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("f"));
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  StyleEngine& child_engine = child_doc->GetStyleEngine();
+
+  auto* video =
+      To<HTMLMediaElement>(child_doc->CreateRawElement(html_names::kVideoTag));
+  Element* track_el = child_doc->CreateRawElement(html_names::kTrackTag);
+  video->AppendChild(track_el);
+  TextTrack* track = video->textTracks()->AnonymousIndexedGetter(0);
+  ASSERT_TRUE(track);
+  AddMediaQueryStyleSheetToTextTrack(*child_doc, *track);
+  track->setMode(V8TextTrackMode(V8TextTrackMode::Enum::kShowing));
+  child_doc->body()->AppendChild(video);
+  EXPECT_TRUE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+  Compositor().BeginFrame();
+
+  // Detaching the iframe clears its StyleEngine's text_tracks_ and prevents
+  // subsequent track changes in the inactive document from re-registering or
+  // dirtying style.
+  iframe->remove();
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+
+  track->setMode(V8TextTrackMode(V8TextTrackMode::Enum::kHidden));
+  track->setMode(V8TextTrackMode(V8TextTrackMode::Enum::kShowing));
+  EXPECT_FALSE(StyleEngineTest::HasRegisteredTextTrack(child_engine, track));
+
+  child_engine.MediaQueryAffectingValueChanged(MediaValueChange::kOther);
+  EXPECT_FALSE(video->NeedsStyleRecalc());
 }
 
 }  // namespace blink

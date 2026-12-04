@@ -271,8 +271,12 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
     return inspector_style_sheet_list_;
   }
 
-  void AddTextTrack(TextTrack*);
-  void RemoveTextTrack(TextTrack*);
+  // Registers a TextTrack owned by a connected node in this active document so
+  // embedded WebVTT @media rules are invalidated when media values change.
+  // Returns true if the track was not already registered.
+  bool AddTextTrack(TextTrack&);
+  // Idempotently unregisters a TextTrack from this StyleEngine.
+  void RemoveTextTrack(TextTrack&);
 
   // An Element with no tag name, IDs, classes (etc), as described by the
   // WebVTT spec:

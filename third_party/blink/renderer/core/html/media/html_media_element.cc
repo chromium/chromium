@@ -96,6 +96,7 @@
 #include "third_party/blink/renderer/core/html/track/cue_timeline.h"
 #include "third_party/blink/renderer/core/html/track/html_track_element.h"
 #include "third_party/blink/renderer/core/html/track/loadable_text_track.h"
+#include "third_party/blink/renderer/core/html/track/text_track.h"
 #include "third_party/blink/renderer/core/html/track/text_track_container.h"
 #include "third_party/blink/renderer/core/html/track/text_track_list.h"
 #include "third_party/blink/renderer/core/html/track/video_track.h"
@@ -543,6 +544,11 @@ void HTMLMediaElement::DidMoveToNewDocument(Document& old_document) {
     old_document.IncrementLoadEventDelayCount();
   }
 
+  RemoveAllTextTracksFromStyleEngine(old_document);
+  if (isConnected()) {
+    AddRenderedTextTracksToStyleEngine();
+  }
+
   RemoveElementFromDocumentMap(this, &old_document);
   AddElementToDocumentMap(this, &GetDocument());
   SetExecutionContext(GetExecutionContext());
@@ -933,6 +939,7 @@ Node::InsertionNotificationRequest HTMLMediaElement::InsertedInto(
 
   HTMLElement::InsertedInto(insertion_point);
   if (insertion_point.isConnected()) {
+    AddRenderedTextTracksToStyleEngine();
     if (RuntimeEnabledFeatures::ContentVisibilityMediaPlaybackEnabled()) {
       if (auto* view = insertion_point.GetDocument().View()) {
         view->RegisterForLifecycleNotifications(this);
@@ -978,10 +985,12 @@ void HTMLMediaElement::RemovedFrom(ContainerNode& insertion_point) {
   if (auto* frame = insertion_point.GetDocument().GetFrame()) {
     frame->RemoveVisibilityObserver(this);
   }
-  if (insertion_point.isConnected() &&
-      RuntimeEnabledFeatures::ContentVisibilityMediaPlaybackEnabled()) {
-    if (auto* view = insertion_point.GetDocument().View()) {
-      view->UnregisterFromLifecycleNotifications(this);
+  if (insertion_point.isConnected()) {
+    RemoveAllTextTracksFromStyleEngine(insertion_point.GetDocument());
+    if (RuntimeEnabledFeatures::ContentVisibilityMediaPlaybackEnabled()) {
+      if (auto* view = insertion_point.GetDocument().View()) {
+        view->UnregisterFromLifecycleNotifications(this);
+      }
     }
   }
 
@@ -2025,16 +2034,56 @@ void HTMLMediaElement::TextTrackModeChanged(TextTrack* track) {
     text_tracks_when_resource_selection_began_.push_back(track);
   }
 
-  if (track->IsRendered()) {
-    GetDocument().GetStyleEngine().AddTextTrack(track);
-  } else {
-    GetDocument().GetStyleEngine().RemoveTextTrack(track);
-  }
+  UpdateTextTrackStyleRegistration(*track);
 
   ConfigureTextTrackDisplay();
 
   DCHECK(textTracks()->Contains(track));
   textTracks()->ScheduleChangeEvent();
+}
+
+void HTMLMediaElement::TextTrackKindChanged(TextTrack* track) {
+  UpdateTextTrackStyleRegistration(*track);
+}
+
+void HTMLMediaElement::UpdateTextTrackStyleRegistration(TextTrack& track) {
+  StyleEngine& style_engine = GetDocument().GetStyleEngine();
+  if (isConnected() && GetDocument().IsActive() && track.IsRendered()) {
+    if (style_engine.AddTextTrack(track)) {
+      if (track.ClearMediaQueryRuleSets()) {
+        SetNeedsStyleRecalc(
+            kSubtreeStyleChange,
+            StyleChangeReasonForTracing::Create(style_change_reason::kShadow));
+      }
+    }
+  } else {
+    style_engine.RemoveTextTrack(track);
+  }
+}
+
+void HTMLMediaElement::AddRenderedTextTracksToStyleEngine() {
+  if (!text_tracks_ || !text_tracks_->length() || !GetDocument().IsActive()) {
+    return;
+  }
+  StyleEngine& style_engine = GetDocument().GetStyleEngine();
+  for (unsigned i = 0; i < text_tracks_->length(); ++i) {
+    TextTrack* track = text_tracks_->AnonymousIndexedGetter(i);
+    if (track->IsRendered()) {
+      if (style_engine.AddTextTrack(*track)) {
+        track->ClearMediaQueryRuleSets();
+      }
+    }
+  }
+}
+
+void HTMLMediaElement::RemoveAllTextTracksFromStyleEngine(Document& document) {
+  if (!text_tracks_ || !text_tracks_->length()) {
+    return;
+  }
+  StyleEngine& style_engine = document.GetStyleEngine();
+  for (unsigned i = 0; i < text_tracks_->length(); ++i) {
+    style_engine.RemoveTextTrack(*text_tracks_->AnonymousIndexedGetter(i));
+  }
 }
 
 void HTMLMediaElement::DisableAutomaticTextTrackSelection() {
@@ -3868,6 +3917,9 @@ void HTMLMediaElement::DidAddTrackElement(HTMLTrackElement* track_element) {
     return;
 
   textTracks()->Append(text_track);
+  if (text_track->IsRendered()) {
+    UpdateTextTrackStyleRegistration(*text_track);
+  }
 
   // Do not schedule the track loading until parsing finishes so we don't start
   // before all tracks in the markup have been added.
@@ -3894,6 +3946,7 @@ void HTMLMediaElement::DidRemoveTrackElement(HTMLTrackElement* track_element) {
   // media element, then the user agent must remove the track element's
   // corresponding text track from the media element's list of text tracks.
   text_tracks_->Remove(text_track);
+  GetDocument().GetStyleEngine().RemoveTextTrack(*text_track);
 
   wtf_size_t index =
       text_tracks_when_resource_selection_began_.Find(text_track);
