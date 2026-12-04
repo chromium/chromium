@@ -182,24 +182,29 @@ export class AppElement extends CrLitElement {
 
       // Allow feedback to be sent even if the screenshot failed.
       if (!screenshotCanvas) {
-        const checkbox =
-            this.getRequiredElement<HTMLInputElement>('#screenshot-checkbox');
-        checkbox.disabled = true;
-        checkbox.checked = false;
+        this.disableScreenshot();
         return Promise.resolve();
       }
 
       return new Promise<void>((resolve) => {
         screenshotCanvas.toBlob((blob) => {
+          // toBlob() passes null when the canvas could not be serialized.
+          if (!blob) {
+            console.warn('Feedback: failed to encode the screenshot.');
+            this.disableScreenshot();
+            resolve();
+            return;
+          }
+
           const image =
               this.getRequiredElement<HTMLImageElement>('#screenshot-image');
-          image.src = URL.createObjectURL(blob!);
+          image.src = URL.createObjectURL(blob);
           // Only set the alt text when the src url is available, otherwise we'd
           // get a broken image picture instead. crbug.com/41349393.
           image.alt = 'screenshot';
           image.classList.toggle(
               'wide-screen', image.width > MAX_SCREENSHOT_WIDTH);
-          feedbackInfo.screenshot = blob!;
+          feedbackInfo.screenshot = blob;
           resolve();
         });
       });
@@ -326,6 +331,17 @@ export class AppElement extends CrLitElement {
 
     return Promise.all([whenScreenshotUpdated, whenEmailUpdated])
         .then(() => {});
+  }
+
+  /**
+   * Disables the screenshot option. Used when no screenshot is available, so
+   * that feedback can still be sent without one.
+   */
+  private disableScreenshot() {
+    const checkbox =
+        this.getRequiredElement<HTMLInputElement>('#screenshot-checkbox');
+    checkbox.disabled = true;
+    checkbox.checked = false;
   }
 
   private async sendFeedbackReport(useSystemInfo: boolean) {

@@ -99,6 +99,28 @@ suite('FeedbackTest', function() {
     assertEquals('', image.alt);
   });
 
+  test('ScreenshotEncodingFailed', async function() {
+    // toBlob() passes null to its callback when the canvas can't be serialized.
+    const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = (callback: BlobCallback) => {
+      setTimeout(() => callback(null));
+    };
+    try {
+      app = await createAppElement();
+    } finally {
+      HTMLCanvasElement.prototype.toBlob = originalToBlob;
+    }
+
+    const checkbox =
+        app.getRequiredElement<HTMLInputElement>('#screenshot-checkbox');
+    assertTrue(checkbox.disabled);
+    assertFalse(checkbox.checked);
+
+    const image = app.getRequiredElement<HTMLImageElement>('#screenshot-image');
+    assertEquals('', image.src);
+    assertEquals('', image.alt);
+  });
+
   test('SysInfo', function() {
     const checkbox =
         app.getRequiredElement<HTMLInputElement>('#sys-info-checkbox');
