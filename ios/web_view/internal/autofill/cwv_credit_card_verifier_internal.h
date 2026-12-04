@@ -17,6 +17,10 @@ class CreditCard;
 
 @interface CWVCreditCardVerifier ()
 
+// Whether this verifier still consumes risk data. Becomes `NO` once it receives
+// its risk data request, so later requests go elsewhere.
+@property(nonatomic, readonly) BOOL needsRiskData;
+
 // Designated initializer.
 // |prefs| The associated pref service. Must outlive this instance.
 // |isOffTheRecord| The associated browser state's off the record state.

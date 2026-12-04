@@ -728,13 +728,13 @@ struct FocusedFieldState {
 }
 
 - (void)loadRiskData:(base::OnceCallback<void(const std::string&)>)callback {
-  if (_verifier) {
+  if (_verifier.needsRiskData) {
     [_verifier loadRiskData:std::move(callback)];
   } else if (_saver.needsRiskData) {
     [_saver loadRiskData:std::move(callback)];
   } else {
     // Request risk data from the delegate when no verifier or saver needs it
-    // (e.g. early VCN flows, or after the saver's request or decision). The
+    // (e.g. early VCN flows, or after the verifier or saver's request). The
     // delegate will call the handler block asynchronously with the data.
     if ([_delegate respondsToSelector:@selector
                    (autofillControllerLoadRiskData:riskDataHandler:)]) {

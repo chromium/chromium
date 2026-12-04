@@ -108,6 +108,9 @@ class WebViewCardUnmaskPromptView : public autofill::CardUnmaskPromptView {
   base::OnceCallback<void(const std::string&)> _riskDataCallback;
   // Verification was attempted at least once.
   BOOL _verificationAttempted;
+  // Whether `-loadRiskData:` was called. A verifier only consumes the risk data
+  // for its own unmask request; retries reuse it.
+  BOOL _riskDataRequested;
 }
 
 @synthesize creditCard = _creditCard;
@@ -277,6 +280,10 @@ class WebViewCardUnmaskPromptView : public autofill::CardUnmaskPromptView {
 
 #pragma mark - Internal Methods
 
+- (BOOL)needsRiskData {
+  return !_riskDataRequested;
+}
+
 - (void)didReceiveUnmaskVerificationResult:
     (autofill::payments::PaymentsAutofillClient::PaymentsRpcResult)result {
   _unmaskingController->OnVerificationResult(result);
@@ -284,6 +291,7 @@ class WebViewCardUnmaskPromptView : public autofill::CardUnmaskPromptView {
 
 - (void)loadRiskData:(base::OnceCallback<void(const std::string&)>)callback {
   _riskDataCallback = std::move(callback);
+  _riskDataRequested = YES;
 }
 
 @end

@@ -325,4 +325,13 @@ TEST_F(CWVCreditCardVerifierTest, VerifyVirtualCardTemporaryFailure) {
               completionError.localizedDescription);
 }
 
+// Tests that the verifier stops needing risk data once it receives its request.
+TEST_F(CWVCreditCardVerifierTest, NeedsRiskDataClearedOnRiskDataRequest) {
+  ASSERT_TRUE(credit_card_verifier_.needsRiskData);
+
+  [credit_card_verifier_ loadRiskData:base::DoNothing()];
+
+  EXPECT_FALSE(credit_card_verifier_.needsRiskData);
+}
+
 }  // namespace ios_web_view
