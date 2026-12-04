@@ -1193,15 +1193,25 @@ void WaylandFrameManager::FreezeTimeout() {
 void WaylandFrameManager::Hide() {
   if (wl_frame_callback_) {
     ResetFrameCallback();
-    // Mutter sometimes does not call buffer.release if wl_surface role is
-    // destroyed, causing graphics freeze. Manually release them and trigger
-    // OnSubmission callbacks.
-    if (!submitted_frames_.empty()) {
-      for (auto& submitted : submitted_frames_.back()->submitted_buffers) {
-        submitted.second->OnExplicitRelease(submitted.first);
-      }
-      submitted_frames_.back()->submitted_buffers.clear();
-      submitted_frames_.back()->feedback = gfx::PresentationFeedback::Failure();
+  }
+
+  // Some compositors keep buffers of an unmapped surface until the wl_surface
+  // itself is destroyed (Mutter can skip buffer.release when the role is
+  // destroyed, libweston keeps the last painted buffer when a newer one was
+  // pending at the null commit). The root surface is reused after Show(), so
+  // every buffer still held by a submitted frame must be released and its
+  // OnSubmission fired, or OnSubmission for later frames never ships and the
+  // window never reappears.
+  for (auto& frame : submitted_frames_) {
+    if (frame->submitted_buffers.empty()) {
+      continue;
+    }
+    for (auto& submitted : frame->submitted_buffers) {
+      submitted.second->OnExplicitRelease(submitted.first);
+    }
+    frame->submitted_buffers.clear();
+    if (!frame->presentation_acked) {
+      frame->feedback = gfx::PresentationFeedback::Failure();
     }
   }
 

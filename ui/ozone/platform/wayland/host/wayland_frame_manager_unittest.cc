@@ -247,6 +247,10 @@ class WaylandFrameManagerTest : public WaylandTestSimple {
     return !frame_manager_->submitted_frames_.back()->submitted_buffers.empty();
   }
 
+  bool SubmittedFrameHasSubmittedBuffers(size_t index) {
+    return !frame_manager_->submitted_frames_[index]->submitted_buffers.empty();
+  }
+
   const std::optional<gfx::PresentationFeedback>& LastSubmittedFrameFeedback() {
     return frame_manager_->submitted_frames_.back()->feedback;
   }
@@ -544,6 +548,47 @@ TEST_F(WaylandFrameManagerTest,
   EXPECT_TRUE(LastSubmittedFrameAcked());
 }
 
+// On Hide(), every buffer still held by a submitted frame must be released:
+// a compositor that keeps an older frame's buffer past the null commit (e.g.
+// libweston keeping the last painted buffer when a newer one was pending)
+// otherwise blocks OnSubmission for later frames, so no further frames are
+// produced and the window never reappears on Show().
+TEST_F(WaylandFrameManagerTest, HideReleasesAllBuffersSoFramesResume) {
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    ASSERT_TRUE(server->EnsureAndGetWpPresentation());
+  });
+  InitBufferManager();
+  ASSERT_TRUE(connection_->presentation());
+
+  // Two submitted frames, both still holding their buffers; the oldest
+  // holding its buffer blocks the OnSubmission pipeline.
+  RecordFrame(/*requires_acks=*/true);
+  SendFrameCallback();
+  RecordFrame(/*requires_acks=*/true);
+  EXPECT_EQ(2u, NumSubmittedFrames());
+  EXPECT_TRUE(SubmittedFrameHasSubmittedBuffers(0));
+  EXPECT_TRUE(SubmittedFrameHasSubmittedBuffers(1));
+
+  frame_manager_->Hide();
+
+  for (size_t i = 0; i < NumSubmittedFrames(); ++i) {
+    EXPECT_FALSE(SubmittedFrameHasSubmittedBuffers(i));
+  }
+
+  // The root surface is reused on Show(); submit another frame and verify
+  // OnSubmission still drains through it.
+  SendFrameCallback();
+  RecordFrame(/*requires_acks=*/true);
+  EXPECT_TRUE(LastSubmittedFrameAcked());
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* presentation = server->EnsureAndGetWpPresentation();
+    while (presentation->num_of_presentation_callbacks() > 0) {
+      presentation->DropPresentationCallback();
+    }
+  });
+}
+
 // Tests that the submitted frames queue is trimmed when the compositor stops
 // sending presentation feedback, even if a frame in the queue was already
 // marked as failed (here by Hide()) while its presentation feedback request
@@ -568,7 +613,7 @@ TEST_F(WaylandFrameManagerTest, TooManySubmittedFramesAfterHide) {
   frame_manager_->Hide();
 
   // Submit enough frames to hit the limit of submitted frames.
-  for (int i = 0; i < 20; ++i) {
+  for (int i = 0; i < 22; ++i) {
     SendFrameCallbackAndReleasePrevBuffer();
     RecordFrame(/*requires_acks=*/true);
     EXPECT_EQ(0u, NumPendingFrames());
