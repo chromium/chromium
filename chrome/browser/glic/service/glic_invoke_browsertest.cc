@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
 #include "base/json/json_reader.h"
+#include "base/memory_coordinator/utils.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
@@ -30,6 +31,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
@@ -62,6 +64,7 @@
 #include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/memory_coordinator_browsertest_util.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -1666,6 +1669,112 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeSignedOutBrowserTest,
             ClientLoadErrorReason::kSignIn);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+// Hibernating a backgrounded instance while a show-only invocation is still
+// waiting for the client to load must cancel the invocation immediately rather
+// than leaving it stranded in WaitForClientReadyTask until timeout or tab
+// close.
+IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
+                       ShowOnlyInvokeEndsWithHibernatedOnMemoryPressure) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(glic::Target(*tab),
+                            mojom::InvocationSource::kOsButton);
+  options.on_error = error_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, WaitForGlicOpen(tab));
+
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForGlicClose(instance));
+  // Open a second showing instance so total awake count exceeds the critical
+  // memory pressure floor (1) under `kGlicMaxAwakeInstances`.
+  ASSERT_OK(OpenGlicForActiveTab());
+
+  content::test::ScopedMemoryLimitOverride scoped_memory_limit_override(
+      GlicInstanceCoordinatorImpl::kMemoryConsumerName);
+  scoped_memory_limit_override.SetLimit(base::kCriticalMemoryPressureThreshold);
+  scoped_memory_limit_override.NotifyReleaseMemory();
+
+  EXPECT_TRUE(instance->IsHibernated());
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kInstanceHibernated);
+}
+
+// Firing the NoWebview unconnected hibernation timer while a show-only
+// invocation is waiting must hibernate via GlicInstanceImpl and cancel the
+// invocation rather than stranding WaitForClientReadyTask.
+IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
+                       ShowOnlyInvokeEndsWithHibernatedOnHibernationTimer) {
+  if (!IsNoWebviewEnabled()) {
+    GTEST_SKIP();
+  }
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(glic::Target(*tab),
+                            mojom::InvocationSource::kOsButton);
+  options.on_error = error_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, WaitForGlicOpen(tab));
+
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+      instance->host().contents_manager());
+  ASSERT_TRUE(manager);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return manager->unconnected_hibernation_timer_for_testing().IsRunning();
+  }));
+
+  manager->unconnected_hibernation_timer_for_testing().FireNow();
+  EXPECT_TRUE(instance->IsHibernated());
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kInstanceHibernated);
+}
+
+// Background hibernation (memory pressure or the unconnected hibernation timer)
+// must not hibernate an instance while a client-invoke handler is actively
+// running on it.
+IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
+                       ClientInvokeNotHibernatedOnMemoryPressureOrTimer) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  GlicInvokeOptions options(glic::Target(*tab),
+                            mojom::InvocationSource::kOsButton);
+  options.prompts = {"a prompt"};
+
+  coordinator().Invoke(std::move(options));
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, WaitForGlicOpen(tab));
+
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForGlicClose(instance));
+  ASSERT_TRUE(instance->IsInvoking());
+  // Open a second showing instance so total awake count exceeds the critical
+  // memory pressure floor (1) under `kGlicMaxAwakeInstances`.
+  ASSERT_OK(OpenGlicForActiveTab());
+
+  content::test::ScopedMemoryLimitOverride scoped_memory_limit_override(
+      GlicInstanceCoordinatorImpl::kMemoryConsumerName);
+  scoped_memory_limit_override.SetLimit(base::kCriticalMemoryPressureThreshold);
+  scoped_memory_limit_override.NotifyReleaseMemory();
+
+  EXPECT_FALSE(instance->IsHibernated());
+  EXPECT_TRUE(instance->IsInvoking());
+
+  if (IsNoWebviewEnabled()) {
+    auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+        instance->host().contents_manager());
+    ASSERT_TRUE(manager);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return manager->unconnected_hibernation_timer_for_testing().IsRunning();
+    }));
+
+    manager->unconnected_hibernation_timer_for_testing().FireNow();
+    ASSERT_FALSE(instance->IsHibernated());
+    EXPECT_TRUE(
+        manager->unconnected_hibernation_timer_for_testing().IsRunning());
+    EXPECT_TRUE(instance->IsInvoking());
+  }
+}
 
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeSuccess) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();

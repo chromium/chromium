@@ -350,6 +350,7 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
   GlicActuationLocalityTracker& actuation_locality_tracker() override {
     NOTREACHED();
   }
+  bool HibernateIfEligible() override { return false; }
 
  private:
   metrics::ProfileMetricsService profile_metrics_service_;

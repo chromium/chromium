@@ -127,7 +127,8 @@ class GlicInstanceImpl : public GlicInstance,
         bool enabled) = 0;
 
     virtual bool IsInvoking(const GlicInstanceImpl* instance) const = 0;
-    virtual void CancelInvoke(GlicInstanceImpl* instance) = 0;
+    virtual void CancelInvoke(GlicInstanceImpl* instance,
+                              GlicInvokeError error) = 0;
     // Ends the in-flight invocations on `instance` that cannot proceed once
     // the panel is closed (show-only invocations while the client is still
     // loading, or any invocation still waiting on FRE completion in the panel)
@@ -205,6 +206,7 @@ class GlicInstanceImpl : public GlicInstance,
   base::Time GetLastActivationTimestamp() const override;
   base::TimeDelta GetTimeSinceLastActive() const override;
   base::TimeDelta GetTimeSinceLastPromptSubmission() const override;
+  bool IsEligibleForHibernation() const;
   void Hibernate();
   void Shutdown();
   void CloseInstanceAndShutdown();
@@ -375,6 +377,7 @@ class GlicInstanceImpl : public GlicInstance,
   void CreateGeminiEnterpriseHandler(
       mojo::PendingReceiver<mojom::GeminiEnterpriseHandler> receiver) override;
   GlicActuationLocalityTracker& actuation_locality_tracker() override;
+  bool HibernateIfEligible() override;
   // GlicUiEmbedder::Delegate:
 
   void OnEmbedderWindowActivationChanged(bool has_focus) override;

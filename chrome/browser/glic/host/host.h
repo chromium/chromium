@@ -147,6 +147,12 @@ class Host : public GlicSharingManagerProvider {
     GetExperimentalTriggeringManager() = 0;
 
     virtual GlicActuationLocalityTracker& actuation_locality_tracker() = 0;
+
+    // Hibernates the owning instance if it is eligible for background
+    // hibernation, deactivating any embedder and cancelling in-flight
+    // invocations before hibernating this host. Returns whether hibernation
+    // occurred.
+    virtual bool HibernateIfEligible() = 0;
   };
 
   class Observer : public base::CheckedObserver {

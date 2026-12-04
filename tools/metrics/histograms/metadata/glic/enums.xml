@@ -963,6 +963,7 @@ chromium-metrics-reviews@google.com.
   <int value="26" label="Panel closed before the client was ready"/>
   <int value="27" label="User did not sign in before the invocation timed out"/>
   <int value="28" label="Browser in locked fullscreen"/>
+  <int value="29" label="Instance hibernated"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/public/glic_invoke_options.h:GlicInvokeError) -->

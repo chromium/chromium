@@ -298,7 +298,10 @@ enum class GlicInvokeError {
   kSignInRequired = 27,
   // A browser window is in locked fullscreen mode.
   kLockedFullscreen = 28,
-  kMaxValue = kLockedFullscreen,
+  // The instance was hibernated (for example due to memory pressure or the
+  // unconnected hibernation timer) before the invocation could complete.
+  kInstanceHibernated = 29,
+  kMaxValue = kInstanceHibernated,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicInvokeResult,//chrome/browser/glic/public/glic_invoke_options.cc:GlicInvokeErrorToString)
 

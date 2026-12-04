@@ -683,6 +683,7 @@ TEST_F(GlicInvokeMetricsCuiTrackerTest, ErrorsResolveTheMappedOutcome) {
       {GlicInvokeError::kInstanceDestroyedBlankInstanceClosed,
        GlicCuiOutcome::kAbandoned},
       {GlicInvokeError::kSignInRequired, GlicCuiOutcome::kAbandoned},
+      {GlicInvokeError::kInstanceHibernated, GlicCuiOutcome::kUnknownCancel},
       {GlicInvokeError::kClientLoadError, GlicCuiOutcome::kFailed},
       {GlicInvokeError::kProfileNotEnabled, GlicCuiOutcome::kFailed},
   };

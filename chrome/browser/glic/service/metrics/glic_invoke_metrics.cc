@@ -215,6 +215,7 @@ void SetTerminatedHostMetrics(
 glic::GlicCuiOutcome MapInvokeErrorToCuiOutcome(GlicInvokeError error) {
   switch (error) {
     case GlicInvokeError::kCancelled:
+    case GlicInvokeError::kInstanceHibernated:
       return glic::GlicCuiOutcome::kUnknownCancel;
     case GlicInvokeError::kTabClosed:
     case GlicInvokeError::kInstanceDestroyedBlankInstanceClosed:

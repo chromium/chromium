@@ -249,6 +249,8 @@ std::string_view GlicInvokeErrorToString(GlicInvokeError error) {
       return "User did not sign in before the invocation timed out";
     case GlicInvokeError::kLockedFullscreen:
       return "Browser is in locked fullscreen mode";
+    case GlicInvokeError::kInstanceHibernated:
+      return "Glic instance was hibernated";
   }
   NOTREACHED();
 }

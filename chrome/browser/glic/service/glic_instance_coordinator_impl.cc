@@ -88,12 +88,6 @@ GlicTabRestoreData* GetTabRestoreData(const TabCreationEvent& creation_event) {
       creation_event.new_tab->GetContents());
 }
 
-bool IsEligibleForHibernation(const GlicInstanceImpl* instance) {
-  return !instance->IsHibernated() && !instance->IsActuating() &&
-         !instance->HasActiveExperimentalTriggeringSession() &&
-         !instance->IsShowing();
-}
-
 constexpr base::MemoryConsumerTraits kGlicInstanceCoordinatorTraits(
     // Each awake Glic instance can use up to a hundred megabytes.
     base::MemoryConsumerTraits::EstimatedMemoryUsage::kLarge,
@@ -251,10 +245,11 @@ bool GlicInstanceCoordinatorImpl::IsInvoking(
          nullptr;
 }
 
-void GlicInstanceCoordinatorImpl::CancelInvoke(GlicInstanceImpl* instance) {
+void GlicInstanceCoordinatorImpl::CancelInvoke(GlicInstanceImpl* instance,
+                                               GlicInvokeError error) {
   for (auto& handler : TakeInvokeHandlers(instance)) {
     if (handler) {
-      std::exchange(handler, nullptr)->Cancel(GlicInvokeError::kCancelled);
+      std::exchange(handler, nullptr)->Cancel(error);
     }
   }
 }
@@ -821,7 +816,7 @@ void GlicInstanceCoordinatorImpl::CloseAllForLockedFullscreen() {
     if (!instance) {
       continue;
     }
-    CancelInvoke(instance.get());
+    CancelInvoke(instance.get(), GlicInvokeError::kCancelled);
     instance->CancelTask();
     instance->CloseAllEmbedders({.suppress_animations = true});
     instance->Hibernate();
@@ -1553,7 +1548,7 @@ void GlicInstanceCoordinatorImpl::TrimAwakeInstancesTo(
   for (const auto& [id, instance] : instances_) {
     if (!instance->IsHibernated()) {
       total_awake_count++;
-      if (IsEligibleForHibernation(instance.get())) {
+      if (instance->IsEligibleForHibernation()) {
         hibernatable_instances.push_back(instance.get());
       }
     }

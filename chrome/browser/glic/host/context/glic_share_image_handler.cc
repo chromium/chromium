@@ -309,6 +309,7 @@ void GlicShareImageHandler::OnInvokeError(GlicInvokeError error) {
       break;
     case GlicInvokeError::kPanelClosed:
     case GlicInvokeError::kLockedFullscreen:
+    case GlicInvokeError::kInstanceHibernated:
       ShareComplete(ShareImageResult::kFailedCancelled);
       break;
   }

@@ -1216,7 +1216,7 @@ bool GlicInstanceImpl::IsInvoking() const {
 
 void GlicInstanceImpl::CancelInvoke() {
   if (coordinator_delegate_) {
-    coordinator_delegate_->CancelInvoke(this);
+    coordinator_delegate_->CancelInvoke(this, GlicInvokeError::kCancelled);
   }
 }
 
@@ -2184,6 +2184,20 @@ bool GlicInstanceImpl::IsHibernated() const {
   return !host_.IsAwake();
 }
 
+bool GlicInstanceImpl::IsEligibleForHibernation() const {
+  return !IsHibernated() && !IsActuating() &&
+         !HasActiveExperimentalTriggeringSession() && !IsShowing() &&
+         !IsInvoking();
+}
+
+bool GlicInstanceImpl::HibernateIfEligible() {
+  if (!IsEligibleForHibernation()) {
+    return false;
+  }
+  Hibernate();
+  return true;
+}
+
 void GlicInstanceImpl::EnsureHostAwake() {
   host_.Awaken();
 }
@@ -2192,6 +2206,13 @@ void GlicInstanceImpl::Hibernate() {
   VLOG(1) << "Glic [InstanceImpl] Hibernate, id=" << id_.value();
   DeactivateCurrentEmbedder();
   UpdateActivationState();
+  // Hibernating destroys `host_`'s contents while leaving `client_load_state()`
+  // at `kLoading`, so any in-flight invocation waiting on the host would
+  // otherwise remain stranded until `kTimeout` or `kTabClosed`.
+  if (coordinator_delegate_) {
+    coordinator_delegate_->CancelInvoke(this,
+                                        GlicInvokeError::kInstanceHibernated);
+  }
   host_.Hibernate();
   instance_metrics_.OnWebClientCleared();
 }
