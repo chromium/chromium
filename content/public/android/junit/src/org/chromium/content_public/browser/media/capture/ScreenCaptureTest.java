@@ -7,6 +7,7 @@ package org.chromium.content_public.browser.media.capture;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,6 +20,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
@@ -117,19 +119,26 @@ public class ScreenCaptureTest {
     @Implements(MediaProjectionManager.class)
     public static class ShadowMediaProjectionManager {
         private static MediaProjection sMediaProjection;
+        private static Intent sLastResultData;
 
         static void setMediaProjection(MediaProjection projection) {
             sMediaProjection = projection;
         }
 
+        static Intent getLastResultData() {
+            return sLastResultData;
+        }
+
         @Implementation
         protected MediaProjection getMediaProjection(int resultCode, Intent resultData) {
+            sLastResultData = resultData;
             return resultCode == Activity.RESULT_OK ? sMediaProjection : null;
         }
 
         @Resetter
         public static void reset() {
             sMediaProjection = null;
+            sLastResultData = null;
         }
     }
 
@@ -332,11 +341,22 @@ public class ScreenCaptureTest {
     }
 
     @Test
-    public void testOnPickThrowsIfCalledTwice() {
-        final ActivityResult activityResult = new ActivityResult(Activity.RESULT_OK, new Intent());
-        ScreenCapture.onPick(mWebContents, activityResult);
-        assertThrows(
-                AssertionError.class, () -> ScreenCapture.onPick(mWebContents, activityResult));
+    public void testOnPickOverwritesUnconsumedPickState() {
+        final MockWebContents firstWebContents = mock(MockWebContents.class);
+        final Intent firstIntent = new Intent("first");
+        final Intent secondIntent = new Intent("second");
+        final ActivityResult firstResult =
+                new ActivityResult(Activity.RESULT_CANCELED, firstIntent);
+        final ActivityResult secondResult = new ActivityResult(Activity.RESULT_OK, secondIntent);
+        ScreenCapture.onPick(firstWebContents, firstResult);
+
+        // If the first request is rejected or cancelled before startCapture() runs, a subsequent
+        // onPick() should overwrite the stale state and startCapture() should use the new result.
+        ScreenCapture.onPick(mWebContents, secondResult);
+        ScreenCapture.onForegroundServiceRunning(true);
+        assertTrue(mScreenCapture.startCapture());
+        assertSame(secondIntent, ShadowMediaProjectionManager.getLastResultData());
+        verifyNoInteractions(firstWebContents);
     }
 
     @Test

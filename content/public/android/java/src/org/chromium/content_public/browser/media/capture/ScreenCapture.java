@@ -41,6 +41,7 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.ui.base.WindowAndroid;
 
+import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Objects;
@@ -55,11 +56,13 @@ public class ScreenCapture implements ImageHandler.Delegate {
     private static final String TAG = "ScreenCapture";
 
     private static class PickState {
-        final WebContents mWebContents;
+        // WeakReference avoids leaking a destroyed WebContents if a capture request is rejected
+        // or cancelled after onPick() and before startCapture() consumes this state.
+        final WeakReference<WebContents> mWebContents;
         final ActivityResult mActivityResult;
 
         PickState(WebContents webContents, ActivityResult activityResult) {
-            mWebContents = webContents;
+            mWebContents = new WeakReference<>(webContents);
             mActivityResult = activityResult;
         }
     }
@@ -166,15 +169,16 @@ public class ScreenCapture implements ImageHandler.Delegate {
     /**
      * Called before attempting to start a ScreenCapture session.
      *
-     * <p>The {@link ActivityResult} is consumed by a subsequent call to {@link #startCapture()}.
+     * <p>The {@link ActivityResult} is consumed by a subsequent call to {@link #startCapture()}. If
+     * a previous {@link PickState} was not consumed (for example, because an earlier capture
+     * request was rejected or cancelled asynchronously before {@link #startCapture()} ran), this
+     * overwrites the stale state.
      *
      * @param webContents The {@link WebContents} initiating the capture.
      * @param activityResult The {@link ActivityResult} from the MediaProjection API.
      */
     public static void onPick(WebContents webContents, ActivityResult activityResult) {
-        final PickState oldPickState =
-                sNextPickState.getAndSet(new PickState(webContents, activityResult));
-        assert oldPickState == null;
+        sNextPickState.set(new PickState(webContents, activityResult));
     }
 
     public static void resetStaticStateForTesting() {
@@ -226,12 +230,16 @@ public class ScreenCapture implements ImageHandler.Delegate {
         final ActivityResult activityResult = pickState.mActivityResult;
         assert activityResult.getData() != null;
 
+        // Fail fast before blocking on the foreground service if the WebContents was already GC'd.
+        if (pickState.mWebContents.get() == null) return false;
+
         // We need to wait for the foreground service to start before trying to use the
         // MediaProjection API. It's okay to block here since we are on the desktop capturer thread.
         sLatch.block();
         if (mNativeDesktopCapturerAndroid == null) return false;
 
-        final WebContents webContents = pickState.mWebContents;
+        final WebContents webContents = pickState.mWebContents.get();
+        if (webContents == null) return false;
         // Store a local reference to context. This avoids issues such as context becoming null
         // if destroy() is called concurrently. This is safe because the reference is only used
         // on the capture thread.
