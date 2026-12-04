@@ -1225,11 +1225,11 @@ TEST_F(
   EXPECT_CALL(*mock_lens_search_controller_, invocation_source())
       .WillRepeatedly(
           Return(lens::LensOverlayInvocationSource::kOmniboxPopupButton));
-
-  // Arrange: Set up and create the router.
   EXPECT_CALL(*mock_lens_search_controller_,
               lens_search_contextualization_controller())
-      .WillOnce(Return(contextualization_controller_.get()));
+      .Times(0);
+
+  // Arrange: Set up and create the router.
   TestLensQueryFlowRouter router(mock_lens_search_controller_.get(),
                                  mock_context_controller_.get(),
                                  profile_.get());
@@ -1273,11 +1273,11 @@ TEST_F(
   EXPECT_CALL(*mock_lens_search_controller_, invocation_source())
       .WillRepeatedly(Return(
           lens::LensOverlayInvocationSource::kContentAreaContextMenuImage));
-
-  // Arrange: Set up and create the router.
   EXPECT_CALL(*mock_lens_search_controller_,
               lens_search_contextualization_controller())
-      .WillOnce(Return(contextualization_controller_.get()));
+      .Times(0);
+
+  // Arrange: Set up and create the router.
   TestLensQueryFlowRouter router(mock_lens_search_controller_.get(),
                                  mock_context_controller_.get(),
                                  profile_.get());
@@ -1364,7 +1364,7 @@ TEST_F(
         .WillRepeatedly(Return(source));
     EXPECT_CALL(*mock_lens_search_controller_,
                 lens_search_contextualization_controller())
-        .WillOnce(Return(contextualization_controller_.get()));
+        .Times(0);
     TestLensQueryFlowRouter router(mock_lens_search_controller_.get(),
                                    mock_context_controller_.get(),
                                    profile_.get());
@@ -2163,6 +2163,71 @@ TEST_F(LensQueryFlowRouterContextualTaskEnabledTest,
   router.SendRegionSearch(query_start_time, std::move(region), selection_type,
                           additional_params, region_bytes,
                           lens::LensOverlayInvocationSource::kAppMenu);
+}
+
+TEST_F(
+    LensQueryFlowRouterContextualTaskEnabledTest,
+    SendRegionSearch_SelectedRegionOnly_NotEligible_ShowsErrorPageWithoutUpload) {
+  SignInUser();
+  lens::GrantLensOverlayNeededPermissions(profile_.get());
+  EXPECT_CALL(*mock_lens_search_controller_, invocation_source())
+      .WillRepeatedly(
+          Return(lens::LensOverlayInvocationSource::kOmniboxPopupButton));
+  EXPECT_CALL(*mock_lens_search_controller_,
+              lens_search_contextualization_controller())
+      .WillRepeatedly(Return(contextualization_controller_.get()));
+
+  static_cast<lens::TestLensSearchContextualizationController*>(
+      contextualization_controller_.get())
+      ->SetContextEligible(false);
+
+  TestLensQueryFlowRouter router(mock_lens_search_controller_.get(),
+                                 mock_context_controller_.get(),
+                                 profile_.get());
+
+  EXPECT_CALL(*router.mock_session_handle(), NotifySessionStarted());
+  // Neither StartQueryFlow nor SendRegionSearch should upload any data when
+  // the page is protected.
+  EXPECT_CALL(*router.mock_session_handle(), StartTabContextUploadFlow(_, _, _))
+      .Times(0);
+  EXPECT_CALL(*router.mock_session_handle(), CreateSearchUrl(_, _)).Times(0);
+
+  router.StartQueryFlow(router.GetViewportScreenshot(),
+                        router.GetViewportScreenshot(),
+                        GURL("https://example.com"), "Title", {}, {},
+                        lens::MimeType::kAnnotatedPageContent, std::nullopt,
+                        1.0f, base::TimeTicks::Now());
+  EXPECT_EQ(router.context_upload_mode(),
+            LensQueryFlowRouter::ContextUploadMode::kSelectedRegionOnly);
+
+  EXPECT_CALL(*mock_lens_overlay_controller_, NotifyResultsPanelOpened())
+      .Times(1);
+  auto* service = static_cast<MockContextualTasksUiService*>(
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          profile_.get()));
+  EXPECT_CALL(*service,
+              StartTaskUiInSidePanelWithErrorPage(
+                  mock_browser_window_interface_.get(), &mock_tab_interface_,
+                  testing::Pointer(router.mock_session_handle()), testing::_))
+      .WillOnce(
+          [&router](
+              BrowserWindowInterface*, tabs::TabInterface*,
+              std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+                  handle,
+              omnibox::ChromeAimEntryPoint entry_point) {
+            router.SetTransferredSessionHandle(std::move(handle));
+          });
+
+  auto region = lens::mojom::CenterRotatedBox::New();
+  region->box = gfx::RectF(0.5f, 0.5f, 0.2f, 0.2f);
+  region->coordinate_type =
+      lens::mojom::CenterRotatedBox_CoordinateType::kNormalized;
+  SkBitmap region_bytes;
+  region_bytes.allocN32Pixels(10, 10);
+  router.SendRegionSearch(
+      base::Time::Now(), std::move(region),
+      lens::LensOverlaySelectionType::REGION_SEARCH, {}, region_bytes,
+      lens::LensOverlayInvocationSource::kOmniboxPopupButton);
 }
 
 TEST_F(LensQueryFlowRouterContextualTaskEnabledTest,

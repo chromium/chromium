@@ -385,6 +385,7 @@ if (!is_android) {
       "//chrome/browser/contextual_tasks:user_data",
       "//chrome/browser/lens/core/mojom:mojo_bindings",
       "//chrome/browser/pdf:pdf_extension_test_base",
+      "//chrome/browser/pdf:pdf_extension_test_utils",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/signin/e2e_tests:test_support",
       "//chrome/browser/sync",
@@ -423,6 +424,7 @@ if (!is_android) {
       "//components/lens:features",
       "//components/lens/proto/server:proto",
       "//components/omnibox/common:features",
+      "//components/optimization_guide/content/browser:page_context_eligibility",
       "//components/permissions:test_support",
       "//components/prefs",
       "//components/renderer_context_menu",
@@ -433,6 +435,7 @@ if (!is_android) {
       "//content/test:test_support",
       "//mojo/public/cpp/bindings",
       "//net",
+      "//pdf:buildflags",
       "//pdf:features",
       "//third_party/lens_server_proto:lens_overlay_proto",
       "//ui/base",
@@ -450,7 +453,10 @@ if (!is_android) {
       "//url",
     ]
     if (enable_pdf) {
-      deps += [ "//chrome/browser/pdf" ]
+      deps += [
+        "//chrome/browser/pdf",
+        "//components/pdf/browser",
+      ]
     }
 
     # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

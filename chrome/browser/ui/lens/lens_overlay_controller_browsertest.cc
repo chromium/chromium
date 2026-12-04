@@ -6292,6 +6292,57 @@ IN_PROC_BROWSER_TEST_P(LensOverlayControllerBrowserPDFContextualizationTest,
                   .last_received_should_show_contextual_searchbox_);
 }
 
+class LensOverlayControllerBrowserPDFProtectedPageTest
+    : public LensOverlayControllerBrowserPDFContextualizationTest {
+ public:
+  std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
+      const override {
+    auto enabled = LensOverlayControllerBrowserPDFContextualizationTest::
+        GetEnabledFeatures();
+    enabled.push_back({lens::features::kLensSearchProtectedPage, {}});
+    return enabled;
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(LensOverlayControllerBrowserPDFProtectedPageTest,
+                       ProtectedPdfNotIncludedInRequest) {
+  // Open the PDF document and wait for it to finish loading.
+  const GURL url = embedded_test_server()->GetURL(kPdfDocument);
+  content::RenderFrameHost* extension_host = LoadPdfGetExtensionHost(url);
+  ASSERT_TRUE(extension_host);
+
+  auto* fake_contextualization_controller =
+      static_cast<lens::TestLensSearchContextualizationController*>(
+          GetLensSearchController()
+              ->lens_search_contextualization_controller());
+  ASSERT_TRUE(fake_contextualization_controller);
+  fake_contextualization_controller->SetContextEligible(false);
+
+  auto* controller = GetLensOverlayController();
+  ASSERT_TRUE(controller);
+  ASSERT_EQ(controller->state(), State::kOff);
+
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_EQ(controller->state(), State::kScreenshot);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
+
+  EXPECT_TRUE(
+      GetLensOverlaySidePanelCoordinator()->IsShowingProtectedErrorPage());
+  EXPECT_EQ(fake_contextualization_controller->primary_content_type(),
+            lens::MimeType::kUnknown);
+
+  auto* fake_query_controller =
+      static_cast<lens::TestLensOverlayQueryController*>(
+          GetLensOverlayQueryController());
+  ASSERT_TRUE(fake_query_controller);
+  EXPECT_TRUE(fake_query_controller->last_sent_page_content_payload()
+                  .content()
+                  .content_data()
+                  .empty());
+  EXPECT_EQ(fake_query_controller->num_partial_page_content_requests_sent(), 0);
+}
+
 IN_PROC_BROWSER_TEST_P(LensOverlayControllerBrowserPDFContextualizationTest,
                        PdfBytesNotExtractedForEmbeddedPdfIframe) {
   // Open an HTML page embedding a PDF in an iframe.
@@ -7061,6 +7112,8 @@ IN_PROC_BROWSER_TEST_P(LensOverlayControllerBrowserPDFIncreaseLimitTest,
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(LensOverlayControllerBrowserPDFTest);
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
     LensOverlayControllerBrowserPDFContextualizationTest);
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
+    LensOverlayControllerBrowserPDFProtectedPageTest);
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
     LensOverlayControllerBrowserPDFUpdatedContentFieldsTest);
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(

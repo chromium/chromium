@@ -258,10 +258,10 @@ void LensQueryFlowRouter::StartQueryFlow(
     if (IsSelectedRegionOnlyInvocationSource(
             profile(), lens_search_controller_->invocation_source())) {
       context_upload_mode_ = ContextUploadMode::kSelectedRegionOnly;
-      // For region-only uploads, page context is not uploaded, but page context
-      // eligibility is evaluated to ensure protected pages are blocked.
-      lens_search_contextualization_controller()
-          ->CheckPageContextEligibilityOnly();
+      // For region-only uploads, page context is not uploaded. Page context
+      // eligibility has already been evaluated during page contextualization
+      // (with full frame metadata for web pages, or by URL for PDFs) and is
+      // checked before sending any region search.
       return;
     }
 
