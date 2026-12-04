@@ -163,10 +163,9 @@ TabScrollButtonContainer::TabScrollButtonContainer(
   start_scroll_button_->set_context_menu_controller(this);
   start_scroll_button_->SetProperty(views::kElementIdentifierKey,
                                     kStartScrollButton);
-  start_scroll_button_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(base::i18n::IsRTL()
-                                    ? IDS_ACCNAME_TAB_SCROLL_TRAILING
-                                    : IDS_ACCNAME_TAB_SCROLL_LEADING));
+  start_scroll_button_->SetTooltipText(l10n_util::GetStringUTF16(
+      base::i18n::IsRTL() ? IDS_ACCNAME_TAB_SCROLL_TRAILING
+                          : IDS_ACCNAME_TAB_SCROLL_LEADING));
   start_scroll_button_->SetForegroundFrameActiveColorId(
       kColorTabForegroundInactiveFrameActive);
   start_scroll_button_->SetForegroundFrameInactiveColorId(
@@ -182,7 +181,7 @@ TabScrollButtonContainer::TabScrollButtonContainer(
   end_scroll_button_->set_context_menu_controller(this);
   end_scroll_button_->SetProperty(views::kElementIdentifierKey,
                                   kEndScrollButton);
-  end_scroll_button_->GetViewAccessibility().SetName(l10n_util::GetStringUTF16(
+  end_scroll_button_->SetTooltipText(l10n_util::GetStringUTF16(
       base::i18n::IsRTL() ? IDS_ACCNAME_TAB_SCROLL_LEADING
                           : IDS_ACCNAME_TAB_SCROLL_TRAILING));
   end_scroll_button_->SetForegroundFrameActiveColorId(

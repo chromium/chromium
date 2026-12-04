@@ -10413,11 +10413,11 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_ACCNAME_TAB_SEARCH" desc="The accessible name for the Tab Search bubble.">
         Search tabs
       </message>
-      <message name="IDS_ACCNAME_TAB_SCROLL_LEADING" desc="The accessible name for the TabStrip leading scroll button.">
-        Scroll towards the first tab
+      <message name="IDS_ACCNAME_TAB_SCROLL_LEADING" desc="The tooltip and accessible name for the TabStrip leading scroll button.">
+        Scroll tabs backwards
       </message>
-      <message name="IDS_ACCNAME_TAB_SCROLL_TRAILING" desc="The accessible name for the TabStrip trailing scroll button.">
-        Scroll towards the last tab
+      <message name="IDS_ACCNAME_TAB_SCROLL_TRAILING" desc="The tooltip and accessible name for the TabStrip trailing scroll button.">
+        Scroll tabs forward
       </message>
       <message name="IDS_ACCNAME_MUTE_TAB" desc="The accessible name for the Mute tab button.">
         Mute tab
