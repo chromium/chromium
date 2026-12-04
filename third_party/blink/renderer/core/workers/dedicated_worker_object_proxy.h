@@ -31,6 +31,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_DEDICATED_WORKER_OBJECT_PROXY_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_DEDICATED_WORKER_OBJECT_PROXY_H_
 
+#include <cstdint>
+
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/messaging/message_port.h"
@@ -65,7 +67,12 @@ class CORE_EXPORT DedicatedWorkerObjectProxy : public ThreadedObjectProxyBase {
   ~DedicatedWorkerObjectProxy() override;
 
   void PostMessageToWorkerObject(BlinkTransferableMessage);
-  void ProcessUnhandledException(int exception_id, WorkerThread*);
+  void ReportExceptionToWorkerObject(const String& error_message,
+                                     const SourceLocation*,
+                                     uint64_t exception_id,
+                                     SanitizeScriptErrors);
+  void ProcessUnhandledException(uint64_t exception_id, WorkerThread*);
+  void ProcessHandledException(uint64_t exception_id, WorkerThread*);
   void ProcessMessageFromWorkerObject(BlinkTransferableMessage, WorkerThread*);
   void ProcessCustomEventFromWorkerObject(
       CustomEventMessage,
@@ -75,10 +82,6 @@ class CORE_EXPORT DedicatedWorkerObjectProxy : public ThreadedObjectProxyBase {
       CrossThreadFunction<Event*(ScriptState*)> event_factory_error_callback);
 
   // ThreadedObjectProxyBase overrides.
-  void ReportException(const String& error_message,
-                       const SourceLocation*,
-                       int exception_id,
-                       SanitizeScriptErrors) override;
   void DidFailToFetchClassicScript() final;
   void DidFailToFetchModuleScript() final;
   void DidEvaluateTopLevelScript(

@@ -38,7 +38,6 @@ void SharedWorkerReportingProxy::CountFeature(WebFeature feature) {
 void SharedWorkerReportingProxy::ReportException(
     const String& error_message,
     const SourceLocation* location,
-    int exception_id,
     SanitizeScriptErrors sanitize_script_errors) {
   DCHECK(!IsMainThread());
   // Exceptions during the script evaluation phase are reported to the clients,
@@ -71,12 +70,11 @@ void SharedWorkerReportingProxy::ReportException(
   // more robust mechanism if one becomes available.
   const bool is_eval_error = !message.contains("SyntaxError");
 
-  PostCrossThreadTask(
-      *main_thread_task_runner_, FROM_HERE,
-      CrossThreadBindOnce(&WebSharedWorkerImpl::ReportException,
-                          CrossThreadUnretained(worker_.get()), message,
-                          source_url, line_number, column_number, exception_id,
-                          is_eval_error));
+  PostCrossThreadTask(*main_thread_task_runner_, FROM_HERE,
+                      CrossThreadBindOnce(&WebSharedWorkerImpl::ReportException,
+                                          CrossThreadUnretained(worker_.get()),
+                                          message, source_url, line_number,
+                                          column_number, is_eval_error));
 }
 
 void SharedWorkerReportingProxy::ReportConsoleMessage(

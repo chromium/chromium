@@ -30,8 +30,10 @@
 
 #include "third_party/blink/renderer/core/workers/dedicated_worker_global_scope.h"
 
+#include <limits>
 #include <memory>
 
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
@@ -49,6 +51,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_post_message_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
 #include "third_party/blink/renderer/core/event_target_names.h"
+#include "third_party/blink/renderer/core/events/error_event.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/security_context_init.h"
@@ -74,6 +77,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/runtime_feature_state/runtime_feature_state_override_context.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 namespace blink {
@@ -472,6 +476,50 @@ void DedicatedWorkerGlobalScope::cancelAnimationFrame(int id) {
   animation_frame_provider_->CancelCallback(id);
 }
 
+uint64_t DedicatedWorkerGlobalScope::NextPendingErrorEventId() {
+  // HashTraits<uint64_t> reserves 0 (empty) and UINT64_MAX (deleted).
+  // Keep generated IDs strictly within [1, UINT64_MAX - 1] and skip any
+  // ID still present in `pending_error_events_`.
+  constexpr uint64_t kMaxValidId = std::numeric_limits<uint64_t>::max() - 1;
+  static_assert(std::numeric_limits<wtf_size_t>::max() < kMaxValidId);
+  do {
+    last_pending_error_event_id_ = last_pending_error_event_id_ >= kMaxValidId
+                                       ? 1
+                                       : last_pending_error_event_id_ + 1;
+  } while (pending_error_events_.Contains(last_pending_error_event_id_));
+  CHECK(PendingErrorEventMap::IsValidKey(last_pending_error_event_id_));
+  return last_pending_error_event_id_;
+}
+
+void DedicatedWorkerGlobalScope::ExceptionThrown(
+    ErrorEvent* event,
+    SanitizeScriptErrors sanitize_script_errors) {
+  DCHECK(IsContextThread());
+  const uint64_t next_id = NextPendingErrorEventId();
+  const auto result = pending_error_events_.insert(next_id, event);
+  CHECK(result.is_new_entry);
+  WorkerObjectProxy().ReportExceptionToWorkerObject(event->MessageForConsole(),
+                                                    event->Location(), next_id,
+                                                    sanitize_script_errors);
+}
+
+void DedicatedWorkerGlobalScope::ExceptionUnhandled(uint64_t exception_id) {
+  DCHECK(IsContextThread());
+  CHECK(PendingErrorEventMap::IsValidKey(exception_id));
+  ErrorEvent* event = pending_error_events_.Take(exception_id);
+  CHECK(event);
+  if (WorkerThreadDebugger* debugger =
+          WorkerThreadDebugger::From(GetThread()->GetIsolate())) {
+    debugger->ExceptionThrown(GetThread(), event);
+  }
+}
+
+void DedicatedWorkerGlobalScope::ExceptionHandled(uint64_t exception_id) {
+  DCHECK(IsContextThread());
+  CHECK(PendingErrorEventMap::IsValidKey(exception_id));
+  pending_error_events_.erase(exception_id);
+}
+
 DedicatedWorkerObjectProxy& DedicatedWorkerGlobalScope::WorkerObjectProxy()
     const {
   return static_cast<DedicatedWorkerThread*>(GetThread())->WorkerObjectProxy();
@@ -495,6 +543,7 @@ void DedicatedWorkerGlobalScope::Trace(Visitor* visitor) const {
   visitor->Trace(dedicated_worker_host_);
   visitor->Trace(back_forward_cache_controller_host_);
   visitor->Trace(animation_frame_provider_);
+  visitor->Trace(pending_error_events_);
   WorkerGlobalScope::Trace(visitor);
 }
 

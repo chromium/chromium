@@ -31,6 +31,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_DEDICATED_WORKER_GLOBAL_SCOPE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_DEDICATED_WORKER_GLOBAL_SCOPE_H_
 
+#include <cstdint>
 #include <memory>
 
 #include "base/types/pass_key.h"
@@ -43,6 +44,7 @@
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/messaging/message_port.h"
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
@@ -50,7 +52,9 @@
 namespace blink {
 
 class DedicatedWorkerObjectProxy;
+class DedicatedWorkerTest;
 class DedicatedWorkerThread;
+class ErrorEvent;
 class PostMessageOptions;
 class ScriptState;
 class SourceLocation;
@@ -133,6 +137,16 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
   void WorkerScriptFetchFinished(
       Script& worker_script,
       std::optional<v8_inspector::V8StackTraceId> stack_id) override;
+
+  // Reports the pending ErrorEvent identified by `exception_id` to the worker
+  // thread debugger and removes it from `pending_error_events_`. Called when
+  // the parent context did not cancel the propagated error event.
+  void ExceptionUnhandled(uint64_t exception_id);
+
+  // Removes the pending ErrorEvent identified by `exception_id` from
+  // `pending_error_events_` without reporting it to the debugger. Called when
+  // the parent context handled the error event or cannot dispatch it.
+  void ExceptionHandled(uint64_t exception_id);
 
   // Implements scheduler::WorkerScheduler::Delegate.
   void UpdateBackForwardCacheDisablingFeatures(
@@ -218,6 +232,11 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
           back_forward_cache_controller_host,
       base::TimeTicks dedicated_worker_start_time);
 
+  friend class DedicatedWorkerTest;
+
+  void ExceptionThrown(ErrorEvent*, SanitizeScriptErrors) override;
+  uint64_t NextPendingErrorEventId();
+
   DedicatedWorkerObjectProxy& WorkerObjectProxy() const;
 
   // A unique ID for this context.
@@ -251,6 +270,10 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
 
   // Initiator URL for this worker's script ResourceTiming entry.
   KURL worker_script_initiator_url_;
+
+  using PendingErrorEventMap = HeapHashMap<uint64_t, Member<ErrorEvent>>;
+  PendingErrorEventMap pending_error_events_;
+  uint64_t last_pending_error_event_id_ = 0;
 };
 
 template <>

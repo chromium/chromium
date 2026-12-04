@@ -156,7 +156,6 @@ void WebSharedWorkerImpl::ReportException(const WebString& error_message,
                                           const WebString& source_url,
                                           int line_number,
                                           int column_number,
-                                          int exception_id,
                                           bool is_eval_error) {
   DCHECK(IsMainThread());
   auto details = mojom::blink::SharedWorkerExceptionDetails::New();

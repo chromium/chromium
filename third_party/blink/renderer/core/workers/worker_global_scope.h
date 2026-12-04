@@ -52,7 +52,6 @@
 #include "third_party/blink/renderer/core/workers/worker_classic_script_loader.h"
 #include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
 #include "third_party/blink/renderer/core/workers/worker_settings.h"
-#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/code_cache_host.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/cached_metadata_handler.h"
@@ -119,8 +118,6 @@ class CORE_EXPORT WorkerGlobalScope
       const base::UnguessableToken& token) override {
     return std::nullopt;
   }
-
-  void ExceptionUnhandled(int exception_id);
 
   // WorkerGlobalScope
   WorkerGlobalScope* self() { return this; }
@@ -302,6 +299,9 @@ class CORE_EXPORT WorkerGlobalScope
                     bool is_service_worker_global_scope);
 
   // ExecutionContext
+  // Reports the exception to `ReportingProxy()` and `WorkerThreadDebugger`.
+  // Subclasses that coordinate error handling asynchronously with a parent
+  // context (e.g., `DedicatedWorkerGlobalScope`) override this method.
   void ExceptionThrown(ErrorEvent*, SanitizeScriptErrors) override;
   void RemoveURLFromMemoryCache(const KURL&) final;
 
@@ -394,9 +394,6 @@ class CORE_EXPORT WorkerGlobalScope
   bool closing_ = false;
 
   const base::TimeTicks time_origin_;
-
-  HeapHashMap<int, Member<ErrorEvent>> pending_error_events_;
-  int last_pending_error_event_id_ = 0;
 
   Member<OffscreenFontSelector> font_selector_;
 
