@@ -29,6 +29,7 @@ TabStripModelChange::RemovedTab::RemovedTab(
     tabs::TabInterface::DetachReason tab_detach_reason,
     std::optional<SessionID> session_id)
     : tab(tab),
+      handle(tab ? tab->GetHandle() : tabs::TabHandle::Null()),
       contents(tab ? tab->GetContents() : nullptr),
       index(index),
       remove_reason(remove_reason),
@@ -91,6 +92,7 @@ void TabStripModelChange::RemovedTab::WriteIntoTrace(
   dict.Add("contents", contents);
   dict.Add("index", index);
   dict.Add("remove_reason", remove_reason);
+  dict.Add("handle", handle.raw_value());
 }
 
 void TabStripModelChange::ContentsWithIndex::WriteIntoTrace(
@@ -98,6 +100,7 @@ void TabStripModelChange::ContentsWithIndex::WriteIntoTrace(
   auto dict = std::move(context).WriteDictionary();
   dict.Add("contents", contents);
   dict.Add("index", index);
+  dict.Add("handle", handle.raw_value());
 }
 
 void TabStripModelChange::SelectionOnly::WriteIntoTrace(
@@ -115,7 +118,11 @@ void TabStripModelChange::Remove::WriteIntoTrace(
 
 void TabStripModelChange::Move::WriteIntoTrace(
     perfetto::TracedValue context) const {
-  perfetto::WriteIntoTracedValue(std::move(context), contents);
+  auto dict = std::move(context).WriteDictionary();
+  dict.Add("contents", contents);
+  dict.Add("from_index", from_index);
+  dict.Add("to_index", to_index);
+  dict.Add("handle", handle.raw_value());
 }
 
 void TabStripModelChange::Replace::WriteIntoTrace(
@@ -124,6 +131,7 @@ void TabStripModelChange::Replace::WriteIntoTrace(
   dict.Add("old_contents", old_contents);
   dict.Add("new_contents", new_contents);
   dict.Add("index", index);
+  dict.Add("handle", handle.raw_value());
 }
 
 void TabStripModelChange::WriteIntoTrace(perfetto::TracedValue context) const {

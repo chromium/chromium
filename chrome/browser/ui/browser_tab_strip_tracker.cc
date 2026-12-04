@@ -56,7 +56,7 @@ void BrowserTabStripTracker::MaybeTrackBrowser(
   TabStripModelChange::Insert insert;
   insert.contents.reserve(tab_strip_model->count());
   for (int i = 0; tabs::TabInterface* tab : *tab_strip_model) {
-    insert.contents.push_back({tab, tab->GetContents(), i});
+    insert.contents.push_back({tab, tab->GetContents(), i, tab->GetHandle()});
     ++i;
   }
 

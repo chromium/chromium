@@ -74,6 +74,7 @@ class TabStripModelChange {
     void WriteIntoTrace(perfetto::TracedValue context) const;
 
     raw_ptr<tabs::TabInterface> tab = nullptr;
+    tabs::TabHandle handle;
     raw_ptr<content::WebContents> contents = nullptr;
     int index;
     TabRemovedReason remove_reason;
@@ -85,6 +86,7 @@ class TabStripModelChange {
     raw_ptr<tabs::TabInterface> tab = nullptr;
     raw_ptr<content::WebContents> contents = nullptr;
     int index;
+    tabs::TabHandle handle;
 
     void WriteIntoTrace(perfetto::TracedValue context) const;
   };
@@ -171,6 +173,7 @@ class TabStripModelChange {
     raw_ptr<content::WebContents> contents = nullptr;
     int from_index;
     int to_index;
+    tabs::TabHandle handle;
 
     void WriteIntoTrace(perfetto::TracedValue context) const;
   };
@@ -183,6 +186,7 @@ class TabStripModelChange {
     raw_ptr<content::WebContents> old_contents = nullptr;
     raw_ptr<content::WebContents> new_contents = nullptr;
     int index;
+    tabs::TabHandle handle;
 
     void WriteIntoTrace(perfetto::TracedValue context) const;
   };

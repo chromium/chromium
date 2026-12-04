@@ -601,6 +601,7 @@ std::unique_ptr<content::WebContents> TabStripModel::DiscardWebContents(
 
   TabStripModelChange::Replace replace;
   replace.tab = GetTabAtIndex(index);
+  replace.handle = replace.tab->GetHandle();
   replace.old_contents = old_contents.get();
   replace.new_contents = raw_new_contents;
   replace.index = index;
@@ -1121,7 +1122,8 @@ gfx::Range TabStripModel::InsertDetachedCollectionImpl(
 
   for (int index_of_tab = GetIndexOfTab(*(collection->begin()));
        tabs::TabInterface* tab : *collection) {
-    insert.contents.push_back({tab, tab->GetContents(), index_of_tab});
+    insert.contents.push_back(
+        {tab, tab->GetContents(), index_of_tab, tab->GetHandle()});
     index_of_tab++;
   }
   TabStripModelChange change(std::move(insert));
@@ -5730,7 +5732,8 @@ void TabStripModel::InsertTabAtIndexImpl(
 
   UpdateNewSelectionState(selection, selection_model_);
   TabStripModelChange::Insert insert;
-  insert.contents.push_back({tab_ptr, tab_ptr->GetContents(), index});
+  insert.contents.push_back(
+      {tab_ptr, tab_ptr->GetContents(), index, tab_ptr->GetHandle()});
   TabStripModelChange change(std::move(insert));
   OnChange(change, selection);
 
@@ -6064,6 +6067,7 @@ void TabStripModel::SendMoveNotificationForTab(
     const TabStripSelectionChange& selection_change) {
   TabStripModelChange::Move move;
   move.tab = tab;
+  move.handle = tab->GetHandle();
   move.contents = tab->GetContents();
   move.from_index = index;
   move.to_index = to_position;

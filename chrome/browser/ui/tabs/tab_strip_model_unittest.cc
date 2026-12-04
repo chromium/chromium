@@ -308,6 +308,7 @@ class MockTabStripModelObserver : public TabStripModelObserver {
     switch (change.type()) {
       case TabStripModelChange::kInserted: {
         for (const auto& contents : change.GetInsert()->contents) {
+          EXPECT_EQ(contents.handle, contents.tab->GetHandle());
           PushInsertState(contents.contents, contents.index,
                           new_contents == contents.contents);
         }
@@ -315,6 +316,7 @@ class MockTabStripModelObserver : public TabStripModelObserver {
       }
       case TabStripModelChange::kRemoved: {
         for (const auto& contents : change.GetRemove()->contents) {
+          EXPECT_EQ(contents.handle, contents.tab->GetHandle());
           switch (contents.remove_reason) {
             case TabRemovedReason::kDeleted:
             case TabRemovedReason::kDeletedAndExpandSidePanel:
@@ -331,12 +333,14 @@ class MockTabStripModelObserver : public TabStripModelObserver {
       }
       case TabStripModelChange::kReplaced: {
         auto* replace = change.GetReplace();
+        EXPECT_EQ(replace->handle, replace->tab->GetHandle());
         PushReplaceState(replace->old_contents, replace->new_contents,
                          replace->index);
         break;
       }
       case TabStripModelChange::kMoved: {
         auto* move = change.GetMove();
+        EXPECT_EQ(move->handle, move->tab->GetHandle());
         PushMoveState(move->contents, move->from_index, move->to_index);
         break;
       }
