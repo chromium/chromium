@@ -12,6 +12,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/thread_pool.h"
@@ -239,6 +240,34 @@ class TestBackingCopyStrategy : public SharedImageCopyStrategy {
  private:
   bool copies_succeed_ = true;
   int copy_count_ = 0;
+};
+
+// CPU readback/upload strategy whose async copies complete only when
+// RunPendingCopy() is called, to model a readback still in flight.
+class DeferredReadbackCopyStrategy : public CPUReadbackUploadCopyStrategy {
+ public:
+  void CopyAsync(SharedImageBacking* src_backing,
+                 SharedImageBacking* dst_backing,
+                 base::OnceCallback<void(bool)> callback) override {
+    pending_src_ = src_backing;
+    pending_dst_ = dst_backing;
+    pending_callback_ = std::move(callback);
+  }
+
+  bool HasPendingCopy() const { return !pending_callback_.is_null(); }
+
+  void RunPendingCopy() {
+    CHECK(HasPendingCopy());
+    const bool success = Copy(pending_src_, pending_dst_);
+    pending_src_ = nullptr;
+    pending_dst_ = nullptr;
+    std::move(pending_callback_).Run(success);
+  }
+
+ private:
+  raw_ptr<SharedImageBacking> pending_src_ = nullptr;
+  raw_ptr<SharedImageBacking> pending_dst_ = nullptr;
+  base::OnceCallback<void(bool)> pending_callback_;
 };
 
 class TestImageBackingTrackingUpdate
@@ -1845,6 +1874,110 @@ TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
         EXPECT_FALSE(success);
       }));
   EXPECT_TRUE(callback_ran);
+}
+
+// An async CopyToGpuMemoryBuffer() that completes after a newer GPU write must
+// not mark shared memory as holding that newer content.
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       AsyncCopyCompletingAfterGpuWriteLeavesSharedMemoryStale) {
+  copy_manager_ = base::MakeRefCounted<SharedImageCopyManager>();
+  auto owned_strategy = std::make_unique<DeferredReadbackCopyStrategy>();
+  auto* strategy = owned_strategy.get();
+  copy_manager_->AddStrategy(std::move(owned_strategy));
+
+  auto backing = CreateCompoundBacking(
+      {SHARED_IMAGE_USAGE_GLES2_READ, SHARED_IMAGE_USAGE_GLES2_WRITE});
+  ASSERT_TRUE(backing);
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  ASSERT_FALSE(compound_backing->is_thread_safe());
+  auto factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+  auto gl_rep = manager_.ProduceGLTexturePassthrough(
+      compound_backing->mailbox(), &memory_type_tracker_);
+  ASSERT_TRUE(gl_rep);
+  auto write_gpu = [&] {
+    auto gl_access = gl_rep->BeginScopedAccess(
+        GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM,
+        SharedImageRepresentation::AllowUnclearedAccess::kNo);
+    ASSERT_TRUE(gl_access);
+  };
+  write_gpu();
+  ASSERT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  bool callback_ran = false;
+  compound_backing->CopyToGpuMemoryBufferAsync(
+      base::BindLambdaForTesting([&](bool success) {
+        callback_ran = true;
+        EXPECT_TRUE(success);
+      }));
+  ASSERT_TRUE(strategy->HasPendingCopy());
+  EXPECT_FALSE(callback_ran);
+
+  // A newer GPU write lands while the readback is still in flight.
+  write_gpu();
+  strategy->RunPendingCopy();
+  EXPECT_TRUE(callback_ran);
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+  EXPECT_TRUE(GetGpuHasLatestContent(compound_backing));
+
+  // The next readback must copy the newer GPU content instead of returning
+  // immediately.
+  callback_ran = false;
+  compound_backing->CopyToGpuMemoryBufferAsync(
+      base::BindLambdaForTesting([&](bool success) {
+        callback_ran = true;
+        EXPECT_TRUE(success);
+      }));
+  ASSERT_TRUE(strategy->HasPendingCopy());
+  EXPECT_FALSE(callback_ran);
+  strategy->RunPendingCopy();
+  EXPECT_TRUE(callback_ran);
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+}
+
+// An async CopyToGpuMemoryBuffer() that completes after Update() must not
+// overwrite the newer content id that Update() gave shared memory.
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       AsyncCopyCompletingAfterUpdateKeepsSharedMemoryLatest) {
+  copy_manager_ = base::MakeRefCounted<SharedImageCopyManager>();
+  auto owned_strategy = std::make_unique<DeferredReadbackCopyStrategy>();
+  auto* strategy = owned_strategy.get();
+  copy_manager_->AddStrategy(std::move(owned_strategy));
+
+  auto backing = CreateCompoundBacking(
+      {SHARED_IMAGE_USAGE_GLES2_READ, SHARED_IMAGE_USAGE_GLES2_WRITE});
+  ASSERT_TRUE(backing);
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  ASSERT_FALSE(compound_backing->is_thread_safe());
+  auto factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+  auto gl_rep = manager_.ProduceGLTexturePassthrough(
+      compound_backing->mailbox(), &memory_type_tracker_);
+  ASSERT_TRUE(gl_rep);
+  {
+    auto gl_access = gl_rep->BeginScopedAccess(
+        GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM,
+        SharedImageRepresentation::AllowUnclearedAccess::kNo);
+    ASSERT_TRUE(gl_access);
+  }
+  ASSERT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  bool callback_ran = false;
+  compound_backing->CopyToGpuMemoryBufferAsync(
+      base::BindLambdaForTesting([&](bool success) {
+        callback_ran = true;
+        EXPECT_TRUE(success);
+      }));
+  ASSERT_TRUE(strategy->HasPendingCopy());
+
+  // The client writes shared memory while the readback is still in flight.
+  compound_backing->Update(gfx::GpuFenceHandle());
+  ASSERT_TRUE(GetShmHasLatestContent(compound_backing));
+
+  strategy->RunPendingCopy();
+  EXPECT_TRUE(callback_ran);
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+  EXPECT_FALSE(GetGpuHasLatestContent(compound_backing));
 }
 
 // Regression test for crbug.com/575201181: calling Update() on a GPU-only

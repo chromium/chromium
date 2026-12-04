@@ -475,7 +475,9 @@ class GPU_GLES2_EXPORT CompoundImageBacking
                          std::string debug_label,
                          std::unique_ptr<SharedImageBacking>& backing);
 
-  void OnCopyToGpuMemoryBufferComplete(bool success);
+  // `src_content_id` is the content id the readback source held when the copy
+  // was issued, which is what the shared memory holds once it completes.
+  void OnCopyToGpuMemoryBufferComplete(uint64_t src_content_id, bool success);
 
   // Computes the thread safety requirement for the backing based on the
   // usage and environment flags from the factory.

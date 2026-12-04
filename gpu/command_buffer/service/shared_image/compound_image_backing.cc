@@ -1492,6 +1492,7 @@ void CompoundImageBacking::CopyToGpuMemoryBufferAsync(
 
   SharedImageBacking* src_backing = nullptr;
   SharedImageBacking* shm_backing = nullptr;
+  uint64_t src_content_id = 0;
   bool immediate_success = false;
   {
     AutoLock auto_lock(this);
@@ -1510,6 +1511,7 @@ void CompoundImageBacking::CopyToGpuMemoryBufferAsync(
                      /*exclude_element=*/&shm_element)) {
         src_backing = src_element->GetBacking();
         shm_backing = shm_element.backing.get();
+        src_content_id = src_element->content_id_;
         pending_copy_to_gmb_callback_ = std::move(callback);
       } else {
         LOG(ERROR) << "Failed to copy to shared memory";
@@ -1525,17 +1527,30 @@ void CompoundImageBacking::CopyToGpuMemoryBufferAsync(
   copy_manager_->CopyImageAsync(
       src_backing, shm_backing,
       base::BindOnce(&CompoundImageBacking::OnCopyToGpuMemoryBufferComplete,
-                     base::Unretained(this)));
+                     base::Unretained(this), src_content_id));
 }
 
-void CompoundImageBacking::OnCopyToGpuMemoryBufferComplete(bool success) {
+void CompoundImageBacking::OnCopyToGpuMemoryBufferComplete(
+    uint64_t src_content_id,
+    bool success) {
   base::OnceCallback<void(bool)> callback;
   {
     AutoLock auto_lock(this);
     if (success) {
+      // `shm_element.content_id_` is set by originating copy rather than
+      // `latest_content_id_`, because the GPU element can be written while this
+      // copy was in flight, and shared memory holds pixels from before that GPU
+      // write.
+      // Shared memory can hold a newer `content_id_` if `Update()` ran while
+      // this copy was in flight, maintain most recent
+      // `shm_element.content_id_`.
       auto& shm_element = elements_[0];
-      shm_element.content_id_ = latest_content_id_;
-      shm_element.backing->SetClearedRect(ClearedRectInternal());
+      if (src_content_id > shm_element.content_id_) {
+        shm_element.content_id_ = src_content_id;
+        if (HasLatestContent(shm_element)) {
+          shm_element.backing->SetClearedRect(ClearedRectInternal());
+        }
+      }
     }
     callback = std::move(pending_copy_to_gmb_callback_);
   }
