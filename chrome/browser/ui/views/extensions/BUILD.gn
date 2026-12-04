@@ -334,7 +334,6 @@ source_set("browser_tests") {
     deps += [
       ":extension_install_dialog_view",
       ":extension_popup",
-      ":extension_post_install_dialog_view_utils",
       ":extension_view_utils",
       ":extensions_menu_button",
       ":extensions_menu_coordinator",
@@ -392,15 +391,6 @@ source_set("browser_tests") {
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
     }
-  }
-
-  if (!is_android && !is_chromeos) {
-    sources +=
-        [ "extension_post_install_dialog_view_utils_signin_browsertest.cc" ]
-    deps += [
-      "//chrome/browser/ui/signin",
-      "//components/signin/public/identity_manager:test_support",
-    ]
   }
 
   if (is_chromeos) {

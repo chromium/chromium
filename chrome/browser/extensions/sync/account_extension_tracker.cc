@@ -4,8 +4,6 @@
 
 #include "chrome/browser/extensions/sync/account_extension_tracker.h"
 
-#include "base/functional/bind.h"
-#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
 #include "chrome/browser/extensions/sync/extension_sync_util.h"
@@ -21,7 +19,6 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/sync/base/data_type_histogram.h"
-#include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
@@ -140,42 +137,17 @@ void AccountExtensionTracker::SetAccountExtensionTypeOnExtensionInstalled(
 
 void AccountExtensionTracker::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
-  ExtensionRegistry* extension_registry = ExtensionRegistry::Get(profile_);
-
-  bool observers_notified = false;
-
   // First look for whether or not the user has signed in or signed out.
   auto signin_event_type =
       event_details.GetEventTypeFor(signin::ConsentLevel::kSignin);
   switch (signin_event_type) {
-    case signin::PrimaryAccountChangeEvent::Type::kSet: {
-      // When the user has finished the signin flow initiated from an extension
-      // promo, promote all syncable extensions installed within the delay to
-      // account extensions.
-      for (const auto& extension_from_promo :
-           extensions_installed_with_signin_promo_) {
-        const Extension* extension =
-            extension_registry->GetInstalledExtension(extension_from_promo);
-        if (!extension) {
-          continue;
-        }
-
-        // TODO(crbug.com/581636820): CHECK-exclusion: Convert to a CHECK once
-        // we are confident it won't be triggered.
-        DCHECK(sync_util::ShouldSync(profile_, extension));
-        SetAccountExtensionType(
-            extension_from_promo,
-            AccountExtensionType::kAccountInstalledSignedIn);
-      }
-
-      extensions_installed_with_signin_promo_.clear();
-
+    case signin::PrimaryAccountChangeEvent::Type::kSet:
       // Don't notify observers that extensions uploadability has changed here,
       // since initial sync data has not been received yet. Notifying here now
       // may cause UI flickers from events fired in rapid succession.
       break;
-    }
     case signin::PrimaryAccountChangeEvent::Type::kCleared: {
+      ExtensionRegistry* extension_registry = ExtensionRegistry::Get(profile_);
       const ExtensionSet extensions =
           extension_registry->GenerateInstalledExtensionsSet();
 
@@ -199,8 +171,7 @@ void AccountExtensionTracker::OnPrimaryAccountChanged(
       uninstall_account_extensions_on_signout_ = false;
 
       NotifyOnExtensionsUploadabilityChanged();
-      observers_notified = true;
-      break;
+      return;
     }
     case signin::PrimaryAccountChangeEvent::Type::kNone:
       break;
@@ -208,12 +179,7 @@ void AccountExtensionTracker::OnPrimaryAccountChanged(
 
   // Now see if there is any change on whether the user has enabled or disabled
   // full sync. If there is, notify observers that the eligibility for uploading
-  // extensions may have changed. If observers have already been notified, just
-  // return early.
-  if (observers_notified) {
-    return;
-  }
-
+  // extensions may have changed.
   auto sync_event_type =
       event_details.GetEventTypeFor(signin::ConsentLevel::kSync);
   switch (sync_event_type) {
@@ -332,37 +298,6 @@ AccountExtensionTracker::GetAccountExtensionType(
   return static_cast<AccountExtensionType>(type_int);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
-void AccountExtensionTracker::OnSignInInitiatedFromExtensionPromo(
-    const ExtensionId& extension_id) {
-  CHECK(!base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp));
-
-  bool already_has_primary_account =
-      IdentityManagerFactory::GetForProfile(profile_)->HasPrimaryAccount(
-          signin::ConsentLevel::kSignin);
-
-  // Promote the extension right away if the browser already detects a signed in
-  // user by the time this function is called. This happens if clicking "sign
-  // in" from the promo immediately signs the user in rather than opening a
-  // signin tab.
-  if (already_has_primary_account) {
-    PromoteLocalToAccountExtension(
-        extension_id, AccountExtensionType::kAccountInstalledSignedIn);
-    return;
-  }
-
-  extensions_installed_with_signin_promo_.push_back(extension_id);
-  // Schedule a task to remove the `extension_id` from
-  // `extensions_installed_with_signin_promo_` after
-  // `kMaxSigninFromExtensionBubbleDelay`.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE,
-      base::BindOnce(&AccountExtensionTracker::RemoveExpiredExtension,
-                     weak_factory_.GetWeakPtr(), extension_id),
-      kMaxSigninFromExtensionBubbleDelay);
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 bool AccountExtensionTracker::CanUploadAsAccountExtension(
     const Extension& extension) const {
   // Uploading extensions as "account extensions" aka extensions syncing to the
@@ -416,13 +351,6 @@ void AccountExtensionTracker::SetAccountExtensionType(
     AccountExtensionTracker::AccountExtensionType type) {
   ExtensionPrefs* prefs = ExtensionPrefs::Get(profile_);
   prefs->SetIntegerPref(extension_id, kAccountExtensionTypePref, type);
-}
-
-void AccountExtensionTracker::RemoveExpiredExtension(
-    const ExtensionId& extension_id) {
-  std::erase_if(
-      extensions_installed_with_signin_promo_,
-      [&extension_id](const ExtensionId& id) { return extension_id == id; });
 }
 
 void AccountExtensionTracker::PromoteLocalToAccountExtension(

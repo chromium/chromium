@@ -8,9 +8,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
-#include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "extensions/buildflags/buildflags.h"
@@ -33,13 +31,6 @@ namespace extensions {
 class AccountExtensionTracker : public KeyedService,
                                 public signin::IdentityManager::Observer {
  public:
-  // Maximum delay between initiating a sign in from the extension installed
-  // bubble and completing the sign in for the associated extension to still be
-  // promoted to an account extension. Beyond this delay, it is assumed that the
-  // user did not intend to sign in after installing the extension.
-  static constexpr base::TimeDelta kMaxSigninFromExtensionBubbleDelay =
-      base::Minutes(50);
-
   enum AccountExtensionType {
     // The extension is only associated with the current device. This is used
     // for:
@@ -110,12 +101,6 @@ class AccountExtensionTracker : public KeyedService,
   // account.
   std::vector<const Extension*> GetUploadableLocalExtensions() const;
 
-#if !BUILDFLAG(IS_CHROMEOS)
-  // Called when the user initiates a signin from a promo that appears after an
-  // extension with the given `extension_id` is installed.
-  void OnSignInInitiatedFromExtensionPromo(const ExtensionId& extension_id);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
   // Whether the given `extension` can be uploaded to/associated with the
   // current signed in user.
   bool CanUploadAsAccountExtension(const Extension& extension) const;
@@ -143,9 +128,6 @@ class AccountExtensionTracker : public KeyedService,
   void SetAccountExtensionType(const ExtensionId& extension_id,
                                AccountExtensionType type);
 
-  // Removes `extension_id` in `extensions_installed_with_signin_promo_`.
-  void RemoveExpiredExtension(const ExtensionId& extension_id);
-
   // Promotes `extension_id` from a local to an account extension specified by
   // `type`. Unlike just calling `SetAccountExtensionType`, this always alerts
   // observers that the extension's uploadability may have changed.
@@ -158,10 +140,6 @@ class AccountExtensionTracker : public KeyedService,
 
   const raw_ptr<Profile> profile_;
 
-  // Keeps track of extensions for which a signin promo was shown after
-  // installation.
-  std::vector<ExtensionId> extensions_installed_with_signin_promo_;
-
   // Whether account extensions with type `kAccountInstalledSignedIn` should be
   // uninstalled when the primary user signs out.
   bool uninstall_account_extensions_on_signout_ = false;
@@ -172,10 +150,6 @@ class AccountExtensionTracker : public KeyedService,
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
-
-  // Must be the last member variable. See WeakPtrFactory documentation for
-  // details.
-  base::WeakPtrFactory<AccountExtensionTracker> weak_factory_{this};
 };
 
 }  // namespace extensions
