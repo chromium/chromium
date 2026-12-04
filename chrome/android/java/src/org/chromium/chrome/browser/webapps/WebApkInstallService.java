@@ -83,10 +83,6 @@ public class WebApkInstallService {
                 clickPendingIntent);
     }
 
-    static boolean shouldAutoLaunchAfterInstall() {
-        return DeviceInfo.isDesktop();
-    }
-
     private static void maybeLaunchWebApp(
             Context context,
             Intent intent,
@@ -94,7 +90,7 @@ public class WebApkInstallService {
             String webApkPackage,
             String url,
             String scope) {
-        if (!shouldAutoLaunchAfterInstall()) return;
+        if (!DeviceInfo.isDesktop()) return;
 
         try {
             if (originatingTab != null && !originatingTab.isDestroyed()) {

@@ -112,30 +112,30 @@ For more options and configuration details, see:
    ([`chrome/android/javatests/src/org/chromium/chrome/browser/webapps/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/webapps/)):
 
    - **What it can test**:
-     - **Three-UID E2E dispatch and share flows**: Tests launch
-       `JavatestsWebApk.apk` (`org.chromium.webapk.test`) from
-       `ChromePublicTestSupport.apk` (`org.chromium.chrome.tests.support`)
-       across three Linux UIDs.
-     - **Multipart POST share targets**: The third-UID helper stages files and
-       grants transient read permissions through `JavatestsWebApk.apk` to
-       Chrome.
-     - **Cross-UID security boundaries**: Tests verify that Chrome rejects
-       ungranted URIs, internal provider paths, file schemes, and spoofed
-       extras.
-     - **Shortcuts and standalone UI**: Tests verify static shortcut launches,
-       out-of-scope toolbar fallback, standalone display mode, and WebAPK
-       services.
-     - **Install and tab history cleanup**: Tests verify install flows,
-       pre-scope history cleanup on tab transfer, and startup manifest updates.
+     - **Full install-to-launch and intent routing**: Browser installation, deep
+       linking, browser-to-app intent trampolining, and cross-UID WebAPK service
+       binding.
+     - **Cross-package OS integration**: `chrome_public_test_apk` pre-installs a
+       standalone test WebAPK (`org.chromium.webapk.test`) in its own Android
+       package and UID, so full integration launches genuinely cross package and
+       UID boundaries through the shell APK into Chrome and associate
+       `WebappActivity` with a non-Chrome package in `PackageManager`.
+     - **Manifest update detection**: Startup update detection and
+       update-request serialization.
+     - **Standalone UI and lifecycle**: Post-install `WebappActivity` UI and
+       lifecycle bound to `org.chromium.webapk.test` metadata.
    - **What it cannot test**:
-     - **Server APK generation and store installs**: Tests pre-install
-       `JavatestsWebApk.apk` and stub server responses. Live app-store installs
-       and OS package-installer swaps stay out of scope.
-     - **Release-key signature checks**: Helper APKs use local debug keys
-       instead of production keys. Unit tests cover production signature checks
-       separately.
-     - **Dynamic manifest changes**: The build compiles static scopes, runtime
-       permissions, share targets, and shortcuts into `JavatestsWebApk.apk`.
+     - **Server APK minting and OS installation swaps**: Real WebAPK server APK
+       generation and Google Play or OS `PackageInstaller` installation and
+       update swaps (the test WebAPK is pre-installed before tests run, so
+       installation completes once the request is handled).
+     - **Production cryptographic signature validation**: End-to-end production
+       minting-key verification (test APKs use local build keys, so production
+       signature checks are covered separately in unit tests).
+     - **Dynamic shell APK manifest attributes**: Manifest properties that must
+       be statically compiled into the test WebAPK's Android manifest (such as
+       arbitrary URL scopes, arbitrary Android runtime permissions, or cross-UID
+       file-upload share targets).
 
 2. **Client-App Trusted Web Activities (TWAs)**
    ([`chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/browserservices/)):
