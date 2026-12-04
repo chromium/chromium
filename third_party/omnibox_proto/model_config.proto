@@ -19,7 +19,7 @@ import "model_mode.proto";
 import "url_param.proto";
 
 // Configuration for a model mode.
-// Next ID: 11
+// Next ID: 13
 // LINT.IfChange(ModelConfig)
 message ModelConfig {
   // Numeric value of the `ModelMode` enum for the model. See
@@ -35,8 +35,24 @@ message ModelConfig {
   // rather than enum accessors to be future-proof against new open enum values
   // served by the backend without requiring client updates.
   ModelMode model = 1 [deprecated = true];
-  // The label for the model in a menu.
+
+  // The 4 fields below control how the model itself is rendered in the menu.
+  // They are labeled in the following screenshots:
+  // Expanded menu, pre-selection:
+  // desktop: https://screenshot.corp.google.com/3vaadchclpgd0
+  // mobile: https://screenshot.corp.google.com/3dorcanm7oj6o
+  // Post-selection: https://screenshot.corp.google.com/6amjnnjrecjc8
+  // The tooltip is optional and is rendered on hover:
+  // https://screenshot.corp.google.com/1sqgc42b0mrp8
+  // The rendered label for the model in a menu.
   string menu_label = 2;
+  // The label for the model in a chip when the model is selected.
+  string chip_label = 11;
+  // The description string for the model in a menu.
+  string description_label = 12;
+  // Optional tooltip for the model in a menu.
+  string menu_tooltip = 9;
+
   // The hint text in the input text field when this model is selected.
   string hint_text = 3;
   // The constraint rule for the model.
@@ -45,8 +61,5 @@ message ModelConfig {
   repeated UrlParam aim_url_params = 5;
   // The icon for the model.
   optional Icon icon = 6;
-
-  // Optional tooltip for the model in a menu.
-  string menu_tooltip = 9;
 }
 // LINT.ThenChange(//components/omnibox/composebox/composebox_query.mojom:ModelConfig)

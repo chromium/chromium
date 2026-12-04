@@ -18,20 +18,24 @@ package omnibox;
 message GroupConfig {
   // The optional header text the group must appear under.
   optional string header_text = 1;
+// LINT.IfChange(SideType)
 
   enum SideType {
     DEFAULT_PRIMARY = 0;
     SECONDARY = 1;
   }
+// LINT.ThenChange(//components/omnibox/browser/searchbox.mojom:SideType)
 
   // Indicates the primary or secondary column of suggestions.
   optional SideType side_type = 2;
+// LINT.IfChange(RenderType)
 
   enum RenderType {
     DEFAULT_VERTICAL = 0;
     HORIZONTAL = 1;
     GRID = 2;
   }
+// LINT.ThenChange(//components/omnibox/browser/searchbox.mojom:RenderType)
 
   // Indicates how the group will be rendered.
   optional RenderType render_type = 3;
