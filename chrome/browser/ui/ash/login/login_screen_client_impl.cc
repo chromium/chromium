@@ -249,6 +249,11 @@ void LoginScreenClientImpl::ShowOsInstallScreen() {
   }
 }
 
+void LoginScreenClientImpl::ShowOsMigrationScreen() {
+  // TODO(b/587297440): Show the OS migration screen.
+  LOG(ERROR) << "Not implemented.";
+}
+
 void LoginScreenClientImpl::OnRemoveUserWarningShown() {
   ProfileMetrics::LogProfileDeleteUser(
       ProfileMetrics::DELETE_PROFILE_USER_MANAGER_SHOW_WARNING);

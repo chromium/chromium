@@ -83,6 +83,7 @@ class ASH_EXPORT LoginScreenController : public LoginScreen,
   void ShowGaiaSignin(const AccountId& prefilled_account);
   void StartUserRecovery(const AccountId& account_to_recover);
   void ShowOsInstallScreen();
+  void ShowOsMigrationScreen();
   void OnRemoveUserWarningShown();
   void RemoveUser(const AccountId& account_id);
   void LaunchPublicSession(const AccountId& account_id,
@@ -114,6 +115,7 @@ class ASH_EXPORT LoginScreenController : public LoginScreen,
   void EnableShelfButtons(bool enable) override;
   void SetIsFirstSigninStep(bool is_first) override;
   void ShowParentAccessButton(bool show) override;
+  void ShowOsMigrationButton(bool show) override;
   void SetAllowLoginAsGuest(bool allow_guest) override;
   void SetManagementDisclosureClient(
       ManagementDisclosureClient* client) override;

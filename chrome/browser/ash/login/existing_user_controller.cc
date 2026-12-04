@@ -483,6 +483,10 @@ void ExistingUserController::UpdateLoginDisplay(
   if (LoginScreen::Get()) {
     LoginScreen::Get()->SetAllowLoginAsGuest(
         user_manager::UserManager::Get()->IsGuestSessionAllowed());
+    // TODO(b/587297440): Only show the button if the device is targeted for
+    // the migration.
+    LoginScreen::Get()->ShowOsMigrationButton(
+        features::IsDeviceOsMigrationEnabled());
   }
 
   if (LoginDisplayHostMojo::Get()) {

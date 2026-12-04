@@ -40,6 +40,7 @@ class ASH_EXPORT LoginMetricsRecorder {
     kVirtualKeyboardTray,
     kImeTray,
     kOsInstallButton,
+    kOsMigrationButton,
     kTargetCount,
   };
 
@@ -82,6 +83,7 @@ class ASH_EXPORT LoginMetricsRecorder {
     kOsInstallButton,
     kSignIn,
     kSchoolEnrollmentButton,
+    kOsMigrationButton,
     kTargetCount,
   };
 

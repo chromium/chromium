@@ -91,6 +91,7 @@ class MockLoginScreenClient : public LoginScreenClient {
               (const AccountId& account_to_recover),
               (override));
   MOCK_METHOD(void, ShowOsInstallScreen, (), (override));
+  MOCK_METHOD(void, ShowOsMigrationScreen, (), (override));
   MOCK_METHOD(void, OnRemoveUserWarningShown, (), (override));
   MOCK_METHOD(void, RemoveUser, (const AccountId& account_id), (override));
   MOCK_METHOD(void,

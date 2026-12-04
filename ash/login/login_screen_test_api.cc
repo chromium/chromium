@@ -267,6 +267,11 @@ bool LoginScreenTestApi::IsOsInstallButtonShown() {
 }
 
 // static
+bool LoginScreenTestApi::IsOsMigrationButtonShown() {
+  return IsLoginShelfViewButtonShown(LoginShelfView::kOsMigration);
+}
+
+// static
 bool LoginScreenTestApi::IsUserAddingScreenIndicatorShown() {
   LockScreen::TestApi lock_screen_test(LockScreen::Get());
   LockContentsViewTestApi lock_contents_test(lock_screen_test.contents_view());
@@ -577,6 +582,11 @@ bool LoginScreenTestApi::ClickEnterpriseEnrollmentButton() {
 // static
 bool LoginScreenTestApi::ClickOsInstallButton() {
   return SimulateButtonPressedForTesting(LoginShelfView::kOsInstall);
+}
+
+// static
+bool LoginScreenTestApi::ClickOsMigrationButton() {
+  return SimulateButtonPressedForTesting(LoginShelfView::kOsMigration);
 }
 
 // static

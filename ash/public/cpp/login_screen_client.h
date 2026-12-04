@@ -98,6 +98,9 @@ class ASH_PUBLIC_EXPORT LoginScreenClient {
   // Show OS-Install screen.
   virtual void ShowOsInstallScreen() = 0;
 
+  // Show OS migration screen.
+  virtual void ShowOsMigrationScreen() = 0;
+
   // Notification that the remove user warning was shown.
   virtual void OnRemoveUserWarningShown() = 0;
 

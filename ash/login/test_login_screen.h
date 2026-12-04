@@ -41,6 +41,7 @@ class ASH_EXPORT TestLoginScreen : public ash::LoginScreen {
   void EnableShelfButtons(bool enable) override;
   void SetIsFirstSigninStep(bool is_first) override;
   void ShowParentAccessButton(bool show) override;
+  void ShowOsMigrationButton(bool show) override;
   void SetAllowLoginAsGuest(bool allow_guest) override;
   std::unique_ptr<ash::ScopedGuestButtonBlocker> GetScopedGuestButtonBlocker()
       override;

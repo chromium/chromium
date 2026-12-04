@@ -102,6 +102,7 @@ class LoginScreenClientImpl : public ash::LoginScreenClient,
   void ShowGaiaSignin(const AccountId& prefilled_account) override;
   void StartUserRecovery(const AccountId& account_to_recover) override;
   void ShowOsInstallScreen() override;
+  void ShowOsMigrationScreen() override;
   void OnRemoveUserWarningShown() override;
   void RemoveUser(const AccountId& account_id) override;
   void LaunchPublicSession(const AccountId& account_id,

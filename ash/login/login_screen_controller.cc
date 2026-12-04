@@ -250,6 +250,13 @@ void LoginScreenController::ShowOsInstallScreen() {
   client_->ShowOsInstallScreen();
 }
 
+void LoginScreenController::ShowOsMigrationScreen() {
+  if (!client_) {
+    return;
+  }
+  client_->ShowOsMigrationScreen();
+}
+
 void LoginScreenController::OnRemoveUserWarningShown() {
   if (!client_) {
     return;
@@ -376,6 +383,13 @@ void LoginScreenController::ShowParentAccessButton(bool show) {
       ->shelf_widget()
       ->GetLoginShelfView()
       ->ShowParentAccessButton(show);
+}
+
+void LoginScreenController::ShowOsMigrationButton(bool show) {
+  Shelf::ForWindow(Shell::Get()->GetPrimaryRootWindow())
+      ->shelf_widget()
+      ->GetLoginShelfView()
+      ->ShowOsMigrationButton(show);
 }
 
 void LoginScreenController::SetAllowLoginAsGuest(bool allow_guest) {

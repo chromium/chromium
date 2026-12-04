@@ -49,6 +49,8 @@ void TestLoginScreen::SetIsFirstSigninStep(bool is_first) {}
 
 void TestLoginScreen::ShowParentAccessButton(bool show) {}
 
+void TestLoginScreen::ShowOsMigrationButton(bool show) {}
+
 void TestLoginScreen::SetAllowLoginAsGuest(bool allow_guest) {}
 
 void TestLoginScreen::SetManagementDisclosureClient(

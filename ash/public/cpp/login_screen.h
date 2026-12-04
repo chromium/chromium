@@ -63,6 +63,9 @@ class ASH_PUBLIC_EXPORT LoginScreen {
   // Shows or hides the parent access button on the login shelf.
   virtual void ShowParentAccessButton(bool show) = 0;
 
+  // Sets whether OS migration button can be shown on the login shelf.
+  virtual void ShowOsMigrationButton(bool show) = 0;
+
   // Sets if the guest button on the login shelf can be shown. Even if set to
   // true the button may still not be visible.
   virtual void SetAllowLoginAsGuest(bool allow_guest) = 0;

@@ -628,6 +628,10 @@
       <message name="IDS_ASH_SHELF_OS_INSTALL_BUTTON" desc="Text shown on install ChromeOS Flex button on login screen.">
         Install ChromeOS Flex
       </message>
+      <!-- TODO(b/587297440): Replace the placeholder with the final string and make it translateable. -->
+      <message name="IDS_ASH_SHELF_OS_MIGRATION_BUTTON" desc="Text shown on OS update button on login screen." translateable="false">
+        [PLACEHOLDER] Update operating system
+      </message>
       <message name="IDS_ASH_SHELF_APP_LIST_LAUNCHER_TITLE" desc="The title used for the Ash Launcher in the Shelf (not mentioning 'Apps' since this is a general launcher).">
         Launcher
       </message>

@@ -85,17 +85,12 @@ const int kButtonHighlightBorderWidth = 1;
 const int kButtonContainerDiff = 100;
 
 constexpr LoginShelfView::ButtonId kButtonIds[] = {
-    LoginShelfView::kShutdown,
-    LoginShelfView::kRestart,
-    LoginShelfView::kSignOut,
-    LoginShelfView::kCancel,
-    LoginShelfView::kParentAccess,
-    LoginShelfView::kBrowseAsGuest,
-    LoginShelfView::kAddUser,
-    LoginShelfView::kEnterpriseEnrollment,
-    LoginShelfView::kSignIn,
-    LoginShelfView::kOsInstall,
-    LoginShelfView::kSchoolEnrollment,
+    LoginShelfView::kShutdown,         LoginShelfView::kRestart,
+    LoginShelfView::kSignOut,          LoginShelfView::kCancel,
+    LoginShelfView::kParentAccess,     LoginShelfView::kBrowseAsGuest,
+    LoginShelfView::kAddUser,          LoginShelfView::kEnterpriseEnrollment,
+    LoginShelfView::kSignIn,           LoginShelfView::kOsInstall,
+    LoginShelfView::kSchoolEnrollment, LoginShelfView::kOsMigration,
 };
 
 LoginMetricsRecorder::ShelfButtonClickTarget GetUserClickTarget(int button_id) {
@@ -124,6 +119,8 @@ LoginMetricsRecorder::ShelfButtonClickTarget GetUserClickTarget(int button_id) {
     case LoginShelfView::kSchoolEnrollment:
       return LoginMetricsRecorder::ShelfButtonClickTarget::
           kSchoolEnrollmentButton;
+    case LoginShelfView::kOsMigration:
+      return LoginMetricsRecorder::ShelfButtonClickTarget::kOsMigrationButton;
   }
   return LoginMetricsRecorder::ShelfButtonClickTarget::kTargetCount;
 }
@@ -357,6 +354,11 @@ LoginShelfView::LoginShelfView() {
                  &LoginScreenController::ShowOsInstallScreen,
                  base::Unretained(Shell::Get()->login_screen_controller())),
              IDS_ASH_SHELF_OS_INSTALL_BUTTON, kShelfOsInstallButtonIcon);
+  add_button(kOsMigration,
+             base::BindRepeating(
+                 &LoginScreenController::ShowOsMigrationScreen,
+                 base::Unretained(Shell::Get()->login_screen_controller())),
+             IDS_ASH_SHELF_OS_MIGRATION_BUTTON, kSystemMenuUpdateIcon);
 
   // Adds observers for states that affect the visibility of different buttons.
   shutdown_controller_observation_.Observe(Shell::Get()->shutdown_controller());
@@ -480,6 +482,11 @@ void LoginShelfView::SetAllowLoginAsGuest(bool allow_guest) {
 
 void LoginShelfView::ShowParentAccessButton(bool show) {
   show_parent_access_ = show;
+  UpdateUi();
+}
+
+void LoginShelfView::ShowOsMigrationButton(bool show) {
+  show_os_migration_ = show;
   UpdateUi();
 }
 
@@ -674,6 +681,7 @@ void LoginShelfView::UpdateUi() {
   }
 
   SetButtonVisible(kOsInstall, ShouldShowOsInstallButton());
+  SetButtonVisible(kOsMigration, ShouldShowOsMigrationButton());
 
   // If there is no visible (and thus focusable) buttons, we shouldn't focus
   // LoginShelfView. We update it here, so we don't need to check visibility
@@ -867,6 +875,19 @@ bool LoginShelfView::ShouldShowOsInstallButton() const {
   }
 
   return true;
+}
+
+bool LoginShelfView::ShouldShowOsMigrationButton() const {
+  if (!show_os_migration_) {
+    return false;
+  }
+
+  if (!ShouldShowGuestAndAppsButtons()) {
+    return false;
+  }
+
+  return Shell::Get()->session_controller()->GetSessionState() ==
+         SessionState::LOGIN_PRIMARY;
 }
 
 views::View* LoginShelfView::GetButtonContainerByID(ButtonId button_id) {
