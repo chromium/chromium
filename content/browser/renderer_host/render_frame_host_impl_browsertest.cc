@@ -2800,6 +2800,8 @@ struct AvoidUnnecessaryBeforeUnloadCheckSyncBrowserTestParam {
   std::vector<base::test::FeatureRefAndParams> enabled_features;
   std::vector<base::test::FeatureRef> disabled_features;
   bool force_post_task_content_browser_client = false;
+  bool is_sync_navigation_enabled = false;
+  bool expect_dump_without_crashing = false;
   std::vector<std::string> expected_events;
 };
 
@@ -2811,12 +2813,32 @@ const AvoidUnnecessaryBeforeUnloadCheckSyncBrowserTestParam
              {features::kAvoidUnnecessaryBeforeUnloadCheckSync},
          .expected_events = {"load_url_begin", "load_url_end", "beforeunload",
                              "start_navigation", "load_stop"}},
+        {.test_name = "Enabled_DumpWithoutCrashing",
+         .enabled_features =
+             {{features::kAvoidUnnecessaryBeforeUnloadCheckSync,
+               {{features::kAvoidUnnecessaryBeforeUnloadCheckSyncMode.name,
+                 "DumpWithoutCrashing"}}}},
+         .disabled_features = {},
+         .expect_dump_without_crashing = true,
+         .expected_events = {"load_url_begin", "load_url_end", "beforeunload",
+                             "start_navigation", "load_stop"}},
+        {.test_name = "Enabled_DumpWithoutCrashing_ButBrowserClientProhibits",
+         .enabled_features =
+             {{features::kAvoidUnnecessaryBeforeUnloadCheckSync,
+               {{features::kAvoidUnnecessaryBeforeUnloadCheckSyncMode.name,
+                 "DumpWithoutCrashing"}}}},
+         .disabled_features = {},
+         .force_post_task_content_browser_client = true,
+         .expect_dump_without_crashing = true,
+         .expected_events = {"load_url_begin", "load_url_end", "beforeunload",
+                             "start_navigation", "load_stop"}},
         {.test_name = "Enabled_WithSendBeforeUnload",
          .enabled_features =
              {{features::kAvoidUnnecessaryBeforeUnloadCheckSync,
                {{features::kAvoidUnnecessaryBeforeUnloadCheckSyncMode.name,
                  "WithSendBeforeUnload"}}}},
          .disabled_features = {},
+         .is_sync_navigation_enabled = true,
          .expected_events = {"load_url_begin", "beforeunload",
                              "start_navigation", "load_url_end", "load_stop"}},
         {.test_name = "Enabled_WithSendBeforeUnload_ButBrowserClientProhibits",
@@ -2834,6 +2856,7 @@ const AvoidUnnecessaryBeforeUnloadCheckSyncBrowserTestParam
                {{features::kAvoidUnnecessaryBeforeUnloadCheckSyncMode.name,
                  "WithoutSendBeforeUnload"}}}},
          .disabled_features = {},
+         .is_sync_navigation_enabled = true,
          .expected_events = {"load_url_begin", "start_navigation",
                              "load_url_end", "load_stop"}},
         {.test_name =
@@ -2942,10 +2965,12 @@ IN_PROC_BROWSER_TEST_P(AvoidUnnecessaryBeforeUnloadCheckSyncBrowserTest,
 }
 
 // Regression test for https://crbug.com/411855273.
-// Confirms that the back navigation in the following scenario must not crash
-// with the navigation re-entrancy issue.
+// Confirms that the back navigation in the following scenario must not report
+// DumpWithoutCrashing and must not crash with the navigation re-entrancy issue.
 IN_PROC_BROWSER_TEST_P(AvoidUnnecessaryBeforeUnloadCheckSyncBrowserTest,
                        PotentialReentrancyOnFailedSubframeBackNavigation) {
+  const base::HistogramTester histogram_tester;
+
   // Load a page with a CSP policy that causes all subframe loads to fail.
   EXPECT_TRUE(NavigateToURL(shell(),
                             GURL("data:text/html,"
@@ -2979,6 +3004,83 @@ IN_PROC_BROWSER_TEST_P(AvoidUnnecessaryBeforeUnloadCheckSyncBrowserTest,
   TestNavigationObserver test_navigation_observer3(web_contents());
   web_contents()->GetController().GoBack();
   test_navigation_observer3.Wait();
+  histogram_tester.ExpectTotalCount("Stability.DumpWithoutCrashingStatus", 0);
+}
+
+// Verifies that `kDumpWithoutCrashing` mode detects navigation re-entrancy
+// (e.g. starting another navigation synchronously from
+// `NavigationThrottle::WillStartRequest()`, as Android WebView apps can do via
+// `shouldOverrideUrlLoading`) without crashing, including when
+// `ContentBrowserClient::SupportsAvoidUnnecessaryBeforeUnloadCheckSync()`
+// returns false (as on Android WebView; see b/512745436).
+IN_PROC_BROWSER_TEST_P(AvoidUnnecessaryBeforeUnloadCheckSyncBrowserTest,
+                       DumpWithoutCrashingOnNavigationReentrancy) {
+  class ReentrantNavigationThrottle : public NavigationThrottle {
+   public:
+    ReentrantNavigationThrottle(NavigationThrottleRegistry& registry,
+                                Shell* shell,
+                                const GURL& redirect_url)
+        : NavigationThrottle(registry),
+          shell_(shell),
+          redirect_url_(redirect_url) {}
+
+    ThrottleCheckResult WillStartRequest() override {
+      // Simulate an embedder (such as Android WebView) synchronously starting
+      // another navigation while `WillStartRequest` is on the stack. Copy
+      // members to locals first since `LoadURL` destroys `this` along with the
+      // superseded `NavigationRequest`.
+      Shell* shell = shell_;
+      GURL redirect_url = redirect_url_;
+      shell->LoadURL(redirect_url);
+      return CANCEL_AND_IGNORE;
+    }
+
+    const char* GetNameForLogging() override {
+      return "ReentrantNavigationThrottle";
+    }
+
+   private:
+    raw_ptr<Shell> shell_;
+    GURL redirect_url_;
+  };
+
+  if (GetParam().is_sync_navigation_enabled) {
+    // When synchronous continuation is enabled, starting a new navigation
+    // synchronously inside `WillStartRequest` intentionally hits
+    // `CHECK(!in_navigate_to_pending_entry_)`.
+    GTEST_SKIP();
+  }
+
+  // Initial navigation to ensure `run_beforeunload_for_legacy` will be true
+  // in the next navigation.
+  EXPECT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+
+  const base::HistogramTester histogram_tester;
+  const GURL target_url_1 =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  const GURL target_url_2 =
+      embedded_test_server()->GetURL("a.test", "/title2.html");
+
+  TestNavigationThrottleInserter throttle_inserter(
+      web_contents(),
+      base::BindLambdaForTesting([&](NavigationThrottleRegistry& registry) {
+        if (registry.GetNavigationHandle().GetURL() == target_url_1) {
+          registry.AddThrottle(std::make_unique<ReentrantNavigationThrottle>(
+              registry, shell(), target_url_2));
+        }
+      }));
+
+  shell()->LoadURL(target_url_1);
+  EXPECT_TRUE(WaitForLoadStop(web_contents()));
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), target_url_2);
+
+  if (GetParam().expect_dump_without_crashing) {
+    EXPECT_FALSE(
+        histogram_tester.GetAllSamples("Stability.DumpWithoutCrashingStatus")
+            .empty());
+  } else {
+    histogram_tester.ExpectTotalCount("Stability.DumpWithoutCrashingStatus", 0);
+  }
 }
 
 namespace {

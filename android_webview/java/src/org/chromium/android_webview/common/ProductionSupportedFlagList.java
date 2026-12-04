@@ -434,6 +434,11 @@ public final class ProductionSupportedFlagList {
                 "Avoid creating net cache entries for transactions that are most likely no-store."),
         Flag.baseFeature("AvoidScheduleWorkDuringNativeEventProcessing"),
         Flag.baseFeature(
+                "AvoidUnnecessaryBeforeUnloadCheckSync",
+                "If enabled, synchronously continues navigation when beforeunload handlers are"
+                        + " not registered, or runs reentrancy investigation checks depending on"
+                        + " mode."),
+        Flag.baseFeature(
                 "AwMetricsLogTrimming",
                 "Controls WebView-specific trimming thresholds for metrics logs."),
         Flag.baseFeature(

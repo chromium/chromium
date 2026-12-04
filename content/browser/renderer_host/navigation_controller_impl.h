@@ -512,6 +512,16 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
     return in_navigate_to_pending_entry_;
   }
 
+  // This flag is set from
+  // RenderFrameHostImpl::ContinueNavigationAfterBeforeUnloadCheck() to
+  // investigate whether kAvoidUnnecessaryBeforeUnloadCheckSync feature is safe
+  // to enable or not (see: https://crbug.com/40361673,
+  // https://crbug.com/396998476, b/512745436).
+  void set_can_be_in_navigate_to_pending_entry(
+      const bool can_be_in_navigate_to_pending_entry) {
+    can_be_in_navigate_to_pending_entry_ = can_be_in_navigate_to_pending_entry;
+  }
+
   // Whether to maintain a session history with just one entry.
   //
   // This returns true for a prerendering page and for fenced frames.
@@ -1157,6 +1167,16 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
       FrameNavigationEntry* target_entry,
       const std::string& navigation_api_key);
 
+  // When navigation starts, the `can_be_in_navigate_to_pending_entry_` flag has
+  // to be false. This is because kAvoidUnnecessaryBeforeUnloadCheckSync feature
+  // skips PostTask when continuing navigation without blocking beforeunload
+  // handlers. When kAvoidUnnecessaryBeforeUnloadCheckSync is enabled in
+  // synchronous mode, `RenderFrameHostImpl::ProcessBeforeUnloadCompleted()` and
+  // `Navigator::BeforeUnloadCompleted()` can run in the scope of
+  // `in_navigate_to_pending_entry_` == true, and it might end up crashing on
+  // CHECK(!in_navigate_to_pending_entry_).
+  void CheckPotentialNavigationReentrancy();
+
   // Creates a NavigationRequest to use for browser-initiated error page
   // navigations. When the request is started, it will navigate the
   // FrameTreeNode corresponding to |render_frame_host_impl| to an error page,
@@ -1248,6 +1268,18 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
 
   // Prevent unsafe re-entrant calls to NavigateToPendingEntry.
   bool in_navigate_to_pending_entry_ = false;
+
+  // A flag to investigate whether kAvoidUnnecessaryBeforeUnloadCheckSync
+  // feature is safe to enable or not (see: https://crbug.com/40361673,
+  // https://crbug.com/396998476, b/512745436).
+  //
+  // This flag is only set when kAvoidUnnecessaryBeforeUnloadCheckSync is
+  // enabled in kDumpWithoutCrashing mode. It is set to true while running the
+  // posted task that continues navigation, if `in_navigate_to_pending_entry_`
+  // was true when the task was posted. If another navigation starts while this
+  // flag is true, continuing navigation synchronously without posting a task
+  // would have hit the reentrancy CHECK.
+  bool can_be_in_navigate_to_pending_entry_ = false;
 
   // Used to find the appropriate SessionStorageNamespaceHandle for the storage
   // partition of a NavigationEntry.

@@ -96,11 +96,11 @@ BASE_FEATURE(kAuraDragDropSessionId,
 // on the stack. This results in re-entrancy which is unsafe and triggers a
 // CHECK.
 //
-// Embedders like Android WebView cannot guarantee that re-entrancy would never
-// occur - in particular, there are existing Android WebView apps that do the
-// problematic sync navigation. Hence Android WebView entirely disables this
-// feature via
-// ContentBrowserClient::SupportsAvoidUnnecessaryBeforeUnloadCheckSync().
+// Embedders like Android WebView currently opt out of synchronous continuation
+// via ContentBrowserClient::SupportsAvoidUnnecessaryBeforeUnloadCheckSync() as
+// a precaution against potential re-entrancy. kDumpWithoutCrashing mode can
+// still be enabled to verify whether re-entrancy actually occurs in the field
+// (see b/512745436).
 //
 // The eventual goal of this feature flag is to make it possible to continue
 // navigation synchronously for some platforms
@@ -120,6 +120,8 @@ BASE_FEATURE(kAvoidUnnecessaryBeforeUnloadCheckSync,
 
 constexpr base::FeatureParam<AvoidUnnecessaryBeforeUnloadCheckSyncMode>::Option
     kAvoidUnnecessaryBeforeUnloadCheckSyncModeOption[] = {
+        {AvoidUnnecessaryBeforeUnloadCheckSyncMode::kDumpWithoutCrashing,
+         "DumpWithoutCrashing"},
         {AvoidUnnecessaryBeforeUnloadCheckSyncMode::kWithSendBeforeUnload,
          "WithSendBeforeUnload"},
         {AvoidUnnecessaryBeforeUnloadCheckSyncMode::kWithoutSendBeforeUnload,

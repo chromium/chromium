@@ -917,10 +917,19 @@ GURL GetLastDocumentURL(
 }
 
 // Return true when `mode` is enabled for kAvoidUnnecessaryBeforeUnloadCheckSync
-// feature (see: https://crbug.com/396998476).
+// feature (see: https://crbug.com/396998476, b/512745436).
 bool IsAvoidUnnecessaryBeforeUnloadCheckSyncEnabledFor(
     features::AvoidUnnecessaryBeforeUnloadCheckSyncMode mode) {
-  if (!GetContentClient()
+  // Embedders like Android WebView disable synchronous continuation via
+  // SupportsAvoidUnnecessaryBeforeUnloadCheckSync() returning false, because
+  // synchronous continuation may trigger navigation re-entrancy CHECKs.
+  // However, kDumpWithoutCrashing still posts a task and does not continue
+  // navigation synchronously, so allow kDumpWithoutCrashing even when
+  // SupportsAvoidUnnecessaryBeforeUnloadCheckSync() returns false so we can
+  // investigate re-entrancy on such embedders (b/512745436).
+  if (mode != features::AvoidUnnecessaryBeforeUnloadCheckSyncMode::
+                  kDumpWithoutCrashing &&
+      !GetContentClient()
            ->browser()
            ->SupportsAvoidUnnecessaryBeforeUnloadCheckSync()) {
     return false;
@@ -18368,9 +18377,19 @@ void RenderFrameHostImpl::ContinueNavigationAfterBeforeUnloadCheck(
   // kWithSendBeforeUnload or kWithoutSendBeforeUnload (To understand these
   // modes, please refer to the code comment of the
   // `AvoidUnnecessaryBeforeUnloadCheckSyncMode` enum in the header file).
+  //
+  // The following `can_be_in_navigate_to_pending_entry` flag is used to
+  // investigate whether it is safe to do so, by checking whether the CHECK
+  // would've failed if we continue synchronously instead of posting a task.
+  // This flag is only used when kAvoidUnnecessaryBeforeUnloadCheckSyncMode is
+  // set to kDumpWithoutCrashing, and intentionally runs even when
+  // `SupportsAvoidUnnecessaryBeforeUnloadCheckSync()` returns false so that
+  // embedders like Android WebView can investigate re-entrancy without enabling
+  // synchronous continuation yet (b/512745436).
+  const bool is_for_navigation =
+      is_waiting_for_beforeunload_completion_ && unload_ack_is_for_navigation_;
   const bool is_eligible_for_avoid_unnecessary_beforeunload =
-      is_waiting_for_beforeunload_completion_ &&
-      unload_ack_is_for_navigation_ &&
+      is_for_navigation &&
       GetContentClient()
           ->browser()
           ->SupportsAvoidUnnecessaryBeforeUnloadCheckSync();
@@ -18380,6 +18399,34 @@ void RenderFrameHostImpl::ContinueNavigationAfterBeforeUnloadCheck(
               kWithSendBeforeUnload)) {
     std::move(continue_navigation_closure).Run();
     return;
+  }
+
+  // In kDumpWithoutCrashing mode, we still post a task to continue the
+  // navigation, but set `can_be_in_navigate_to_pending_entry_` while that task
+  // runs. If another navigation starts during it, continuing the navigation
+  // synchronously (without posting a task) would have hit the reentrancy CHECK.
+  const bool can_be_in_navigate_to_pending_entry =
+      is_for_navigation &&
+      IsAvoidUnnecessaryBeforeUnloadCheckSyncEnabledFor(
+          features::AvoidUnnecessaryBeforeUnloadCheckSyncMode::
+              kDumpWithoutCrashing) &&
+      frame_tree()->controller().in_navigate_to_pending_entry();
+  if (can_be_in_navigate_to_pending_entry) {
+    continue_navigation_closure = base::BindOnce(
+        [](base::OnceClosure callback,
+           base::WeakPtr<NavigationControllerImpl> navigation_controller) {
+          if (navigation_controller) {
+            navigation_controller->set_can_be_in_navigate_to_pending_entry(
+                true);
+          }
+          std::move(callback).Run();
+          if (navigation_controller) {
+            navigation_controller->set_can_be_in_navigate_to_pending_entry(
+                false);
+          }
+        },
+        std::move(continue_navigation_closure),
+        frame_tree()->controller().GetWeakPtr());
   }
 
   // Use a high-priority task to continue the navigation. This is safe as it
