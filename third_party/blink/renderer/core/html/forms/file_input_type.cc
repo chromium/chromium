@@ -81,6 +81,7 @@ void FileInputType::Trace(Visitor* visitor) const {
   visitor->Trace(file_list_);
   KeyboardClickableInputTypeView::Trace(visitor);
   InputType::Trace(visitor);
+  FileChooserClient::Trace(visitor);
 }
 
 InputTypeView* FileInputType::CreateView() {

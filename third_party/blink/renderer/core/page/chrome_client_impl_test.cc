@@ -75,6 +75,7 @@
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/language.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
@@ -365,13 +366,15 @@ TEST_F(FileChooserQueueTest, DerefQueuedChooser) {
   auto* client2 = MakeGarbageCollected<MockFileChooserClient>(frame);
   mojom::blink::FileChooserParams params;
   params.title = g_empty_string;
-  scoped_refptr<FileChooser> chooser1 = client1->NewFileChooser(params);
-  scoped_refptr<FileChooser> chooser2 = client2->NewFileChooser(params);
+  FileChooser* chooser1 = client1->NewFileChooser(params);
+  FileChooser* chooser2 = client2->NewFileChooser(params);
 
   chrome_client_impl_->OpenFileChooser(frame, chooser1);
   chrome_client_impl_->OpenFileChooser(frame, chooser2);
   EXPECT_EQ(2u, chrome_client_impl_->file_chooser_queue_.size());
-  chooser2.reset();
+  chooser2 = nullptr;
+  client2 = nullptr;
+  ThreadState::Current()->CollectAllGarbageForTesting();
 
   // Kicks ChromeClientImpl::DidCompleteFileChooser() for chooser1.
   run_loop_for_chooser1.Run();

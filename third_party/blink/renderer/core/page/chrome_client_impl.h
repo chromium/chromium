@@ -45,6 +45,7 @@
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/platform/graphics/touch_action.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "ui/base/cursor/cursor.h"
 
 namespace ui {
@@ -198,7 +199,7 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
       DateTimeChooserClient*,
       const DateTimeChooserParameters&) override;
   ExternalDateTimeChooser* GetExternalDateTimeChooserForTesting() override;
-  void OpenFileChooser(LocalFrame*, scoped_refptr<FileChooser>) override;
+  void OpenFileChooser(LocalFrame*, FileChooser*) override;
   void SetCursor(const ui::Cursor&, LocalFrame*) override;
   void SetCursorOverridden(bool) override;
   ui::Cursor LastSetCursorForTesting() const override;
@@ -366,7 +367,7 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
   raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged>
       web_view_;  // Weak pointer.
   HeapHashSet<WeakMember<PopupOpeningObserver>> popup_opening_observers_;
-  Vector<scoped_refptr<FileChooser>> file_chooser_queue_;
+  HeapVector<Member<FileChooser>> file_chooser_queue_;
   ui::Cursor last_set_mouse_cursor_for_testing_;
   bool cursor_overridden_;
   Member<ExternalDateTimeChooser> external_date_time_chooser_;

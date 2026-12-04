@@ -30,14 +30,13 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_HTML_FORMS_FILE_CHOOSER_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_FORMS_FILE_CHOOSER_H_
 
-#include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/page/popup_opening_observer.h"
-#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
+#include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
-#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
-#include "third_party/blink/renderer/platform/wtf/ref_counted.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -57,9 +56,11 @@ class CORE_EXPORT FileChooserClient : public PopupOpeningObserver {
   virtual LocalFrame* FrameOrNull() const = 0;
   ~FileChooserClient() override;
 
+  void Trace(Visitor* visitor) const override;
+
   // Accessor for chooser_. This returns null before NewFileChooser() and after
   // DisconnectFileChooser().
-  FileChooser* FileChooserOrNull() const { return chooser_.get(); }
+  FileChooser* FileChooserOrNull() const { return chooser_.Get(); }
 
   // This should be called if a user chose files or cancel the dialog.
   void DisconnectFileChooser();
@@ -67,18 +68,18 @@ class CORE_EXPORT FileChooserClient : public PopupOpeningObserver {
   FileChooser* NewFileChooser(const mojom::blink::FileChooserParams&);
 
  protected:
-  bool HasConnectedFileChooser() const { return chooser_.get(); }
+  bool HasConnectedFileChooser() const { return chooser_.Get(); }
 
  private:
-  scoped_refptr<FileChooser> chooser_;
+  Member<FileChooser> chooser_;
 };
 
-class FileChooser : public RefCounted<FileChooser> {
+class CORE_EXPORT FileChooser final : public GarbageCollected<FileChooser> {
  public:
-  CORE_EXPORT static scoped_refptr<FileChooser> Create(
-      FileChooserClient*,
-      const mojom::blink::FileChooserParams&);
-  CORE_EXPORT ~FileChooser();
+  FileChooser(FileChooserClient*, const mojom::blink::FileChooserParams&);
+  ~FileChooser();
+
+  void Trace(Visitor* visitor) const;
 
   LocalFrame* FrameOrNull() const {
     return client_ ? client_->FrameOrNull() : nullptr;
@@ -89,19 +90,23 @@ class FileChooser : public RefCounted<FileChooser> {
 
   bool OpenFileChooser(ChromeClientImpl& chrome_client_impl);
   void EnumerateChosenDirectory();
+  void ChromeDestroyed();
 
  private:
-  FileChooser(FileChooserClient*, const mojom::blink::FileChooserParams&);
-
   void DidCloseChooser();
 
   // mojom::blink::FileChooser callback
   void DidChooseFiles(mojom::blink::FileChooserResultPtr result);
 
-  Persistent<FileChooserClient> client_;
+  Member<FileChooserClient> client_;
   mojom::blink::FileChooserParamsPtr params_;
-  Persistent<ChromeClientImpl> chrome_client_impl_;
-  mojo::Remote<mojom::blink::FileChooser> file_chooser_;
+  Member<ChromeClientImpl> chrome_client_impl_;
+  // Initialized with a null ContextLifecycleNotifier for OpenFileChooser(),
+  // where a chooser queued on ChromeClientImpl must still receive its browser
+  // response/disconnect after the originating frame is detached so
+  // `DidCloseChooser()` can unblock the page's file chooser queue.
+  // EnumerateChosenDirectory() rebinds this with the frame's ExecutionContext.
+  HeapMojoRemote<mojom::blink::FileChooser> file_chooser_{nullptr};
 };
 
 CORE_EXPORT mojom::blink::FileChooserFileInfoPtr

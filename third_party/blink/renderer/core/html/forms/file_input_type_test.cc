@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/testing/wait_for_event.h"
 #include "third_party/blink/renderer/platform/file_metadata.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/date_math.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -637,6 +638,237 @@ TEST(FileInputTypeTest, DisconnectDuringDirectoryEnumerationNestedLoop) {
   chooser.ResponseOnOpenFileChooser(FileChooserFileInfoList());
   ASSERT_EQ(1u, input.files()->length());
   EXPECT_EQ("a.txt", input.files()->item(0)->name());
+}
+
+// Verifies that ChromeClientImpl::file_chooser_queue_ keeps a detached
+// <input type=file> alive across GC while its chooser is open (so change events
+// still fire), and allows it to be collected with no leak cycle once closed.
+TEST(FileInputTypeTest, DetachedInputSurvivesGCWhileFileChooserOpen) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.Initialize();
+  LocalFrame* frame = helper.LocalMainFrame()->GetFrame();
+  ASSERT_TRUE(frame);
+
+  base::RunLoop open_loop;
+  MockFileChooser chooser(frame->GetBrowserInterfaceBroker(),
+                          open_loop.QuitClosure());
+
+  WeakPersistent<HTMLInputElement> weak_input;
+  WeakPersistent<MockEventListener> weak_listener;
+  {
+    auto* input = MakeGarbageCollected<HTMLInputElement>(*frame->GetDocument());
+    input->setType(input_type_names::kFile);
+    auto* listener = MakeGarbageCollected<MockEventListener>();
+    input->addEventListener(event_type_names::kChange, listener);
+    weak_input = input;
+    weak_listener = listener;
+
+    LocalFrame::NotifyUserActivation(
+        frame, mojom::blink::UserActivationNotificationType::kInteraction);
+    input->click();
+  }
+  open_loop.Run();
+
+  // While the file chooser is open, the detached input must stay alive across
+  // a full GC.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_TRUE(weak_input);
+  ASSERT_TRUE(weak_listener);
+
+  FileChooserFileInfoList files;
+  files.push_back(CreateFileChooserFileInfoNative("/path/to/a.txt", "a.txt"));
+  chooser.ResponseOnOpenFileChooser(std::move(files));
+  EXPECT_TRUE(weak_listener->invoked);
+
+  // Once the chooser closes, the detached input and its chooser should be
+  // collectible (no reference cycle).
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(weak_input);
+  EXPECT_FALSE(weak_listener);
+}
+
+// Verifies that an in-flight EnumerateChosenDirectory() keeps a detached
+// <input type=file webkitdirectory> alive across GC (so change events still
+// fire), and allows it to be collected with no leak cycle once enumeration
+// completes.
+TEST(FileInputTypeTest, DetachedInputSurvivesGCWhileEnumeratingDirectory) {
+  test::TaskEnvironment task_environment;
+  auto page_holder = std::make_unique<DummyPageHolder>();
+  Document& doc = page_holder->GetDocument();
+
+  base::RunLoop enum_loop;
+  MockFileChooser chooser(doc.GetFrame()->GetBrowserInterfaceBroker(),
+                          enum_loop.QuitClosure());
+
+  WeakPersistent<HTMLInputElement> weak_input;
+  WeakPersistent<MockEventListener> weak_listener;
+  {
+    auto* input = MakeGarbageCollected<HTMLInputElement>(doc);
+    input->setType(input_type_names::kFile);
+    input->SetBooleanAttribute(html_names::kWebkitdirectoryAttr, true);
+    auto* listener = MakeGarbageCollected<MockEventListener>();
+    input->addEventListener(event_type_names::kChange, listener);
+    weak_input = input;
+    weak_listener = listener;
+
+    DragData drag_data(DataObject::Create(), gfx::PointF(), gfx::PointF(),
+                       kDragOperationCopy, false);
+    drag_data.PlatformData()->Add(
+        MakeGarbageCollected<File>(doc.GetExecutionContext(), "/path/to/dir"));
+    input->ReceiveDroppedFiles(&drag_data);
+  }
+  enum_loop.Run();
+
+  // While directory enumeration is in flight, the detached input must stay
+  // alive across a full GC.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_TRUE(weak_input);
+  ASSERT_TRUE(weak_listener);
+
+  FileChooserFileInfoList files;
+  files.push_back(
+      CreateFileChooserFileInfoNative("/path/to/dir/a.txt", "a.txt"));
+  chooser.ResponseOnOpenFileChooser(std::move(files));
+  EXPECT_TRUE(weak_listener->invoked);
+
+  // Once enumeration completes, the detached input and its chooser should be
+  // collectible (no reference cycle).
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(weak_input);
+  EXPECT_FALSE(weak_listener);
+}
+
+// Verifies that detaching an iframe while EnumerateChosenDirectory() is in
+// flight resets the Mojo remote via ContextDestroyed() so the detached input
+// and FileChooser can be garbage collected without waiting for a browser
+// response.
+TEST(FileInputTypeTest,
+     IframeDetachedDuringDirectoryEnumerationCollectsChooser) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.Initialize();
+  LocalFrame* main_frame = helper.LocalMainFrame()->GetFrame();
+  ASSERT_TRUE(main_frame);
+
+  Document& main_doc = *main_frame->GetDocument();
+  main_doc.body()->SetInnerHTMLWithoutTrustedTypes("<iframe></iframe>");
+  auto* iframe = To<Element>(main_doc.body()->firstChild());
+
+  base::RunLoop enum_loop;
+  MockFileChooser chooser(main_frame->GetBrowserInterfaceBroker(),
+                          enum_loop.QuitClosure());
+
+  LocalFrame* child_frame = To<LocalFrame>(main_frame->Tree().FirstChild());
+  ASSERT_TRUE(child_frame);
+
+  WeakPersistent<HTMLInputElement> weak_input;
+  WeakPersistent<MockEventListener> weak_listener;
+  {
+    Document& child_doc = *child_frame->GetDocument();
+    auto* input = MakeGarbageCollected<HTMLInputElement>(child_doc);
+    input->setType(input_type_names::kFile);
+    input->SetBooleanAttribute(html_names::kWebkitdirectoryAttr, true);
+    auto* listener = MakeGarbageCollected<MockEventListener>();
+    input->addEventListener(event_type_names::kChange, listener);
+    weak_input = input;
+    weak_listener = listener;
+
+    DragData drag_data(DataObject::Create(), gfx::PointF(), gfx::PointF(),
+                       kDragOperationCopy, false);
+    drag_data.PlatformData()->Add(MakeGarbageCollected<File>(
+        child_doc.GetExecutionContext(), "/path/to/dir"));
+    input->ReceiveDroppedFiles(&drag_data);
+  }
+  enum_loop.Run();
+
+  // While the iframe is still attached and enumeration is in flight, the
+  // detached input stays alive across GC.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_TRUE(weak_input);
+  ASSERT_TRUE(weak_listener);
+
+  // Detaching the iframe destroys its ExecutionContext, resetting the
+  // HeapMojoRemote and releasing the Persistent<FileChooser> even though the
+  // browser has not responded.
+  iframe->remove();
+  EXPECT_TRUE(child_frame->IsDetached());
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(weak_input);
+  EXPECT_FALSE(weak_listener);
+
+  // Flush the Mojo pipe disconnect to MockFileChooser before teardown.
+  base::RunLoop().RunUntilIdle();
+}
+
+// Verifies that detaching an iframe while its file chooser is open disconnects
+// the iframe's input (suppressing events) while still delivering the browser's
+// Mojo response to unblock ChromeClientImpl::file_chooser_queue_ for the page.
+TEST(FileInputTypeTest, IframeDetachedWhileFileChooserOpenUnblocksQueue) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.Initialize();
+  LocalFrame* main_frame = helper.LocalMainFrame()->GetFrame();
+  ASSERT_TRUE(main_frame);
+
+  Document& main_doc = *main_frame->GetDocument();
+  main_doc.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<iframe></iframe><input type=file>");
+  auto* iframe = To<Element>(main_doc.body()->firstChild());
+  auto* main_input = To<HTMLInputElement>(main_doc.body()->lastChild());
+
+  base::RunLoop open_child_loop;
+  // In unit tests, frames without a bound BrowserInterfaceBroker share the
+  // empty BrowserInterfaceBrokerProxy singleton, so one MockFileChooser handles
+  // both frames.
+  MockFileChooser chooser(main_frame->GetBrowserInterfaceBroker(),
+                          open_child_loop.QuitClosure());
+
+  LocalFrame* child_frame = To<LocalFrame>(main_frame->Tree().FirstChild());
+  ASSERT_TRUE(child_frame);
+
+  Document& child_doc = *child_frame->GetDocument();
+  child_doc.body()->SetInnerHTMLWithoutTrustedTypes("<input type=file>");
+  auto* child_input = To<HTMLInputElement>(child_doc.body()->firstChild());
+  auto* child_change_listener = MakeGarbageCollected<MockEventListener>();
+  child_input->addEventListener(event_type_names::kChange,
+                                child_change_listener);
+
+  LocalFrame::NotifyUserActivation(
+      child_frame, mojom::blink::UserActivationNotificationType::kInteraction);
+  child_input->click();
+  open_child_loop.Run();
+
+  // Detach the iframe while its file chooser is still open and trigger GC.
+  Persistent<MockEventListener> keep_child_listener(child_change_listener);
+  iframe->remove();
+  EXPECT_TRUE(child_frame->IsDetached());
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  // Queue a chooser on the main frame while the detached iframe's chooser is
+  // still active.
+  base::RunLoop open_main_loop;
+  chooser.SetQuitClosure(open_main_loop.QuitClosure());
+  LocalFrame::NotifyUserActivation(
+      main_frame, mojom::blink::UserActivationNotificationType::kInteraction);
+  main_input->click();
+
+  // Closing the detached iframe's chooser must not dispatch events to the
+  // detached input, and must still run DidCloseChooser() to open the main
+  // frame's queued chooser.
+  FileChooserFileInfoList child_files;
+  child_files.push_back(
+      CreateFileChooserFileInfoNative("/path/to/child.txt", "child.txt"));
+  chooser.ResponseOnOpenFileChooser(std::move(child_files));
+  open_main_loop.Run();
+  EXPECT_FALSE(keep_child_listener->invoked);
+
+  FileChooserFileInfoList main_files;
+  main_files.push_back(
+      CreateFileChooserFileInfoNative("/path/to/main.txt", "main.txt"));
+  chooser.ResponseOnOpenFileChooser(std::move(main_files));
+  ASSERT_EQ(1u, main_input->files()->length());
+  EXPECT_EQ("main.txt", main_input->files()->item(0)->name());
 }
 
 }  // namespace blink

@@ -30,13 +30,16 @@
 
 #include <utility>
 
-#include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/file_path_conversion.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/page/chrome_client_impl.h"
+#include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
@@ -47,13 +50,18 @@ using mojom::blink::NativeFileInfo;
 
 FileChooserClient::~FileChooserClient() = default;
 
+void FileChooserClient::Trace(Visitor* visitor) const {
+  visitor->Trace(chooser_);
+  PopupOpeningObserver::Trace(visitor);
+}
+
 FileChooser* FileChooserClient::NewFileChooser(
     const mojom::blink::FileChooserParams& params) {
   if (chooser_)
     chooser_->DisconnectClient();
 
-  chooser_ = FileChooser::Create(this, params);
-  return chooser_.get();
+  chooser_ = MakeGarbageCollected<FileChooser>(this, params);
+  return chooser_.Get();
 }
 
 void FileChooserClient::DisconnectFileChooser() {
@@ -61,30 +69,36 @@ void FileChooserClient::DisconnectFileChooser() {
   chooser_->DisconnectClient();
 }
 
-inline FileChooser::FileChooser(FileChooserClient* client,
-                                const mojom::blink::FileChooserParams& params)
+FileChooser::FileChooser(FileChooserClient* client,
+                         const mojom::blink::FileChooserParams& params)
     : client_(client), params_(params.Clone()) {}
-
-scoped_refptr<FileChooser> FileChooser::Create(
-    FileChooserClient* client,
-    const mojom::blink::FileChooserParams& params) {
-  return base::AdoptRef(new FileChooser(client, params));
-}
 
 FileChooser::~FileChooser() = default;
 
+void FileChooser::Trace(Visitor* visitor) const {
+  visitor->Trace(client_);
+  visitor->Trace(chrome_client_impl_);
+  visitor->Trace(file_chooser_);
+}
+
 bool FileChooser::OpenFileChooser(ChromeClientImpl& chrome_client_impl) {
   LocalFrame* frame = FrameOrNull();
-  if (!frame)
+  if (!frame || !frame->GetPage()) {
     return false;
-  chrome_client_impl_ = chrome_client_impl;
+  }
+  chrome_client_impl_ = &chrome_client_impl;
+  // Use the AgentGroupScheduler's default task runner rather than a
+  // frame-scoped task runner so that if `frame` is detached before the chooser
+  // closes, the browser response/disconnect still fires `DidCloseChooser()` and
+  // unblocks `ChromeClientImpl::file_chooser_queue_`.
   frame->GetBrowserInterfaceBroker().GetInterface(
-      file_chooser_.BindNewPipeAndPassReceiver());
+      file_chooser_.BindNewPipeAndPassReceiver(
+          frame->GetPage()->GetAgentGroupScheduler().DefaultTaskRunner()));
   file_chooser_.set_disconnect_handler(
-      blink::BindOnce(&FileChooser::DidCloseChooser, blink::RetainedRef(this)));
+      blink::BindOnce(&FileChooser::DidCloseChooser, WrapWeakPersistent(this)));
   file_chooser_->OpenFileChooser(
       params_.Clone(),
-      blink::BindOnce(&FileChooser::DidChooseFiles, blink::RetainedRef(this)));
+      blink::BindOnce(&FileChooser::DidChooseFiles, WrapWeakPersistent(this)));
   chrome_client_impl.RegisterPopupOpeningObserver(client_);
   return true;
 }
@@ -92,16 +106,31 @@ bool FileChooser::OpenFileChooser(ChromeClientImpl& chrome_client_impl) {
 void FileChooser::EnumerateChosenDirectory() {
   DCHECK_EQ(params_->selected_files.size(), 1u);
   LocalFrame* frame = FrameOrNull();
-  if (!frame)
+  if (!frame || !frame->GetPage() || !frame->DomWindow() ||
+      frame->DomWindow()->IsContextDestroyed()) {
     return;
+  }
   DCHECK(!chrome_client_impl_);
+  // Unlike OpenFileChooser(), EnumerateChosenDirectory() is not retained by
+  // ChromeClientImpl::file_chooser_queue_. Bind `file_chooser_` to the
+  // ExecutionContext so ContextDestroyed() resets it if the frame is detached,
+  // and bind `WrapPersistent(this)` so a detached <input> survives GC until
+  // enumeration finishes.
+  file_chooser_ = HeapMojoRemote<mojom::blink::FileChooser>(frame->DomWindow());
   frame->GetBrowserInterfaceBroker().GetInterface(
-      file_chooser_.BindNewPipeAndPassReceiver());
+      file_chooser_.BindNewPipeAndPassReceiver(
+          frame->GetTaskRunner(TaskType::kUserInteraction)));
   file_chooser_.set_disconnect_handler(
-      blink::BindOnce(&FileChooser::DidCloseChooser, blink::RetainedRef(this)));
+      blink::BindOnce(&FileChooser::DidCloseChooser, WrapPersistent(this)));
   file_chooser_->EnumerateChosenDirectory(
       std::move(params_->selected_files[0]),
-      blink::BindOnce(&FileChooser::DidChooseFiles, blink::RetainedRef(this)));
+      blink::BindOnce(&FileChooser::DidChooseFiles, WrapPersistent(this)));
+}
+
+void FileChooser::ChromeDestroyed() {
+  file_chooser_.reset();
+  chrome_client_impl_ = nullptr;
+  client_ = nullptr;
 }
 
 void FileChooser::DidChooseFiles(mojom::blink::FileChooserResultPtr result) {
@@ -127,9 +156,10 @@ void FileChooser::DidCloseChooser() {
 
   // Some cleanup for OpenFileChooser() path.
   if (chrome_client_impl_) {
-    chrome_client_impl_->DidCompleteFileChooser(*this);
+    ChromeClientImpl* chrome_client_impl = chrome_client_impl_.Release();
+    chrome_client_impl->DidCompleteFileChooser(*this);
     if (client_)
-      chrome_client_impl_->UnregisterPopupOpeningObserver(client_);
+      chrome_client_impl->UnregisterPopupOpeningObserver(client_);
   }
 
   if (client_)

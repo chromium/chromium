@@ -91,8 +91,7 @@ std::optional<int> EmptyChromeClient::GetMaxRenderBufferBounds(
 
 void EmptyChromeClient::OpenTextDataListChooser(HTMLInputElement&) {}
 
-void EmptyChromeClient::OpenFileChooser(LocalFrame*,
-                                        scoped_refptr<FileChooser>) {}
+void EmptyChromeClient::OpenFileChooser(LocalFrame*, FileChooser*) {}
 
 void EmptyChromeClient::AttachRootLayer(scoped_refptr<cc::Layer>, LocalFrame*) {
 }
