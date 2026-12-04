@@ -11,11 +11,13 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/optional_util.h"
 
 namespace agents {
 
@@ -70,11 +72,7 @@ void AgentPermissionsManager::UnregisterSession(SessionId session_id) {
 std::optional<Acl> AgentPermissionsManager::GetGrantedAclForTesting(
     SessionId session_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  auto it = granted_acls_.find(session_id);
-  if (it == granted_acls_.end()) {
-    return std::nullopt;
-  }
-  return it->second;
+  return base::OptionalFromPtr(base::FindOrNull(granted_acls_, session_id));
 }
 
 void AgentPermissionsManager::RequestAcl(SessionId session_id,
@@ -84,15 +82,15 @@ void AgentPermissionsManager::RequestAcl(SessionId session_id,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(callback);
 
-  auto it = granted_acls_.find(session_id);
-  CHECK(it != granted_acls_.end());
+  Acl* granted_acl = base::FindOrNull(granted_acls_, session_id);
+  CHECK(granted_acl);
 
   // `reason` is untrusted agent-supplied text. It is unused, and must never be
   // echoed back in `denied->reason`.
   //
   // TODO(b/592594343): Evaluate `requested_acl` against the host permissions of
   // the agent's extension instead of denying everything.
-  it->second = Acl{};
+  *granted_acl = Acl{};
   std::optional<DeniedAcl> denied = BuildDeniedAcl(std::move(requested_acl));
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -106,12 +104,12 @@ void AgentPermissionsManager::DeliverAclResult(
     RequestAclCallback callback,
     std::optional<DeniedAcl> denied) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  auto it = granted_acls_.find(session_id);
-  if (it == granted_acls_.end()) {
+  const Acl* granted_acl = base::FindOrNull(granted_acls_, session_id);
+  if (!granted_acl) {
     return;
   }
   std::move(callback).Run(
-      RequestAclResult{.acl = it->second, .denied = std::move(denied)});
+      RequestAclResult{.acl = *granted_acl, .denied = std::move(denied)});
 }
 
 }  // namespace agents
