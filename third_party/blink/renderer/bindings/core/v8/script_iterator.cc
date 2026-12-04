@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_script_runner.h"
 #include "third_party/blink/renderer/platform/bindings/exception_context.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -116,6 +117,28 @@ void IteratorCloseForThrowCompletion(ScriptState* script_state,
                                      v8::Local<v8::Object> iterator) {
   IteratorClose(script_state, iterator, v8::Local<v8::Value>(),
                 IGNORE_EXCEPTION);
+}
+
+// Wraps `value` in a resolved v8::Promise if it is not already one, without
+// swallowing exceptions (unlike ToResolvedPromise()).
+v8::MaybeLocal<v8::Promise> ResolveToV8Promise(ScriptState* script_state,
+                                               v8::Local<v8::Value> value) {
+  DCHECK(!value.IsEmpty());
+  if (script_state->GetIsolate()->IsExecutionTerminating()) [[unlikely]] {
+    return v8::MaybeLocal<v8::Promise>();
+  }
+  if (value->IsPromise()) {
+    return value.As<v8::Promise>();
+  }
+
+  v8::Local<v8::Context> context = script_state->GetContext();
+  V8DoNotRunMicrotasksScope microtasks_scope(script_state);
+  v8::Local<v8::Promise::Resolver> resolver;
+  if (!v8::Promise::Resolver::New(context).ToLocal(&resolver) ||
+      resolver->Resolve(context, value).IsNothing()) [[unlikely]] {
+    return v8::MaybeLocal<v8::Promise>();
+  }
+  return resolver->GetPromise();
 }
 
 class AsyncIteratorCloseFulfillFunction final
@@ -486,10 +509,17 @@ ScriptPromise<IDLUndefined> ScriptIterator::CloseAsync(
   CHECK(kind_ == Kind::kAsync || kind_ == Kind::kAsyncFromSync);
   DCHECK(!IsNull());
 
+  if (isolate_->IsExecutionTerminating()) [[unlikely]] {
+    return ScriptPromise<IDLUndefined>();
+  }
+
   // To close an async iterator<T> |iterator|, with reason |reason|:
   // https://webidl.spec.whatwg.org/#async-iterator-close
   v8::TryCatch try_catch(isolate_);
   auto reject_with_caught_exception = [&]() {
+    if (try_catch.HasTerminated()) [[unlikely]] {
+      return ScriptPromise<IDLUndefined>();
+    }
     DCHECK(try_catch.HasCaught());
     return ScriptPromise<IDLUndefined>::Reject(
         script_state, TryRethrowScope::TakeException(try_catch));
@@ -567,14 +597,16 @@ ScriptPromise<IDLUndefined> ScriptIterator::CloseAsync(
     if (!AsyncFromSyncIteratorContinuation(script_state, done, value,
                                            /*close_on_rejection=*/false)
              .ToLocal(&return_result)) {
-      // Script execution is being terminated.
-      return ScriptPromise<IDLUndefined>();
+      return reject_with_caught_exception();
     }
   }
 
   // 8. Let returnPromise be a promise resolved with returnResult.[[Value]].
-  ScriptPromise<IDLAny> return_promise =
-      ToResolvedPromise<IDLAny>(script_state, return_result);
+  v8::Local<v8::Promise> return_promise;
+  if (!ResolveToV8Promise(script_state, return_result).ToLocal(&return_promise))
+      [[unlikely]] {
+    return reject_with_caught_exception();
+  }
 
   // 9. Return the result of reacting to returnPromise with the following
   //    fulfillment steps, given returnPromiseResult:
@@ -583,7 +615,14 @@ ScriptPromise<IDLUndefined> ScriptIterator::CloseAsync(
   // documentation).
   auto* on_fulfilled = MakeGarbageCollected<AsyncIteratorCloseFulfillFunction>(
       exception_context);
-  return return_promise.Then(script_state, on_fulfilled);
+  v8::Local<v8::Promise> result;
+  if (!return_promise
+           ->Then(script_state->GetContext(),
+                  on_fulfilled->ToV8Function(script_state))
+           .ToLocal(&result)) [[unlikely]] {
+    return reject_with_caught_exception();
+  }
+  return ScriptPromise<IDLUndefined>::FromV8Promise(isolate_, result);
 }
 
 v8::MaybeLocal<v8::Promise> ScriptIterator::AsyncFromSyncIteratorContinuation(
@@ -599,9 +638,12 @@ v8::MaybeLocal<v8::Promise> ScriptIterator::AsyncFromSyncIteratorContinuation(
   // 6. Let valueWrapper be Completion(PromiseResolve(%Promise%, value)).
   //
   // Steps 7 and 8 do not apply: Blink's promise wrapping never reads the
-  // `constructor` getter, the only way PromiseResolve() can throw.
-  ScriptPromise<IDLAny> value_wrapper =
-      ToResolvedPromise<IDLAny>(script_state, value);
+  // `constructor` getter, the only way PromiseResolve() can throw in JS.
+  v8::Local<v8::Promise> value_wrapper;
+  if (!ResolveToV8Promise(script_state, value).ToLocal(&value_wrapper))
+      [[unlikely]] {
+    return v8::MaybeLocal<v8::Promise>();
+  }
 
   // 9-10. Let onFulfilled be CreateBuiltinFunction(unwrap, 1, "", « »), where
   //       unwrap returns CreateIteratorResultObject(value, done).
@@ -615,7 +657,7 @@ v8::MaybeLocal<v8::Promise> ScriptIterator::AsyncFromSyncIteratorContinuation(
   if (done || !close_on_rejection) {
     // 12. If done is true or closeOnRejection is false, then
     //     a. Let onRejected be undefined.
-    result = value_wrapper.V8Promise()->Then(context, on_fulfilled_function);
+    result = value_wrapper->Then(context, on_fulfilled_function);
   } else {
     // 13. Else,
     //     a-b. Let onRejected be a function that closes the sync iterator and
@@ -623,15 +665,12 @@ v8::MaybeLocal<v8::Promise> ScriptIterator::AsyncFromSyncIteratorContinuation(
     auto* on_rejected =
         MakeGarbageCollected<AsyncFromSyncIteratorRejectFunction>(
             isolate_, iterator_.Get(script_state));
-    result = value_wrapper.V8Promise()->Then(
-        context, on_fulfilled_function,
-        on_rejected->ToV8Function(script_state));
+    result = value_wrapper->Then(context, on_fulfilled_function,
+                                 on_rejected->ToV8Function(script_state));
   }
   // 15. Perform PerformPromiseThen(valueWrapper, onFulfilled, onRejected,
   //     promiseCapability).
   // 16. Return promiseCapability.[[Promise]].
-  //
-  // v8::Promise::Then() only fails when script execution is being terminated.
   return result;
 }
 

@@ -272,7 +272,7 @@ class CORE_EXPORT ScriptIterator {
   // Returns a Promise for an iterator result object whose value is the awaited
   // `value`. If `value` rejects and `close_on_rejection` is true, the sync
   // iterator is closed before the returned Promise is rejected. Returns an
-  // empty MaybeLocal only if script execution is being terminated.
+  // empty MaybeLocal on failure, leaving the exception pending on the isolate.
   v8::MaybeLocal<v8::Promise> AsyncFromSyncIteratorContinuation(
       ScriptState* script_state,
       bool done,
