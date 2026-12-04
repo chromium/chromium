@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.hub;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.hub.HubToolbarProperties.APPLY_DELAY_FOR_SEARCH_BOX_ANIMATION;
 import static org.chromium.chrome.browser.hub.HubToolbarProperties.CLOSE_BUTTON_VISIBLE;
 import static org.chromium.chrome.browser.hub.HubToolbarProperties.HAIRLINE_VISIBILITY;
@@ -455,21 +454,19 @@ public class HubToolbarMediator {
                 mSearchActivityClient
                         .newIntentBuilder()
                         .setPageUrl(new GURL(getOriginalNtpUrl()))
-                        .setIncognito(mPropertyModel.get(IS_INCOGNITO))
+                        .setIncognito(isIncognitoPane(focusedPaneId))
                         .setResolutionType(ResolutionType.OPEN_IN_CHROME)
                         .build());
         recordHubSearchEntrypointHistogram(
-                mPropertyModel.get(SEARCH_BOX_VISIBLE), fromKeyboardShortcut);
+                focusedPaneId, mPropertyModel.get(SEARCH_BOX_VISIBLE), fromKeyboardShortcut);
         return true;
     }
 
     private void recordHubSearchEntrypointHistogram(
-            boolean isSearchBox, boolean fromKeyboardShortcut) {
+            @PaneId int focusedPaneId, boolean isSearchBox, boolean fromKeyboardShortcut) {
         // Based on the ComponentCallback#onConfigurationChanged logic for hub search, it is implied
         // that the search box and search loupe visibilities have opposite behaviors at any time.
         @HubSearchEntrypoint int action;
-        @PaneId
-        int focusedPaneId = assumeNonNull(mPaneManager.getFocusedPaneSupplier().get()).getPaneId();
 
         if (fromKeyboardShortcut) {
             switch (focusedPaneId) {
