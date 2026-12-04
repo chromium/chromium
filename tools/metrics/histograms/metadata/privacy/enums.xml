@@ -161,42 +161,6 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Server redirect"/>
 </enum>
 
-<enum name="PrivacySandboxApiAllowed">
-  <int value="0" label="Allowed"/>
-  <int value="1" label="Restricted"/>
-  <int value="2" label="Incognito profile"/>
-  <int value="3" label="Apis disabled"/>
-  <int value="4" label="Site data access blocked"/>
-  <int value="5" label="Mismatched Consent"/>
-  <int value="6" label="Attestation failed"/>
-  <int value="7"
-      label="Deprecated. Component installer has not yet checked the
-             attestations file, or attestations file not present"/>
-  <int value="8" label="Attestations downloaded, not yet loaded"/>
-  <int value="9" label="Attestations file corrupt"/>
-  <int value="10" label="Protected Audience joining blocked due to top frame"/>
-  <int value="11"
-      label="Disabled by third-party cookie deprecation experiment"/>
-  <int value="12"
-      label="Component installer has not yet checked the attestations file"/>
-  <int value="13" label="Attestations file not present"/>
-</enum>
-
-<enum name="PrivacySandboxAttestationParsingStatus">
-  <int value="0" label="Success"/>
-  <int value="1" label="NotNewerVersion"/>
-  <int value="2" label="FileNotExist"/>
-  <int value="3" label="SentinelFilePresent"/>
-  <int value="4" label="CannotCreateSentinel"/>
-  <int value="5" label="CannotRemoveSentinel"/>
-  <int value="6" label="CannotParseFile"/>
-</enum>
-
-<enum name="PrivacySandboxAttestationsFileSource">
-  <int value="0" label="Pre-installed"/>
-  <int value="1" label="Downloaded"/>
-</enum>
-
 <enum name="QuickDeleteAction">
   <int value="0" label="Entry from menu item clicked"/>
   <int value="1" label="Delete button on dialog clicked"/>

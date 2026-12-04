@@ -41,8 +41,6 @@ class PrivacySandboxSettingsTestPeer {
       : pss_impl_(pss_impl) {}
   ~PrivacySandboxSettingsTestPeer() = default;
 
-  using Status = privacy_sandbox::PrivacySandboxSettingsImpl::Status;
-
  private:
   raw_ptr<privacy_sandbox::PrivacySandboxSettingsImpl> pss_impl_;
 };

@@ -22,5 +22,4 @@ include_rules = [
   "+ui/android",
   "+third_party/blink/public/common/features.h",
   "+third_party/blink/public/mojom/devtools/console_message.mojom.h",
-  "+third_party/fuzztest"
 ]

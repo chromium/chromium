@@ -11,15 +11,6 @@
 
 namespace privacy_sandbox {
 
-// Enables enforcement of Privacy Sandbox Enrollment/Attestations.
-COMPONENT_EXPORT(PRIVACY_SANDBOX_FEATURES)
-BASE_DECLARE_FEATURE(kEnforcePrivacySandboxAttestations);
-
-// Enable the Privacy Sandbox Attestations to default allow when the
-// attestations map is absent.
-COMPONENT_EXPORT(PRIVACY_SANDBOX_FEATURES)
-BASE_DECLARE_FEATURE(kDefaultAllowPrivacySandboxAttestations);
-
 // If true, the Ad Topics, Site Suggested Ads, and Ad Measurement API prefs are
 // set to false for users on startup. The UX to access these Ad Privacy settings
 // will be removed from all surfaces.

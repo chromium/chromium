@@ -8,12 +8,6 @@
 
 namespace privacy_sandbox {
 
-BASE_FEATURE(kEnforcePrivacySandboxAttestations,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kDefaultAllowPrivacySandboxAttestations,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kPrivacySandboxAdPrivacyUxDeprecation,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
