@@ -395,18 +395,16 @@ void PrivateVerificationTokensService::DeleteTokensByFilter(
 }
 
 void PrivateVerificationTokensService::MaybeFetchTokens(
-    const GURL& request_url,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
+    const GURL& request_url) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  if (is_shutting_down_ || !url_loader_factory) {
+  if (is_shutting_down_ || !url_loader_factory_) {
     return;
   }
 
   if (!is_initialized()) {
     pending_operations_.push_back(
         base::BindOnce(&PrivateVerificationTokensService::MaybeFetchTokens,
-                       weak_ptr_factory_.GetWeakPtr(), request_url,
-                       std::move(url_loader_factory)));
+                       weak_ptr_factory_.GetWeakPtr(), request_url));
     return;
   }
 
@@ -444,8 +442,7 @@ void PrivateVerificationTokensService::MaybeFetchTokens(
     return;
   }
 
-  StartTokenFetchForIssuer(issuer, config, std::move(url_loader_factory),
-                           /*is_proxied=*/false);
+  StartTokenFetchForIssuer(issuer, config, /*is_proxied=*/false);
 }
 
 void PrivateVerificationTokensService::MaybeScheduleOrRunProxiedTokenFetch() {
@@ -494,17 +491,16 @@ void PrivateVerificationTokensService::MaybeFetchProxiedTokensForAllIssuers() {
     if (active_fetchers_.contains(issuer)) {
       continue;
     }
-    StartTokenFetchForIssuer(issuer, config, url_loader_factory_,
-                             /*is_proxied=*/true);
+    StartTokenFetchForIssuer(issuer, config, /*is_proxied=*/true);
   }
 }
 
 void PrivateVerificationTokensService::StartTokenFetchForIssuer(
     const url::Origin& issuer,
     const private_verification_tokens::IssuerConfig& config,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
     bool is_proxied) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+  CHECK(url_loader_factory_);
   auto params = private_verification_tokens::GetParametersForVersion(
       config.public_key.version());
   if (!params.has_value()) {
@@ -539,11 +535,11 @@ void PrivateVerificationTokensService::StartTokenFetchForIssuer(
             config.issuer_request_url,
             GURL(private_verification_tokens::kPrivateVerificationTokensProxyUrl
                      .Get()),
-            url_loader_factory->Clone(), params->max_response_body_size);
+            url_loader_factory_->Clone(), params->max_response_body_size);
   } else {
     fetcher =
         private_verification_tokens::PrivateVerificationTokensFetcher::Create(
-            config.issuer_request_url, url_loader_factory->Clone(),
+            config.issuer_request_url, url_loader_factory_->Clone(),
             params->max_response_body_size);
   }
   if (!fetcher) {

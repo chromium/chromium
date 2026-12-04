@@ -42,7 +42,6 @@
 #include "net/url_request/redirect_util.h"
 #include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/resource_request.h"
-#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -78,11 +77,9 @@ class PrivateVerificationTokensURLLoaderThrottleTest : public testing::Test {
     service_ = PrivateVerificationTokensService::Create(
         temp_dir_.GetPath(),
         HostContentSettingsMapFactory::GetForProfile(&profile_),
-        template_url_service_test_util_->model());
+        template_url_service_test_util_->model(),
+        test_url_loader_factory_.GetSafeWeakWrapper());
     ASSERT_TRUE(service_);
-    shared_url_loader_factory_ =
-        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-            &test_url_loader_factory_);
   }
 
   void TearDown() override {
@@ -96,9 +93,6 @@ class PrivateVerificationTokensURLLoaderThrottleTest : public testing::Test {
   TestingProfile* profile() { return &profile_; }
   network::TestURLLoaderFactory& test_url_loader_factory() {
     return test_url_loader_factory_;
-  }
-  scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory() {
-    return shared_url_loader_factory_;
   }
 
   std::vector<private_verification_tokens::PrivateVerificationTokensToken>
@@ -268,23 +262,21 @@ class PrivateVerificationTokensURLLoaderThrottleTest : public testing::Test {
   TestingProfile profile_;
   std::unique_ptr<TemplateURLServiceFactoryTestUtil>
       template_url_service_test_util_;
-  std::unique_ptr<PrivateVerificationTokensService> service_;
   network::TestURLLoaderFactory test_url_loader_factory_;
-  scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory_;
+  std::unique_ptr<PrivateVerificationTokensService> service_;
 };
 
 TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
        Create_NullService_ReturnsNull) {
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      /*pvt_service=*/nullptr, profile()->GetWeakPtr(),
-      shared_url_loader_factory());
+      /*pvt_service=*/nullptr, profile()->GetWeakPtr());
   EXPECT_EQ(throttle, nullptr);
 }
 
 TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
        Create_ValidService_ReturnsThrottle) {
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   EXPECT_NE(throttle, nullptr);
 }
 
@@ -300,7 +292,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -320,7 +312,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   DestroyService();
@@ -340,7 +332,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://c.net/index"));
@@ -360,8 +352,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
       service(),
-      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true)->GetWeakPtr(),
-      shared_url_loader_factory());
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true)->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://c.net/index"));
@@ -378,7 +369,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://c.net/index"));
@@ -398,7 +389,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -419,7 +410,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -439,7 +430,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -461,7 +452,7 @@ TEST_F(
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -482,7 +473,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -503,7 +494,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -527,7 +518,7 @@ TEST_F(
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -543,7 +534,7 @@ TEST_F(
 TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
        WillRedirectRequest_AddsTokenHeaderToRemovedHeaders) {
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   net::RedirectInfo redirect_info;
@@ -568,7 +559,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -600,7 +591,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -630,7 +621,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -664,7 +655,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -699,7 +690,7 @@ TEST_F(
   SetTestIssuerConfig(service());
 
   auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(throttle);
 
   // 1. Initial request starts for top-level navigation to a.com.
@@ -744,7 +735,7 @@ TEST_F(
           url::Origin::Create(request.url));
 
   auto restart_throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), profile()->GetWeakPtr(), shared_url_loader_factory());
+      service(), profile()->GetWeakPtr());
   ASSERT_TRUE(restart_throttle);
 
   restart_throttle->WillStartRequest(&request, &defer);
@@ -770,7 +761,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
 
   // 1. Initial request gets a token.
   auto throttle1 = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), otr_profile->GetWeakPtr(), shared_url_loader_factory());
+      service(), otr_profile->GetWeakPtr());
   ASSERT_TRUE(throttle1);
 
   auto request1 =
@@ -792,7 +783,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   // 3. Second request for the same issuer should still get a token because the
   // first one wasn't sent.
   auto throttle2 = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), otr_profile->GetWeakPtr(), shared_url_loader_factory());
+      service(), otr_profile->GetWeakPtr());
   ASSERT_TRUE(throttle2);
 
   auto request2 =
@@ -825,7 +816,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
 
   // 1. Initial request gets a token.
   auto throttle1 = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), otr_profile->GetWeakPtr(), shared_url_loader_factory());
+      service(), otr_profile->GetWeakPtr());
   ASSERT_TRUE(throttle1);
 
   auto request1 =
@@ -847,7 +838,7 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   // 3. Second request for the same issuer should NOT get a token due to OTR
   // tracking limiting logic.
   auto throttle2 = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), otr_profile->GetWeakPtr(), shared_url_loader_factory());
+      service(), otr_profile->GetWeakPtr());
   ASSERT_TRUE(throttle2);
 
   auto request2 =
@@ -860,8 +851,8 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
 
 TEST_F(PrivateVerificationTokensURLLoaderThrottleTest, Metrics_FeatureActive) {
   base::HistogramTester histogram_tester;
-  auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), nullptr, shared_url_loader_factory());
+  auto throttle =
+      PrivateVerificationTokensURLLoaderThrottle::Create(service(), nullptr);
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));
@@ -880,8 +871,8 @@ TEST_F(PrivateVerificationTokensURLLoaderThrottleTest,
   StoreTestTokens(service());
   SetTestIssuerConfig(service());
 
-  auto throttle = PrivateVerificationTokensURLLoaderThrottle::Create(
-      service(), nullptr, shared_url_loader_factory());
+  auto throttle =
+      PrivateVerificationTokensURLLoaderThrottle::Create(service(), nullptr);
   ASSERT_TRUE(throttle);
 
   auto request = CreateTopLevelNavigationRequest(GURL("https://r1.a.com/page"));

@@ -116,9 +116,7 @@ class PrivateVerificationTokensService : public KeyedService {
 
   // Triggers fetching tokens for request_url if request_url origin is a
   // registered issuer and token count is low.
-  void MaybeFetchTokens(
-      const GURL& request_url,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
+  void MaybeFetchTokens(const GURL& request_url);
 
   // Gets a token for the specified redeemer_origin. Returns a pair of
   // (token_id, base64_encoded_token) if available. Does not delete or remove
@@ -168,7 +166,6 @@ class PrivateVerificationTokensService : public KeyedService {
   void StartTokenFetchForIssuer(
       const url::Origin& issuer,
       const private_verification_tokens::IssuerConfig& config,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       bool is_proxied);
 
   bool IsAntiAbuseEnabled(const url::Origin& issuer) const;

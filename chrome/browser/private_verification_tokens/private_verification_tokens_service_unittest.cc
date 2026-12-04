@@ -915,8 +915,7 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
   SetTestIssuerConfig(service());
   SetDSEOrigin("https://c.net");
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  test_url_loader_factory.SetInterceptor(
+  test_url_loader_factory().SetInterceptor(
       base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
         EXPECT_EQ(request.url, GURL("https://c.net/some/issue/path"));
         std::string request_body;
@@ -934,13 +933,12 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
             rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
             /*hidden_metadata=*/0);
         ASSERT_TRUE(response.has_value());
-        test_url_loader_factory.AddResponse(
+        test_url_loader_factory().AddResponse(
             request.url.spec(),
             std::string(response->begin(), response->end()));
       }));
 
-  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"));
 
   WaitForTokensStored(service());
 
@@ -1137,8 +1135,7 @@ TEST_F(
   service()->StoreTokens(std::move(proxied_tokens), store_future.GetCallback());
   EXPECT_TRUE(store_future.Wait());
 
-  network::TestURLLoaderFactory direct_loader_factory;
-  direct_loader_factory.SetInterceptor(
+  test_url_loader_factory().SetInterceptor(
       base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
         EXPECT_EQ(request.url, GURL("https://c.net/some/issue/path"));
         EXPECT_EQ(request.credentials_mode,
@@ -1161,13 +1158,12 @@ TEST_F(
             rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
             /*hidden_metadata=*/0);
         ASSERT_TRUE(response.has_value());
-        direct_loader_factory.AddResponse(
+        test_url_loader_factory().AddResponse(
             request.url.spec(),
             std::string(response->begin(), response->end()));
       }));
 
-  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"),
-                              direct_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"));
   WaitForTokensStored(service());
 
   base::test::TestFuture<std::vector<private_verification_tokens::TokenWithId>>
@@ -1440,11 +1436,9 @@ TEST_F(PrivateVerificationTokensServiceTest,
   service()->StoreTokens(std::move(tokens), future.GetCallback());
   EXPECT_TRUE(future.Wait());
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"));
 
-  EXPECT_EQ(test_url_loader_factory.NumPending(), 0);
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 
 TEST_F(PrivateVerificationTokensServiceTest,
@@ -1454,12 +1448,10 @@ TEST_F(PrivateVerificationTokensServiceTest,
 
   // Store starts with 1 token for a.com. With batch_size 2, 1 <= (2/2 = 1), so
   // fetch is triggered.
-  network::TestURLLoaderFactory test_url_loader_factory;
-  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"));
 
-  EXPECT_EQ(test_url_loader_factory.NumPending(), 1);
-  EXPECT_EQ(test_url_loader_factory.GetPendingRequest(0)->request.url,
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 1);
+  EXPECT_EQ(test_url_loader_factory().GetPendingRequest(0)->request.url,
             GURL("https://a.com/pvt/issue"));
 }
 
@@ -1504,8 +1496,7 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
   service()->SetIssuerConfig(config);
   SetDSEOrigin("https://max-batch.com");
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  test_url_loader_factory.SetInterceptor(
+  test_url_loader_factory().SetInterceptor(
       base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
         EXPECT_EQ(request.url, GURL("https://max-batch.com/pvt/issue"));
         std::string request_body;
@@ -1522,13 +1513,12 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
             rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
             /*hidden_metadata=*/0);
         ASSERT_TRUE(response.has_value());
-        test_url_loader_factory.AddResponse(
+        test_url_loader_factory().AddResponse(
             request.url.spec(),
             std::string(response->begin(), response->end()));
       }));
 
-  service()->MaybeFetchTokens(GURL("https://max-batch.com/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://max-batch.com/pvt/issue"));
 
   WaitForTokensStored(service());
 
@@ -1544,11 +1534,9 @@ TEST_F(PrivateVerificationTokensServiceTest,
   WaitForInitialization(service());
   SetTestIssuerConfig(service());
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  service()->MaybeFetchTokens(GURL("https://unregistered.com/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://unregistered.com/pvt/issue"));
 
-  EXPECT_EQ(test_url_loader_factory.NumPending(), 0);
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 
 TEST_F(PrivateVerificationTokensServiceTest,
@@ -1562,19 +1550,27 @@ TEST_F(PrivateVerificationTokensServiceTest,
                                       ContentSettingsType::ANTI_ABUSE,
                                       CONTENT_SETTING_BLOCK);
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"));
 
-  EXPECT_EQ(test_url_loader_factory.NumPending(), 0);
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 
 TEST_F(PrivateVerificationTokensServiceTest,
        MaybeFetchTokens_NullFactory_DoesNothing) {
-  WaitForInitialization(service());
-  SetTestIssuerConfig(service());
+  base::ScopedTempDir fresh_dir;
+  ASSERT_TRUE(fresh_dir.CreateUniqueTempDir());
+  auto service_without_factory = PrivateVerificationTokensService::Create(
+      fresh_dir.GetPath(),
+      HostContentSettingsMapFactory::GetForProfile(profile()),
+      template_url_service(), /*url_loader_factory=*/nullptr);
+  ASSERT_TRUE(service_without_factory);
+  WaitForInitialization(service_without_factory.get());
+  SetDSEOrigin("https://c.net");
+  SetTestIssuerConfig(service_without_factory.get());
 
-  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"), nullptr);
+  service_without_factory->MaybeFetchTokens(GURL("https://c.net/pvt/issue"));
+
+  service_without_factory->Shutdown();
 }
 
 TEST_F(PrivateVerificationTokensServiceTest,
@@ -1584,11 +1580,9 @@ TEST_F(PrivateVerificationTokensServiceTest,
 
   service()->Shutdown();
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"));
 
-  EXPECT_EQ(test_url_loader_factory.NumPending(), 0);
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 
 TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
@@ -1596,8 +1590,7 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
   SetTestIssuerConfig(service());
   SetDSEOrigin("https://c.net");
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  test_url_loader_factory.SetInterceptor(
+  test_url_loader_factory().SetInterceptor(
       base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
         EXPECT_EQ(request.url, GURL("https://c.net/some/issue/path"));
         std::string request_body;
@@ -1614,13 +1607,12 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
             rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
             /*hidden_metadata=*/0);
         ASSERT_TRUE(response.has_value());
-        test_url_loader_factory.AddResponse(
+        test_url_loader_factory().AddResponse(
             request.url.spec(),
             std::string(response->begin(), response->end()));
       }));
 
-  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"));
 
   // Not initialized yet, so no fetch should be completed yet.
   EXPECT_FALSE(service()->is_initialized());
@@ -1646,11 +1638,9 @@ TEST_F(PrivateVerificationTokensServiceTest,
   base::TimeDelta advance_delta = expiration - base::Time::Now();
   AdvanceTime(advance_delta);
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"));
 
-  EXPECT_EQ(test_url_loader_factory.NumPending(), 0);
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 
 TEST_F(PrivateVerificationTokensServiceTest,
@@ -1770,8 +1760,7 @@ TEST_F(PrivateVerificationTokensServiceTest, MaybeFetchTokens_Metrics_Success) {
   WaitForInitialization(service());
   SetTestIssuerConfig(service());
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  test_url_loader_factory.SetInterceptor(
+  test_url_loader_factory().SetInterceptor(
       base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
         EXPECT_EQ(request.url, GURL("https://a.com/pvt/issue"));
         std::string request_body;
@@ -1788,13 +1777,12 @@ TEST_F(PrivateVerificationTokensServiceTest, MaybeFetchTokens_Metrics_Success) {
             rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
             /*hidden_metadata=*/0);
         ASSERT_TRUE(response.has_value());
-        test_url_loader_factory.AddResponse(
+        test_url_loader_factory().AddResponse(
             request.url.spec(),
             std::string(response->begin(), response->end()));
       }));
 
-  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"));
 
   WaitForTokensStored(service());
 
@@ -1818,13 +1806,11 @@ TEST_F(PrivateVerificationTokensServiceTest,
   WaitForInitialization(service());
   SetTestIssuerConfig(service());
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  test_url_loader_factory.AddResponse(
+  test_url_loader_factory().AddResponse(
       GURL("https://a.com/pvt/issue"), network::mojom::URLResponseHead::New(),
       /*content=*/"", network::URLLoaderCompletionStatus(net::ERR_FAILED));
 
-  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"));
   // We use RunUntilIdle() here instead of base::test::RunUntil() because
   // TestURLLoaderFactory posts trailing asynchronous Mojo peer closure tasks
   // when a loader is destroyed. Since these failure tests bypass the natural
@@ -1846,12 +1832,10 @@ TEST_F(PrivateVerificationTokensServiceTest,
   WaitForInitialization(service());
   SetTestIssuerConfig(service());
 
-  network::TestURLLoaderFactory test_url_loader_factory;
-  test_url_loader_factory.AddResponse("https://a.com/pvt/issue",
-                                      "invalid_short_body");
+  test_url_loader_factory().AddResponse("https://a.com/pvt/issue",
+                                        "invalid_short_body");
 
-  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"),
-                              test_url_loader_factory.GetSafeWeakWrapper());
+  service()->MaybeFetchTokens(GURL("https://a.com/pvt/issue"));
   // We use RunUntilIdle() here instead of base::test::RunUntil() because
   // TestURLLoaderFactory posts trailing asynchronous Mojo peer closure tasks
   // when a loader is destroyed. Since these failure tests bypass the natural

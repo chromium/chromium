@@ -18,7 +18,6 @@
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/resource_request.h"
-#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 
@@ -26,24 +25,19 @@
 std::unique_ptr<PrivateVerificationTokensURLLoaderThrottle>
 PrivateVerificationTokensURLLoaderThrottle::Create(
     PrivateVerificationTokensService* pvt_service,
-    base::WeakPtr<Profile> profile,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
-  if (!pvt_service || !url_loader_factory) {
+    base::WeakPtr<Profile> profile) {
+  if (!pvt_service) {
     return nullptr;
   }
   return base::WrapUnique(new PrivateVerificationTokensURLLoaderThrottle(
-      pvt_service->GetWeakPtr(), std::move(profile),
-      std::move(url_loader_factory)));
+      pvt_service->GetWeakPtr(), std::move(profile)));
 }
 
 PrivateVerificationTokensURLLoaderThrottle::
     PrivateVerificationTokensURLLoaderThrottle(
         base::WeakPtr<PrivateVerificationTokensService> pvt_service,
-        base::WeakPtr<Profile> profile,
-        scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
-    : pvt_service_(std::move(pvt_service)),
-      profile_(std::move(profile)),
-      url_loader_factory_(std::move(url_loader_factory)) {}
+        base::WeakPtr<Profile> profile)
+    : pvt_service_(std::move(pvt_service)), profile_(std::move(profile)) {}
 
 PrivateVerificationTokensURLLoaderThrottle::
     ~PrivateVerificationTokensURLLoaderThrottle() = default;
@@ -78,7 +72,7 @@ void PrivateVerificationTokensURLLoaderThrottle::WillStartRequest(
   // off the record.
   if (!request->request_initiator.has_value() &&
       (profile_ && !profile_->IsOffTheRecord())) {
-    pvt_service_->MaybeFetchTokens(request->url, url_loader_factory_);
+    pvt_service_->MaybeFetchTokens(request->url);
   }
 
   // Token Redemption: Check redemption conditions.

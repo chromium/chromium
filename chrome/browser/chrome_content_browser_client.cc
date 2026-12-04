@@ -6500,12 +6500,9 @@ ChromeContentBrowserClient::CreateURLLoaderThrottles(
       request.is_outermost_main_frame) {
     if (auto* pvt_service =
             PrivateVerificationTokensServiceFactory::GetForProfile(profile)) {
-      auto url_loader_factory = profile->GetDefaultStoragePartition()
-                                    ->GetURLLoaderFactoryForBrowserProcess();
       if (auto pvt_throttle =
               PrivateVerificationTokensURLLoaderThrottle::Create(
-                  pvt_service, profile->GetWeakPtr(),
-                  std::move(url_loader_factory))) {
+                  pvt_service, profile->GetWeakPtr())) {
         result.push_back(std::move(pvt_throttle));
       }
     }
