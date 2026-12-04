@@ -5560,4 +5560,180 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   EXPECT_EQ(user_data->GetSyncedThreadTitle(), std::nullopt);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ContextualTasksWebContentsUserDataMockTimeTest,
+       CaptureAndUploadTabContext_CaptureTimeoutCancelsAndUnblocksSubmit) {
+  ui::UnownedUserDataHost unowned_user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
+  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+  testing::NiceMock<MockTabListInterface> mock_tab_list;
+  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      unowned_user_data_host, mock_tab_list);
+  webui::SetBrowserWindowInterface(web_contents_, &mock_browser_window);
+
+  content::WebContents* tab_contents =
+      web_contents_factory_->CreateWebContents(profile_.get());
+  sessions::SessionTabHelper::CreateForWebContents(tab_contents,
+                                                   base::NullCallback());
+  const GURL tab_url("https://example.com/hung-context");
+  content::WebContentsTester::For(tab_contents)->NavigateAndCommit(tab_url);
+  const SessionID session_id =
+      sessions::SessionTabHelper::IdForTab(tab_contents);
+
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents()).WillByDefault(testing::Return(tab_contents));
+  ON_CALL(mock_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&mock_browser_window));
+  std::vector<tabs::TabInterface*> all_tabs = {&mock_tab};
+  ON_CALL(mock_tab_list, GetAllTabs())
+      .WillByDefault(testing::ReturnPointee(&all_tabs));
+
+  lens::TabContextualizationController::GetPageContextCallback held_callback;
+  StubTabContextualizationController tab_controller(
+      &mock_tab,
+      base::BindLambdaForTesting(
+          [&](lens::TabContextualizationController::GetPageContextCallback
+                  callback) { held_callback = std::move(callback); }));
+
+  auto session_handle = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  auto* mock_handle = session_handle.get();
+  ON_CALL(*mock_handle, CreateContextToken()).WillByDefault([mock_handle]() {
+    auto token = base::UnguessableToken::Create();
+    mock_handle->GetUploadedContextTokensForTesting().push_back(token);
+    return token;
+  });
+
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+  user_data->OnHandshakeComplete();
+
+  // Attach one already-ready tab alongside the hung tab so `ContextState`
+  // transitions from `kUploading` -> `kReady` when the hung capture times out.
+  const base::UnguessableToken ready_token = mock_handle->CreateContextToken();
+  mock_handle->AttachTabPendingUpload(
+      ready_token, 777, GURL("https://example.com/ready"), "Ready Tab");
+
+  std::vector<lens::ClientToSearchMessage> submit_responses;
+  user_data->SetSearchMessageDispatcherForTesting(base::BindLambdaForTesting(
+      [&](const lens::ClientToSearchMessage& message) {
+        if (message.has_on_submit_query_response()) {
+          submit_responses.push_back(message);
+        }
+      }));
+
+  // 1. A hung capture removes the timed-out tab from the session after 10s,
+  // transitions `ContextState` from `kUploading` -> `kReady`, and does not
+  // re-queue the hung tab into `QueryContextualizer` on a subsequent submit.
+  auto hung_result = CaptureAndUploadTabContext(
+      mock_tab.GetHandle().raw_value(), mock_handle, base::DoNothing(),
+      &mock_browser_window, user_data);
+  ASSERT_TRUE(hung_result.has_value());
+  ASSERT_TRUE(held_callback);
+  user_data->RecordTabIdMapping(mock_tab.GetHandle().raw_value(),
+                                session_id.id());
+  mock_handle->AttachTabPendingUpload(*hung_result, session_id.id(), tab_url,
+                                      "Hung Tab");
+  EXPECT_EQ(user_data->GetPageSearchDebugState().last_sent_context_state,
+            ContextualTasksWebContentsUserData::ContextState::kUploading);
+  EXPECT_EQ(tab_controller.get_page_context_calls(), 1);
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(user_data->GetPageSearchDebugState().last_sent_context_state,
+            ContextualTasksWebContentsUserData::ContextState::kReady);
+  EXPECT_FALSE(user_data->pending_context_uploads().contains(*hung_result));
+  EXPECT_FALSE(user_data->failed_context_uploads().contains(*hung_result));
+  EXPECT_FALSE(mock_handle->GetTabContextState().ContainsTab(session_id));
+
+  content::WebContentsTester::For(web_contents_)
+      ->TestDidReceiveMouseDownEvent();
+  user_data->HandleOnSubmitQueryRequest("post-timeout query");
+  ASSERT_EQ(submit_responses.size(), 1u);
+  EXPECT_FALSE(user_data->submit_pending());
+  EXPECT_EQ(tab_controller.get_page_context_calls(), 1);
+
+  // 2. Submitting while a hung capture is in flight also unblocks once the 10s
+  // capture timeout fires.
+  submit_responses.clear();
+  held_callback.Reset();
+  const base::UnguessableToken ready_token_2 =
+      mock_handle->CreateContextToken();
+  mock_handle->AttachTabPendingUpload(
+      ready_token_2, 778, GURL("https://example.com/ready2"), "Ready Tab 2");
+
+  auto hung_submit_result = CaptureAndUploadTabContext(
+      mock_tab.GetHandle().raw_value(), mock_handle, base::DoNothing(),
+      &mock_browser_window, user_data);
+  ASSERT_TRUE(hung_submit_result.has_value());
+  ASSERT_TRUE(held_callback);
+  mock_handle->AttachTabPendingUpload(*hung_submit_result, session_id.id(),
+                                      tab_url, "Hung Tab 2");
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  content::WebContentsTester::For(web_contents_)
+      ->TestDidReceiveMouseDownEvent();
+  user_data->HandleOnSubmitQueryRequest("hung capture query");
+  EXPECT_TRUE(submit_responses.empty());
+  EXPECT_TRUE(user_data->submit_pending());
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_EQ(submit_responses.size(), 1u);
+  EXPECT_FALSE(user_data->submit_pending());
+  EXPECT_EQ(tab_controller.get_page_context_calls(), 2);
+
+  // 3. Destroying `ContextualTasksWebContentsUserData` cancels pending captures
+  // on `TabContextualizationController`.
+  content::WebContents* loading_tab_contents =
+      web_contents_factory_->CreateWebContents(profile_.get());
+  sessions::SessionTabHelper::CreateForWebContents(loading_tab_contents,
+                                                   base::NullCallback());
+  content::WebContentsTester::For(loading_tab_contents)
+      ->NavigateAndCommit(GURL("https://example.com/loading"));
+  content::WebContentsTester::For(loading_tab_contents)->TestSetIsLoading(true);
+
+  tabs::MockTabInterface loading_mock_tab;
+  ON_CALL(loading_mock_tab, GetContents())
+      .WillByDefault(testing::Return(loading_tab_contents));
+  lens::TabContextualizationController real_controller(&loading_mock_tab);
+
+  std::unique_ptr<content::WebContents> panel_contents(
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr));
+  auto panel_session_handle = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  auto* panel_mock_handle = panel_session_handle.get();
+  ON_CALL(*panel_mock_handle, CreateContextToken())
+      .WillByDefault([panel_mock_handle]() {
+        auto token = base::UnguessableToken::Create();
+        panel_mock_handle->GetUploadedContextTokensForTesting().push_back(
+            token);
+        return token;
+      });
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
+      panel_contents.get())
+      ->SetTaskSession(std::nullopt, std::move(panel_session_handle),
+                       /*input_state_model=*/nullptr);
+  auto* panel_user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_contents.get());
+  auto teardown_token = CaptureAndUploadTabContext(
+      loading_mock_tab.GetHandle().raw_value(), panel_mock_handle,
+      base::DoNothing(), /*browser_window_interface=*/nullptr, panel_user_data);
+  ASSERT_TRUE(teardown_token.has_value());
+
+  panel_contents.reset();
+  EXPECT_FALSE(real_controller.CancelPageContextRequest(*teardown_token));
+
+  user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
+  webui::SetBrowserWindowInterface(web_contents_, nullptr);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 }  // namespace contextual_tasks

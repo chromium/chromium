@@ -21,6 +21,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
@@ -32,6 +33,10 @@
 #include "url/gurl.h"
 
 class PrefService;
+
+namespace base {
+class OneShotTimer;
+}  // namespace base
 
 namespace contextual_tasks {
 struct ThreadTurn;
@@ -282,6 +287,33 @@ class ContextualSearchSessionHandle {
   // `StartTabContextUploadFlow`, using the returned token, is required to start
   // the upload with the contextual input data.
   virtual base::UnguessableToken CreateContextToken();
+
+  static constexpr base::TimeDelta kDefaultTabContextCaptureTimeout =
+      base::Seconds(10);
+
+  // Registers an in-flight tab page-context capture for `context_token` with a
+  // bounded timeout. `cancel_callback` is invoked if the capture is cancelled
+  // (on token removal, `ClearFiles()`, teardown, or timeout).
+  // `on_timeout_callback` is invoked after cancellation and token removal when
+  // the capture times out.
+  void RegisterPendingTabContextCapture(
+      const base::UnguessableToken& context_token,
+      base::OnceClosure cancel_callback,
+      base::OnceClosure on_timeout_callback,
+      base::TimeDelta timeout = kDefaultTabContextCaptureTimeout);
+
+  // Marks a pending tab page-context capture as completed without running its
+  // cancel or timeout callbacks. Returns true if a pending capture existed.
+  bool CompletePendingTabContextCapture(
+      const base::UnguessableToken& context_token);
+
+  // Cancels a pending tab page-context capture if one exists, running its
+  // `cancel_callback`. Returns true if a pending capture existed.
+  bool CancelPendingTabContextCapture(
+      const base::UnguessableToken& context_token);
+
+  // Cancels all pending tab page-context captures.
+  void CancelAllPendingTabContextCaptures();
 
   // Adds a file to the context controller and starts the file upload flow. The
   // file token must have been previously returned by `CreateContextToken`.
@@ -775,6 +807,23 @@ class ContextualSearchSessionHandle {
 
   // The current URL of the composebox/AIM WebContents for this session.
   GURL current_url_;
+
+  struct PendingTabContextCapture {
+    PendingTabContextCapture();
+    PendingTabContextCapture(PendingTabContextCapture&&) noexcept;
+    PendingTabContextCapture& operator=(PendingTabContextCapture&&) noexcept;
+    ~PendingTabContextCapture();
+
+    base::OnceClosure cancel_callback;
+    base::OnceClosure on_timeout_callback;
+    std::unique_ptr<base::OneShotTimer> timer;
+  };
+
+  void OnPendingTabContextCaptureTimeout(
+      const base::UnguessableToken& context_token);
+
+  base::flat_map<base::UnguessableToken, PendingTabContextCapture>
+      pending_tab_context_captures_;
 
   // This needs to be the last member to ensure all outstanding WeakPtrs are
   // invalidated before the rest of the members.

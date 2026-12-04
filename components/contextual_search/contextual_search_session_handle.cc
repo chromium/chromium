@@ -18,6 +18,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
+#include "base/timer/timer.h"
 #include "base/unguessable_token.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
@@ -216,6 +217,16 @@ bool IsPdfFileInfo(const FileInfo& info) {
 
 }  // namespace
 
+ContextualSearchSessionHandle::PendingTabContextCapture::
+    PendingTabContextCapture() = default;
+ContextualSearchSessionHandle::PendingTabContextCapture::
+    PendingTabContextCapture(PendingTabContextCapture&&) noexcept = default;
+ContextualSearchSessionHandle::PendingTabContextCapture&
+ContextualSearchSessionHandle::PendingTabContextCapture::operator=(
+    PendingTabContextCapture&&) noexcept = default;
+ContextualSearchSessionHandle::PendingTabContextCapture::
+    ~PendingTabContextCapture() = default;
+
 ContextualSearchSessionHandle::ContextualSearchSessionHandle(
     base::WeakPtr<ContextualSearchService> service,
     const base::UnguessableToken& session_id,
@@ -225,6 +236,7 @@ ContextualSearchSessionHandle::ContextualSearchSessionHandle(
       invocation_source_(invocation_source) {}
 
 ContextualSearchSessionHandle::~ContextualSearchSessionHandle() {
+  CancelAllPendingTabContextCaptures();
   if (service_) {
     service_->ReleaseSession(session_id_);
   }
@@ -318,6 +330,68 @@ base::UnguessableToken ContextualSearchSessionHandle::CreateContextToken() {
   base::UnguessableToken file_token = base::UnguessableToken::Create();
   uploaded_context_tokens_.push_back(file_token);
   return file_token;
+}
+
+void ContextualSearchSessionHandle::RegisterPendingTabContextCapture(
+    const base::UnguessableToken& context_token,
+    base::OnceClosure cancel_callback,
+    base::OnceClosure on_timeout_callback,
+    base::TimeDelta timeout) {
+  CancelPendingTabContextCapture(context_token);
+  PendingTabContextCapture capture;
+  capture.cancel_callback = std::move(cancel_callback);
+  capture.on_timeout_callback = std::move(on_timeout_callback);
+  capture.timer = std::make_unique<base::OneShotTimer>();
+  capture.timer->Start(
+      FROM_HERE, timeout,
+      base::BindOnce(
+          &ContextualSearchSessionHandle::OnPendingTabContextCaptureTimeout,
+          weak_ptr_factory_.GetWeakPtr(), context_token));
+  pending_tab_context_captures_.insert_or_assign(context_token,
+                                                 std::move(capture));
+}
+
+bool ContextualSearchSessionHandle::CompletePendingTabContextCapture(
+    const base::UnguessableToken& context_token) {
+  return pending_tab_context_captures_.erase(context_token) > 0;
+}
+
+bool ContextualSearchSessionHandle::CancelPendingTabContextCapture(
+    const base::UnguessableToken& context_token) {
+  auto it = pending_tab_context_captures_.find(context_token);
+  if (it == pending_tab_context_captures_.end()) {
+    return false;
+  }
+  PendingTabContextCapture capture = std::move(it->second);
+  pending_tab_context_captures_.erase(it);
+  if (capture.cancel_callback) {
+    std::move(capture.cancel_callback).Run();
+  }
+  return true;
+}
+
+void ContextualSearchSessionHandle::CancelAllPendingTabContextCaptures() {
+  while (!pending_tab_context_captures_.empty()) {
+    base::UnguessableToken token = pending_tab_context_captures_.begin()->first;
+    CancelPendingTabContextCapture(token);
+  }
+}
+
+void ContextualSearchSessionHandle::OnPendingTabContextCaptureTimeout(
+    const base::UnguessableToken& context_token) {
+  auto it = pending_tab_context_captures_.find(context_token);
+  if (it == pending_tab_context_captures_.end()) {
+    return;
+  }
+  PendingTabContextCapture capture = std::move(it->second);
+  pending_tab_context_captures_.erase(it);
+  if (capture.cancel_callback) {
+    std::move(capture.cancel_callback).Run();
+  }
+  RemoveUploadedContextToken(context_token);
+  if (capture.on_timeout_callback) {
+    std::move(capture.on_timeout_callback).Run();
+  }
 }
 
 void ContextualSearchSessionHandle::StartFileContextUploadFlow(
@@ -565,6 +639,7 @@ void ContextualSearchSessionHandle::StartModalityChipUploadFlow(
 
 bool ContextualSearchSessionHandle::DeleteFile(
     const base::UnguessableToken& file_token) {
+  CancelPendingTabContextCapture(file_token);
   auto* context_controller = GetController();
   if (!context_controller) {
     return false;
@@ -701,11 +776,13 @@ bool ContextualSearchSessionHandle::DeleteFile(
 
 bool ContextualSearchSessionHandle::RemoveUploadedContextToken(
     const base::UnguessableToken& file_token) {
+  CancelPendingTabContextCapture(file_token);
   RemoveAttachedTabForToken(file_token);
   return std::erase(uploaded_context_tokens_, file_token) > 0;
 }
 
 void ContextualSearchSessionHandle::ClearFiles(bool query_submitted) {
+  CancelAllPendingTabContextCaptures();
   if (query_submitted) {
     // When submitting query, always track tab tokens as 'persisted tabs'
     // in `tab_context_.attached` before clearing them from

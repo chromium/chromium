@@ -518,42 +518,70 @@ CaptureAndUploadTabContext(
     user_data->OnTabContextUploadStarted(context_token);
   }
 
-  tab_contextualization_controller->GetPageContext(base::BindOnce(
-      [](base::UnguessableToken context_token,
-         base::WeakPtr<contextual_search::ContextualSearchSessionHandle>
-             session_handle,
-         base::WeakPtr<ContextualTasksWebContentsUserData> user_data,
-         base::RepeatingClosure on_context_uploaded,
-         std::unique_ptr<lens::ContextualInputData> page_content_data) {
-        if (!session_handle) {
-          return;
-        }
-        auto uploaded_context_tokens =
-            session_handle->GetUploadedContextTokens();
-        if (std::ranges::find(uploaded_context_tokens, context_token) ==
-            uploaded_context_tokens.end()) {
-          return;
-        }
-        if (!page_content_data) {
-          if (user_data) {
-            user_data->OnContextUploadStatusChanged(
-                context_token, lens::MimeType::kUnknown,
-                contextual_search::ContextUploadStatus::kValidationFailed,
-                contextual_search::ContextUploadErrorType::
-                    kBrowserProcessingError);
-          }
-          return;
-        }
-        session_handle->StartTabContextUploadFlow(context_token,
-                                                  std::move(page_content_data),
-                                                  CreateImageEncodingOptions());
-        if (on_context_uploaded) {
-          on_context_uploaded.Run();
-        }
-      },
-      context_token, session_handle->AsWeakPtr(),
-      user_data ? user_data->AsWeakPtr() : nullptr,
-      std::move(on_context_uploaded)));
+  session_handle->RegisterPendingTabContextCapture(
+      context_token,
+      base::BindOnce(
+          [](int32_t tab_id, base::UnguessableToken context_token) {
+            if (tabs::TabInterface* tab = tabs::TabHandle(tab_id).Get()) {
+              if (auto* controller =
+                      lens::TabContextualizationController::From(tab)) {
+                controller->CancelPageContextRequest(context_token);
+              }
+            }
+          },
+          tab_id, context_token),
+      base::BindOnce(
+          [](int32_t tab_id,
+             base::WeakPtr<ContextualTasksWebContentsUserData> user_data,
+             base::UnguessableToken context_token) {
+            if (user_data) {
+              RemoveTabUnderline(tab_id, user_data->GetBrowserWindowInterface(),
+                                 &user_data->GetWebContents());
+              user_data->DeleteContext(context_token);
+              user_data->NotifyExtensionFramesTabContextUpdated();
+            }
+          },
+          tab_id, user_data ? user_data->AsWeakPtr() : nullptr, context_token));
+
+  tab_contextualization_controller->GetPageContext(
+      base::BindOnce(
+          [](base::UnguessableToken context_token,
+             base::WeakPtr<contextual_search::ContextualSearchSessionHandle>
+                 session_handle,
+             base::WeakPtr<ContextualTasksWebContentsUserData> user_data,
+             base::RepeatingClosure on_context_uploaded,
+             std::unique_ptr<lens::ContextualInputData> page_content_data) {
+            if (!session_handle) {
+              return;
+            }
+            session_handle->CompletePendingTabContextCapture(context_token);
+            auto uploaded_context_tokens =
+                session_handle->GetUploadedContextTokens();
+            if (std::ranges::find(uploaded_context_tokens, context_token) ==
+                uploaded_context_tokens.end()) {
+              return;
+            }
+            if (!page_content_data) {
+              if (user_data) {
+                user_data->OnContextUploadStatusChanged(
+                    context_token, lens::MimeType::kUnknown,
+                    contextual_search::ContextUploadStatus::kValidationFailed,
+                    contextual_search::ContextUploadErrorType::
+                        kBrowserProcessingError);
+              }
+              return;
+            }
+            session_handle->StartTabContextUploadFlow(
+                context_token, std::move(page_content_data),
+                CreateImageEncodingOptions());
+            if (on_context_uploaded) {
+              on_context_uploaded.Run();
+            }
+          },
+          context_token, session_handle->AsWeakPtr(),
+          user_data ? user_data->AsWeakPtr() : nullptr,
+          std::move(on_context_uploaded)),
+      context_token);
 
   return base::ok(context_token);
 }
