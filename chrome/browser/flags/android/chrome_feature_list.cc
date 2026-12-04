@@ -493,7 +493,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kPersistAcrossRebootsDebugLogs,
     &kPictureInPictureMovesToolbarAndroid,
     &kPreconnectOnTabCreation,
-    &kPriceChangeModule,
     &kPrintFallbackToPrimaryMainFrame,
     &kPrintSelectionMenu,
     &kProtectRecentlyVisibleTab,
@@ -983,7 +982,6 @@ BASE_FEATURE(kPersistAcrossReboots, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kPersistAcrossRebootsDebugLogs, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kPictureInPictureMovesToolbarAndroid, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kPreconnectOnTabCreation, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kPriceChangeModule, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kPrintFallbackToPrimaryMainFrame, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kPrintSelectionMenu, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kProtectRecentlyVisibleTab, base::FEATURE_DISABLED_BY_DEFAULT);

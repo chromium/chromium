@@ -16,7 +16,6 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
@@ -204,9 +203,7 @@ public class ShoppingPersistedTabDataService implements Destroyable {
             return;
         }
         assert mInitialized;
-        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.PRICE_CHANGE_MODULE)
-                || mTabsWithPriceDrop.size() == 0
-                || !mInitialized) {
+        if (mTabsWithPriceDrop.size() == 0 || !mInitialized) {
             callback.onResult(new ArrayList<>());
             return;
         }
@@ -217,7 +214,7 @@ public class ShoppingPersistedTabDataService implements Destroyable {
         List<PriceChangeItem> results = new ArrayList<>();
 
         for (Tab tab : currentTabsWithPriceDrop) {
-            ShoppingPersistedTabData.from(
+            ShoppingPersistedTabData.fromWithoutDelayedInit(
                     tab,
                     result -> {
                         if (mIsDestroyed) {
@@ -234,9 +231,7 @@ public class ShoppingPersistedTabDataService implements Destroyable {
                         if (counter.incrementAndGet() == tabCount) {
                             callback.onResult(sortShoppingPersistedTabDataWithPriceDrops(results));
                         }
-                    },
-                    ChromeFeatureList.sPriceChangeModuleSkipShoppingPersistedTabDataDelayedInit
-                            .getValue());
+                    });
         }
     }
 

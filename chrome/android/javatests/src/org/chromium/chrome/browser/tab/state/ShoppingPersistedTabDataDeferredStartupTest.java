@@ -41,7 +41,7 @@ import java.util.concurrent.Semaphore;
 
 /** Tests the deferred startup of {@link ShoppingPersistedTabData} */
 @RunWith(BaseJUnit4ClassRunner.class)
-@EnableFeatures({ChromeFeatureList.PRICE_ANNOTATIONS, ChromeFeatureList.PRICE_CHANGE_MODULE})
+@EnableFeatures(ChromeFeatureList.PRICE_ANNOTATIONS)
 @CommandLineFlags.Add(ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE)
 public class ShoppingPersistedTabDataDeferredStartupTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -149,7 +149,7 @@ public class ShoppingPersistedTabDataDeferredStartupTest {
     @Test
     @EnableFeatures(
             ChromeFeatureList.PRICE_ANNOTATIONS + ":return_empty_price_drops_until_init/true")
-    public void testSkipDelayedInitialization_NotSkip() {
+    public void testFromWithoutDelayedInit() {
         final Tab tab = ShoppingPersistedTabDataTestUtils.createTabOnUiThread(0, mProfileMock);
         ShoppingPersistedTabDataTestUtils.mockShoppingServiceResponse(
                 mShoppingService, tab.getUrl(), ShoppingServiceResponse.PRICE_DROP_1);
@@ -157,30 +157,7 @@ public class ShoppingPersistedTabDataDeferredStartupTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     ShoppingPersistedTabData.initialize(tab);
-                    ShoppingPersistedTabData.from(
-                            tab,
-                            (shoppingPersistedTabData) -> {
-                                Assert.assertNull(shoppingPersistedTabData);
-                                semaphore.release();
-                            },
-                            false);
-                });
-        ShoppingPersistedTabDataTestUtils.acquireSemaphore(semaphore);
-    }
-
-    @SmallTest
-    @Test
-    @EnableFeatures(
-            ChromeFeatureList.PRICE_ANNOTATIONS + ":return_empty_price_drops_until_init/true")
-    public void testSkipDelayedInitialization_Skip() {
-        final Tab tab = ShoppingPersistedTabDataTestUtils.createTabOnUiThread(0, mProfileMock);
-        ShoppingPersistedTabDataTestUtils.mockShoppingServiceResponse(
-                mShoppingService, tab.getUrl(), ShoppingServiceResponse.PRICE_DROP_1);
-        final Semaphore semaphore = new Semaphore(0);
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ShoppingPersistedTabData.initialize(tab);
-                    ShoppingPersistedTabData.from(
+                    ShoppingPersistedTabData.fromWithoutDelayedInit(
                             tab,
                             (shoppingPersistedTabData) -> {
                                 Assert.assertNotNull(shoppingPersistedTabData);
@@ -191,8 +168,7 @@ public class ShoppingPersistedTabDataDeferredStartupTest {
                                         ShoppingPersistedTabDataTestUtils.PRICE_MICROS,
                                         shoppingPersistedTabData.getPreviousPriceMicros());
                                 semaphore.release();
-                            },
-                            true);
+                            });
                 });
         ShoppingPersistedTabDataTestUtils.acquireSemaphore(semaphore);
     }
@@ -201,17 +177,16 @@ public class ShoppingPersistedTabDataDeferredStartupTest {
     @Test
     @EnableFeatures(
             ChromeFeatureList.PRICE_ANNOTATIONS + ":return_empty_price_drops_until_init/true")
-    public void testSkipDelayedInitialization_SkipForNullTab() {
+    public void testFromWithoutDelayedInit_NullTab() {
         final Semaphore semaphore = new Semaphore(0);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    ShoppingPersistedTabData.from(
+                    ShoppingPersistedTabData.fromWithoutDelayedInit(
                             null,
                             (shoppingPersistedTabData) -> {
                                 Assert.assertNull(shoppingPersistedTabData);
                                 semaphore.release();
-                            },
-                            true);
+                            });
                 });
         ShoppingPersistedTabDataTestUtils.acquireSemaphore(semaphore);
     }
@@ -220,20 +195,19 @@ public class ShoppingPersistedTabDataDeferredStartupTest {
     @Test
     @EnableFeatures(
             ChromeFeatureList.PRICE_ANNOTATIONS + ":return_empty_price_drops_until_init/true")
-    public void testSkipDelayedInitialization_SkipForDestroyedTab() {
+    public void testFromWithoutDelayedInit_DestroyedTab() {
         final Tab tab = mock(Tab.class);
         doReturn(true).when(tab).isDestroyed();
 
         final Semaphore semaphore = new Semaphore(0);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    ShoppingPersistedTabData.from(
+                    ShoppingPersistedTabData.fromWithoutDelayedInit(
                             tab,
                             (shoppingPersistedTabData) -> {
                                 Assert.assertNull(shoppingPersistedTabData);
                                 semaphore.release();
-                            },
-                            true);
+                            });
                 });
         ShoppingPersistedTabDataTestUtils.acquireSemaphore(semaphore);
     }

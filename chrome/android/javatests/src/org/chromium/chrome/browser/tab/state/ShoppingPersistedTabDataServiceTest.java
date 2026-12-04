@@ -28,9 +28,7 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.Features;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
@@ -186,7 +184,6 @@ public class ShoppingPersistedTabDataServiceTest {
 
     @Test
     @SmallTest
-    @Features.EnableFeatures({ChromeFeatureList.PRICE_CHANGE_MODULE})
     public void testGetAllShoppingPersistedTabDataWithPriceDrop() throws TimeoutException {
         // tab1 is not eligible as there is no price drop.
         MockTab tab1 = ShoppingPersistedTabDataTestUtils.createTabOnUiThread(123, mProfileMock);
@@ -219,7 +216,6 @@ public class ShoppingPersistedTabDataServiceTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mService.initialize(new HashSet<>(Arrays.asList(tab1, tab2, tab3)));
-                    ShoppingPersistedTabData.onDeferredStartup();
                     mService.getAllShoppingPersistedTabDataWithPriceDrop(
                             result -> {
                                 Assert.assertEquals(2, result.size());

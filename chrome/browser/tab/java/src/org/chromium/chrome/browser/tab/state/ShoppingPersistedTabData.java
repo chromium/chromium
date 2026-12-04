@@ -239,20 +239,15 @@ public class ShoppingPersistedTabData extends PersistedTabData {
                         }
                         mPriceDropMetricsLogger.logPriceDropMetrics(
                                 METRICS_IDENTIFIER_PREFIX, getTimeSinceTabLastOpenedMs(tab));
-                        if (ChromeFeatureList.isEnabled(ChromeFeatureList.PRICE_CHANGE_MODULE)) {
-                            service.notifyPriceDropStatus(tab, false);
-                        }
+                        service.notifyPriceDropStatus(tab, /* hasDrop= */ false);
                         return;
                     }
                     parsePriceTrackingDataProto(tab, info);
                     setLastUpdatedMs(System.currentTimeMillis());
                     mPriceDropMetricsLogger.logPriceDropMetrics(
                             METRICS_IDENTIFIER_PREFIX, getTimeSinceTabLastOpenedMs(tab));
-                    if (ChromeFeatureList.isEnabled(ChromeFeatureList.PRICE_CHANGE_MODULE)) {
-                        service.notifyPriceDropStatus(
-                                tab,
-                                ShoppingPersistedTabDataService.isDataEligibleForPriceDrop(this));
-                    }
+                    service.notifyPriceDropStatus(
+                            tab, ShoppingPersistedTabDataService.isDataEligibleForPriceDrop(this));
                     if (onCompleteForTesting != null) {
                         onCompleteForTesting.run();
                     }
@@ -375,16 +370,13 @@ public class ShoppingPersistedTabData extends PersistedTabData {
                             ShoppingPersistedTabData.from(innerTab);
                         }
                     }
-                    if (ChromeFeatureList.isEnabled(ChromeFeatureList.PRICE_CHANGE_MODULE)) {
-                        ShoppingPersistedTabDataService service =
-                                ShoppingPersistedTabDataService.getForProfile(
-                                        innerTab.getProfile());
-                        service.notifyPriceDropStatus(
-                                innerTab,
-                                !innerTab.isDestroyed()
-                                        && ShoppingPersistedTabDataService
-                                                .isDataEligibleForPriceDrop(res));
-                    }
+                    ShoppingPersistedTabDataService service =
+                            ShoppingPersistedTabDataService.getForProfile(innerTab.getProfile());
+                    service.notifyPriceDropStatus(
+                            innerTab,
+                            !innerTab.isDestroyed()
+                                    && ShoppingPersistedTabDataService.isDataEligibleForPriceDrop(
+                                            res));
                 };
         if (sDelayedInitFinished) {
             ShoppingPersistedTabData.from(tab, callback);
@@ -429,33 +421,25 @@ public class ShoppingPersistedTabData extends PersistedTabData {
     }
 
     /**
-     * Acquire {@link ShoppingPersistedTabData} for a {@link Tab}, with an option to skip delayed
-     * initialization and initialize immediately.
-     * @param tab {@link Tab} ShoppingPersistedTabData is acquired for
-     * @param callback {@link Callback} receiving the Tab's {@link ShoppingPersistedTabData}
-     * @param skipDelayedInit whether to skip the delayed initialization of {@link
-     * ShoppingPersistedTabData} and initialize immediately
-     * The result in the callback wil be null for a:
+     * Acquire {@link ShoppingPersistedTabData} for a {@link Tab}, skipping delayed initialization
+     * and initializing immediately.
+     *
+     * <pre>
+     * The result in the callback will be null for a:
+     * - Null or destroyed Tab
      * - Custom Tab
      * - Incognito Tab
      * - Tab greater than 90 days old
      * - Tab with a non-shopping related page currently navigated to
      * - Tab with a shopping related page for which no shopping related data was found
      * - Uninitialized Tab
+     * </pre>
+     *
+     * @param tab {@link Tab} ShoppingPersistedTabData is acquired for
+     * @param callback {@link Callback} receiving the Tab's {@link ShoppingPersistedTabData}
      */
-    static void from(
-            Tab tab,
-            Callback<@Nullable ShoppingPersistedTabData> callback,
-            boolean skipDelayedInit) {
-        if (skipDelayedInit) {
-            fromWithoutDelayedInit(tab, callback);
-        } else {
-            from(tab, callback);
-        }
-    }
-
-    private static void fromWithoutDelayedInit(
-            Tab tab, Callback<@Nullable ShoppingPersistedTabData> callback) {
+    static void fromWithoutDelayedInit(
+            @Nullable Tab tab, Callback<@Nullable ShoppingPersistedTabData> callback) {
         // Shopping related data is not available for incognito, Custom or Destroyed Tabs. For
         // example, for incognito Tabs it is not possible to call a backend service with the user's
         // URL.
@@ -463,8 +447,10 @@ public class ShoppingPersistedTabData extends PersistedTabData {
             PostTask.postTask(TaskTraits.UI_DEFAULT, callback.bind(null));
             return;
         }
+
+        Tab nonNullTab = tab;
         PersistedTabData.<@Nullable ShoppingPersistedTabData>from(
-                tab,
+                nonNullTab,
                 (ByteBuffer data,
                         PersistedTabDataStorage storage,
                         String id,
@@ -473,9 +459,9 @@ public class ShoppingPersistedTabData extends PersistedTabData {
                             TaskTraits.UI_DEFAULT,
                             () -> {
                                 ShoppingPersistedTabData shoppingPersistedTabData =
-                                        tab.isDestroyed()
+                                        nonNullTab.isDestroyed()
                                                 ? null
-                                                : ShoppingPersistedTabData.from(tab);
+                                                : ShoppingPersistedTabData.from(nonNullTab);
                                 PostTask.postTask(
                                         TaskTraits.USER_BLOCKING_MAY_BLOCK,
                                         () -> {
@@ -489,37 +475,38 @@ public class ShoppingPersistedTabData extends PersistedTabData {
                             });
                 },
                 (Callback<@Nullable ShoppingPersistedTabData> supplierCallback) -> {
-                    if (tab.isDestroyed()
-                            || getTimeSinceTabLastOpenedMs(tab)
+                    if (nonNullTab.isDestroyed()
+                            || getTimeSinceTabLastOpenedMs(nonNullTab)
                                     > TimeUnit.SECONDS.toMillis(getStaleTabThresholdSeconds())) {
                         supplierCallback.onResult(null);
                         return;
                     }
                     ShoppingService shoppingService =
-                            ShoppingServiceFactory.getForProfile(tab.getProfile());
+                            ShoppingServiceFactory.getForProfile(nonNullTab.getProfile());
                     if (shoppingService == null) {
                         supplierCallback.onResult(null);
                         return;
                     }
                     ShoppingService.ProductInfoCallback productInfoCallback =
                             (GURL url, @Nullable ProductInfo info) -> {
-                                if (tab.isDestroyed()) {
+                                if (nonNullTab.isDestroyed()) {
                                     supplierCallback.onResult(null);
                                     return;
                                 }
                                 if (info == null) {
                                     ShoppingPersistedTabData res =
-                                            getEmptyShoppingPersistedTabData(tab);
+                                            getEmptyShoppingPersistedTabData(nonNullTab);
                                     res.logPriceDropMetrics(METRICS_IDENTIFIER_PREFIX);
                                     supplierCallback.onResult(res);
                                     return;
                                 }
-                                ShoppingPersistedTabData sptd = ShoppingPersistedTabData.from(tab);
-                                sptd.parsePriceTrackingDataProto(tab, info);
+                                ShoppingPersistedTabData sptd =
+                                        ShoppingPersistedTabData.from(nonNullTab);
+                                sptd.parsePriceTrackingDataProto(nonNullTab, info);
                                 sptd.logPriceDropMetrics(METRICS_IDENTIFIER_PREFIX);
                                 supplierCallback.onResult(sptd);
                             };
-                    shoppingService.getProductInfoForUrl(tab.getUrl(), productInfoCallback);
+                    shoppingService.getProductInfoForUrl(nonNullTab.getUrl(), productInfoCallback);
                 },
                 (Class<@Nullable ShoppingPersistedTabData>) ShoppingPersistedTabData.class,
                 callback);

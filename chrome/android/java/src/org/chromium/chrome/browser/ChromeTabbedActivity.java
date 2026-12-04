@@ -3806,11 +3806,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         SetupListModuleUtils::isSetupListActive);
         moduleRegistry.registerModule(ModuleType.SINGLE_TAB, singleTabModuleBuilder);
 
-        if (ChromeFeatureList.sPriceChangeModule.isEnabled()) {
-            PriceChangeModuleBuilder priceChangeModuleBuilder =
-                    new PriceChangeModuleBuilder(this, mTabModelSelector);
-            moduleRegistry.registerModule(ModuleType.PRICE_CHANGE, priceChangeModuleBuilder);
-        }
+        PriceChangeModuleBuilder priceChangeModuleBuilder =
+                new PriceChangeModuleBuilder(this, mTabModelSelector);
+        moduleRegistry.registerModule(ModuleType.PRICE_CHANGE, priceChangeModuleBuilder);
 
         SafetyHubMagicStackBuilder safetyHubMagicStackBuilder =
                 new SafetyHubMagicStackBuilder(
