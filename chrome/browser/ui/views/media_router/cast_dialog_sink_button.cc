@@ -18,7 +18,6 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_impl.h"
@@ -89,6 +88,7 @@ CastDialogSinkButton::CastDialogSinkButton(PressedCallback callback,
       sink_(sink) {
   SetEnabled(sink.state == UIMediaSinkState::AVAILABLE ||
              sink.state == UIMediaSinkState::CONNECTED);
+  UpdateTitleTextStyle();
 }
 
 CastDialogSinkButton::~CastDialogSinkButton() = default;
@@ -138,6 +138,7 @@ void CastDialogSinkButton::OnEnabledChanged() {
   views::InkDrop::Get(this)->SetMode(
       GetEnabled() ? views::InkDropHost::InkDropMode::ON
                    : views::InkDropHost::InkDropMode::OFF);
+  UpdateTitleTextStyle();
   // If the button has a state other than AVAILABLE (e.g. CONNECTED), there is
   // no need to change the status or the icon.
   if (sink_.state != UIMediaSinkState::AVAILABLE) {
@@ -158,18 +159,12 @@ void CastDialogSinkButton::OnEnabledChanged() {
     icon = CreateDisabledSinkIcon(sink_.icon_type);
   }
   static_cast<views::ImageView*>(icon_view())->SetImage(icon);
-
-  if (GetWidget()) {
-    UpdateTitleTextStyle();
-  }
 }
 
 void CastDialogSinkButton::UpdateTitleTextStyle() {
-  SkColor background_color =
-      GetColorProvider()->GetColor(ui::kColorDialogBackground);
   SetTitleTextStyle(
       GetEnabled() ? views::style::STYLE_PRIMARY : views::style::STYLE_DISABLED,
-      background_color, /*color_id=*/std::nullopt);
+      ui::kColorDialogBackground, /*color_id=*/std::nullopt);
 }
 
 void CastDialogSinkButton::RequestFocus() {
@@ -204,11 +199,6 @@ void CastDialogSinkButton::OnBlur() {
   if (sink_.state == UIMediaSinkState::CONNECTED) {
     RestoreStatusText();
   }
-}
-
-void CastDialogSinkButton::OnThemeChanged() {
-  HoverButton::OnThemeChanged();
-  UpdateTitleTextStyle();
 }
 
 // static

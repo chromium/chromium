@@ -38,7 +38,6 @@ class CastDialogSinkButton : public HoverButton {
   void RequestFocus() override;
   void OnFocus() override;
   void OnBlur() override;
-  void OnThemeChanged() override;
 
   const UIMediaSink& sink() const { return sink_; }
 

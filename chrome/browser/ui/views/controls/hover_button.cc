@@ -306,7 +306,7 @@ void HoverButton::OnViewBoundsChanged(View* observed_view) {
 }
 
 void HoverButton::SetTitleTextStyle(views::style::TextStyle text_style,
-                                    SkColor background_color,
+                                    ui::ColorVariant background_color,
                                     std::optional<ui::ColorId> color_id) {
   if (!title()) {
     return;

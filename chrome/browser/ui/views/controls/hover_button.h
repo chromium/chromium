@@ -15,6 +15,7 @@
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/color/color_variant.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/menu_button.h"
@@ -140,7 +141,7 @@ class HoverButton : public views::LabelButton {
   // changed to a color that is not readable on the specified background.
   // Sets the title's enabled color to |color_id|, if present.
   void SetTitleTextStyle(views::style::TextStyle text_style,
-                         SkColor background_color,
+                         ui::ColorVariant background_color,
                          std::optional<ui::ColorId> color_id);
 
   // Set the text context and style of the subtitle.
@@ -214,7 +215,7 @@ class HoverButton : public views::LabelButton {
 BEGIN_VIEW_BUILDER(, HoverButton, views::LabelButton)
 VIEW_BUILDER_METHOD(SetTitleTextStyle,
                     views::style::TextStyle,
-                    SkColor,
+                    ui::ColorVariant,
                     std::optional<ui::ColorId>)
 END_VIEW_BUILDER
 
