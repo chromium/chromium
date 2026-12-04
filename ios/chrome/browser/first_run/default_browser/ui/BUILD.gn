@@ -47,6 +47,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":ui",
+    "//base/i18n:test_support",
     "//base/test:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/shared/public/features",

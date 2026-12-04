@@ -29,8 +29,6 @@ NSString* const kDefaultBrowserDefaultAppsAnimation =
     @"default_browser_default_apps_animation";
 NSString* const kDefaultBrowserDefaultAppsAnimationRtl =
     @"default_browser_default_apps_animation_rtl";
-NSString* const kDefaultBrowserDefaultAppsAnimationRtlDarkmode =
-    @"default_browser_default_apps_animation_rtl_darkmode";
 NSString* const kDefaultBrowserAnimationIpad =
     @"default_browser_animation_ipad";
 NSString* const kDefaultBrowserAnimationRtlIpad =
@@ -62,14 +60,13 @@ NSString* AnimationAssetName(BOOL useDefaultAppsDestination) {
 // Returns the animation name in dark mode, or nil if the animation uses dynamic
 // colors instead of a separate dark mode asset.
 NSString* AnimationAssetNameDarkmode(BOOL useDefaultAppsDestination) {
-  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
+  if (useDefaultAppsDestination ||
+      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
       !base::i18n::IsRTL()) {
     return nil;
   }
 
-  return useDefaultAppsDestination
-             ? kDefaultBrowserDefaultAppsAnimationRtlDarkmode
-             : kDefaultBrowserAnimationRtlDarkmode;
+  return kDefaultBrowserAnimationRtlDarkmode;
 }
 
 // Returns the color provider for the animations using dynamic colors.

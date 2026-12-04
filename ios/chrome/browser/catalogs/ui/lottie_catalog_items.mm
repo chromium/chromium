@@ -284,9 +284,7 @@ NSArray<LottieCatalogItem*>* DefaultBrowserItems() {
   for (NSString* name in @[
          @"default_browser_animation_darkmode",
          @"default_browser_animation_rtl",
-         @"default_browser_animation_rtl_darkmode",
-         @"default_browser_default_apps_animation_rtl",
-         @"default_browser_default_apps_animation_rtl_darkmode"
+         @"default_browser_animation_rtl_darkmode"
        ]) {
     [items addObject:CatalogItemWithBackground(name, kDefaultBrowserFeature,
                                                backgroundColor)];
@@ -295,7 +293,8 @@ NSArray<LottieCatalogItem*>* DefaultBrowserItems() {
   for (NSString* name in @[
          @"default_browser_animation", @"default_browser_animation_ipad",
          @"default_browser_animation_rtl_ipad",
-         @"default_browser_default_apps_animation"
+         @"default_browser_default_apps_animation",
+         @"default_browser_default_apps_animation_rtl"
        ]) {
     LottieCatalogItem* item = CatalogItemWithBackground(
         name, kDefaultBrowserFeature, backgroundColor);

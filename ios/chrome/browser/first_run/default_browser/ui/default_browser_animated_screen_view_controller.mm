@@ -34,8 +34,6 @@ NSString* const kDefaultBrowserDefaultAppsAnimation =
     @"default_browser_default_apps_animation";
 NSString* const kDefaultBrowserDefaultAppsAnimationRtl =
     @"default_browser_default_apps_animation_rtl";
-NSString* const kDefaultBrowserDefaultAppsAnimationRtlDarkmode =
-    @"default_browser_default_apps_animation_rtl_darkmode";
 
 // Accessibility IDs.
 NSString* const kDefaultBrowserInstructionsViewAnimationViewId =
@@ -199,20 +197,14 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
   NSString* animationAssetNameDarkMode = nil;
 
   if (useDefaultAppsDestination) {
-    if (base::i18n::IsRTL()) {
-      animationAssetName = kDefaultBrowserDefaultAppsAnimationRtl;
-      animationAssetNameDarkMode =
-          kDefaultBrowserDefaultAppsAnimationRtlDarkmode;
-    } else {
-      animationAssetName = kDefaultBrowserDefaultAppsAnimation;
-    }
+    animationAssetName = base::i18n::IsRTL()
+                             ? kDefaultBrowserDefaultAppsAnimationRtl
+                             : kDefaultBrowserDefaultAppsAnimation;
+  } else if (base::i18n::IsRTL()) {
+    animationAssetName = kDefaultBrowserAnimationRtl;
+    animationAssetNameDarkMode = kDefaultBrowserAnimationRtlDarkmode;
   } else {
-    if (base::i18n::IsRTL()) {
-      animationAssetName = kDefaultBrowserAnimationRtl;
-      animationAssetNameDarkMode = kDefaultBrowserAnimationRtlDarkmode;
-    } else {
-      animationAssetName = kDefaultBrowserAnimation;
-    }
+    animationAssetName = kDefaultBrowserAnimation;
   }
 
   _animationViewWrapper = [self createAnimation:animationAssetName];
