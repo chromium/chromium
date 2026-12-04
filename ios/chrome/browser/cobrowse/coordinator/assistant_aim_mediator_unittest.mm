@@ -12,6 +12,7 @@
 #import "base/task/sequenced_task_runner.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "components/content_settings/core/browser/host_content_settings_map.h"
 #import "components/contextual_tasks/public/features.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
@@ -26,12 +27,12 @@
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_recorder.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_consumer.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_ui_constants.h"
+#import "ios/chrome/browser/content_settings/model/host_content_settings_map_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
-#import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
@@ -42,6 +43,7 @@
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
+#import "ios/chrome/browser/web/model/blocked_popup_tab_helper.h"
 #import "ios/chrome/browser/web/model/chrome_web_client.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -67,7 +69,9 @@
 #import "testing/platform_test.h"
 #import "third_party/lens_server_proto/aim_communication.pb.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #import "ui/base/page_transition_types.h"
 #import "url/gurl.h"
 
@@ -133,7 +137,6 @@ class AssistantAIMMediatorTest : public PlatformTest {
                       URLLoader:url_loader_
           authenticationService:AuthenticationServiceFactory::GetForProfile(
                                     profile_)];
-    mediator_.sceneHandler = mock_scene_handler_;
 
     mock_delegate_ = OCMProtocolMock(@protocol(AssistantAIMMediatorDelegate));
     mediator_.delegate = mock_delegate_;
@@ -143,7 +146,7 @@ class AssistantAIMMediatorTest : public PlatformTest {
   }
 
   // Creates a configured `FakeWebState` with navigation and web frames
-  // managers and `AssistantAimTabHelper` attached.
+  // managers, `AssistantAimTabHelper`, and `BlockedPopupTabHelper` attached.
   std::unique_ptr<web::FakeWebState> CreateConfiguredFakeWebState() {
     auto fake_web_state = std::make_unique<web::FakeWebState>();
     fake_web_state->SetNavigationManager(
@@ -156,6 +159,7 @@ class AssistantAIMMediatorTest : public PlatformTest {
         fake_web_state.get(),
         IOSChromeAimEligibilityServiceFactory::GetForProfile(profile_),
         profile_->GetPrefs());
+    BlockedPopupTabHelper::CreateForWebState(fake_web_state.get());
     return fake_web_state;
   }
 
@@ -679,21 +683,15 @@ TEST_F(AssistantAIMMediatorTest, HandshakeCapabilitiesResetOnNavigation) {
   EXPECT_FALSE(mediator_.capabilities.has_value());
 }
 
-// Tests that createNewWebStateForURL correctly dispatches the request to open
-// in a new tab via the scene handler, and minimizes the assistant container.
+// Tests that `createNewWebStateForURL:` opens a user-initiated HTTP(S) URL in a
+// new regular tab as a renderer-initiated link navigation with an empty
+// referrer, and minimizes the assistant container.
 TEST_F(AssistantAIMMediatorTest, OpensWebStateInNewTabViaDelegate) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(kEphemeralBottomSheet);
 
   GURL url("https://example.com");
-
-  // Expect the scene handler to be called with a command to open the URL in a
-  // new tab. We also verify that inIncognito is NO (as incognito is not
-  // supported).
-  OCMExpect([mock_scene_handler_
-      openURLInNewTab:[OCMArg checkWithBlock:^BOOL(OpenNewTabCommand* command) {
-        return command.URL == url && !command.inIncognito;
-      }]]);
+  GURL opener_url("https://www.google.com/search?udm=50&q=private_query");
 
   // Expect the container to be animated to minimized detent.
   OCMExpect([mock_container_handler_
@@ -701,15 +699,239 @@ TEST_F(AssistantAIMMediatorTest, OpensWebStateInNewTabViaDelegate) {
                                duration:kSheetDetentAnimationDuration
                                   curve:UIViewAnimationCurveEaseInOut]);
 
-  id<CRWWebStateDelegate> delegate = (id<CRWWebStateDelegate>)mediator_;
+  id<CRWWebStateDelegate> delegate =
+      static_cast<id<CRWWebStateDelegate>>(mediator_);
   web::WebState* result = [delegate webState:fake_web_state_
                      createNewWebStateForURL:url
-                                   openerURL:GURL()
+                                   openerURL:opener_url
                              initiatedByUser:YES];
 
   EXPECT_EQ(result, nullptr);
-  [mock_scene_handler_ verify];
-  [mock_container_handler_ verify];
+  EXPECT_EQ(url_loader_->load_new_tab_call_count, 1);
+  EXPECT_EQ(url_loader_->last_params.web_params.url, url);
+  EXPECT_TRUE(url_loader_->last_params.web_params.is_renderer_initiated);
+  EXPECT_TRUE(ui::PageTransitionTypeIncludingQualifiersIs(
+      url_loader_->last_params.web_params.transition_type,
+      ui::PAGE_TRANSITION_LINK));
+  EXPECT_TRUE(url_loader_->last_params.web_params.referrer.url.is_empty());
+  EXPECT_TRUE(url_loader_->last_params.user_initiated);
+  EXPECT_FALSE(url_loader_->last_params.in_incognito);
+  EXPECT_FALSE(url_loader_->last_params.from_chrome);
+  EXPECT_EQ(url_loader_->last_params.disposition,
+            ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+}
+
+// Tests that `createNewWebStateForURL:` blocks non-user-initiated popups when
+// popup blocking is active, without opening a tab, recording a link click, or
+// minimizing the assistant.
+TEST_F(AssistantAIMMediatorTest, CreateNewWebStateForURL_BlocksPopup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kEphemeralBottomSheet);
+
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  mediator_.metricsRecorder = mock_recorder;
+  OCMReject([mock_recorder recordLinkClicked]);
+  [[mock_container_handler_ reject]
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
+                               duration:kSheetDetentAnimationDuration
+                                  curve:UIViewAnimationCurveEaseInOut];
+
+  GURL popup_url("https://popup.example.com");
+  GURL opener_url("https://www.google.com/search?udm=50&q=test");
+
+  id<CRWWebStateDelegate> delegate =
+      static_cast<id<CRWWebStateDelegate>>(mediator_);
+  web::WebState* result = [delegate webState:fake_web_state_
+                     createNewWebStateForURL:popup_url
+                                   openerURL:opener_url
+                             initiatedByUser:NO];
+
+  EXPECT_EQ(result, nullptr);
+  EXPECT_EQ(url_loader_->load_new_tab_call_count, 0);
+  EXPECT_EQ(url_loader_->load_current_tab_call_count, 0);
+  EXPECT_EQ(BlockedPopupTabHelper::FromWebState(fake_web_state_)
+                ->GetBlockedPopupCount(),
+            0u);
+
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  mediator_.metricsRecorder = nil;
+  [mock_recorder stopMocking];
+}
+
+// Tests that `createNewWebStateForURL:` allows a non-user-initiated popup when
+// popups are explicitly permitted for the opener URL in content settings, and
+// loads it as a renderer-initiated link with an empty referrer.
+TEST_F(AssistantAIMMediatorTest,
+       CreateNewWebStateForURL_AllowsPopupWhenPermittedByContentSettings) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kEphemeralBottomSheet);
+
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  mediator_.metricsRecorder = mock_recorder;
+  OCMReject([mock_recorder recordLinkClicked]);
+
+  GURL popup_url("http://popup.example.com");
+  GURL opener_url("https://www.google.com/search?udm=50&q=private_query");
+
+  scoped_refptr<HostContentSettingsMap> settings_map =
+      ios::HostContentSettingsMapFactory::GetForProfile(profile_);
+  settings_map->SetContentSettingCustomScope(
+      ContentSettingsPattern::FromURL(opener_url),
+      ContentSettingsPattern::Wildcard(), ContentSettingsType::POPUPS,
+      CONTENT_SETTING_ALLOW);
+
+  OCMExpect([mock_container_handler_
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
+                               duration:kSheetDetentAnimationDuration
+                                  curve:UIViewAnimationCurveEaseInOut]);
+
+  id<CRWWebStateDelegate> delegate =
+      static_cast<id<CRWWebStateDelegate>>(mediator_);
+  web::WebState* result = [delegate webState:fake_web_state_
+                     createNewWebStateForURL:popup_url
+                                   openerURL:opener_url
+                             initiatedByUser:NO];
+
+  EXPECT_EQ(result, nullptr);
+  EXPECT_EQ(url_loader_->load_new_tab_call_count, 1);
+  EXPECT_EQ(url_loader_->last_params.web_params.url, popup_url);
+  EXPECT_TRUE(url_loader_->last_params.web_params.is_renderer_initiated);
+  EXPECT_TRUE(ui::PageTransitionTypeIncludingQualifiersIs(
+      url_loader_->last_params.web_params.transition_type,
+      ui::PAGE_TRANSITION_LINK));
+  EXPECT_TRUE(url_loader_->last_params.web_params.referrer.url.is_empty());
+  EXPECT_FALSE(url_loader_->last_params.user_initiated);
+  EXPECT_FALSE(url_loader_->last_params.in_incognito);
+  EXPECT_FALSE(url_loader_->last_params.from_chrome);
+  EXPECT_EQ(url_loader_->last_params.disposition,
+            ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  EXPECT_EQ(BlockedPopupTabHelper::FromWebState(fake_web_state_)
+                ->GetBlockedPopupCount(),
+            0u);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  mediator_.metricsRecorder = nil;
+  [mock_recorder stopMocking];
+}
+
+// Tests that `createNewWebStateForURL:` drops non-user-initiated popups when
+// `BlockedPopupTabHelper` is not attached or `webState` is null.
+TEST_F(AssistantAIMMediatorTest,
+       CreateNewWebStateForURL_DropsPopupWhenTabHelperOrWebStateMissing) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kEphemeralBottomSheet);
+
+  fake_web_state_->RemoveUserData(BlockedPopupTabHelper::UserDataKey());
+
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  mediator_.metricsRecorder = mock_recorder;
+  OCMReject([mock_recorder recordLinkClicked]);
+  [[mock_container_handler_ reject]
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
+                               duration:kSheetDetentAnimationDuration
+                                  curve:UIViewAnimationCurveEaseInOut];
+
+  id<CRWWebStateDelegate> delegate =
+      static_cast<id<CRWWebStateDelegate>>(mediator_);
+  web::WebState* result = [delegate webState:fake_web_state_
+                     createNewWebStateForURL:GURL("https://popup.example.com")
+                                   openerURL:GURL("https://www.google.com")
+                             initiatedByUser:NO];
+  EXPECT_EQ(result, nullptr);
+
+  result = [delegate webState:nullptr
+      createNewWebStateForURL:GURL("https://popup.example.com")
+                    openerURL:GURL("https://www.google.com")
+              initiatedByUser:NO];
+  EXPECT_EQ(result, nullptr);
+  EXPECT_EQ(url_loader_->load_new_tab_call_count, 0);
+
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  mediator_.metricsRecorder = nil;
+  [mock_recorder stopMocking];
+}
+
+// Tests that `createNewWebStateForURL:` safely no-ops after `disconnect`.
+TEST_F(AssistantAIMMediatorTest, CreateNewWebStateForURL_NoOpsAfterDisconnect) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kEphemeralBottomSheet);
+
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  mediator_.metricsRecorder = mock_recorder;
+  OCMReject([mock_recorder recordLinkClicked]);
+  [[mock_container_handler_ reject]
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
+                               duration:kSheetDetentAnimationDuration
+                                  curve:UIViewAnimationCurveEaseInOut];
+
+  fake_web_state_ = nullptr;
+  [mediator_ disconnect];
+
+  id<CRWWebStateDelegate> delegate =
+      static_cast<id<CRWWebStateDelegate>>(mediator_);
+  web::WebState* result = [delegate webState:nullptr
+                     createNewWebStateForURL:GURL("https://example.com")
+                                   openerURL:GURL("https://www.google.com")
+                             initiatedByUser:YES];
+  EXPECT_EQ(result, nullptr);
+  EXPECT_EQ(url_loader_->load_new_tab_call_count, 0);
+
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  mediator_.metricsRecorder = nil;
+  [mock_recorder stopMocking];
+}
+
+// Tests that `createNewWebStateForURL:` drops invalid and non-HTTP/HTTPS URLs
+// without opening a tab, recording a link click, or minimizing the assistant.
+TEST_F(AssistantAIMMediatorTest,
+       CreateNewWebStateForURL_DropsNonHttpOrHttpsURLs) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kEphemeralBottomSheet);
+
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  mediator_.metricsRecorder = mock_recorder;
+  OCMReject([mock_recorder recordLinkClicked]);
+  [[mock_container_handler_ reject]
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
+                               duration:kSheetDetentAnimationDuration
+                                  curve:UIViewAnimationCurveEaseInOut];
+
+  const GURL test_urls[] = {
+      GURL(),
+      GURL("about:blank"),
+      GURL("about:version"),
+      GURL("chrome://flags"),
+      GURL("javascript:alert(1)"),
+      GURL("file:///etc/passwd"),
+      GURL("data:text/html,hello"),
+  };
+
+  id<CRWWebStateDelegate> delegate =
+      static_cast<id<CRWWebStateDelegate>>(mediator_);
+  for (const GURL& test_url : test_urls) {
+    for (BOOL initiated_by_user : {YES, NO}) {
+      SCOPED_TRACE(test_url.spec() +
+                   (initiated_by_user ? " (user)" : " (script)"));
+      web::WebState* result = [delegate webState:fake_web_state_
+                         createNewWebStateForURL:test_url
+                                       openerURL:GURL("https://www.google.com")
+                                 initiatedByUser:initiated_by_user];
+      EXPECT_EQ(result, nullptr);
+      EXPECT_EQ(url_loader_->load_new_tab_call_count, 0);
+      EXPECT_EQ(BlockedPopupTabHelper::FromWebState(fake_web_state_)
+                    ->GetBlockedPopupCount(),
+                0u);
+    }
+  }
+
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  mediator_.metricsRecorder = nil;
+  [mock_recorder stopMocking];
 }
 
 // Tests that the navigation policy decider allows the zero-state URL.
@@ -1266,10 +1488,6 @@ TEST_F(AssistantAIMMediatorTest,
   agent->SetSessionActive(true);
 
   GURL url("https://example.com");
-  OCMExpect([mock_scene_handler_
-      openURLInNewTab:[OCMArg checkWithBlock:^BOOL(OpenNewTabCommand* command) {
-        return command.URL == url && !command.inIncognito;
-      }]]);
   OCMExpect([mock_scene_handler_ closeAssistant]);
   [[mock_container_handler_ reject]
       animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized
@@ -1284,7 +1502,17 @@ TEST_F(AssistantAIMMediatorTest,
                              initiatedByUser:YES];
 
   EXPECT_EQ(result, nullptr);
+  EXPECT_EQ(url_loader_->load_new_tab_call_count, 1);
+  EXPECT_EQ(url_loader_->last_params.web_params.url, url);
+  EXPECT_TRUE(url_loader_->last_params.web_params.is_renderer_initiated);
+  EXPECT_TRUE(ui::PageTransitionTypeIncludingQualifiersIs(
+      url_loader_->last_params.web_params.transition_type,
+      ui::PAGE_TRANSITION_LINK));
+  EXPECT_TRUE(url_loader_->last_params.web_params.referrer.url.is_empty());
+  EXPECT_TRUE(url_loader_->last_params.user_initiated);
+  EXPECT_FALSE(url_loader_->last_params.in_incognito);
+  EXPECT_FALSE(url_loader_->last_params.from_chrome);
   EXPECT_FALSE(agent->IsSessionActive());
-  [mock_scene_handler_ verify];
-  [mock_container_handler_ verify];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
 }

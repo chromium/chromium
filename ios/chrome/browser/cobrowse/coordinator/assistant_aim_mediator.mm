@@ -34,18 +34,18 @@
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_ui_constants.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_url_utils.h"
 #import "ios/chrome/browser/net/model/network_change_observer_bridge.h"
-#import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
-#import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/web/model/blocked_popup_tab_helper.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager_observer_bridge.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/navigation/web_state_policy_decider_bridge.h"
 #import "ios/web/public/web_client.h"
 #import "ios/web/public/web_state.h"
@@ -256,12 +256,7 @@
     decisionHandler(web::WebStatePolicyDecider::PolicyDecision::Cancel());
     // Only replay valid HTTP or HTTPS URLs in the main browser.
     if (URL.is_valid() && URL.SchemeIsHTTPOrHTTPS()) {
-      [self.metricsRecorder recordLinkClicked];
-      UrlLoadParams params = UrlLoadParams::InNewTab(URL);
-      params.web_params.is_renderer_initiated = true;
-      params.web_params.transition_type = ui::PAGE_TRANSITION_LINK;
-      _urlLoader->Load(params);
-      [self minimizeOrCloseAssistant];
+      [self openURLInNewTab:URL userInitiated:requestInfo.is_user_initiated];
     }
   } else {
     decisionHandler(web::WebStatePolicyDecider::PolicyDecision::Allow());
@@ -274,15 +269,22 @@
     createNewWebStateForURL:(const GURL&)URL
                   openerURL:(const GURL&)openerURL
             initiatedByUser:(BOOL)initiatedByUser {
-  [self.metricsRecorder recordLinkClicked];
-  // Cobrowse is not supported in incognito, so new tabs are always opened in
-  // regular mode.
-  OpenNewTabCommand* command = [OpenNewTabCommand commandWithURLFromChrome:URL
-                                                               inIncognito:NO];
+  if (!URL.is_valid() || !URL.SchemeIsHTTPOrHTTPS()) {
+    return nullptr;
+  }
 
-  [self.sceneHandler openURLInNewTab:command];
+  // Check if requested web state is a popup and block it if necessary.
+  if (!initiatedByUser) {
+    BlockedPopupTabHelper* helper =
+        webState ? BlockedPopupTabHelper::FromWebState(webState) : nullptr;
+    if (!helper || helper->ShouldBlockPopup(openerURL)) {
+      // The standalone Co-browse WebState does not present infobar overlays, so
+      // drop blocked popups directly without invoking `HandlePopup()`.
+      return nullptr;
+    }
+  }
 
-  [self minimizeOrCloseAssistant];
+  [self openURLInNewTab:URL userInitiated:initiatedByUser];
 
   return nullptr;
 }
@@ -314,6 +316,27 @@
 }
 
 #pragma mark - Private helpers
+
+// Opens `URL` in a new regular tab as a renderer-initiated link navigation
+// with an empty referrer so the AIM query URL is not leaked, records the link
+// click when `userInitiated` is YES, and minimizes or closes the assistant.
+- (void)openURLInNewTab:(const GURL&)URL userInitiated:(BOOL)userInitiated {
+  if (!_urlLoader) {
+    return;
+  }
+  if (userInitiated) {
+    [self.metricsRecorder recordLinkClicked];
+  }
+  // Cobrowse is not supported in incognito, so new tabs are always opened in
+  // regular mode.
+  UrlLoadParams params = UrlLoadParams::InNewTab(URL);
+  params.web_params.is_renderer_initiated = true;
+  params.web_params.transition_type = ui::PAGE_TRANSITION_LINK;
+  params.web_params.referrer = web::Referrer();
+  params.user_initiated = userInitiated;
+  _urlLoader->Load(params);
+  [self minimizeOrCloseAssistant];
+}
 
 // Minimizes the assistant container, or terminates the session when
 // `kEphemeralBottomSheet` is enabled.

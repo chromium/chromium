@@ -16,7 +16,6 @@
 #import "ios/chrome/browser/composebox/coordinator/composebox_url_loader.h"
 
 @protocol AssistantContainerCommands;
-@protocol SceneCommands;
 class GURL;
 @class CobrowseContext;
 @class AimSRPDebuggerEvent;
@@ -60,9 +59,6 @@ class WebStateDelegate;
 
 // The consumer for this mediator.
 @property(nonatomic, weak) id<AssistantAIMConsumer> consumer;
-
-// Handler for scene related commands.
-@property(nonatomic, weak) id<SceneCommands> sceneHandler;
 
 // The delegate of the mediator.
 @property(nonatomic, weak) id<AssistantAIMMediatorDelegate> delegate;
