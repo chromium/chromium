@@ -338,6 +338,7 @@ TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInLandscape) {
     [inv setReturnValue:&current_app_bar_position];
   });
   view_controller_.layoutState = mock_layout_state;
+  EXPECT_GE(incognito_grid.contentInsets.right, AppBarHeightLandscape());
 
   // Simulate App Bar position change to kRight.
   current_app_bar_position = AppBarPosition::kRight;
@@ -386,8 +387,8 @@ TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInPortrait) {
             AppBarHeightPortrait() + bottom_toolbar_height);
 }
 
-// Tests that the bottom toolbar and pinned tabs clear the bottom App Bar via
-// constraint constants without adding a tracking layout guide, including when
+// Tests that the bottom toolbar, pinned tabs, and grid insets account for the
+// bottom App Bar without adding a tracking layout guide, including when
 // `layoutState` is assigned before `viewDidLoad` and when assistant/floaty
 // state or App Bar position changes.
 TEST_F(TabGridViewControllerTest, BottomToolbarClearsAppBarWithoutLayoutGuide) {
@@ -408,6 +409,9 @@ TEST_F(TabGridViewControllerTest, BottomToolbarClearsAppBarWithoutLayoutGuide) {
   EXPECT_FALSE(view_controller_.isViewLoaded);
 
   UIView* root_view = view_controller_.view;
+  IncognitoGridViewController* incognito_grid =
+      [[IncognitoGridViewController alloc] init];
+  view_controller_.incognitoTabsViewController = incognito_grid;
   for (UILayoutGuide* guide in root_view.layoutGuides) {
     EXPECT_FALSE([guide isKindOfClass:[FrameLayoutGuide class]]);
   }
@@ -432,36 +436,43 @@ TEST_F(TabGridViewControllerTest, BottomToolbarClearsAppBarWithoutLayoutGuide) {
       /*gemini_floaty_invoked=*/NO, /*app_bar_locked_in_fullscreen=*/NO);
   const CGFloat compact_height = CurrentAppBarHeightPortrait(
       /*gemini_floaty_invoked=*/NO, /*app_bar_locked_in_fullscreen=*/YES);
+  const CGFloat floaty_height = CurrentAppBarHeightPortrait(
+      /*gemini_floaty_invoked=*/YES, /*app_bar_locked_in_fullscreen=*/NO);
   ASSERT_NE(full_height, compact_height);
+  ASSERT_NE(full_height, floaty_height);
   EXPECT_EQ(-full_height, bottom_constraint.constant);
 
-  // Assistant container invocation shrinks the portrait App Bar height.
+  // Assistant container invocation shrinks the portrait App Bar height and
+  // updates grid bottom insets accordingly.
   [layout_state
       setAssistantContainerInvoked:YES
                            passKey:layout_state::LayoutStateTestPassKeyFactory::
                                        CreateAssistantKey()];
   EXPECT_EQ(-compact_height, bottom_constraint.constant);
+  EXPECT_EQ(compact_height, incognito_grid.contentInsets.bottom);
 
   [layout_state
       setAssistantContainerInvoked:NO
                            passKey:layout_state::LayoutStateTestPassKeyFactory::
                                        CreateAssistantKey()];
   EXPECT_EQ(-full_height, bottom_constraint.constant);
+  EXPECT_EQ(full_height, incognito_grid.contentInsets.bottom);
 
-  // Gemini floaty invocation also shrinks the portrait App Bar height.
+  // Gemini floaty invocation also shrinks the portrait App Bar height and
+  // updates grid bottom insets accordingly.
   [layout_state
       setGeminiFloatyInvoked:YES
                      passKey:layout_state::LayoutStateTestPassKeyFactory::
                                  CreateAssistantKey()];
-  EXPECT_EQ(-CurrentAppBarHeightPortrait(/*gemini_floaty_invoked=*/YES,
-                                         /*app_bar_locked_in_fullscreen=*/NO),
-            bottom_constraint.constant);
+  EXPECT_EQ(-floaty_height, bottom_constraint.constant);
+  EXPECT_EQ(floaty_height, incognito_grid.contentInsets.bottom);
 
   [layout_state
       setGeminiFloatyInvoked:NO
                      passKey:layout_state::LayoutStateTestPassKeyFactory::
                                  CreateAssistantKey()];
   EXPECT_EQ(-full_height, bottom_constraint.constant);
+  EXPECT_EQ(full_height, incognito_grid.contentInsets.bottom);
 
   const BOOL pinned_tabs_enabled = IsPinnedTabsEnabled();
   UIView* pinned_view = pinned_tabs_enabled

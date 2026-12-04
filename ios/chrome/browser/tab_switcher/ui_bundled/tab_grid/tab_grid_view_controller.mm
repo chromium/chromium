@@ -210,7 +210,10 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
     [_layoutState addObserver:self];
   }
   _bottomToolbar.layoutState = layoutState;
-  [self updateAppBarBottomConstraints];
+  if (self.isViewLoaded) {
+    [self updateAppBarBottomConstraints];
+    [self updateGridViewContentInsets];
+  }
 }
 
 - (void)setBottomToolbar:(TabGridBottomToolbar*)bottomToolbar {
@@ -639,13 +642,14 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 }
 
 // Updates the bottom toolbar and pinned tabs constraints to clear the App Bar.
-- (void)updateAppBarBottomConstraints {
+// Returns YES if the offset changed.
+- (BOOL)updateAppBarBottomConstraints {
   if (!self.isViewLoaded) {
-    return;
+    return NO;
   }
   CGFloat newConstant = -[self appBarBottomOffset];
   if (_bottomToolbarBottomConstraint.constant == newConstant) {
-    return;
+    return NO;
   }
   _bottomToolbarBottomConstraint.constant = newConstant;
   // When the bottom toolbar is visible, pinned tabs are anchored to its
@@ -653,6 +657,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   if (IsPinnedTabsEnabled() && self.bottomToolbar.hidden) {
     [self updatePinnedTabsViewControllerConstraints];
   }
+  return YES;
 }
 
 // Returns YES if the bottom toolbar edge background should be created.
@@ -749,6 +754,16 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   _idleTabGroupsPage = NO;
 }
 
+// Updates the content insets on all grid view controllers without adjusting
+// scroll position or posting accessibility notifications.
+- (void)updateGridViewContentInsets {
+  UIEdgeInsets gridInsets = [self calculateInsetsForGridView];
+  self.incognitoTabsViewController.contentInsets = gridInsets;
+  self.regularTabsViewController.contentInsets =
+      [self calculateInsetsForRegularGridViewWithBaseInsets:gridInsets];
+  self.tabGroupsPanelViewController.contentInsets = gridInsets;
+}
+
 // Sets the proper insets for the Grid ViewControllers to accommodate for the
 // safe area and toolbars.
 - (void)setInsetForGridViews {
@@ -759,12 +774,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
     [self scrollToPage:self.currentPage animated:NO];
   }
 
-  self.incognitoTabsViewController.contentInsets =
-      [self calculateInsetsForGridView];
-  self.regularTabsViewController.contentInsets =
-      [self calculateInsetsForRegularGridView];
-  self.tabGroupsPanelViewController.contentInsets =
-      [self calculateInsetsForGridView];
+  [self updateGridViewContentInsets];
 }
 
 - (void)setActivePage:(TabGridPage)activePage {
@@ -1468,10 +1478,9 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 // area and toolbar.
 - (UIEdgeInsets)calculateInsetsForGridView {
   CGFloat bottomInset = 0;
-  if (IsChromeNextIaEnabled() &&
-      self.layoutState.appBarPosition == AppBarPosition::kBottom) {
-    bottomInset =
-        AppBarHeightPortrait() + self.bottomToolbar.intrinsicContentSize.height;
+  CGFloat appBarOffset = [self appBarBottomOffset];
+  if (appBarOffset > 0) {
+    bottomInset = appBarOffset + self.bottomToolbar.intrinsicContentSize.height;
   } else {
     // The content inset of the tab grids must be modified so that the toolbars
     // do not obscure the tabs. This may change depending on orientation.
@@ -1498,20 +1507,17 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   return inset;
 }
 
-// Calculates the proper insets for the Regular Grid ViewController to
-// accommodate for the safe area and toolbars. It differs from
-// `calculateInsetsForGridView` when there is the Pinned Tabs tray to account
-// for as well.
-- (UIEdgeInsets)calculateInsetsForRegularGridView {
-  UIEdgeInsets inset = [self calculateInsetsForGridView];
-
+// Calculates the proper insets for the Regular Grid ViewController by adding
+// the Pinned Tabs tray height to `baseInsets` when pinned tabs are visible.
+- (UIEdgeInsets)calculateInsetsForRegularGridViewWithBaseInsets:
+    (UIEdgeInsets)baseInsets {
   if (IsPinnedTabsEnabled() && self.pinnedTabsViewController.visible) {
     CGFloat pinnedViewHeight =
         self.pinnedTabsViewController.view.bounds.size.height;
-    inset.bottom += pinnedViewHeight + kPinnedViewBottomPadding;
+    baseInsets.bottom += pinnedViewHeight + kPinnedViewBottomPadding;
   }
 
-  return inset;
+  return baseInsets;
 }
 
 #pragma mark - TabGroupsPanelViewControllerUIDelegate
@@ -1545,7 +1551,8 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 - (void)pinnedTabsViewControllerVisibilityDidChange:
     (PinnedTabsViewController*)pinnedTabsViewController {
   [self updateAccessibilityElements];
-  UIEdgeInsets insets = [self calculateInsetsForRegularGridView];
+  UIEdgeInsets insets = [self calculateInsetsForRegularGridViewWithBaseInsets:
+                                  [self calculateInsetsForGridView]];
   [UIView animateWithDuration:kPinnedViewInsetAnimationTime
                    animations:^{
                      self.regularTabsViewController.contentInsets = insets;
@@ -2190,12 +2197,16 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 
 - (void)layoutState:(SceneLayoutState*)layoutState
     didChangeAssistantContainerInvoked:(BOOL)assistantContainerInvoked {
-  [self updateAppBarBottomConstraints];
+  if ([self updateAppBarBottomConstraints]) {
+    [self updateGridViewContentInsets];
+  }
 }
 
 - (void)layoutState:(SceneLayoutState*)layoutState
     didChangeGeminiFloatyInvoked:(BOOL)geminiFloatyInvoked {
-  [self updateAppBarBottomConstraints];
+  if ([self updateAppBarBottomConstraints]) {
+    [self updateGridViewContentInsets];
+  }
 }
 
 - (id<UIContextMenuInteractionAnimating>)activeContextMenuAnimator {
