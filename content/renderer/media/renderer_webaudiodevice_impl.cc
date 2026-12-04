@@ -408,10 +408,6 @@ void RendererWebAudioDeviceImpl::Start() {
     InitializeSink();
   }
 
-  if (silent_sink_suspender_) {
-    silent_sink_suspender_->OnResumed();
-  }
-
   sink_->Start();
   sink_->Play();
   is_stopped_ = false;
@@ -422,14 +418,11 @@ void RendererWebAudioDeviceImpl::Pause() {
   TRACE_EVENT1("webaudio", "RendererWebAudioDeviceImpl::Pause", "sink_id",
                sink_descriptor_.SinkId().Utf8());
   SendLogMessage(base::StringPrintf("%s", __func__));
-  // Pause the silent sink suspender before pausing the sink so that any
-  // asynchronous Render() callbacks arriving from `sink_` after Pause() returns
-  // are dropped rather than forwarded to WebAudio.
-  if (silent_sink_suspender_) {
-    silent_sink_suspender_->OnPaused();
-  }
   if (sink_) {
     sink_->Pause(media::AudioRendererSink::PauseReason::kPlaybackPaused);
+  }
+  if (silent_sink_suspender_) {
+    silent_sink_suspender_->OnPaused();
   }
 }
 
@@ -438,9 +431,6 @@ void RendererWebAudioDeviceImpl::Resume() {
   TRACE_EVENT1("webaudio", "RendererWebAudioDeviceImpl::Resume", "sink_id",
                sink_descriptor_.SinkId().Utf8());
   SendLogMessage(base::StringPrintf("%s", __func__));
-  if (silent_sink_suspender_) {
-    silent_sink_suspender_->OnResumed();
-  }
   if (sink_) {
     sink_->Play();
   }

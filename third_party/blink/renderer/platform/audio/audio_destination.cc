@@ -721,9 +721,8 @@ bool AudioDestination::RequestRender(
                                             request_timestamp);
   base::AutoTryLock locker(device_state_lock_);
 
-  // The state might be changing on the main thread, such as for an
-  // already-queued AudioWorklet task running concurrently with Stop() or
-  // Pause(). If the state is locked, do not touch the below.
+  // The state might be changing by ::Stop() call. If the state is locked, do
+  // not touch the below.
   if (!locker.is_acquired()) {
     return false;
   }
