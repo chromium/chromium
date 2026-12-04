@@ -11,6 +11,7 @@
 #import "components/browsing_data/core/history_notice_utils.h"
 #import "components/history/core/common/pref_names.h"
 #import "components/prefs/pref_service.h"
+#import "ios/chrome/browser/crash_report/model/crash_helper.h"
 #import "ios/chrome/browser/history/model/history_utils.h"
 #import "ios/chrome/browser/history/ui_bundled/history_consumer.h"
 #import "ios/chrome/browser/history/ui_bundled/ios_browsing_history_driver_delegate.h"
@@ -49,7 +50,12 @@ void IOSBrowsingHistoryDriver::OnRemoveVisitsFailed() {
 
 void IOSBrowsingHistoryDriver::OnRemoveVisits(
     const std::vector<history::ExpireHistoryArgs>& expire_list) {
-  // Ignored.
+  if (expire_list.empty()) {
+    return;
+  }
+  // The URL saved in PreviousSessionInfo may be one of the deleted entries. It
+  // is a single recent URL, so clear it without comparing.
+  crash_helper::ClearPreviousSessionURL();
 }
 
 void IOSBrowsingHistoryDriver::HistoryDeleted() {

@@ -44,10 +44,6 @@ void MonitorTabStateForWebStateList(WebStateList* web_state_list);
 // Stop the state monitor of `web_state_list`.
 void StopMonitoringTabStateForWebStateList(WebStateList* web_state_list);
 
-// Clear any state about the urls loaded in the given WebStateList; this should
-// be called when the WebStateList is deactivated.
-void ClearStateForWebStateList(WebStateList* web_state_list);
-
 }  // namespace crash_report_helper
 
 #endif  // IOS_CHROME_BROWSER_CRASH_REPORT_MODEL_CRASH_REPORT_HELPER_H_

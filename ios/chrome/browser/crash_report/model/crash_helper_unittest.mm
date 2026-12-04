@@ -16,6 +16,7 @@
 #import "components/crash/core/app/crashpad.h"
 #import "components/crash/core/common/reporter_running_ios.h"
 #import "components/previous_session_info/previous_session_info.h"
+#import "components/previous_session_info/previous_session_info_private.h"
 #import "ios/chrome/browser/crash_report/model/crash_keys_helper.h"
 #import "ios/chrome/browser/crash_report/model/crash_report_helper.h"
 #import "ios/chrome/common/crash_report/crash_helper.h"
@@ -43,6 +44,7 @@ class CrashHelperTest : public PlatformTest {
   void TearDown() override {
     crash_reporter::SetCrashpadRunning(false);
     crash_helper::SetEnabled(false);
+    [PreviousSessionInfo resetSharedInstanceForTesting];
     PlatformTest::TearDown();
   }
 
@@ -134,6 +136,31 @@ TEST_F(CrashHelperTest, IsUploadingEnabled) {
   EXPECT_FALSE(crash_helper::common::UserEnabledUploading());
   crash_helper::SetEnabled(true);
   EXPECT_TRUE(crash_helper::common::UserEnabledUploading());
+}
+
+// Tests that disabling crash reporting clears the URL saved in
+// PreviousSessionInfo, both the one recorded by the current session and the one
+// loaded from the previous session.
+TEST_F(CrashHelperTest, DisablingClearsPreviousSessionURL) {
+  NSString* url_key = crash_helper::kPreviousSessionURLKey;
+  PreviousSessionInfo* info = [PreviousSessionInfo sharedInstance];
+
+  info.reportParameters = @{
+    url_key : @"https://previous.test/path",
+    @"other_key" : @"other_value",
+  };
+  [info setReportParameterValue:@"https://current.test/path" forKey:url_key];
+
+  // Enabling crash reporting keeps the URL.
+  crash_helper::SetEnabled(true);
+  EXPECT_NSEQ(@"https://previous.test/path", info.reportParameters[url_key]);
+  EXPECT_NSEQ(@"https://current.test/path",
+              [info reportParameterValueForKey:url_key]);
+
+  // Disabling crash reporting clears the URL, and keeps other parameters.
+  crash_helper::SetEnabled(false);
+  EXPECT_NSEQ(@{@"other_key" : @"other_value"}, info.reportParameters);
+  EXPECT_FALSE([info reportParameterValueForKey:url_key]);
 }
 
 // Tests that `GetPendingCrashReportCount()` returns the pending report count

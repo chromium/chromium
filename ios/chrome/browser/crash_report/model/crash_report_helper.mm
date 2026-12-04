@@ -211,9 +211,4 @@ void StopMonitoringTabStateForWebStateList(WebStateList* web_state_list) {
       stopObservingWebStateList:web_state_list];
 }
 
-void ClearStateForWebStateList(WebStateList* web_state_list) {
-  CrashReporterURLObserver::GetSharedInstance()->RemoveWebStateList(
-      web_state_list);
-}
-
 }  // namespace crash_report_helper

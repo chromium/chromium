@@ -9,8 +9,6 @@
 
 #include "base/functional/callback_helpers.h"
 
-#include "url/gurl.h"
-
 namespace base {
 class TimeDelta;
 }
@@ -215,8 +213,14 @@ enum class DeviceBatteryState {
 
 // Records information crash report parameters.
 - (void)setReportParameterValue:(NSString*)value forKey:(NSString*)key;
-- (void)setReportParameterURL:(const GURL&)URL forKey:(NSString*)key;
+// Removes the crash report parameter recorded for `key` by the current session.
+// The value loaded from the previous session stays in `reportParameters`.
 - (void)removeReportParameterForKey:(NSString*)key;
+// Removes the crash report parameter for `key` from both the current session
+// and the `reportParameters` loaded from the previous session. Use this when
+// the value must no longer be attached to any report (e.g. the user deleted
+// browsing data). Can be called from any thread.
+- (void)clearReportParameterForKey:(NSString*)key;
 
 @end
 

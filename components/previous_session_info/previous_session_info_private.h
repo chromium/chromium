@@ -34,6 +34,10 @@
 - (void)resumeRecordingCurrentSession;
 - (void)updateApplicationState;
 
+// Returns the crash report parameter recorded for `key` by the current session
+// in NSUserDefaults, or nil if none is set.
+- (NSString*)reportParameterValueForKey:(NSString*)key;
+
 @end
 
 #endif  // COMPONENTS_PREVIOUS_SESSION_INFO_PREVIOUS_SESSION_INFO_PRIVATE_H_

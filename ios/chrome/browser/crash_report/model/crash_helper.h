@@ -5,11 +5,16 @@
 #ifndef IOS_CHROME_BROWSER_CRASH_REPORT_MODEL_CRASH_HELPER_H_
 #define IOS_CHROME_BROWSER_CRASH_REPORT_MODEL_CRASH_HELPER_H_
 
+#import <Foundation/Foundation.h>
+
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 
 namespace crash_helper {
+
+// The crash key of the URL that is saved to PreviousSessionInfo.
+extern NSString* const kPreviousSessionURLKey;
 
 // Starts the crash handlers. This must be run as soon as possible to catch
 // early crashes.
@@ -46,6 +51,11 @@ void StartUploadingReportsInRecoveryMode();
 
 // Deletes any reports that were recorded or uploaded within the time range.
 void ClearReportsBetween(base::Time delete_begin, base::Time delete_end);
+
+// Removes the URL saved in PreviousSessionInfo. This covers both the URL
+// recorded by the current session and the one loaded from the previous
+// session.
+void ClearPreviousSessionURL();
 
 // Adds a callback to be called when crash helper finishes processing
 // intermediate dumps.

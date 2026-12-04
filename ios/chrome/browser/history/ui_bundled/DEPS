@@ -16,3 +16,9 @@ include_rules = [
   "+ios/chrome/browser/window_activities/model/window_activity_helpers.h",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "ios_browsing_history_driver(_unittest)?\\.mm": [
+    "+ios/chrome/browser/crash_report/model/crash_helper.h",
+  ],
+}

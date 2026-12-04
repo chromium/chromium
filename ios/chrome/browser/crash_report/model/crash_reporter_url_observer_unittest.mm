@@ -7,10 +7,14 @@
 #import <Foundation/Foundation.h>
 
 #import "base/strings/sys_string_conversions.h"
+#import "components/previous_session_info/previous_session_info.h"
+#import "components/previous_session_info/previous_session_info_private.h"
+#import "ios/chrome/browser/crash_report/model/crash_helper.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
+#import "ios/chrome/common/crash_report/crash_helper.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
@@ -55,6 +59,13 @@ class FakeWebState : public web::FakeWebState {
 NSString* NumberToKey(NSNumber* number, bool pending) {
   return [NSString stringWithFormat:@"url%d%@", number.intValue,
                                     pending ? @"-pending" : @""];
+}
+
+// Returns the URL that the current session saved to PreviousSessionInfo, or nil
+// if there is none.
+NSString* SavedPreviousSessionURL() {
+  return [[PreviousSessionInfo sharedInstance]
+      reportParameterValueForKey:crash_helper::kPreviousSessionURLKey];
 }
 
 }  // namespace
@@ -276,8 +287,8 @@ TEST_F(CrashReporterURLObserverTest, TestBasicBehaviors) {
   };
   EXPECT_NSEQ(expected, params_.params);
 
-  // Remove a group and some reload URLs
-  observer_->RemoveWebStateList(&web_state_list_5);
+  // Stop observing a WebStateList and verify its key is cleared and reused.
+  observer_->StopObservingWebStateList(&web_state_list_5);
   expected = @{
     @"url0" : @"http://example43.test/",
     @"url2" : @"http://example14.test/"
@@ -292,6 +303,7 @@ TEST_F(CrashReporterURLObserverTest, TestBasicBehaviors) {
   };
   EXPECT_NSEQ(expected, params_.params);
 
+  observer_->ObserveWebStateList(&web_state_list_5);
   web_state_51->LoadURL(GURL("http://example54.test/"));
   expected = @{
     @"url0" : @"http://example43.test/",
@@ -385,4 +397,71 @@ TEST_F(CrashReporterURLObserverTest, TestBasicBehaviors) {
   observer_->StopObservingWebStateList(&web_state_list_3);
   observer_->StopObservingWebStateList(&web_state_list_4);
   observer_->StopObservingWebStateList(&web_state_list_5);
+}
+
+// Test fixture for the CrashReporterParameterSetter used in production, which
+// forwards URLs to crash keys and PreviousSessionInfo.
+class CrashReporterParameterSetterTest : public PlatformTest {
+ protected:
+  CrashReporterParameterSetterTest()
+      : original_consent_(crash_helper::common::UserEnabledUploading()),
+        setter_([[CrashReporterParameterSetter alloc] init]) {
+    // NSUserDefaults may hold a URL saved by another test.
+    RemoveAllParameters();
+  }
+
+  ~CrashReporterParameterSetterTest() override {
+    RemoveAllParameters();
+    crash_helper::common::SetUserEnabledUploading(original_consent_);
+  }
+
+  // Removes the parameters that the tests set.
+  void RemoveAllParameters() {
+    for (NSNumber* key in @[ @0, @1 ]) {
+      [setter_ removeReportParameter:key pending:NO];
+      [setter_ removeReportParameter:key pending:YES];
+    }
+  }
+
+  const bool original_consent_;
+  CrashReporterParameterSetter* setter_;
+};
+
+// Tests that the full URL is saved to PreviousSessionInfo when the user
+// consented to crash reporting, and that it is removed with the parameter.
+TEST_F(CrashReporterParameterSetterTest, SavesURLWithConsent) {
+  crash_helper::common::SetUserEnabledUploading(true);
+  ASSERT_FALSE(SavedPreviousSessionURL());
+
+  [setter_ setReportParameterURL:GURL("https://example.test/path?query=1")
+                          forKey:@0
+                         pending:NO];
+  EXPECT_NSEQ(@"https://example.test/path?query=1", SavedPreviousSessionURL());
+
+  [setter_ removeReportParameter:@0 pending:NO];
+  EXPECT_FALSE(SavedPreviousSessionURL());
+}
+
+// Tests that only the first non-pending URL is saved to PreviousSessionInfo.
+TEST_F(CrashReporterParameterSetterTest, OnlySavesFirstCommittedURL) {
+  crash_helper::common::SetUserEnabledUploading(true);
+
+  [setter_ setReportParameterURL:GURL("https://pending.test/")
+                          forKey:@0
+                         pending:YES];
+  [setter_ setReportParameterURL:GURL("https://second.test/")
+                          forKey:@1
+                         pending:NO];
+  EXPECT_FALSE(SavedPreviousSessionURL());
+}
+
+// Tests that the URL is not saved to PreviousSessionInfo when the user did not
+// consent to crash reporting.
+TEST_F(CrashReporterParameterSetterTest, DoesNotSaveURLWithoutConsent) {
+  crash_helper::common::SetUserEnabledUploading(false);
+
+  [setter_ setReportParameterURL:GURL("https://without-consent.test/")
+                          forKey:@0
+                         pending:NO];
+  EXPECT_FALSE(SavedPreviousSessionURL());
 }

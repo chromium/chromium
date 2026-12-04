@@ -21,15 +21,19 @@
 #import "components/open_from_clipboard/clipboard_recent_content.h"
 #import "components/open_from_clipboard/fake_clipboard_recent_content.h"
 #import "components/prefs/scoped_user_pref_update.h"
+#import "components/previous_session_info/previous_session_info.h"
+#import "components/previous_session_info/previous_session_info_private.h"
 #import "components/translate/core/browser/translate_pref_names.h"
 #import "components/translate/core/browser/translate_prefs.h"
 #import "ios/chrome/browser/browsing_data/model/browsing_data_remover_observer.h"
 #import "ios/chrome/browser/content_settings/model/host_content_settings_map_factory.h"
+#import "ios/chrome/browser/crash_report/model/crash_helper.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/translate/model/chrome_ios_translate_client.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
 
@@ -77,6 +81,10 @@ constexpr double kZoomMultiplier = 1.5;
 // Hosts used for "never translate" entries.
 const char kRecentNeverTranslateSite[] = "recent.example.com";
 const char kOldNeverTranslateSite[] = "old.example.com";
+
+// URLs saved in PreviousSessionInfo.
+NSString* const kPreviousSessionURL = @"https://previous.example.com/path";
+NSString* const kCurrentSessionURL = @"https://current.example.com/path";
 
 // Observer used to validate that BrowsingDataRemoverImpl notifies its
 // observers.
@@ -129,6 +137,8 @@ class BrowsingDataRemoverImplTest : public PlatformTest {
       delete;
 
   ~BrowsingDataRemoverImplTest() override {
+    crash_helper::ClearPreviousSessionURL();
+    [PreviousSessionInfo resetSharedInstanceForTesting];
     DCHECK_NE(ClipboardRecentContent::GetInstance(), nullptr);
     ClipboardRecentContent::SetInstance(nullptr);
     browsing_data_remover_.Shutdown();
@@ -169,6 +179,15 @@ class BrowsingDataRemoverImplTest : public PlatformTest {
     ScopedDictPrefUpdate update(
         profile_->GetPrefs(), translate::prefs::kPrefNeverPromptSitesWithTime);
     update->Set(site, base::TimeToValue(added_time));
+  }
+
+  // Sets both the previous-session and current-session URL in
+  // PreviousSessionInfo.
+  void SetPreviousSessionURLs() {
+    PreviousSessionInfo* info = [PreviousSessionInfo sharedInstance];
+    NSString* url_key = crash_helper::kPreviousSessionURLKey;
+    info.reportParameters = @{url_key : kPreviousSessionURL};
+    [info setReportParameterValue:kCurrentSessionURL forKey:url_key];
   }
 
   // Removes `mask` for `time_period` and waits for the removal to complete.
@@ -452,4 +471,33 @@ TEST_F(BrowsingDataRemoverImplTest, KeepsZoomLevelsForOlderThan30Days) {
   EXPECT_EQ(kZoomMultiplier, profile_->GetPrefs()
                                  ->GetDict(prefs::kIosUserZoomMultipliers)
                                  .FindDoubleByDottedPath(kZoomLevelPath));
+}
+
+// Tests that removing history clears the URL saved in PreviousSessionInfo, for
+// both the current and the previous session. The URL has no timestamp, so it
+// is cleared for any deletion period.
+TEST_F(BrowsingDataRemoverImplTest, RemovesPreviousSessionURLWithHistory) {
+  SetPreviousSessionURLs();
+
+  RemoveAndWait(browsing_data::TimePeriod::LAST_HOUR,
+                BrowsingDataRemoveMask::REMOVE_HISTORY);
+
+  NSString* url_key = crash_helper::kPreviousSessionURLKey;
+  PreviousSessionInfo* info = [PreviousSessionInfo sharedInstance];
+  EXPECT_FALSE(info.reportParameters[url_key]);
+  EXPECT_FALSE([info reportParameterValueForKey:url_key]);
+}
+
+// Tests that the URL saved in PreviousSessionInfo is kept when history is not
+// part of the removal mask.
+TEST_F(BrowsingDataRemoverImplTest, KeepsPreviousSessionURLWithoutHistory) {
+  SetPreviousSessionURLs();
+
+  RemoveAndWait(browsing_data::TimePeriod::ALL_TIME,
+                BrowsingDataRemoveMask::REMOVE_SITE_SETTINGS);
+
+  NSString* url_key = crash_helper::kPreviousSessionURLKey;
+  PreviousSessionInfo* info = [PreviousSessionInfo sharedInstance];
+  EXPECT_NSEQ(kPreviousSessionURL, info.reportParameters[url_key]);
+  EXPECT_NSEQ(kCurrentSessionURL, [info reportParameterValueForKey:url_key]);
 }

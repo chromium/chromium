@@ -31,6 +31,13 @@ class AllWebStateObservationForwarder;
 - (void)removeReportParameter:(NSNumber*)key pending:(BOOL)pending;
 @end
 
+// A CrashReporterParameterSetter that forwards parameters to crash keys and
+// PreviousSessionInfo. This is the setter used by the shared
+// CrashReporterURLObserver.
+@interface CrashReporterParameterSetter
+    : NSObject <CrashReporterParameterSetter>
+@end
+
 // WebStateListObserver that allows loaded urls to be sent to the crash server.
 // The different webStates are bundled in groups. Each group reports at most
 // 1 URL.
@@ -40,9 +47,6 @@ class CrashReporterURLObserver : public WebStateListObserver,
   CrashReporterURLObserver(id<CrashReporterParameterSetter> params_setter);
   ~CrashReporterURLObserver() override;
   static CrashReporterURLObserver* GetSharedInstance();
-
-  // Removes the URL reported for the group (if any).
-  void RemoveWebStateList(WebStateList* web_state_list);
 
   // Records the given URL associated to the given id to the list of URLs to
   // send to the crash server. If `pending` is true, the URL is one that is

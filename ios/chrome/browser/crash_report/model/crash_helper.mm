@@ -47,6 +47,8 @@
 
 namespace crash_helper {
 
+NSString* const kPreviousSessionURLKey = @"url0";
+
 namespace {
 
 // Disable all crash uploading (including during safe mode) if the
@@ -183,6 +185,12 @@ void SetEnabled(bool enabled) {
   // value immediately on startup, such as in safe mode or extensions.
   crash_helper::common::SetUserEnabledUploading(enabled);
 
+  // Clear the URL saved in PreviousSessionInfo so it does not outlive the
+  // user's consent.
+  if (!enabled) {
+    ClearPreviousSessionURL();
+  }
+
   // Don't sync upload consent when the app is backgrounded. Crashpad
   // flocks the settings file, and because Chrome puts this in a shared
   // container, slow reads and writes can lead to watchdog kills.
@@ -250,6 +258,11 @@ void StartUploadingReportsInRecoveryMode() {
 
 void ClearReportsBetween(base::Time delete_begin, base::Time delete_end) {
   ios::CreateCrashUploadList()->Clear(delete_begin, delete_end);
+}
+
+void ClearPreviousSessionURL() {
+  [[PreviousSessionInfo sharedInstance]
+      clearReportParameterForKey:kPreviousSessionURLKey];
 }
 
 void CacheCorruptionDetectedMemoryRangesKillSwitch() {

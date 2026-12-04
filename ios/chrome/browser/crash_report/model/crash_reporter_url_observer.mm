@@ -18,6 +18,7 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/all_web_state_observation_forwarder.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/common/crash_report/crash_helper.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_manager.h"
@@ -48,12 +49,6 @@ const char kPreloadWebStateGroup[] = "PreloadGroup";
 
 }  // namespace
 
-// A CrashReporterParameterSetter that forward parameters to crash keys and
-// PreviousSessionInfo.
-@interface CrashReporterParameterSetter
-    : NSObject <CrashReporterParameterSetter>
-@end
-
 @implementation CrashReporterParameterSetter
 - (void)removeReportParameter:(NSNumber*)key pending:(BOOL)pending {
   int index = key.intValue;
@@ -65,7 +60,7 @@ const char kPreloadWebStateGroup[] = "PreloadGroup";
     if (index == 0) {
       // Only sync (and clear) the first non-pending URL to PreviousSessionInfo.
       [[PreviousSessionInfo sharedInstance]
-          removeReportParameterForKey:@"url0"];
+          removeReportParameterForKey:crash_helper::kPreviousSessionURLKey];
     }
   }
 }
@@ -80,9 +75,15 @@ const char kPreloadWebStateGroup[] = "PreloadGroup";
     url_crash_keys[index].Set(URL.spec());
     if (index == 0) {
       // Only sync (and clear) the first non-pending URL to PreviousSessionInfo.
-      [[PreviousSessionInfo sharedInstance]
-          setReportParameterValue:base::SysUTF8ToNSString(URL.spec())
-                           forKey:@"url0"];
+      // Only save it when the user consented to crash reporting;
+      // `crash_helper::SetEnabled` clears it when consent is revoked. The crash
+      // key above needs no such check, because Crashpad checks consent before
+      // uploading.
+      if (crash_helper::common::UserEnabledUploading()) {
+        [[PreviousSessionInfo sharedInstance]
+            setReportParameterValue:base::SysUTF8ToNSString(URL.spec())
+                             forKey:crash_helper::kPreviousSessionURLKey];
+      }
     }
   }
 }
@@ -134,11 +135,6 @@ void CrashReporterURLObserver::RemoveGroup(const std::string& group) {
   [crash_keys_ removeObject:key];
   [crash_keys_ insertObject:key atIndex:0];
   current_web_states_.erase(group);
-}
-
-void CrashReporterURLObserver::RemoveWebStateList(
-    WebStateList* web_state_list) {
-  RemoveGroup(GroupForWebStateList(web_state_list));
 }
 
 #pragma mark - Record URLs

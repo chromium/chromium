@@ -54,6 +54,7 @@ source_set("model_internal") {
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/utils",
     "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/common/crash_report",
     "//ios/web/public",
     "//url",
   ]

@@ -599,6 +599,10 @@ void BrowsingDataRemoverImpl::RemoveImpl(base::Time delete_begin,
 
     crash_helper::ClearReportsBetween(delete_begin, delete_end);
 
+    // The URL saved in PreviousSessionInfo has no timestamp. It is a single
+    // recent URL, so clear it for any time range.
+    crash_helper::ClearPreviousSessionURL();
+
     if (IOSTracingController::HasInstance()) {
       IOSTracingController::GetInstance().DeleteTracesInDateRange(delete_begin,
                                                                   delete_end);

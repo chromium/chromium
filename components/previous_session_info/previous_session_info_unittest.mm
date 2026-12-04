@@ -6,6 +6,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
@@ -58,6 +59,16 @@ NSDictionary* GetParamsDictionary() {
     }
   }
   return reportParameters;
+}
+
+// Removes all the report parameters from NSUserDefaults.
+void RemoveAllParams() {
+  NSUserDefaults* defaults = NSUserDefaults.standardUserDefaults;
+  for (NSString* key in [defaults dictionaryRepresentation].allKeys) {
+    if ([key hasPrefix:kPreviousSessionInfoParamsPrefix]) {
+      [defaults removeObjectForKey:key];
+    }
+  }
 }
 
 using PreviousSessionInfoTest = PlatformTest;
@@ -451,12 +462,7 @@ TEST_F(PreviousSessionInfoTest,
 // Tests adding and removing report parameters.
 TEST_F(PreviousSessionInfoTest, ReportParameters) {
   // Default state.
-  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-  for (NSString* key in [defaults dictionaryRepresentation].allKeys) {
-    if ([key hasPrefix:kPreviousSessionInfoParamsPrefix]) {
-      [defaults removeObjectForKey:key];
-    }
-  }
+  RemoveAllParams();
 
   [PreviousSessionInfo resetSharedInstanceForTesting];
   EXPECT_EQ([PreviousSessionInfo sharedInstance].reportParameters.count, 0ul);
@@ -469,29 +475,29 @@ TEST_F(PreviousSessionInfoTest, ReportParameters) {
 
   // Add first URL.
   [[PreviousSessionInfo sharedInstance]
-      setReportParameterURL:GURL("https://example.test/path")
-                     forKey:kKey0];
+      setReportParameterValue:@"https://example.test/path"
+                       forKey:kKey0];
   NSDictionary<NSString*, NSString*>* URLs = GetParamsDictionary();
-  EXPECT_NSEQ(@{kKey0 : @"https://example.test/"}, URLs);  // stores only origin
+  EXPECT_NSEQ(@{kKey0 : @"https://example.test/path"}, URLs);
   [PreviousSessionInfo resetSharedInstanceForTesting];
   EXPECT_NSEQ(URLs, [[PreviousSessionInfo sharedInstance] reportParameters]);
 
   // Update first URL.
   [[PreviousSessionInfo sharedInstance]
-      setReportParameterURL:GURL("https://example2.test/path")
-                     forKey:kKey0];
+      setReportParameterValue:@"https://example2.test/path"
+                       forKey:kKey0];
   URLs = GetParamsDictionary();
-  EXPECT_NSEQ(@{kKey0 : @"https://example2.test/"}, URLs);
+  EXPECT_NSEQ(@{kKey0 : @"https://example2.test/path"}, URLs);
 
   // Add second URL.
   NSString* const kKey1 = @"url1";
   [[PreviousSessionInfo sharedInstance]
-      setReportParameterURL:GURL("https://example3.test/path")
-                     forKey:kKey1];
+      setReportParameterValue:@"https://example3.test/path"
+                       forKey:kKey1];
   URLs = GetParamsDictionary();
   NSDictionary<NSString*, NSString*>* expected = @{
-    kKey0 : @"https://example2.test/",
-    kKey1 : @"https://example3.test/",
+    kKey0 : @"https://example2.test/path",
+    kKey1 : @"https://example3.test/path",
   };
   EXPECT_NSEQ(expected, URLs);
 
@@ -501,7 +507,7 @@ TEST_F(PreviousSessionInfoTest, ReportParameters) {
   // Remove first URL.
   [[PreviousSessionInfo sharedInstance] removeReportParameterForKey:kKey0];
   URLs = GetParamsDictionary();
-  EXPECT_NSEQ(@{kKey1 : @"https://example3.test/"}, URLs);
+  EXPECT_NSEQ(@{kKey1 : @"https://example3.test/path"}, URLs);
 
   // Remove second URL.
   [[PreviousSessionInfo sharedInstance] removeReportParameterForKey:kKey1];
@@ -538,6 +544,87 @@ TEST_F(PreviousSessionInfoTest, ReportParameters) {
   [PreviousSessionInfo resetSharedInstanceForTesting];
   EXPECT_EQ([PreviousSessionInfo sharedInstance].reportParameters.count, 0ul);
   [PreviousSessionInfo resetSharedInstanceForTesting];
+}
+
+// Tests that clearing a report parameter removes it from both NSUserDefaults
+// and the `reportParameters` loaded from the previous session.
+TEST_F(PreviousSessionInfoTest, ClearReportParameter) {
+  base::ScopedClosureRunner cleanup(base::BindOnce([] {
+    RemoveAllParams();
+    [PreviousSessionInfo resetSharedInstanceForTesting];
+  }));
+  RemoveAllParams();
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+
+  // Simulate a previous session that recorded two parameters.
+  NSString* const kClearedKey = @"cleared_key";
+  NSString* const kKeptKey = @"kept_key";
+  [[PreviousSessionInfo sharedInstance]
+      setReportParameterValue:@"previous_cleared_value"
+                       forKey:kClearedKey];
+  [[PreviousSessionInfo sharedInstance]
+      setReportParameterValue:@"previous_kept_value"
+                       forKey:kKeptKey];
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+
+  PreviousSessionInfo* info = [PreviousSessionInfo sharedInstance];
+  NSDictionary<NSString*, NSString*>* expected_previous = @{
+    kClearedKey : @"previous_cleared_value",
+    kKeptKey : @"previous_kept_value",
+  };
+  ASSERT_NSEQ(expected_previous, info.reportParameters);
+  ASSERT_EQ(GetParamsDictionary().count, 0ul);
+
+  // The current session records the same parameters.
+  [info setReportParameterValue:@"current_cleared_value" forKey:kClearedKey];
+  [info setReportParameterValue:@"current_kept_value" forKey:kKeptKey];
+
+  // Removing a parameter does not change the previous session's parameters.
+  [info removeReportParameterForKey:kClearedKey];
+  EXPECT_NSEQ(@{kKeptKey : @"current_kept_value"}, GetParamsDictionary());
+  EXPECT_NSEQ(expected_previous, info.reportParameters);
+
+  // Clearing a parameter removes it from both sessions, and keeps other
+  // parameters.
+  [info setReportParameterValue:@"current_cleared_value" forKey:kClearedKey];
+  [info clearReportParameterForKey:kClearedKey];
+  EXPECT_NSEQ(@{kKeptKey : @"current_kept_value"}, GetParamsDictionary());
+  EXPECT_NSEQ(@{kKeptKey : @"previous_kept_value"}, info.reportParameters);
+
+  // Clearing a non-existing key does not crash.
+  [info clearReportParameterForKey:kClearedKey];
+  EXPECT_NSEQ(@{kKeptKey : @"previous_kept_value"}, info.reportParameters);
+}
+
+// Tests that a report parameter can be cleared from a background thread.
+TEST_F(PreviousSessionInfoTest, ClearReportParameterOffMainThread) {
+  base::ScopedClosureRunner cleanup(base::BindOnce([] {
+    RemoveAllParams();
+    [PreviousSessionInfo resetSharedInstanceForTesting];
+  }));
+  RemoveAllParams();
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+
+  // Simulate a previous session that recorded a parameter.
+  NSString* const kKey = @"cleared_key";
+  [[PreviousSessionInfo sharedInstance]
+      setReportParameterValue:@"previous_value"
+                       forKey:kKey];
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+
+  PreviousSessionInfo* info = [PreviousSessionInfo sharedInstance];
+  ASSERT_NSEQ(@{kKey : @"previous_value"}, info.reportParameters);
+  [info setReportParameterValue:@"current_value" forKey:kKey];
+  ASSERT_NSEQ(@{kKey : @"current_value"}, GetParamsDictionary());
+
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+    [info clearReportParameterForKey:kKey];
+  });
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForActionTimeout, ^bool {
+        return info.reportParameters.count == 0 &&
+               GetParamsDictionary().count == 0;
+      }));
 }
 
 // Tests that memory footprint gets written to NSUserDefaults after

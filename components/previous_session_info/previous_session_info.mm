@@ -655,6 +655,11 @@ static PreviousSessionInfo* gSharedInstance = nil;
   gSharedInstance.breadcrumbs = breadcrumbs;
 }
 
+- (NSString*)reportParameterValueForKey:(NSString*)key {
+  DCHECK([NSThread isMainThread]);
+  return [NSUserDefaults.standardUserDefaults stringForKey:ReportParamKey(key)];
+}
+
 - (void)setReportParameterValue:(NSString*)value forKey:(NSString*)key {
   if (![NSThread isMainThread]) {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -671,14 +676,6 @@ static PreviousSessionInfo* gSharedInstance = nil;
   [NSUserDefaults.standardUserDefaults synchronize];
 }
 
-- (void)setReportParameterURL:(const GURL&)URL forKey:(NSString*)key {
-  // Store only URL origin (not whole URL spec) as requested by Privacy Team.
-  [self
-      setReportParameterValue:base::SysUTF8ToNSString(
-                                  URL.DeprecatedGetOriginAsURL().spec().c_str())
-                       forKey:key];
-}
-
 - (void)removeReportParameterForKey:(NSString*)key {
   if (![NSThread isMainThread]) {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -687,8 +684,35 @@ static PreviousSessionInfo* gSharedInstance = nil;
     return;
   }
   DCHECK([NSThread isMainThread]);
-  [NSUserDefaults.standardUserDefaults removeObjectForKey:ReportParamKey(key)];
-  [NSUserDefaults.standardUserDefaults synchronize];
+  NSString* paramKey = ReportParamKey(key);
+  NSUserDefaults* defaults = NSUserDefaults.standardUserDefaults;
+  if (![defaults objectForKey:paramKey]) {
+    return;
+  }
+  [defaults removeObjectForKey:paramKey];
+  [defaults synchronize];
+}
+
+- (void)clearReportParameterForKey:(NSString*)key {
+  if (![NSThread isMainThread]) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self clearReportParameterForKey:key];
+    });
+    return;
+  }
+  DCHECK([NSThread isMainThread]);
+  [self removeReportParameterForKey:key];
+
+  // `reportParameters` was loaded at startup and may be read later in the
+  // session, so it must be updated as well.
+  NSDictionary<NSString*, NSString*>* reportParameters = self.reportParameters;
+  if (!reportParameters[key]) {
+    return;
+  }
+  NSMutableDictionary<NSString*, NSString*>* updatedParameters =
+      [reportParameters mutableCopy];
+  [updatedParameters removeObjectForKey:key];
+  self.reportParameters = updatedParameters;
 }
 
 @end
