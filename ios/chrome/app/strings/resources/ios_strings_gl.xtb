@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">Modo de incógnito</translation>
 <translation id="1053651653201045802">Pechouse a sesión. Volve iniciar sesión para usar os marcadores, os contrasinais e moito máis na túa conta.</translation>
 <translation id="1054745118061919935">Ao continuar, aceptas as <ph name="BEGIN_LINK" />Condicións de servizo<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">Cal debería comprar?</translation>
 <translation id="10614374240317010">Contrasinais que non se gardan nunca</translation>
 <translation id="1062138828266376352">Non se modificou o PIN. Comproba a túa conexión a Internet e téntao de novo</translation>
 <translation id="1063070031224282617">Escolle onde queres gardar <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">Tes a sesión iniciada como <ph name="USER" /></translation>
 <translation id="1149401351239820326">Mes de caducidade</translation>
 <translation id="1150989369772528668">Calendario</translation>
-<translation id="1158134713295836892">Gemini en Chrome</translation>
 <translation id="1159484622358475170">{count,plural, =1{Comprobaches 1 contrasinal}other{Comprobaches # contrasinais}}</translation>
 <translation id="1161444134753003495">Iniciar sesión</translation>
 <translation id="1161663161838091892">Sincroniza as pestanas e o historial para continuar</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Cookies, datos do sitio</translation>
 <translation id="1312721752506309252">A protección mellorada está activada</translation>
 <translation id="1321993286294231467">Produciuse un erro ao gardar a imaxe.</translation>
-<translation id="1322683976135389755">Solicitude: Resume este artigo, 1 de 3</translation>
 <translation id="1322735045095424339">A túa organización esixe o uso do modo de incógnito</translation>
 <translation id="1323735185997015385">Eliminar</translation>
 <translation id="132683371494960526">Toca dúas veces para cambiar o cartafol principal.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Queres quitar a suxestión de Chrome?</translation>
 <translation id="4432122368769493392">Configuración…</translation>
 <translation id="443295142249850475">Os títulos das páxinas e os URL das pestanas abertas úsanse para ofrecerche suxestións relevantes.</translation>
-<translation id="4439968635693513370">Planifica a fin de semana con</translation>
 <translation id="4442550905108052454">Abre <ph name="BEGIN_BOLD" />Settings<ph name="END_BOLD" /> (Configuración)</translation>
 <translation id="4445840280797509738">Máis opcións para <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">Podes pasar o dedo polo bordo para avanzar ou retroceder.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">Segundo as políticas da túa organización, debes navegar de forma privada. Os grupos de pestanas non se sincronizarán no modo de incógnito.
 <ph name="BEGIN_LINK" />Máis información<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">Compra con confianza con</translation>
 <translation id="467189612236587057">Contactar cunha empresa iniciando unha chamada telefónica</translation>
 <translation id="4673565891421389203">Iniciar sesión coa túa conta xestionada axudarache a separar a navegación relacionada coa túa organización, como as pestanas, o historial e os contrasinais, da outra navegación que fagas.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">Unha vez programada, a eliminación dun ficheiro non se pode cancelar.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 pestana compartida}other{{COUNT} pestanas compartidas}}</translation>
 <translation id="498624032394115435">Calquera persoa que teña a ligazón poderá editar todas as pestanas.</translation>
-<translation id="4986428648020277392">Solicitude: Cal debería comprar? 2 de 3</translation>
 <translation id="498768198683310172">Comezar a usar Gemini</translation>
 <translation id="4989163558385430922">Ver todo</translation>
 <translation id="499122600724363620"><ph name="NAME" /> (<ph name="EMAIL" />), perfil xestionado pola túa organización.</translation>
@@ -1557,7 +1551,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="583281660410589416">Descoñecido</translation>
 <translation id="5838430324585198889">Accede a máis funcións no teu iPad coas aplicacións de Google</translation>
 <translation id="583923961930319521">Usar contrasinais en todos os dispositivos</translation>
-<translation id="5841763734702350465">Solicitude: Engade isto ao meu calendario, 3 de 3</translation>
 <translation id="5843013299019689749">Cor de fondo negra</translation>
 <translation id="5844284118433003733">Cando tes a sesión iniciada, estes datos asócianse á túa Conta de Google para protexerte nos servizos de Google (por exemplo, aumentando a protección en Gmail despois dun incidente de seguranza).</translation>
 <translation id="5854790677617711513">Con máis de 30 días</translation>
@@ -1574,7 +1567,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="5898848375214731122">Masa</translation>
 <translation id="5899314093904173337">Para compartir contido coas persoas que estean preto, deixa que escaneen este código QR coa cámara ou coa aplicación de escáner de QR</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count} pestana nova}other{{count} pestanas novas}}</translation>
-<translation id="5906163261248594192">Aniversario de Dan</translation>
 <translation id="5911030830365207728">Tradutor de Google</translation>
 <translation id="5912796581727968237">Abrir Google Wallet</translation>
 <translation id="5922999516621365983">Arrastrar a pestana aquí para fixala.</translation>
@@ -1856,7 +1848,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="667999046851023355">Documento</translation>
 <translation id="6681791404926413601">{count,plural, =1{{count} opción de método de pago dispoñible sobre o teu teclado.}other{{count} opcións de método de pago dispoñibles sobre o teu teclado.}}</translation>
 <translation id="6682680306647339111">Eliminouse o recordatorio</translation>
-<translation id="6683022854667115063">Auriculares</translation>
 <translation id="6684262542644248484">Inicia sesión nun sitio web</translation>
 <translation id="668475086425500258">configuración do sitio</translation>
 <translation id="6685259053455152195">Atallos para modificar rapidamente a configuración e usar funcións desde a barra de enderezos.</translation>
@@ -2360,7 +2351,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="8232956427053453090">Conservar datos</translation>
 <translation id="8233237502828137700">Pechar o báner de promoción</translation>
 <translation id="823339794112333264">Activar o micrófono</translation>
-<translation id="8240217649914883113">Engadir isto ao meu calendario</translation>
 <translation id="8244387390464017490">Personalizar Nova pestana</translation>
 <translation id="8250920743982581267">Documentos</translation>
 <translation id="8258734532103758067">Exportei os meus datos</translation>
@@ -2630,7 +2620,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="9029650858822697271">Pechouse a túa sesión</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">Confirmar a eliminación dos datos de navegación</translation>
-<translation id="9038526468059454274">Resume con</translation>
 <translation id="9039373489628511875">Largura de banda</translation>
 <translation id="9042363670218758847">Cambia a un deseño pensado para facer buscas rápidas</translation>
 <translation id="9042893549633094279">Privacidade e seguranza</translation>

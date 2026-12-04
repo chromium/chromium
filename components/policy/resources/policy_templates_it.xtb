@@ -3349,6 +3349,13 @@ Per i cookie sui domini non previsti dai pattern specificati qui oppure per tutt
 
 Questa policy verrà rimossa in futuro.</translation>
 <translation id="2989404644164421834">Ricarica pagine</translation>
+<translation id="2990959334161447095">Quando questa policy è attiva, l'UI dei controlli di riproduzione dei contenuti multimediali è disponibile per le sessioni <ph name="PRODUCT_NAME" /> avviate da altri dispositivi sulla rete locale.
+
+      Quando questa policy è disattivata, l'UI dei controlli di riproduzione dei contenuti multimediali non è disponibile per le sessioni <ph name="PRODUCT_NAME" /> avviate da altri dispositivi sulla rete locale.
+
+      Quando questa policy non è impostata, l'UI dei controlli di riproduzione dei contenuti multimediali è disponibile per impostazione predefinita per le sessioni <ph name="PRODUCT_NAME" /> avviate da altri dispositivi sulla rete locale, tranne che per gli utenti aziendali su <ph name="PRODUCT_OS_NAME" />, dove è disattivata per impostazione predefinita.
+
+      Se la policy <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> è disattivata, il suo valore non ha alcun effetto perché l'intera funzionalità <ph name="PRODUCT_NAME" /> è disattivata.</translation>
 <translation id="299127280603727143">Un gruppo di policy relative alle impostazioni di accesso alla rete locale.  Visita la pagina https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Questa policy consente di stabilire se gli utenti possono installare app web tramite il browser.
 Se attivi questa policy o non la configuri, gli utenti possono installare le app web tramite il browser.
@@ -5236,6 +5243,9 @@ Se è impostata anche la policy <ph name="DOH_TEMPLATES_POLICY_NAME" />, viene p
 I domini devono essere indicati sotto forma di nome di dominio completo (FQDN) o come suffissi di dominio indicati utilizzando come prefisso il carattere jolly speciale "*".
 
 I domini con formato errato verranno ignorati.</translation>
+<translation id="4238444187386513363">Impostando la policy su All (0) (Tutti (0)) o lasciandola non configurata, gli utenti avranno la libertà di importare, rimuovere e modificare le impostazioni di attendibilità e i vincoli dei certificati CA importati personalmente tramite Certificate Manager. Gli utenti non possono modificare le impostazioni di attendibilità dei certificati integrati (Chrome Root Store). Impostando la policy su None (2) (Nessuna (2)), gli utenti possono visualizzare i certificati CA, ma non possono gestirli.
+
+L'opzione UserOnly (1) è deprecata e si comporta come Tutti (0).</translation>
 <translation id="4238777612788632629">Riavvia rapidamente se obsoleta</translation>
 <translation id="4239692047060622956">Questa policy consente di stabilire se la funzionalità Cronologia appunti di <ph name="PRODUCT_OS_NAME" /> è attivata.
 
@@ -7297,6 +7307,7 @@ le scorciatoie basate sul tasto Ricerca saranno quelle predefinite.</translation
 
       Se questa policy non viene impostata o viene lasciata vuota, il messaggio predefinito della scadenza dell'aggiornamento automatico viene mostrato all'utente in entrambi i casi citati.
       Il messaggio della scadenza dell'aggiornamento automatico deve essere composto da testo normale, senza alcuna formattazione. Non sono consentiti markup.</translation>
+<translation id="5446194691429257819">Consenti agli utenti di gestire i certificati utente (deprecata)</translation>
 <translation id="544654037134815017">Questa policy controlla la visibilità delle schede visualizzate nella pagina Nuova scheda. Le schede indicano i punti di ingresso per iniziare i percorsi utente più comuni in base al comportamento di navigazione degli utenti.
 
       Se la policy è impostata su Attivata e se sono disponibili contenuti, la pagina Nuova scheda mostrerà le schede.
@@ -12618,16 +12629,6 @@ Questa policy è stata ritirata a partire dalla versione 144 di <ph name="PRODUC
 Se questa policy viene impostata su Attivata o se non viene configurata, gli utenti potrebbero visualizzare entry point nativi per recensire e valutare le estensioni idonee nella barra degli strumenti, nei menu contestuali e nella pagina di gestione delle estensioni (chrome://extensions).
 
 Se questa policy viene impostata su Disattivata, tutte le richieste di recensione e i link di valutazione nativi verranno rimossi e non saranno disponibili.</translation>
-<translation id="8762128467207353085">Un elenco di origini di app client Remote Desktop che potrebbero eseguire richieste
-API WebAuthn provenienti da una sessione di navigazione su un host remoto.
-
-Qualsiasi origine configurata in questa policy può inviare richieste WebAuthn per ID
-di terze parti attendibili (ID RP) che normalmente non sarebbe autorizzata a richiedere.
-
-Sono consentite solo origini HTTPS valide. I caratteri jolly non sono supportati.
-Le voci non valide vengono ignorate.
-
-Questa policy viene applicata solo agli utenti affiliati.</translation>
 <translation id="8765401957266318536">Attiva l'integrazione di Lens nell'app Galleria su <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="8766308369516978190">Se la policy viene impostata su Attivata, gli utenti possono usare <ph name="ASSISTANT_PRODUCT_NAME" /> sul web, ad esempio per velocizzare i pagamenti e modificare le password. L'utilizzo di <ph name="ASSISTANT_PRODUCT_NAME" /> richiede il consenso aggiuntivo dell'utente e <ph name="ASSISTANT_PRODUCT_NAME" /> verrà eseguito solo se gli utenti scelgono di fornire questo consenso, anche se la policy è impostata su Attivata.
 

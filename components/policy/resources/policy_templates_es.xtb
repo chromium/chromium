@@ -12533,14 +12533,6 @@ Esta política está obsoleta a partir de la versión 144 de <ph name="PRODUCT_N
 Si se habilita o no se define esta política, los usuarios podrán ver puntos de entrada nativos para reseñar y valorar las extensiones aptas en la barra de herramientas, los menús contextuales y la página de gestión de extensiones (chrome://extensions).
 
 Si se inhabilita esta política, se suprimirán y no estarán disponibles todas las peticiones de reseñas y los enlaces de valoración nativos.</translation>
-<translation id="8762128467207353085">Una lista de orígenes de aplicaciones de cliente de escritorio remoto que pueden realizar solicitudes a la API WebAuthn que se originan en una sesión de navegador en un host remoto.
-
-Cualquier origen configurado en esta política puede hacer solicitudes WebAuthn para obtener IDs de entidad de confianza que normalmente no podría solicitar.
-
-Solo se permiten orígenes HTTPS válidos. No se admiten comodines.
-Las entradas no válidas se ignoran.
-
-Esta política solo se aplica a usuarios afiliados.</translation>
 <translation id="8765401957266318536">Habilitar la integración de Lens o de la aplicación Galería en <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="8766308369516978190">Si se habilita esta política, los usuarios podrán usar <ph name="ASSISTANT_PRODUCT_NAME" /> en la Web (por ejemplo, para agilizar la tramitación de compras y los cambios de contraseña). El uso de <ph name="ASSISTANT_PRODUCT_NAME" /> requiere el consentimiento adicional de los usuarios y <ph name="ASSISTANT_PRODUCT_NAME" /> solo se ejecutará si los usuarios deciden dar este consentimiento, aunque la política se haya habilitado.
 

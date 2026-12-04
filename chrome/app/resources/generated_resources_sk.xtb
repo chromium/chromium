@@ -784,6 +784,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="1851551847729706116">S touto kartou sa zdieľa <ph name="TAB_NAME" /></translation>
 <translation id="1854180393107901205">Zastaviť prenášanie</translation>
 <translation id="1857044401921988155">Keď kliknete na Uložiť, táto skupina kariet sa stane priečinkom so záložkami a bude odstránená z vašich skupín vo všetkých zariadeniach</translation>
+<translation id="1858652634014471688">Toto rozšírenie má momentálne prístup k vašim údajom na tomto webe iba vtedy, keď kliknete na jeho ikonu</translation>
 <translation id="1859294693760125695">Už nemám záujem</translation>
 <translation id="1859339856433307593">Heslo tohto účtu už bolo do služby <ph name="BRAND" /> (<ph name="USER_EMAIL" />) uložené</translation>
 <translation id="1861262398884155592">Tento priečinok je prázdny</translation>
@@ -1007,6 +1008,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="2114326799768592691">Znova načítať prvok &amp;Frame</translation>
 <translation id="2115808389282428160">Nepovoliť webom prístup k iným aplikáciám a službám v tomto zariadení</translation>
 <translation id="2116619964159595185">Weby sa zvyčajne pripájajú k zariadeniam s rozhraním Bluetooth, aby mohli poskytovať funkcie, ktoré napríklad umožňujú nastavovať alebo synchronizovať majáčiky s nízkou spotrebou energie, nástroje na sledovanie zdravia či kondície alebo žiarovky inteligentného svetla</translation>
+<translation id="2117418736479959999">Ak chcete spravovať rozšírenia, kliknite na ikonu rozšírení</translation>
 <translation id="2118594521750010466">Opraviť</translation>
 <translation id="2119602978828978573">Podporované jazyky živého prepisu</translation>
 <translation id="2120639962942052471">Blokujete <ph name="PERMISSION" /></translation>
@@ -3630,6 +3632,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="490375751687810070">Na výšku</translation>
 <translation id="4906679076183257864">Obnoviť na predvolené hodnoty</translation>
 <translation id="4907129260985716018">Vyberte, kedy môže toto rozšírenie čítať a meniť dáta webov</translation>
+<translation id="4908893273698037926">Kliknutím na Iba po kliknutí na rozšírenie zobrazíte všetky možnosti povolení</translation>
 <translation id="4912643508233590958">Prebudenia z nečinnosti</translation>
 <translation id="4913209098186576320">Tento súbor môže byť nebezpečný<ph name="LINE_BREAK" />Táto kontrola trvá dlhšie ako zvyčajne…</translation>
 <translation id="4915961947098019832">Môže zobrazovať obrázky</translation>
@@ -4241,6 +4244,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="5616571005307953937">Najstaršie</translation>
 <translation id="561698261642843490">Zatvorenie prehliadača Firefox</translation>
 <translation id="5616991717083739666">Pripnúť skupinu na panel so záložkami</translation>
+<translation id="5617102698820048861">Niektoré rozšírenia môžu vyžadovať trvalý prístup, aby fungovali podľa očakávaní. Môžete to kedykoľvek zmeniť.</translation>
 <translation id="561748693926762192">Synchronizujte skupiny kariet</translation>
 <translation id="5620163320393916465">Žiadne uložené heslá</translation>
 <translation id="5620540760831960151">Tento zoznam ovplyvňujú <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4897,6 +4901,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="6379228010899751161">Overte svoju totožnosť, aby ste mohli kedykoľvek použiť heslá vo svojom účte <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Nie, pokračovať v práci v tomto profile</translation>
 <translation id="6380618366311601172">Gemini nebude môcť dokončovať úlohy, ktoré vyžadujú prihlásenie v doméne <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Spravujte prístup k údajom pre toto rozšírenie</translation>
 <translation id="6383382161803538830">Režim čítania nie je na tejto stránke k dispozícii</translation>
 <translation id="638418309848716977">Podporované odkazy</translation>
 <translation id="6384275966486438344">Zmeniť nastavenia vyhľadávania na: <ph name="SEARCH_HOST" /></translation>
@@ -6394,6 +6399,8 @@ Súbor kľúča uložte na bezpečné miesto. Budete ho potrebovať na vytvoreni
 <translation id="8000020256436988724">Panel s nástrojmi</translation>
 <translation id="800117767980299235">Hlasové zvýraznenie</translation>
 <translation id="8001561107130904792">Zdieľanie obsahu stránky</translation>
+<translation id="8001891211663742263">Otvorte ponuku rozšírení</translation>
+<translation id="8001985815636144092">Vyberte, ako má pristupovať k vašim údajom</translation>
 <translation id="8002597610026749658">Chrome môže vytvárať titulky pre jazyky, ktoré sú uvedené tu</translation>
 <translation id="8004092996156083991">Ak dôjde k odhaleniu vašich hesiel, upozorníme vás.</translation>
 <translation id="8004582292198964060">Prehliadač</translation>
@@ -7186,6 +7193,7 @@ Môže to zahŕňať informácie o nainštalovanom softvéri, súboroch, prehli
 <translation id="8845001906332463065">Získať pomoc</translation>
 <translation id="8846132060409673887">Prečítať informácie o výrobcovi a modeli tohto zariadenia</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Ovládajte, kedy môže <ph name="EXTENSION_NAME" /> získať prístup k vašim údajom</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> z <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumenty funkcie rozhrania API</translation>
 <translation id="8853586775156634952">Táto karta sa uloží iba do tohto zariadenia</translation>

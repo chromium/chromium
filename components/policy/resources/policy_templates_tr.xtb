@@ -3369,6 +3369,13 @@ Burada belirtilen kalıpların dışında kalan alan adlarındaki çerezler ya d
 
 Bu politika, gelecekte kaldırılacaktır.</translation>
 <translation id="2989404644164421834">Sayfaları Yeniden Yükle</translation>
+<translation id="2990959334161447095">Bu politika etkinleştirildiğinde medya oynatma kontrolleri kullanıcı arayüzü, yerel ağdaki diğer cihazlar tarafından başlatılan <ph name="PRODUCT_NAME" /> oturumları için kullanılabilir.
+
+      Bu politika devre dışı bırakıldığında medya oynatma kontrolleri kullanıcı arayüzü, yerel ağdaki diğer cihazlar tarafından başlatılan <ph name="PRODUCT_NAME" /> oturumları için kullanılamaz.
+
+      Bu politika ayarlanmazsa yerel ağdaki diğer cihazların başlattığı <ph name="PRODUCT_NAME" /> oturumları için medya oynatma kontrolleri arayüzü varsayılan olarak kullanılabilir. Ancak <ph name="PRODUCT_OS_NAME" /> kullanan kurumsal kullanıcılar için varsayılan olarak devre dışıdır.
+
+      <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> politikası devre dışı bırakılırsa <ph name="PRODUCT_NAME" /> işlevi tamamen devre dışı bırakıldığından bu politikanın değerinin hiçbir etkisi olmaz.</translation>
 <translation id="299127280603727143">Yerel Ağ Erişimi ayarlarıyla ilgili politika grubu.  https://developer.chrome.com/blog/local-network-access adresine göz atın</translation>
 <translation id="2994453006332740426">Bu politika, kullanıcıların tarayıcı üzerinden web uygulamaları yükleyip yükleyemeyeceğini kontrol eder.
 Bu politikayı etkinleştirir veya yapılandırmazsanız kullanıcılar web uygulamalarını tarayıcı üzerinden yükleyebilir.
@@ -5276,6 +5283,9 @@ Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterp
 Alanların, tam etki alan adı (FQDN) biçiminde veya özel joker karakter öneki "*" kullanılarak belirtilen alan adı son eki biçiminde olması gerekir.
 
 Yanlış biçimlendirilmiş alanlar yoksayılır.</translation>
+<translation id="4238444187386513363">Politika Tümü (0) olarak ayarlanırsa veya ayarlanmazsa kullanıcılar, Sertifika Yöneticisi'nde kendilerinin içe aktardığı CA sertifikalarının güven ayarları ve kısıtlamalarını içe aktarabilir, kaldırabilir ve düzenleyebilir. Kullanıcılar, yerleşik (Chrome Root Store) sertifikaların güven ayarlarını değiştiremez. Politika, Yok (2) değerine ayarlanırsa kullanıcılar, CA sertifikalarını görüntüleyebilirler (yönetemezler).
+
+UserOnly (1) seçeneğinin desteği sonlandırıldı ve Tümü (0) ile aynı şekilde çalışıyor.</translation>
 <translation id="4238777612788632629">Sürüm güncel değilse hızlıca yeniden başlat</translation>
 <translation id="4239692047060622956">Bu politika, <ph name="PRODUCT_OS_NAME" /> Pano Geçmişi özelliğinin etkinleştirilip etkinleştirilmeyeceğini kontrol eder.
 
@@ -7339,6 +7349,7 @@ arama tabanlı kısayollar varsayılan davranışı gerçekleştirir.</translati
 
       Bu politika ayarlanmaz veya boş olarak ayarlanırsa yukarıdaki her iki durumda da kullanıcıya, varsayılan otomatik güncelleme süre sonu mesajı gösterilir.
       Otomatik güncelleme süre sonu mesajı biçimlendirme içermeyen düz metin şeklinde olmalıdır. İşaretlemeye izin verilmez.</translation>
+<translation id="5446194691429257819">Kullanıcıların, kullanıcı sertifikalarını yönetmesine izin ver (desteği sonlandırıldı)</translation>
 <translation id="544654037134815017">Bu politika, Yeni Sekme Sayfası'nda kartların görünürlüğünü kontrol eder. Kartlar, kullanıcının göz atma davranışına göre genel kullanıcı işlemlerini başlatmak için giriş noktalarını gösterir.
 
       Politika, Etkin değerine ayarlandığında, içerik varsa Yeni Sekme Sayfası, kartları gösterir.
@@ -12670,16 +12681,6 @@ Bu politika Yanlış değerine ayarlandığında İlgili Web Sitesi Grupları ö
 Bu politika, Etkin değerine ayarlanır veya ayarlanmadan bırakılırsa kullanıcılar, araç çubuğunda, bağlam menülerinde ve uzantı yönetimi sayfasında (chrome://extensions) uygun uzantıları inceleyip puanlayacakları yerel giriş noktalarını görebilir.
 
 Bu politika, Devre Dışı değerine ayarlanırsa tüm yerel yorum istemleri ve puanlama bağlantıları gizlenir ve kullanılamaz.</translation>
-<translation id="8762128467207353085">Uzak bir ana makinedeki tarayıcı oturumundan gönderilen WebAuthn API isteklerini yürütebilen
-uzaktan masaüstü istemci uygulamalarının kaynak listesi.
-
-Bu politikada yapılandırılan tüm kaynaklar, normalde talep etmesine izin verilmeyen
-Güvenilen Taraf kimlikleri (RP kimlikleri) için WebAuthn istekleri gönderebilir.
-
-Yalnızca geçerli HTTPS kaynaklarına izin verilir. Joker karakterler desteklenmez.
-Geçersiz girişler yoksayılır.
-
-Bu politika yalnızca ilişkili kullanıcılar için geçerli olur.</translation>
 <translation id="8765401957266318536"><ph name="PRODUCT_OS_NAME" /> üzerinde Lens/Galeri uygulaması entegrasyonunu etkinleştirir</translation>
 <translation id="8766308369516978190">Politika, Etkin değerine ayarlanırsa <ph name="ASSISTANT_PRODUCT_NAME" /> daha hızlı ödeme ve şifre değişikliği gibi işlemler için web'de kullanılabilir. <ph name="ASSISTANT_PRODUCT_NAME" /> kullanımı için kullanıcıdan ayrıca izin alınması gerekir. Politika, Etkin olarak ayarlanmış olsa bile <ph name="ASSISTANT_PRODUCT_NAME" /> yalnızca kullanıcılar bu izni verdiğinde çalışır.
 

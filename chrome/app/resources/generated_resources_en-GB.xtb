@@ -734,6 +734,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1798726622311813209">Credit and debit cards</translation>
 <translation id="1802687198411089702">The page isn't responding. You can wait for it or exit.</translation>
 <translation id="1803287124763873748">Sign in on phone?</translation>
+<translation id="1803357771926359311">Your chat history or settings might be affected.</translation>
 <translation id="1803531841600994172">Language to translate into</translation>
 <translation id="1803703903842028149">Credit and debit cards and IBANs</translation>
 <translation id="180441032496361123">Click to activate <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1715,6 +1716,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2871029453856004998">This app is potentially dangerous and was blocked by Google</translation>
 <translation id="2871733351037274014">Preload pages</translation>
 <translation id="2871813825302180988">This account is already being used on this device.</translation>
+<translation id="2872736500963950098">Your organisation has updated its policies for Gemini Enterprise in Chrome</translation>
 <translation id="2874939134665556319">Previous track</translation>
 <translation id="2875698561019555027">(Chrome error pages)</translation>
 <translation id="2876369937070532032">Sends URLs of some pages that you visit to Google, when your security is at risk</translation>
@@ -3338,6 +3340,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4593021220803146968">&amp;Go to <ph name="URL" /></translation>
 <translation id="4593962599442730215">Change your preferences</translation>
 <translation id="4595560905247879544">Apps and extensions can only be modified by the manager (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Your chat history or settings might be affected</translation>
 <translation id="4598345735110653698">Manage passkeys</translation>
 <translation id="4600978165652322776">A network error occurred. Check your Internet connection and network settings.</translation>
 <translation id="4601095002996233687">In-depth scans for suspicious downloads.</translation>
@@ -3456,6 +3459,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4715631922189108923">Edit username</translation>
 <translation id="47158868804223727">Click the group name to expand or collapse it</translation>
 <translation id="471759229191973607">Change theme</translation>
+<translation id="4721436080211542611">Your organisation has updated its policies for Gemini Enterprise in Chrome and requires you to relaunch your browser to continue.</translation>
 <translation id="4722332387043141878">Sites usually use your device's motion and light sensors for features like virtual reality or fitness tracking</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Delete group}other{Delete groups}}</translation>
 <translation id="4722735765955348426">Password for <ph name="USERNAME" /></translation>
@@ -4576,6 +4580,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5990386583461751448">Translated</translation>
 <translation id="5991039386730545918">Your selected page colour theme is used only while system high contrast is on</translation>
 <translation id="5992652489368666106">No border</translation>
+<translation id="599463189994396731">Files that you open or that are shared with you show up here</translation>
 <translation id="5996490984199062729">Your profile hasn't been set up</translation>
 <translation id="5997337190805127100">Learn more about site access</translation>
 <translation id="5997562608469198702">Show details for <ph name="MODEL_CATEGORY" /></translation>
@@ -6477,6 +6482,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8053390638574070785">Reload This Page</translation>
 <translation id="8054517699425078995">This type of file can harm your device. Do you want to keep <ph name="FILE_NAME" /> anyway?</translation>
 <translation id="8054883179223321715">Available for specific video sites</translation>
+<translation id="8056380829138945153">Show Google Lens and AI Mode</translation>
 <translation id="8058655154417507695">Expiry year</translation>
 <translation id="8058859727260002063">Changed to <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Jerky</translation>
@@ -7419,6 +7425,7 @@ This can include information about installed software, files, your browser, the 
 <translation id="9084064520949870008">Open as a Window</translation>
 <translation id="9084383457260170045">Isolated web apps can ask to control smart card readers</translation>
 <translation id="9085256200913095638">Duplicate Selected Tab</translation>
+<translation id="9087278630667466898">No files yet</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> is blocked by enterprise policy</translation>
 <translation id="90885733430013283">Wi-Fi SSID</translation>
 <translation id="9088578317174654338">Gemini bottom sheet closed.</translation>

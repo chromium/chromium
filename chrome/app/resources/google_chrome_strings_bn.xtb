@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">&amp;Chrome আপডেট করতে আবার লঞ্চ করুন</translation>
 <translation id="1289911795790071537">Chrome-এর মাধ্যমে সার্চ খুলুন</translation>
 <translation id="1290883685122687410">সেট-আপ সংক্রান্ত সমস্যা: <ph name="METAINSTALLER_EXIT_CODE" />। <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Chrome-এর সাহায্যে সার্চ করুন ফিচারে এই প্রোফাইলটি ব্যবহার করতে, Chrome খুলে সাইন-ইন করুন</translation>
 <translation id="1330562121671411446">ভাষা শনাক্ত করুন</translation>
 <translation id="1333654552732143316">Chrome চালু করুন</translation>
 <translation id="1341711321000856656">অন্য Chrome প্রোফাইল থেকে পাসওয়ার্ড দেখতে, আপনি প্রোফাইল পরিবর্তন করতে পারবেন</translation>
@@ -227,6 +228,7 @@
 <translation id="3100998948628680988">আপনার Chrome প্রোফাইলের নাম লিখুন</translation>
 <translation id="310459126943037700">টাস্ক শেষ করা যায়নি।</translation>
 <translation id="3112458742631356345">এই ফাইলটি সাধারণত ডাউনলোড করা হয় না এবং এটি বিপজ্জনক হতে পারে, তাই Chrome এই ডাউনলোডটি ব্লক করে দিয়েছে</translation>
+<translation id="3119234755690025886">Chrome সাইটের শর্টকাট দেখুন</translation>
 <translation id="3119573284443908657">Chrome এটি ডাউনলোড করা বন্ধ করে দিয়েছে কারণ আর্কাইভ করা ফাইলে অন্যান্য এমন ফাইল রয়েছে যেটি ম্যালওয়্যার গোপন করতে পারে</translation>
 <translation id="3124332159330678621">আপনার ব্রাউজারকে একটি নতুন চেহারা দিতে Chrome কাস্টমাইজ করুন</translation>
 <translation id="3125851611828811913">Chrome মিনিমাইজ করা থাকলেও, যেকোনও জায়গা থেকে সার্চ ও প্রশ্ন জিজ্ঞাসা করুন। Chrome-কে ব্যাকগ্রাউন্ডে রান করার অনুমতি দেয়।</translation>

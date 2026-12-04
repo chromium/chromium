@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Účet je odhlásený. Ak chcete používať záložky, heslá a ďalšie položky v ňom, znova sa prihláste.</translation>
 <translation id="1054745118061919935">Pokračovaním vyjadrujete súhlas so <ph name="BEGIN_LINK" />zmluvnými podmienkami<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">Ktoré mám kúpiť?</translation>
 <translation id="10614374240317010">Nikdy neukladať</translation>
 <translation id="1062138828266376352">Váš kód PIN nebol zmenený. Skontrolujte internetové pripojenie a skúste to znova.</translation>
 <translation id="1063070031224282617">Vyberte, kam sa má uložiť súbor <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">Prihlásený účet: <ph name="USER" /></translation>
 <translation id="1149401351239820326">Mesiac vypršania platnosti</translation>
 <translation id="1150989369772528668">Kalendár</translation>
-<translation id="1158134713295836892">Gemini v Chrome</translation>
 <translation id="1159484622358475170">{count,plural, =1{Skontrolovali ste 1 heslo}few{Skontrolovali ste # heslá}many{You checked # passwords}other{Skontrolovali ste # hesiel}}</translation>
 <translation id="1161444134753003495">Prihlásiť sa</translation>
 <translation id="1161663161838091892">Ak chcete pokračovať, synchronizujte karty a históriu</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Súbory cookie, údaje stránok</translation>
 <translation id="1312721752506309252">Je zapnutá rozšírená ochrana</translation>
 <translation id="1321993286294231467">Chyba pri ukladaní obrázka.</translation>
-<translation id="1322683976135389755">Pokyn: Zhrň tento článok, 1 z 3</translation>
 <translation id="1322735045095424339">Vaša organizácia vyžaduje režim inkognito</translation>
 <translation id="1323735185997015385">Odstrániť</translation>
 <translation id="132683371494960526">Dvojitým klepnutím zmeníte nadradený priečinok.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Chcete návrh odstrániť z Chromu?</translation>
 <translation id="4432122368769493392">Nastavenia…</translation>
 <translation id="443295142249850475">Názvy a webové adresy stránok na otvorených kartách slúžia na poskytovanie relevantnejších návrhov.</translation>
-<translation id="4439968635693513370">Naplánujte si víkend pomocou</translation>
 <translation id="4442550905108052454">Otvorte <ph name="BEGIN_BOLD" />Nastavenia<ph name="END_BOLD" /></translation>
 <translation id="4445840280797509738">Ďalšie možnosti pre akciu <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">Potiahnutím okraja prejdete dozadu alebo dopredu.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">Vaša organizácia vyžaduje, aby ste prehliadali súkromne. Skupiny kariet sa v režime inkognito nesynchronizujú.
 <ph name="BEGIN_LINK" />Ďalšie informácie<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">Nakupujte bez obáv pomocou</translation>
 <translation id="467189612236587057">Spojte sa s určitou firmou tak, že zavoláte na jej číslo</translation>
 <translation id="4673565891421389203">Ak sa prihlásite spravovaným účtom, budete môcť prehliadanie súvisiace s vašou organizáciou (vrátane kariet, histórie a hesiel) ponechať oddelené od ostatného prehliadania.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">Po naplánovaní odstránenia súboru sa už táto akcia nedá zrušiť.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 zdieľaná karta}few{{COUNT} zdieľané karty}many{{COUNT} shared tabs}other{{COUNT} zdieľaných kariet}}</translation>
 <translation id="498624032394115435">Ktokoľvek s odkazom môže upravovať všetky karty.</translation>
-<translation id="4986428648020277392">Pokyn: Ktoré mám kúpiť? 2 z 3</translation>
 <translation id="498768198683310172">Začať používať Gemini</translation>
 <translation id="4989163558385430922">Zobraziť všetko</translation>
 <translation id="499122600724363620">Účet <ph name="NAME" /> <ph name="EMAIL" /> spravovaný vašou organizáciou.</translation>
@@ -1557,7 +1551,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="583281660410589416">Neznáme</translation>
 <translation id="5838430324585198889">Získajte v iPade ďalšie funkcie pomocou aplikácií Google</translation>
 <translation id="583923961930319521">Používajte heslá vo všetkých svojich zariadeniach</translation>
-<translation id="5841763734702350465">Pokyn: Pridaj to do môjho kalendára, 3 z 3</translation>
 <translation id="5843013299019689749">Farba čierneho pozadia</translation>
 <translation id="5844284118433003733">Keď sa prihlásite, tieto údaje sú pripojené k vášmu účtu Google, aby vás chránili v službách Googlu (napríklad zvýšenie ochrany v Gmaile po bezpečnostnom incidente).</translation>
 <translation id="5854790677617711513">Staršie ako 30 dní</translation>
@@ -1574,7 +1567,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="5898848375214731122">Hmotnosť</translation>
 <translation id="5899314093904173337">Ak chcete zdieľať s ľuďmi nablízku, nechajte ich naskenovať tento QR kód fotoaparátom alebo aplikáciou skenera QR kódov</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count} nová karta}few{{count} nové karty}many{{count} new tabs}other{{count} nových kariet}}</translation>
-<translation id="5906163261248594192">Danove narodeniny</translation>
 <translation id="5911030830365207728">Prekladač Google</translation>
 <translation id="5912796581727968237">Otvoriť Peňaženku Google</translation>
 <translation id="5922999516621365983">Ak kartu chcete pripnúť, presuňte ju sem.</translation>
@@ -1856,7 +1848,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="667999046851023355">Dokument</translation>
 <translation id="6681791404926413601">{count,plural, =1{Nad klávesnicou je k dispozícii {count} možnosť spôsobu platby.}few{Nad klávesnicou sú k dispozícii {count} možnosti spôsobu platby.}many{{count} options for payment method available above your keyboard.}other{Nad klávesnicou je k dispozícii {count} možností spôsobu platby.}}</translation>
 <translation id="6682680306647339111">Pripomenutie bolo odstránené</translation>
-<translation id="6683022854667115063">Slúchadlá</translation>
 <translation id="6684262542644248484">Prihláste sa na webe.</translation>
 <translation id="668475086425500258">nastavenia webu</translation>
 <translation id="6685259053455152195">Skratky na rýchlu úpravu nastavení a používanie funkcií na paneli s adresou.</translation>
@@ -2360,7 +2351,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="8232956427053453090">Ponechať údaje</translation>
 <translation id="8233237502828137700">Zavrieť promo banner</translation>
 <translation id="823339794112333264">Zapnúť mikrofón</translation>
-<translation id="8240217649914883113">Pridaj mi to do kalendára</translation>
 <translation id="8244387390464017490">Upraviť stránku Nová karta</translation>
 <translation id="8250920743982581267">Dokumenty</translation>
 <translation id="8258734532103758067">Moje dáta boli exportované</translation>
@@ -2630,7 +2620,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="9029650858822697271">Systém vás odhlásil</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">Potvrdiť odstránenie dát prehliadania</translation>
-<translation id="9038526468059454274">Zhrňte to pomocou</translation>
 <translation id="9039373489628511875">Rýchlosť pripojenia</translation>
 <translation id="9042363670218758847">Prejdite na rozloženie vytvorené na rýchle vyhľadávanie</translation>
 <translation id="9042893549633094279">Ochrana súkromia a zabezpečenie</translation>

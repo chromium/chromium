@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">ინკოგნიტო</translation>
 <translation id="1053651653201045802">გამოსული ხართ. ხელახლა შედით, რომ გამოიყენოთ თქვენი ჩანართები, პაროლები და სხვა კონტენტი თქვენს ანგარიშში.</translation>
 <translation id="1054745118061919935">გაგრძელებით თქვენ ეთანხმებით <ph name="BEGIN_LINK" />მომსახურების პირობებს<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">რომელი უნდა ვიყიდო?</translation>
 <translation id="10614374240317010">არასოდეს შენახული</translation>
 <translation id="1062138828266376352">თქვენი PIN-კოდი არ შეიცვალა. შეამოწმეთ ინტერნეტ-კავშირი და ცადეთ ხელახლა</translation>
 <translation id="1063070031224282617">აირჩიეთ, სად შეინახოთ „<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />“ (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">შესული ხართ, როგორც <ph name="USER" /></translation>
 <translation id="1149401351239820326">ვადის გასვლის თვე</translation>
 <translation id="1150989369772528668">კალენდარი</translation>
-<translation id="1158134713295836892">Gemini Chrome-ში</translation>
 <translation id="1159484622358475170">{count,plural, =1{თქვენ შეამოწმეთ 1 პაროლი}other{თქვენ შეამოწმეთ # პაროლი}}</translation>
 <translation id="1161444134753003495">შესვლა</translation>
 <translation id="1161663161838091892">გასაგრძელებლად დაასინქრონეთ ჩანართები და ისტორია</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">ქუქი-ჩანაწერები, საიტების მონაცემები</translation>
 <translation id="1312721752506309252">გაძლიერებული დაცვა ჩართულია</translation>
 <translation id="1321993286294231467">სურათის შენახვისას შეცდომა მოხდა.</translation>
-<translation id="1322683976135389755">მოთხოვნა: შეაჯამე ეს სტატია, 1 / 3-დან</translation>
 <translation id="1322735045095424339">თქვენი ორგანიზაცია მოითხოვს ინკოგნიტო რეჟიმის გამოყენებას</translation>
 <translation id="1323735185997015385">წაშლა</translation>
 <translation id="132683371494960526">ზედა საქაღალდის შესაცვლელად, შეეხეთ ორმაგად.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">გსურთ Chrome-იდან ამოშლა?</translation>
 <translation id="4432122368769493392">პარამეტრები…</translation>
 <translation id="443295142249850475">გვერდის სათაურები და თქვენი გახსნილი ჩანართების URL-ები გამოიყენება თქვენთვის შესაბამისი შეთავაზებების მოსაწოდებლად.</translation>
-<translation id="4439968635693513370">უქმეების დასაგეგმად გამოიყენეთ</translation>
 <translation id="4442550905108052454">გახსენით <ph name="BEGIN_BOLD" />პარამეტრები<ph name="END_BOLD" /></translation>
 <translation id="4445840280797509738">სხვა ვარიანტები — <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">უკან ან წინ გადასასვლელად გაფურცლეთ კიდიდან.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">.</translation>
 <translation id="4669618761237477717">თქვენი ორგანიზაცია მოითხოვს, რომ ვები კონფიდენციალურ რეჟიმში დაათვალიეროთ. ჩანართების ჯგუფები არ სინქრონიზდება ინკოგნიტო რეჟიმში.
 <ph name="BEGIN_LINK" />შეიტყვეთ მეტი<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">თავდაჯერებულად შესაძენად გამოიყენეთ</translation>
 <translation id="467189612236587057">წამოიწყეთ სატელეფონო ზარი და დაუკავშირდით კომპანიას</translation>
 <translation id="4673565891421389203">თქვენი მართული ანგარიშით შესვლა საშუალებას მოგცემთ, გამიჯნოთ დათვალიერება თქვენი ორგანიზაციისთვის, კერძოდ, ჩანართები, ისტორია და პაროლები.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">ფაილის წაშლის დაგეგმვის შემდეგ ამ მოქმედების გაუქმებას ვეღარ შეძლებთ.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 გაზიარებული ჩანართი}other{{COUNT} გაზიარებული ჩანართი}}</translation>
 <translation id="498624032394115435">ყველას, ვისაც აქვს ბმული, შეუძლია ნებისმიერი ჩანართის რედაქტირება.</translation>
-<translation id="4986428648020277392">მოთხოვნა: რომელი უნდა ვიყიდო? 2 / 3-დან</translation>
 <translation id="498768198683310172">დაიწყეთ Gemini-ს გამოყენება</translation>
 <translation id="4989163558385430922">ყველას ნახვა</translation>
 <translation id="499122600724363620"><ph name="NAME" />, <ph name="EMAIL" />, მართავს თქვენი ორგანიზაცია.</translation>
@@ -1557,7 +1551,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="583281660410589416">უცნობი</translation>
 <translation id="5838430324585198889">მიიღეთ მეტი ფუნქცია თქვენს iPad-ზე Google აპების მეშვეობით</translation>
 <translation id="583923961930319521">გამოიყენეთ პაროლები თქვენს ყველა მოწყობილობაში</translation>
-<translation id="5841763734702350465">მოთხოვნა: დაამატე ეს ჩემს კალენდარში, 3 / 3-დან</translation>
 <translation id="5843013299019689749">ფონის ფერი თეთრი</translation>
 <translation id="5844284118433003733">როცა სისტემაში შესული ხართ, ეს მონაცემები მიებმება თქვენს Google ანგარიშს, რომ დაცული იყოთ Google სერვისების ფარგლებში, მაგალითად, უსაფრთხოებასთან დაკავშირებული ინციდენტის შემდეგ გაძლიერდება დაცვა Gmail-ში.</translation>
 <translation id="5854790677617711513">30 დღეზე ძველი</translation>
@@ -1574,7 +1567,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="5898848375214731122">მასა</translation>
 <translation id="5899314093904173337">ახლოს მყოფ ადამიანებთან გასაზიარებლად სთხოვეთ მათ ამ QR კოდის სკანირება კამერით ან QR კოდების სკანირების აპით</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count} ახალი ჩანართი}other{{count} ახალი ჩანართი}}</translation>
-<translation id="5906163261248594192">დანის დაბადების დღე</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5912796581727968237">Google საფულის გახსნა</translation>
 <translation id="5922999516621365983">ჩავლებით გადმოიტანეთ აქ ჩანართი, რომ ჩაამაგროთ ის.</translation>
@@ -1856,7 +1848,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="667999046851023355">დოკუმენტი</translation>
 <translation id="6681791404926413601">{count,plural, =1{კლავიატურის ზემოთ ხელმისაწვდომია {count} ვარიანტი გადახდის მეთოდისთვის.}other{კლავიატურის ზემოთ ხელმისაწვდომია {count} ვარიანტი გადახდის მეთოდისთვის.}}</translation>
 <translation id="6682680306647339111">შეხსენება ამოიშალა</translation>
-<translation id="6683022854667115063">ყურსასმენები</translation>
 <translation id="6684262542644248484">შედით ვებსაიტის სისტემაში</translation>
 <translation id="668475086425500258">საიტის პარამეტრები</translation>
 <translation id="6685259053455152195">მალსახმობები მისამართთა ზოლიდან პარამეტრების სწრაფად ჩასასწორებლად და ფუნქციების გამოსაყენებლად.</translation>
@@ -2360,7 +2351,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="8232956427053453090">მონაცემების შენარჩუნება</translation>
 <translation id="8233237502828137700">აქციის ბანერის დახურვა</translation>
 <translation id="823339794112333264">მიკროფონის ჩართვა</translation>
-<translation id="8240217649914883113">დაამატე ეს ჩემს კალენდარში</translation>
 <translation id="8244387390464017490">ახალი ჩან. გვერდის მორგება</translation>
 <translation id="8250920743982581267">დოკუმენტები</translation>
 <translation id="8258734532103758067">ჩემი მონაცემები დავაექსპორტე</translation>
@@ -2630,7 +2620,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="9029650858822697271">სისტემიდან გახვედით</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">დაადასტურეთ დათვალიერების მონაცემების წაშლა</translation>
-<translation id="9038526468059454274">შესაჯამებლად გამოიყენეთ</translation>
 <translation id="9039373489628511875">გამტარუნარიანობა</translation>
 <translation id="9042363670218758847">გადაერთეთ სწრაფი ძიებისთვის განკუთვნილ განლაგებაზე</translation>
 <translation id="9042893549633094279">კონფიდენციალურობა და უსაფრთხოება</translation>

@@ -784,6 +784,7 @@
 <translation id="1851551847729706116">"<ph name="TAB_NAME" />" қойындысы осы қойындыда көрсетіліп жатыр</translation>
 <translation id="1854180393107901205">Трансляцияны тоқтату</translation>
 <translation id="1857044401921988155">"Сақтау" түймесін басқан кезде, бұл қойындылар тобы бетбелгілер қалтасына айналып, барлық құрылғыдағы топтардан өшіріледі.</translation>
+<translation id="1858652634014471688">Қазіргі уақытта бұл кеңейтім осы сайттағы деректеріңізді оның белгішесін басқан кезде ғана пайдалана алады.</translation>
 <translation id="1859294693760125695">Бұдан былай қызықтырмайды</translation>
 <translation id="1859339856433307593">Бұл аккаунттың құпия сөзі <ph name="BRAND" /> (<ph name="USER_EMAIL" />) қызметіне сақталып қойылған</translation>
 <translation id="1861262398884155592">Бұл қалта бос</translation>
@@ -1007,6 +1008,7 @@
 <translation id="2114326799768592691">&amp;Кадрды қайта жүктеу</translation>
 <translation id="2115808389282428160">Сайттарға осы құрылғыдағы басқа қолданбалар мен қызметтерді пайдалануға рұқсат бермеу</translation>
 <translation id="2116619964159595185">Сайттар әдетте төмен қуатты сигналды, денсаулық немесе фитнес трекерін, сондай-ақ смарт жарық көзін орнату немесе синхрондау сияқты функциялар үшін Bluetooth құрылғыларына қосылады.</translation>
+<translation id="2117418736479959999">Кеңейтімдерді басқару үшін кеңейтімдер белгішесін басыңыз.</translation>
 <translation id="2118594521750010466">Қазір түзету</translation>
 <translation id="2119602978828978573">Қолдау көрсетілетін автоматты субтитр тілдері</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> бөгелді.</translation>
@@ -3628,6 +3630,7 @@
 <translation id="490375751687810070">Тік</translation>
 <translation id="4906679076183257864">Әдепкі мәнге қалпына келтіру</translation>
 <translation id="4907129260985716018">Бұл кеңейтімнің сайт деректерін қашан оқитынын және өзгертетінін таңдаңыз</translation>
+<translation id="4908893273698037926">Барлық рұқсат опциясын көру үшін "Кеңейтімді басқан кезде ғана" түймесін басыңыз.</translation>
 <translation id="4912643508233590958">Әрекетсіз режимінен іске қосу</translation>
 <translation id="4913209098186576320">Бұл файл қауіпті болуы мүмкін.<ph name="LINE_BREAK" />Тексеріс әдеттегіден ұзақ уақытқа созылып жатыр...</translation>
 <translation id="4915961947098019832">Суреттерді көрсетуге рұқсаты барлар</translation>
@@ -4239,6 +4242,7 @@
 <translation id="5616571005307953937">Ең ескі</translation>
 <translation id="561698261642843490">Firefox браузерін жабу</translation>
 <translation id="5616991717083739666">Топты бетбелгілер жолағына бекіту</translation>
+<translation id="5617102698820048861">Кейбір кеңейтімдер ойдағыдай істеуі үшін, тұрақты рұқсатты қажет етуі мүмкін. Мұны кез келген уақытта өзгертуге болады.</translation>
 <translation id="561748693926762192">Қойындылар топтарын синхрондаңыз</translation>
 <translation id="5620163320393916465">Ешқандай құпия сөз сақталмаған.</translation>
 <translation id="5620540760831960151">Бұл тізімге <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> және <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /> әсер етеді.</translation>
@@ -4892,6 +4896,7 @@
 <translation id="6379228010899751161">Құпия сөздерді <ph name="ACCOUNT_EMAIL" /> аккаунтында үнемі пайдалана алу үшін жеке басыңызды растаңыз.</translation>
 <translation id="6379827283296619736">Жоқ, осы профильде жұмыс істеуді жалғастыру</translation>
 <translation id="6380618366311601172">Gemini <ph name="DOMAIN" /> сайтына кіруді қажет ететін тапсырмаларды орындай алмайды.</translation>
+<translation id="6382325494528333354">Осы кеңейтімнің деректерді пайдалану рұқсатын басқарыңыз</translation>
 <translation id="6383382161803538830">Оқу режимі бұл бетте қолжетімсіз</translation>
 <translation id="638418309848716977">Қолдау көрсету сілтемелері</translation>
 <translation id="6384275966486438344">Іздеу параметрлерін өзгерту: <ph name="SEARCH_HOST" /></translation>
@@ -6384,6 +6389,8 @@
 <translation id="8000020256436988724">Құралдар тақтасы</translation>
 <translation id="800117767980299235">Дауыстық хаттама</translation>
 <translation id="8001561107130904792">Бет контентін бөлісу</translation>
+<translation id="8001891211663742263">Кеңейтімдер мәзірін ашу</translation>
+<translation id="8001985815636144092">Оның деректеріңізді қалай пайдаланатынын таңдаңыз</translation>
 <translation id="8002597610026749658">Chrome осы жерде көрсетілген тілдер үшін субтитр жасай алады.</translation>
 <translation id="8004092996156083991">Құпия сөздеріңіз ұрланса, сізге хабарлаймыз.</translation>
 <translation id="8004582292198964060">Браузер</translation>
@@ -7176,6 +7183,7 @@
 <translation id="8845001906332463065">Анықтама алу</translation>
 <translation id="8846132060409673887">Компьютердің өндірушісі және моделі туралы ақпаратты оқыңыз</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838"><ph name="EXTENSION_NAME" /> деректеріңізді қашан пайдалана алатынын басқарыңыз</translation>
 <translation id="8849262417389398097"><ph name="CHECKING" />/<ph name="CHECKED" /></translation>
 <translation id="885246833287407341">API функциясының айнымалылары</translation>
 <translation id="8853586775156634952">Бұл карта осы құрылғыға ғана сақталады.</translation>

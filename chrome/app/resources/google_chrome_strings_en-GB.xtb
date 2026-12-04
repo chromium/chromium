@@ -33,6 +33,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="1278833599417554002">Relaunch to update &amp;Chrome</translation>
 <translation id="1289911795790071537">Open search with Chrome</translation>
 <translation id="1290883685122687410">Setup error: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">To use this profile with Search with Chrome, open Chrome and sign in</translation>
 <translation id="1330562121671411446">Detect language</translation>
 <translation id="1333654552732143316">Start Chrome</translation>
 <translation id="1341711321000856656">You can switch to see passwords from another Chrome profile</translation>
@@ -229,6 +230,7 @@ If this page isn't working as expected, try allowing optimisation.</translation>
 <translation id="3100998948628680988">Name your Chrome profile</translation>
 <translation id="310459126943037700">Failed to end task(s).</translation>
 <translation id="3112458742631356345">Chrome blocked this download because the file isn't commonly downloaded and it may be dangerous</translation>
+<translation id="3119234755690025886">Show Chrome site shortcuts</translation>
 <translation id="3119573284443908657">Chrome blocked this download because the archive file includes other files that may hide malware</translation>
 <translation id="3124332159330678621">Customise Chrome to give your browser a new look</translation>
 <translation id="3125851611828811913">Search and ask questions from anywhere, even if Chrome is minimised. Allows Chrome to run in the background.</translation>

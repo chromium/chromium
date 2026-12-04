@@ -791,6 +791,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1851551847729706116">Deler <ph name="TAB_NAME" /> med denne fanen</translation>
 <translation id="1854180393107901205">Stopp castingen</translation>
 <translation id="1857044401921988155">Når du klikker på «Lagre», blir denne fanegruppen en bokmerkemappe og fjernes fra gruppene dine på alle enheter</translation>
+<translation id="1858652634014471688">For øyeblikket kan denne utvidelsen bare få tilgang til dataene dine på dette nettstedet når du klikker på ikonet for den</translation>
 <translation id="1859294693760125695">Ikke interessert lenger</translation>
 <translation id="1859339856433307593">Et passord for denne kontoen er allerede lagret i <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Denne mappen er tom</translation>
@@ -1014,6 +1015,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2114326799768592691">Last inn &amp;rammen på nytt</translation>
 <translation id="2115808389282428160">Ikke la nettsteder bruke andre apper og tjenester på denne enheten</translation>
 <translation id="2116619964159595185">Nettsteder kobler vanligvis til Bluetooth-enheter for å kunne tilby funksjoner som å konfigurere eller synkronisere lavenergi-beacons, helse- eller treningsarmbånd eller smartlyspærer</translation>
+<translation id="2117418736479959999">Klikk på utvidelsesikonet for å administrere utvidelsene</translation>
 <translation id="2118594521750010466">Løs dette nå</translation>
 <translation id="2119602978828978573">Støttede språk for direkteteksting</translation>
 <translation id="2120639962942052471">Blokkert <ph name="PERMISSION" /></translation>
@@ -3638,6 +3640,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="490375751687810070">Vertikal</translation>
 <translation id="4906679076183257864">Tilbakestill til standard</translation>
 <translation id="4907129260985716018">Velg når denne utvidelsen kan lese og endre nettstedsdataene dine</translation>
+<translation id="4908893273698037926">Klikk på «Bare når du klikker på utvidelsen» for å se alle tillatelsesalternativene</translation>
 <translation id="4912643508233590958">Inaktive oppvåkninger</translation>
 <translation id="4913209098186576320">Denne filen kan være farlig<ph name="LINE_BREAK" />Denne kontrollen tar lengre tid enn vanlig …</translation>
 <translation id="4915961947098019832">Nettsteder som har lov til å vise bilder</translation>
@@ -4249,6 +4252,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5616571005307953937">Eldste</translation>
 <translation id="561698261642843490">Lukk Firefox</translation>
 <translation id="5616991717083739666">Fest gruppen til bokmerkeraden</translation>
+<translation id="5617102698820048861">Noen utvidelser kan kreve permanent tilgang for å fungere som forventet. Du kan endre dette når som helst.</translation>
 <translation id="561748693926762192">Synkroniser fanegruppene dine</translation>
 <translation id="5620163320393916465">Ingen lagrede passord</translation>
 <translation id="5620540760831960151">Denne listen påvirkes av <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4905,6 +4909,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="6379228010899751161">Bekreft at det er deg, for å sikre at du alltid kan bruke passordene i kontoen din, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Nei, fortsett med denne profilen for jobbrelatert bruk</translation>
 <translation id="6380618366311601172">Gemini kan ikke fullføre oppgaver som krever pålogging på <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Administrer datatilgang for denne utvidelsen</translation>
 <translation id="6383382161803538830">Lesemodus er ikke tilgjengelig på denne siden</translation>
 <translation id="638418309848716977">Støttede linker</translation>
 <translation id="6384275966486438344">endre søkeinnstillingene dine til: <ph name="SEARCH_HOST" /></translation>
@@ -6398,6 +6403,8 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8000020256436988724">Verktøylinje</translation>
 <translation id="800117767980299235">Høydepunkt fra tale</translation>
 <translation id="8001561107130904792">Deling av sideinnhold</translation>
+<translation id="8001891211663742263">Åpne utvidelsesmenyen</translation>
+<translation id="8001985815636144092">Velg hvordan den får tilgang til dataene dine</translation>
 <translation id="8002597610026749658">Chrome kan opprette teksting for språkene som vises her</translation>
 <translation id="8004092996156083991">Vi gir deg beskjed hvis passordene dine blir utsatt for sikkerhetsbrudd.</translation>
 <translation id="8004582292198964060">Nettleser</translation>
@@ -7190,6 +7197,7 @@ Dette kan omfatte informasjon om installert programvare, filer, nettleseren, enh
 <translation id="8845001906332463065">Få hjelp</translation>
 <translation id="8846132060409673887">Les om datamaskinens produsent og modell</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Kontroller når <ph name="EXTENSION_NAME" /> kan bruke dataene dine</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> av <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API-funksjonsargumenter</translation>
 <translation id="8853586775156634952">Dette kortet lagres kun på denne enheten</translation>

@@ -12422,14 +12422,6 @@ Cette règle est obsolète depuis la version 144 de <ph name="PRODUCT_NAME" />,
 Si cette règle est activée ou n'est pas configurée, les utilisateurs peuvent voir des points d'entrée natifs pour examiner et évaluer les extensions éligibles dans la barre d'outils, les menus contextuels et la page de gestion des extensions (chrome://extensions).
 
 Si cette règle est désactivée, les invites d'avis et les liens d'évaluation natifs sont tous supprimés et indisponibles.</translation>
-<translation id="8762128467207353085">Liste des origines des applis clientes de bureau à distance pouvant exécuter des requêtes API WebAuthn envoyées à partir d'une session de navigation sur un hôte à distance.
-
-Toute origine configurée dans cette règle peut envoyer des requêtes WebAuthn pour des ID de tiers de confiance qu'elle ne devrait normalement pas pouvoir réclamer.
-
-Seules les origines HTTPS valides sont autorisées. Les caractères génériques ne sont pas pris en charge.
-Les entrées non valides sont ignorées.
-
-Cette règle ne s'applique qu'aux utilisateurs affiliés.</translation>
 <translation id="8765401957266318536">Activer l'intégration de l'appli Galerie/Lens sur <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="8766308369516978190">Si cette règle est activée, elle permet à l'utilisateur de solliciter l'<ph name="ASSISTANT_PRODUCT_NAME" /> sur le Web (par exemple, pour payer et changer de mot de passe plus vite). Le recours à l'<ph name="ASSISTANT_PRODUCT_NAME" /> nécessite une autorisation supplémentaire de l'utilisateur. L'<ph name="ASSISTANT_PRODUCT_NAME" /> ne fonctionne que si l'utilisateur choisit de donner son autorisation, même si la règle est activée.
 

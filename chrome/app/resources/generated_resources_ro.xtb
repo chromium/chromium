@@ -784,6 +784,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1851551847729706116">Se trimite <ph name="TAB_NAME" /> către această filă</translation>
 <translation id="1854180393107901205">Nu mai trimite</translation>
 <translation id="1857044401921988155">Când dai clic pe Salvează, acest grup de file va deveni un dosar de marcaje și va fi eliminat din grupurile tale de pe toate dispozitivele</translation>
+<translation id="1858652634014471688">Momentan, această extensie îți poate accesa datele de pe acest site numai când dai clic pe pictograma sa</translation>
 <translation id="1859294693760125695">Nu mă mai interesează</translation>
 <translation id="1859339856433307593">S-a salvat deja o parolă pentru acest cont pe <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Acest dosar este gol</translation>
@@ -1007,6 +1008,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="2114326799768592691">Reîncarcă &amp;Cadrul</translation>
 <translation id="2115808389282428160">Nu permite site-urilor să acceseze alte aplicații și servicii de pe acest dispozitiv</translation>
 <translation id="2116619964159595185">Site-urile se conectează de obicei la dispozitive Bluetooth pentru funcții cum ar fi configurarea sau sincronizarea unui semnalizator cu consum redus de energie, a unui instrument de urmărire pentru sănătate sau fitness ori a unui bec inteligent</translation>
+<translation id="2117418736479959999">Dă clic pe pictograma extensiilor pentru a gestiona extensiile</translation>
 <translation id="2118594521750010466">Remediază acum</translation>
 <translation id="2119602978828978573">Limbi acceptate pentru Subtitrări live</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> a fost blocată</translation>
@@ -3629,6 +3631,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="490375751687810070">Vertical</translation>
 <translation id="4906679076183257864">Resetați la valorile prestabilite</translation>
 <translation id="4907129260985716018">Alege când poate extensia să citească și să modifice datele privind site-urile</translation>
+<translation id="4908893273698037926">Dă clic pe Numai când dai clic pe extensie pentru a vedea toate opțiunile privind permisiunile</translation>
 <translation id="4912643508233590958">Ieșiri din modul inactiv</translation>
 <translation id="4913209098186576320">Acest fișier poate fi periculos<ph name="LINE_BREAK" />Verificarea durează mai mult decât de obicei...</translation>
 <translation id="4915961947098019832">Au permisiunea de a afișa imagini</translation>
@@ -4240,6 +4243,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="5616571005307953937">Cea mai veche</translation>
 <translation id="561698261642843490">Închide Firefox</translation>
 <translation id="5616991717083739666">Fixează grupul în bara de marcaje</translation>
+<translation id="5617102698820048861">Unele extensii pot necesita acces permanent pentru a funcționa conform așteptărilor. Poți schimba oricând.</translation>
 <translation id="561748693926762192">Sincronizează grupurile de file</translation>
 <translation id="5620163320393916465">Nu există parole salvate</translation>
 <translation id="5620540760831960151">Lista este afectată de <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4896,6 +4900,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="6379228010899751161">Confirmă-ți identitatea pentru a te asigura că poți folosi oricând parolele din contul <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Nu, continuă să lucrezi în acest profil</translation>
 <translation id="6380618366311601172">Gemini nu va putea finaliza activități care necesită conectarea la <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Gestionează accesul la date pentru această extensie</translation>
 <translation id="6383382161803538830">Modul de lectură nu este disponibil pe această pagină</translation>
 <translation id="638418309848716977">Linkuri acceptate</translation>
 <translation id="6384275966486438344">Schimbați setările de căutare la: <ph name="SEARCH_HOST" /></translation>
@@ -6391,6 +6396,8 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8000020256436988724">Bara de instrumente Google</translation>
 <translation id="800117767980299235">Evidențiere verbală</translation>
 <translation id="8001561107130904792">Permiterea accesului la conținutul paginii</translation>
+<translation id="8001891211663742263">Deschide meniul de extensii</translation>
+<translation id="8001985815636144092">Alege cum îți accesează datele</translation>
 <translation id="8002597610026749658">Chrome poate să creeze subtitrări pentru limbile afișate aici</translation>
 <translation id="8004092996156083991">Te vom anunța dacă îți sunt compromise parolele.</translation>
 <translation id="8004582292198964060">Browser</translation>
@@ -7183,6 +7190,7 @@ Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, 
 <translation id="8845001906332463065">Obține ajutor</translation>
 <translation id="8846132060409673887">Citește producătorul și modelul acestui computer</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Stabilește când poate <ph name="EXTENSION_NAME" /> să-ți acceseze datele</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> din <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumentele funcției API</translation>
 <translation id="8853586775156634952">Acest card va fi salvat numai pe acest dispozitiv</translation>

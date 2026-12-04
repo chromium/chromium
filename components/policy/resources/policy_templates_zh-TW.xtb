@@ -12133,14 +12133,6 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 如果啟用或不設定這項政策，則在工具列、內容選單和擴充功能管理頁面 (chrome://extensions) 中，使用者就可能看到原生進入點，可對符合資格的擴充功能留下評論及評分。
 
 如果將這項政策設為停用，系統會隱藏所有原生評論提示和評分連結，不提供使用。</translation>
-<translation id="8762128467207353085">遠端桌面用戶端應用程式來源清單，這些來源可執行來自遠端主機瀏覽工作階段的 WebAuthn API 要求。
-
-這項政策中設定的來源都能向依賴方 ID (RP ID) 提出 WebAuthn 要求。一般來說，系統並不允許來源提出這類要求。
-
-這項政策只允許有效的 HTTPS 來源，而且不支援萬用字元。
-系統會忽略無效的項目。
-
-這項政策僅適用於關聯的使用者。</translation>
 <translation id="8765401957266318536">在 <ph name="PRODUCT_OS_NAME" /> 上啟用智慧鏡頭/媒體庫應用程式整合功能</translation>
 <translation id="8766308369516978190">如果將這項政策設為啟用，使用者將可在網站上使用 <ph name="ASSISTANT_PRODUCT_NAME" /> 執行多項操作，例如加快結帳和密碼變更的速度。使用 <ph name="ASSISTANT_PRODUCT_NAME" /> 時需另外徵求使用者同意。即使這項政策設已設為啟用，<ph name="ASSISTANT_PRODUCT_NAME" /> 仍須經使用者同意才能執行。
 

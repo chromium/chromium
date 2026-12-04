@@ -423,7 +423,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="524751727772074981">Chiedi qualsiasi cosa, ovunque ti trovi, con Gemini in Chrome</translation>
 <translation id="5247617065091903691">Puoi fissare il riquadro laterale della Ricerca Google per fare domande mentre navighi</translation>
 <translation id="5271833978500241046">Usale insieme ad altre funzionalità di Gemini in Chrome</translation>
-<translation id="528611299569739095">Questo browser gestito può utilizzare Gemini configurato per il lavoro tramite <ph name="DOMAIN" />. Può trovare informazioni e fornire risposte fondate su file e servizi dell'organizzazione. Per passare da un account all'altro è necessario riavviare Chrome.</translation>
+<translation id="528611299569739095">Questo browser gestito può utilizzare Gemini configurato per il lavoro tramite <ph name="DOMAIN" />. Può trovare informazioni e fornire risposte fondate su file e servizi dell'organizzazione. Per procedere con il passaggio è necessario riavviare Chrome.</translation>
 <translation id="5320351714793324716">Se consenti i cookie, Chromium potrebbe usarli durante il precaricamento</translation>
 <translation id="5321325624576443340">Google Lens non è disponibile. Riprova più tardi.</translation>
 <translation id="5346389065299425353">Approfondisci la ricerca aggiungendo più schede, file e strumenti</translation>
@@ -543,7 +543,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="6417690341895039567">{COUNT,plural, =1{La tua organizzazione chiude automaticamente Chrome quando non viene utilizzato per 1 minuto. I dati di navigazione vengono eliminati. Potrebbero essere inclusi cronologia, compilazione automatica e download.}other{La tua organizzazione chiude automaticamente Chrome quando non viene utilizzato per # minuti. I dati di navigazione vengono eliminati. Potrebbero essere inclusi cronologia, compilazione automatica e download.}}</translation>
 <translation id="6418662306461808273">Vuoi passare a un profilo Chrome esistente?</translation>
 <translation id="6426623519983252346">La prossima volta che aprirai Chrome su iOS, ti verrà chiesto di provare <ph name="FEATURE_NAME" />.</translation>
-<translation id="6431496891888891615">Puoi passare a Gemini associato in origine al tuo Account Google e non gestito tramite <ph name="DOMAIN" />. Per passare da un account all'altro è necessario riavviare Chrome.</translation>
+<translation id="6431496891888891615">Puoi passare a Gemini associato in origine al tuo Account Google e non gestito tramite <ph name="DOMAIN" />. Per procedere con il passaggio è necessario riavviare Chrome.</translation>
 <translation id="6434035853014503219">Grazie per aver scelto Chrome come browser predefinito.</translation>
 <translation id="6438015621983209660">Estendi la Navigazione sicura avanzata con Chrome sul tuo smartphone</translation>
 <translation id="6442774133615368941">Acquista, traduci e identifica ciò che vedi con la fotocamera sull'app Chrome per iOS</translation>

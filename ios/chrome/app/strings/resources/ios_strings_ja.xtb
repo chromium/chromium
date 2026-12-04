@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">シークレット モード</translation>
 <translation id="1053651653201045802">ログアウトしました。再度ログインすると、アカウントのブックマークやパスワードなどを使用できます。</translation>
 <translation id="1054745118061919935">続行すると、<ph name="BEGIN_LINK" />利用規約<ph name="END_LINK" />に同意したことになります。</translation>
-<translation id="1056818261333183659">どちらを買うべき？</translation>
 <translation id="10614374240317010">常に保存しない</translation>
 <translation id="1062138828266376352">PIN は変更されませんでした。インターネット接続を確認してもう一度お試しください</translation>
 <translation id="1063070031224282617">「<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />」（<ph name="FILE_SIZE" />）の保存先を選択してください</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115"><ph name="USER" /> としてログイン</translation>
 <translation id="1149401351239820326">有効期限（月）</translation>
 <translation id="1150989369772528668">カレンダー</translation>
-<translation id="1158134713295836892">Gemini in Chrome</translation>
 <translation id="1159484622358475170">{count,plural, =1{1 件のパスワードを確認しました}other{# 件のパスワードを確認しました}}</translation>
 <translation id="1161444134753003495">ログイン</translation>
 <translation id="1161663161838091892">続行するにはタブと履歴を同期してください</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Cookie、サイトデータ</translation>
 <translation id="1312721752506309252">保護強化機能がオンになっています</translation>
 <translation id="1321993286294231467">画像の保存中にエラーが発生しました。</translation>
-<translation id="1322683976135389755">プロンプト: この記事を要約して、3 つのうちの 1 つ目</translation>
 <translation id="1322735045095424339">組織がシークレット モードを使用するよう求めています</translation>
 <translation id="1323735185997015385">削除</translation>
 <translation id="132683371494960526">ダブルタップして親フォルダを変更。</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Chrome から削除しますか？</translation>
 <translation id="4432122368769493392">設定…</translation>
 <translation id="443295142249850475">開いているタブのページのタイトルと URL を使用して、関連性の高い提案が表示されます。</translation>
-<translation id="4439968635693513370">週末の予定を立てるなら</translation>
 <translation id="4442550905108052454">[<ph name="BEGIN_BOLD" />設定<ph name="END_BOLD" />] を開く</translation>
 <translation id="4445840280797509738">「<ph name="CELL_ACCESSIBILITY_LABEL" />」に関するその他のオプション</translation>
 <translation id="4455710003856931944">端をスワイプすると、前または次のタブに移動できます。</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">組織がシークレット モードで閲覧するよう求めています。シークレット モードではタブグループは同期されません。
 <ph name="BEGIN_LINK" />詳細<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">安心してお買い物を楽しむなら</translation>
 <translation id="467189612236587057">ビジネスに電話で問い合わせる</translation>
 <translation id="4673565891421389203">管理対象アカウントでログインすると、組織に関連するブラウジング（タブ、履歴、パスワードなど）を他のブラウジングと分けて管理できます。
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">ファイルの削除をスケジュール設定すると、後からキャンセルできません。</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 個の共有タブ}other{{COUNT} 個の共有タブ}}</translation>
 <translation id="498624032394115435">リンクを知っているユーザーは誰でも、すべてのタブを編集できます。</translation>
-<translation id="4986428648020277392">プロンプト: どちらを買うべき？3 つのうちの 2 つ目</translation>
 <translation id="498768198683310172">Gemini の使用を開始</translation>
 <translation id="4989163558385430922">すべて表示</translation>
 <translation id="499122600724363620"><ph name="NAME" />（<ph name="EMAIL" />）、組織によって管理されています。</translation>
@@ -1557,7 +1551,6 @@
 <translation id="583281660410589416">不明</translation>
 <translation id="5838430324585198889">Google のアプリをインストールして iPad をさらに活用しましょう</translation>
 <translation id="583923961930319521">すべてのデバイスでパスワードを使用する</translation>
-<translation id="5841763734702350465">プロンプト: これをカレンダーに追加して、3 つのうちの 3 つ目</translation>
 <translation id="5843013299019689749">黒の背景色</translation>
 <translation id="5844284118433003733">ログイン中は、このデータを Google アカウントにリンクして、すべての Google サービスで保護します（セキュリティ インシデント後に Gmail で保護を強化するなど）。</translation>
 <translation id="5854790677617711513">30 日以上経過</translation>
@@ -1574,7 +1567,6 @@
 <translation id="5898848375214731122">質量</translation>
 <translation id="5899314093904173337">近くのユーザーと共有するには、カメラまたは QR スキャンアプリで、この QR コードをスキャンしてもらいます</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count} 個の新しいタブ}other{{count} 個の新しいタブ}}</translation>
-<translation id="5906163261248594192">ダンの誕生日</translation>
 <translation id="5911030830365207728">Google 翻訳</translation>
 <translation id="5912796581727968237">Google ウォレットを開く</translation>
 <translation id="5922999516621365983">タブをここにドラッグすると固定されます。</translation>
@@ -1856,7 +1848,6 @@
 <translation id="667999046851023355">ドキュメント</translation>
 <translation id="6681791404926413601">{count,plural, =1{キーボードの上部に利用可能なお支払い方法の候補が {count} 件表示されています。}other{キーボードの上部に利用可能なお支払い方法の候補が {count} 件表示されています。}}</translation>
 <translation id="6682680306647339111">リマインダーを削除しました</translation>
-<translation id="6683022854667115063">ヘッドフォン</translation>
 <translation id="6684262542644248484">ウェブサイトにログインします</translation>
 <translation id="668475086425500258">サイトの設定</translation>
 <translation id="6685259053455152195">設定をすばやく変更したり、アドレスバーの機能を使用したりするためのショートカット。</translation>
@@ -2360,7 +2351,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8232956427053453090">データを保持</translation>
 <translation id="8233237502828137700">バナー プロモーションを閉じる</translation>
 <translation id="823339794112333264">マイクをオンにする</translation>
-<translation id="8240217649914883113">カレンダーに追加</translation>
 <translation id="8244387390464017490">新しいタブページを編集</translation>
 <translation id="8250920743982581267">ドキュメント</translation>
 <translation id="8258734532103758067">完了</translation>
@@ -2630,7 +2620,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="9029650858822697271">ログアウトしました</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">閲覧履歴データの削除を確定する</translation>
-<translation id="9038526468059454274">文章を要約するなら</translation>
 <translation id="9039373489628511875">帯域幅</translation>
 <translation id="9042363670218758847">すばやく検索できるように設計されたレイアウトに切り替えます</translation>
 <translation id="9042893549633094279">プライバシーとセキュリティ</translation>

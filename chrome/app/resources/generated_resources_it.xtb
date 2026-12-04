@@ -784,6 +784,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1851551847729706116">Condivisione di <ph name="TAB_NAME" /> con questa scheda in corso…</translation>
 <translation id="1854180393107901205">Interrompi trasmissione</translation>
 <translation id="1857044401921988155">Quando fai clic su Salva, questo gruppo di schede diventerà una cartella di preferiti e verrà rimosso dai tuoi gruppi su tutti i dispositivi</translation>
+<translation id="1858652634014471688">Al momento, questa estensione può accedere ai tuoi dati su questo sito solo quando fai clic sulla sua icona</translation>
 <translation id="1859294693760125695">Non mi interessa più</translation>
 <translation id="1859339856433307593">Una password per questo account è già salvata nel tuo <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Questa cartella è vuota</translation>
@@ -1006,6 +1007,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2114326799768592691">Ricarica &amp;frame</translation>
 <translation id="2115808389282428160">Non consentire ai siti di accedere ad altri servizi e app su questo dispositivo</translation>
 <translation id="2116619964159595185">Solitamente i siti si connettono ai dispositivi Bluetooth per funzionalità come la configurazione o la sincronizzazione di beacon a bassa energia, tracker per fitness e benessere o lampadine smart</translation>
+<translation id="2117418736479959999">Fai clic sull'icona delle estensioni per gestire le tue estensioni</translation>
 <translation id="2118594521750010466">Sistema subito</translation>
 <translation id="2119602978828978573">Lingue dei sottotitoli codificati in tempo reale supportate</translation>
 <translation id="2120639962942052471">Autorizzazione <ph name="PERMISSION" /> bloccata</translation>
@@ -3629,6 +3631,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="490375751687810070">Verticale</translation>
 <translation id="4906679076183257864">Ripristina impostazioni predefinite</translation>
 <translation id="4907129260985716018">Scegli quando questa estensione può leggere e modificare i tuoi dati dei siti</translation>
+<translation id="4908893273698037926">Fai clic su "Solo quando fai clic sull'estensione" per visualizzare tutte le opzioni relative alle autorizzazioni</translation>
 <translation id="4912643508233590958">Riattivazioni</translation>
 <translation id="4913209098186576320">Questo file potrebbe essere pericoloso<ph name="LINE_BREAK" />Questo controllo sta richiedendo più tempo del solito…</translation>
 <translation id="4915961947098019832">Possono mostrare immagini</translation>
@@ -4241,6 +4244,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5616571005307953937">Meno recenti</translation>
 <translation id="561698261642843490">Chiudi Firefox</translation>
 <translation id="5616991717083739666">Blocca il gruppo sulla barra dei preferiti</translation>
+<translation id="5617102698820048861">Alcune estensioni potrebbero richiedere l'accesso permanente per funzionare correttamente. Puoi modificare questa impostazione in qualsiasi momento.</translation>
 <translation id="561748693926762192">Sincronizza i gruppi di schede</translation>
 <translation id="5620163320393916465">Nessuna password salvata</translation>
 <translation id="5620540760831960151">Questo elenco è influenzato da <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> e <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /></translation>
@@ -4894,6 +4898,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="6379228010899751161">Verifica la tua identità per assicurarti di poter usare sempre le password nel tuo account, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">No, continua a usare questo profilo per il lavoro</translation>
 <translation id="6380618366311601172">Gemini non sarà in grado di completare le attività che richiedono l'accesso a <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Gestisci l'accesso ai dati per questa estensione</translation>
 <translation id="6383382161803538830">Modalità Lettura non disponibile in questa pagina</translation>
 <translation id="638418309848716977">Link supportati</translation>
 <translation id="6384275966486438344">Modifica delle impostazioni di ricerca per: <ph name="SEARCH_HOST" /></translation>
@@ -6387,6 +6392,8 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8000020256436988724">Barra degli strumenti</translation>
 <translation id="800117767980299235">Evidenziazione vocale</translation>
 <translation id="8001561107130904792">Condivisione dei contenuti della pagina</translation>
+<translation id="8001891211663742263">Apri il menu delle estensioni</translation>
+<translation id="8001985815636144092">Scegli la modalità di accesso ai tuoi dati</translation>
 <translation id="8002597610026749658">Chrome può creare sottotitoli codificati per le lingue mostrate qui</translation>
 <translation id="8004092996156083991">Ti informeremo se le tue password vengono compromesse</translation>
 <translation id="8004582292198964060">Browser</translation>
@@ -7179,6 +7186,7 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="8845001906332463065">Richiedi assistenza</translation>
 <translation id="8846132060409673887">Lettura del produttore e del modello di questo computer</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Controlla quando <ph name="EXTENSION_NAME" /> può accedere ai tuoi dati</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> di <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argomenti funzione API</translation>
 <translation id="8853586775156634952">Questa carta verrà salvata solo su questo dispositivo</translation>

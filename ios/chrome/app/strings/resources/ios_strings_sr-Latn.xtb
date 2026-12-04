@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">Bez arhiviranja</translation>
 <translation id="1053651653201045802">Odjavljeni ste. Ponovo se prijavite da biste koristili obeleživače, lozinke i drugi sadržaj na nalogu.</translation>
 <translation id="1054745118061919935">Ako nastavite, prihvatate <ph name="BEGIN_LINK" />Uslove korišćenja usluge<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">Šta da kupim?</translation>
 <translation id="10614374240317010">Nikada se ne čuva</translation>
 <translation id="1062138828266376352">PIN nije promenjen. Proverite internet vezu i probajte ponovo</translation>
 <translation id="1063070031224282617">Odaberite gde želite da sačuvate <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">Prijavljeni ste kao <ph name="USER" /></translation>
 <translation id="1149401351239820326">Mesec isteka</translation>
 <translation id="1150989369772528668">Kalendar</translation>
-<translation id="1158134713295836892">Gemini u Chrome-u</translation>
 <translation id="1159484622358475170">{count,plural, =1{Proverili ste 1 lozinku}one{Proverili ste # lozinku}few{Proverili ste # lozinke}other{Proverili ste # lozinki}}</translation>
 <translation id="1161444134753003495">Prijavi me</translation>
 <translation id="1161663161838091892">Sinhronizujte kartice i istoriju da biste nastavili</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Kolačići, podaci o sajtovima</translation>
 <translation id="1312721752506309252">Poboljšana zaštita je uključena</translation>
 <translation id="1321993286294231467">Došlo je do greške pri čuvanju slike.</translation>
-<translation id="1322683976135389755">Upit: Rezimiraj ovaj članak, 1. od 3</translation>
 <translation id="1322735045095424339">Organizacija zahteva režim bez arhiviranja</translation>
 <translation id="1323735185997015385">Izbriši</translation>
 <translation id="132683371494960526">Dodirnite dvaput da biste promenili nadređeni folder.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Želite da uklonite iz Chrome-a?</translation>
 <translation id="4432122368769493392">Podešavanja…</translation>
 <translation id="443295142249850475">Naslovi stranica i URL-ovi otvorenih kartica koriste se za pružanje relevantnih predloga.</translation>
-<translation id="4439968635693513370">Isplanirajte vikend pomoću</translation>
 <translation id="4442550905108052454">Otvorite <ph name="BEGIN_BOLD" />Podešavanja<ph name="END_BOLD" /></translation>
 <translation id="4445840280797509738">Još opcija za: <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">Možete da prevučete ivicu da biste išli nazad ili napred.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">Organizacija zahteva da pregledate privatno. Grupe kartica se ne sinhronizuju u režimu bez arhiviranja.
 <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">Kupujte bez brige pomoću</translation>
 <translation id="467189612236587057">Povežite se sa preduzećem pokretanjem telefonskog poziva</translation>
 <translation id="4673565891421389203">Prijavljivanje pomoću upravljanog naloga vam pomaže da odvojite pregledanje povezano sa organizacijom (uključujući kartice, istoriju i lozinke) od ostalog pregledanja.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">Kada se zakaže brisanje fajla, ne može da se otkaže.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 deljena kartica}one{{COUNT} deljena kartica}few{{COUNT} deljene kartice}other{{COUNT} deljenih kartica}}</translation>
 <translation id="498624032394115435">Svako sa linkom može da menja sve kartice.</translation>
-<translation id="4986428648020277392">Upit: Šta da kupim? 2. od 3</translation>
 <translation id="498768198683310172">Počnite da koristite Gemini</translation>
 <translation id="4989163558385430922">Prikaži sve</translation>
 <translation id="499122600724363620"><ph name="NAME" />, <ph name="EMAIL" />, ovim upravlja organizacija.</translation>
@@ -1557,7 +1551,6 @@ Handoff treba da se omogući u odeljku General (Opšte) u meniju Settings (Pode
 <translation id="583281660410589416">Nepoznato</translation>
 <translation id="5838430324585198889">Otključajte još funkcija za iPad pomoću Google aplikacija</translation>
 <translation id="583923961930319521">Koristite lozinke na svim uređajima</translation>
-<translation id="5841763734702350465">Upit: Dodaj ovo u kalendar, 3. od 3</translation>
 <translation id="5843013299019689749">Crna boja pozadine</translation>
 <translation id="5844284118433003733">Kad ste prijavljeni, ovi podaci su povezani sa vašim Google nalogom da bismo vas zaštitili u svim Google uslugama, na primer, povećanjem zaštite u Gmail-u posle bezbednosnog incidenta.</translation>
 <translation id="5854790677617711513">Starije od 30 dana</translation>
@@ -1574,7 +1567,6 @@ Handoff treba da se omogući u odeljku General (Opšte) u meniju Settings (Pode
 <translation id="5898848375214731122">Masa</translation>
 <translation id="5899314093904173337">Da biste delili sa ljudima u blizini, dajte im da skeniraju ovaj QR kôd pomoću kamere ili aplikacije za skeniranje QR koda</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count} nova kartica}one{{count} nova kartica}few{{count} nove kartice}other{{count} novih kartica}}</translation>
-<translation id="5906163261248594192">Denov rođendan</translation>
 <translation id="5911030830365207728">Google prevodilac</translation>
 <translation id="5912796581727968237">Otvori Google novčanik</translation>
 <translation id="5922999516621365983">Prevucite karticu ovde da biste je zakačili.</translation>
@@ -1856,7 +1848,6 @@ Handoff treba da se omogući u odeljku General (Opšte) u meniju Settings (Pode
 <translation id="667999046851023355">Dokument</translation>
 <translation id="6681791404926413601">{count,plural, =1{{count} opcija za način plaćanja je dostupna iznad tastature.}one{{count} opcija za način plaćanja je dostupna iznad tastature.}few{{count} opcije za način plaćanja su dostupne iznad tastature.}other{{count} opcija za način plaćanja je dostupno iznad tastature.}}</translation>
 <translation id="6682680306647339111">Podsetnik je uklonjen</translation>
-<translation id="6683022854667115063">Slušalice</translation>
 <translation id="6684262542644248484">Prijavite se na veb-sajt</translation>
 <translation id="668475086425500258">podešavanja sajta</translation>
 <translation id="6685259053455152195">Prečice za brzo menjanje podešavanja i korišćenje funkcija iz trake za adresu.</translation>
@@ -2360,7 +2351,6 @@ Možete ponovo da ga pokrenete u bilo kom trenutku.</translation>
 <translation id="8232956427053453090">Zadrži podatke</translation>
 <translation id="8233237502828137700">Zatvorite promotivni baner</translation>
 <translation id="823339794112333264">Uključi mikrofon</translation>
-<translation id="8240217649914883113">Dodaj ovo u kalendar</translation>
 <translation id="8244387390464017490">Prilagodi stran. nove kart.</translation>
 <translation id="8250920743982581267">Dokumenti</translation>
 <translation id="8258734532103758067">I've exported my data (Izvezao/la sam podatke)</translation>
@@ -2630,7 +2620,6 @@ Možete ponovo da ga pokrenete u bilo kom trenutku.</translation>
 <translation id="9029650858822697271">Odjavljeni ste</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">Potvrdite brisanje podataka pregledanja</translation>
-<translation id="9038526468059454274">Rezimirajte pomoću</translation>
 <translation id="9039373489628511875">Propusni opseg</translation>
 <translation id="9042363670218758847">Pređite na izgled napravljen za brze pretrage</translation>
 <translation id="9042893549633094279">Privatnost i bezbednost</translation>

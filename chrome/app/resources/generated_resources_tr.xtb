@@ -784,6 +784,7 @@
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> bu sekmeyle paylaşılıyor</translation>
 <translation id="1854180393107901205">Yayını durdur</translation>
 <translation id="1857044401921988155">Kaydet'i tıkladığınızda bu sekme grubu, yer işareti klasörü haline gelir ve tüm cihazlardaki gruplarınızdan kaldırılır</translation>
+<translation id="1858652634014471688">Şu anda bu uzantı, bu sitedeki verilerinize yalnızca simgesini tıkladığınızda erişebilir</translation>
 <translation id="1859294693760125695">Artık ilgilenmiyorum</translation>
 <translation id="1859339856433307593">Bu hesaba ait bir şifre, <ph name="BRAND" /> (<ph name="USER_EMAIL" />) hizmetinde zaten kayıtlı</translation>
 <translation id="1861262398884155592">Bu klasör boş</translation>
@@ -1007,6 +1008,7 @@
 <translation id="2114326799768592691">&amp;Çerçeveyi Yeniden Yükle</translation>
 <translation id="2115808389282428160">Sitelerin bu cihazdaki diğer uygulamalara ve hizmetlere erişmesine izin verme</translation>
 <translation id="2116619964159595185">Düşük enerjili işaretçileri, sağlık veya fitness takip cihazlarını veya akıllı ampulleri kurmak veya senkronize etmek gibi özelliklerin kullanılması için siteler genellikle Bluetooth cihazlara bağlanır</translation>
+<translation id="2117418736479959999">Uzantılarınızı yönetmek için uzantılar simgesini tıklayın</translation>
 <translation id="2118594521750010466">Şimdi Düzelt</translation>
 <translation id="2119602978828978573">Desteklenen Canlı Altyazı dilleri</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> engellendi</translation>
@@ -3629,6 +3631,7 @@
 <translation id="490375751687810070">Dikey</translation>
 <translation id="4906679076183257864">Varsayılana Sıfırla</translation>
 <translation id="4907129260985716018">Bu uzantının site verilerinizi ne zaman okuyup değiştirebileceğini seçin</translation>
+<translation id="4908893273698037926">Tüm izin seçeneklerini görmek için "Yalnızca uzantıyı tıkladığınızda" seçeneğini tıklayın</translation>
 <translation id="4912643508233590958">Boşta Kalma Uyanmaları</translation>
 <translation id="4913209098186576320">Bu dosya tehlikeli olabilir<ph name="LINE_BREAK" />Kontrol işlemi normalden daha uzun sürüyor...</translation>
 <translation id="4915961947098019832">Resim göstermesine izin verilenler</translation>
@@ -4240,6 +4243,7 @@
 <translation id="5616571005307953937">En eski</translation>
 <translation id="561698261642843490">Firefox'u Kapat</translation>
 <translation id="5616991717083739666">Grubu yer işareti çubuğuna sabitle</translation>
+<translation id="5617102698820048861">Bazı uzantıların beklendiği gibi çalışması için kalıcı erişim gerekebilir. Bunu dilediğiniz zaman değiştirebilirsiniz.</translation>
 <translation id="561748693926762192">Sekme gruplarınızı senkronize edin</translation>
 <translation id="5620163320393916465">Kaydedilen şifre yok</translation>
 <translation id="5620540760831960151">Bu liste; <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4897,6 +4901,7 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="6379228010899751161"><ph name="ACCOUNT_EMAIL" /> hesabınızdaki şifreleri her zaman kullanabilmek için kimliğinizi doğrulayın</translation>
 <translation id="6379827283296619736">Hayır, bu profilde çalışmaya devam et</translation>
 <translation id="6380618366311601172">Gemini, <ph name="DOMAIN" /> sitesinde oturum açmayı gerektiren görevleri tamamlayamaz.</translation>
+<translation id="6382325494528333354">Bu uzantının veri erişimini yönetin</translation>
 <translation id="6383382161803538830">Okuma modu bu sayfada kullanılamıyor</translation>
 <translation id="638418309848716977">Desteklenen bağlantılar</translation>
 <translation id="6384275966486438344">Arama ayarlarınızı <ph name="SEARCH_HOST" /> olarak değiştirme</translation>
@@ -6390,6 +6395,8 @@ Anahtar dosyanızı güvenli bir yerde saklayın. Uzantınızın yeni sürümler
 <translation id="8000020256436988724">Araç Çubuğu</translation>
 <translation id="800117767980299235">Sesli not</translation>
 <translation id="8001561107130904792">Sayfa içeriği paylaşımı</translation>
+<translation id="8001891211663742263">Uzantılar menüsünü açın</translation>
+<translation id="8001985815636144092">Verilerinize nasıl erişeceğini seçin</translation>
 <translation id="8002597610026749658">Chrome, burada gösterilen diller için altyazı oluşturabilir</translation>
 <translation id="8004092996156083991">Şifrelerinizin güvenliği ihlal edilirse size haber veririz.</translation>
 <translation id="8004582292198964060">Tarayıcı</translation>
@@ -7182,6 +7189,7 @@ Yüklü yazılımlar, dosyalar, tarayıcınız, cihazın işletim sistemi ve IP 
 <translation id="8845001906332463065">Yardım alın</translation>
 <translation id="8846132060409673887">Bu bilgisayarın üreticisini ve modelini okuma</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838"><ph name="EXTENSION_NAME" /> uzantısının verilerinize ne zaman erişebileceğini kontrol edin</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" />/<ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API işlevi bağımsız değişkenleri</translation>
 <translation id="8853586775156634952">Bu kart yalnızca bu cihaza kaydedilecek</translation>

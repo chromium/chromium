@@ -794,6 +794,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> deles med denne fane</translation>
 <translation id="1854180393107901205">Stop cast</translation>
 <translation id="1857044401921988155">Når du klikker på Gem, bliver denne fanegruppe til en mappe med bogmærker og fjernes fra dine grupper på alle enheder</translation>
+<translation id="1858652634014471688">I øjeblikket kan denne udvidelse kun tilgå dine data på dette website, når du klikker på dens ikon</translation>
 <translation id="1859294693760125695">Ikke længere interesseret</translation>
 <translation id="1859339856433307593">Der er allerede gemt en adgangskode til denne konto i <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Denne mappe er tom</translation>
@@ -1018,6 +1019,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2114326799768592691">Genindlæs &amp;ramme</translation>
 <translation id="2115808389282428160">Tillad ikke, at websites kan tilgå andre apps og tjenester på denne enhed</translation>
 <translation id="2116619964159595185">Websites opretter normalt forbindelse til Bluetooth-enheder i forbindelse med funktioner som f.eks. konfiguration eller synkronisering af en lavenergibeacon, en sundheds- eller motionstracker eller en smartpære</translation>
+<translation id="2117418736479959999">Klik på ikonet for udvidelser for at administrere dine udvidelser</translation>
 <translation id="2118594521750010466">Løs problemet nu</translation>
 <translation id="2119602978828978573">Understøttede sprog i Livetekstning</translation>
 <translation id="2120639962942052471">Blokerede <ph name="PERMISSION" /></translation>
@@ -3645,6 +3647,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="490375751687810070">Lodret</translation>
 <translation id="4906679076183257864">Nulstil til standard</translation>
 <translation id="4907129260985716018">Vælg, hvornår denne udvidelse kan læse og ændre dine websitedata</translation>
+<translation id="4908893273698037926">Klik på "Kun når du klikker på udvidelsen" for at se alle tilladelsesmuligheder</translation>
 <translation id="4912643508233590958">Aktivering efter dvale</translation>
 <translation id="4913209098186576320">Denne fil kan være skadelig<ph name="LINE_BREAK" />Dette tjek tager længere tid end normalt…</translation>
 <translation id="4915961947098019832">Har tilladelse til at vise billeder</translation>
@@ -4257,6 +4260,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5616571005307953937">Ældste</translation>
 <translation id="561698261642843490">Luk Firefox</translation>
 <translation id="5616991717083739666">Fastgør gruppe til bogmærkelinje</translation>
+<translation id="5617102698820048861">Nogle udvidelser kræver muligvis permanent adgang for at fungere som forventet. Du kan til enhver tid ændre det.</translation>
 <translation id="561748693926762192">Synkroniser dine fanegrupper</translation>
 <translation id="5620163320393916465">Der er ingen gemte adgangskoder</translation>
 <translation id="5620540760831960151">Denne liste påvirkes af <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4913,6 +4917,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="6379228010899751161">Verificer din identitet for at sikre, at du altid kan bruge adgangskoderne på din konto, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Nej. Fortsæt med at arbejde på denne profil</translation>
 <translation id="6380618366311601172">Gemini kan ikke udføre opgaver, der kræver, at du er logget ind på <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Administrer dataadgang for denne udvidelse</translation>
 <translation id="6383382161803538830">Læsetilstand er ikke tilgængelig på denne side</translation>
 <translation id="638418309848716977">Understøttede links</translation>
 <translation id="6384275966486438344">Skifte dine søgeindstillinger til: <ph name="SEARCH_HOST" /></translation>
@@ -6408,6 +6413,8 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8000020256436988724">Værktøjslinje</translation>
 <translation id="800117767980299235">Optagelse af højdepunkter</translation>
 <translation id="8001561107130904792">Deling af sideindhold</translation>
+<translation id="8001891211663742263">Åbn udvidelsesmenuen</translation>
+<translation id="8001985815636144092">Vælg, hvordan den skal tilgå dine data</translation>
 <translation id="8002597610026749658">Chrome kan oprette undertekster til de sprog, der vises her</translation>
 <translation id="8004092996156083991">Hvis dine adgangskoder kompromitteres, kontakter vi dig.</translation>
 <translation id="8004582292198964060">Browser</translation>
@@ -7201,6 +7208,7 @@ Dette kan omfatte oplysninger om installeret software, filer, din browser, enhed
 <translation id="8845001906332463065">Få hjælp</translation>
 <translation id="8846132060409673887">Læs computerens producent og model</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Vælg, hvornår <ph name="EXTENSION_NAME" /> må tilgå dine data</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> ud af <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumenter for API-funktion</translation>
 <translation id="8853586775156634952">Dette kort bliver kun gemt på denne enhed</translation>

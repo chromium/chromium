@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">Анонімний перегляд</translation>
 <translation id="1053651653201045802">Ви вийшли. Увійдіть в обліковий запис, щоб використовувати закладки, паролі тощо.</translation>
 <translation id="1054745118061919935">Продовжуючи, ви приймаєте <ph name="BEGIN_LINK" />Умови використання<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">Що мені купити?</translation>
 <translation id="10614374240317010">Ніколи не зберігалося</translation>
 <translation id="1062138828266376352">Ваш PIN-код не змінено. Перевірте інтернет-з’єднання й повторіть спробу.</translation>
 <translation id="1063070031224282617">Виберіть, де зберегти файл <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">Ви ввійшли як <ph name="USER" /></translation>
 <translation id="1149401351239820326">Місяць закінчення терміну дії</translation>
 <translation id="1150989369772528668">Календар</translation>
-<translation id="1158134713295836892">Gemini у Chrome</translation>
 <translation id="1159484622358475170">{count,plural, =1{Ви перевірили 1 пароль}one{Ви перевірили # пароль}few{Ви перевірили # паролі}many{Ви перевірили # паролів}other{Ви перевірили # пароля}}</translation>
 <translation id="1161444134753003495">Увійти</translation>
 <translation id="1161663161838091892">Щоб продовжити, синхронізуйте вкладки й історію</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Файли cookie, дані сайтів</translation>
 <translation id="1312721752506309252">Покращений захист увімкнено</translation>
 <translation id="1321993286294231467">Не вдалося зберегти зображення.</translation>
-<translation id="1322683976135389755">Запит: "Підсумуй цю статтю", 1 із 3</translation>
 <translation id="1322735045095424339">Адміністратор організації вимагає використовувати режим анонімного перегляду</translation>
 <translation id="1323735185997015385">Видалити</translation>
 <translation id="132683371494960526">Двічі торкніться, щоб змінити батьківську папку.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Вилучити з Chrome?</translation>
 <translation id="4432122368769493392">Налаштування…</translation>
 <translation id="443295142249850475">Назви і URL-адреси сторінок на відкритих вкладках використовуються, щоб надавати вам доречні пропозиції.</translation>
-<translation id="4439968635693513370">Плануйте вихідні з</translation>
 <translation id="4442550905108052454">Відкрийте <ph name="BEGIN_BOLD" />Налаштування<ph name="END_BOLD" /></translation>
 <translation id="4445840280797509738">Інші опції для цього запису: <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">Щоб перейти назад або вперед, проведіть пальцем за край.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">Адміністратор вашої організації вимагає, щоб ви переглядали вебсторінки конфіденційно. Групи вкладок не синхронізуються в анонімному режимі.
 <ph name="BEGIN_LINK" />Докладніше<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">Упевнено здійснюйте покупки з</translation>
 <translation id="467189612236587057">Зв’язатися з компанією, зателефонувавши на її номер</translation>
 <translation id="4673565891421389203">Увійдіть у керований обліковий запис, щоб відокремити дані вебперегляду, пов’язані з вашою організацією (зокрема вкладки, історію і паролі), від особистих.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">Якщо запланувати видалення файлу, цю дію не можна буде скасувати.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 спільна вкладка}one{{COUNT} спільна вкладка}few{{COUNT} спільні вкладки}many{{COUNT} спільних вкладок}other{{COUNT} спільної вкладки}}</translation>
 <translation id="498624032394115435">Кожен, хто має посилання, може редагувати всі вкладки.</translation>
-<translation id="4986428648020277392">Запит: "Що вибрати?", 2 із 3.</translation>
 <translation id="498768198683310172">Почати роботу з Gemini</translation>
 <translation id="4989163558385430922">Показати все</translation>
 <translation id="499122600724363620">Обліковим записом користувача <ph name="NAME" /> (<ph name="EMAIL" />) керує ваша організація.</translation>
@@ -1557,7 +1551,6 @@
 <translation id="583281660410589416">Невідомий</translation>
 <translation id="5838430324585198889">Спробуйте більше функцій iPad завдяки додаткам Google</translation>
 <translation id="583923961930319521">Використовуйте паролі на всіх пристроях</translation>
-<translation id="5841763734702350465">Запит: "Додай це в мій календар", 3 із 3</translation>
 <translation id="5843013299019689749">Чорний колір фону</translation>
 <translation id="5844284118433003733">Якщо ви ввійшли у свій обліковий запис Google, ці дані зв’язуються з ним. Завдяки цьому ми можемо захищати вас у всіх сервісах Google, наприклад підвищити захист у Gmail після інциденту безпеки.</translation>
 <translation id="5854790677617711513">Понад 30 днів тому</translation>
@@ -1574,7 +1567,6 @@
 <translation id="5898848375214731122">Маса</translation>
 <translation id="5899314093904173337">Щоб отримати доступ до контенту, люди поруч можуть зісканувати цей QR-код за допомогою камери або QR-сканера</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count} нова вкладка}one{{count} нова вкладка}few{{count} нові вкладки}many{{count} нових вкладок}other{{count} нової вкладки}}</translation>
-<translation id="5906163261248594192">День народження Миколи</translation>
 <translation id="5911030830365207728">Google Перекладач</translation>
 <translation id="5912796581727968237">Відкрити Google Гаманець</translation>
 <translation id="5922999516621365983">Перетягніть вкладку сюди, щоб закріпити її.</translation>
@@ -1856,7 +1848,6 @@
 <translation id="667999046851023355">Документ</translation>
 <translation id="6681791404926413601">{count,plural, =1{Над клавіатурою показується {count} спосіб оплати.}one{Над клавіатурою показується {count} спосіб оплати.}few{Над клавіатурою показуються {count} способи оплати.}many{Над клавіатурою показуються {count} способів оплати.}other{Над клавіатурою показуються {count} способу оплати.}}</translation>
 <translation id="6682680306647339111">Нагадування вилучено</translation>
-<translation id="6683022854667115063">Навушники</translation>
 <translation id="6684262542644248484">Увійдіть в обліковий запис на потрібному вебсайті</translation>
 <translation id="668475086425500258">налаштування сайтів</translation>
 <translation id="6685259053455152195">Швидкі команди, за допомогою яких можна змінювати налаштування й використовувати функції з адресного рядка.</translation>
@@ -2360,7 +2351,6 @@
 <translation id="8232956427053453090">Зберігати дані</translation>
 <translation id="8233237502828137700">Закрити рекламний банер</translation>
 <translation id="823339794112333264">Увімкнути мікрофон</translation>
-<translation id="8240217649914883113">Додай це в мій календар</translation>
 <translation id="8244387390464017490">Налаштувати нову вкладку</translation>
 <translation id="8250920743982581267">Документи</translation>
 <translation id="8258734532103758067">Дані експортовано</translation>
@@ -2630,7 +2620,6 @@
 <translation id="9029650858822697271">Ви вийшли з облікового запису</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">Підтвердити видалення даних вебперегляду</translation>
-<translation id="9038526468059454274">Підсумовуйте будь-що з</translation>
 <translation id="9039373489628511875">Трафік</translation>
 <translation id="9042363670218758847">Увімкніть макет для швидкого пошуку</translation>
 <translation id="9042893549633094279">Конфіденційність і безпека</translation>

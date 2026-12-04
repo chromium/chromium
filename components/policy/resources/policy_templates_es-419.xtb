@@ -3423,6 +3423,13 @@ Para las cookies de dominios que no se incluyan en los patrones especificados aq
 
 Esta política se quitará en el futuro.</translation>
 <translation id="2989404644164421834">Volver a cargar páginas</translation>
+<translation id="2990959334161447095">Si habilitas esta política, la IU de los controles de reproducción de contenido multimedia estará disponible en las sesiones de <ph name="PRODUCT_NAME" /> que inicien otros dispositivos en la red local.
+
+      Si inhabilitas esta política, la IU de los controles de reproducción de contenido multimedia no estará disponible en las sesiones de <ph name="PRODUCT_NAME" /> que inicien otros dispositivos en la red local.
+
+      Si no estableces esta política, la IU de los controles de reproducción de contenido multimedia estará disponible de forma predeterminada en las sesiones de <ph name="PRODUCT_NAME" /> que inicien otros dispositivos en la red local, excepto para los usuarios empresariales en <ph name="PRODUCT_OS_NAME" />, donde estará inhabilitada según la configuración predeterminada.
+
+      Si inhabilitas la política <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" />, el valor de esta política no tendrá efecto, ya que se inhabilitará la funcionalidad completa de <ph name="PRODUCT_NAME" />.</translation>
 <translation id="299127280603727143">Un grupo de políticas relacionadas con la configuración de acceso a la red local.  Consulta https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Esta política controla si los usuarios pueden instalar apps web a través del navegador.
 Si habilitas esta política o no la configuras, los usuarios podrán instalar apps web a través del navegador.
@@ -5339,6 +5346,9 @@ Si también se establece <ph name="DOH_TEMPLATES_POLICY_NAME" />, se prefiere un
 Se espera que los dominios tengan el formato de un nombre de dominio completamente calificado (FQDN) o como sufijos de dominio indicados con un prefijo de comodín especial "*".
 
 Se ignorarán los dominios que tengan un formato incorrecto.</translation>
+<translation id="4238444187386513363">Si estableces la política en All (0) o no la estableces, los usuarios podrán importar, quitar y editar la configuración de confianza y las restricciones de los certificados de la AC importados por el usuario con el Administrador de certificados. Los usuarios no pueden cambiar la configuración de confianza de los certificados integrados (Chrome Root Store). Si la estableces en None (2), los usuarios podrán ver los certificados de la AC, pero no los podrán administrar.
+
+La opción UserOnly (1) está obsoleta y se comporta de la misma manera que All (0).</translation>
 <translation id="4238777612788632629">Reiniciar rápidamente si está desactualizado</translation>
 <translation id="4239692047060622956">Esta política controla si se habilita la función Historial del portapapeles de <ph name="PRODUCT_OS_NAME" />.
 
@@ -7459,6 +7469,7 @@ los accesos directos basados en la búsqueda funcionarán de forma predeterminad
 
       Si no estableces esta política o la estableces como vacía, se mostrará al usuario el mensaje predeterminado sobre el vencimiento de las actualizaciones automáticas en los dos casos descritos anteriormente.
       El mensaje sobre el vencimiento de las actualizaciones automáticas debe emplear texto sin formato. No puede incluir lenguaje de marcado.</translation>
+<translation id="5446194691429257819">Permitir que los usuarios administren certificados de usuario (obsoleto)</translation>
 <translation id="544654037134815017">Esta política controla la visibilidad de las tarjetas en la página Nueva pestaña. Las tarjetas proporcionan puntos de entrada para iniciar trayectorias comunes de los usuarios en función de su comportamiento de navegación.
 
       Si habilitas la política, la página Nueva pestaña mostrará tarjetas si hay contenido disponible.
@@ -12969,16 +12980,6 @@ Esta política dejará de estar disponible a partir de la versión 144 de <ph na
 Si habilitas esta política o no la estableces, es posible que los usuarios vean puntos de entrada nativos para revisar y calificar las extensiones aptas en la barra de herramientas, los menús contextuales y la página de administración de extensiones (chrome://extensions).
 
 Si la inhabilitas, se suprimirán y no estarán disponibles todas las solicitudes de opiniones y los vínculos de calificaciones nativos.</translation>
-<translation id="8762128467207353085">Una lista de orígenes de apps de cliente de escritorio remoto que pueden ejecutar solicitudes a la API de WebAuthn
-que se originan a partir de una sesión de navegación en un host remoto.
-
-Cualquier origen configurado en esta política puede realizar solicitudes de WebAuthn para Relying
-Party IDs (RP IDs) que normalmente no se pueden reclamar.
-
-Solo se permiten orígenes HTTPS válidos. Los comodines no son compatibles.
-Se ignoran las entradas no válidas.
-
-Esta política solo se aplica a los usuarios afiliados.</translation>
 <translation id="8765401957266318536">Habilitar la integración de la app de Lens/Galería en <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="8766308369516978190">Si habilitas la política, los usuarios podrán usar <ph name="ASSISTANT_PRODUCT_NAME" /> en la Web, p. ej., para agilizar la confirmación de la compra y los cambios de contraseña. El uso de <ph name="ASSISTANT_PRODUCT_NAME" /> requiere consentimiento adicional del usuario, y <ph name="ASSISTANT_PRODUCT_NAME" /> solo se ejecutará si los usuarios lo otorgan, incluso si la política está habilitada.
 

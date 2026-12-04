@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Indítsa újra a Chrome frissítéshez</translation>
 <translation id="1289911795790071537">A Keresés a Chrome-mal megnyitása</translation>
 <translation id="1290883685122687410">Beállítási hiba: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" />.</translation>
+<translation id="1294709357058979305">Ha ezt a profilt szeretné használni a Keresés a Chrome-mal funkcióhoz, nyissa meg a Chrome-ot, és jelentkezzen be.</translation>
 <translation id="1330562121671411446">Nyelvfelismerés</translation>
 <translation id="1333654552732143316">A Chrome indítása</translation>
 <translation id="1341711321000856656">Átválthat másik Chrome-profilra, ha meg szeretné nézni annak jelszavait</translation>
@@ -225,6 +226,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="3100998948628680988">Nevezze el Chrome-profilját</translation>
 <translation id="310459126943037700">A feladatok befejezése nem sikerült.</translation>
 <translation id="3112458742631356345">A Chrome letiltotta ezt a letöltést, mert ezt a fájlt nem töltik le gyakran, és veszélyes lehet</translation>
+<translation id="3119234755690025886">A webhelyeken használható Chrome-billentyűparancsok megjelenítése</translation>
 <translation id="3119573284443908657">A Chrome letiltotta ezt a letöltést, mert az archívumfájl olyan egyéb fájlokat is tartalmaz, amelyek rosszindulatú programokat is rejthetnek</translation>
 <translation id="3124332159330678621">A Chrome személyre szabásával új megjelenést adhat böngészőjének</translation>
 <translation id="3125851611828811913">Bárhonnan kereshet és kérdezhet, még akkor is, ha a Chrome kis méretre van állítva. Lehetővé teszi, hogy a Chrome a háttérben fusson.</translation>

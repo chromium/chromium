@@ -12687,16 +12687,6 @@ Chính sách này không còn được dùng kể từ <ph name="PRODUCT_NAME" /
 Nếu bạn đặt chính sách này thành Enabled (Bật) hoặc không đặt, người dùng sẽ có thể thấy các điểm truy cập tích hợp sẵn để đánh giá và xếp hạng các tiện ích đủ điều kiện trên thanh công cụ, trình đơn theo bối cảnh và trang quản lý tiện ích (chrome://extensions).
 
 Nếu bạn đặt chính sách này thành Disabled (Tắt), tất cả lời nhắc đánh giá và đường liên kết xếp hạng tích hợp sẵn sẽ bị chặn và không hiển thị.</translation>
-<translation id="8762128467207353085">Danh sách nguồn gốc của các ứng dụng máy tính từ xa có thể thực thi các yêu cầu API WebAuthn
-bắt nguồn từ một phiên duyệt web trên một máy chủ từ xa.
-
-Bất kỳ nguồn gốc nào được định cấu hình trong chính sách này đều có thể thực hiện yêu cầu WebAuthn cho
-mã nhận dạng bên phụ thuộc (mã nhận dạng RP) mà thông thường không được phép nhận.
-
-Chỉ cho phép nguồn gốc HTTPS hợp lệ. Không hỗ trợ ký tự đại diện.
-Mọi mục nhập không hợp lệ đều sẽ bị bỏ qua.
-
-Chính sách này chỉ áp dụng cho người dùng liên kết.</translation>
 <translation id="8765401957266318536">Bật tính năng tích hợp Ống kính/Ứng dụng thư viện trên <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="8766308369516978190">Nếu bạn đặt chính sách này thành Bật thì người dùng sẽ được phép sử dụng <ph name="ASSISTANT_PRODUCT_NAME" /> trên web, ví dụ như cho mục đích thanh toán nhanh hơn và đổi mật khẩu. Việc sử dụng <ph name="ASSISTANT_PRODUCT_NAME" /> yêu cầu phải có thêm sự đồng ý của người dùng và <ph name="ASSISTANT_PRODUCT_NAME" /> chỉ chạy nếu người dùng chọn đồng ý, ngay cả khi bạn đặt chính sách này thành Bật.
 

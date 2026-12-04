@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">Инкогнито</translation>
 <translation id="1053651653201045802">Одјавени сте. Најавете се повторно за да ги користите обележувачите, лозинките и друго во вашата сметка.</translation>
 <translation id="1054745118061919935">Ако продолжите, се согласувате со <ph name="BEGIN_LINK" />Условите за користење<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">Кои да ги купам?</translation>
 <translation id="10614374240317010">Никогаш не е зачувано</translation>
 <translation id="1062138828266376352">Вашиот PIN не е променет. Проверете ја интернет-врската и обидете се повторно</translation>
 <translation id="1063070031224282617">Изберете каде да се зачува „<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />“ (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">Најавени сте како: <ph name="USER" /></translation>
 <translation id="1149401351239820326">Месец на истекување</translation>
 <translation id="1150989369772528668">Календар</translation>
-<translation id="1158134713295836892">Gemini во Chrome</translation>
 <translation id="1159484622358475170">{count,plural, =1{Проверивте 1 лозинка}one{Проверивте # лозинка}other{Проверивте # лозинки}}</translation>
 <translation id="1161444134753003495">Најавете се</translation>
 <translation id="1161663161838091892">Синхронизирајте ги картичките и историјата за да продолжите</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Колачиња, податоци за локација</translation>
 <translation id="1312721752506309252">Вклучена е „Подобрената заштита“</translation>
 <translation id="1321993286294231467">Грешка при зачувувањето на сликата.</translation>
-<translation id="1322683976135389755">Барање: Резимирај ја статијава, 1 од 3</translation>
 <translation id="1322735045095424339">Вашата организација бара режим „Инкогнито“</translation>
 <translation id="1323735185997015385">Избриши</translation>
 <translation id="132683371494960526">Допрете двапати за променување на изворна папка.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Да се отстрани од Chrome?</translation>
 <translation id="4432122368769493392">Поставки…</translation>
 <translation id="443295142249850475">URL-адресите и насловите на страниците на вашите отворени картички се користат за да ви се даваат релевантни предлози.</translation>
-<translation id="4439968635693513370">Испланирајте си го викендот со</translation>
 <translation id="4442550905108052454">Отворете <ph name="BEGIN_BOLD" />Поставки<ph name="END_BOLD" /></translation>
 <translation id="4445840280797509738">Повеќе опции за <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">Може да го повлечете работ за да одите напред или назад.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">Вашата организација бара да прелистувате приватно. Групите картички не се синхронизираат во режимот „Инкогнито“.
 <ph name="BEGIN_LINK" />Дознајте повеќе<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">Купувајте самоуверено со</translation>
 <translation id="467189612236587057">Телефонирајте за да стапите во контакт со бизнисот</translation>
 <translation id="4673565891421389203">Најавувањето со вашата управувана сметка ви помага да го чувате прелистувањето поврзано со вашата организација (вклучително и картичките, историјата и лозинките) одделно од другото прелистување.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">Штом некоја датотека ќе се закаже за бришење, тоа не може да се откаже.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 споделена картичка}one{{COUNT} споделена картичка}other{{COUNT} споделени картички}}</translation>
 <translation id="498624032394115435">Секој што го има линкот може да ги изменува сите картички.</translation>
-<translation id="4986428648020277392">Барање: Која ставка да ја купам? 2 од 3</translation>
 <translation id="498768198683310172">Започнете да го користите Gemini</translation>
 <translation id="4989163558385430922">Прикажи ги сите</translation>
 <translation id="499122600724363620"><ph name="NAME" />, <ph name="EMAIL" />, управувана од вашата организација.</translation>
@@ -1557,7 +1551,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="583281660410589416">Непознат</translation>
 <translation id="5838430324585198889">Отклучете повеќе функции за вашиот iPad со апликациите на Google</translation>
 <translation id="583923961930319521">Користете ги лозинките на сите ваши уреди</translation>
-<translation id="5841763734702350465">Барање: Додај го ова во мојот календар, 3 од 3</translation>
 <translation id="5843013299019689749">Боја на заднината – црна</translation>
 <translation id="5844284118433003733">Кога сте најавени, податоциве се поврзуваат со вашата сметка на Google за да ве штитат на услугите на Google, на пример, зголемување на заштитата во Gmail по безбедносен инцидент.</translation>
 <translation id="5854790677617711513">Постари од 30 дена</translation>
@@ -1574,7 +1567,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="5898848375214731122">Маса</translation>
 <translation id="5899314093904173337">За споделување со луѓето во близина, дозволете им да го скенираат овој QR-код со нивната камера или апликацијата QR-скенер</translation>
 <translation id="5902752768726620872">{count,plural, =1{Нови картички: {count}}one{Нови картички: {count}}other{Нови картички: {count}}}</translation>
-<translation id="5906163261248594192">Роденден на Дано</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5912796581727968237">Отворете ја Google Wallet</translation>
 <translation id="5922999516621365983">Повлечете ја картичката тука за да ја закачите.</translation>
@@ -1856,7 +1848,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="667999046851023355">Документ</translation>
 <translation id="6681791404926413601">{count,plural, =1{Достапна е {count} опција за начин на плаќање над тастатурата.}one{Достапни се {count} опција за начин на плаќање над тастатурата.}other{Достапни се {count} опции за начин на плаќање над тастатурата.}}</translation>
 <translation id="6682680306647339111">Потсетникот е отстранет</translation>
-<translation id="6683022854667115063">Слушалки</translation>
 <translation id="6684262542644248484">Најавете се на вебсајт</translation>
 <translation id="668475086425500258">поставките за сајтовите</translation>
 <translation id="6685259053455152195">Кратенки за брзо менување поставки и користење функции од лентата за адреси.</translation>
@@ -2360,7 +2351,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="8232956427053453090">Задржи ги податоците</translation>
 <translation id="8233237502828137700">Затвори го промотивниот банер</translation>
 <translation id="823339794112333264">Вклучи го микрофонот</translation>
-<translation id="8240217649914883113">Додај го ова во мојот календар</translation>
 <translation id="8244387390464017490">Страница во нова картичка</translation>
 <translation id="8250920743982581267">Документи</translation>
 <translation id="8258734532103758067">Ги извезов моите податоци</translation>
@@ -2630,7 +2620,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="9029650858822697271">Се одјавивте</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">Потврдете го бришењето на податоците од прелистување</translation>
-<translation id="9038526468059454274">Резимирајте со</translation>
 <translation id="9039373489628511875">Проток</translation>
 <translation id="9042363670218758847">Префрлете се на распоред создаден за брзи пребарувања</translation>
 <translation id="9042893549633094279">Приватност и безбедност</translation>

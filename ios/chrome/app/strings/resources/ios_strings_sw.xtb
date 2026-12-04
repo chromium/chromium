@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">Kichupo fiche</translation>
 <translation id="1053651653201045802">Umeondoka kwenye akaunti. Ingia tena katika akaunti ili utumie alamisho, manenosiri na zaidi kwenye akaunti yako.</translation>
 <translation id="1054745118061919935">Kwa kuendelea, unakubali <ph name="BEGIN_LINK" />Sheria na Masharti<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">Ninunue ipi?</translation>
 <translation id="10614374240317010">Haijahifadhiwa kamwe</translation>
 <translation id="1062138828266376352">PIN yako haikubadilishwa. Kagua muunganisho wako wa intaneti kisha ujaribu tena</translation>
 <translation id="1063070031224282617">Chagua utakakohifadhi "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">Umeingia katika akaunti kama <ph name="USER" /></translation>
 <translation id="1149401351239820326">Mwezi wa kuisha kwa muda wa matumizi</translation>
 <translation id="1150989369772528668">Kalenda</translation>
-<translation id="1158134713295836892">Gemini kwenye Chrome</translation>
 <translation id="1159484622358475170">{count,plural, =1{Umekagua nenosiri 1}other{Umekagua manenosiri #}}</translation>
 <translation id="1161444134753003495">Ingia</translation>
 <translation id="1161663161838091892">Kusawazisha vichupo na historia ili uendelee</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Vidakuzi na data ya tovuti</translation>
 <translation id="1312721752506309252">Kipengele cha ulinzi ulioboreshwa kimewashwa</translation>
 <translation id="1321993286294231467">Hitilafu imetokea wakati wa kuhifadhi picha.</translation>
-<translation id="1322683976135389755">Kidokezo: Andaa muhtasari wa makala haya, 1 kati ya 3</translation>
 <translation id="1322735045095424339">Shirika lako linahitaji utumie hali Fiche</translation>
 <translation id="1323735185997015385">Futa</translation>
 <translation id="132683371494960526">Gusa mara mbili ili ubadilishe folda kuu.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Ungependa kuondoa kwenye Chrome?</translation>
 <translation id="4432122368769493392">Mipangilio…</translation>
 <translation id="443295142249850475">Majina ya kurasa na URL za vichupo ulivyofungua hutumiwa kukupa mapendekezo yanayofaa.</translation>
-<translation id="4439968635693513370">Panga wikendi yako ukitumia</translation>
 <translation id="4442550905108052454">Fungua <ph name="BEGIN_BOLD" />Mipangilio<ph name="END_BOLD" /></translation>
 <translation id="4445840280797509738">Chaguo zaidi za <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">Unaweza kutelezesha kidole kwenye ukingo ili urudi nyuma au uende mbele.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">Shirika lako linahitaji uvinjari kwa faragha. Vikundi vya vichupo havijasawazishwa katika hali ya kutumia Faraghani.
 <ph name="BEGIN_LINK" />Pata maelezo zaidi<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">Nunua kwa uhakika ukitumia</translation>
 <translation id="467189612236587057">Wasiliana na biashara kwa kuanza kupiga simu</translation>
 <translation id="4673565891421389203">Kuingia ukitumia akaunti yako inayosimamiwa hukusaidia kutenganisha shughuli za kuvinjari zinazohusiana na shirika lako (ikiwa ni pamoja na vichupo, historia na manenosiri) na shughuli zako nyingine za kuvinjari.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">Faili ikisharatibiwa kufutwa, haiwezi kuachishwa.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{Kichupo 1 cha pamoja}other{Vichupo {COUNT} vya pamoja}}</translation>
 <translation id="498624032394115435">Yeyote aliye na kiungo anaweza kubadilisha vichupo vyote.</translation>
-<translation id="4986428648020277392">Kidokezo: Ninunue kipi? 2 kati ya 3</translation>
 <translation id="498768198683310172">Anza kutumia Gemini</translation>
 <translation id="4989163558385430922">Angalia vyote</translation>
 <translation id="499122600724363620"><ph name="NAME" />, <ph name="EMAIL" />, inadhibitiwa na shirika lako.</translation>
@@ -1557,7 +1551,6 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="583281660410589416">Haijulikani</translation>
 <translation id="5838430324585198889">Pata vipengele zaidi katika iPad ukitumia programu za Google</translation>
 <translation id="583923961930319521">Kutumia manenosiri kwenye vifaa vyako vyote</translation>
-<translation id="5841763734702350465">Kidokezo: Weka tukio hili kwenye kalenda yangu, 3 kati ya 3</translation>
 <translation id="5843013299019689749">Rangi nyeusi ya mandharinyuma</translation>
 <translation id="5844284118433003733">Unapoingia katika akaunti, data hii huunganishwa kwenye Akaunti yako ya Google ili kukulinda kwenye huduma zote za Google, kwa mfano kuongeza ulinzi katika Gmail baada ya tukio lililotishia usalama.</translation>
 <translation id="5854790677617711513">Iliyohifadhiwa kwa zaidi ya siku 30</translation>
@@ -1574,7 +1567,6 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="5898848375214731122">Uzito</translation>
 <translation id="5899314093904173337">Ili ushiriki na watu walio karibu, waruhusu wachanganue msimbo huu wa QR wakitumia kamera zao au programu ya kuchanganua QR</translation>
 <translation id="5902752768726620872">{count,plural, =1{Kichupo {count} kipya}other{Vichupo {count} vipya}}</translation>
-<translation id="5906163261248594192">Siku ya Kuzaliwa ya Dan</translation>
 <translation id="5911030830365207728">Google Tafsiri</translation>
 <translation id="5912796581727968237">Fungua Pochi ya Google</translation>
 <translation id="5922999516621365983">Buruta kichupo hapa ili ukibandike.</translation>
@@ -1856,7 +1848,6 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="667999046851023355">Hati</translation>
 <translation id="6681791404926413601">{count,plural, =1{Kuna chaguo {count} la njia ya kulipa juu ya kibodi yako.}other{Kuna chaguo {count} za njia za kulipa juu ya kibodi yako.}}</translation>
 <translation id="6682680306647339111">Kikumbusho kimeondolewa</translation>
-<translation id="6683022854667115063">Vipokea sauti vya kichwani</translation>
 <translation id="6684262542644248484">Ingia katika akaunti ya wavuti</translation>
 <translation id="668475086425500258">mipangilio ya tovuti</translation>
 <translation id="6685259053455152195">Njia za mkato ili ubadilishe kwa haraka mipangilio na kutumia vipengele kutoka kwenye sehemu ya anwani.</translation>
@@ -2360,7 +2351,6 @@ Unaweza kuanzisha upya wakati wowote.</translation>
 <translation id="8232956427053453090">Hifadhi data</translation>
 <translation id="8233237502828137700">Funga bango la tangazo</translation>
 <translation id="823339794112333264">Washa maikrofoni</translation>
-<translation id="8240217649914883113">Weka tukio hili kwenye kalenda yangu</translation>
 <translation id="8244387390464017490">Badilisha upendavyo ukurasa mpya wa kichupo</translation>
 <translation id="8250920743982581267">Hati</translation>
 <translation id="8258734532103758067">Nimehamisha data yangu</translation>
@@ -2630,7 +2620,6 @@ Unaweza kuanzisha upya wakati wowote.</translation>
 <translation id="9029650858822697271">Uliondolewa kwenye akaunti</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">Thibitisha kufuta data ya kuvinjari</translation>
-<translation id="9038526468059454274">Andaa muhtasari ukitumia</translation>
 <translation id="9039373489628511875">Kipimo data</translation>
 <translation id="9042363670218758847">Badilisha utumie muundo uliobuniwa kwa utafutaji wa haraka</translation>
 <translation id="9042893549633094279">Faragha na usalama</translation>

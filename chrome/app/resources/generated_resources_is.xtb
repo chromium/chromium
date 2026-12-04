@@ -793,6 +793,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1851551847729706116">Bjóða <ph name="TAB_NAME" /> í þennan flipa</translation>
 <translation id="1854180393107901205">Hætta útsendingu</translation>
 <translation id="1857044401921988155">Þegar þú smellir á „Vista“ verður þessi flipahópur bókamerkjamappa og verður fjarlægður úr hópunum þínum í öllum tækjum</translation>
+<translation id="1858652634014471688">Sem stendur hefur þessi viðbót aðeins aðgang að gögnunum þínum á þessu vefsvæði þegar þú smellir á tákn hennar</translation>
 <translation id="1859294693760125695">Hef ekki lengur áhuga</translation>
 <translation id="1859339856433307593">Aðgangsorð fyrir þennan reikning er þegar vistað í <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Mappan er tóm</translation>
@@ -1017,6 +1018,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2114326799768592691">Endurhlaða &amp;ramma</translation>
 <translation id="2115808389282428160">Ekki veita vefsvæðum aðgang að öðrum forritum og þjónustum í þessu tæki</translation>
 <translation id="2116619964159595185">Yfirleitt tengjast vefsvæði Bluetooth-tækjum til að nota eiginleika eins og að setja upp eða samstilla lágspennuvita, heilsu- eða hreystimæli eða snjallljós</translation>
+<translation id="2117418736479959999">Smelltu á viðbótatáknið til að stjórna viðbótunum þínum</translation>
 <translation id="2118594521750010466">Laga núna</translation>
 <translation id="2119602978828978573">Studd tungumál fyrir skjátexta í rauntíma</translation>
 <translation id="2120639962942052471">Lokað á: <ph name="PERMISSION" /></translation>
@@ -3644,6 +3646,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="490375751687810070">Lóðrétt</translation>
 <translation id="4906679076183257864">Endurstilla á sjálfgefið</translation>
 <translation id="4907129260985716018">Veldu hvenær þessi viðbót getur lesið og breytt vefsvæðisgögnum</translation>
+<translation id="4908893273698037926">Smelltu á „Aðeins þegar þú smellir á viðbótina“ til að sjá alla heimildavalkosti</translation>
 <translation id="4912643508233590958">Vakningar í aðgerðaleysi</translation>
 <translation id="4913209098186576320">Þessi skrá kann að vera hættuleg<ph name="LINE_BREAK" />Þessi athugun tekur lengri tíma en venjulega …</translation>
 <translation id="4915961947098019832">Mega birta myndir</translation>
@@ -4256,6 +4259,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5616571005307953937">Elsta</translation>
 <translation id="561698261642843490">Loka Firefox</translation>
 <translation id="5616991717083739666">Festa hóp á bókamerkjastiku</translation>
+<translation id="5617102698820048861">Sumar viðbætur kunna að krefjast varanlegs aðgangs til að virka sem skyldi. Þú getur breytt þessu hvenær sem er.</translation>
 <translation id="561748693926762192">Samstilltu flipahópana þína</translation>
 <translation id="5620163320393916465">Engin vistuð aðgangsorð</translation>
 <translation id="5620540760831960151">Eftirfarandi hefur áhrif á þennan lista: <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4912,6 +4916,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6379228010899751161">Staðfestu að þetta sért þú til að ganga úr skugga um að geta alltaf notað aðgangsorðin á reikningnum þínum, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Nei, halda áfram að nota þennan prófíl fyrir vinnuna</translation>
 <translation id="6380618366311601172">Gemini mun ekki geta lokið verkefnum sem krefjast innskráningar á <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Stjórna gagnaaðgangi fyrir þessa viðbót</translation>
 <translation id="6383382161803538830">Lesstilling er ekki í boði á þessari síðu</translation>
 <translation id="638418309848716977">Studdir tenglar</translation>
 <translation id="6384275966486438344">Breyta leitarstillingunum þínum í: <ph name="SEARCH_HOST" /></translation>
@@ -6406,6 +6411,8 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8000020256436988724">Tækjastika</translation>
 <translation id="800117767980299235">Raddmerking</translation>
 <translation id="8001561107130904792">Efni síðu deilt</translation>
+<translation id="8001891211663742263">Opna valmynd viðbóta</translation>
+<translation id="8001985815636144092">Velja hvernig hún fær aðgang að gögnunum þínum</translation>
 <translation id="8002597610026749658">Chrome getur búið til skjátexta á eftirfarandi tungumálum</translation>
 <translation id="8004092996156083991">Við látum þig vita ef aðgangsorðin þín eru í hættu.</translation>
 <translation id="8004582292198964060">Vafri</translation>
@@ -7198,6 +7205,7 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8845001906332463065">Fá hjálp</translation>
 <translation id="8846132060409673887">Lesa um framleiðanda og útgáfu þessarar tölvu</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Stjórna því hvenær <ph name="EXTENSION_NAME" /> fær aðgang að gögnunum þínum</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> af <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Breytur fyrir föll forritaskila</translation>
 <translation id="8853586775156634952">Þetta kort verður aðeins vistað í þessu tæki</translation>

@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">Modo anônimo</translation>
 <translation id="1053651653201045802">Conta desconectada. Faça login novamente para acessar os favoritos, as senhas e outros recursos da sua conta.</translation>
 <translation id="1054745118061919935">Ao continuar, você concorda com os <ph name="BEGIN_LINK" />Termos de Serviço<ph name="END_LINK" />.</translation>
-<translation id="1056818261333183659">Qual devo comprar?</translation>
 <translation id="10614374240317010">Nunca salvas</translation>
 <translation id="1062138828266376352">O PIN não foi alterado. Confira sua conexão de Internet e tente de novo.</translation>
 <translation id="1063070031224282617">Escolha onde salvar "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115">Conta conectada: <ph name="USER" /></translation>
 <translation id="1149401351239820326">Mês de expiração</translation>
 <translation id="1150989369772528668">Agenda</translation>
-<translation id="1158134713295836892">Gemini no Chrome</translation>
 <translation id="1159484622358475170">{count,plural, =1{Você verificou 1 senha}one{Você verificou # senha}other{Você verificou # senhas}}</translation>
 <translation id="1161444134753003495">Fazer login</translation>
 <translation id="1161663161838091892">Sincronize as guias e o histórico para continuar</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">Cookies, dados de sites</translation>
 <translation id="1312721752506309252">A Proteção reforçada está ativa</translation>
 <translation id="1321993286294231467">Erro ao salvar a imagem.</translation>
-<translation id="1322683976135389755">Comando: Resuma este artigo, 1 de 3</translation>
 <translation id="1322735045095424339">Sua organização requer o uso do modo de navegação anônima</translation>
 <translation id="1323735185997015385">Excluir</translation>
 <translation id="132683371494960526">Toque duas vezes para alterar a pasta pai.</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Remover do Chrome?</translation>
 <translation id="4432122368769493392">Configurações…</translation>
 <translation id="443295142249850475">Os títulos e URLs das guias abertas são usados para dar sugestões relevantes.</translation>
-<translation id="4439968635693513370">Planeje seu fim de semana com o</translation>
 <translation id="4442550905108052454">Abra as <ph name="BEGIN_BOLD" />Configurações<ph name="END_BOLD" /></translation>
 <translation id="4445840280797509738">Mais opções de <ph name="CELL_ACCESSIBILITY_LABEL" /></translation>
 <translation id="4455710003856931944">Deslize a borda da tela para voltar ou avançar.</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">Sua organização requer o uso do modo de navegação particular. Os grupos de guias não são sincronizados no modo de navegação anônima.
 <ph name="BEGIN_LINK" />Saiba mais<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">Compre com confiança usando o</translation>
 <translation id="467189612236587057">Ligue para uma empresa para mais informações</translation>
 <translation id="4673565891421389203">Fazer login com a conta gerenciada ajuda a separar sua navegação relacionada à organização (incluindo guias, histórico e senhas) da sua outra navegação.
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">Não é possível cancelar a exclusão programada de um arquivo.</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{1 guia compartilhada}one{{COUNT} guia compartilhada}other{{COUNT} guias compartilhadas}}</translation>
 <translation id="498624032394115435">Qualquer pessoa com o link pode editar todas as guias.</translation>
-<translation id="4986428648020277392">Comando: Qual devo comprar? 2 de 3</translation>
 <translation id="498768198683310172">Começar a usar o Gemini</translation>
 <translation id="4989163558385430922">Ver tudo</translation>
 <translation id="499122600724363620"><ph name="NAME" />, <ph name="EMAIL" />, gerenciado pela sua organização.</translation>
@@ -1557,7 +1551,6 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="583281660410589416">Desconhecido</translation>
 <translation id="5838430324585198889">Aproveite mais recursos no seu iPad com os apps do Google</translation>
 <translation id="583923961930319521">Usar senhas em todos seus dispositivos</translation>
-<translation id="5841763734702350465">Comando: Adicione isso à minha agenda, 3 de 3</translation>
 <translation id="5843013299019689749">Cor de fundo preta</translation>
 <translation id="5844284118433003733">Quando sua Conta do Google está conectada, esses dados são vinculados a ela para proteger você nos Serviços do Google, por exemplo, aumentando a proteção no Gmail após um incidente de segurança.</translation>
 <translation id="5854790677617711513">Com mais de 30 dias</translation>
@@ -1574,7 +1567,6 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="5898848375214731122">Massa</translation>
 <translation id="5899314093904173337">Para compartilhar com pessoas próximas, permita que elas leiam esse QR code com a câmera ou um app adequado</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count} nova guia}one{{count} nova guia}other{{count} novas guias}}</translation>
-<translation id="5906163261248594192">Aniversário do Davi</translation>
 <translation id="5911030830365207728">Google Tradutor</translation>
 <translation id="5912796581727968237">Abrir a Carteira do Google</translation>
 <translation id="5922999516621365983">Arraste a guia até aqui para fixar.</translation>
@@ -1856,7 +1848,6 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="667999046851023355">Documento</translation>
 <translation id="6681791404926413601">{count,plural, =1{{count} opção de forma de pagamento disponível acima do teclado.}one{{count} opção de forma de pagamento disponível acima do teclado.}other{{count} opções de forma de pagamento disponíveis acima do teclado.}}</translation>
 <translation id="6682680306647339111">Lembrete removido</translation>
-<translation id="6683022854667115063">Fones de ouvido</translation>
 <translation id="6684262542644248484">Faça login em um site</translation>
 <translation id="668475086425500258">configurações do site</translation>
 <translation id="6685259053455152195">Atalhos para mudar configurações rapidamente e usar recursos da barra de endereço.</translation>
@@ -2360,7 +2351,6 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="8232956427053453090">Manter dados</translation>
 <translation id="8233237502828137700">Fechar banner promocional</translation>
 <translation id="823339794112333264">Ativar microfone</translation>
-<translation id="8240217649914883113">Adicione à minha agenda</translation>
 <translation id="8244387390464017490">Personalizar "Nova guia"</translation>
 <translation id="8250920743982581267">Documentos</translation>
 <translation id="8258734532103758067">Exportei meus dados</translation>
@@ -2630,7 +2620,6 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="9029650858822697271">Sua conta foi desconectada</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">Confirmar exclusão dos dados de navegação</translation>
-<translation id="9038526468059454274">Resuma com o</translation>
 <translation id="9039373489628511875">Largura de banda</translation>
 <translation id="9042363670218758847">Mude para um layout focado nas pesquisas rápidas</translation>
 <translation id="9042893549633094279">Privacidade e segurança</translation>

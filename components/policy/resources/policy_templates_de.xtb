@@ -12409,14 +12409,6 @@ Diese Richtlinie wird ab Version 144 von <ph name="PRODUCT_NAME" /> mit der Ein
 Wenn diese Richtlinie aktiviert oder nicht konfiguriert ist, sehen Nutzer möglicherweise native Einstiegspunkte, um berechtigte Erweiterungen in der Symbolleiste, in Kontextmenüs und auf der Seite zur Verwaltung von Erweiterungen (chrome://extensions) zu rezensieren und zu bewerten.
 
 Wenn diese Richtlinie deaktiviert ist, werden alle nativen Rezensionsaufforderungen und alle Bewertungslinks unterdrückt und sind nicht verfügbar.</translation>
-<translation id="8762128467207353085">Eine Liste von Ursprüngen von Remote-Desktop-Client-Apps, die WebAuthn API-Anfragen ausführen können, die aus einer Browsersitzung auf einem Remote-Host stammen.
-
-Jeder in dieser Richtlinie konfigurierte Ursprung kann WebAuthn-Anfragen für Relying-Party-IDs (RP-IDs) stellen, die normalerweise nicht zulässig wären.
-
-Nur gültige HTTPS-Ursprünge sind zulässig. Platzhalter werden nicht unterstützt.
-Ungültige Einträge werden ignoriert.
-
-Diese Richtlinie gilt nur für verknüpfte Nutzer.</translation>
 <translation id="8765401957266318536">Aktiviert die Integration von Lens in der Gallery App unter <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="8766308369516978190">Wenn diese Richtlinie aktiviert ist, können Nutzer <ph name="ASSISTANT_PRODUCT_NAME" /> im Web verwenden, z. B. für schnelleres Bezahlen und schnellere Passwortänderungen. Für die Verwendung von <ph name="ASSISTANT_PRODUCT_NAME" /> ist eine zusätzliche Nutzereinwilligung erforderlich. <ph name="ASSISTANT_PRODUCT_NAME" /> wird nur dann ausgeführt, wenn Nutzer einwilligen, selbst wenn die Richtlinie aktiviert ist.
 

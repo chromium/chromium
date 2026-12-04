@@ -793,6 +793,7 @@
 <translation id="1851551847729706116">Цій вкладці надано доступ до вкладки "<ph name="TAB_NAME" />"</translation>
 <translation id="1854180393107901205">Зупинити трансляцію</translation>
 <translation id="1857044401921988155">Коли ви натиснете "Зберегти", ця група вкладок стане папкою із закладками і її буде вилучено з ваших груп на всіх пристроях</translation>
+<translation id="1858652634014471688">Зараз це розширення може отримувати доступ до ваших даних на цьому сайті, лише коли ви натискаєте його значок</translation>
 <translation id="1859294693760125695">Більше не цікаво</translation>
 <translation id="1859339856433307593">Пароль для цього облікового запису вже збережено в <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Ця папка порожня</translation>
@@ -1017,6 +1018,7 @@
 <translation id="2114326799768592691">Перезавантажити фрейм</translation>
 <translation id="2115808389282428160">Заборонити сайтам отримувати доступ до інших додатків і сервісів на цьому пристрої</translation>
 <translation id="2116619964159595185">Сайти зазвичай підключаються до пристроїв із Bluetooth для роботи таких функцій, як налаштування або синхронізація маяків із низьким енергоспоживанням, пристроїв для відстеження здоров'я або фізичної активності, розумних лампочок</translation>
+<translation id="2117418736479959999">Натисніть значок розширень, щоб керувати ними</translation>
 <translation id="2118594521750010466">Виправити</translation>
 <translation id="2119602978828978573">Мови, які підтримує функція живих субтитрів</translation>
 <translation id="2120639962942052471">Заблоковано: <ph name="PERMISSION" /></translation>
@@ -3643,6 +3645,7 @@
 <translation id="490375751687810070">Вертикально</translation>
 <translation id="4906679076183257864">Відновити масштаб за умовчанням</translation>
 <translation id="4907129260985716018">Виберіть, коли це розширення може переглядати й змінювати дані сайтів</translation>
+<translation id="4908893273698037926">Натисніть "Коли ви натискаєте розширення", щоб переглянути всі варіанти дозволів</translation>
 <translation id="4912643508233590958">Вихід зі стану неактивності</translation>
 <translation id="4913209098186576320">Цей файл може бути небезпечним.<ph name="LINE_BREAK" />Перевірка триває довше, ніж зазвичай…</translation>
 <translation id="4915961947098019832">Дозволено показувати зображення</translation>
@@ -4254,6 +4257,7 @@
 <translation id="5616571005307953937">Найстаріші</translation>
 <translation id="561698261642843490">Закрити Firefox</translation>
 <translation id="5616991717083739666">Закріпити групу на панелі закладок</translation>
+<translation id="5617102698820048861">Для належної роботи деяких розширень може знадобитися постійний доступ. Його можна будь-коли змінити.</translation>
 <translation id="561748693926762192">Синхронізуйте групи вкладок</translation>
 <translation id="5620163320393916465">Немає збережених паролів</translation>
 <translation id="5620540760831960151">До цього списку застосовуються правила <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> і <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /></translation>
@@ -4907,6 +4911,7 @@
 <translation id="6379228010899751161">Щоб завжди мати змогу використовувати паролі в обліковому записі <ph name="ACCOUNT_EMAIL" />, підтвердьте свою особу</translation>
 <translation id="6379827283296619736">Ні, продовжити роботу в цьому профілі</translation>
 <translation id="6380618366311601172">Gemini не зможе виконувати завдання, для яких потрібно ввійти в обліковий запис на сайті <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Керуйте доступом до даних для цього розширення</translation>
 <translation id="6383382161803538830">Режим читання недоступний на цій сторінці</translation>
 <translation id="638418309848716977">Підтримувані посилання</translation>
 <translation id="6384275966486438344">Використовувати пошукову систему <ph name="SEARCH_HOST" /></translation>
@@ -6406,6 +6411,8 @@
 <translation id="8000020256436988724">Панель інструментів</translation>
 <translation id="800117767980299235">Виділяти озвучуваний текст</translation>
 <translation id="8001561107130904792">Доступ до вмісту сторінки</translation>
+<translation id="8001891211663742263">Відкрийте меню розширень</translation>
+<translation id="8001985815636144092">Виберіть, як розширення отримуватиме доступ до ваших даних</translation>
 <translation id="8002597610026749658">Chrome може створювати субтитри наведеними тут мовами</translation>
 <translation id="8004092996156083991">Якщо ваші паролі буде зламано, ми вас сповістимо.</translation>
 <translation id="8004582292198964060">Переглядач</translation>
@@ -7198,6 +7205,7 @@
 <translation id="8845001906332463065">Отримати довідку</translation>
 <translation id="8846132060409673887">Показувати виробника й модель цього комп’ютера</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Виберіть, коли розширення <ph name="EXTENSION_NAME" /> може отримувати доступ до ваших даних</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> з <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Аргументи функції API</translation>
 <translation id="8853586775156634952">Картку буде збережено лише на цьому пристрої</translation>

@@ -12967,16 +12967,6 @@ Kebijakan ini tidak digunakan lagi mulai <ph name="PRODUCT_NAME" /> versi 144 de
 Jika kebijakan ini disetel ke Aktif atau tidak disetel, pengguna dapat menemukan titik entri native untuk mengulas dan memberi rating ekstensi yang memenuhi syarat di toolbar, menu konteks, serta halaman pengelolaan ekstensi (chrome://extensions).
 
 Jika kebijakan ini disetel ke Nonaktif, semua dialog ulasan dan link rating native akan disembunyikan dan tidak tersedia.</translation>
-<translation id="8762128467207353085">Daftar origin aplikasi klien desktop jarak jauh yang dapat mengeksekusi permintaan WebAuthn API
-yang berasal dari sesi penjelajahan pada host jarak jauh.
-
-Setiap origin yang dikonfigurasi dalam kebijakan ini dapat membuat permintaan WebAuthn untuk ID Pihak
-Tepercaya (RP ID) yang biasanya tidak diizinkan untuk diklaim.
-
-Hanya origin HTTPS yang valid yang diizinkan. Karakter pengganti tidak didukung.
-Entri yang tidak valid akan diabaikan.
-
-Kebijakan ini hanya berlaku untuk pengguna terafiliasi.</translation>
 <translation id="8765401957266318536">Mengaktifkan integrasi Aplikasi Galeri/Lens di <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="8766308369516978190">Jika kebijakan disetel ke Aktif, pengguna akan dapat menggunakan <ph name="ASSISTANT_PRODUCT_NAME" /> di web, misalnya untuk checkout dan mengubah sandi lebih cepat. Penggunaan <ph name="ASSISTANT_PRODUCT_NAME" /> memerlukan izin pengguna tambahan dan <ph name="ASSISTANT_PRODUCT_NAME" /> hanya akan berjalan jika pengguna memilih untuk memberikan izin ini, meskipun kebijakan disetel ke Aktif.
 

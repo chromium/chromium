@@ -22,7 +22,6 @@
 <translation id="1049743911850919806">ছদ্মবেশী</translation>
 <translation id="1053651653201045802">সাইন-আউট হয়ে গেছেন। আপনার অ্যাকাউন্টে বুকমার্ক, পাসওয়ার্ড এবং আরও অনেক কিছু ব্যবহার করতে আবার সাইন-ইন করুন।</translation>
 <translation id="1054745118061919935">চালিয়ে যাওয়ার অর্থ হল আপনি <ph name="BEGIN_LINK" />পরিষেবার শর্তাবলী<ph name="END_LINK" />তে সম্মতি দিচ্ছেন।</translation>
-<translation id="1056818261333183659">আমার কোনটি কেনা উচিত?</translation>
 <translation id="10614374240317010">কখনও সংরক্ষিত হয়নি</translation>
 <translation id="1062138828266376352">আপনার পিন পরিবর্তন করা হয়নি। আপনার ইন্টারনেট কানেকশন ঠিক আছে কিনা দেখে নিয়ে আবার চেষ্টা করুন</translation>
 <translation id="1063070031224282617">"<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />) কোথায় সেভ করতে চান, তা বেছে নিন</translation>
@@ -58,7 +57,6 @@
 <translation id="1147031633655575115"><ph name="USER" /> হিসেবে সাইন-ইন করেছেন</translation>
 <translation id="1149401351239820326">মেয়াদ শেষের মাস</translation>
 <translation id="1150989369772528668">ক্যালেন্ডার</translation>
-<translation id="1158134713295836892">Chrome-এ Gemini</translation>
 <translation id="1159484622358475170">{count,plural, =1{আপনি ১টি পাসওয়ার্ড চেক করেছেন}one{আপনি #টি পাসওয়ার্ড চেক করেছেন}other{আপনি #টি পাসওয়ার্ড চেক করেছেন}}</translation>
 <translation id="1161444134753003495">সাইন-ইন করুন</translation>
 <translation id="1161663161838091892">চালিয়ে যেতে ট্যাব ও ইতিহাস সিঙ্ক করুন</translation>
@@ -111,7 +109,6 @@
 <translation id="1312168552565502328">কুকিজ, সাইট ডেটা</translation>
 <translation id="1312721752506309252">"উন্নত সুরক্ষা" ফিচার চালু করা আছে</translation>
 <translation id="1321993286294231467">ছবি সেভ করার সময় কোনও সমস্যা হয়েছে।</translation>
-<translation id="1322683976135389755">প্রম্পট: এই নিবন্ধের সারসংক্ষেপ করো, ৩টির মধ্যে ১টি</translation>
 <translation id="1322735045095424339">আপনার সংস্থা আপনাকে 'ছদ্মবেশী মোড' ব্যবহার করতে বলছে</translation>
 <translation id="1323735185997015385">মুছুন</translation>
 <translation id="132683371494960526">মূল ফোল্ডার পরিবর্তন করতে দুবার আলতো চাপুন।</translation>
@@ -1100,7 +1097,6 @@
 <translation id="4431928532022419942">Chrome থেকে সরিয়ে দিতে চান?</translation>
 <translation id="4432122368769493392">সেটিংস…</translation>
 <translation id="443295142249850475">আপনাকে প্রাসঙ্গিক সাজেশন দিতে, আপনার খোলা ট্যাবের পৃষ্ঠার টাইটেল ও URL ব্যবহার করা হয়।</translation>
-<translation id="4439968635693513370">এর সাহায্যে আপনার উইকএন্ড প্ল্যান করুন</translation>
 <translation id="4442550905108052454"><ph name="BEGIN_BOLD" />সেটিংস<ph name="END_BOLD" /> খুলুন</translation>
 <translation id="4445840280797509738"><ph name="CELL_ACCESSIBILITY_LABEL" />-এর জন্য আরও বিকল্প</translation>
 <translation id="4455710003856931944">পিছনে বা সামনে যেতে স্ক্রিনের প্রান্তটি সোয়াইপ করুন।</translation>
@@ -1173,7 +1169,6 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4669618761237477717">আপনার সংস্থার নিয়ম অনুযায়ী আপনাকে ব্যক্তিগত মোডে ব্রাউজ করতে হবে। ছদ্মবেশী মোডে ট্যাব গ্রুপ সিঙ্ক করা হয় না।
 <ph name="BEGIN_LINK" />আরও জানুন<ph name="END_LINK" /></translation>
-<translation id="4670422040696550256">এর সাহায্যে আত্মবিশ্বাসের সাথে কেনাকাটা করুন</translation>
 <translation id="467189612236587057">ফোন কল শুরু করে ব্যবসার সাথে কানেক্ট করুন</translation>
 <translation id="4673565891421389203">আপনার ম্যানেজ করা অ্যাকাউন্ট দিয়ে সাইন-ইন করলে, এটি আপনার প্রতিষ্ঠানের সাথে সম্পর্কিত ব্রাউজিং (ট্যাব, ইতিহাস ও পাসওয়ার্ড সহ) থেকে অন্য ব্রাউজিং আলাদা রাখতে সাহায্য করে।
 
@@ -1284,7 +1279,6 @@
 <translation id="4985921635659180565">কোনও একটি ফাইল মুছে ফেলার জন্য শিডিউল করা হলে, এটি বাতিল করা যাবে না।</translation>
 <translation id="4985969760619279130">{COUNT,plural, =1{শেয়ার করা ১টি ট্যাব}one{শেয়ার করা {COUNT}টি ট্যাব}other{শেয়ার করা {COUNT}টি ট্যাব}}</translation>
 <translation id="498624032394115435">এই লিঙ্ক আছে এমন যেকোনও ব্যক্তি সব ট্যাব এডিট করতে পারবেন।</translation>
-<translation id="4986428648020277392">প্রম্পট: আমি কোনটি কেনা উচিত? ৩টির মধ্যে ২টি</translation>
 <translation id="498768198683310172">Gemini ব্যবহার করা শুরু করুন</translation>
 <translation id="4989163558385430922">সবগুলি দেখুন</translation>
 <translation id="499122600724363620"><ph name="NAME" />, <ph name="EMAIL" /> আপনার সংস্থা এটি ম্যানেজ করে।</translation>
@@ -1558,7 +1552,6 @@
 <translation id="583281660410589416">অজানা</translation>
 <translation id="5838430324585198889">Google apps ব্যবহার করে আপনার iPad-এ আরও ফিচার আনলক করুন</translation>
 <translation id="583923961930319521">আপনার সমস্ত ডিভাইসে পাসওয়ার্ড ব্যবহার করুন</translation>
-<translation id="5841763734702350465">প্রম্পট: এটি আমার ক্যালেন্ডারে যোগ করো, ৩টির মধ্যে ৩ নম্বর</translation>
 <translation id="5843013299019689749">ব্যাকগ্রাউন্ডের কালো রঙ</translation>
 <translation id="5844284118433003733">আপনি সাইন-ইন করলে, এই ডেটা আপনাকে Google পরিষেবা জু়ড়ে সুরক্ষিত রাখতে Google অ্যাকাউন্টে লিঙ্ক করা হয়, যেমন কোনও সুরক্ষা সম্পর্কিত ঘটনার পর Gmail-এ নিরাপত্তা বাড়ানো।</translation>
 <translation id="5854790677617711513">৩০ দিনের বেশি পুরনো</translation>
@@ -1575,7 +1568,6 @@
 <translation id="5898848375214731122">ভর</translation>
 <translation id="5899314093904173337">কাছাকাছি থাকা লোকেদের সাথে শেয়ার করতে, তাদের ক্যামেরা বা QR স্ক্যানার অ্যাপ দিয়ে এই QR কোড স্ক্যান করতে দিন</translation>
 <translation id="5902752768726620872">{count,plural, =1{{count}টি নতুন ট্যাব}one{{count}টি নতুন ট্যাব}other{{count}টি নতুন ট্যাব}}</translation>
-<translation id="5906163261248594192">ড্যানের জন্মদিন</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5912796581727968237">Google Wallet খুলুন</translation>
 <translation id="5922999516621365983">এটি পিন করার জন্য এখানে ট্যাব টেনে আনুন।</translation>
@@ -1857,7 +1849,6 @@
 <translation id="667999046851023355">দস্তাবেজ</translation>
 <translation id="6681791404926413601">{count,plural, =1{আপনার কীবোর্ডের উপরে পেমেন্ট পদ্ধতির জন্য {count}টি বিকল্প উপলভ্য আছে।}one{আপনার কীবোর্ডের উপরে পেমেন্ট পদ্ধতির জন্য {count}টি বিকল্প উপলভ্য আছে।}other{আপনার কীবোর্ডের উপরে পেমেন্ট পদ্ধতির জন্য {count}টি বিকল্প উপলভ্য আছে।}}</translation>
 <translation id="6682680306647339111">রিমাইন্ডার সরানো হয়েছে</translation>
-<translation id="6683022854667115063">হেডফোন</translation>
 <translation id="6684262542644248484">ওয়েবসাইটে সাইন-ইন করুন</translation>
 <translation id="668475086425500258">সাইট সেটিংস</translation>
 <translation id="6685259053455152195">অ্যাড্রেস বার থেকে সেটিং দ্রুত পরিবর্তন করা ও ফিচার ব্যবহার করার শর্টকার্ট।</translation>
@@ -2361,7 +2352,6 @@
 <translation id="8232956427053453090">ডেটা রাখুন</translation>
 <translation id="8233237502828137700">ব্যানারের প্রোমো বন্ধ করুন</translation>
 <translation id="823339794112333264">মাইক্রোফোন চালু করুন</translation>
-<translation id="8240217649914883113">আমার ক্যালেন্ডারে এটি যোগ করো</translation>
 <translation id="8244387390464017490">'নতুন ট্যাব' পৃষ্ঠা কাস্টমাইজ করুন</translation>
 <translation id="8250920743982581267">দস্তাবেজগুলি</translation>
 <translation id="8258734532103758067">আমি নিজের ডেটা এক্সপোর্ট করেছি</translation>
@@ -2631,7 +2621,6 @@
 <translation id="9029650858822697271">আপনি সাইন-আউট হয়ে গেছেন</translation>
 <translation id="9030785788945687215">Gmail</translation>
 <translation id="9032405509996909363">ব্রাউজ করা ডেটা মোছার বিষয়টি কনফার্ম করুন</translation>
-<translation id="9038526468059454274">এর মাধ্যমে সারসংক্ষেপ করুন</translation>
 <translation id="9039373489628511875">ব্যান্ডউইথ</translation>
 <translation id="9042363670218758847">দ্রুত সার্চের জন্য তৈরি করা লেআউটে পাল্টান</translation>
 <translation id="9042893549633094279">গোপনীয়তা এবং নিরাপত্তা</translation>

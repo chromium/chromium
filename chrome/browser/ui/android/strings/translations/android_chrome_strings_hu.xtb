@@ -1405,6 +1405,7 @@ Egyes webhelyek például válaszolhatnak rá úgy, hogy olyan hirdetéseket jel
 <translation id="6411219469806822692">Nem lehet feljebb menni. Próbálkozzon a lap fentebbi részével való kezdéssel.</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />, több kiválasztott lap</translation>
 <translation id="641643625718530986">Nyomtatás…</translation>
+<translation id="6421842534761702437">Ebben a menüben, a(z) <ph name="EXTENSION_NAME" /> alatt válassza a „Csak akkor, ha rákattint” lehetőséget, ha módosítani szeretné, hogy egy webhely hogyan férhet hozzá az Ön adataihoz.</translation>
 <translation id="6433501201775827830">Keresőmotor kiválasztása</translation>
 <translation id="6434309073475700221">Elvetés</translation>
 <translation id="6435307030888827407">Kijelentkezve maradok</translation>
@@ -2135,6 +2136,7 @@ A beállítás módosításához <ph name="BEGIN_LINK" />törölje a fiókjában
 <translation id="9027728231343310283">Visszavonás – <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Áthelyezés\u2026</translation>
 <translation id="9038316201889095704">Az oldalon való keresés le van tiltva, amíg nem mentett módosítások vannak.</translation>
+<translation id="9038940927403120310">Váltás teljes képernyős módról vagy módra</translation>
 <translation id="904146253922032365">Tartsa lenyomva a lapok függőleges megjelenítéséhez</translation>
 <translation id="9042893549633094279">Adatvédelem és biztonság</translation>
 <translation id="9047347135558855162">Gyors keresés indítása a Chrome-ban</translation>

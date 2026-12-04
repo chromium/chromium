@@ -12300,14 +12300,6 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 如果此政策已启用或未设置，用户可能会在工具栏、上下文菜单和扩展程序管理页面 (chrome://extensions) 中看到原生入口点，以便评价符合条件的扩展程序并为其评分。
 
 如果此政策已停用，系统会屏蔽所有原生评价提示和评分链接，使其无法使用。</translation>
-<translation id="8762128467207353085">这是一个远程桌面客户端应用的源列表，这些应用可执行来自远程主机浏览会话的 WebAuthn API 请求。
-
-在此政策中配置的任何源，都可以为那些它通常无权声明代表的依赖方 ID (RP ID) 发起 WebAuthn 请求。
-
-仅允许使用有效的 HTTPS 源。不支持通配符。
-系统会忽略所有无效条目。
-
-此政策仅适用于已关联的用户。</translation>
 <translation id="8765401957266318536">在 <ph name="PRODUCT_OS_NAME" /> 上启用智能镜头/媒体库应用集成</translation>
 <translation id="8766308369516978190">如果此政策已启用，用户便可在网页上使用 <ph name="ASSISTANT_PRODUCT_NAME" />来实现诸多目的（例如更快捷地结账和更改密码）。使用 <ph name="ASSISTANT_PRODUCT_NAME" />需要额外征得用户的同意，而且只有在用户选择同意后，<ph name="ASSISTANT_PRODUCT_NAME" />才会运行，即使此政策已启用也不例外。
 

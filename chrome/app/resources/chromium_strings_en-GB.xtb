@@ -439,6 +439,7 @@ If this page isn't working as expected, try allowing optimisation.</translation>
 <translation id="5762954990778294910">From the 'Search panel' button on the toolbar, you can reopen Search panel to ask questions while you browse</translation>
 <translation id="5768371961535086509">Chromium frees up memory from inactive tabs. This gives active tabs and other apps more computer resources and keeps Chromium fast. Your inactive tabs automatically become active again when you go back to them. <ph name="BEGIN_LINK" />Learn more about Memory Saver<ph name="END_LINK" /></translation>
 <translation id="5775198138441669627">If you forgot your passphrase or want to change this setting, <ph name="SETTINGS_LINK" /> the Chromium data in your account</translation>
+<translation id="577871377961692501">Show Chromium site shortcuts</translation>
 <translation id="5802618941556161431">Keep your passwords, bookmarks and history perfectly synced across devices by setting Chromium as your default browser.</translation>
 <translation id="5809516625706423866">Unable to connect to the Internet. HTTP 401 Unauthorised. Please check your proxy configuration.</translation>
 <translation id="5817952762723416573">Speeds up sites with Chromium's V8 engine but makes Chromium slightly less resistant to attacks. This setting is off.</translation>
@@ -705,6 +706,7 @@ Google Chrome is unable to recover your settings.</translation>
 <translation id="8164014945047474187">Chromium additional terms of service</translation>
 <translation id="8172503648109091906">{COUNT,plural, =1{Your administrator requires that you relaunch Chromium to apply an update. There is an Incognito or Isolated Window open. It won't reopen after you relaunch.}other{Your administrator requires that you relaunch Chromium to apply an update. There are # Incognito and Isolated Windows open across profiles. They won't reopen after you relaunch.}}</translation>
 <translation id="81770708095080097">This file is dangerous, so Chromium has blocked it.</translation>
+<translation id="8177354974561647890">To use this profile with Search with Chromium, open Chromium and sign in</translation>
 <translation id="8177472873527554730">Can't find content in page</translation>
 <translation id="8200109504272824693">Enter your passphrase to use and save Chromium data in your account, <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Search this image with image search</translation>

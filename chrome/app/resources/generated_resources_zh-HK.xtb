@@ -792,7 +792,7 @@
 <translation id="1851551847729706116">正在與此分頁共用「<ph name="TAB_NAME" />」</translation>
 <translation id="1854180393107901205">停止投放</translation>
 <translation id="1857044401921988155">按一下 [儲存] 後，此分頁群組將成為書籤資料夾，並從所有裝置的群組中移除</translation>
-<translation id="1858652634014471688">目前，這項擴充功能只有在你點選其圖示時，才能存取你在這個網站上的資料</translation>
+<translation id="1858652634014471688">目前此擴充程式只會在你點擊圖示時，才能存取你在此網站上的資料</translation>
 <translation id="1859294693760125695">不再感興趣</translation>
 <translation id="1859339856433307593">此帳戶的密碼已儲存在「<ph name="BRAND" />」中 (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">此資料夾中沒有內容</translation>
@@ -1017,7 +1017,7 @@
 <translation id="2114326799768592691">重新載入頁框(&amp;F)</translation>
 <translation id="2115808389282428160">不允許網站存取此裝置上的其他應用程式和服務</translation>
 <translation id="2116619964159595185">網站通常會連接藍牙裝置，以提供設定或同步低功耗信標、健康與健身追蹤器或智能燈泡等功能</translation>
-<translation id="2117418736479959999">點選「擴充功能」圖示即可管理擴充功能</translation>
+<translation id="2117418736479959999">按一下擴充程式圖示即可管理擴充程式</translation>
 <translation id="2118594521750010466">立即修正</translation>
 <translation id="2119602978828978573">支援的「即時字幕」語言</translation>
 <translation id="2120639962942052471">已封鎖<ph name="PERMISSION" /></translation>
@@ -3642,7 +3642,7 @@
 <translation id="490375751687810070">垂直</translation>
 <translation id="4906679076183257864">重設為預設值</translation>
 <translation id="4907129260985716018">選擇這個擴充程式何時可讀取並變更網站資料</translation>
-<translation id="4908893273698037926">點按「僅在你點選擴充功能時執行」，即可查看所有權限選項</translation>
+<translation id="4908893273698037926">按一下「只在你點擊擴充程式時」，即可查看所有權限選項</translation>
 <translation id="4912643508233590958">閒置喚醒</translation>
 <translation id="4913209098186576320">此檔案可能不安全<ph name="LINE_BREAK" />此檢查所需時間比一般長…</translation>
 <translation id="4915961947098019832">已允許顯示圖片</translation>
@@ -4254,7 +4254,7 @@
 <translation id="5616571005307953937">最舊</translation>
 <translation id="561698261642843490">關閉 Firefox</translation>
 <translation id="5616991717083739666">將群組固定在書籤列上</translation>
-<translation id="5617102698820048861">有些擴充功能可能需要永久存取權，才能正常運作。你隨時可以變更這項設定。</translation>
+<translation id="5617102698820048861">部分擴充程式可能需要永久存取權，才能正常運作。你可以隨時變更此設定。</translation>
 <translation id="561748693926762192">同步分頁群組</translation>
 <translation id="5620163320393916465">沒有已儲存的密碼</translation>
 <translation id="5620540760831960151">此清單受 <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />、<ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> 和 <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /> 政策影響</translation>
@@ -4908,7 +4908,7 @@
 <translation id="6379228010899751161">請驗證你的身分，以確保可以隨時使用帳戶 <ph name="ACCOUNT_EMAIL" /> 中的密碼</translation>
 <translation id="6379827283296619736">否，繼續將此設定檔用於工作</translation>
 <translation id="6380618366311601172">Gemini 將無法完成需要在 <ph name="DOMAIN" /> 登入的工作。</translation>
-<translation id="6382325494528333354">管理這項擴充功能的資料存取權</translation>
+<translation id="6382325494528333354">管理此擴充程式的資料存取權</translation>
 <translation id="6383382161803538830">閱讀模式無法在此頁面上使用</translation>
 <translation id="638418309848716977">支援的連結</translation>
 <translation id="6384275966486438344">變更您的搜尋設定為：<ph name="SEARCH_HOST" /></translation>
@@ -6400,7 +6400,7 @@
 <translation id="8000020256436988724">工具列</translation>
 <translation id="800117767980299235">語音重點</translation>
 <translation id="8001561107130904792">頁面內容分享</translation>
-<translation id="8001891211663742263">開啟擴充功能選單</translation>
+<translation id="8001891211663742263">開啟擴充程式選單</translation>
 <translation id="8001985815636144092">選擇資料存取方式</translation>
 <translation id="8002597610026749658">Chrome 可產生以下語言的字幕</translation>
 <translation id="8004092996156083991">如果您的密碼被盜用，我們會通知您</translation>
@@ -7192,7 +7192,7 @@
 <translation id="8845001906332463065">取得說明</translation>
 <translation id="8846132060409673887">閱讀此電腦的生產商和型號資訊</translation>
 <translation id="8847988622838149491">USB</translation>
-<translation id="8848795681217461838">控管「<ph name="EXTENSION_NAME" />」何時能存取你的資料</translation>
+<translation id="8848795681217461838">控制「<ph name="EXTENSION_NAME" />」何時可存取你的資料</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" />/<ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API 函數引數</translation>
 <translation id="8853586775156634952">此卡只會儲存在此裝置上</translation>
