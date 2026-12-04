@@ -2,6 +2,15 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+source_set("fake_actor_task_data_source") {
+  testonly = true
+  sources = [
+    "fake_actor_task_data_source.h",
+    "fake_actor_task_data_source.mm",
+  ]
+  public_deps = [ "//ios/chrome/browser/intelligence/actor/coordinator:actor_task_data_source" ]
+}
+
 source_set("test_support") {
   testonly = true
   sources = [

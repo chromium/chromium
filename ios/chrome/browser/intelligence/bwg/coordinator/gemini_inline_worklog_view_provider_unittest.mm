@@ -9,6 +9,7 @@
 #import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/intelligence/actor/coordinator/actor_task_data_source.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_data_source.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_suggestions_presenter.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_item_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view.h"
@@ -49,51 +50,6 @@
 @end
 
 @implementation InlineWorklogFakeBlockNode
-@end
-
-// TODO(crbug.com/585107999): Replace with a shared fake in actor/test, also
-// used by actuation_worklog_mediator_unittest.mm.
-// Data source publishing settable states, which it replays to new observers.
-@interface InlineWorklogFakeDataSource : NSObject <ActorTaskDataSource>
-@property(nonatomic, strong, readonly) ActuationWorklogState* state;
-// Number of current observers.
-@property(nonatomic, readonly) NSUInteger observerCount;
-// Sets `state` and sends it to the observers.
-- (void)publishState:(ActuationWorklogState*)state;
-@end
-
-@implementation InlineWorklogFakeDataSource {
-  NSHashTable<id<ActorTaskDataSourceObserver>>* _observers;
-}
-
-- (instancetype)init {
-  self = [super init];
-  if (self) {
-    _observers = [NSHashTable weakObjectsHashTable];
-  }
-  return self;
-}
-
-- (NSUInteger)observerCount {
-  return _observers.count;
-}
-
-- (void)publishState:(ActuationWorklogState*)state {
-  _state = state;
-  for (id<ActorTaskDataSourceObserver> observer in _observers.allObjects) {
-    [observer taskDataSource:self didUpdateState:state];
-  }
-}
-
-- (void)addObserver:(id<ActorTaskDataSourceObserver>)observer {
-  [_observers addObject:observer];
-  [observer taskDataSource:self didUpdateState:_state];
-}
-
-- (void)removeObserver:(id<ActorTaskDataSourceObserver>)observer {
-  [_observers removeObject:observer];
-}
-
 @end
 
 // Presenter recording the accessory it was asked to show the picker for.
@@ -205,8 +161,8 @@ class GeminiInlineWorklogViewProviderTest : public PlatformTest {
   GeminiInlineWorklogViewProvider* provider_ =
       [[GeminiInlineWorklogViewProvider alloc]
           initWithSuggestionsPresenter:suggestions_presenter_];
-  InlineWorklogFakeDataSource* data_source_ =
-      [[InlineWorklogFakeDataSource alloc] init];
+  FakeActorTaskDataSource* data_source_ =
+      [[FakeActorTaskDataSource alloc] init];
 };
 
 // Tests that only blocks carrying an agent task are rendered, and that no
@@ -417,8 +373,8 @@ TEST_F(GeminiInlineWorklogViewProviderTest, NewTaskReplacesBinding) {
   UIView* first_view =
       ViewForBlock(BlockWithTitles(@[]), nil, StreamingContext());
 
-  InlineWorklogFakeDataSource* second_data_source =
-      [[InlineWorklogFakeDataSource alloc] init];
+  FakeActorTaskDataSource* second_data_source =
+      [[FakeActorTaskDataSource alloc] init];
   [second_data_source publishState:RunningState(@[ Entry(@"Second task") ])];
   [provider_ startObservingDataSource:second_data_source];
   // A late update from the previous task's data source is ignored.

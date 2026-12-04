@@ -62,7 +62,6 @@ source_set("unit_tests") {
     "actuation_worklog_mediator_unittest.mm",
   ]
   deps = [
-    ":actor_task_data_source",
     ":coordinator",
     ":worklog_entries_diff",
     "//base",
@@ -74,6 +73,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/intelligence/actor/public:actor_task_ui_protocols",
     "//ios/chrome/browser/intelligence/actor/public:actor_types",
+    "//ios/chrome/browser/intelligence/actor/test:fake_actor_task_data_source",
     "//ios/chrome/browser/intelligence/actor/tools/model:actor_tool_interface",
     "//ios/chrome/browser/intelligence/actor/ui",
     "//ios/chrome/browser/shared/coordinator/layout_guide:layout_guide_scene_agent",
