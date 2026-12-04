@@ -249,6 +249,15 @@ class ActorTask : public base::SupportsUserData {
   // responsible for updating the actor with the latest state of the browser.
   void Resume();
 
+  // Pauses the task as the user if the actor controls it and records that the
+  // user took over. Does nothing once the task has completed or is already
+  // taken over.
+  void TakeOver();
+
+  // Whether the user took over the task. Cleared when the actor controls the
+  // task again or the task completes.
+  bool IsTakenOver() const;
+
   // Indicate the task is blocked waiting for user input. The task remains in an
   // actor-controlled state. User interaction is prevented unless
   // retain_user_control is set to `true`.
@@ -586,6 +595,8 @@ class ActorTask : public base::SupportsUserData {
 
   // Whether the user should retain control of tabs while a task is interrupted.
   bool interrupted_task_needs_user_control_ = false;
+  // See `IsTakenOver()`.
+  bool taken_over_ = false;
 
   // Progress text for the current step.
   std::string step_progress_;

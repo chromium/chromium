@@ -335,6 +335,13 @@ void ActorTask::SetState(State new_state) {
                                             old_state, new_state);
 
   state_ = new_state;
+  if (state_ != State::kWaitingOnUser) {
+    interrupted_task_needs_user_control_ = false;
+  }
+  // A takeover ends once the actor controls the task again or the task ends.
+  if (IsCompleted() || IsUnderActorControl()) {
+    taken_over_ = false;
+  }
   current_state_timer_ = base::ElapsedTimer();
   actions_in_current_state_ = 0;
   // When transitioning into an actor-controlled state, start the timer for
@@ -601,6 +608,31 @@ void ActorTask::Resume() {
   }
 
   SetState(State::kReflecting);
+}
+
+void ActorTask::TakeOver() {
+  if (IsCompleted()) {
+    return;
+  }
+  if (taken_over_) {
+    CHECK(!IsUnderActorControl());
+    return;
+  }
+  journal_->Log(GURL(), id(), "ActorTask::TakeOver",
+                JournalDetailsBuilder().Add("state", ToString(state_)).Build());
+  // Recorded first, so that observers of the state change see it.
+  taken_over_ = true;
+  if (IsUnderActorControl()) {
+    Pause(/*from_actor=*/false);
+    return;
+  }
+  // The user already has the page, so the state doesn't change. Only tell the
+  // service's observers that the task changed.
+  service_->NotifyTaskStateChanged(*this);
+}
+
+bool ActorTask::IsTakenOver() const {
+  return taken_over_;
 }
 
 void ActorTask::Interrupt(bool retain_user_control,

@@ -550,6 +550,152 @@ TEST_F(ActorTaskTest, PauseAndResume) {
   ExpectState(ActorTask::State::kPausedByUser);
 }
 
+TEST_F(ActorTaskTest, TakeOverPausesTaskAsUser) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->TakeOver();
+  ExpectState(ActorTask::State::kPausedByUser);
+  EXPECT_TRUE(task_->IsTakenOver());
+}
+
+TEST_F(ActorTaskTest, TakeOverKeepsStateWhenUserHasPage) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Pause(/*from_actor=*/true);
+  int state_changes = 0;
+  base::CallbackListSubscription subscription =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(base::BindLambdaForTesting(
+              [&](ActorTask& task) { ++state_changes; }));
+
+  // The state doesn't change, so the UI gets no state change.
+  EXPECT_CALL(*mock_ui_event_dispatcher_,
+              OnActorTaskSyncChange(VariantWith<ChangeTaskState>(_)))
+      .Times(0);
+  task_->TakeOver();
+  ExpectState(ActorTask::State::kPausedByActor);
+  EXPECT_TRUE(task_->IsTakenOver());
+  EXPECT_EQ(state_changes, 1);
+}
+
+TEST_F(ActorTaskTest, ResumeEndsTakeOver) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->TakeOver();
+  ASSERT_TRUE(task_->IsTakenOver());
+
+  task_->Resume();
+  EXPECT_FALSE(task_->IsTakenOver());
+}
+
+TEST_F(ActorTaskTest, PauseByUserIsNotTakeOver) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Pause(/*from_actor=*/false);
+  ExpectState(ActorTask::State::kPausedByUser);
+  EXPECT_FALSE(task_->IsTakenOver());
+}
+
+TEST_F(ActorTaskTest, TakeOverDoesNothingOnceCompleted) {
+  task_->Stop(ActorTask::StoppedReason::kTaskComplete);
+  int state_changes = 0;
+  base::CallbackListSubscription subscription =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(base::BindLambdaForTesting(
+              [&](ActorTask& task) { ++state_changes; }));
+
+  task_->TakeOver();
+  ExpectState(ActorTask::State::kFinished);
+  EXPECT_FALSE(task_->IsTakenOver());
+  EXPECT_EQ(state_changes, 0);
+}
+
+TEST_F(ActorTaskTest, UninterruptEndsTakeOver) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/true,
+                   ActorTask::InterruptReason::kWaitingUserTakeOver);
+  task_->TakeOver();
+  ExpectState(ActorTask::State::kWaitingOnUser,
+              /*interrupted_needs_user_control=*/true);
+  ASSERT_TRUE(task_->IsTakenOver());
+
+  task_->Uninterrupt(ActorTask::State::kActing);
+  EXPECT_FALSE(task_->IsTakenOver());
+}
+
+TEST_F(ActorTaskTest, StopEndsTakeOver) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->TakeOver();
+  ASSERT_TRUE(task_->IsTakenOver());
+
+  task_->Stop(ActorTask::StoppedReason::kStoppedByUser);
+  ExpectState(ActorTask::State::kCancelled);
+  EXPECT_FALSE(task_->IsTakenOver());
+}
+
+TEST_F(ActorTaskTest, RepeatTakeOverDoesNotNotifyAgain) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->TakeOver();
+  ASSERT_TRUE(task_->IsTakenOver());
+
+  int state_changes = 0;
+  base::CallbackListSubscription subscription =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(base::BindLambdaForTesting(
+              [&](ActorTask& task) { ++state_changes; }));
+
+  task_->TakeOver();
+  ExpectState(ActorTask::State::kPausedByUser);
+  EXPECT_TRUE(task_->IsTakenOver());
+  EXPECT_EQ(state_changes, 0);
+}
+
+TEST_F(ActorTaskTest, TakeOverIsVisibleInStateChangeCallback) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  std::optional<bool> taken_over_in_callback;
+  base::CallbackListSubscription subscription =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask& task) {
+                taken_over_in_callback = task.IsTakenOver();
+              }));
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->TakeOver();
+  EXPECT_EQ(taken_over_in_callback, true);
+}
+
+TEST_F(ActorTaskTest, TakeOverFromActorControlledInterruptPausesTask) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ExpectState(ActorTask::State::kWaitingOnUser);
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->TakeOver();
+  ExpectState(ActorTask::State::kPausedByUser);
+  EXPECT_TRUE(task_->IsTakenOver());
+}
+
+TEST_F(ActorTaskTest, PauseAndResumeAfterInterruptedTakeOverEndsTakeOver) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/true,
+                   ActorTask::InterruptReason::kWaitingUserTakeOver);
+  task_->TakeOver();
+  ExpectState(ActorTask::State::kWaitingOnUser,
+              /*interrupted_needs_user_control=*/true);
+  ASSERT_TRUE(task_->IsTakenOver());
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->Pause(/*from_actor=*/false);
+  ExpectState(ActorTask::State::kPausedByUser);
+  EXPECT_TRUE(task_->IsTakenOver());
+
+  ExpectStateChangeNotification(ActorTask::State::kReflecting);
+  task_->Resume();
+  ExpectState(ActorTask::State::kReflecting);
+  EXPECT_FALSE(task_->IsTakenOver());
+}
+
 TEST_F(ActorTaskTest, TabManagement) {
   tabs::MockTabInterface mock_tab;
 

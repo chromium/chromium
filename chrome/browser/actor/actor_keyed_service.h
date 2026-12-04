@@ -304,12 +304,14 @@ class ActorKeyedService : public KeyedService,
       const TabObservationResult& result);
 
   using TaskStateChangedCallback = base::RepeatingCallback<void(ActorTask&)>;
-  // Registers a callback to be notified of state changes for any task. The
-  // callback receives a reference to the affected ActorTask. Note: For
-  // transitions to a completed state, the task is removed from the service's
-  // internal tracking before the callback is invoked. Consequently, the task
-  // will not be discoverable via GetTask() or GetActiveTasks() during this
-  // final notification.
+  // Registers a callback to be notified of state changes for any task. Also
+  // fires on `ActorTask::TakeOver()` even when the task's `State` does not
+  // change (for example, when already under user control). The callback
+  // receives a reference to the affected ActorTask. Note: For transitions to a
+  // completed state, the task is removed from the service's internal tracking
+  // before the callback is invoked. Consequently, the task will not be
+  // discoverable via GetTask() or GetActiveTasks() during this final
+  // notification.
   base::CallbackListSubscription AddTaskStateChangedCallback(
       TaskStateChangedCallback callback);
 
