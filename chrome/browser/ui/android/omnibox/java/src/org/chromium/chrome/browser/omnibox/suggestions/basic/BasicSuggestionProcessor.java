@@ -93,7 +93,6 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
                 return 0;
 
             case IconType.HISTORY:
-            case IconType.SCHEDULE_AUTO:
                 return R.drawable.ic_history_24dp;
 
             case IconType.SEARCH_LOOP:
@@ -150,6 +149,9 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
 
             case IconType.PROMPT_SUGGESTION:
                 return R.drawable.ic_prompt_suggestion_24dp;
+
+            case IconType.SCHEDULE_AUTO:
+                return R.drawable.ic_schedule_auto_24dp;
 
             default: // Icon type is specified, but not recognized
                 assert false : "Unrecognized IconType: " + iconType;

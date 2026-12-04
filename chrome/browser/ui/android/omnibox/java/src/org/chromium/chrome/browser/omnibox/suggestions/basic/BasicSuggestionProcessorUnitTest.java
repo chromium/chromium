@@ -474,7 +474,7 @@ public class BasicSuggestionProcessorUnitTest {
                         Map.entry(IconType.BOLT, R.drawable.bolt_24dp),
                         Map.entry(IconType.IMAGE_CREATE, R.drawable.image_create_24dp),
                         Map.entry(IconType.PROMPT_SUGGESTION, R.drawable.ic_prompt_suggestion_24dp),
-                        Map.entry(IconType.SCHEDULE_AUTO, R.drawable.ic_history_24dp));
+                        Map.entry(IconType.SCHEDULE_AUTO, R.drawable.ic_schedule_auto_24dp));
 
         for (@IconType int iconType = IconType.MIN_VALUE;
                 iconType <= IconType.MAX_VALUE;
@@ -485,6 +485,24 @@ public class BasicSuggestionProcessorUnitTest {
                     (int) resourceMap.get(iconType),
                     mProcessor.getFallbackIconFromIconType(iconType));
         }
+    }
+
+    @Test
+    public void scheduleAutoTypeIcon_replacesHistoryIconOfPersonalizedSuggestion() {
+        mProcessor.onNativeInitialized();
+        mSuggestion =
+                createSuggestionBuilder(
+                                OmniboxSuggestionType.SEARCH_SUGGEST_PERSONALIZED,
+                                "quadratic formula calculator")
+                        .setIsSearch(true)
+                        .setIconType(SuggestTemplateInfo.IconType.SCHEDULE_AUTO)
+                        .build();
+        mModel = mProcessor.createModel();
+        mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
+
+        OmniboxDrawableState icon = mModel.get(BaseSuggestionViewProperties.ICON);
+        assertEquals(R.drawable.ic_schedule_auto_24dp, icon.resourceIdForTesting);
+        assertTrue(icon.allowTint);
     }
 
     @Test
