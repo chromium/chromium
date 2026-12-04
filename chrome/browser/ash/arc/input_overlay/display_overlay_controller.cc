@@ -19,6 +19,7 @@
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/ash/arc/input_overlay/actions/action.h"
 #include "chrome/browser/ash/arc/input_overlay/arc_input_overlay_metrics.h"
+#include "chrome/browser/ash/arc/input_overlay/constants.h"
 #include "chrome/browser/ash/arc/input_overlay/touch_injector.h"
 #include "chrome/browser/ash/arc/input_overlay/ui/action_highlight.h"
 #include "chrome/browser/ash/arc/input_overlay/ui/action_view.h"
@@ -35,8 +36,10 @@
 #include "chromeos/ui/base/window_properties.h"
 #include "components/exo/shell_surface_base.h"
 #include "components/exo/shell_surface_util.h"
+#include "ui/aura/client/aura_constants.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/highlight_path_generator.h"
@@ -44,6 +47,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/wm/core/shadow_types.h"
 #include "ui/wm/core/transient_window_manager.h"
 #include "ui/wm/core/window_util.h"
 
@@ -716,6 +720,13 @@ void DisplayOverlayController::AddEditingListWidget() {
       input_mapping_widget_->GetNativeWindow(), /*widget_name=*/kEditingList,
       /*accept_events=*/true);
   editing_list_widget_->SetContentsView(std::make_unique<EditingList>(this));
+
+  aura::Window* list_window = editing_list_widget_->GetNativeWindow();
+  wm::SetShadowElevation(list_window, wm::kShadowElevationInactiveWindow);
+  list_window->SetProperty(aura::client::kWindowRoundedCornersKey,
+                           gfx::RoundedCornersF(kEditingListCornerRadius));
+  list_window->SetProperty(wm::kWindowHighlightBorderKey,
+                           wm::HighlightBorderType::kInside);
 
   // Avoid active conflict with the game dashboard main menu.
   editing_list_widget_->ShowInactive();

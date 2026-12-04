@@ -14,7 +14,6 @@
 #include "ash/style/icon_button.h"
 #include "ash/style/pill_button.h"
 #include "ash/style/style_util.h"
-#include "ash/style/system_decoration.h"
 #include "ash/style/typography.h"
 #include "ash/system/toast/anchored_nudge_manager_impl.h"
 #include "base/check_op.h"
@@ -55,7 +54,6 @@ namespace arc::input_overlay {
 namespace {
 
 constexpr int kMainContainerWidth = 296;
-constexpr int kMainContainerCornerRadius = 24;
 
 constexpr int kHeaderBottomMargin = 16;
 constexpr float kAddContainerCornerRadius = 16.0f;
@@ -254,8 +252,7 @@ void EditingList::UpdateWidget() {
 
 void EditingList::Init() {
   SetBackground(views::CreateRoundedRectBackground(
-      cros_tokens::kCrosSysSystemBaseElevatedOpaque,
-      kMainContainerCornerRadius));
+      cros_tokens::kCrosSysSystemBaseElevatedOpaque, kEditingListCornerRadius));
   SetLayoutManager(std::make_unique<views::BoxLayout>(
                        views::BoxLayout::Orientation::kVertical,
                        gfx::Insets::VH(kEditingListInsideBorderInsets, 0)))
@@ -287,12 +284,6 @@ void EditingList::Init() {
   }
 
   SizeToPreferredSize();
-
-  decoration_ = ash::SystemDecoration::CreateForView(
-      this, ash::SystemDecoration::ShadowType::kElevation12,
-      ash::SystemDecoration::HighlightBorderMode::kHighlightBorder);
-  decoration_->SetRoundedCorners(
-      gfx::RoundedCornersF(kMainContainerCornerRadius));
 }
 
 bool EditingList::HasControls() const {

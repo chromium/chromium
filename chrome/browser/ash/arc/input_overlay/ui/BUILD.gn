@@ -106,5 +106,6 @@ source_set("unit_tests") {
     "//ui/events:test_support",
     "//ui/gfx:test_support",
     "//ui/views",
+    "//ui/wm",
   ]
 }

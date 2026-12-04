@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "ash/shell.h"
 #include "ash/style/icon_button.h"
 #include "ash/system/toast/anchored_nudge.h"
 #include "ash/system/toast/anchored_nudge_manager_impl.h"
@@ -35,6 +36,8 @@
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/wm/core/decoration_controller.h"
+#include "ui/wm/core/shadow_types.h"
 
 namespace arc::input_overlay {
 
@@ -559,6 +562,22 @@ TEST_F(EditingListTest, TestHistograms) {
   VerifyEditingListFunctionTriggeredUkmEvent(
       ukm_recorder, /*expected_entry_size=*/3u,
       static_cast<int64_t>(EditingListFunction::kPressListItem));
+}
+
+TEST_F(EditingListTest, Decorations) {
+  views::Widget* editing_list_widget = GetEditingListWidget();
+  ASSERT_TRUE(editing_list_widget);
+  aura::Window* list_window = editing_list_widget->GetNativeWindow();
+  EXPECT_EQ(wm::HighlightBorderType::kInside,
+            list_window->GetProperty(wm::kWindowHighlightBorderKey));
+  EXPECT_TRUE(ash::Shell::Get()
+                  ->decoration_controller()
+                  ->IsHighlightBorderVisibleForWindow(list_window));
+  EXPECT_EQ(wm::kShadowElevationInactiveWindow,
+            list_window->GetProperty(wm::kShadowElevationKey));
+  auto* shadow = wm::DecorationController::GetShadowForWindow(list_window);
+  ASSERT_TRUE(shadow);
+  EXPECT_EQ(wm::kShadowElevationInactiveWindow, shadow->elevation());
 }
 
 }  // namespace arc::input_overlay

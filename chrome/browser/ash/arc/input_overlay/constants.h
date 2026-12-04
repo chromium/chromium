@@ -56,6 +56,7 @@ inline constexpr int kEditingListInsideBorderInsets = 16;
 
 // Width of `EditingList`.
 inline constexpr int kEditingListWidth = 296;
+inline constexpr int kEditingListCornerRadius = 24;
 // Width of `ButtonOptionsMenu` minus the triangle height.
 inline constexpr int kButtonOptionsMenuWidth = 296;
 
