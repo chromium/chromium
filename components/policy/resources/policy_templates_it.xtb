@@ -2428,7 +2428,7 @@ Questa policy è una misura temporanea per controllare la funzionalità e verrà
 
       Nota: se ci sono più server, separane i nomi utilizzando virgole. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti.
 
-      Su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PRODUCT_OS_NAME" />, la libreria GSSAPI/Kerberos di sistema può canonicalizzare un nome host del server in un host dell'entità del servizio diverso (ad esempio tramite ricerche CNAME DNS o PTR DNS inverso). In questo caso, l'autenticazione Negotiate non va a buon fine, a meno che l'host non sia consentito anche da questa policy.</translation>
+      Su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PRODUCT_OS_NAME" />, la libreria GSSAPI/Kerberos di sistema può canonicalizzare un nome host del server in un host diverso dell'entità del servizio (ad esempio tramite ricerche CNAME DNS o DNS inverso PTR). In questo caso, l'autenticazione Negotiate non va a buon fine, a meno che l'host non sia consentito anche da questa policy.</translation>
 <translation id="2478756867046106663">Consenti ai siti con esperienze intrusive di aprirsi in nuove finestre o schede</translation>
 <translation id="2479760962196319822">Questa policy consente di stabilire se gli utenti di <ph name="PRODUCT_OS_NAME" /> possono archiviare i dati localmente o meno.
       Se questa policy viene impostata su False, l'archiviazione locale su <ph name="PRODUCT_OS_NAME" /> viene bloccata: gli utenti non possono archiviare i dati localmente e non possono accedere alle directory locali.
@@ -4815,11 +4815,11 @@ La policy può essere combinata con <ph name="POLICY_CLOUD_POLICY_OVERRIDES_PLAT
 
       Nota: questa policy deve essere usata insieme alla policy <ph name="REMOTE_ACCESS_HOST_TOKEN_VALIDATION_URL_POLICY_NAME" />.</translation>
 <translation id="3918339829588313389">Consenti agli utenti di impostare un PIN inefficace</translation>
-<translation id="3920151704940430728">Se la policy viene impostata su Attivata, la ricerca CNAME viene saltata. Il nome del server viene utilizzato come valore inserito durante la generazione del Kerberos SPN.
+<translation id="3920151704940430728">Se la policy viene impostata su Attivata, la ricerca CNAME viene saltata. Il nome del server viene utilizzato così come inserito durante la generazione del Kerberos SPN.
 
 Se la policy viene impostata su Disattivata o se non viene configurata, la ricerca CNAME determina il nome canonico del server durante la generazione del Kerberos SPN.
 
-Nota: su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PRODUCT_OS_NAME" />, l'attivazione di questa policy salta la ricerca CNAME di <ph name="PRODUCT_NAME" />, ma la libreria GSSAPI/Kerberos di sistema potrebbe comunque canonicalizzare l'host dell'entità del servizio (ad esempio tramite le impostazioni DNS di <ph name="KRB5_CONFIG" />). In questo caso, l'autenticazione Negotiate non va a buon fine, a meno che l'host non sia consentito da <ph name="AUTH_SERVER_ALLOWLIST_POLICY_NAME" /> e la delega viene trattenuta a meno che non sia consentita anche da <ph name="AUTH_NEGOTIATE_DELEGATE_ALLOWLIST_POLICY_NAME" />.</translation>
+Nota: su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PRODUCT_OS_NAME" />, l'attivazione di questa policy salta la ricerca CNAME di <ph name="PRODUCT_NAME" />, ma la libreria GSSAPI/Kerberos di sistema potrebbe comunque canonicalizzare l'host dell'entità del servizio (ad esempio tramite le impostazioni DNS di <ph name="KRB5_CONFIG" />). In questo caso, l'autenticazione Negotiate non va a buon fine, a meno che l'host non sia consentito da <ph name="AUTH_SERVER_ALLOWLIST_POLICY_NAME" />, e la delega viene negata a meno che non sia consentita anche da <ph name="AUTH_NEGOTIATE_DELEGATE_ALLOWLIST_POLICY_NAME" />.</translation>
 <translation id="392227823425989489">Tutte le scorciatoie di sistema verranno sempre attivate come previsto.</translation>
 <translation id="3924506460382372403">Disattiva i report sullo stato della scheda grafica del dispositivo</translation>
 <translation id="3925377537407648234">Imposta fattore di scala e risoluzione del display</translation>
@@ -10511,9 +10511,7 @@ Se questa policy viene disattivata o se non viene configurata, le impostazioni r
 <translation id="7334639219471717734">Non consentire agli utenti di accedere al proprio dispositivo con Smart Lock</translation>
 <translation id="7336785017449297672">Consente di gestire le impostazioni relative all'orologio e al fuso orario.</translation>
 <translation id="7336878834592315572">Conserva cookie per tutta la durata della sessione</translation>
-<translation id="7338217396351647423">Se la policy è configurata, viene specificato un insieme di policy da trasferire al runtime ARC. Gli amministratori possono utilizzarlo per selezionare le app Android che vengono installate automaticamente. Inserisci il valore in formato JSON valido.
-
-      Per bloccare le app in Avvio app, vedi PinnedLauncherApps.</translation>
+<translation id="7338217396351647423">Se la policy è configurata, viene specificato un set di policy da trasferire al runtime ARC. Gli amministratori possono utilizzarlo per selezionare le app Android che vengono installate automaticamente. Inserisci il valore in formato JSON valido. Per fissare le app in Avvio app, vedi PinnedLauncherApps.</translation>
 <translation id="7339315111520512972">Forza l'esecuzione del codice di networking nel processo di browser</translation>
 <translation id="7340034977315324840">Indicazione tempi di attività del dispositivo</translation>
 <translation id="734095828044419464">Disattiva il provisioning dei certificati client</translation>
@@ -11612,7 +11610,7 @@ Esistono più policy che elencano le origini che influiscono sulle richieste al 
 
       Se la policy non viene configurata, <ph name="PRODUCT_NAME" /> non delega le credenziali utente, anche se un server viene rilevato come Intranet.
 
-      Su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PRODUCT_OS_NAME" />, quando questa policy consente la delega a un server, la libreria GSSAPI/Kerberos di sistema può canonicalizzare il relativo nome host in un host dell'entità del servizio diverso (ad esempio tramite ricerche DNS CNAME o DNS PTR inverso). <ph name="PRODUCT_NAME" /> quindi non delega l'entità del servizio, a meno che l'host non sia consentito anche da questa policy</translation>
+      Su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PRODUCT_OS_NAME" />, quando questa policy consente la delega a un server, la libreria GSSAPI/Kerberos di sistema può canonicalizzare il relativo nome host in un host diverso dell'entità del servizio (ad esempio tramite ricerche DNS CNAME o DNS inverso PTR). <ph name="PRODUCT_NAME" /> quindi nega la delega a tale entità del servizio, a meno che l'host non sia consentito anche da questa policy.</translation>
 <translation id="8071371098891664137">Se per la policy <ph name="PRINTERS_BULK_ACCESS_MODE_POLICY_NAME" /> viene scelta l'opzione <ph name="PRINTERS_BLOCKLIST" />, la configurazione della policy <ph name="PRINTERS_BULK_BLOCKLIST_POLICY_NAME" /> consente di specificare le stampanti che gli utenti non possono usare. L'utente avrà a disposizione tutte le stampanti, tranne quelle i cui ID sono elencati in questa policy. Gli ID devono corrispondere ai campi <ph name="ID_FIELD" /> o <ph name="GUID_FIELD" /> del file specificato nella policy <ph name="PRINTERS_BULK_CONFIGURATION_POLICY_NAME" />.</translation>
 <translation id="8076539570602616846">Limita gli Account Google idonei per il salvataggio di file PDF su Google Drive dal visualizzatore PDF <ph name="PRODUCT_NAME" /></translation>
 <translation id="8078224178125125527">La configurazione della policy consente di specificare per quali server proxy consentire tutti gli schemi di autenticazione HTTP supportati da <ph name="PRODUCT_NAME" />, indipendentemente dalla policy <ph name="AUTH_SCHEMES_POLICY_NAME" />.

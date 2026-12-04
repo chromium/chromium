@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">To make sure that you can always use the passwords in your Google Account, verify that it's you</translation>
 <translation id="1187810343066461819">Also delete bookmarks, history and more from this car</translation>
 <translation id="1191987227666124897">Opt-out request</translation>
+<translation id="119220636935771414">Inactive tabs, groups from other devices</translation>
 <translation id="1193729455103054076">Use strong password?</translation>
 <translation id="11947597112837849">email address</translation>
 <translation id="1197267115302279827">Move bookmarks</translation>
@@ -115,6 +116,7 @@
 For more settings that use data to improve your Chrome experience, go to <ph name="BEGIN_LINK2" />Google services<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Dark theme</translation>
 <translation id="1407135791313364759">Open all</translation>
+<translation id="1408135466133328510">Default zoom, captions</translation>
 <translation id="1409879593029778104"><ph name="FILE_NAME" /> download prevented because file already exists.</translation>
 <translation id="1413446866325418126">Save data in your Google Account</translation>
 <translation id="1414919006379339073">Close current window</translation>
@@ -177,6 +179,7 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="1672586136351118594">Don‘t show again</translation>
 <translation id="1683774088349393383">\u0020and closed after <ph name="MONTHS_ARCHIVED" /> months</translation>
 <translation id="1689333818294560261">Nickname</translation>
+<translation id="1692712537475336402">Browsing data, safety check</translation>
 <translation id="1696555181932908973">You can try other ways to continue on <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Change your Dark theme settings?</translation>
 <translation id="1702907158640575240">Managed browser</translation>
@@ -2085,6 +2088,7 @@ To change this setting, <ph name="BEGIN_LINK" />delete the Chrome data in your a
 <translation id="8863714995118816041">Permissions allowed again for <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Sharing <ph name="TAB_NAME" /> to <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Chrome data in your account</translation>
+<translation id="8866771569205959287">Preferred languages, translations</translation>
 <translation id="886968456388055613">Filter by who browsed</translation>
 <translation id="8872506776304248286">Open in app</translation>
 <translation id="8876112961028111440">Sign in to get your bookmarks, passwords, Autofill information and more across all your devices.</translation>
@@ -2159,6 +2163,7 @@ To change this setting, <ph name="BEGIN_LINK" />delete the Chrome data in your a
 <translation id="9106148373857059373">Bookmark save flow closed</translation>
 <translation id="9108808586816295166">Secure DNS may not be available all the time</translation>
 <translation id="9112483451228487295">Quickly delete browsing data</translation>
+<translation id="9114157328827328761">Theme, homepage, toolbar shortcut</translation>
 <translation id="9124978074365039456">Shop, translate and identify what you see using your camera and photo gallery</translation>
 <translation id="9130135798965366513">To continue, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> will share your <ph name="FIELDS_STRING" /> with this site. See this site's <ph name="BEGIN_LINK1" />privacy policy<ph name="END_LINK1" /> and <ph name="BEGIN_LINK2" />Terms of Service<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">Explore offline</translation>

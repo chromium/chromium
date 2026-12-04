@@ -8102,7 +8102,7 @@ IP 地址空间覆盖有两种形式：
 <translation id="6075316301208933536">如果 <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> 设为<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />，您便可通过设置 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 根据电池充电百分比自定义电池停止充电的时间。<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> 必须比 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 低至少 5 个百分点。
 
       如果您未设置此政策，系统会采用<ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" />电池充电模式。</translation>
-<translation id="6077759101739558312">如果此政策已启用，“安全浏览”功能将会信任您指定的网域。此功能将不会检查这类网域是否含有危险资源（例如钓鱼式攻击、恶意软件或垃圾软件）。“安全浏览”功能的下载保护服务（iOS 上不支持）将不会检查托管在这类网域上的下载内容。此功能的密码保护服务将不会检查密码重用情况。
+<translation id="6077759101739558312">如果启用此政策，“安全浏览”功能将信任您指定的网域，不会检查这类网域是否含有危险资源（例如钓鱼式攻击、恶意软件或垃圾软件）。“安全浏览”的下载保护服务（iOS 上不支持）将不会检查托管在这类网域上的下载内容，密码保护服务也将不会检查密码重用情况。
 
 如果未设置此政策，系统便会将默认开启的“安全浏览”保护功能应用于所有资源。
 
