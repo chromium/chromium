@@ -398,6 +398,7 @@ ci.thin_tester(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.desktop.emulator_17.android_browsertests.filter",
                 ],
+                enable_rts_filtering = True,
                 swarming = targets.swarming(
                     shards = 30,
                 ),
