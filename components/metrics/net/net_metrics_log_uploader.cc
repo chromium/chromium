@@ -21,6 +21,7 @@
 #include "components/metrics/metrics_log.h"
 #include "components/metrics/metrics_log_uploader.h"
 #include "net/base/load_flags.h"
+#include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -409,31 +410,24 @@ std::string SerializeReportingInfo(
   return base::Base64Encode(bytes);
 }
 
-// Encrypts a |plaintext| string, using the encrypted_messages component,
-// returns |encrypted| which is a serialized EncryptedMessage object. Returns
-// false if there was a problem encrypting.
-bool EncryptString(const std::string& plaintext, std::string* encrypted) {
+// Encrypts a |plaintext| string using the encrypted_messages component and
+// returns a serialized EncryptedMessage object.
+std::string EncryptString(const std::string& plaintext) {
   encrypted_messages::EncryptedMessage encrypted_message;
   CHECK(encrypted_messages::EncryptSerializedMessage(
-          kServerPublicKey, kServerPublicKeyVersion, kEncryptedMessageLabel,
-          plaintext, &encrypted_message)) << "Error encrypting string.";
-  CHECK(encrypted_message.SerializeToString(encrypted))
-    << "Error serializing encrypted string.";
-  return true;
+      kServerPublicKey, kServerPublicKeyVersion, kEncryptedMessageLabel,
+      plaintext, &encrypted_message))
+      << "Error encrypting string.";
+  std::string encrypted;
+  CHECK(encrypted_message.SerializeToString(&encrypted))
+      << "Error serializing encrypted string.";
+  return encrypted;
 }
 
-// Encrypts a |plaintext| string and returns |encoded|, which is a base64
-// encoded serialized EncryptedMessage object. Returns false if there was a
-// problem encrypting or serializing.
-bool EncryptAndBase64EncodeString(const std::string& plaintext,
-                                  std::string* encoded) {
-  std::string encrypted_text;
-  if (!EncryptString(plaintext, &encrypted_text)) {
-    return false;
-  }
-
-  *encoded = base::Base64Encode(encrypted_text);
-  return true;
+// Encrypts a |plaintext| string and returns a base64-encoded serialized
+// EncryptedMessage object.
+std::string EncryptAndBase64EncodeString(const std::string& plaintext) {
+  return base::Base64Encode(EncryptString(plaintext));
 }
 
 #ifndef NDEBUG
@@ -527,6 +521,7 @@ void NetMetricsLogUploader::UploadLog(const std::string& compressed_log_data,
   // HTTP.
   if (reporting_info.attempt_count() > 1 &&
       reporting_info.last_error_code() != 0 &&
+      reporting_info.last_error_code() != net::ERR_HTTP_RESPONSE_CODE_FAILURE &&
       reporting_info.last_attempt_was_https() &&
       !insecure_server_url_.is_empty()) {
     UploadLogToURL(compressed_log_data, log_metadata, log_hash, log_signature,
@@ -566,29 +561,17 @@ void NetMetricsLogUploader::UploadLogToURL(
   bool should_encrypt =
       !url.SchemeIs(url::kHttpsScheme) && !net::IsLocalhost(url);
   if (should_encrypt) {
-    std::string base64_encoded_hash;
-    if (!EncryptAndBase64EncodeString(log_hash, &base64_encoded_hash)) {
-      HTTPFallbackAborted();
-      return;
-    }
+    std::string base64_encoded_hash = EncryptAndBase64EncodeString(log_hash);
     resource_request->headers.SetHeader("X-Chrome-UMA-Log-SHA1",
                                         base64_encoded_hash);
 
-    std::string base64_encoded_signature;
-    if (!EncryptAndBase64EncodeString(log_signature,
-                                      &base64_encoded_signature)) {
-      HTTPFallbackAborted();
-      return;
-    }
+    std::string base64_encoded_signature =
+        EncryptAndBase64EncodeString(log_signature);
     resource_request->headers.SetHeader("X-Chrome-UMA-Log-HMAC-SHA256",
                                         base64_encoded_signature);
 
-    std::string base64_reporting_info;
-    if (!EncryptAndBase64EncodeString(reporting_info_string,
-                                      &base64_reporting_info)) {
-      HTTPFallbackAborted();
-      return;
-    }
+    std::string base64_reporting_info =
+        EncryptAndBase64EncodeString(reporting_info_string);
     resource_request->headers.SetHeader("X-Chrome-UMA-ReportingInfo",
                                         base64_reporting_info);
   } else {
@@ -607,14 +590,13 @@ void NetMetricsLogUploader::UploadLogToURL(
       GetNetworkTrafficAnnotation(service_type_, log_metadata);
   url_loader_ = network::SimpleURLLoader::Create(std::move(resource_request),
                                                  traffic_annotation);
+  // Allow HTTP error responses (4xx/5xx) to complete with net::OK instead of
+  // net::ERR_HTTP_RESPONSE_CODE_FAILURE so they are not treated as network
+  // errors that trigger HTTP fallback on retry.
+  url_loader_->SetAllowHttpErrorResults(true);
 
   if (should_encrypt) {
-    std::string encrypted_message;
-    if (!EncryptString(compressed_log_data, &encrypted_message)) {
-      url_loader_.reset();
-      HTTPFallbackAborted();
-      return;
-    }
+    std::string encrypted_message = EncryptString(compressed_log_data);
     url_loader_->AttachStringForUpload(encrypted_message, mime_type_);
   } else {
     url_loader_->AttachStringForUpload(compressed_log_data, mime_type_);
@@ -627,20 +609,6 @@ void NetMetricsLogUploader::UploadLogToURL(
       url_loader_factory_.get(),
       base::BindOnce(&NetMetricsLogUploader::OnURLLoadComplete,
                      base::Unretained(this)));
-}
-
-void NetMetricsLogUploader::HTTPFallbackAborted() {
-  // The callback is called with: a response code of 0 to indicate no upload was
-  // attempted, a generic net error, and false to indicate it wasn't a secure
-  // connection. If no server URLs were specified, discard the log and do not
-  // attempt retransmission.
-  bool force_discard =
-      server_url_.is_empty() && insecure_server_url_.is_empty();
-  std::string_view force_discard_reason =
-      force_discard ? kNoUploadUrlsReasonMsg : "";
-  on_upload_complete_.Run(/*response_code=*/0, net::ERR_FAILED,
-                          /*was_https=*/false, force_discard,
-                          force_discard_reason);
 }
 
 // The callback is only invoked if |url_loader_| it was bound against is alive.

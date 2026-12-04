@@ -73,11 +73,6 @@ class NetMetricsLogUploader : public MetricsLogUploader {
                       const ReportingInfo& reporting_info,
                       const GURL& url);
 
-  // Calls |on_upload_complete_| with failure codes. Used when there's a local
-  // reason that prevented an upload over HTTP, such as an error encrpyting
-  // the payload.
-  void HTTPFallbackAborted();
-
   void OnURLLoadComplete(scoped_refptr<net::HttpResponseHeaders> headers);
 
   // The URLLoader factory for loads done using the network stack.
