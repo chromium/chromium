@@ -12,17 +12,27 @@
 #include "base/check.h"
 #include "base/containers/adapters.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/notreached.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/tab_list/constants.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_source_info.h"
+#include "components/tabs/public/tab_interface.h"
+#include "ui/base/base_window.h"
 
 namespace actor {
 
 namespace {
 
+using Control = ActorTaskUiModel::Control;
+using Controls = ActorTaskUiModel::Controls;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using State = ActorTask::State;
 using UserRequest = ActorTaskUiModel::UserRequest;
@@ -34,6 +44,9 @@ bool SupportsTaskType(const ActorTask& task) {
 }
 
 Lifecycle GetLifecycle(const ActorTask& task) {
+  if (task.IsTakenOver()) {
+    return Lifecycle::kUserInControl;
+  }
   switch (task.GetState()) {
     case State::kCreated:
       return Lifecycle::kStarting;
@@ -94,6 +107,68 @@ UserRequest::Kind GetUserRequestKind(const ActorTask& task) {
   NOTREACHED();
 }
 
+Controls GetAllowedControls(Lifecycle lifecycle,
+                            const ActorTask& task,
+                            ActorSurfaceHandle actor_surface_handle) {
+  Controls controls;
+  switch (lifecycle) {
+    case Lifecycle::kStarting:
+      return {Control::kStop};
+    case Lifecycle::kRunning:
+      controls = {Control::kStop, Control::kPause, Control::kTakeOver};
+      break;
+    case Lifecycle::kPaused:
+      controls = {Control::kStop, Control::kTakeOver, Control::kResume};
+      break;
+    case Lifecycle::kUserInControl:
+      return {Control::kStop, Control::kResume};
+    case Lifecycle::kNeedsUser:
+      // While the task waits on an answer that its caller collects, such as a
+      // confirmation, resuming or taking over would skip the answer. Offer them
+      // only once the user has the page.
+      if (!task.IsUnderUserControl()) {
+        return {Control::kStop};
+      }
+      controls = {Control::kStop, Control::kTakeOver, Control::kResume};
+      break;
+    case Lifecycle::kSucceeded:
+    case Lifecycle::kFailed:
+    case Lifecycle::kCancelled:
+      return {};
+  }
+  // `TakeOver()` brings the task's tab to the front, so it needs a tab.
+  if (!actor_surface_handle.GetTabHandle().Get()) {
+    controls.Remove(Control::kTakeOver);
+  }
+  return controls;
+}
+
+// Selects the tab behind `actor_surface_handle`, if it still exists, and brings
+// its window to the front.
+void ActivateTab(ActorSurfaceHandle actor_surface_handle) {
+  // Observers run inside `ActorTask::TakeOver()`, and one may close the tab, so
+  // it can be gone here. The takeover still stands; there's nothing to focus.
+  tabs::TabInterface* tab = actor_surface_handle.GetTabHandle().Get();
+  if (!tab) {
+    return;
+  }
+  BrowserWindowInterface* window = tab->GetBrowserWindowInterface();
+  if (!window) {
+    return;
+  }
+  if (TabListInterface* tab_list = TabListInterface::From(window)) {
+    // `ActivateTab()` requires the tab to be in the list, which it may not be,
+    // for example while it moves to another window.
+    if (tab_list->GetIndexOfTab(tab->GetHandle()) == tab_list::kNoTabIndex) {
+      return;
+    }
+    tab_list->ActivateTab(tab->GetHandle());
+  }
+  if (::ui::BaseWindow* base_window = window->GetWindow()) {
+    base_window->Activate();
+  }
+}
+
 }  // namespace
 
 ActorTaskUiModelImpl::ActorTaskUiModelImpl(ActorKeyedService& service)
@@ -147,15 +222,21 @@ std::optional<ActorTaskUiModel::TaskView> ActorTaskUiModelImpl::GetTask(
   return it->second;
 }
 
-// Controls come in a follow-up CL. Until then no control is allowed, so they
-// do nothing.
-void ActorTaskUiModelImpl::Stop(TaskUiId id) {}
+void ActorTaskUiModelImpl::Stop(TaskUiId id) {
+  PostControl(id, Control::kStop);
+}
 
-void ActorTaskUiModelImpl::Pause(TaskUiId id) {}
+void ActorTaskUiModelImpl::Pause(TaskUiId id) {
+  PostControl(id, Control::kPause);
+}
 
-void ActorTaskUiModelImpl::TakeOver(TaskUiId id) {}
+void ActorTaskUiModelImpl::TakeOver(TaskUiId id) {
+  PostControl(id, Control::kTakeOver);
+}
 
-void ActorTaskUiModelImpl::Resume(TaskUiId id) {}
+void ActorTaskUiModelImpl::Resume(TaskUiId id) {
+  PostControl(id, Control::kResume);
+}
 
 void ActorTaskUiModelImpl::OnTaskStateChanged(ActorTask& task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -225,7 +306,76 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
     task_view->user_request = UserRequest{.kind = GetUserRequestKind(task)};
   }
   task_view->actor_surface_handle = task.GetLastActuatedActorSurface();
+  task_view->allowed_controls = GetAllowedControls(
+      task_view->lifecycle, task, task_view->actor_surface_handle);
   return {task_view, !old_task_view || *old_task_view != *task_view};
+}
+
+void ActorTaskUiModelImpl::PostControl(TaskUiId id, Control control) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end() || !it->second.allowed_controls.Has(control)) {
+    return;
+  }
+  // Posted so that a surface can call a control from an observer method, and
+  // so that the task never changes state inside one of its own callbacks.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&ActorTaskUiModelImpl::RunControl,
+                                weak_ptr_factory_.GetWeakPtr(), id, control));
+}
+
+void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end()) {
+    return;
+  }
+  const TaskId actor_task_id = it->second.actor_task_id.value();
+  ActorTask* task = service_->GetTask(actor_task_id);
+  if (!task) {
+    return;
+  }
+  // The task may have changed since the control was posted, and some changes,
+  // such as its tab closing, come without a task callback. Refresh the view
+  // from the task, then check again.
+  auto [task_view, changed] = CreateOrUpdateTaskView(*task);
+  if (!task_view->allowed_controls.Has(control)) {
+    if (changed) {
+      observers_.Notify(&Observer::OnTaskUpdated, *task_view);
+    }
+    return;
+  }
+  switch (control) {
+    case Control::kStop:
+      service_->StopTask(actor_task_id,
+                         ActorTask::StoppedReason::kStoppedByUser);
+      return;
+    case Control::kPause:
+      task->Pause(/*from_actor=*/false);
+      return;
+    case Control::kTakeOver: {
+      // Read before `TakeOver()`, whose state change updates `task_view`.
+      const ActorSurfaceHandle actor_surface_handle =
+          task_view->actor_surface_handle;
+      // `kTakeOver` is allowed only for a task with a tab, and the view was
+      // just refreshed from the task.
+      CHECK(actor_surface_handle.GetTabHandle().Get());
+      task->TakeOver();
+      ActivateTab(actor_surface_handle);
+      return;
+    }
+    case Control::kResume:
+      if (task->GetState() == State::kWaitingOnUser) {
+        // Same as `GlicActorClientSession`'s uninterrupt.
+        task->Uninterrupt(task->GetExecutionEngine().IsExecutingActCall()
+                              ? State::kActing
+                              : State::kReflecting);
+      } else {
+        task->Resume();
+      }
+      return;
+  }
+  NOTREACHED();
 }
 
 }  // namespace actor

@@ -90,7 +90,11 @@ source_set("impl") {
   ]
   deps = [
     "//chrome/browser/actor",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
     "//components/actor/core",
+    "//components/tabs:public",
+    "//ui/base",
   ]
 }
 
@@ -109,8 +113,12 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/browser/actor",
+    "//chrome/browser/actor:impl_test_support",
     "//chrome/browser/actor:test_support",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/tab_list:test_support",
+    "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/common",
     "//chrome/test:test_support",
     "//components/actor/core",
@@ -120,5 +128,7 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base:test_support",
+    "//ui/base/unowned_user_data",
   ]
 }

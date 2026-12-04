@@ -11,12 +11,17 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
@@ -25,7 +30,15 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/actor/tools/fake_tool_request.h"
+#include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/constants.h"
+#include "chrome/browser/tab_list/mock_tab_list_interface.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/common/actor/action_result.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/actor_surface_handle.h"
@@ -37,12 +50,16 @@
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/test/mock_base_window.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 namespace actor {
 namespace {
 
 using ::testing::ElementsAre;
 using ::testing::Field;
+using Control = ActorTaskUiModel::Control;
+using Controls = ActorTaskUiModel::Controls;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using State = ActorTask::State;
 using TaskUiId = ActorTaskUiModel::TaskUiId;
@@ -95,6 +112,19 @@ class ActorTaskUiModelImplTest : public testing::Test {
     return task;
   }
 
+  // Gives `task` a tab, so that it can be taken over.
+  tabs::MockTabInterface& AddTab(ActorTask& task) {
+    auto tab = std::make_unique<tabs::MockTabInterface>();
+    ON_CALL(*tab, GetProfile).WillByDefault(testing::Return(profile_.get()));
+    service().GetSurfaceRegistry().OnTabCreated(*tab);
+    AddTabToTask(*tab, task);
+    tabs_.push_back(std::move(tab));
+    return *tabs_.back();
+  }
+
+  // Runs the tasks posted so far, such as controls and task deletions.
+  void RunPostedTasks() { task_environment_.FastForwardBy(base::TimeDelta()); }
+
   TaskView TaskViewOf(TaskId actor_task_id) {
     for (const TaskView& task_view : model().GetTasks()) {
       if (task_view.actor_task_id == actor_task_id) {
@@ -111,6 +141,7 @@ class ActorTaskUiModelImplTest : public testing::Test {
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   std::unique_ptr<TestingProfile> profile_;
+  std::vector<std::unique_ptr<tabs::MockTabInterface>> tabs_;
   RecordingObserver observer_;
   base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
       observation_{&observer_};
@@ -185,7 +216,7 @@ TEST_F(ActorTaskUiModelImplTest, DoesNotNotifyWhenTaskViewIsUnchanged) {
 
 TEST_F(ActorTaskUiModelImplTest, InterruptReasonBecomesUserRequest) {
   using enum ActorTask::InterruptReason;
-  const struct {
+  static constexpr struct {
     ActorTask::InterruptReason reason;
     UserRequest::Kind kind;
   } kCases[] = {
@@ -270,14 +301,15 @@ class ServiceListsTaskObserver : public ActorTaskUiModel::Observer {
       : service_(service) {}
 
   void OnTaskUpdated(const TaskView& task) override {
-    ++update_count;
+    ++update_count_;
     EXPECT_TRUE(service_->GetTask(*task.actor_task_id));
   }
 
-  int update_count = 0;
+  int update_count() const { return update_count_; }
 
  private:
   const raw_ref<ActorKeyedService> service_;
+  int update_count_ = 0;
 };
 
 TEST_F(ActorTaskUiModelImplTest, ListsTaskWithInitialSurfaceOnceServiceDoes) {
@@ -292,7 +324,7 @@ TEST_F(ActorTaskUiModelImplTest, ListsTaskWithInitialSurfaceOnceServiceDoes) {
   ActorTask& task =
       CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
 
-  EXPECT_EQ(observer.update_count, 1);
+  EXPECT_EQ(observer.update_count(), 1);
   ASSERT_FALSE(task.GetLastActuatedActorSurface().is_null());
   EXPECT_EQ(TaskViewOf(task.id()).actor_surface_handle,
             task.GetLastActuatedActorSurface());
@@ -379,6 +411,421 @@ TEST_F(ActorTaskUiModelImplTest, KeepsFinishedTaskAfterServiceDropsIt) {
   EXPECT_EQ(task_view.lifecycle, Lifecycle::kSucceeded);
   EXPECT_EQ(task_view.worklog.size(), 1u);
   EXPECT_TRUE(observer_.removed.empty());
+}
+
+// Puts a task into the state a controls test needs. The task starts in
+// `kCreated` and has a tab.
+using TaskSetup = void (*)(ActorKeyedService& service, ActorTask& task);
+
+struct AllowedControlsCase {
+  const char* name;
+  TaskSetup setup;
+  Controls expected_controls;
+};
+
+class ActorTaskUiModelImplAllowedControlsTest
+    : public ActorTaskUiModelImplTest,
+      public testing::WithParamInterface<AllowedControlsCase> {};
+
+TEST_P(ActorTaskUiModelImplAllowedControlsTest, OffersControlsForState) {
+  ActorTask& task = CreateTask();
+  AddTab(task);
+  GetParam().setup(service(), task);
+
+  EXPECT_EQ(TaskViewOf(task.id()).allowed_controls,
+            GetParam().expected_controls);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ActorTaskUiModelImplAllowedControlsTest,
+    testing::Values(
+        AllowedControlsCase{"Starting", [](ActorKeyedService&, ActorTask&) {},
+                            Controls({Control::kStop})},
+        AllowedControlsCase{
+            "Running",
+            [](ActorKeyedService&, ActorTask& task) {
+              task.SetState(State::kReflecting);
+            },
+            Controls({Control::kStop, Control::kPause, Control::kTakeOver})},
+        AllowedControlsCase{
+            "PausedByUser",
+            [](ActorKeyedService&, ActorTask& task) {
+              task.SetState(State::kReflecting);
+              task.Pause(/*from_actor=*/false);
+            },
+            Controls({Control::kStop, Control::kTakeOver, Control::kResume})},
+        // The actor handed the page to the user.
+        AllowedControlsCase{
+            "PausedByActor",
+            [](ActorKeyedService&, ActorTask& task) {
+              task.SetState(State::kReflecting);
+              task.Pause(/*from_actor=*/true);
+            },
+            Controls({Control::kStop, Control::kTakeOver, Control::kResume})},
+        AllowedControlsCase{"TakenOver",
+                            [](ActorKeyedService&, ActorTask& task) {
+                              task.SetState(State::kReflecting);
+                              task.TakeOver();
+                            },
+                            Controls({Control::kStop, Control::kResume})},
+        // Resuming or taking over would skip the answer the caller collects.
+        AllowedControlsCase{
+            "WaitingForCallerAnswer",
+            [](ActorKeyedService&, ActorTask& task) {
+              task.SetState(State::kReflecting);
+              task.Interrupt(
+                  /*retain_user_control=*/false,
+                  ActorTask::InterruptReason::kWaitingUserConfirmation);
+            },
+            Controls({Control::kStop})},
+        AllowedControlsCase{
+            "InterruptedWithUserControl",
+            [](ActorKeyedService&, ActorTask& task) {
+              task.SetState(State::kReflecting);
+              task.Interrupt(/*retain_user_control=*/true,
+                             ActorTask::InterruptReason::kWaitingUserTakeOver);
+            },
+            Controls({Control::kStop, Control::kTakeOver, Control::kResume})},
+        AllowedControlsCase{"Succeeded",
+                            [](ActorKeyedService& service, ActorTask& task) {
+                              task.SetState(State::kReflecting);
+                              service.StopTask(
+                                  task.id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+                            },
+                            Controls()},
+        AllowedControlsCase{"Failed",
+                            [](ActorKeyedService& service, ActorTask& task) {
+                              task.SetState(State::kReflecting);
+                              service.StopTask(
+                                  task.id(),
+                                  ActorTask::StoppedReason::kModelError);
+                            },
+                            Controls()},
+        AllowedControlsCase{"Cancelled",
+                            [](ActorKeyedService& service, ActorTask& task) {
+                              task.SetState(State::kReflecting);
+                              service.StopTask(
+                                  task.id(),
+                                  ActorTask::StoppedReason::kStoppedByUser);
+                            },
+                            Controls()}),
+    [](const testing::TestParamInfo<AllowedControlsCase>& info) {
+      return std::string(info.param.name);
+    });
+
+TEST_F(ActorTaskUiModelImplTest, OffersTakeOverOnlyForTaskWithTab) {
+  ActorTask& without_tab = CreateRunningTask();
+  EXPECT_FALSE(
+      TaskViewOf(without_tab.id()).allowed_controls.Has(Control::kTakeOver));
+
+  ActorTask& with_tab = CreateRunningTask();
+  AddTab(with_tab);
+  EXPECT_TRUE(
+      TaskViewOf(with_tab.id()).allowed_controls.Has(Control::kTakeOver));
+}
+
+struct ControlCase {
+  const char* name;
+  // Runs on a task that is running and has a tab.
+  TaskSetup setup;
+  Control control;
+  Lifecycle expected_lifecycle;
+  // The task's state after the control, or nullopt if the control ends the
+  // task, which the service then deletes.
+  std::optional<State> expected_state;
+};
+
+class ActorTaskUiModelImplControlTest
+    : public ActorTaskUiModelImplTest,
+      public testing::WithParamInterface<ControlCase> {
+ protected:
+  void CallControl(TaskUiId id, Control control) {
+    switch (control) {
+      case Control::kStop:
+        model().Stop(id);
+        return;
+      case Control::kPause:
+        model().Pause(id);
+        return;
+      case Control::kTakeOver:
+        model().TakeOver(id);
+        return;
+      case Control::kResume:
+        model().Resume(id);
+        return;
+    }
+  }
+};
+
+TEST_P(ActorTaskUiModelImplControlTest, ControlActsOnTask) {
+  ActorTask& task = CreateRunningTask();
+  AddTab(task);
+  GetParam().setup(service(), task);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+  ASSERT_TRUE(model().GetTask(id)->allowed_controls.Has(GetParam().control));
+  base::WeakPtr<ActorTask> weak_task = task.GetWeakPtr();
+  const size_t update_count = observer_.updated.size();
+
+  CallControl(id, GetParam().control);
+  // Controls run in a posted task.
+  EXPECT_EQ(observer_.updated.size(), update_count);
+  RunPostedTasks();
+
+  EXPECT_EQ(model().GetTask(id)->lifecycle, GetParam().expected_lifecycle);
+  if (!GetParam().expected_state) {
+    EXPECT_FALSE(weak_task);
+    return;
+  }
+  ASSERT_TRUE(weak_task);
+  EXPECT_EQ(weak_task->GetState(), *GetParam().expected_state);
+  if (GetParam().expected_lifecycle == Lifecycle::kRunning) {
+    EXPECT_TRUE(weak_task->IsUnderActorControl());
+    EXPECT_FALSE(weak_task->IsTakenOver());
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ActorTaskUiModelImplControlTest,
+    testing::Values(
+        ControlCase{"PauseRunningTask", [](ActorKeyedService&, ActorTask&) {},
+                    Control::kPause, Lifecycle::kPaused, State::kPausedByUser},
+        ControlCase{"ResumePausedTask",
+                    [](ActorKeyedService&, ActorTask& task) {
+                      task.Pause(/*from_actor=*/false);
+                    },
+                    Control::kResume, Lifecycle::kRunning, State::kReflecting},
+        ControlCase{"TakeOverRunningTask",
+                    [](ActorKeyedService&, ActorTask&) {}, Control::kTakeOver,
+                    Lifecycle::kUserInControl, State::kPausedByUser},
+        // A pause and a takeover end in the same state; only the takeover is
+        // reported as `kUserInControl`.
+        ControlCase{"TakeOverTaskPausedByUser",
+                    [](ActorKeyedService&, ActorTask& task) {
+                      task.Pause(/*from_actor=*/false);
+                    },
+                    Control::kTakeOver, Lifecycle::kUserInControl,
+                    State::kPausedByUser},
+        ControlCase{"TakeOverTaskPausedByActorKeepsItsState",
+                    [](ActorKeyedService&, ActorTask& task) {
+                      task.Pause(/*from_actor=*/true);
+                    },
+                    Control::kTakeOver, Lifecycle::kUserInControl,
+                    State::kPausedByActor},
+        ControlCase{"ResumeTakenOverTask",
+                    [](ActorKeyedService&, ActorTask& task) {
+                      task.Pause(/*from_actor=*/true);
+                      task.TakeOver();
+                    },
+                    Control::kResume, Lifecycle::kRunning, State::kReflecting},
+        ControlCase{"ResumeInterruptedTaskThatGaveUserControl",
+                    [](ActorKeyedService&, ActorTask& task) {
+                      task.Interrupt(
+                          /*retain_user_control=*/true,
+                          ActorTask::InterruptReason::kWaitingUserTakeOver);
+                    },
+                    Control::kResume, Lifecycle::kRunning, State::kReflecting},
+        ControlCase{"ResumeTakenOverInterruptedTask",
+                    [](ActorKeyedService&, ActorTask& task) {
+                      task.Interrupt(
+                          /*retain_user_control=*/true,
+                          ActorTask::InterruptReason::kWaitingUserTakeOver);
+                      task.TakeOver();
+                    },
+                    Control::kResume, Lifecycle::kRunning, State::kReflecting},
+        ControlCase{"StopRunningTask", [](ActorKeyedService&, ActorTask&) {},
+                    Control::kStop, Lifecycle::kCancelled, std::nullopt}),
+    [](const testing::TestParamInfo<ControlCase>& info) {
+      return std::string(info.param.name);
+    });
+
+TEST_F(ActorTaskUiModelImplTest, ControlsNotAllowedDoNothing) {
+  ActorTask& starting = CreateTask();
+  model().Pause(TaskViewOf(starting.id()).id);
+
+  ActorTask& waiting = CreateRunningTask();
+  waiting.Interrupt(/*retain_user_control=*/false,
+                    ActorTask::InterruptReason::kWaitingUserConfirmation);
+  model().Resume(TaskViewOf(waiting.id()).id);
+
+  ActorTask& without_tab = CreateRunningTask();
+  model().TakeOver(TaskViewOf(without_tab.id()).id);
+
+  const size_t update_count = observer_.updated.size();
+  RunPostedTasks();
+  EXPECT_EQ(starting.GetState(), State::kCreated);
+  EXPECT_EQ(waiting.GetState(), State::kWaitingOnUser);
+  EXPECT_EQ(without_tab.GetState(), State::kReflecting);
+  EXPECT_EQ(observer_.updated.size(), update_count);
+}
+
+TEST_F(ActorTaskUiModelImplTest, ControlChecksTaskAgainWhenItRuns) {
+  ActorTask& task = CreateRunningTask();
+  model().Pause(TaskViewOf(task.id()).id);
+  // The confirmation request arrives before the posted control runs, and
+  // `kPause` isn't allowed anymore.
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+
+  RunPostedTasks();
+  EXPECT_EQ(task.GetState(), State::kWaitingOnUser);
+}
+
+TEST_F(ActorTaskUiModelImplTest, TakeOverBringsTaskTabToFront) {
+  ActorTask& task = CreateRunningTask();
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockBrowserWindowInterface window;
+  testing::NiceMock<MockTabListInterface> tab_list;
+  ::ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      window.GetUnownedUserDataHost(), tab_list);
+  ON_CALL(tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&window));
+  testing::NiceMock<::ui::MockBaseWindow> base_window;
+  ON_CALL(window, GetWindow()).WillByDefault(testing::Return(&base_window));
+
+  EXPECT_CALL(tab_list, ActivateTab(tab.GetHandle()));
+  EXPECT_CALL(base_window, Activate());
+  model().TakeOver(TaskViewOf(task.id()).id);
+  RunPostedTasks();
+  ASSERT_EQ(task.GetState(), State::kPausedByUser);
+}
+
+// For example, the tab is moving to another window.
+TEST_F(ActorTaskUiModelImplTest, TakeOverSkipsTabMissingFromTabList) {
+  ActorTask& task = CreateRunningTask();
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockBrowserWindowInterface window;
+  testing::NiceMock<MockTabListInterface> tab_list;
+  ::ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      window.GetUnownedUserDataHost(), tab_list);
+  ON_CALL(tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&window));
+  testing::NiceMock<::ui::MockBaseWindow> base_window;
+  ON_CALL(window, GetWindow()).WillByDefault(testing::Return(&base_window));
+  ON_CALL(tab_list, GetIndexOfTab(tab.GetHandle()))
+      .WillByDefault(testing::Return(tab_list::kNoTabIndex));
+
+  EXPECT_CALL(tab_list, ActivateTab).Times(0);
+  EXPECT_CALL(base_window, Activate()).Times(0);
+  model().TakeOver(TaskViewOf(task.id()).id);
+  RunPostedTasks();
+  EXPECT_TRUE(task.IsTakenOver());
+}
+
+// Closes the task's tabs once the task is taken over, as a surface might from
+// its observer method.
+class CloseTabsOnTakeOverObserver : public ActorTaskUiModel::Observer {
+ public:
+  // `tabs` must be non-null and outlive this observer.
+  explicit CloseTabsOnTakeOverObserver(
+      std::vector<std::unique_ptr<tabs::MockTabInterface>>* tabs)
+      : tabs_(tabs) {
+    CHECK(tabs_);
+  }
+
+  void OnTaskUpdated(const TaskView& task) override {
+    if (task.lifecycle == Lifecycle::kUserInControl) {
+      tabs_->clear();
+    }
+  }
+
+ private:
+  const raw_ptr<std::vector<std::unique_ptr<tabs::MockTabInterface>>> tabs_;
+};
+
+TEST_F(ActorTaskUiModelImplTest, TakeOverStandsIfObserverClosesTab) {
+  ActorTask& task = CreateRunningTask();
+  AddTab(task);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+  CloseTabsOnTakeOverObserver tab_closer(&tabs_);
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&tab_closer);
+  observation.Observe(&model());
+
+  model().TakeOver(id);
+  RunPostedTasks();
+
+  ASSERT_TRUE(tabs_.empty());
+  EXPECT_TRUE(task.IsTakenOver());
+  EXPECT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kUserInControl);
+}
+
+TEST_F(ActorTaskUiModelImplTest, TakeOverChecksTabAgainWhenItRuns) {
+  ActorTask& task = CreateRunningTask();
+  AddTab(task);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+  ASSERT_TRUE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
+
+  // The tab goes away without a task callback.
+  tabs_.clear();
+  model().TakeOver(id);
+
+  RunPostedTasks();
+  EXPECT_EQ(task.GetState(), State::kReflecting);
+  EXPECT_FALSE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
+}
+
+TEST_F(ActorTaskUiModelImplTest, PauseAfterTabClosesNotifiesOnce) {
+  ActorTask& task = CreateRunningTask();
+  AddTab(task);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+  ASSERT_TRUE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
+  const size_t update_count = observer_.updated.size();
+
+  // The tab closes without a task callback before the posted pause runs.
+  model().Pause(id);
+  tabs_.clear();
+  RunPostedTasks();
+
+  EXPECT_EQ(observer_.updated.size(), update_count + 1);
+  EXPECT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kPaused);
+  EXPECT_FALSE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       PostedControlDoesNothingIfTaskStopsBeforeItRuns) {
+  ActorTask& task = CreateRunningTask();
+  const TaskUiId id = TaskViewOf(task.id()).id;
+
+  model().Pause(id);
+  service().StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  const size_t update_count = observer_.updated.size();
+
+  RunPostedTasks();
+  EXPECT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kSucceeded);
+  EXPECT_EQ(observer_.updated.size(), update_count);
+}
+
+TEST_F(ActorTaskUiModelImplTest, ResumeInterruptedActingTaskReturnsToActing) {
+  ActorTask& task = CreateTask();
+  AddTab(task);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  base::test::TestFuture<DeprecatedToolCallback> on_invoke_future;
+  actions.push_back(std::make_unique<FakeToolRequest>(
+      base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
+        task.GetExecutionEngine().InterruptFromTool(
+            /*retain_user_control=*/true);
+        on_invoke_future.SetValue(std::move(callback));
+      }),
+      /*on_destroy=*/base::DoNothing()));
+
+  ActResultFuture act_future;
+  task.Act(std::move(actions), act_future.GetCallback());
+  ASSERT_TRUE(on_invoke_future.Wait());
+  ASSERT_EQ(task.GetState(), State::kWaitingOnUser);
+  ASSERT_TRUE(task.GetExecutionEngine().IsExecutingActCall());
+
+  model().Resume(id);
+  RunPostedTasks();
+  EXPECT_EQ(task.GetState(), State::kActing);
+  EXPECT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kRunning);
+
+  std::move(on_invoke_future.Take()).Run(MakeOkResult());
+  ASSERT_TRUE(act_future.Wait());
 }
 
 }  // namespace

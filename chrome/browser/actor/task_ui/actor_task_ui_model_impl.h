@@ -43,8 +43,8 @@ class ActorTask;
 // handle. They must not change task state from it synchronously: the
 // notification comes from inside the `ActorTask` change.
 //
-// Controls aren't supported yet: `allowed_controls` is always empty, so the
-// control methods do nothing.
+// Controls run in a posted task and act on the `ActorTask`. Their result
+// arrives as a task state change, like any other.
 class ActorTaskUiModelImpl : public ActorTaskUiModel {
  public:
   // `service` must outlive this object.
@@ -65,7 +65,8 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
 
  private:
   // Called by `ActorKeyedService` on every state change of every task,
-  // starting with `kCreated` when the task is created.
+  // starting with `kCreated` when the task is created, and when the user takes
+  // over a task whose state doesn't change (see `ActorTask::TakeOver()`).
   void OnTaskStateChanged(ActorTask& task);
   // Called by `ActorKeyedService` when a task reports new step progress text.
   void OnTaskStepProgressChanged(ActorTask& task,
@@ -79,6 +80,11 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
   // Creates the view of `task`, or updates it from `task`. Returns the view,
   // and whether it is new or changed.
   std::pair<TaskView*, bool> CreateOrUpdateTaskView(const ActorTask& task);
+
+  // Posts a task to run `control` on `id` if currently allowed.
+  void PostControl(TaskUiId id, Control control);
+  // Refreshes the task view and runs `control` on `id` if still allowed.
+  void RunControl(TaskUiId id, Control control);
 
   SEQUENCE_CHECKER(sequence_checker_);
 

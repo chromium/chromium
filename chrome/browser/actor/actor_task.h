@@ -599,7 +599,8 @@ class ActorTask : public base::SupportsUserData {
 
   // Whether the user should retain control of tabs while a task is interrupted.
   bool interrupted_task_needs_user_control_ = false;
-  // See `IsTakenOver()`.
+  // Whether the user has taken over control of the task via `TakeOver()`.
+  // Cleared when the actor regains control or the task completes.
   bool taken_over_ = false;
 
   // Progress text for the current step.
