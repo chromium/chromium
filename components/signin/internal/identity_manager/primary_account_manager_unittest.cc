@@ -4,12 +4,15 @@
 
 #include "components/signin/internal/identity_manager/primary_account_manager.h"
 
+#include <initializer_list>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -53,7 +56,24 @@ struct ExpectedAccessPoints {
   std::optional<AccessPoint> sync_opt_in = std::nullopt;
   std::optional<ProfileSignout> sign_out = std::nullopt;
   std::optional<ProfileSignout> turn_off_sync = std::nullopt;
+  std::optional<AccessPoint> account_switch_sign_in = std::nullopt;
+  std::optional<ProfileSignout> account_switch_sign_out = std::nullopt;
 };
+
+// Returns the expected histogram buckets for `samples`, each recorded once.
+// Missing samples are ignored, and duplicate samples are merged into a single
+// bucket.
+template <typename T>
+std::vector<Bucket> ToBuckets(std::initializer_list<std::optional<T>> samples) {
+  std::map<T, int> counts;
+  for (const std::optional<T>& sample : samples) {
+    if (sample.has_value()) {
+      ++counts[*sample];
+    }
+  }
+  return base::ToVector(
+      counts, [](const auto& p) { return Bucket(p.first, p.second); });
+}
 }  // namespace
 
 class PrimaryAccountManagerTest : public testing::Test,
@@ -98,34 +118,35 @@ class PrimaryAccountManagerTest : public testing::Test,
   }
 
   void CheckSigninMetrics(ExpectedAccessPoints access_points) {
-    std::vector<Bucket> expected_sign_in_buckets;
-    if (access_points.sign_in.has_value()) {
-      expected_sign_in_buckets.emplace_back(*access_points.sign_in, 1);
-    }
-    EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.SignIn.Completed"),
-                ElementsAreArray(expected_sign_in_buckets));
+    EXPECT_THAT(
+        histogram_tester_.GetAllSamples("Signin.SignIn.Completed"),
+        ElementsAreArray(ToBuckets<AccessPoint>(
+            {access_points.sign_in, access_points.account_switch_sign_in})));
+    EXPECT_THAT(
+        histogram_tester_.GetAllSamples("Signin.SignIn.Completed2"),
+        ElementsAreArray(ToBuckets<AccessPoint>({access_points.sign_in})));
+    EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.SignIn.AccountSwitch"),
+                ElementsAreArray(ToBuckets<AccessPoint>(
+                    {access_points.account_switch_sign_in})));
 
-    std::vector<Bucket> expected_sync_opt_in_buckets;
-    if (access_points.sync_opt_in.has_value()) {
-      expected_sync_opt_in_buckets.emplace_back(*access_points.sync_opt_in, 1);
-    }
-    EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.SyncOptIn.Completed"),
-                ElementsAreArray(expected_sync_opt_in_buckets));
+    EXPECT_THAT(
+        histogram_tester_.GetAllSamples("Signin.SyncOptIn.Completed"),
+        ElementsAreArray(ToBuckets<AccessPoint>({access_points.sync_opt_in})));
 
-    std::vector<Bucket> expected_sign_out_buckets;
-    if (access_points.sign_out.has_value()) {
-      expected_sign_out_buckets.emplace_back(*access_points.sign_out, 1);
-    }
-    EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.SignOut.Completed"),
-                ElementsAreArray(expected_sign_out_buckets));
+    EXPECT_THAT(
+        histogram_tester_.GetAllSamples("Signin.SignOut.Completed"),
+        ElementsAreArray(ToBuckets<ProfileSignout>(
+            {access_points.sign_out, access_points.account_switch_sign_out})));
+    EXPECT_THAT(
+        histogram_tester_.GetAllSamples("Signin.SignOut.Completed2"),
+        ElementsAreArray(ToBuckets<ProfileSignout>({access_points.sign_out})));
+    EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.SignOut.AccountSwitch"),
+                ElementsAreArray(ToBuckets<ProfileSignout>(
+                    {access_points.account_switch_sign_out})));
 
-    std::vector<Bucket> expected_turn_off_sync_buckets;
-    if (access_points.turn_off_sync.has_value()) {
-      expected_turn_off_sync_buckets.emplace_back(*access_points.turn_off_sync,
-                                                  1);
-    }
     EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.SyncTurnOff.Completed"),
-                ElementsAreArray(expected_turn_off_sync_buckets));
+                ElementsAreArray(
+                    ToBuckets<ProfileSignout>({access_points.turn_off_sync})));
   }
 
   void CheckInitializeAccountInfoStateHistogram(
@@ -506,7 +527,7 @@ TEST_F(PrimaryAccountManagerTest, UnconsentedSignOutWhileProhibited) {
 }
 
 #if BUILDFLAG(IS_IOS)
-// Tests `OnEndBatchOfPrimaryAccountChanges()` with
+// Tests `OnEndBatchOfPrimaryAccountChanges()` and account switch metrics with
 // `StartBatchOfPrimaryAccountChanges()`.
 TEST_F(PrimaryAccountManagerTest, BatchOfPrimaryAccountChanges) {
   CreatePrimaryAccountManager();
@@ -521,6 +542,7 @@ TEST_F(PrimaryAccountManagerTest, BatchOfPrimaryAccountChanges) {
   EXPECT_EQ(1, num_unconsented_account_changed_);
   EXPECT_EQ(1, num_end_batch_of_primary_account_changes_);
   EXPECT_FALSE(manager_->IsBatchOfPrimaryAccountChangesInProgress());
+  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage});
 
   base::ScopedClosureRunner scoped_closure_runner =
       manager_->StartBatchOfPrimaryAccountChanges();
@@ -529,12 +551,19 @@ TEST_F(PrimaryAccountManagerTest, BatchOfPrimaryAccountChanges) {
   manager_->ClearPrimaryAccount(signin_metrics::ProfileSignout::kTest);
   EXPECT_EQ(2, num_unconsented_account_changed_);
   EXPECT_EQ(1, num_end_batch_of_primary_account_changes_);
+  CheckSigninMetrics(
+      {.sign_in = AccessPoint::kStartPage,
+       .account_switch_sign_out = signin_metrics::ProfileSignout::kTest});
 
   manager_->SetPrimaryAccountInfo(
       account_tracker()->GetAccountInfo(account_id2).GetCoreAccountInfo(),
-      ConsentLevel::kSignin, AccessPoint::kStartPage);
+      ConsentLevel::kSignin, AccessPoint::kSettings);
   EXPECT_EQ(3, num_unconsented_account_changed_);
   EXPECT_EQ(1, num_end_batch_of_primary_account_changes_);
+  CheckSigninMetrics(
+      {.sign_in = AccessPoint::kStartPage,
+       .account_switch_sign_in = AccessPoint::kSettings,
+       .account_switch_sign_out = signin_metrics::ProfileSignout::kTest});
 
   scoped_closure_runner.RunAndReset();
   EXPECT_FALSE(manager_->IsBatchOfPrimaryAccountChangesInProgress());
@@ -544,6 +573,11 @@ TEST_F(PrimaryAccountManagerTest, BatchOfPrimaryAccountChanges) {
   manager_->ClearPrimaryAccount(signin_metrics::ProfileSignout::kTest);
   EXPECT_EQ(4, num_unconsented_account_changed_);
   EXPECT_EQ(3, num_end_batch_of_primary_account_changes_);
+  CheckSigninMetrics(
+      {.sign_in = AccessPoint::kStartPage,
+       .sign_out = signin_metrics::ProfileSignout::kTest,
+       .account_switch_sign_in = AccessPoint::kSettings,
+       .account_switch_sign_out = signin_metrics::ProfileSignout::kTest});
 }
 #endif  // BUILDFLAG(IS_IOS)
 #endif
