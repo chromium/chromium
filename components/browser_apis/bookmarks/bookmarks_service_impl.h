@@ -51,6 +51,7 @@ class BookmarksServiceImpl : public BookmarksService,
       const std::vector<base::Uuid>& ids) override;
 
  private:
+  bool IsRootNode(const bookmarks::BookmarkNode* node) const;
   mojom::BookmarkNodePtr ConvertNode(const bookmarks::BookmarkNode* node);
   mojom::RootNodePtr ConvertRootNode(const bookmarks::BookmarkNode* node);
 

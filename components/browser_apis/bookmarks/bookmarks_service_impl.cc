@@ -7,9 +7,9 @@
 #include <memory>
 #include <vector>
 
+#include "base/check.h"
 #include "base/containers/to_vector.h"
 #include "base/location.h"
-#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected_macros.h"
 #include "components/bookmarks/browser/bookmark_node.h"
@@ -18,22 +18,11 @@
 #include "components/browser_apis/bookmarks/bookmark_event_translator.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace bookmarks_api {
 
 namespace {
-
-template <typename T>
-base::expected<void, mojo_base::mojom::ErrorPtr> CheckNotNull(
-    const T& ptr,
-    std::string_view name) {
-  if (!ptr) {
-    return base::unexpected(
-        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                     base::StrCat({name, " cannot be null"})));
-  }
-  return base::ok();
-}
 
 mojo_base::mojom::ErrorPtr MakeError(mojo_base::mojom::Code code,
                                      std::string_view message) {
@@ -80,6 +69,13 @@ mojom::BookmarksService::GetBookmarkResult BookmarksServiceImpl::GetBookmark(
   return ConvertNode(node);
 }
 
+bool BookmarksServiceImpl::IsRootNode(
+    const bookmarks::BookmarkNode* node) const {
+  // Check both `GetRootNode()` and `is_root()` so views with a synthetic root
+  // still reject `BookmarkModel::root_node()` if `FindNodeByUuid()` returns it.
+  return node == view_->GetRootNode() || node->is_root();
+}
+
 mojom::BookmarkNodePtr BookmarksServiceImpl::ConvertNode(
     const bookmarks::BookmarkNode* node) {
   return view_->GetEventTranslator().ConvertNode(node);
@@ -95,18 +91,24 @@ BookmarksServiceImpl::CreateBookmarkNode(const base::Uuid& parent_id,
                                          std::optional<int32_t> index,
                                          mojom::BookmarkNodePtr node) {
   if (!node) {
-    return base::unexpected(mojo_base::mojom::Error::New(
-        mojo_base::mojom::Code::kInvalidArgument, "Node cannot be null"));
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                                      "Node cannot be null"));
   }
 
   ASSIGN_OR_RETURN(
       const bookmarks::BookmarkNode* parent, view_->FindNodeByUuid(parent_id),
       &MakeError, mojo_base::mojom::Code::kNotFound, "Parent folder not found");
 
+  if (IsRootNode(parent)) {
+    return base::unexpected(MakeError(
+        mojo_base::mojom::Code::kInvalidArgument,
+        "Nodes can only be created under permanent or user folders. The "
+        "provided node is a root node."));
+  }
+
   if (!parent->is_folder()) {
-    return base::unexpected(
-        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                     "Parent node is not a folder"));
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                                      "Parent node is not a folder"));
   }
 
   size_t visual_index;
@@ -114,12 +116,12 @@ BookmarksServiceImpl::CreateBookmarkNode(const base::Uuid& parent_id,
     int32_t val = index.value();
     if (val < 0) {
       return base::unexpected(
-          mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                       "Index cannot be negative"));
+          MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                    "Index cannot be negative"));
     }
     visual_index = static_cast<size_t>(val);
     if (visual_index > view_->GetChildren(parent).size()) {
-      return base::unexpected(mojo_base::mojom::Error::New(
+      return base::unexpected(MakeError(
           mojo_base::mojom::Code::kInvalidArgument, "Index out of range"));
     }
   } else {
@@ -131,15 +133,14 @@ BookmarksServiceImpl::CreateBookmarkNode(const base::Uuid& parent_id,
       const auto& url_data = node->get_url();
       GURL gurl = url_data->url;
       if (!gurl.is_valid()) {
-        return base::unexpected(mojo_base::mojom::Error::New(
-            mojo_base::mojom::Code::kInvalidArgument, "Invalid URL"));
+        return base::unexpected(
+            MakeError(mojo_base::mojom::Code::kInvalidArgument, "Invalid URL"));
       }
       auto* new_node = view_->AddURL(parent, visual_index,
                                      base::UTF8ToUTF16(url_data->title), gurl);
       if (!new_node) {
-        return base::unexpected(
-            mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInternal,
-                                         "Failed to create bookmark node"));
+        return base::unexpected(MakeError(mojo_base::mojom::Code::kInternal,
+                                          "Failed to create bookmark node"));
       }
       return ConvertNode(new_node);
     }
@@ -148,9 +149,8 @@ BookmarksServiceImpl::CreateBookmarkNode(const base::Uuid& parent_id,
       auto* new_node = view_->AddFolder(parent, visual_index,
                                         base::UTF8ToUTF16(folder_data->title));
       if (!new_node) {
-        return base::unexpected(
-            mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInternal,
-                                         "Failed to create bookmark node"));
+        return base::unexpected(MakeError(mojo_base::mojom::Code::kInternal,
+                                          "Failed to create bookmark node"));
       }
       return ConvertNode(new_node);
     }
@@ -160,8 +160,8 @@ BookmarksServiceImpl::CreateBookmarkNode(const base::Uuid& parent_id,
 mojom::BookmarksService::UpdateBookmarkNodeResult
 BookmarksServiceImpl::UpdateBookmarkNode(mojom::BookmarkNodePtr node) {
   if (!node) {
-    return base::unexpected(mojo_base::mojom::Error::New(
-        mojo_base::mojom::Code::kInvalidArgument, "Node cannot be null"));
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                                      "Node cannot be null"));
   }
 
   base::Uuid id;
@@ -169,9 +169,9 @@ BookmarksServiceImpl::UpdateBookmarkNode(mojom::BookmarkNodePtr node) {
     case mojom::BookmarkNode::Tag::kUrl: {
       const auto& url_data = node->get_url();
       if (!url_data->id.has_value()) {
-        return base::unexpected(mojo_base::mojom::Error::New(
-            mojo_base::mojom::Code::kInvalidArgument,
-            "bookmark id is required"));
+        return base::unexpected(
+            MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                      "bookmark id is required"));
       }
       id = url_data->id.value();
       break;
@@ -179,7 +179,7 @@ BookmarksServiceImpl::UpdateBookmarkNode(mojom::BookmarkNodePtr node) {
     case mojom::BookmarkNode::Tag::kFolder: {
       const auto& folder_data = node->get_folder();
       if (!folder_data->id.has_value()) {
-        return base::unexpected(mojo_base::mojom::Error::New(
+        return base::unexpected(MakeError(
             mojo_base::mojom::Code::kInvalidArgument, "folder id is required"));
       }
       id = folder_data->id.value();
@@ -192,9 +192,8 @@ BookmarksServiceImpl::UpdateBookmarkNode(mojom::BookmarkNodePtr node) {
       &MakeError, mojo_base::mojom::Code::kNotFound, "Bookmark node not found");
 
   if (view_->IsPermanentNode(model_node)) {
-    return base::unexpected(
-        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                     "Cannot update permanent node"));
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                                      "Cannot update permanent node"));
   }
 
   switch (node->which()) {
@@ -202,13 +201,13 @@ BookmarksServiceImpl::UpdateBookmarkNode(mojom::BookmarkNodePtr node) {
       const auto& url_data = node->get_url();
       GURL gurl = url_data->url;
       if (!gurl.is_valid()) {
-        return base::unexpected(mojo_base::mojom::Error::New(
-            mojo_base::mojom::Code::kInvalidArgument, "Invalid URL"));
+        return base::unexpected(
+            MakeError(mojo_base::mojom::Code::kInvalidArgument, "Invalid URL"));
       }
       if (model_node->is_folder()) {
-        return base::unexpected(mojo_base::mojom::Error::New(
-            mojo_base::mojom::Code::kInvalidArgument,
-            "Cannot update folder with URL node"));
+        return base::unexpected(
+            MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                      "Cannot update folder with URL node"));
       }
       view_->SetTitle(model_node, base::UTF8ToUTF16(url_data->title),
                       bookmarks::metrics::BookmarkEditSource::kUser);
@@ -222,9 +221,9 @@ BookmarksServiceImpl::UpdateBookmarkNode(mojom::BookmarkNodePtr node) {
     }
     case mojom::BookmarkNode::Tag::kFolder: {
       if (model_node->is_url()) {
-        return base::unexpected(mojo_base::mojom::Error::New(
-            mojo_base::mojom::Code::kInvalidArgument,
-            "Cannot update URL node with folder node"));
+        return base::unexpected(
+            MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                      "Cannot update URL node with folder node"));
       }
       const auto& folder_data = node->get_folder();
       view_->SetTitle(model_node, base::UTF8ToUTF16(folder_data->title),
@@ -247,9 +246,8 @@ BookmarksServiceImpl::MoveBookmarkNode(const base::Uuid& id,
       &MakeError, mojo_base::mojom::Code::kNotFound, "Bookmark node not found");
 
   if (view_->IsPermanentNode(node)) {
-    return base::unexpected(
-        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                     "Cannot move permanent node"));
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                                      "Cannot move permanent node"));
   }
 
   ASSIGN_OR_RETURN(const bookmarks::BookmarkNode* new_parent,
@@ -257,17 +255,29 @@ BookmarksServiceImpl::MoveBookmarkNode(const base::Uuid& id,
                    mojo_base::mojom::Code::kNotFound,
                    "New parent folder not found");
 
+  if (IsRootNode(new_parent)) {
+    return base::unexpected(MakeError(
+        mojo_base::mojom::Code::kInvalidArgument,
+        "Nodes can only be moved under permanent or user folders. The provided "
+        "parent is a root node."));
+  }
+
   if (!new_parent->is_folder()) {
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                                      "New parent node is not a folder"));
+  }
+
+  if (new_parent->HasAncestor(node)) {
     return base::unexpected(
-        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                     "New parent node is not a folder"));
+        MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                  "Cannot move folder into itself or a descendant"));
   }
 
   size_t visual_index;
   if (index.has_value()) {
     if (index.value() < 0 || static_cast<size_t>(index.value()) >
                                  view_->GetChildren(new_parent).size()) {
-      return base::unexpected(mojo_base::mojom::Error::New(
+      return base::unexpected(MakeError(
           mojo_base::mojom::Code::kInvalidArgument, "Index out of range"));
     }
     visual_index = static_cast<size_t>(index.value());
@@ -282,23 +292,56 @@ BookmarksServiceImpl::MoveBookmarkNode(const base::Uuid& id,
 
 mojom::BookmarksService::DeleteBookmarkNodesResult
 BookmarksServiceImpl::DeleteBookmarkNodes(const std::vector<base::Uuid>& ids) {
-  std::vector<const bookmarks::BookmarkNode*> nodes_to_remove;
-  nodes_to_remove.reserve(ids.size());
-  for (const auto& id : ids) {
-    ASSIGN_OR_RETURN(const bookmarks::BookmarkNode* node,
-                     view_->FindNodeByUuid(id), &MakeError,
-                     mojo_base::mojom::Code::kNotFound,
-                     "Bookmark node not found");
-
-    if (view_->IsPermanentNode(node)) {
-      return base::unexpected(
-          mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                       "Cannot delete permanent node"));
-    }
-    nodes_to_remove.push_back(node);
+  if (ids.empty()) {
+    return std::monostate();
   }
 
-  view_->RemoveNodes(nodes_to_remove,
+  std::vector<const bookmarks::BookmarkNode*> pruned_nodes;
+  {
+    absl::flat_hash_set<const bookmarks::BookmarkNode*> requested;
+    requested.reserve(ids.size());
+    std::vector<const bookmarks::BookmarkNode*> nodes_to_remove;
+    nodes_to_remove.reserve(ids.size());
+    for (const auto& id : ids) {
+      ASSIGN_OR_RETURN(const bookmarks::BookmarkNode* node,
+                       view_->FindNodeByUuid(id), &MakeError,
+                       mojo_base::mojom::Code::kNotFound,
+                       "Bookmark node not found");
+
+      if (view_->IsPermanentNode(node)) {
+        return base::unexpected(
+            MakeError(mojo_base::mojom::Code::kInvalidArgument,
+                      "Cannot delete permanent node"));
+      }
+      if (requested.insert(node).second) {
+        nodes_to_remove.push_back(node);
+      }
+    }
+
+    // Drop any node whose ancestor is also being deleted so
+    // `BookmarksView::RemoveNodes()` never dereferences a node freed by an
+    // earlier removal in the same batch. Hash lookups keep this O(n * depth)
+    // for renderer-supplied input while preserving first-occurrence order.
+    // Scoping `requested` and `nodes_to_remove` ensures neither container holds
+    // dangling node pointers after `RemoveNodes()` runs.
+    pruned_nodes.reserve(nodes_to_remove.size());
+    for (const bookmarks::BookmarkNode* node : nodes_to_remove) {
+      bool has_requested_ancestor = false;
+      for (const bookmarks::BookmarkNode* ancestor = node->parent(); ancestor;
+           ancestor = ancestor->parent()) {
+        if (requested.contains(ancestor)) {
+          has_requested_ancestor = true;
+          break;
+        }
+      }
+      if (!has_requested_ancestor) {
+        pruned_nodes.push_back(node);
+      }
+    }
+  }
+
+  CHECK(!pruned_nodes.empty());
+  view_->RemoveNodes(pruned_nodes,
                      bookmarks::metrics::BookmarkEditSource::kUser, FROM_HERE);
 
   return std::monostate();

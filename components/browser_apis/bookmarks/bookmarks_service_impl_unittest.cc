@@ -565,6 +565,7 @@ class TestBookmarksObserver : public mojom::BookmarksObserver {
     events_.clear();
     call_count_ = 0;
   }
+  void FlushForTesting() { receiver_.FlushForTesting(); }
 
  private:
   mojo::AssociatedReceiver<mojom::BookmarksObserver> receiver_;
@@ -744,6 +745,136 @@ TEST_F(BookmarksServiceImplTest, Observation_ExtensiveChanges) {
 
   EXPECT_TRUE(observer.events()[2]->is_removed());
   EXPECT_EQ(observer.events()[2]->get_removed()->id, node1_uuid);
+}
+
+mojom::BookmarkNodePtr MakeUrlNode(std::optional<base::Uuid> id,
+                                   const std::string& title,
+                                   const GURL& url) {
+  auto url_node = mojom::Url::New();
+  url_node->id = id;
+  url_node->title = title;
+  url_node->url = url;
+  return mojom::BookmarkNode::NewUrl(std::move(url_node));
+}
+
+TEST_F(BookmarksServiceImplTest, CreateBookmarkNode_RejectsRootNodeParent) {
+  auto result = service_->CreateBookmarkNode(
+      GetUuid(model_->root_node()), 0,
+      MakeUrlNode(std::nullopt, "Title", GURL("https://example.com")));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojo_base::mojom::Code::kInvalidArgument);
+}
+
+TEST_F(BookmarksServiceImplTest, MoveBookmarkNode_RejectsRootNodeParent) {
+  const bookmarks::BookmarkNode* bar = model_->bookmark_bar_node();
+  const bookmarks::BookmarkNode* node =
+      model_->AddURL(bar, 0, u"Title", GURL("https://example.com"));
+
+  auto result = service_->MoveBookmarkNode(GetUuid(node),
+                                           GetUuid(model_->root_node()), 0);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojo_base::mojom::Code::kInvalidArgument);
+  EXPECT_EQ(node->parent(), bar);
+}
+
+TEST_F(BookmarksServiceImplTest, MoveBookmarkNode_RejectsSelfAndDescendant) {
+  const bookmarks::BookmarkNode* bar = model_->bookmark_bar_node();
+  const bookmarks::BookmarkNode* folder = model_->AddFolder(bar, 0, u"Folder");
+  const bookmarks::BookmarkNode* child_folder =
+      model_->AddFolder(folder, 0, u"Child");
+  const bookmarks::BookmarkNode* grandchild_folder =
+      model_->AddFolder(child_folder, 0, u"Grandchild");
+
+  // Moving a folder into itself must fail without crashing.
+  auto self_result =
+      service_->MoveBookmarkNode(GetUuid(folder), GetUuid(folder), 0);
+  ASSERT_FALSE(self_result.has_value());
+  EXPECT_EQ(self_result.error()->code,
+            mojo_base::mojom::Code::kInvalidArgument);
+
+  // Moving a folder into its child or grandchild must also fail.
+  auto child_result =
+      service_->MoveBookmarkNode(GetUuid(folder), GetUuid(child_folder), 0);
+  ASSERT_FALSE(child_result.has_value());
+  EXPECT_EQ(child_result.error()->code,
+            mojo_base::mojom::Code::kInvalidArgument);
+
+  auto grandchild_result = service_->MoveBookmarkNode(
+      GetUuid(folder), GetUuid(grandchild_folder), 0);
+  ASSERT_FALSE(grandchild_result.has_value());
+  EXPECT_EQ(grandchild_result.error()->code,
+            mojo_base::mojom::Code::kInvalidArgument);
+  EXPECT_EQ(folder->parent(), bar);
+}
+
+// Note: This test infers deduplication and descendant pruning indirectly from
+// the `TestBookmarksObserver` event stream (relying on the current
+// implementation emitting one `removed` event per
+// `BookmarksView::RemoveNodes()` node removal). If event batching or coalescing
+// changes in the future, these observer event-count assertions may need to be
+// updated accordingly.
+TEST_F(BookmarksServiceImplTest,
+       DeleteBookmarkNodes_DeduplicatesAndPrunesDescendants) {
+  mojom::BookmarksSnapshotPtr snapshot;
+  {
+    base::RunLoop run_loop;
+    remote_service_->GetBookmarks(base::BindOnce(
+        [](mojom::BookmarksSnapshotPtr* out_snapshot,
+           base::OnceClosure quit_closure,
+           mojom::BookmarksService::GetBookmarksResult result) {
+          ASSERT_TRUE(result.has_value());
+          *out_snapshot = std::move(result.value());
+          std::move(quit_closure).Run();
+        },
+        &snapshot, run_loop.QuitClosure()));
+    run_loop.Run();
+  }
+  ASSERT_TRUE(snapshot);
+  TestBookmarksObserver observer(std::move(snapshot->stream));
+
+  // Empty input succeeds as a no-op without emitting events.
+  EXPECT_TRUE(service_->DeleteBookmarkNodes({}).has_value());
+  observer.FlushForTesting();
+  EXPECT_TRUE(observer.events().empty());
+
+  const bookmarks::BookmarkNode* bar = model_->bookmark_bar_node();
+  const bookmarks::BookmarkNode* url =
+      model_->AddURL(bar, 0, u"Dup", GURL("https://dup.example"));
+  const base::Uuid url_id = GetUuid(url);
+  observer.FlushForTesting();
+  observer.ClearEvents();
+
+  // Duplicate IDs in the same request are deduplicated to a single removal.
+  EXPECT_TRUE(service_->DeleteBookmarkNodes({url_id, url_id}).has_value());
+  observer.WaitForEvent();
+  observer.FlushForTesting();
+  EXPECT_TRUE(bar->children().empty());
+  ASSERT_EQ(observer.events().size(), 1u);
+  ASSERT_TRUE(observer.events()[0]->is_removed());
+  EXPECT_EQ(observer.events()[0]->get_removed()->id, url_id);
+
+  // Ancestor + descendant (with descendants listed before their ancestor)
+  // prunes descendants and emits a single removal for the ancestor subtree.
+  // Without pruning, removing `grandchild` before `folder` would emit an extra
+  // removal event for `grandchild` prior to `folder`.
+  const bookmarks::BookmarkNode* folder = model_->AddFolder(bar, 0, u"Folder");
+  const bookmarks::BookmarkNode* child = model_->AddFolder(folder, 0, u"Child");
+  const bookmarks::BookmarkNode* grandchild =
+      model_->AddURL(child, 0, u"Grandchild", GURL("https://gc.example"));
+  const base::Uuid folder_id = GetUuid(folder);
+  observer.FlushForTesting();
+  observer.ClearEvents();
+
+  EXPECT_TRUE(service_
+                  ->DeleteBookmarkNodes(
+                      {GetUuid(grandchild), folder_id, GetUuid(child)})
+                  .has_value());
+  observer.WaitForEvent();
+  observer.FlushForTesting();
+  EXPECT_TRUE(bar->children().empty());
+  ASSERT_EQ(observer.events().size(), 1u);
+  ASSERT_TRUE(observer.events()[0]->is_removed());
+  EXPECT_EQ(observer.events()[0]->get_removed()->id, folder_id);
 }
 
 }  // namespace
