@@ -112,6 +112,11 @@ public class EditUrlSuggestionProcessor extends BaseSuggestionViewProcessor {
         OmniboxResourceProvider resourceProvider = mUiContext.resourceProvider;
         SuggestionSpannable textLine1 = new SuggestionSpannable(title);
         applyTextColor(textLine1, resourceProvider.getSuggestionPrimaryTextColor());
+        model.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                isSearch
+                        ? SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION
+                        : SuggestionViewProperties.TextLine2ContentDisplayType.URL);
         model.set(SuggestionViewProperties.TEXT_LINE_1_TEXT, textLine1);
 
         SuggestionSpannable textLine2 = null;

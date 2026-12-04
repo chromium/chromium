@@ -15,6 +15,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.styles.SuggestionSpannable;
 import org.chromium.chrome.browser.omnibox.suggestions.base.BaseSuggestionViewBinder;
+import org.chromium.chrome.browser.omnibox.suggestions.basic.SuggestionViewProperties.TextLine2ContentDisplayType;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -32,19 +33,22 @@ public class SuggestionViewViewBinder extends BaseSuggestionViewBinder<TwoLineSu
             PropertyModel model, TwoLineSuggestionView view, PropertyKey propertyKey) {
         if (propertyKey == SuggestionViewProperties.CONTENT_DESCRIPTION_SUPPLIER) {
             view.setContentDescription(resolveContentDescription(model));
-        } else if (propertyKey == SuggestionViewProperties.IS_SEARCH_SUGGESTION) {
-            // https://crbug.com/40084252: ensure URLs are always composed LTR and that their
-            // components are not re-ordered.
-            final boolean isSearch = model.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION);
-            view.getLine2()
-                    .setTextDirection(
-                            isSearch
-                                    ? TextView.TEXT_DIRECTION_INHERIT
-                                    : TextView.TEXT_DIRECTION_LTR);
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_1_TEXT) {
             setTextIfChanged(view.getLine1(), model.get(SuggestionViewProperties.TEXT_LINE_1_TEXT));
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_1_WRAP) {
             updateMaxLines(view.getLine1(), model.get(SuggestionViewProperties.TEXT_LINE_1_WRAP));
+        } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE) {
+            final boolean isUrl =
+                    model.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE)
+                            == TextLine2ContentDisplayType.URL;
+            // https://crbug.com/40084252: ensure URLs are always composed LTR and that their
+            // components are not re-ordered.
+            final int direction =
+                    isUrl ? TextView.TEXT_DIRECTION_LTR : TextView.TEXT_DIRECTION_INHERIT;
+            TextView line2 = view.getLine2();
+            if (line2.getTextDirection() != direction) {
+                line2.setTextDirection(direction);
+            }
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_TEXT) {
             bindTextLine2Text(model, view);
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_WRAP) {

@@ -306,7 +306,11 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
             textLine2 = null;
         }
 
-        model.set(SuggestionViewProperties.IS_SEARCH_SUGGESTION, isSearchSuggestion);
+        model.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                (!isSearchSuggestion && !isDocumentSuggestion)
+                        ? SuggestionViewProperties.TextLine2ContentDisplayType.URL
+                        : SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION);
         model.set(SuggestionViewProperties.TEXT_LINE_1_WRAP, suggestion.shouldWrapPrimaryText());
         model.set(SuggestionViewProperties.TEXT_LINE_2_WRAP, suggestion.shouldWrapSecondaryText());
         model.set(SuggestionViewProperties.TEXT_LINE_1_TEXT, textLine1);

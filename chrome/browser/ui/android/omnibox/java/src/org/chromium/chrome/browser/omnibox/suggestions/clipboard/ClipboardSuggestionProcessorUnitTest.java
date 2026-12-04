@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.omnibox.suggestions.clipboard;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -153,11 +152,17 @@ public class ClipboardSuggestionProcessorUnitTest {
     @Test
     public void clipboardSuggestion_identifyUrlSuggestion() {
         createClipboardSuggestion(OmniboxSuggestionType.CLIPBOARD_URL, GURL.emptyGURL());
-        assertFalse(mModel.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION));
+        assertEquals(
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL,
+                mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
         createClipboardSuggestion(OmniboxSuggestionType.CLIPBOARD_TEXT, GURL.emptyGURL());
-        assertTrue(mModel.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION));
+        assertEquals(
+                SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
+                mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
         createClipboardSuggestion(OmniboxSuggestionType.CLIPBOARD_IMAGE, GURL.emptyGURL());
-        assertTrue(mModel.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION));
+        assertEquals(
+                SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
+                mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
     }
 
     @Test

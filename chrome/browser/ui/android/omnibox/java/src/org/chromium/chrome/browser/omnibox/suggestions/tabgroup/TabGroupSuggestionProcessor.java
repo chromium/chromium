@@ -79,6 +79,9 @@ public class TabGroupSuggestionProcessor extends BaseSuggestionViewProcessor {
         model.set(BaseSuggestionViewProperties.ICON, state);
         SuggestionSpannable titleSpannable = getTitleSpannable(suggestion);
         applyTextColor(titleSpannable, resourceProvider.getSuggestionPrimaryTextColor());
+        model.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION);
         model.set(SuggestionViewProperties.TEXT_LINE_1_TEXT, titleSpannable);
         SuggestionSpannable descriptionText = new SuggestionSpannable(suggestion.getDescription());
         applyHighlightToMatchRegions(descriptionText, suggestion.getDescriptionClassifications());

@@ -247,4 +247,20 @@ public class SuggestionViewViewBinderUnitTest {
 
         assertNull(mView.getContentDescription());
     }
+
+    @Test
+    public void line2_textDirectionChoicePreservesMaxLines() {
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_TEXT, colored("google.com/search", Color.RED));
+        assertEquals(1, mView.getLine2().getMaxLines());
+
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_WRAP, true);
+        assertEquals(2, mView.getLine2().getMaxLines());
+    }
 }

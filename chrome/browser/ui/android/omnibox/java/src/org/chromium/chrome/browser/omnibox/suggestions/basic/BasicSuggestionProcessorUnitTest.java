@@ -360,7 +360,9 @@ public class BasicSuggestionProcessorUnitTest {
         mProcessor.onNativeInitialized();
         for (int[] testCase : testCases) {
             createSearchSuggestion(testCase[0], "");
-            assertTrue(mModel.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION));
+            assertEquals(
+                    SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
+                    mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
             assertSuggestionTypeAndIcon(testCase[0], testCase[1]);
         }
     }
@@ -390,7 +392,11 @@ public class BasicSuggestionProcessorUnitTest {
         mProcessor.onNativeInitialized();
         for (int[] testCase : testCases) {
             createUrlSuggestion(testCase[0], "");
-            assertFalse(mModel.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION));
+            assertEquals(
+                    testCase[0] == OmniboxSuggestionType.DOCUMENT_SUGGESTION
+                            ? SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION
+                            : SuggestionViewProperties.TextLine2ContentDisplayType.URL,
+                    mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
             assertSuggestionTypeAndIcon(testCase[0], testCase[1]);
         }
     }
@@ -422,7 +428,11 @@ public class BasicSuggestionProcessorUnitTest {
         mProcessor.onNativeInitialized();
         for (int[] testCase : testCases) {
             createUrlSuggestion(testCase[0], "");
-            assertFalse(mModel.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION));
+            assertEquals(
+                    testCase[0] == OmniboxSuggestionType.DOCUMENT_SUGGESTION
+                            ? SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION
+                            : SuggestionViewProperties.TextLine2ContentDisplayType.URL,
+                    mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
             assertSuggestionTypeAndIcon(testCase[0], testCase[1]);
         }
     }
@@ -443,7 +453,9 @@ public class BasicSuggestionProcessorUnitTest {
             mSuggestion = createSuggestionBuilder(testCase[0], "").addSubtype(143).build();
             mModel = mProcessor.createModel();
             mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
-            assertTrue(mModel.get(SuggestionViewProperties.IS_SEARCH_SUGGESTION));
+            assertEquals(
+                    SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
+                    mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
             assertSuggestionTypeAndIcon(testCase[0], testCase[1]);
         }
     }
@@ -732,6 +744,15 @@ public class BasicSuggestionProcessorUnitTest {
         mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
 
         verify(mImageSupplier, never()).getVectorIcon(any(), anyBoolean(), anyInt());
+    }
+
+    @Test
+    public void populateModel_documentSuggestionSetsDescriptionChoice() {
+        createUrlSuggestion(OmniboxSuggestionType.DOCUMENT_SUGGESTION, "Doc");
+
+        assertEquals(
+                SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
+                mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
     }
 
     @Test

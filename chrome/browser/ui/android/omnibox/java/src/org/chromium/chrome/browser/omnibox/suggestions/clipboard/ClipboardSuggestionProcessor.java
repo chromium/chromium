@@ -69,7 +69,11 @@ public class ClipboardSuggestionProcessor extends BaseSuggestionViewProcessor {
         super.populateModel(input, suggestion, model, position);
 
         OmniboxResourceProvider resourceProvider = mUiContext.resourceProvider;
-        model.set(SuggestionViewProperties.IS_SEARCH_SUGGESTION, suggestion.isSearchSuggestion());
+        model.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                suggestion.isSearchSuggestion()
+                        ? SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION
+                        : SuggestionViewProperties.TextLine2ContentDisplayType.URL);
         SuggestionSpannable textLine1 = new SuggestionSpannable(suggestion.getDescription());
         applyTextColor(textLine1, resourceProvider.getSuggestionPrimaryTextColor());
         model.set(SuggestionViewProperties.TEXT_LINE_1_TEXT, textLine1);
