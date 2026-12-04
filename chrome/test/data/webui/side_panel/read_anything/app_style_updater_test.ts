@@ -1,7 +1,7 @@
 // Copyright 2024 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-import {AppStyleUpdater, Colors, HighlightGranularity, LineFocusType} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AppStyleUpdater, Colors, HighlightGranularity, LetterSpacing, LineFocusType, LineSpacing} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {AppElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertGT, assertNotEquals, assertStringContains} from 'chrome-untrusted://webui-test/chai_assert.js';
 
@@ -168,7 +168,7 @@ suite('AppStyleUpdater', () => {
   });
 
   test('line spacing depends on font size', () => {
-    visualBrowserProxy.lineSpacing = 10;
+    visualBrowserProxy.lineSpacing = LineSpacing.kStandard;
 
     setAppFontSize(10);
     updater.setLineSpacing();
@@ -184,12 +184,12 @@ suite('AppStyleUpdater', () => {
   test('paragraph spacing depends on line spacing', () => {
     setAppFontSize(10);
 
-    visualBrowserProxy.lineSpacing = 10;
+    visualBrowserProxy.lineSpacing = LineSpacing.kStandard;
     updater.setLineSpacing();
     const lineSpacing1 = parseInt(computeStyle('line-height'));
     const pSpacing1 = parseInt(computeStyle('--paragraph-spacing'));
 
-    visualBrowserProxy.lineSpacing = 16;
+    visualBrowserProxy.lineSpacing = LineSpacing.kVeryLoose;
     updater.setLineSpacing();
     const lineSpacing2 = parseInt(computeStyle('line-height'));
     const pSpacing2 = parseInt(computeStyle('--paragraph-spacing'));
@@ -200,25 +200,25 @@ suite('AppStyleUpdater', () => {
 
   test('letter spacing depends on font size', () => {
     setAppFontSize(10);
-    visualBrowserProxy.letterSpacing = 10;
+    visualBrowserProxy.letterSpacing = LetterSpacing.kWide;
     updater.setLetterSpacing();
-    assertEquals('100px', computeStyle('letter-spacing'));
+    assertEquals('20px', computeStyle('letter-spacing'));
 
     setAppFontSize(12);
-    visualBrowserProxy.letterSpacing = 16;
+    visualBrowserProxy.letterSpacing = LetterSpacing.kVeryWide;
     updater.setLetterSpacing();
-    assertEquals('192px', computeStyle('letter-spacing'));
+    assertEquals('36px', computeStyle('letter-spacing'));
   });
 
   test('word spacing depends on letter spacing', () => {
     setAppFontSize(10);
 
-    visualBrowserProxy.letterSpacing = 10;
+    visualBrowserProxy.letterSpacing = LetterSpacing.kWide;
     updater.setLetterSpacing();
     const letterSpacing1 = +computeStyle('letter-spacing').replace('px', '');
     const wordSpacing1 = +computeStyle('word-spacing').replace('px', '');
 
-    visualBrowserProxy.letterSpacing = 16;
+    visualBrowserProxy.letterSpacing = LetterSpacing.kVeryWide;
     updater.setLetterSpacing();
     const letterSpacing2 = +computeStyle('letter-spacing').replace('px', '');
     const wordSpacing2 = +computeStyle('word-spacing').replace('px', '');
@@ -1087,8 +1087,8 @@ suite('AppStyleUpdater', () => {
   test('setAllTextStyles updates all text styles', () => {
     setAppFontSize(10);
     visualBrowserProxy.fontSize = 2;
-    visualBrowserProxy.lineSpacing = 4;
-    visualBrowserProxy.letterSpacing = 3;
+    visualBrowserProxy.lineSpacing = LineSpacing.kVeryLoose;
+    visualBrowserProxy.letterSpacing = LetterSpacing.kVeryWide;
     visualBrowserProxy.fontName = 'Andika';
     visualBrowserProxy.colorTheme = Colors.kBlue;
     audioBrowserProxy.onHighlightGranularityChanged(HighlightGranularity.kOn);
@@ -1116,7 +1116,7 @@ suite('AppStyleUpdater', () => {
     updater.setAllTextStyles();
 
     assertEquals('20px', computeStyle('font-size'));
-    assertEquals('100px', computeStyle('line-height'));
+    assertEquals('80px', computeStyle('line-height'));
     assertEquals('60px', computeStyle('letter-spacing'));
     assertStringContains(
         computeStyle('font-family'), visualBrowserProxy.fontName);

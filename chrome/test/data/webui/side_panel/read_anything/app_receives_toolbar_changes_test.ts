@@ -6,7 +6,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {Colors, ContentType, HighlightGranularity, LineFocus, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingPresentationState, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingPresentationState, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
@@ -64,17 +64,17 @@ suite('AppReceivesToolbarChanges', () => {
     emitEvent(app, ToolbarEvent.FONT_SIZE, {detail: {data: increase}});
   }
 
-  function emitLineSpacing(spacingEnumValue: number): void {
+  function emitLineSpacing(spacingEnumValue: LineSpacing): void {
     emitEvent(
         app, ToolbarEvent.LINE_SPACING, {detail: {data: spacingEnumValue}});
   }
 
-  function emitLetterSpacing(spacingEnumValue: number): void {
+  function emitLetterSpacing(spacingEnumValue: LetterSpacing): void {
     emitEvent(
         app, ToolbarEvent.LETTER_SPACING, {detail: {data: spacingEnumValue}});
   }
 
-  function emitColorTheme(colorEnumValue: number): void {
+  function emitColorTheme(colorEnumValue: Colors): void {
     emitEvent(app, ToolbarEvent.THEME, {detail: {data: colorEnumValue}});
   }
 
@@ -82,7 +82,7 @@ suite('AppReceivesToolbarChanges', () => {
     emitEvent(app, ToolbarEvent.RATE, {detail: {data: rate}});
   }
 
-  function emitHighlight(granularity: number): void {
+  function emitHighlight(granularity: HighlightGranularity): void {
     emitEvent(
         app, ToolbarEvent.HIGHLIGHT_CHANGE, {detail: {data: granularity}});
   }
@@ -111,18 +111,29 @@ suite('AppReceivesToolbarChanges', () => {
   setup(() => setupApp());
 
   test('on letter spacing change container letter spacing updated', () => {
-    for (let letterSpacingEnum = 0; letterSpacingEnum < 4;
-         letterSpacingEnum++) {
-      emitLetterSpacing(letterSpacingEnum);
-      assertEquals(letterSpacingEnum, containerLetterSpacing());
+    const letterSpacings = [
+      LetterSpacing.kStandard,
+      LetterSpacing.kWide,
+      LetterSpacing.kVeryWide,
+    ];
+    for (const letterSpacing of letterSpacings) {
+      emitLetterSpacing(letterSpacing);
+      assertEquals(
+          visualBrowserProxy.getLetterSpacingValue(letterSpacing),
+          containerLetterSpacing());
     }
   });
 
   test('on line spacing change container line spacing updated', () => {
-    for (let lineSpacingEnum = 0; lineSpacingEnum < 4; lineSpacingEnum++) {
-      emitLineSpacing(lineSpacingEnum);
+    const lineSpacings = [
+      LineSpacing.kStandard,
+      LineSpacing.kLoose,
+      LineSpacing.kVeryLoose,
+    ];
+    for (const lineSpacing of lineSpacings) {
+      emitLineSpacing(lineSpacing);
       assertEquals(
-          visualBrowserProxy.getLineSpacingValue(lineSpacingEnum),
+          visualBrowserProxy.getLineSpacingValue(lineSpacing),
           containerLineSpacing());
     }
   });
@@ -883,23 +894,25 @@ suite('AppReceivesToolbarChanges', () => {
   });
 
   test('restoreSettingsFromPrefs updates styles', async () => {
-    visualBrowserProxy.letterSpacing = 1;  // wide
-    visualBrowserProxy.lineSpacing = 2;    // very loose
+    visualBrowserProxy.letterSpacing = LetterSpacing.kWide;
+    visualBrowserProxy.lineSpacing = LineSpacing.kVeryLoose;
     visualBrowserProxy.fontName = 'Serif';
 
     visualBrowserProxy.restoreSettingsFromPrefs.callListeners();
     await microtasksFinished();
 
     assertEquals(
-        visualBrowserProxy.getLetterSpacingValue(1), containerLetterSpacing());
+        visualBrowserProxy.getLetterSpacingValue(LetterSpacing.kWide),
+        containerLetterSpacing());
     assertEquals(
-        visualBrowserProxy.getLineSpacingValue(2), containerLineSpacing());
+        visualBrowserProxy.getLineSpacingValue(LineSpacing.kVeryLoose),
+        containerLineSpacing());
     assertFontsEqual(containerFont(), 'Serif');
   });
 
   test('restoreSettingsFromPrefs updates toolbar settings', async () => {
-    visualBrowserProxy.letterSpacing = 1;
-    visualBrowserProxy.lineSpacing = 2;
+    visualBrowserProxy.letterSpacing = LetterSpacing.kWide;
+    visualBrowserProxy.lineSpacing = LineSpacing.kVeryLoose;
     visualBrowserProxy.fontName = 'Serif';
     visualBrowserProxy.colorTheme = Colors.kDark;
     visualBrowserProxy.linksEnabled = false;
@@ -911,8 +924,8 @@ suite('AppReceivesToolbarChanges', () => {
     await microtasksFinished();
 
     const toolbar = app.$.toolbar;
-    assertEquals(1, toolbar.letterSpacing);
-    assertEquals(2, toolbar.lineSpacing);
+    assertEquals(LetterSpacing.kWide, toolbar.letterSpacing);
+    assertEquals(LineSpacing.kVeryLoose, toolbar.lineSpacing);
     assertEquals('Serif', toolbar.font);
     assertEquals(Colors.kDark, toolbar.theme);
     assertFalse(toolbar.linksEnabled);
@@ -1105,27 +1118,29 @@ suite('AppReceivesToolbarChanges', () => {
     });
 
     test('line spacing', async () => {
-      emitLineSpacing(2);
+      emitLineSpacing(LineSpacing.kLoose);
       await microtasksFinished();
 
       assertEquals(
-          2, await visualBrowserProxy.whenCalled('onLineSpacingChange'));
+          LineSpacing.kLoose,
+          await visualBrowserProxy.whenCalled('onLineSpacingChange'));
       assertEquals(
           ReadAnythingSettingsChange.LINE_HEIGHT_CHANGE,
           await metrics.whenCalled('recordTextSettingsChange'));
-      assertEquals(2, app.$.toolbar.lineSpacing);
+      assertEquals(LineSpacing.kLoose, app.$.toolbar.lineSpacing);
     });
 
     test('letter spacing', async () => {
-      emitLetterSpacing(2);
+      emitLetterSpacing(LetterSpacing.kWide);
       await microtasksFinished();
 
       assertEquals(
-          2, await visualBrowserProxy.whenCalled('onLetterSpacingChange'));
+          LetterSpacing.kWide,
+          await visualBrowserProxy.whenCalled('onLetterSpacingChange'));
       assertEquals(
           ReadAnythingSettingsChange.LETTER_SPACING_CHANGE,
           await metrics.whenCalled('recordTextSettingsChange'));
-      assertEquals(2, app.$.toolbar.letterSpacing);
+      assertEquals(LetterSpacing.kWide, app.$.toolbar.letterSpacing);
     });
 
     test('font', async () => {
