@@ -100,6 +100,20 @@ struct PresentationConnectionResult {
 // page will then set a PresentationController on the service to receive
 // updates.
 // The receiver part of the API is served by PresentationReceiverService.
+//
+// Frames sandboxed without 'allow-presentation' may bind this interface, but
+// may not use it to act as a presentation controller:
+// - ReconnectPresentation and Terminate are always treated as bad messages,
+//   since the Remote Playback API never calls them.
+// - ListenForScreenAvailability, StopListeningForScreenAvailability,
+//   StartPresentation and CloseConnection are treated as bad messages, unless
+//   at least one URL is provided and all of them use the remote-playback:
+//   scheme. The Remote Playback API is not gated on 'allow-presentation' and
+//   its requests are sent through this interface.
+// - SetDefaultPresentationUrls is ignored, since the renderer may send it
+//   regardless of the frame's sandbox flags.
+// - SetController is allowed, since the renderer sends it whenever this
+//   interface is first bound, including for the Remote Playback API.
 interface PresentationService {
   // Sets the PresentationController of the frame. This is called by the
   // controller page of a presentation to listen for screen availability and

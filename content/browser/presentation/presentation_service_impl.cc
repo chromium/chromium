@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -23,6 +24,8 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
+#include "third_party/blink/public/platform/modules/remoteplayback/remote_playback_source.h"
 
 using blink::mojom::PresentationConnectionState;
 using blink::mojom::PresentationError;
@@ -189,6 +192,11 @@ void PresentationServiceImpl::SetReceiver(
 
 void PresentationServiceImpl::ListenForScreenAvailability(const GURL& url) {
   DVLOG(2) << "ListenForScreenAvailability " << url.spec();
+  if (MaybeReportBadMessageForSandboxedFrame(AllowedApi::kRemotePlayback,
+                                             base::span_from_ref(url))) {
+    return;
+  }
+
   if (!controller_delegate_ || !url.is_valid()) {
     if (presentation_controller_remote_) {
       presentation_controller_remote_->OnScreenAvailabilityUpdated(
@@ -213,6 +221,11 @@ void PresentationServiceImpl::ListenForScreenAvailability(const GURL& url) {
 void PresentationServiceImpl::StopListeningForScreenAvailability(
     const GURL& url) {
   DVLOG(2) << "StopListeningForScreenAvailability " << url.spec();
+  if (MaybeReportBadMessageForSandboxedFrame(AllowedApi::kRemotePlayback,
+                                             base::span_from_ref(url))) {
+    return;
+  }
+
   if (!controller_delegate_)
     return;
 
@@ -229,6 +242,10 @@ void PresentationServiceImpl::StartPresentation(
     const std::vector<GURL>& presentation_urls,
     NewPresentationCallback callback) {
   DVLOG(2) << "StartPresentation";
+  if (MaybeReportBadMessageForSandboxedFrame(AllowedApi::kRemotePlayback,
+                                             presentation_urls)) {
+    return;
+  }
 
   if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kDisableGestureRequirementForPresentation) &&
@@ -277,6 +294,10 @@ void PresentationServiceImpl::ReconnectPresentation(
     const std::string& presentation_id,
     NewPresentationCallback callback) {
   DVLOG(2) << "ReconnectPresentation";
+  if (MaybeReportBadMessageForSandboxedFrame(AllowedApi::kNone)) {
+    return;
+  }
+
   if (!controller_delegate_) {
     std::move(callback).Run(
         /** PresentationConnectionResultPtr */ nullptr,
@@ -395,6 +416,14 @@ void PresentationServiceImpl::SetDefaultPresentationUrls(
   if (!controller_delegate_ || !is_outermost_document_)
     return;
 
+  // Blink forwards every assignment to navigator.presentation.defaultRequest,
+  // including null, regardless of the frame's sandbox flags, so ignore it for
+  // sandboxed frames rather than treat it as a bad message.
+  if (render_frame_host_->IsSandboxed(
+          network::mojom::WebSandboxFlags::kPresentationController)) {
+    return;
+  }
+
   if (default_presentation_urls_ == presentation_urls)
     return;
 
@@ -412,6 +441,11 @@ void PresentationServiceImpl::CloseConnection(
     const GURL& presentation_url,
     const std::string& presentation_id) {
   DVLOG(2) << "CloseConnection " << presentation_id;
+  if (MaybeReportBadMessageForSandboxedFrame(
+          AllowedApi::kRemotePlayback, base::span_from_ref(presentation_url))) {
+    return;
+  }
+
   if (controller_delegate_)
     controller_delegate_->CloseConnection(render_process_id_, render_frame_id_,
                                           presentation_id);
@@ -420,6 +454,10 @@ void PresentationServiceImpl::CloseConnection(
 void PresentationServiceImpl::Terminate(const GURL& presentation_url,
                                         const std::string& presentation_id) {
   DVLOG(2) << "Terminate " << presentation_id;
+  if (MaybeReportBadMessageForSandboxedFrame(AllowedApi::kNone)) {
+    return;
+  }
+
   if (controller_delegate_)
     controller_delegate_->Terminate(render_process_id_, render_frame_id_,
                                     presentation_id);
@@ -467,6 +505,32 @@ PresentationServiceImpl::GetPresentationServiceDelegate() {
   return receiver_delegate_
              ? static_cast<PresentationServiceDelegate*>(receiver_delegate_)
              : static_cast<PresentationServiceDelegate*>(controller_delegate_);
+}
+
+bool PresentationServiceImpl::MaybeReportBadMessageForSandboxedFrame(
+    AllowedApi allowed_api,
+    base::span<const GURL> presentation_urls) {
+  if (render_frame_host_->IsSandboxed(
+          network::mojom::WebSandboxFlags::kPresentationController)) {
+    // The Remote Playback API is not gated on the 'allow-presentation' sandbox
+    // token; its requests arrive through this interface with remote-playback:
+    // presentation URLs, e.g. when media controls monitor the availability of
+    // remote playback devices.
+    const bool is_remote_playback_request =
+        !presentation_urls.empty() &&
+        std::ranges::all_of(presentation_urls, [](const GURL& url) {
+          return url.SchemeIs(blink::kRemotePlaybackPresentationUrlScheme);
+        });
+    if (allowed_api == AllowedApi::kRemotePlayback &&
+        is_remote_playback_request) {
+      return false;
+    }
+    presentation_service_receivers_.ReportBadMessage(
+        "Presentation API is not allowed in a frame sandboxed without "
+        "'allow-presentation'.");
+    return true;
+  }
+  return false;
 }
 
 void PresentationServiceImpl::OnReceiverConnectionAvailable(

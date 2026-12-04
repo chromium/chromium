@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -119,6 +120,18 @@ class CONTENT_EXPORT PresentationServiceImpl
                            ReceiverDelegateOnSubFrame);
   FRIEND_TEST_ALL_PREFIXES(BackForwardCacheBrowserTest,
                            PresentationConnectionClosed);
+
+  // The API that a frame sandboxed without 'allow-presentation' may still use
+  // through a given PresentationService method.
+  enum class AllowedApi {
+    // The method is only used by the Presentation API, so such frames may
+    // never call it.
+    kNone,
+    // The method is also used by the Remote Playback API, which is not gated
+    // on 'allow-presentation', so such frames may call it with
+    // remote-playback: URLs.
+    kRemotePlayback,
+  };
 
   // Maximum number of pending ReconnectPresentation requests at any given time.
   static const int kMaxQueuedRequests = 10;
@@ -253,6 +266,19 @@ class CONTENT_EXPORT PresentationServiceImpl
   // Returns |controller_delegate| if current frame is controller frame; Returns
   // |receiver_delegate| if current frame is receiver frame.
   PresentationServiceDelegate* GetPresentationServiceDelegate();
+
+  // Reports a bad message if the frame is sandboxed without
+  // 'allow-presentation'. Blink doesn't let such frames construct a
+  // PresentationRequest, so they have no way to make Presentation API calls;
+  // only a compromised renderer would send them.
+  //
+  // If `allowed_api` is kRemotePlayback, requests are allowed when
+  // `presentation_urls` is non-empty and all URLs use the remote-playback:
+  // scheme (the Remote Playback API is not gated on 'allow-presentation').
+  // Returns true if ReportBadMessage was called to kill the renderer.
+  bool MaybeReportBadMessageForSandboxedFrame(
+      AllowedApi allowed_api,
+      base::span<const GURL> presentation_urls = {});
 
   // The RenderFrameHost associated with this object.
   const raw_ptr<RenderFrameHost> render_frame_host_;
