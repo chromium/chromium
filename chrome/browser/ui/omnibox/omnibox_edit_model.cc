@@ -3362,7 +3362,7 @@ void OmniboxEditModel::InitializeQueryContextualizerIfNeeded() {
 
   query_contextualizer_delegate_ =
       std::make_unique<contextual_tasks::DesktopQueryContextualizerDelegate>(
-          std::move(get_session_callback),
+          profile, std::move(get_session_callback),
           std::move(get_viewport_options_callback),
           contextual_tasks::ContextualTasksContextServiceFactory::GetForProfile(
               profile),

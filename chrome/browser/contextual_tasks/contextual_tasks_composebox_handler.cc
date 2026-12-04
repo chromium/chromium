@@ -248,6 +248,7 @@ ContextualTasksComposeboxHandler::ContextualTasksComposeboxHandler(
               profile)),
       desktop_delegate_(std::make_unique<
                         contextual_tasks::DesktopQueryContextualizerDelegate>(
+          profile,
           base::BindRepeating(
               &ContextualTasksComposeboxHandler::GetContextualSessionHandle,
               base::Unretained(this)),
@@ -1200,6 +1201,11 @@ void ContextualTasksComposeboxHandler::AddTabContext(
 
   const tabs::TabHandle handle = tabs::TabHandle(tab_id);
   tabs::TabInterface* const tab = handle.Get();
+  if (!tab || tab->GetProfile() != profile_) {
+    std::move(callback).Run(base::unexpected(
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError));
+    return;
+  }
 
   // The delay_upload flag is used to indicate that the tab was auto-added
   // via the composebox. In the contextual-tasks case, added tabs should be
@@ -1210,9 +1216,7 @@ void ContextualTasksComposeboxHandler::AddTabContext(
   if (delay_upload) {
     // Because the superclass method is not called if delay_upload is true,
     // RecordTabAddedMetric() needs to be called here explicitly.
-    if (tab) {
-      RecordTabAddedMetric(tab, /*is_tab_suggestion_chip=*/true);
-    }
+    RecordTabAddedMetric(tab, /*is_tab_suggestion_chip=*/true);
 
     // Create a new token for the tab and add it to the `delayed_tabs_` map.
     // Do not use session handle's CreateContextToken() since the tab context
@@ -1226,10 +1230,8 @@ void ContextualTasksComposeboxHandler::AddTabContext(
 
   // The tab was explicitly added by the user. Hence remove the URL from the
   // blocklist.
-  if (tab) {
-    web_ui_interface_->GetAutoSuggestionManager()->OnTabContextAdded(
-        tab->GetContents()->GetLastCommittedURL(), tab->IsActivated());
-  }
+  web_ui_interface_->GetAutoSuggestionManager()->OnTabContextAdded(
+      tab->GetContents()->GetLastCommittedURL(), tab->IsActivated());
 
   auto* contextual_session_handle = GetContextualSessionHandle();
   if (!contextual_session_handle) {
@@ -1238,14 +1240,12 @@ void ContextualTasksComposeboxHandler::AddTabContext(
     return;
   }
 
-  if (tab) {
-    // Associate the tab with the task as soon as it is attached as context.
-    auto task_id = web_ui_interface_->GetTaskId();
-    if (task_id.has_value() && contextual_tasks_service_) {
-      contextual_tasks_service_->AssociateTabWithTask(
-          task_id.value(),
-          sessions::SessionTabHelper::IdForTab(tab->GetContents()));
-    }
+  // Associate the tab with the task as soon as it is attached as context.
+  auto task_id = web_ui_interface_->GetTaskId();
+  if (task_id.has_value() && contextual_tasks_service_) {
+    contextual_tasks_service_->AssociateTabWithTask(
+        task_id.value(),
+        sessions::SessionTabHelper::IdForTab(tab->GetContents()));
   }
   auto token = contextual_session_handle->CreateContextToken();
 

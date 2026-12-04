@@ -473,7 +473,7 @@ void ContextualSearchboxHandler::GetTabPreview(int32_t tab_id,
 
   const tabs::TabHandle handle = tabs::TabHandle(tab_id);
   tabs::TabInterface* const tab = handle.Get();
-  if (!tab) {
+  if (!tab || tab->GetProfile() != profile_) {
     std::move(callback).Run(std::nullopt);
     return;
   }
@@ -515,6 +515,13 @@ ContextualSearchboxHandler::CreateTabPreviewEncodingOptions(
 void ContextualSearchboxHandler::WaitForTabFaviconLoad(
     int32_t tab_id,
     WaitForTabFaviconLoadCallback callback) {
+  const tabs::TabHandle handle = tabs::TabHandle(tab_id);
+  tabs::TabInterface* const tab = handle.Get();
+  if (!tab || tab->GetProfile() != profile_) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+
   tab_favicon_helper_->WaitForTabFaviconLoad(tab_id, std::move(callback));
 }
 
@@ -652,6 +659,7 @@ ContextualSearchboxHandler::ContextualSearchboxHandler(
   // cancelling any pending callbacks.
   desktop_delegate_ =
       std::make_unique<contextual_tasks::DesktopQueryContextualizerDelegate>(
+          profile,
           base::BindRepeating(
               &ContextualSearchboxHandler::GetContextualSessionHandle,
               base::Unretained(this)),
@@ -1334,7 +1342,12 @@ void ContextualSearchboxHandler::ContinueAddTabContext(
   // ContextualSessionHandle.
   const tabs::TabHandle handle = tabs::TabHandle(tab_id);
   tabs::TabInterface* const tab = handle.Get();
-  if (!tab) {
+  if (!tab || tab->GetProfile() != profile_) {
+    if (contextual_search::
+            ContextualSearchSessionHandle* contextual_session_handle =
+                GetContextualSessionHandle()) {
+      contextual_session_handle->RemoveUploadedContextToken(context_token);
+    }
     std::move(callback).Run(base::unexpected(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError));
     return;

@@ -521,6 +521,7 @@ ContextualTasksWebContentsUserData::ContextualTasksWebContentsUserData(
       // by `this`, so `base::Unretained` is safe.
       query_contextualizer_delegate_(std::make_unique<
                                      DesktopQueryContextualizerDelegate>(
+          Profile::FromBrowserContext(contents->GetBrowserContext()),
           base::BindRepeating(&ContextualTasksWebContentsUserData::
                                   GetOrCreateContextualSessionHandle,
                               base::Unretained(this)),

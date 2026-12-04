@@ -1041,6 +1041,33 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
+                       AddTabContext_RejectsTabFromDifferentProfile) {
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  tabs::TabInterface* incognito_tab =
+      TabListInterface::From(incognito_browser)->GetActiveTab();
+  ASSERT_NE(incognito_tab, nullptr);
+  ASSERT_NE(incognito_tab->GetProfile(), browser()->GetProfile());
+
+  for (bool delay_upload : {true, false}) {
+    SCOPED_TRACE(delay_upload ? "delay_upload" : "immediate_upload");
+    base::test::TestFuture<base::expected<
+        base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+        future;
+    static_cast<searchbox::mojom::PageHandler*>(handler_)->AddTabContext(
+        incognito_tab->GetHandle().raw_value(), delay_upload,
+        searchbox::mojom::TabAttachmentSource::kContextMenu,
+        future.GetCallback());
+    const base::expected<base::UnguessableToken,
+                         contextual_search::ContextUploadErrorType>& result =
+        future.Get();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(
+        result.error(),
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
                        AddTabContext_InvalidTabId) {
   base::RunLoop run_loop;
   static_cast<searchbox::mojom::PageHandler*>(handler_)->AddTabContext(

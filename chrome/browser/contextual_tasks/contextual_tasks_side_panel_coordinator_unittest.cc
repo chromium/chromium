@@ -445,6 +445,7 @@ class ContextualTasksSidePanelCoordinatorTest : public testing::Test {
                                                      base::NullCallback());
 
     ON_CALL(*tab, GetContents()).WillByDefault(Return(web_contents_ptr));
+    ON_CALL(*tab, GetProfile()).WillByDefault(Return(profile_.get()));
 
     auto host = std::make_unique<ui::UnownedUserDataHost>();
     ON_CALL(*tab, GetUnownedUserDataHost()).WillByDefault(ReturnRef(*host));
