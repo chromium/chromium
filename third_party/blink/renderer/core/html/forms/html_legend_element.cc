@@ -27,9 +27,13 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/forms/html_field_set_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 
 namespace blink {
 
@@ -37,11 +41,14 @@ HTMLLegendElement::HTMLLegendElement(Document& document)
     : HTMLElement(html_names::kLegendTag, document) {}
 
 HTMLElement* HTMLLegendElement::formForBinding() const {
-  // According to the specification, If the legend has a fieldset element as
-  // its parent, then the form attribute must return the same value as the
-  // form attribute on that fieldset element. Otherwise, it must return null.
-  if (auto* fieldset = DynamicTo<HTMLFieldSetElement>(parentNode()))
-    return fieldset->formForBinding();
+  auto* const parent = parentNode();
+  // A legend exposes its parent fieldset's or rangegroup's form, or null
+  // otherwise.
+  if (IsA<HTMLFieldSetElement>(parent) ||
+      (RuntimeEnabledFeatures::RangeGroupEnabled() &&
+       IsA<HTMLRangeGroupElement>(parent))) {
+    return To<HTMLFormControlElement>(parent)->formForBinding();
+  }
   return nullptr;
 }
 
