@@ -19,7 +19,6 @@ import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.collaboration.comments.CommentsService;
@@ -45,7 +44,7 @@ public class CommentsServiceFactoryTest {
                 () -> {
                     CommentsService commentsService =
                             CommentsServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     Assert.assertNotNull(commentsService);
                     Assert.assertEquals(commentsService, testService);
                 });
@@ -62,7 +61,7 @@ public class CommentsServiceFactoryTest {
                 () -> {
                     CommentsService commentsService =
                             CommentsServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     Assert.assertNotNull(commentsService);
                 });
     }

@@ -22,7 +22,6 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.collaboration.CollaborationControllerDelegate;
@@ -123,7 +122,7 @@ public class CollaborationServiceFactoryTest {
                     public void run() {
                         CollaborationService collaborationService =
                                 CollaborationServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile());
+                                        mActivityTestRule.getProfile(/* incognito= */ false));
                         Assert.assertTrue(collaborationService.isEmptyService());
                         Assert.assertEquals(collaborationService, testService);
 
@@ -161,7 +160,7 @@ public class CollaborationServiceFactoryTest {
                 () -> {
                     CollaborationService collaborationService =
                             CollaborationServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     Assert.assertFalse(collaborationService.isEmptyService());
                 });
     }
@@ -177,7 +176,7 @@ public class CollaborationServiceFactoryTest {
                 () -> {
                     CollaborationService collaborationService =
                             CollaborationServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     Assert.assertTrue(collaborationService.isEmptyService());
                 });
     }
