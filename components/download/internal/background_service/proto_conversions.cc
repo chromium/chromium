@@ -226,6 +226,7 @@ SchedulingParams ProtoConversions::SchedulingParamsFromProto(
       NetworkRequirementsFromProto(proto.network_requirements());
   scheduling_params.battery_requirements =
       BatteryRequirementsFromProto(proto.battery_requirements());
+  scheduling_params.pause_on_navigation = proto.pause_on_navigation();
 
   return scheduling_params;
 }
@@ -239,6 +240,7 @@ void ProtoConversions::SchedulingParamsToProto(
       NetworkRequirementsToProto(scheduling_params.network_requirements));
   proto->set_battery_requirements(
       BatteryRequirementsToProto(scheduling_params.battery_requirements));
+  proto->set_pause_on_navigation(scheduling_params.pause_on_navigation);
 }
 
 RequestParams ProtoConversions::RequestParamsFromProto(

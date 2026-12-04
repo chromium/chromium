@@ -12,4 +12,7 @@ BASE_FEATURE(kDownloadServiceFeature,
 
 BASE_FEATURE(kBackgroundFetchCorsEnforcement, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kPausePredictionModelDownloadsDuringNavigation,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace download

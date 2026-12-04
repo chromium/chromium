@@ -337,7 +337,9 @@ MATCHER_P(SchedulingParamsEq, expected_params, "") {
          arg.scheduling_params.battery_requirements ==
              expected_params.battery_requirements &&
          arg.scheduling_params.network_requirements ==
-             expected_params.network_requirements;
+             expected_params.network_requirements &&
+         arg.scheduling_params.pause_on_navigation ==
+             expected_params.pause_on_navigation;
 }
 
 TEST_F(PredictionModelDownloadManagerTest,
@@ -348,6 +350,7 @@ TEST_F(PredictionModelDownloadManagerTest,
       download::SchedulingParams::BatteryRequirements::BATTERY_INSENSITIVE;
   scheduling_params.network_requirements =
       download::SchedulingParams::NetworkRequirements::NONE;
+  scheduling_params.pause_on_navigation = true;
 
   EXPECT_CALL(*download_service(),
               StartDownload_(SchedulingParamsEq(scheduling_params)));
@@ -365,8 +368,11 @@ TEST_F(PredictionModelDownloadManagerTest,
   scheduling_params.network_requirements =
       download::SchedulingParams::NetworkRequirements::UNMETERED;
 
+  download::SchedulingParams expected_params = scheduling_params;
+  expected_params.pause_on_navigation = true;
+
   EXPECT_CALL(*download_service(),
-              StartDownload_(SchedulingParamsEq(scheduling_params)));
+              StartDownload_(SchedulingParamsEq(expected_params)));
   download_manager()->StartDownload(
       GURL("someurl"), proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD,
       scheduling_params);
@@ -399,6 +405,7 @@ TEST_F(PredictionModelDownloadManagerTest,
       download::SchedulingParams::BatteryRequirements::BATTERY_INSENSITIVE);
   EXPECT_EQ(download_params.scheduling_params.network_requirements,
             download::SchedulingParams::NetworkRequirements::NONE);
+  EXPECT_TRUE(download_params.scheduling_params.pause_on_navigation);
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.PredictionModelDownloadManager.State.PainfulPageLoad",
       PredictionModelDownloadManager::PredictionModelDownloadState::kRequested,

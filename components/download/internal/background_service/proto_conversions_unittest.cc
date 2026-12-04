@@ -84,6 +84,7 @@ TEST_F(ProtoConversionsTest, SchedulingParamsConversion) {
       SchedulingParams::NetworkRequirements::OPTIMISTIC;
   expected.battery_requirements =
       SchedulingParams::BatteryRequirements::BATTERY_SENSITIVE;
+  expected.pause_on_navigation = true;
 
   protodb::SchedulingParams proto;
   SchedulingParamsToProto(expected, &proto);
@@ -94,6 +95,7 @@ TEST_F(ProtoConversionsTest, SchedulingParamsConversion) {
             actual.network_requirements);
   EXPECT_EQ(SchedulingParams::BatteryRequirements::BATTERY_SENSITIVE,
             actual.battery_requirements);
+  EXPECT_TRUE(actual.pause_on_navigation);
 }
 
 TEST_F(ProtoConversionsTest, RequestParamsWithHeadersConversion) {

@@ -214,9 +214,10 @@ class ControllerImpl : public Controller,
   // reached maximum.
   void ActivateMoreDownloads();
 
-  // Whether the download should be paused or postponed in case of an active
-  // navigation is in progress.
-  bool ShouldBlockDownloadOnNavigation(Entry* entry);
+  // Returns whether the download should be paused or postponed while a
+  // navigation is in progress. `already_blocked` avoids querying experiment
+  // flags when another condition already blocks the download.
+  bool ShouldBlockDownloadOnNavigation(Entry* entry, bool already_blocked);
 
   void RemoveCleanupEligibleDownloads();
 

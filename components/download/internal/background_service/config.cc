@@ -68,12 +68,6 @@ const base::TimeDelta kDefaultNetworkStartupDelayBackgroundTask =
 // disconnected to connected.
 const base::TimeDelta kDefaultNetworkChangeDelay = base::Seconds(5);
 
-// The default delay to notify the observer after a navigation completes.
-const base::TimeDelta kDefaultNavigationCompletionDelay = base::Seconds(30);
-
-// The default timeout for a navigation.
-const base::TimeDelta kDefaultNavigationTimeoutDelay = base::Seconds(300);
-
 // The default timeout for a pending upload.
 const base::TimeDelta kDefaultPendingUploadTimeoutDelay = base::Seconds(30);
 

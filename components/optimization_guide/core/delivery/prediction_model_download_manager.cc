@@ -190,6 +190,7 @@ void PredictionModelDownloadManager::StartDownload(
     download_params.scheduling_params.network_requirements =
         download::SchedulingParams::NetworkRequirements::NONE;
   }
+  download_params.scheduling_params.pause_on_navigation = true;
 
   download::BackgroundDownloadService* download_service =
       download_service_tracker_->GetBackgroundDownloadService();

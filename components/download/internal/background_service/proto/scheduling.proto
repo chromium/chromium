@@ -41,4 +41,5 @@ message SchedulingParams {
   optional Priority priority = 3;
   optional NetworkRequirements network_requirements = 4;
   optional BatteryRequirements battery_requirements = 5;
+  optional bool pause_on_navigation = 6;
 }

@@ -7,11 +7,15 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/single_thread_task_runner.h"
+#include "components/download/internal/background_service/config.h"
 
 namespace download {
 
 NavigationMonitorImpl::NavigationMonitorImpl()
-    : observer_(nullptr), current_navigation_count_(0) {}
+    : observer_(nullptr),
+      current_navigation_count_(0),
+      navigation_completion_delay_(kDefaultNavigationCompletionDelay),
+      navigation_timeout_delay_(kDefaultNavigationTimeoutDelay) {}
 
 NavigationMonitorImpl::~NavigationMonitorImpl() = default;
 

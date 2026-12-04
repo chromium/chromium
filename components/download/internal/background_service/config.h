@@ -62,6 +62,14 @@ constexpr char kNetworkStartupDelayBackgroundTaskMsConfig[] =
 // milliseconds.
 constexpr char kNetworkChangeDelayMsConfig[] = "network_change_delay_ms";
 
+// Default delay to notify the observer after a navigation completes.
+inline constexpr base::TimeDelta kDefaultNavigationCompletionDelay =
+    base::Seconds(30);
+
+// Default timeout for a navigation.
+inline constexpr base::TimeDelta kDefaultNavigationTimeoutDelay =
+    base::Seconds(300);
+
 // Configuration name for the download resumption delay after a navigation
 // completes, measured in seconds.
 constexpr char kNavigationCompletionDelaySecondsConfig[] =

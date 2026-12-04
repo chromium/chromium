@@ -19,6 +19,11 @@ BASE_DECLARE_FEATURE(kDownloadServiceFeature);
 COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
 BASE_DECLARE_FEATURE(kBackgroundFetchCorsEnforcement);
 
+// Pauses high-priority prediction model downloads while a page navigation is in
+// progress.
+COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
+BASE_DECLARE_FEATURE(kPausePredictionModelDownloadsDuringNavigation);
+
 }  // namespace download
 
 #endif  // COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE_FEATURES_H_

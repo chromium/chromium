@@ -2,14 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/memory/raw_ptr.h"
 #include "components/download/internal/background_service/navigation_monitor_impl.h"
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/test_mock_time_task_runner.h"
+#include "components/download/internal/background_service/config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -185,6 +186,19 @@ TEST_F(NavigationMonitorImplTest, NavigationSpacedApartLongTime) {
   observer_->VerifyNavigationStateAt(true, 80);
   observer_->VerifyNavigationStateAt(false, 100);
   WaitUntilDone();
+}
+
+TEST_F(NavigationMonitorImplTest, NavigationStartedBeforeConfigure) {
+  auto unconfigured_monitor = std::make_unique<NavigationMonitorImpl>();
+
+  unconfigured_monitor->OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  task_runner_->RunUntilIdle();
+
+  EXPECT_TRUE(unconfigured_monitor->IsNavigationInProgress());
+
+  task_runner_->FastForwardBy(kDefaultNavigationTimeoutDelay);
+
+  EXPECT_FALSE(unconfigured_monitor->IsNavigationInProgress());
 }
 
 }  // namespace

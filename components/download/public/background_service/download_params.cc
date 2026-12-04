@@ -19,7 +19,8 @@ SchedulingParams::SchedulingParams()
 bool SchedulingParams::operator==(const SchedulingParams& rhs) const {
   return network_requirements == rhs.network_requirements &&
          battery_requirements == rhs.battery_requirements &&
-         priority == rhs.priority && cancel_time == rhs.cancel_time;
+         priority == rhs.priority && cancel_time == rhs.cancel_time &&
+         pause_on_navigation == rhs.pause_on_navigation;
 }
 
 RequestParams::RequestParams()

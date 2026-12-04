@@ -8,13 +8,17 @@
 
 #include <algorithm>
 #include <memory>
+#include <string_view>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/metrics/field_trial.h"
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/test/test_simple_task_runner.h"
 #include "base/uuid.h"
@@ -33,6 +37,7 @@
 #include "components/download/internal/background_service/test/test_device_status_listener.h"
 #include "components/download/internal/background_service/test/test_download_driver.h"
 #include "components/download/internal/background_service/test/test_store.h"
+#include "components/download/public/background_service/features.h"
 #include "components/download/public/background_service/test/empty_client.h"
 #include "components/download/public/background_service/test/empty_logger.h"
 #include "components/download/public/background_service/test/mock_client.h"
@@ -122,6 +127,25 @@ class MockScheduler : public Scheduler {
 
   MOCK_METHOD1(Reschedule, void(const Model::EntryList&));
   MOCK_METHOD2(Next, Entry*(const Model::EntryList&, const DeviceStatus&));
+};
+
+class ScopedPauseModelTrial {
+ public:
+  ScopedPauseModelTrial(base::FeatureList::OverrideState override_state,
+                        std::string_view trial_name) {
+    outer_scope_.InitWithEmptyFeatureAndFieldTrialLists();
+    auto feature_list = std::make_unique<base::FeatureList>();
+    base::FieldTrial* trial =
+        base::FieldTrialList::CreateFieldTrial(trial_name, "Group");
+    feature_list->RegisterFieldTrialOverride(
+        kPausePredictionModelDownloadsDuringNavigation.name, override_state,
+        trial);
+    feature_scope_.InitWithFeatureList(std::move(feature_list));
+  }
+
+ private:
+  base::test::ScopedFeatureList outer_scope_;
+  base::test::ScopedFeatureList feature_scope_;
 };
 
 class DownloadServiceControllerImplTest : public testing::Test {
@@ -222,6 +246,29 @@ class DownloadServiceControllerImplTest : public testing::Test {
     params.guid = base::Uuid::GenerateRandomV4().AsLowercaseString();
     params.callback = start_callback_;
     return params;
+  }
+
+  Entry BuildActiveEntry(DownloadClient client,
+                         SchedulingParams::Priority priority,
+                         bool pause_on_navigation = false) {
+    Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+    entry.client = client;
+    entry.scheduling_params.priority = priority;
+    entry.scheduling_params.pause_on_navigation = pause_on_navigation;
+    return entry;
+  }
+
+  void InitReadyController(std::vector<Entry> entries,
+                           std::vector<DriverEntry> dentries,
+                           DeviceStatus device_status) {
+    device_status_listener_->SetDeviceStatus(device_status);
+    driver_->AddTestData(dentries);
+    InitializeController();
+    store_->TriggerInit(true, std::make_unique<std::vector<Entry>>(entries));
+    file_monitor_->TriggerInit(true);
+    store_->AutomaticallyTriggerAllFutureCallbacks(true);
+    driver_->MakeReady();
+    task_runner_->RunUntilIdle();
   }
 
   MOCK_METHOD2(StartCallback,
@@ -2113,6 +2160,118 @@ TEST_F(DownloadServiceControllerImplTest, CleanupTaskQueuesAfterFinish) {
               ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
       .Times(1);
   controller_->OnStopScheduledTask(DownloadTaskType::CLEANUP_TASK);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       PauseNewHighPriorityDownloadDuringNavigation) {
+  ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+                              "PauseModelTrial");
+  Entry entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+
+  InitReadyController(
+      {entry}, {},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  task_runner_->FastForwardBy(config_->navigation_completion_delay);
+
+  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       PauseResumableHighPriorityDownloadDuringNavigation) {
+  ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+                              "PauseModelTrial");
+  Entry entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.can_resume = true;
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  task_runner_->RunUntilIdle();
+
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
+  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
+  EXPECT_TRUE(driver_->Find(entry.guid)->paused);
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  task_runner_->FastForwardBy(config_->navigation_completion_delay);
+
+  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       HighPriorityDownloadNotPausedWhenFeatureDisabled) {
+  ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_DISABLE_FEATURE,
+                              "PauseModelTrial");
+  Entry entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+
+  InitReadyController(
+      {entry}, {},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
+  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       PauseOnNavigationFeatureNotQueriedOutsideCollision) {
+  ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+                              "PauseModelTrial");
+  Entry opt_out_entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/false);
+  Entry ui_priority_entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::UI,
+                       /*pause_on_navigation=*/true);
+  Entry non_resumable_entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  DriverEntry non_resumable_dentry =
+      BuildDriverEntry(non_resumable_entry, DriverEntry::State::IN_PROGRESS);
+  non_resumable_dentry.can_resume = false;
+  Entry unmetered_entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  unmetered_entry.scheduling_params.network_requirements =
+      SchedulingParams::NetworkRequirements::UNMETERED;
+  Entry paused_entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  paused_entry.state = Entry::State::PAUSED;
+  InitReadyController(
+      {opt_out_entry, ui_priority_entry, non_resumable_entry, unmetered_entry,
+       paused_entry},
+      {non_resumable_dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::METERED));
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  task_runner_->RunUntilIdle();
+
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
+  ASSERT_TRUE(driver_->Find(opt_out_entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(opt_out_entry.guid)->paused);
+  ASSERT_TRUE(driver_->Find(ui_priority_entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(ui_priority_entry.guid)->paused);
+  ASSERT_TRUE(driver_->Find(non_resumable_entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(non_resumable_entry.guid)->paused);
 }
 
 }  // namespace download

@@ -10,6 +10,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -33,6 +34,7 @@
 #include "components/download/network/download_http_utils.h"
 #include "components/download/public/background_service/client.h"
 #include "components/download/public/background_service/download_metadata.h"
+#include "components/download/public/background_service/features.h"
 #include "components/download/public/background_service/navigation_monitor.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request_body.h"
@@ -1142,8 +1144,9 @@ DownloadBlockageStatus ControllerImpl::IsDownloadBlocked(Entry* entry) {
       !externally_active_downloads_.empty() &&
       entry->scheduling_params.priority <= SchedulingParams::Priority::NORMAL;
 
-  status.blocked_by_navigation = ShouldBlockDownloadOnNavigation(entry);
   status.entry_not_active = entry->state != Entry::State::ACTIVE;
+  status.blocked_by_navigation =
+      ShouldBlockDownloadOnNavigation(entry, status.IsBlocked());
   return status;
 }
 
@@ -1401,19 +1404,33 @@ void ControllerImpl::OnNavigationEvent() {
   UpdateDriverStates();
 }
 
-bool ControllerImpl::ShouldBlockDownloadOnNavigation(Entry* entry) {
-  if (!navigation_monitor_->IsNavigationInProgress())
+bool ControllerImpl::ShouldBlockDownloadOnNavigation(Entry* entry,
+                                                     bool already_blocked) {
+  if (!navigation_monitor_->IsNavigationInProgress()) {
     return false;
-
-  bool pausable_priority =
-      entry->scheduling_params.priority <= SchedulingParams::Priority::NORMAL;
+  }
 
   std::optional<DriverEntry> driver_entry = driver_->Find(entry->guid);
-  bool new_download = !driver_entry.has_value();
-  bool resumable_download =
+  const bool new_download = !driver_entry.has_value();
+  const bool resumable_download =
       driver_entry.has_value() && driver_entry->can_resume;
+  if (!new_download && !resumable_download) {
+    return false;
+  }
 
-  return pausable_priority && (new_download || resumable_download);
+  if (entry->scheduling_params.priority <= SchedulingParams::Priority::NORMAL) {
+    return true;
+  }
+
+  // Query the feature only when pausing on navigation would actually change
+  // behavior, so ACTIVATE_ON_QUERY trials enroll only colliding sessions
+  // symmetrically across arms.
+  return !already_blocked &&
+         entry->scheduling_params.priority ==
+             SchedulingParams::Priority::HIGH &&
+         entry->scheduling_params.pause_on_navigation &&
+         base::FeatureList::IsEnabled(
+             kPausePredictionModelDownloadsDuringNavigation);
 }
 
 void ControllerImpl::HandleExternalDownload(const std::string& guid,
