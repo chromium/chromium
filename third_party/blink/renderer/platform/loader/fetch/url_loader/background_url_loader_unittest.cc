@@ -5,15 +5,18 @@
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/background_url_loader.h"
 
 #include <atomic>
+#include <string_view>
 #include <variant>
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
+#include "base/strings/string_view_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
@@ -1399,6 +1402,95 @@ TEST_F(BackgroundResourceFecherTest,
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
   allow_cancel_event.Signal();
   task_environment_.RunUntilIdle();
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BufferIncomingExceedLimitThenResumePreservesFullBody) {
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto background_url_loader =
+      CreateBackgroundURLLoaderAndStart(CreateTestRequest(), &client);
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(CreateTestResponse(),
+                                          std::move(consumer_handle),
+                                          /*cached_metadata=*/std::nullopt);
+  task_environment_.RunUntilIdle();
+
+  auto write_chunk = [&](std::string_view chunk) {
+    size_t written = 0;
+    ASSERT_EQ(MOJO_RESULT_OK,
+              producer_handle->WriteData(base::as_byte_span(chunk),
+                                         MOJO_WRITE_DATA_FLAG_NONE, written));
+    EXPECT_EQ(chunk.size(), written);
+  };
+
+  const std::string chunk1(kMaxBufferedBytesPerProcess + 1, 'a');
+  const std::string chunk2 = "tail_chunk";
+  const std::string chunk3 = "_end";
+
+  // Exceed the per-process buffer limit on the background thread while frozen.
+  write_chunk(chunk1);
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(
+      BackForwardCacheBufferLimitTracker::Get().IsUnderPerProcessBufferLimit());
+  EXPECT_EQ(chunk1.size(), BackForwardCacheBufferLimitTracker::Get()
+                               .total_bytes_buffered_for_testing());
+
+  // Additional data arrives while still frozen and already over the limit;
+  // draining stays paused so no additional bytes are accounted.
+  write_chunk(chunk2);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(chunk1.size(), BackForwardCacheBufferLimitTracker::Get()
+                               .total_bytes_buffered_for_testing());
+
+  // Resume before eviction runs on the main thread.
+  background_url_loader->Freeze(LoaderFreezeMode::kNone);
+  write_chunk(chunk3);
+  producer_handle.reset();
+  loader_client_remote->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
+  ASSERT_TRUE(client.response());
+  ASSERT_TRUE(client.response_body_handle());
+
+  std::string received_body;
+  while (true) {
+    base::span<const uint8_t> available;
+    MojoResult rv = client.response_body_handle()->BeginReadData(
+        MOJO_READ_DATA_FLAG_NONE, available);
+    if (rv == MOJO_RESULT_OK) {
+      received_body.append(base::as_string_view(available));
+      ASSERT_EQ(MOJO_RESULT_OK,
+                client.response_body_handle()->EndReadData(available.size()));
+    } else if (rv == MOJO_RESULT_SHOULD_WAIT) {
+      task_environment_.RunUntilIdle();
+      unfreezable_task_runner_->RunUntilIdle();
+    } else {
+      ASSERT_EQ(MOJO_RESULT_FAILED_PRECONDITION, rv);
+      break;
+    }
+  }
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+
+  EXPECT_TRUE(client.did_finish());
+  EXPECT_FALSE(client.error());
+  EXPECT_EQ(chunk1 + chunk2 + chunk3, received_body);
 }
 
 TEST_F(BackgroundResourceFecherTest, ChangePriority) {

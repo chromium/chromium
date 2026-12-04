@@ -4,10 +4,13 @@
 
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/mojo_url_loader_client.h"
 
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/byte_size.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
@@ -239,15 +242,28 @@ class WebMojoURLLoaderClientTest : public ::testing::Test,
     }
   }
 
-  void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason) {
-    evicted_reason_ = reason;
-  }
-
   void SetMaxBufferedBytesPerProcess(size_t max_bytes) {
     size_t previous = BackForwardCacheBufferLimitTracker::Get()
                           .SetMaxBufferedBytesPerProcessForTesting(max_bytes);
     if (!previous_max_buffered_bytes_per_process_.has_value()) {
       previous_max_buffered_bytes_per_process_ = previous;
+    }
+  }
+
+  static void WriteChunk(mojo::ScopedDataPipeProducerHandle& producer_handle,
+                         std::string_view chunk) {
+    size_t actually_written_bytes = 0;
+    ASSERT_EQ(MOJO_RESULT_OK,
+              producer_handle->WriteData(base::as_byte_span(chunk),
+                                         MOJO_WRITE_DATA_FLAG_NONE,
+                                         actually_written_bytes));
+    EXPECT_EQ(chunk.size(), actually_written_bytes);
+  }
+
+  void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason) {
+    evicted_reason_ = reason;
+    if (on_evict_callback_) {
+      std::move(on_evict_callback_).Run();
     }
   }
 
@@ -296,6 +312,7 @@ class WebMojoURLLoaderClientTest : public ::testing::Test,
   int request_id_ = 0;
   mojo::Remote<network::mojom::URLLoaderClient> url_loader_client_;
   std::optional<mojom::blink::RendererEvictionReason> evicted_reason_;
+  base::OnceClosure on_evict_callback_;
   std::optional<size_t> previous_max_buffered_bytes_per_process_;
 };
 
@@ -1040,6 +1057,442 @@ TEST_P(WebMojoURLLoaderClientTest,
                     .total_bytes_buffered_for_testing());
   EXPECT_EQ(mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit,
             evicted_reason_);
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheExceedingLimitPreservesAllChunks) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  constexpr size_t kLimit = 10;
+  SetMaxBufferedBytesPerProcess(kLimit);
+  auto& tracker = BackForwardCacheBufferLimitTracker::Get();
+  BackForwardCacheBufferLimitTracker::ScopedBufferedBytes pre_buffered;
+  pre_buffered.Add(kLimit + 1);
+  ASSERT_FALSE(tracker.IsUnderPerProcessBufferLimit());
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  // Write the first chunk while frozen and already above the process limit.
+  // Eviction should be requested without consuming or dropping the chunk.
+  WriteChunk(producer_handle, "chunk1_");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(evicted_reason_,
+            mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
+  EXPECT_EQ(kLimit + 1, BackForwardCacheBufferLimitTracker::Get()
+                            .total_bytes_buffered_for_testing());
+
+  // Resume and write a second chunk. Both chunk1_ and chunk2_ must be intact.
+  client_->Freeze(LoaderFreezeMode::kNone);
+  WriteChunk(producer_handle, "chunk2_");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(context_->received_response);
+  EXPECT_EQ("chunk1_chunk2_", GetRequestPeerContextBody(context_));
+
+  // Freeze again while still above limit and write a third chunk.
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  WriteChunk(producer_handle, "chunk3_");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(kLimit + 1, BackForwardCacheBufferLimitTracker::Get()
+                            .total_bytes_buffered_for_testing());
+
+  // Resume, write final chunk, and complete.
+  client_->Freeze(LoaderFreezeMode::kNone);
+  WriteChunk(producer_handle, "chunk4");
+  producer_handle.reset();
+  url_loader_client_->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(context_->complete);
+  EXPECT_EQ(net::OK, context_->completion_status.error_code);
+  EXPECT_EQ("chunk1_chunk2_chunk3_chunk4", GetRequestPeerContextBody(context_));
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheCrossingLimitPausesWithoutDropping) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  SetMaxBufferedBytesPerProcess(4);
+  ASSERT_TRUE(
+      BackForwardCacheBufferLimitTracker::Get().IsUnderPerProcessBufferLimit());
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  // First chunk crosses the process-wide buffer limit.
+  WriteChunk(producer_handle, "12345678");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(evicted_reason_,
+            mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
+  EXPECT_EQ(8u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+
+  // Second chunk written while still frozen must not be consumed or dropped.
+  WriteChunk(producer_handle, "_second_chunk");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(8u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+
+  // Resuming delivers both chunks intact before completing.
+  producer_handle.reset();
+  url_loader_client_->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+  client_->Freeze(LoaderFreezeMode::kNone);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(context_->received_response);
+  EXPECT_TRUE(context_->complete);
+  EXPECT_EQ(net::OK, context_->completion_status.error_code);
+  EXPECT_EQ("12345678_second_chunk", GetRequestPeerContextBody(context_));
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheToStrictPausesAndResumesLosslessly) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  url_loader_client_->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+  base::RunLoop().RunUntilIdle();
+
+  WriteChunk(producer_handle, "first-");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(6u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+
+  // Transition to strict freeze; buffered bytes are released and subsequent
+  // bytes pause without counting.
+  client_->Freeze(LoaderFreezeMode::kStrict);
+  WriteChunk(producer_handle, "second-");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_FALSE(context_->received_response);
+  EXPECT_FALSE(context_->complete);
+
+  // Transition back to kBufferIncoming, then resume to kNone.
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  WriteChunk(producer_handle, "third-");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(13u, BackForwardCacheBufferLimitTracker::Get()
+                     .total_bytes_buffered_for_testing());
+
+  client_->Freeze(LoaderFreezeMode::kNone);
+  WriteChunk(producer_handle, "fourth");
+  producer_handle.reset();
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(context_->received_response);
+  EXPECT_TRUE(context_->complete);
+  EXPECT_EQ(net::OK, context_->completion_status.error_code);
+  EXPECT_EQ("first-second-third-fourth", GetRequestPeerContextBody(context_));
+}
+
+TEST_P(
+    WebMojoURLLoaderClientTest,
+    DeferredWithBackForwardCacheOnCompleteWaitsForActiveBodyBufferAfterResume) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  WriteChunk(producer_handle, "part1_");
+  base::RunLoop().RunUntilIdle();
+
+  // Resume before OnComplete arrives so DeferredOnReceiveResponse is flushed
+  // and deferred_messages_ becomes empty while BodyBuffer is still active.
+  client_->Freeze(LoaderFreezeMode::kNone);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(context_->received_response);
+  EXPECT_FALSE(context_->complete);
+  EXPECT_EQ("part1_", GetRequestPeerContextBody(context_));
+
+  // OnComplete(net::OK) arriving while BodyBuffer is still active must be
+  // deferred until all body bytes have been drained and the producer closes.
+  url_loader_client_->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(context_->complete);
+
+  WriteChunk(producer_handle, "part2");
+  producer_handle.reset();
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(context_->complete);
+  EXPECT_EQ(net::OK, context_->completion_status.error_code);
+  EXPECT_EQ("part1_part2", GetRequestPeerContextBody(context_));
+}
+
+TEST_P(
+    WebMojoURLLoaderClientTest,
+    DeferredWithBackForwardCacheOnCompleteErrorDispatchesImmediatelyWhenBackpressured) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  // Fill BodyBuffer beyond the default 64 KiB pipe capacity so `writable_`
+  // parks in MOJO_RESULT_SHOULD_WAIT while unread.
+  const size_t body_size = 70000;
+  size_t bytes_remaining = body_size;
+  std::string body(body_size, '*');
+  while (bytes_remaining > 0) {
+    base::span<const uint8_t> bytes =
+        base::as_byte_span(body).last(bytes_remaining);
+    size_t actually_written_bytes = 0;
+    MojoResult result = producer_handle->WriteData(
+        bytes, MOJO_WRITE_DATA_FLAG_NONE, actually_written_bytes);
+    if (result == MOJO_RESULT_SHOULD_WAIT) {
+      base::RunLoop().RunUntilIdle();
+      continue;
+    }
+    ASSERT_EQ(MOJO_RESULT_OK, result);
+    bytes_remaining -= actually_written_bytes;
+  }
+  base::RunLoop().RunUntilIdle();
+
+  // Unfreeze without reading `context_->body_handle` so BodyBuffer stays
+  // active under backpressure.
+  client_->Freeze(LoaderFreezeMode::kNone);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(context_->received_response);
+  EXPECT_FALSE(context_->complete);
+
+  // An error completion must dispatch immediately instead of waiting on the
+  // backpressured body buffer, and stop draining upstream.
+  url_loader_client_->OnComplete(
+      network::URLLoaderCompletionStatus(net::ERR_CONNECTION_RESET));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(context_->complete);
+  EXPECT_EQ(net::ERR_CONNECTION_RESET, context_->completion_status.error_code);
+
+  size_t actually_written_bytes = 0;
+  EXPECT_EQ(MOJO_RESULT_FAILED_PRECONDITION,
+            producer_handle->WriteData(base::byte_span_from_cstring("extra"),
+                                       MOJO_WRITE_DATA_FLAG_NONE,
+                                       actually_written_bytes));
+}
+
+TEST_P(
+    WebMojoURLLoaderClientTest,
+    DeferredWithBackForwardCacheFrozenErrorDispatchesImmediatelyOnResumeWhenBackpressured) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  // Fill BodyBuffer beyond the default 64 KiB pipe capacity so `writable_`
+  // parks in MOJO_RESULT_SHOULD_WAIT while frozen.
+  const size_t body_size = 70000;
+  size_t bytes_remaining = body_size;
+  std::string body(body_size, '*');
+  while (bytes_remaining > 0) {
+    base::span<const uint8_t> bytes =
+        base::as_byte_span(body).last(bytes_remaining);
+    size_t actually_written_bytes = 0;
+    MojoResult result = producer_handle->WriteData(
+        bytes, MOJO_WRITE_DATA_FLAG_NONE, actually_written_bytes);
+    if (result == MOJO_RESULT_SHOULD_WAIT) {
+      base::RunLoop().RunUntilIdle();
+      continue;
+    }
+    ASSERT_EQ(MOJO_RESULT_OK, result);
+    bytes_remaining -= actually_written_bytes;
+  }
+  base::RunLoop().RunUntilIdle();
+
+  // Error arrives while still frozen: BodyBuffer must be torn down immediately
+  // so no further reads occur and resuming dispatches the error without
+  // stalling on consumer backpressure.
+  url_loader_client_->OnComplete(
+      network::URLLoaderCompletionStatus(net::ERR_CONNECTION_RESET));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(context_->complete);
+
+  size_t actually_written_bytes = 0;
+  EXPECT_EQ(MOJO_RESULT_FAILED_PRECONDITION,
+            producer_handle->WriteData(base::byte_span_from_cstring("extra"),
+                                       MOJO_WRITE_DATA_FLAG_NONE,
+                                       actually_written_bytes));
+
+  // Unfreeze without reading `context_->body_handle`; error must dispatch
+  // immediately after DeferredOnReceiveResponse.
+  client_->Freeze(LoaderFreezeMode::kNone);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(context_->received_response);
+  EXPECT_TRUE(context_->complete);
+  EXPECT_EQ(net::ERR_CONNECTION_RESET, context_->completion_status.error_code);
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheResumeAppliesBackpressureToUpstreamPipe) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  // Resume without reading `context_->body_handle` so downstream stays
+  // backpressured while BodyBuffer is still active in kNone.
+  client_->Freeze(LoaderFreezeMode::kNone);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(context_->received_response);
+  EXPECT_FALSE(context_->complete);
+
+  // Attempt to write 256 KiB upstream without consuming downstream. Once
+  // `writable_`, a single buffered chunk, and `readable_` fill (~192 KiB),
+  // BodyBuffer must pause reading and apply MOJO_RESULT_SHOULD_WAIT
+  // backpressure upstream instead of buffering unboundedly on the heap.
+  const std::string total_body(256 * 1024, 'x');
+  size_t written_total = 0;
+  bool hit_backpressure = false;
+  for (int attempts = 0; attempts < 64 && written_total < total_body.size();
+       ++attempts) {
+    base::span<const uint8_t> remaining =
+        base::as_byte_span(total_body).subspan(written_total);
+    size_t actually_written_bytes = 0;
+    MojoResult result = producer_handle->WriteData(
+        remaining, MOJO_WRITE_DATA_FLAG_NONE, actually_written_bytes);
+    if (result == MOJO_RESULT_OK) {
+      written_total += actually_written_bytes;
+      base::RunLoop().RunUntilIdle();
+    } else if (result == MOJO_RESULT_SHOULD_WAIT) {
+      base::RunLoop().RunUntilIdle();
+      result = producer_handle->WriteData(remaining, MOJO_WRITE_DATA_FLAG_NONE,
+                                          actually_written_bytes);
+      if (result == MOJO_RESULT_SHOULD_WAIT) {
+        hit_backpressure = true;
+        break;
+      }
+      ASSERT_EQ(MOJO_RESULT_OK, result);
+      written_total += actually_written_bytes;
+    } else {
+      FAIL() << "Unexpected MojoResult: " << result;
+    }
+  }
+  EXPECT_TRUE(hit_backpressure);
+  EXPECT_LT(written_total, total_body.size());
+
+  // Now drain downstream while finishing the upstream writes and complete;
+  // every byte must arrive intact.
+  url_loader_client_->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+  while (written_total < total_body.size()) {
+    GetRequestPeerContextBody(context_);
+    base::RunLoop().RunUntilIdle();
+    base::span<const uint8_t> remaining =
+        base::as_byte_span(total_body).subspan(written_total);
+    size_t actually_written_bytes = 0;
+    MojoResult result = producer_handle->WriteData(
+        remaining, MOJO_WRITE_DATA_FLAG_NONE, actually_written_bytes);
+    if (result == MOJO_RESULT_OK) {
+      written_total += actually_written_bytes;
+    } else {
+      ASSERT_EQ(MOJO_RESULT_SHOULD_WAIT, result);
+    }
+  }
+  producer_handle.reset();
+  while (GetRequestPeerContextBody(context_).size() < total_body.size()) {
+    base::RunLoop().RunUntilIdle();
+  }
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(context_->complete);
+  EXPECT_EQ(net::OK, context_->completion_status.error_code);
+  EXPECT_EQ(total_body, GetRequestPeerContextBody(context_));
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheEvictionDestroysClientSafely) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  SetMaxBufferedBytesPerProcess(4);
+
+  on_evict_callback_ = base::BindOnce(
+      [](MockResourceRequestSender::Context* context,
+         std::unique_ptr<ThrottlingURLLoader>* url_loader,
+         std::unique_ptr<MojoURLLoaderClient>* client) {
+        context->url_laoder_client = nullptr;
+        url_loader->reset();
+        client->reset();
+      },
+      context_.get(), &url_loader_, &client_);
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+  mojo::ScopedDataPipeProducerHandle producer_handle;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(consumer_handle),
+                                        std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  WriteChunk(producer_handle, "12345678");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(evicted_reason_,
+            mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
+  EXPECT_EQ(nullptr, client_.get());
 }
 
 INSTANTIATE_TEST_SUITE_P(All, WebMojoURLLoaderClientTest, ::testing::Bool());
