@@ -22,12 +22,25 @@ action("extract_eg_metadata") {
   ]
 }
 
+source_set("eg_app_support+eg2") {
+  testonly = true
+  sources = [
+    "eg_mcp_app_introspector.h",
+    "eg_mcp_app_introspector.mm",
+  ]
+  configs -= [ "//build/config/clang:unsafe_buffers" ]
+  deps = [ "//base" ]
+  frameworks = [ "Foundation.framework" ]
+}
+
 source_set("runtime_dispatcher") {
   testonly = true
   sources = [
     "eg_mcp_object_store.h",
     "eg_mcp_object_store.mm",
   ]
+  public_deps = [ ":eg_app_support+eg2" ]
+  deps = [ "//base" ]
   frameworks = [ "Foundation.framework" ]
 }
 
