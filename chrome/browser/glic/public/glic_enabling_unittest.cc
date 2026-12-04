@@ -3563,7 +3563,7 @@ class GlicEnablingWebActuationStickyToggleTest
     settings_toggle_feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
         {{features::kGlicActor,
-          {{features::kGlicActorEligibleTiers.name, "1,2"}}},
+          {{features::kGlicActorEligibleTiers.name, "1,2,3"}}},
          {features::kGlicWebActuationSettingsToggle, {}}},
         /*disabled_features=*/{});
   }

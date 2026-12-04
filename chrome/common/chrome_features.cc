@@ -451,7 +451,7 @@ const base::FeatureParam<bool> kGlicActorIncrementalTypingClearAutoSelection{
     "glic-actor-incremental-typing-clear-auto-selection", false};
 
 constexpr base::FeatureParam<std::string> kGlicActorEligibleTiers{
-    &kGlicActor, "glic-actor-eligible-tiers", "1,2"};
+    &kGlicActor, "glic-actor-eligible-tiers", "1,2,3"};
 
 constexpr base::FeatureParam<GlicActorEnterprisePrefDefault>::Option
     kGlicActorEnterprisePrefDefaultOptions[] = {
