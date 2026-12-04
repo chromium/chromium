@@ -109,8 +109,6 @@ const ServiceProviderConfig* GetServiceProviderConfig() {
                   .reporting = &kGoogleReportingConfig,
               },
           },
-          // TODO(b/226560946): Add the actual local content analysis service
-          // providers to this config.
           {
               "local_user_agent",
               {

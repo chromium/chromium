@@ -370,8 +370,6 @@ void CloudBinaryUploadServiceBase::MaybeRunAuthorizationCallbacks(
     return;
   }
 
-  // TODO(crbug.com/402435358): Add test coverage to catch this regression
-  // after FCM service is completely removed.
   // To avoid race condition, save the callback and clear it before running it.
   std::unique_ptr<base::OnceCallbackList<void(ScanRequestUploadResult)>>
       callbacks = std::move(it->second.callbacks);

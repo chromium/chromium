@@ -54,9 +54,6 @@ content_analysis::sdk::ContentAnalysisRequest ConvertChromeRequestToSDKRequest(
     const ContentAnalysisRequest& req) {
   content_analysis::sdk::ContentAnalysisRequest request;
 
-  // TODO(b/226679912): Add unit tests to
-  // components/enterprise/common/proto/connectors_unittest.cc to ensure the
-  // conversion methods here and below always work.
   if (!request.ParseFromString(req.SerializeAsString())) {
     return content_analysis::sdk::ContentAnalysisRequest();
   }
@@ -87,9 +84,6 @@ content_analysis::sdk::ContentAnalysisAcknowledgement ConvertChromeAckToSDKAck(
     const ContentAnalysisAcknowledgement& ack) {
   content_analysis::sdk::ContentAnalysisAcknowledgement sdk_ack;
 
-  // TODO(b/226679912): Add unit tests to
-  // components/enterprise/common/proto/connectors_unittest.cc to ensure the
-  // conversion methods here and below always work.
   if (!sdk_ack.ParseFromString(ack.SerializeAsString())) {
     return content_analysis::sdk::ContentAnalysisAcknowledgement();
   }
