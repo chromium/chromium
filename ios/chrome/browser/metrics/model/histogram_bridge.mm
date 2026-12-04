@@ -29,7 +29,7 @@
 + (void)reportMemoryLargeMB:(NSString*)histogramName
               withMegabytes:(double)megabytes {
   base::UmaHistogramMemoryLargeMB(base::SysNSStringToUTF8(histogramName),
-                                  megabytes);
+                                  base::saturated_cast<int>(megabytes));
 }
 
 + (void)reportExitReason:(NSString*)histogramName

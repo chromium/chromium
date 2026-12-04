@@ -7,6 +7,8 @@
 #import <Foundation/Foundation.h>
 #import <MetricKit/MetricKit.h>
 
+#import <limits>
+
 #import "base/files/file_path.h"
 #import "base/files/scoped_temp_dir.h"
 #import "base/ios/ios_util.h"
@@ -167,6 +169,48 @@ TEST_F(MetricKitSubscriberTest, Metrics) {
     tester.ExpectTotalCount(prefix + "TimeToFirstDraw", 6);
     tester.ExpectTotalCount(prefix + "BackgroundExitData", 71);
     tester.ExpectTotalCount(prefix + "ForegroundExitData", 95);
+  }
+}
+
+// Tests that extreme and non-finite memory measurement doubles saturate cleanly
+// when recorded to `UmaHistogramMemoryLargeMB`.
+TEST_F(MetricKitSubscriberTest, MemoryMetricsExtremeValuesSaturate) {
+  {
+    NSDictionary* dictionary_report = @{
+      @"memoryMetrics" : @{
+        @"peakMemoryUsage" : @(std::numeric_limits<double>::infinity()),
+        @"averageSuspendedMemory" : @(1e20),
+      },
+    };
+    MXMetricPayload* mock_report = MockMetricPayload(dictionary_report);
+    OCMStub([mock_report includesMultipleApplicationVersions]).andReturn(YES);
+
+    base::HistogramTester tester;
+    [[MetricKitSubscriber sharedInstance]
+        didReceiveMetricPayloads:@[ mock_report ]];
+    tester.ExpectUniqueSample("IOS.MetricKit.IncludingMismatch.PeakMemoryUsage",
+                              64000, 1);
+    tester.ExpectUniqueSample(
+        "IOS.MetricKit.IncludingMismatch.AverageSuspendedMemory", 64000, 1);
+  }
+
+  {
+    NSDictionary* dictionary_report = @{
+      @"memoryMetrics" : @{
+        @"peakMemoryUsage" : @(-std::numeric_limits<double>::infinity()),
+        @"averageSuspendedMemory" : @(std::numeric_limits<double>::quiet_NaN()),
+      },
+    };
+    MXMetricPayload* mock_report = MockMetricPayload(dictionary_report);
+    OCMStub([mock_report includesMultipleApplicationVersions]).andReturn(YES);
+
+    base::HistogramTester tester;
+    [[MetricKitSubscriber sharedInstance]
+        didReceiveMetricPayloads:@[ mock_report ]];
+    tester.ExpectUniqueSample("IOS.MetricKit.IncludingMismatch.PeakMemoryUsage",
+                              0, 1);
+    tester.ExpectUniqueSample(
+        "IOS.MetricKit.IncludingMismatch.AverageSuspendedMemory", 0, 1);
   }
 }
 

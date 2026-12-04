@@ -61,7 +61,8 @@ void ReportMemory(const std::string& histogram_name,
       [measurement
           measurementByConvertingToUnit:NSUnitInformationStorage.megabytes]
           .doubleValue;
-  base::UmaHistogramMemoryLargeMB(histogram_name, value);
+  base::UmaHistogramMemoryLargeMB(histogram_name,
+                                  base::saturated_cast<int>(value));
 }
 
 // Sends a compressed external diagnostic dump to Crashpad using pre-cached
