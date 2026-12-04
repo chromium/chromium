@@ -4,17 +4,21 @@
 
 #include <windows.h>
 
+#include <delayimp.h>
 #include <stdint.h>
 
 #include <algorithm>
 #include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base_paths.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/containers/fixed_flat_set.h"
 #include "base/files/file_path.h"
 #include "base/files/memory_mapped_file.h"
 #include "base/functional/bind.h"
@@ -29,6 +33,7 @@
 #include "base/win/pe_image.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/common/buildflags.h"
 #include "chrome/common/win/core_dlls.h"
 #include "chrome/install_static/test/scoped_install_details.h"
 #include "mojo/buildflags.h"
@@ -72,6 +77,32 @@ class DelayloadsTest : public testing::Test {
     return true;
   }
 
+  static bool DelayImportChunksCallback(const base::win::PEImage& image,
+                                        PImgDelayDescr delay_descriptor,
+                                        LPCSTR module,
+                                        PIMAGE_THUNK_DATA name_table,
+                                        PIMAGE_THUNK_DATA iat,
+                                        PVOID cookie) {
+    std::vector<std::string>* import_list =
+        reinterpret_cast<std::vector<std::string>*>(cookie);
+    import_list->push_back(module);
+    return true;
+  }
+
+  static bool ModuleImportsCallback(const base::win::PEImage& image,
+                                    LPCSTR module,
+                                    DWORD ordinal,
+                                    LPCSTR import_name,
+                                    DWORD hint,
+                                    PIMAGE_THUNK_DATA iat,
+                                    PVOID cookie) {
+    std::vector<std::string>* import_list =
+        reinterpret_cast<std::vector<std::string>*>(cookie);
+    import_list->push_back(import_name ? std::string(import_name)
+                                       : "#" + base::NumberToString(ordinal));
+    return true;
+  }
+
   static std::vector<std::string> GetImports(
       const base::FilePath& module_path) {
     std::vector<std::string> imports;
@@ -83,6 +114,35 @@ class DelayloadsTest : public testing::Test {
         reinterpret_cast<HMODULE>(module_mmap.mutable_bytes().data()));
     pe_image_data.EnumImportChunks(DelayloadsTest::ImportsCallback, &imports,
                                    nullptr);
+    return imports;
+  }
+
+  static std::vector<std::string> GetImportsForModule(
+      const base::FilePath& module_path,
+      const char* target_module_name) {
+    std::vector<std::string> imports;
+
+    base::MemoryMappedFile module_mmap;
+    CHECK(module_mmap.Initialize(module_path));
+
+    base::win::PEImageAsData pe_image_data(
+        reinterpret_cast<HMODULE>(module_mmap.mutable_bytes().data()));
+    pe_image_data.EnumAllImports(DelayloadsTest::ModuleImportsCallback,
+                                 &imports, target_module_name);
+    return imports;
+  }
+
+  static std::vector<std::string> GetDelayImports(
+      const base::FilePath& module_path) {
+    std::vector<std::string> imports;
+
+    base::MemoryMappedFile module_mmap;
+    CHECK(module_mmap.Initialize(module_path));
+
+    base::win::PEImageAsData pe_image_data(
+        reinterpret_cast<HMODULE>(module_mmap.mutable_bytes().data()));
+    pe_image_data.EnumDelayImportChunks(
+        DelayloadsTest::DelayImportChunksCallback, &imports, nullptr);
     return imports;
   }
 };
@@ -471,6 +531,122 @@ TEST_F(DelayloadsTest, ChromeExeDelayloadsCheck) {
     EXPECT_TRUE(match) << "Illegal import in chrome.exe: " << exe_import;
   }
 }
+
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) && !defined(ADDRESS_SANITIZER)
+// Advisory test verifying that chrome_renderer.dll does not gain any new
+// loaded or delayloaded imports, or new ntdll.dll imported functions, beyond
+// the current allowlisted sets.
+//
+// This test is advisory and its allowlists can be updated, but any changes
+// require OWNERS review from a delayloads owner (chrome/test/delayload/OWNERS)
+// while basic process compatibility is being developed.
+//
+// Module names are compared case-insensitively (lowercased); function names
+// are compared case-sensitively.
+TEST_F(DelayloadsTest, CheckChromeRendererImports) {
+  base::FilePath dll;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &dll));
+  dll = dll.Append(L"chrome_renderer.dll");
+
+  std::vector<std::string> dll_imports = GetImports(dll);
+  ASSERT_LT(0u, dll_imports.size())
+      << "Ensure the delayloads_unittests "
+         "target was built, instead of delayloads_unittests.exe";
+
+  static constexpr auto kAllowedImports =
+      base::MakeFixedFlatSet<std::string_view>({
+          "chrome_elf.dll",
+          "crypt32.dll",
+          "dwrite.dll",
+          "kernel32.dll",
+          "ntdll.dll",
+          "version.dll",
+          "winmm.dll",
+          "ws2_32.dll",
+      });
+
+  for (const std::string& dll_import : dll_imports) {
+    EXPECT_TRUE(kAllowedImports.contains(base::ToLowerASCII(dll_import)))
+        << "Unexpected import in chrome_renderer.dll: " << dll_import;
+  }
+
+  std::vector<std::string> ntdll_imports =
+      GetImportsForModule(dll, "ntdll.dll");
+  static constexpr auto kAllowedNtdllImports =
+      base::MakeFixedFlatSet<std::string_view>({
+          "NtQueryInformationProcess",
+          "NtQueryObject",
+          "NtQueryVolumeInformationFile",
+          "NtWriteFile",
+          "RtlGetLastNtStatus",
+          "RtlNtStatusToDosError",
+      });
+
+  for (const std::string& ntdll_import : ntdll_imports) {
+    EXPECT_TRUE(kAllowedNtdllImports.contains(ntdll_import))
+        << "Unexpected ntdll.dll import in chrome_renderer.dll: "
+        << ntdll_import;
+  }
+
+  std::vector<std::string> delay_imports = GetDelayImports(dll);
+  static constexpr auto kAllowedDelayImports =
+      base::MakeFixedFlatSet<std::string_view>({
+          "advapi32.dll",
+          "api-ms-win-core-handle-l1-1-0.dll",
+          "api-ms-win-core-realtime-l1-1-1.dll",
+          "api-ms-win-core-synch-l1-2-0.dll",
+          "api-ms-win-core-winrt-l1-1-0.dll",
+          "api-ms-win-core-winrt-string-l1-1-0.dll",
+          "api-ms-win-power-base-l1-1-0.dll",
+          "api-ms-win-shcore-scaling-l1-1-1.dll",
+          "bcrypt.dll",
+          "bcryptprimitives.dll",
+          "bthprops.cpl",
+          "cfgmgr32.dll",
+          "comctl32.dll",
+          "d3d11.dll",
+          "d3d12.dll",
+          "dbghelp.dll",
+          "dcomp.dll",
+          "dhcpcsvc.dll",
+          "dwmapi.dll",
+          "dxgi.dll",
+          "gdi32.dll",
+          "hid.dll",
+          "iphlpapi.dll",
+          "mf.dll",
+          "mfplat.dll",
+          "mfreadwrite.dll",
+          "mmdevapi.dll",
+          "ncrypt.dll",
+          "ole32.dll",
+          "oleacc.dll",
+          "oleaut32.dll",
+          "pdh.dll",
+          "propsys.dll",
+          "secur32.dll",
+          "setupapi.dll",
+          "shell32.dll",
+          "shlwapi.dll",
+          "tbs.dll",
+          "uiautomationcore.dll",
+          "urlmon.dll",
+          "user32.dll",
+          "userenv.dll",
+          "uxtheme.dll",
+          "winhttp.dll",
+          "winusb.dll",
+          "wtsapi32.dll",
+      });
+
+  for (const std::string& delay_import : delay_imports) {
+    EXPECT_TRUE(kAllowedDelayImports.contains(base::ToLowerASCII(delay_import)))
+        << "Unexpected delayload import in chrome_renderer.dll: "
+        << delay_import;
+  }
+}
+#endif  // BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) &&
+        // !defined(ADDRESS_SANITIZER)
 
 TEST_F(MinimumWindowsSupportTest, ChromeElf) {
 #if defined(ADDRESS_SANITIZER)
