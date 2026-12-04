@@ -87,7 +87,6 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
   private initialLoadComplete_: boolean = false;
   private loaded_: PromiseResolver<void>|null = null;
   private loadState_: LoadState = LoadState.LOADING;
-  private overrideSendScriptingMessageForTest_: boolean = false;
   private parentOrigin_: string|null = null;
   private parentWindow_: WindowProxy|null = null;
   private plugin_: HTMLEmbedElement|null = null;
@@ -324,6 +323,10 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
       return true;
     }
 
+    if (!this.shouldHandleScriptingMessage(message)) {
+      return false;
+    }
+
     if (this.parentWindow_ !== message.source) {
       this.parentWindow_ = message.source as WindowProxy;
       this.parentOrigin_ = message.origin;
@@ -332,8 +335,26 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
         this.sendDocumentLoadedMessage();
       }
     }
-    return false;
+
+    return this.handleAuthorizedScriptingMessage(message);
   }
+
+  /**
+   * Returns whether `message` comes from a sender allowed to dispatch the
+   * requested scripting command. Defaults to allowing only same-origin
+   * messages; subclasses may override to allow additional senders.
+   */
+  protected shouldHandleScriptingMessage(message: MessageEvent): boolean {
+    return message.origin === window.location.origin;
+  }
+
+  /**
+   * Dispatches a scripting message that has already passed
+   * `shouldHandleScriptingMessage()`.
+   * @return Whether the message was handled.
+   */
+  protected abstract handleAuthorizedScriptingMessage(message: MessageEvent):
+      boolean;
 
   /**
    * @return Whether the message was delayed and added to the queue.
@@ -474,10 +495,6 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
     this.isUserInitiatedEvent = userInitiated;
   }
 
-  overrideSendScriptingMessageForTest() {
-    this.overrideSendScriptingMessageForTest_ = true;
-  }
-
   /**
    * Send a scripting message outside the extension (typically to
    * PdfScriptingApi in a page containing the extension).
@@ -533,20 +550,6 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
   protected onZoomOut() {
     this.viewport_!.zoomOut();
     record(UserAction.ZOOM_OUT);
-  }
-
-  /** Handles a selected text reply from the current controller. */
-  protected handleSelectedTextReply(message: SelectedTextData) {
-    if (this.overrideSendScriptingMessageForTest_) {
-      this.overrideSendScriptingMessageForTest_ = false;
-      try {
-        this.sendScriptingMessage(message);
-      } finally {
-        this.parentWindow_!.postMessage('flush', '*');
-      }
-      return;
-    }
-    this.sendScriptingMessage(message);
   }
 
   protected rotateClockwise() {

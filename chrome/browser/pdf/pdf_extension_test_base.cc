@@ -173,9 +173,17 @@ void PDFExtensionTestBase::TestGetSelectedTextReply(
   )";
 
   // Reach into the extension host and hook into it such that it posts back a
-  // 'flush' message after every getSelectedTextReply message sent.
-  ASSERT_TRUE(content::ExecJs(extension_host,
-                              "viewer.overrideSendScriptingMessageForTest();"));
+  // 'flush' message after any getSelectedTextReply message sent (or after
+  // getSelectedText is rejected before querying the plugin).
+  ASSERT_TRUE(content::ExecJs(extension_host, R"(
+    window.addEventListener('message', async function onMessage(event) {
+      if (event.data?.type === 'getSelectedText') {
+        window.removeEventListener('message', onMessage);
+        await viewer.currentController.getSelectedText();
+        event.source.postMessage('flush', '*');
+      }
+    });
+  )"));
 
   // Add an event listener for flush messages and request the selected text.
   // If there's a flush message received but not a getSelectedText message, then

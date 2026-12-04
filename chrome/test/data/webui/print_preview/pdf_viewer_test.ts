@@ -9,6 +9,7 @@ import 'chrome://print/pdf/pdf_print_wrapper.js';
 
 import type {PdfViewerPrintElement} from 'chrome://print/pdf/pdf_print_wrapper.js';
 import {pdfCreateOutOfProcessPlugin} from 'chrome://print/pdf/pdf_scripting_api.js';
+import {assert} from 'chrome://resources/js/assert.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -70,5 +71,34 @@ suite('PdfViewerTest', function() {
     indicator.pageLabels = [1, 3, 5];
     await microtasksFinished();
     assertEquals('5', indicator.$.text.textContent);
+  });
+
+  test('ScriptingMessageOrigin', async function() {
+    const plugin = pdfCreateOutOfProcessPlugin(
+        'chrome-untrusted://print/test.pdf',
+        'chrome://print/pdf/index_print.html');
+    const loaded = eventToPromise('load', plugin);
+    document.body.appendChild(plugin);
+    await loaded;
+    assert(plugin.contentDocument);
+    const viewer = plugin.contentDocument.querySelector<PdfViewerPrintElement>(
+        'pdf-viewer-print');
+    assert(viewer);
+
+    const data = {type: 'selectAll'};
+
+    // Untrusted origins are rejected.
+    assertFalse(viewer.handleScriptingMessage(new MessageEvent('message', {
+      data,
+      source: window,
+      origin: 'chrome-untrusted://print',
+    })));
+
+    // Messages from chrome://print are accepted.
+    assertTrue(viewer.handleScriptingMessage(new MessageEvent('message', {
+      data,
+      source: window,
+      origin: window.location.origin,
+    })));
   });
 });

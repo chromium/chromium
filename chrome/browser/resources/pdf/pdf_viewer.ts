@@ -255,6 +255,21 @@ function saveToDriveStateIsFinalState(state: SaveToDriveState): boolean {
 }
 // </if> enable_pdf_save_to_drive
 
+/**
+ * Returns the serialized origin of `url` if it uses an allowed scheme (http,
+ * https, or chrome-extension), or null otherwise (including opaque and local
+ * schemes such as 'file:', 'externalfile:', or 'content:').
+ */
+function parseAllowedOrigin(url: string): string|null {
+  const origin = URL.parse(url)?.origin;
+  if (!origin ||
+      (!origin.startsWith('http://') && !origin.startsWith('https://') &&
+       !origin.startsWith('chrome-extension://'))) {
+    return null;
+  }
+  return origin;
+}
+
 export interface PdfViewerElement {
   $: {
     content: HTMLElement,
@@ -393,6 +408,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
       FormFieldFocusType.NONE;
   protected accessor loadProgress_: number = 0;
   private navigator_: PdfNavigator|null = null;
+  private originalOrigin_: string|null = null;
   protected accessor pageNo_: number = 0;
   private pdfGetSaveDataInBlocks_: boolean = false;
   // <if expr="enable_pdf_ink2">
@@ -553,6 +569,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
     // </if>
 
     this.embedded_ = this.browserApi!.getStreamInfo().embedded;
+    this.originalOrigin_ = parseAllowedOrigin(this.originalUrl);
 
     if (!this.embedded_) {
       // Give the full page PDF viewer focus so it can handle keyboard events
@@ -1115,11 +1132,44 @@ export class PdfViewerElement extends PdfViewerBaseElement {
     }
   }
 
-  override handleScriptingMessage(message: MessageEvent<unknown>) {
-    if (super.handleScriptingMessage(message)) {
+  protected override shouldHandleScriptingMessage(message: MessageEvent):
+      boolean {
+    // Allow all scripting messages from the PDF extension itself or from the
+    // PDF document's own allowed origin (same-origin pages/embedders).
+    if (super.shouldHandleScriptingMessage(message) ||
+        (this.originalOrigin_ !== null &&
+         message.origin === this.originalOrigin_)) {
       return true;
     }
 
+    // Allow 'print' and 'initialize' regardless of origin from ancestor
+    // embedder frames, while restricting other commands (such as 'selectAll'
+    // and 'getSelectedText') to allowed origins:
+    // 1. The PDF embedder host (`window.parent`), which hosts the PDF
+    //    document's synthetic container frame and posts `{type: 'print'}` for
+    //    `window.print()`, including for 'file:' and 'data:' PDFs.
+    // 2. The directly embedding HTML document (`window.parent.parent`) for an
+    //    embedded PDF (`<embed>` or `<object>`).
+    const dataType = (message.data as {type: string}).type;
+    if (dataType !== 'print' && dataType !== 'initialize') {
+      return false;
+    }
+
+    if (!message.source) {
+      return false;
+    }
+    const parent = window.parent;
+    if (!parent || parent === window) {
+      return false;
+    }
+    if (message.source === parent) {
+      return true;
+    }
+    return this.embedded_ && message.source === parent.parent;
+  }
+
+  protected override handleAuthorizedScriptingMessage(
+      message: MessageEvent<unknown>): boolean {
     if (this.delayScriptingMessage(message)) {
       return true;
     }
@@ -1129,7 +1179,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
       case 'getSelectedText':
         messageType = PostMessageDataType.GET_SELECTED_TEXT;
         this.pluginController_.getSelectedText().then(
-            this.handleSelectedTextReply.bind(this));
+            this.sendScriptingMessage.bind(this));
         break;
       case 'print':
         messageType = PostMessageDataType.PRINT;

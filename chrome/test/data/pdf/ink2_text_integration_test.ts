@@ -195,6 +195,7 @@ chrome.test.runTests([
     // Trigger print via scripting API.
     viewer.handleScriptingMessage(new MessageEvent('message', {
       data: {type: 'print'},
+      origin: window.location.origin,
     }));
     await microtasksFinished();
 
