@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -104,6 +106,21 @@ constexpr size_t kMaxPendingSearchMessages = 100;
 // ends right before `OnSubmitQueryRequest` (or a newly granted microphone
 // permission prompt) has a 5-second submission window.
 constexpr base::TimeDelta kRecentAudioCaptureWindow = base::Seconds(5);
+
+// Normalizes an incoming or synced thread title to single-line text bounded to
+// 512 UTF-8 bytes.
+std::string NormalizeSyncedThreadTitle(std::string_view raw_title) {
+  static constexpr size_t kMaxSyncedThreadTitleBytes = 512;
+  std::string normalized = base::UTF16ToUTF8(
+      base::CollapseWhitespace(base::UTF8ToUTF16(raw_title),
+                               /*trim_sequences_with_line_breaks=*/false));
+  if (normalized.size() > kMaxSyncedThreadTitleBytes) {
+    normalized = std::string(
+        base::TruncateUTF8ToByteSize(normalized, kMaxSyncedThreadTitleBytes));
+    base::TrimWhitespaceASCII(normalized, base::TRIM_TRAILING, &normalized);
+  }
+  return normalized;
+}
 
 struct IdentityState {
   bool is_signed_in = false;
@@ -1184,6 +1201,48 @@ void ContextualTasksWebContentsUserData::OnContextUploadStatusChanged(
   UpdateSuggestInputs();
 }
 
+void ContextualTasksWebContentsUserData::OnTaskUpdated(
+    const ContextualTask& task,
+    ContextualTasksService::TriggerSource source) {
+  auto* page_state =
+      PageSearchState::GetForPage(GetWebContents().GetPrimaryPage());
+  if (!page_state || !page_state->synced_thread_title.has_value()) {
+    return;
+  }
+
+  const std::optional<Thread> thread = task.GetThread();
+  if (!thread || thread->type != ThreadType::kAiMode ||
+      thread->server_id.empty()) {
+    return;
+  }
+
+  // Match the cached title's tagged thread ID, or the active URL's `mtid` when
+  // the cached title arrived untagged.
+  if (page_state->synced_thread_id.has_value()) {
+    if (*page_state->synced_thread_id != thread->server_id) {
+      return;
+    }
+  } else {
+    const std::optional<std::string> active_url_thread_id =
+        GetAiModeThreadId(GetWebContents().GetLastCommittedURL());
+    if (!active_url_thread_id.has_value() ||
+        *active_url_thread_id != thread->server_id) {
+      return;
+    }
+  }
+
+  const std::string normalized_title =
+      NormalizeSyncedThreadTitle(thread->title);
+  if (normalized_title.empty() ||
+      *page_state->synced_thread_title == normalized_title) {
+    return;
+  }
+
+  page_state->synced_thread_title = normalized_title;
+  page_state->synced_thread_id = thread->server_id;
+  thread_title_callbacks_.Notify();
+}
+
 void ContextualTasksWebContentsUserData::OnTaskDisassociatedFromTab(
     const base::Uuid& task_id,
     SessionID tab_id) {
@@ -1518,8 +1577,14 @@ void ContextualTasksWebContentsUserData::OnPageChanged(bool is_zero_state) {
 
 void ContextualTasksWebContentsUserData::HandleUpdateThreadTitle(
     const lens::SearchToClientMessage::UpdateThreadTitle& message) {
-  const std::string title = base::UTF16ToUTF8(
-      base::TrimWhitespace(base::UTF8ToUTF16(message.title()), base::TRIM_ALL));
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      GetWebContents().GetBrowserContext());
+  if (!ui_service ||
+      !ui_service->IsAiUrl(GetWebContents().GetLastCommittedURL())) {
+    return;
+  }
+
+  const std::string title = NormalizeSyncedThreadTitle(message.title());
   if (title.empty()) {
     return;
   }
@@ -1538,11 +1603,24 @@ void ContextualTasksWebContentsUserData::HandleUpdateThreadTitle(
       GetAiModeThreadId(GetWebContents().GetLastCommittedURL());
 
   if (thread_id.has_value()) {
-    // Ignore background thread renames when viewing another thread or on zero
-    // state.
+    // Ignore updates for threads other than the active page's thread or while
+    // on zero state.
     if (active_url_thread_id.has_value()) {
       if (*active_url_thread_id != *thread_id) {
         return;
+      }
+      if (auto* service = ContextualTasksServiceFactory::GetForProfile(
+              Profile::FromBrowserContext(
+                  GetWebContents().GetBrowserContext()))) {
+        if (std::optional<ContextualTask> task =
+                service->GetTaskFromServerId(ThreadType::kAiMode, *thread_id)) {
+          const std::optional<Thread> existing_thread = task->GetThread();
+          if (!existing_thread || existing_thread->title != title) {
+            service->UpdateThreadForTask(
+                task->GetTaskId(), ThreadType::kAiMode, *thread_id,
+                /*conversation_turn_id=*/std::nullopt, title);
+          }
+        }
       }
     } else if (page_state.is_zero_state) {
       return;
@@ -3002,6 +3080,24 @@ ContextualTasksWebContentsUserData::GetSyncedThreadTitle() const {
     }
   }
   return page_state->synced_thread_title;
+}
+
+std::optional<std::string>
+ContextualTasksWebContentsUserData::GetSyncedThreadTitleForThread(
+    std::string_view thread_id,
+    bool allow_untagged) const {
+  const auto* page_state = GetPrimaryPageSearchState();
+  if (!page_state || page_state->is_zero_state ||
+      !page_state->synced_thread_title.has_value()) {
+    return std::nullopt;
+  }
+  if (page_state->synced_thread_id.has_value()) {
+    if (*page_state->synced_thread_id != thread_id) {
+      return std::nullopt;
+    }
+    return page_state->synced_thread_title;
+  }
+  return allow_untagged ? page_state->synced_thread_title : std::nullopt;
 }
 
 void ContextualTasksWebContentsUserData::RefreshActiveTaskContext() {

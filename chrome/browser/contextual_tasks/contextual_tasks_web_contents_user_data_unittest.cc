@@ -9,6 +9,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -214,7 +215,24 @@ class FakeUiService : public ContextualTasksUiService {
 
   bool IsSignedInToBrowserWithValidCredentials() override { return true; }
   bool IsUrlForPrimaryAccount(const GURL& url) override { return true; }
+  bool IsAiUrl(const GURL& url) override {
+    return url.GetHost() == "www.google.com" && url.GetPath() == "/search" &&
+           url.GetQuery().find("udm=50") != std::string::npos;
+  }
 };
+
+namespace {
+
+void InstallFakeUiService(Profile* profile) {
+  ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+      profile, base::BindRepeating([](content::BrowserContext* context)
+                                       -> std::unique_ptr<KeyedService> {
+        return std::make_unique<FakeUiService>(
+            Profile::FromBrowserContext(context));
+      }));
+}
+
+}  // namespace
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        GetOrCreateInputStateModel_UiServicePath) {
@@ -5855,6 +5873,7 @@ TEST_F(
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        UpdateThreadTitle_ActiveAndBackgroundFiltering) {
+  InstallFakeUiService(profile_.get());
   const GURL active_url(
       "https://www.google.com/search?udm=50&q=initial&mtid=active-thread");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents_,
@@ -5910,6 +5929,7 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        UpdateThreadTitle_EmptyThreadIdAndPreMtidRaceAndOnPageChanged) {
+  InstallFakeUiService(profile_.get());
   const GURL zero_state_url("https://www.google.com/search?udm=50");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents_,
                                                              zero_state_url);
@@ -6169,5 +6189,307 @@ TEST_F(ContextualTasksWebContentsUserDataMockTimeTest,
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       UpdateThreadTitle_UpdatesMatchingTasksInContextualTasksService) {
+  InstallFakeUiService(profile_.get());
+  auto* mock_service =
+      static_cast<testing::NiceMock<MockContextualTasksService>*>(
+          ContextualTasksServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+              profile_.get(),
+              base::BindRepeating([](content::BrowserContext*)
+                                      -> std::unique_ptr<KeyedService> {
+                return std::make_unique<
+                    testing::NiceMock<MockContextualTasksService>>();
+              })));
+  ASSERT_NE(mock_service, nullptr);
+
+  const GURL active_url(
+      "https://www.google.com/search?udm=50&q=initial&mtid=active-thread");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents_,
+                                                             active_url);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+
+  auto send_update_thread_title = [&](const std::string& title,
+                                      std::optional<std::string> thread_id =
+                                          std::nullopt) {
+    lens::SearchToClientMessage message;
+    auto* update = message.mutable_update_thread_title();
+    update->set_title(title);
+    if (thread_id.has_value()) {
+      update->set_thread_id(*thread_id);
+    }
+    std::vector<uint8_t> bytes(message.ByteSizeLong());
+    message.SerializeToArray(bytes.data(), bytes.size());
+    return user_data->OnSearchMessageReceived(bytes);
+  };
+
+  // Active thread update writes the trimmed title to the matching task.
+  const base::Uuid active_task_id = base::Uuid::GenerateRandomV4();
+  ContextualTask active_task(active_task_id);
+  active_task.AddThread(
+      Thread(ThreadType::kAiMode, "active-thread", "initial", 0));
+  ON_CALL(*mock_service,
+          GetTaskFromServerId(ThreadType::kAiMode, "active-thread"))
+      .WillByDefault(testing::Return(active_task));
+  EXPECT_CALL(
+      *mock_service,
+      UpdateThreadForTask(active_task_id, ThreadType::kAiMode, "active-thread",
+                          testing::Eq(std::nullopt),
+                          testing::Optional(std::string("Generated Title"))));
+  EXPECT_TRUE(
+      send_update_thread_title("  Generated Title  ", " active-thread "));
+  testing::Mock::VerifyAndClearExpectations(mock_service);
+
+  // Background thread updates with a mismatched `thread_id` are ignored and do
+  // not mutate tasks in `ContextualTasksService` or overwrite the active title.
+  const base::Uuid bg_task_id = base::Uuid::GenerateRandomV4();
+  ContextualTask bg_task(bg_task_id);
+  bg_task.AddThread(Thread(ThreadType::kAiMode, "bg-thread", "old bg", 0));
+  ON_CALL(*mock_service, GetTaskFromServerId(ThreadType::kAiMode, "bg-thread"))
+      .WillByDefault(testing::Return(bg_task));
+  EXPECT_CALL(*mock_service, UpdateThreadForTask).Times(0);
+  EXPECT_TRUE(send_update_thread_title("Renamed BG", "bg-thread"));
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Generated Title");
+  testing::Mock::VerifyAndClearExpectations(mock_service);
+
+  // Pages without a committed `mtid` do not directly mutate tasks in
+  // `ContextualTasksService`, even when `thread_id` matches an existing task.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents_, GURL("https://www.google.com/search?udm=50"));
+  EXPECT_CALL(*mock_service, UpdateThreadForTask).Times(0);
+  EXPECT_TRUE(send_update_thread_title("Pre-Mtid BG", "bg-thread"));
+  EXPECT_EQ(user_data->GetSyncedThreadTitleForThread("bg-thread"),
+            "Pre-Mtid BG");
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       UpdateThreadTitle_RejectsNonAiUrlsAndNormalizesTitle) {
+  InstallFakeUiService(profile_.get());
+  auto* mock_service =
+      static_cast<testing::NiceMock<MockContextualTasksService>*>(
+          ContextualTasksServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+              profile_.get(),
+              base::BindRepeating([](content::BrowserContext*)
+                                      -> std::unique_ptr<KeyedService> {
+                return std::make_unique<
+                    testing::NiceMock<MockContextualTasksService>>();
+              })));
+  ASSERT_NE(mock_service, nullptr);
+
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ContextualTask task(task_id);
+  task.AddThread(Thread(ThreadType::kAiMode, "t1", "initial", 0));
+  ON_CALL(*mock_service, GetTaskFromServerId(ThreadType::kAiMode, "t1"))
+      .WillByDefault(testing::Return(task));
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  int notify_count = 0;
+  base::CallbackListSubscription subscription =
+      user_data->RegisterThreadTitleChangedCallback(
+          base::BindLambdaForTesting([&]() { ++notify_count; }));
+
+  auto send_update_thread_title = [&](const std::string& title,
+                                      std::optional<std::string> thread_id =
+                                          std::nullopt) {
+    lens::SearchToClientMessage message;
+    auto* update = message.mutable_update_thread_title();
+    update->set_title(title);
+    if (thread_id.has_value()) {
+      update->set_thread_id(*thread_id);
+    }
+    std::vector<uint8_t> bytes(message.ByteSizeLong());
+    message.SerializeToArray(bytes.data(), bytes.size());
+    return user_data->OnSearchMessageReceived(bytes);
+  };
+
+  // Non-AI Google Search pages cannot mutate tasks or set a synced title.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents_, GURL("https://www.google.com/search?q=normal&mtid=t1"));
+  EXPECT_CALL(*mock_service, UpdateThreadForTask).Times(0);
+  EXPECT_TRUE(send_update_thread_title("Spoofed Title", "t1"));
+  EXPECT_EQ(notify_count, 0);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(mock_service);
+
+  // AI Mode pages collapse internal whitespace and newlines to single spaces.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents_, GURL("https://www.google.com/search?udm=50&mtid=t1"));
+  EXPECT_CALL(*mock_service,
+              UpdateThreadForTask(
+                  task_id, ThreadType::kAiMode, "t1", testing::Eq(std::nullopt),
+                  testing::Optional(std::string("Line 1 Line 2 Line 3"))));
+  EXPECT_TRUE(
+      send_update_thread_title("  Line 1\r\n\tLine 2  \n  Line 3  ", "t1"));
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Line 1 Line 2 Line 3");
+  testing::Mock::VerifyAndClearExpectations(mock_service);
+
+  // Overlong ASCII titles are bounded to 512 bytes without trailing spaces.
+  const std::string padded_long_title = std::string(511, 'a') + " bbb";
+  const std::string expected_trimmed_title(511, 'a');
+  EXPECT_CALL(*mock_service,
+              UpdateThreadForTask(task_id, ThreadType::kAiMode, "t1",
+                                  testing::Eq(std::nullopt),
+                                  testing::Optional(expected_trimmed_title)));
+  EXPECT_TRUE(send_update_thread_title(padded_long_title, "t1"));
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), expected_trimmed_title);
+  testing::Mock::VerifyAndClearExpectations(mock_service);
+
+  // Overlong multi-byte UTF-8 titles are truncated on UTF-8 character
+  // boundaries.
+  std::string long_utf8_title;
+  for (int i = 0; i < 200; ++i) {
+    long_utf8_title += "\xE3\x81\x82";  // U+3042 (3 UTF-8 bytes)
+  }
+  std::string expected_utf8_title;
+  for (int i = 0; i < 170; ++i) {
+    expected_utf8_title += "\xE3\x81\x82";  // 510 UTF-8 bytes
+  }
+  EXPECT_CALL(*mock_service,
+              UpdateThreadForTask(task_id, ThreadType::kAiMode, "t1",
+                                  testing::Eq(std::nullopt),
+                                  testing::Optional(expected_utf8_title)));
+  EXPECT_TRUE(send_update_thread_title(long_utf8_title, "t1"));
+  ASSERT_TRUE(user_data->GetSyncedThreadTitle().has_value());
+  EXPECT_LE(user_data->GetSyncedThreadTitle()->size(), 512u);
+  EXPECT_TRUE(base::IsStringUTF8(*user_data->GetSyncedThreadTitle()));
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), expected_utf8_title);
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       OnTaskUpdated_RefreshesCachedSyncedThreadTitle) {
+  InstallFakeUiService(profile_.get());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents_, GURL("https://www.google.com/search?udm=50&mtid=t1"));
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  int notify_count = 0;
+  base::CallbackListSubscription subscription =
+      user_data->RegisterThreadTitleChangedCallback(
+          base::BindLambdaForTesting([&]() { ++notify_count; }));
+
+  auto make_task = [](const std::string& server_id, const std::string& title) {
+    ContextualTask task(base::Uuid::GenerateRandomV4());
+    task.AddThread(Thread(ThreadType::kAiMode, server_id, title, 0));
+    return task;
+  };
+
+  // Without a cached synced title, `OnTaskUpdated()` does not synthesize one.
+  user_data->OnTaskUpdated(make_task("t1", "Stored Title"),
+                           ContextualTasksService::TriggerSource::kRemote);
+  EXPECT_EQ(notify_count, 0);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), std::nullopt);
+
+  // Seed a tagged cached title for `t1`.
+  lens::SearchToClientMessage message;
+  message.mutable_update_thread_title()->set_title("Old Title");
+  message.mutable_update_thread_title()->set_thread_id("t1");
+  std::vector<uint8_t> bytes(message.ByteSizeLong());
+  message.SerializeToArray(bytes.data(), bytes.size());
+  EXPECT_TRUE(user_data->OnSearchMessageReceived(bytes));
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Old Title");
+
+  // Unrelated threads, empty titles, and unchanged titles do not modify state.
+  user_data->OnTaskUpdated(make_task("t2", "Other Thread Title"),
+                           ContextualTasksService::TriggerSource::kLocal);
+  user_data->OnTaskUpdated(make_task("t1", ""),
+                           ContextualTasksService::TriggerSource::kLocal);
+  user_data->OnTaskUpdated(make_task("t1", "Old Title"),
+                           ContextualTasksService::TriggerSource::kLocal);
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Old Title");
+
+  // Local and remote updates for `t1` refresh the cached title and notify.
+  user_data->OnTaskUpdated(make_task("t1", "Local Rename"),
+                           ContextualTasksService::TriggerSource::kLocal);
+  EXPECT_EQ(notify_count, 2);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Local Rename");
+  EXPECT_EQ(user_data->GetSyncedThreadTitleForThread("t1"), "Local Rename");
+
+  user_data->OnTaskUpdated(make_task("t1", "  Remote\nRename  "),
+                           ContextualTasksService::TriggerSource::kRemote);
+  EXPECT_EQ(notify_count, 3);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Remote Rename");
+  EXPECT_EQ(user_data->GetSyncedThreadTitleForThread("t1"), "Remote Rename");
+
+  // Untagged cached titles on an `mtid=t1` page are also refreshed and tagged.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents_, GURL("https://www.google.com/search?udm=50&vsrid=abc"));
+  lens::SearchToClientMessage untagged_message;
+  untagged_message.mutable_update_thread_title()->set_title("Initial Fallback");
+  std::vector<uint8_t> untagged_bytes(untagged_message.ByteSizeLong());
+  untagged_message.SerializeToArray(untagged_bytes.data(),
+                                    untagged_bytes.size());
+  EXPECT_TRUE(user_data->OnSearchMessageReceived(untagged_bytes));
+  EXPECT_EQ(notify_count, 4);
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://www.google.com/search?udm=50&vsrid=abc&mtid=t1"),
+      web_contents_->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  user_data->OnTaskUpdated(make_task("t1", "Synced Rename"),
+                           ContextualTasksService::TriggerSource::kRemote);
+  EXPECT_EQ(notify_count, 5);
+  EXPECT_EQ(user_data->GetSyncedThreadTitleForThread("t1"), "Synced Rename");
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       GetSyncedThreadTitleForThread_DistinguishesTaggedAndUntaggedTitles) {
+  InstallFakeUiService(profile_.get());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents_, GURL("https://www.google.com/search?udm=50&vsrid=abc"));
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+
+  auto send_update_thread_title = [&](const std::string& title,
+                                      std::optional<std::string> thread_id =
+                                          std::nullopt) {
+    lens::SearchToClientMessage message;
+    auto* update = message.mutable_update_thread_title();
+    update->set_title(title);
+    if (thread_id.has_value()) {
+      update->set_thread_id(*thread_id);
+    }
+    std::vector<uint8_t> bytes(message.ByteSizeLong());
+    message.SerializeToArray(bytes.data(), bytes.size());
+    return user_data->OnSearchMessageReceived(bytes);
+  };
+
+  // Untagged title is only returned when `allow_untagged` is true.
+  EXPECT_TRUE(send_update_thread_title("Untagged Title"));
+  EXPECT_EQ(user_data->GetSyncedThreadTitleForThread("t1"), std::nullopt);
+  EXPECT_EQ(
+      user_data->GetSyncedThreadTitleForThread("t1", /*allow_untagged=*/true),
+      "Untagged Title");
+
+  // Tagged title matches only its own thread ID regardless of `allow_untagged`.
+  EXPECT_TRUE(send_update_thread_title("Tagged Title", "t1"));
+  EXPECT_EQ(user_data->GetSyncedThreadTitleForThread("t1"), "Tagged Title");
+  EXPECT_EQ(user_data->GetSyncedThreadTitleForThread("t2"), std::nullopt);
+  EXPECT_EQ(
+      user_data->GetSyncedThreadTitleForThread("t2", /*allow_untagged=*/true),
+      std::nullopt);
+
+  // Zero state clears synced titles for all threads.
+  lens::SearchToClientMessage zero_state_message;
+  zero_state_message.mutable_on_page_changed()->set_is_zero_state(true);
+  std::vector<uint8_t> zero_state_bytes(zero_state_message.ByteSizeLong());
+  zero_state_message.SerializeToArray(zero_state_bytes.data(),
+                                      zero_state_bytes.size());
+  EXPECT_TRUE(user_data->OnSearchMessageReceived(zero_state_bytes));
+  EXPECT_EQ(
+      user_data->GetSyncedThreadTitleForThread("t1", /*allow_untagged=*/true),
+      std::nullopt);
+}
 
 }  // namespace contextual_tasks
