@@ -52,8 +52,11 @@ class COMPONENT_EXPORT(UI_WM) DecorationController
       const ui::ColorProvider* color_provider);
   // Returns the (highlight_color, border_color) pair for a window highlight
   // border with the given `color_provider`.
+  // Note: Uses the stronger no-shadow outer border token on ChromeOS when
+  // `has_shadow` is false.
   static std::pair<SkColor, SkColor> GetHighlightBorderColors(
-      const ui::ColorProvider* color_provider);
+      const ui::ColorProvider* color_provider,
+      bool has_shadow);
 
   DecorationController(ActivationClient* activation_client,
                        std::unique_ptr<DecorationControllerDelegate> delegate,

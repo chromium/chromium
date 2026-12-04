@@ -342,8 +342,8 @@ TEST_F(WmDecorationControllerDelegateTest, HighlightBorderThemeColors) {
   EXPECT_EQ(get_color(ui::kColorCrosSystemHighlightBorder1),
             border->border_color());
 
-  // Disabling the shadow sets the shadow elevation to 0 while preserving the
-  // highlight border colors.
+  // Disabling the shadow switches the outer border color to the no-shadow
+  // token. Verify in light mode too, where the two tokens differ.
   wm::SetShadowElevation(window.get(), wm::kShadowElevationNone);
   EXPECT_EQ(
       0,
@@ -352,10 +352,19 @@ TEST_F(WmDecorationControllerDelegateTest, HighlightBorderThemeColors) {
   ASSERT_TRUE(border);
   EXPECT_EQ(get_color(ui::kColorCrosSystemHighlight),
             border->highlight_color());
-  EXPECT_EQ(get_color(ui::kColorCrosSystemHighlightBorder1),
+  EXPECT_EQ(get_color(ui::kColorCrosSystemHighlightBorder),
             border->border_color());
 
-  // Re-enabling the shadow restores the shadow with themed colors.
+  DarkLightModeController::Get()->SetDarkModeEnabledForTest(false);
+  border = wm::DecorationController::GetHighlightBorderForWindow(window.get());
+  ASSERT_TRUE(border);
+  EXPECT_EQ(get_color(ui::kColorCrosSystemHighlight),
+            border->highlight_color());
+  EXPECT_EQ(get_color(ui::kColorCrosSystemHighlightBorder),
+            border->border_color());
+
+  // Re-enabling the shadow restores the shadow with themed colors and switches
+  // the outer border back to the on-shadow token.
   wm::SetShadowElevation(window.get(), wm::kShadowElevationDefault);
   auto* shadow = wm::DecorationController::GetShadowForWindow(window.get());
   ASSERT_TRUE(shadow);
@@ -368,6 +377,14 @@ TEST_F(WmDecorationControllerDelegateTest, HighlightBorderThemeColors) {
   EXPECT_EQ(get_color(ui::kColorCrosSystemHighlight),
             border->highlight_color());
   EXPECT_EQ(get_color(ui::kColorCrosSystemHighlightBorder1),
+            border->border_color());
+
+  // Disabling the shadow again while in light mode updates the outer border
+  // immediately without a theme change.
+  wm::SetShadowElevation(window.get(), wm::kShadowElevationNone);
+  border = wm::DecorationController::GetHighlightBorderForWindow(window.get());
+  ASSERT_TRUE(border);
+  EXPECT_EQ(get_color(ui::kColorCrosSystemHighlightBorder),
             border->border_color());
 }
 

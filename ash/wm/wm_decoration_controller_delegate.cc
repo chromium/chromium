@@ -43,16 +43,19 @@ class DecorationColorizer : public ui::ColorProviderSourceObserver {
     // exists.
     if (auto* color_provider_source = GetColorProviderSource()) {
       const auto* color_provider = color_provider_source->GetColorProvider();
-      if (auto* shadow =
-              wm::DecorationController::GetShadowForWindow(window_.get())) {
+      auto* shadow =
+          wm::DecorationController::GetShadowForWindow(window_.get());
+      if (shadow) {
         shadow->SetColorMap(
             wm::DecorationController::GenerateShadowColorsMap(color_provider));
       }
       if (auto* highlight_border =
               wm::DecorationController::GetHighlightBorderForWindow(
                   window_.get())) {
+        const bool has_shadow = shadow && shadow->elevation() > 0;
         const auto [highlight_color, border_color] =
-            wm::DecorationController::GetHighlightBorderColors(color_provider);
+            wm::DecorationController::GetHighlightBorderColors(color_provider,
+                                                               has_shadow);
         highlight_border->SetColors(highlight_color, border_color);
       }
     }

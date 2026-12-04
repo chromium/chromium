@@ -421,6 +421,7 @@ void DecorationController::Impl::HandlePossibleDecorationVisibilityChange(
       decoration->GetSourceAs<ui::decoration::ShadowWithHighlightBorder>();
   CHECK(source);
 
+  const bool had_shadow = source->shadow()->elevation() > 0;
   source->shadow()->SetElevation(
       should_show_shadow ? GetShadowElevationForActiveState(window) : 0);
 
@@ -438,6 +439,10 @@ void DecorationController::Impl::HandlePossibleDecorationVisibilityChange(
       }
     } else {
       source->highlight_border()->SetInsetsType(insets_type);
+      const bool has_shadow = source->shadow()->elevation() > 0;
+      if (had_shadow != has_shadow && delegate_) {
+        delegate_->ApplyColorThemeToWindowDecoration(window);
+      }
     }
   } else if (source->highlight_border()) {
     source->SetHighlightBorder(nullptr);
@@ -561,10 +566,13 @@ DecorationController::GenerateShadowColorsMap(
 }
 
 std::pair<SkColor, SkColor> DecorationController::GetHighlightBorderColors(
-    const ui::ColorProvider* color_provider) {
+    const ui::ColorProvider* color_provider,
+    bool has_shadow) {
 #if BUILDFLAG(IS_CHROMEOS)
   return {color_provider->GetColor(ui::kColorCrosSystemHighlight),
-          color_provider->GetColor(ui::kColorCrosSystemHighlightBorder1)};
+          color_provider->GetColor(has_shadow
+                                       ? ui::kColorCrosSystemHighlightBorder1
+                                       : ui::kColorCrosSystemHighlightBorder)};
 #else
   return {kDefaultHighlightColor, kDefaultBorderColor};
 #endif
