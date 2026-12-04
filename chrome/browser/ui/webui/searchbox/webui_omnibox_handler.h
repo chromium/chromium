@@ -102,7 +102,7 @@ class WebuiOmniboxHandler : public ContextualSearchboxHandler,
       bool meta_key,
       bool shift_key,
       bool via_keyboard) override;
-  bool ShouldShowFirstContextualDescription() const override;
+  bool ShouldShowFirstContextualSecondaryText() const override;
   bool SupportsKeywordMode() const override;
   void SetPopupSelection(
       searchbox::mojom::OmniboxPopupSelectionPtr selection) override;

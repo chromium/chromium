@@ -955,7 +955,7 @@ SearchboxHandler::CreateAutocompleteMatches(
     auto mojom_match = CreateAutocompleteMatch(
         match, bookmark_model, suggestion_groups_map, turl_service);
     if (mojom_match) {
-      if (!flagged_contextual && ShouldShowFirstContextualDescription() &&
+      if (!flagged_contextual && ShouldShowFirstContextualSecondaryText() &&
           match.suggestion_group_id ==
               omnibox::GroupId::GROUP_CONTEXTUAL_SEARCH) {
         mojom_match.value()->show_secondary_text_only_on_selection = false;
@@ -1025,8 +1025,8 @@ void SearchboxHandler::PopulateAccessibilityLabels(
 }
 
 // TODO(b/546186345): Consider extending this behavior to other searchboxes if
-// they also need to show the contextual description.
-bool SearchboxHandler::ShouldShowFirstContextualDescription() const {
+// they also need to show the contextual secondary text.
+bool SearchboxHandler::ShouldShowFirstContextualSecondaryText() const {
   return false;
 }
 

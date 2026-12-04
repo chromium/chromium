@@ -1220,7 +1220,7 @@ TEST_F(RealboxHandlerTest, AddFileContext) {
   ASSERT_EQ(captured_file_info->is_deletable, file_info->is_deletable);
 }
 
-TEST_F(RealboxHandlerTest, ForceShowDescriptionNeverEnabledForRealbox) {
+TEST_F(RealboxHandlerTest, ForceShowSecondaryTextNeverEnabledForRealbox) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       omnibox::kWebUIOmniboxAskGAboutThisPage,
@@ -2864,7 +2864,7 @@ TEST_F(WebuiOmniboxHandlerTest, OpenMatchDropsNavigationWhenDialogCancelled) {
 }
 
 TEST_F(WebuiOmniboxHandlerTest,
-       ForceShowDescriptionForFirstContextualMatch_HeaderEmpty) {
+       ForceShowSecondaryTextForFirstContextualMatch_HeaderEmpty) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       omnibox::kWebUIOmniboxAskGAboutThisPage,
@@ -2917,7 +2917,7 @@ TEST_F(WebuiOmniboxHandlerTest,
 }
 
 TEST_F(WebuiOmniboxHandlerTest,
-       ForceShowDescriptionForFirstContextualMatch_HeaderNotEmpty) {
+       ForceShowSecondaryTextForFirstContextualMatch_HeaderNotEmpty) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       omnibox::kWebUIOmniboxAskGAboutThisPage,

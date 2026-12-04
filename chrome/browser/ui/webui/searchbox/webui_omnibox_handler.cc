@@ -494,7 +494,7 @@ WebuiOmniboxHandler::ComputeWindowOpenDisposition(uint8_t mouse_button,
                    meta_key, shift_key);
 }
 
-bool WebuiOmniboxHandler::ShouldShowFirstContextualDescription() const {
+bool WebuiOmniboxHandler::ShouldShowFirstContextualSecondaryText() const {
   return omnibox::kAskGShowFirstDescription.Get() &&
          autocomplete_controller() &&
          autocomplete_controller()
