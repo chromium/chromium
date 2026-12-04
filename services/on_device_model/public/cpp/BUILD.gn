@@ -16,6 +16,8 @@ component("cpp") {
     "service_client.h",
     "text_safety_assets.cc",
     "text_safety_assets.h",
+    "tool_validation.cc",
+    "tool_validation.h",
   ]
   public_deps = [
     ":buildflags",
@@ -50,8 +52,12 @@ component("types") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "model_assets_unittest.cc" ]
+  sources = [
+    "model_assets_unittest.cc",
+    "tool_validation_unittest.cc",
+  ]
   deps = [
+    ":cpp",
     ":types",
     "//base",
     "//base/test:test_support",
