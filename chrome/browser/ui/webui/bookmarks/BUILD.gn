@@ -166,12 +166,22 @@ if (is_android) {
 
   if (enable_webui_bookmarks) {
     source_set("bookmarks_ui_helper_android") {
-      sources = [ "bookmarks_ui_helper_android.cc" ]
-      public = [ "bookmarks_ui_helper_android.h" ]
+      sources = [
+        "bookmarks_message_handler.cc",
+        "bookmarks_message_handler_android.cc",
+        "bookmarks_ui_helper_android.cc",
+      ]
+      public = [
+        "bookmarks_message_handler.h",
+        "bookmarks_message_handler_android.h",
+        "bookmarks_ui_helper_android.h",
+      ]
       public_deps = [
         "//base",
         "//components/bookmarks/browser",
         "//components/browser_apis/bookmarks:mojom",
+        "//components/prefs",
+        "//content/public/browser",
         "//mojo/public/cpp/bindings",
         "//ui/base/mojom",
       ]
@@ -184,12 +194,14 @@ if (is_android) {
         "//chrome/browser/ui/android/tab_model",
         "//chrome/browser/ui/browser_window",
         "//chrome/browser/ui/browser_window:create_browser_window",
+        "//chrome/browser/undo",
+        "//components/bookmarks/common",
         "//components/browser_apis/bookmarks",
         "//components/browser_apis/bookmarks:impl",
         "//components/policy/core/common",
         "//components/tab_groups",
         "//components/tabs:public",
-        "//content/public/browser",
+        "//components/undo",
         "//ui/base",
         "//url",
       ]
@@ -197,7 +209,13 @@ if (is_android) {
 
     source_set("unit_tests") {
       testonly = true
-      sources = [ "bookmarks_ui_helper_android_unittest.cc" ]
+      sources = [
+        "bookmarks_android_test_helpers.cc",
+        "bookmarks_android_test_helpers.h",
+        "bookmarks_message_handler_android_unittest.cc",
+        "bookmarks_message_handler_unittest.cc",
+        "bookmarks_ui_helper_android_unittest.cc",
+      ]
       deps = [
         ":bookmarks_ui_helper_android",
         "//base",
@@ -213,10 +231,13 @@ if (is_android) {
         "//chrome/browser/ui/browser_window/test:test_support",
         "//chrome/test:test_support",
         "//components/bookmarks/browser",
+        "//components/bookmarks/common",
         "//components/bookmarks/test",
         "//components/browser_apis/bookmarks:mojom",
         "//components/keyed_service/core",
         "//components/policy/core/common",
+        "//components/prefs",
+        "//components/signin/public/base",
         "//components/sync_preferences:test_support",
         "//components/tab_groups",
         "//components/tabs:public",

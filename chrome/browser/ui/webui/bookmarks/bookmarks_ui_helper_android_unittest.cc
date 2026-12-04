@@ -20,12 +20,12 @@
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection_platform_delegate.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/webui/bookmarks/bookmarks_android_test_helpers.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
@@ -37,13 +37,9 @@
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
-#include "components/tabs/public/mock_tab_interface.h"
-#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
-#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -60,116 +56,6 @@ namespace {
 
 using ::testing::NiceMock;
 using ::testing::Return;
-
-// Captures `WebContents::OpenURL()` calls dispatched by
-// `OpenBookmarksAndroid()` for in-place, new-tab, and Incognito navigations.
-// (`content/public/test/` does not provide a shared `WebContentsDelegate` mock
-// for `OpenURLFromTab()`.)
-class RecordingWebContentsDelegate : public content::WebContentsDelegate {
- public:
-  struct OpenedUrl {
-    GURL url;
-    ui::mojom::WindowOpenDisposition disposition;
-  };
-
-  // content::WebContentsDelegate:
-  content::WebContents* OpenURLFromTab(
-      content::WebContents* source,
-      const content::OpenURLParams& params,
-      base::OnceCallback<void(content::NavigationHandle&)>
-          navigation_handle_callback) override {
-    opened_urls_.push_back({params.url, params.disposition});
-    return source;
-  }
-
-  const std::vector<OpenedUrl>& opened_urls() const { return opened_urls_; }
-  void Clear() { opened_urls_.clear(); }
-
- private:
-  std::vector<OpenedUrl> opened_urls_;
-};
-
-// TODO(crbug.com/415351293): Replace `RecordingTabModel` with
-// `OwningTestTabModel` once its `TabListInterface` methods (`OpenTab()`,
-// `CreateTabGroup()`, and `SetTabGroupVisualData()`) are implemented.
-// Currently, `TestTabModel` and `OwningTestTabModel` leave those methods as
-// `NOTIMPLEMENTED()` stubs, and `MockTabListInterface` does not inherit from
-// `TabModel` (which is required for `TabModelList::GetTabModelForWebContents()`
-// lookup).
-class RecordingTabModel : public TestTabModel {
- public:
-  struct OpenedTab {
-    GURL url;
-    int index;
-    bool foreground;
-  };
-
-  explicit RecordingTabModel(Profile* profile) : TestTabModel(profile) {}
-  ~RecordingTabModel() override = default;
-
-  // TestTabModel:
-  tabs::TabInterface* OpenTab(const GURL& url,
-                              int index,
-                              bool foreground) override {
-    opened_tabs_.push_back({url, index, foreground});
-    // Return a mock tab with a unique handle ID so `GetHandle()` produces a
-    // non-null `tabs::TabHandle` for `CreateTabGroup()`.
-    auto mock_tab = std::make_unique<tabs::MockTabInterface>();
-    const uint32_t handle_id = next_handle_id_++;
-    ON_CALL(*mock_tab, GetTabHandle()).WillByDefault(Return(handle_id));
-    tabs::TabInterface* raw_tab = mock_tab.get();
-    created_tabs_.push_back(std::move(mock_tab));
-    return raw_tab;
-  }
-
-  std::optional<tab_groups::TabGroupId> CreateTabGroup(
-      const std::vector<tabs::TabHandle>& tabs) override {
-    grouped_tabs_ = tabs;
-    created_group_id_ = tab_groups::TabGroupId::GenerateNew();
-    // Simulate Java auto-assigning a non-grey color on group creation.
-    visual_data_ = tab_groups::TabGroupVisualData(
-        u"", tab_groups::TabGroupColorId::kBlue, /*is_collapsed=*/false);
-    return created_group_id_;
-  }
-
-  std::optional<tab_groups::TabGroupVisualData> GetTabGroupVisualData(
-      tab_groups::TabGroupId group_id) override {
-    if (created_group_id_.has_value() && group_id == *created_group_id_) {
-      return visual_data_;
-    }
-    return std::nullopt;
-  }
-
-  void SetTabGroupVisualData(
-      tab_groups::TabGroupId group_id,
-      const tab_groups::TabGroupVisualData& visual_data) override {
-    visual_data_group_id_ = group_id;
-    visual_data_ = visual_data;
-  }
-
-  const std::vector<OpenedTab>& opened_tabs() const { return opened_tabs_; }
-  const std::vector<tabs::TabHandle>& grouped_tabs() const {
-    return grouped_tabs_;
-  }
-  const std::optional<tab_groups::TabGroupId>& created_group_id() const {
-    return created_group_id_;
-  }
-  const std::optional<tab_groups::TabGroupId>& visual_data_group_id() const {
-    return visual_data_group_id_;
-  }
-  const std::optional<tab_groups::TabGroupVisualData>& visual_data() const {
-    return visual_data_;
-  }
-
- private:
-  uint32_t next_handle_id_ = 1;
-  std::vector<std::unique_ptr<tabs::MockTabInterface>> created_tabs_;
-  std::vector<OpenedTab> opened_tabs_;
-  std::vector<tabs::TabHandle> grouped_tabs_;
-  std::optional<tab_groups::TabGroupId> created_group_id_;
-  std::optional<tab_groups::TabGroupId> visual_data_group_id_;
-  std::optional<tab_groups::TabGroupVisualData> visual_data_;
-};
 
 class BookmarksUiAndroidTest : public ::testing::Test {
  protected:
