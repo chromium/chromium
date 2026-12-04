@@ -7640,4 +7640,73 @@ suite('OmniboxEverywhereContextMenuTest', () => {
       });
     }
   });
+
+  test(
+      'opening unbounded screenshot menu notifies onLensSearchClicked in ' +
+          'omnibox and composebox',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          omniboxEverywhereUnboundedEnabled: true,
+        });
+        try {
+          const unboundedApp = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(unboundedApp);
+          await microtasksFinished();
+
+          const omnibox = unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-omnibox')!;
+          assertTrue(!!omnibox);
+          const omniboxLensBtn = omnibox.shadowRoot.querySelector<HTMLElement>(
+              '#lensSearchButton')!;
+          assertTrue(!!omniboxLensBtn);
+
+          // Native fallback when `setUnbounded()` returns false does not call
+          // `onLensSearchClicked` (the browser's `ShowScreenshotMenu()` does).
+          const omniboxMenu =
+              omnibox.shadowRoot.querySelector<CrActionMenuElement>(
+                  '#screenshotMenu')!;
+          const origOmniboxSetUnbounded =
+              omniboxMenu.setUnbounded.bind(omniboxMenu);
+          omniboxMenu.setUnbounded = () => Promise.resolve(false);
+          testEverywhereHandler.resetResolver('onLensSearchClicked');
+          omniboxLensBtn.click();
+          await testProxy.handler.whenCalled('showScreenshotMenu');
+          assertEquals(
+              0, testEverywhereHandler.getCallCount('onLensSearchClicked'));
+
+          // Reset menu state and test unbounded WebUI open in omnibox.
+          omniboxMenu.setUnbounded = origOmniboxSetUnbounded;
+          omnibox.isScreenshotMenuOpen = false;
+          await microtasksFinished();
+          testEverywhereHandler.resetResolver('onLensSearchClicked');
+          omniboxLensBtn.click();
+          await testEverywhereHandler.whenCalled('onLensSearchClicked');
+          assertEquals(
+              1, testEverywhereHandler.getCallCount('onLensSearchClicked'));
+          omniboxMenu.close();
+          await microtasksFinished();
+
+          // Transition to composebox and verify unbounded WebUI open calls
+          // `onLensSearchClicked`.
+          await unboundedApp.openComposebox();
+          await microtasksFinished();
+          const composebox = unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-composebox')!;
+          assertTrue(!!composebox);
+          const composeboxLensBtn =
+              composebox.shadowRoot.querySelector<HTMLElement>(
+                  '#lensSearchButton')!;
+          assertTrue(!!composeboxLensBtn);
+          testEverywhereHandler.resetResolver('onLensSearchClicked');
+          composeboxLensBtn.click();
+          await testEverywhereHandler.whenCalled('onLensSearchClicked');
+          assertEquals(
+              1, testEverywhereHandler.getCallCount('onLensSearchClicked'));
+        } finally {
+          loadTimeData.overrideValues({
+            omniboxEverywhereUnboundedEnabled: false,
+          });
+        }
+      });
 });

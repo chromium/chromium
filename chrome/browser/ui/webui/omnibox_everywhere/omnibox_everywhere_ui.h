@@ -233,6 +233,7 @@ class OmniboxEverywhereUI
   void ExecuteScreenshotOption(
       int command_id,
       base::WeakPtr<ContextualSearchboxScreenshareController> controller);
+  void OnLensSearchClicked();
 
   void OnFileChooserOpened();
   void OnFileChooserClosed();

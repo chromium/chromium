@@ -1116,7 +1116,7 @@ TEST_F(OmniboxEverywhereHandlerTest,
   profile()->GetPrefs()->SetBoolean(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, true);
   base::OnceClosure captured_on_cancelled;
-  EXPECT_CALL(*factory_service, OnLensSearchClicked()).Times(1);
+  EXPECT_CALL(*factory_service, OnLensSearchClicked()).Times(0);
   EXPECT_CALL(*factory_service,
               ShowScreenshotDisclosureDialog(testing::_, testing::_))
       .WillOnce([&](base::OnceClosure /*on_accepted*/,
@@ -1455,6 +1455,30 @@ TEST_F(OmniboxEverywhereHandlerTest, OpenFileUploadDialogGatingAndReuse) {
   EXPECT_CALL(mock_page, OnContextUploadCancelled()).Times(1);
   ui.file_selector_for_testing()->Cancel();
   mock_page.FlushForTesting();
+}
+
+TEST_F(OmniboxEverywhereHandlerTest, OnLensSearchClickedNotifiesService) {
+  MockOmniboxEverywhereService* factory_service = nullptr;
+  OmniboxEverywhereServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+      profile(),
+      base::BindLambdaForTesting([&](content::BrowserContext* context)
+                                     -> std::unique_ptr<KeyedService> {
+        auto service = std::make_unique<MockOmniboxEverywhereService>(
+            Profile::FromBrowserContext(context));
+        factory_service = service.get();
+        return service;
+      }));
+  ASSERT_TRUE(factory_service);
+
+  OmniboxEverywhereUI ui(&web_ui_);
+  testing::NiceMock<MockOmniboxEverywherePage> mock_page;
+  mojo::Remote<omnibox_everywhere::mojom::PageHandler> page_handler_remote;
+  ui.CreatePageHandler(mock_page.BindAndGetRemote(),
+                       page_handler_remote.BindNewPipeAndPassReceiver());
+
+  EXPECT_CALL(*factory_service, OnLensSearchClicked()).Times(1);
+  page_handler_remote->OnLensSearchClicked();
+  page_handler_remote.FlushForTesting();
 }
 
 }  // namespace

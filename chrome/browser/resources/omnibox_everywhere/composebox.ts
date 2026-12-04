@@ -203,6 +203,7 @@ export class OmniboxEverywhereComposeboxElement extends
         return;
       }
       if (isUnbounded) {
+        browserProxyFactory.getInstance().handler.onLensSearchClicked();
         menu.showAt(anchor, {
           anchorAlignmentX: AnchorAlignment.AFTER_START,
           anchorAlignmentY: AnchorAlignment.AFTER_END,

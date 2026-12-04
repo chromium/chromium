@@ -790,10 +790,7 @@ void OmniboxEverywhereUI::ShowScreenshotMenu(
   // re-creating them, avoiding dangling pointers.
   ResetScreenshotMenu();
 
-  if (auto* service =
-          OmniboxEverywhereServiceFactory::GetForProfile(profile_)) {
-    service->OnLensSearchClicked();
-  }
+  OnLensSearchClicked();
 
   active_screenshot_controller_ = std::move(controller);
 
@@ -919,6 +916,13 @@ void OmniboxEverywhereUI::ExecuteCommand(int command_id, int event_flags) {
   ExecuteScreenshotOption(command_id, controller);
 }
 
+void OmniboxEverywhereUI::OnLensSearchClicked() {
+  if (auto* service =
+          OmniboxEverywhereServiceFactory::GetForProfile(profile_)) {
+    service->OnLensSearchClicked();
+  }
+}
+
 void OmniboxEverywhereUI::ExecuteScreenshotOption(
     int command_id,
     base::WeakPtr<ContextualSearchboxScreenshareController> controller) {
@@ -928,12 +932,8 @@ void OmniboxEverywhereUI::ExecuteScreenshotOption(
     return;
   }
 
-  auto* service = OmniboxEverywhereServiceFactory::GetForProfile(profile_);
-  if (service) {
-    service->OnLensSearchClicked();
-  }
-
   if (!omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
+    auto* service = OmniboxEverywhereServiceFactory::GetForProfile(profile_);
     if (!service) {
       OnContextUploadCanceled();
       return;
