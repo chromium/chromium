@@ -50,12 +50,9 @@ class BodyConsumerBase : public GarbageCollected<BodyConsumerBase>,
 
   ScriptPromiseResolverBase* Resolver() { return resolver_.Get(); }
   void DidFetchDataLoadFailed() override {
-    ScriptState* state = resolver_->GetScriptState();
-    if (state->ContextIsValid()) {
-      ScriptState::Scope scope(state);
-      resolver_->Reject(V8ThrowException::CreateTypeError(
-          Resolver()->GetScriptState()->GetIsolate(), "Failed to fetch"));
-    }
+    // Creating the error touches the JS heap. See RunLater().
+    RunLater(
+        BindOnce(&BodyConsumerBase::RejectWithTypeError, WrapPersistent(this)));
   }
 
   void Abort(ScriptValue reason) override {
@@ -80,12 +77,29 @@ class BodyConsumerBase : public GarbageCollected<BodyConsumerBase>,
                  WrapPersistent(this), std::forward<T>(object)));
   }
 
+  // Runs `task` in a task on the networking task runner, which is paused or
+  // frozen with the context. The body may finish loading while the context is
+  // frozen (e.g. in back/forward cache), and nothing must touch the JS heap
+  // then.
+  void RunLater(base::OnceClosure task) {
+    task_runner_->PostTask(FROM_HERE, std::move(task));
+  }
+
   void Trace(Visitor* visitor) const override {
     visitor->Trace(resolver_);
     FetchDataLoader::Client::Trace(visitor);
   }
 
  private:
+  void RejectWithTypeError() {
+    ScriptState* state = resolver_->GetScriptState();
+    if (state->ContextIsValid()) {
+      ScriptState::Scope scope(state);
+      resolver_->Reject(V8ThrowException::CreateTypeError(
+          Resolver()->GetScriptState()->GetIsolate(), "Failed to fetch"));
+    }
+  }
+
   template <typename T>
   struct IsNotShared {
     static constexpr bool value = false;
@@ -188,6 +202,13 @@ class BodyJsonConsumer final : public BodyConsumerBase {
   using ResolveType = IDLAny;
 
   void DidFetchDataLoadedString(const String& string) override {
+    // Parsing creates JS objects. See RunLater().
+    RunLater(BindOnce(&BodyJsonConsumer::ParseAndResolve, WrapPersistent(this),
+                      string));
+  }
+
+ private:
+  void ParseAndResolve(const String& string) {
     if (!Resolver()->GetExecutionContext() ||
         Resolver()->GetExecutionContext()->IsContextDestroyed())
       return;
@@ -200,8 +221,8 @@ class BodyJsonConsumer final : public BodyConsumerBase {
       Resolver()->Reject(try_catch.Exception());
       return;
     }
-    ResolveLater<ResolveType>(
-        WrapPersistent(WrapDisallowNew(ScriptValue(isolate, parsed))));
+    Resolver()->DowncastTo<ResolveType>()->Resolve(
+        ScriptValue(isolate, parsed));
   }
 };
 

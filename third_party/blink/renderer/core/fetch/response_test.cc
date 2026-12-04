@@ -6,9 +6,11 @@
 
 #include <memory>
 
+#include "base/task/single_thread_task_runner.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_response.mojom-blink.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/fetch/body_stream_buffer.h"
@@ -17,6 +19,7 @@
 #include "third_party/blink/renderer/core/frame/frame.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -24,6 +27,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/bytes_consumer.h"
 #include "third_party/blink/renderer/platform/loader/fetch/text_resource_decoder_options.h"
 #include "third_party/blink/renderer/platform/loader/testing/replaying_bytes_consumer.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
@@ -227,6 +231,41 @@ TEST(ServiceWorkerResponseTest, FromFetchAPIResponseTimingAllowPassed) {
   mojom::blink::FetchAPIResponsePtr repopulated =
       response->PopulateFetchAPIResponse(KURL("https://example.com/"));
   EXPECT_FALSE(repopulated->timing_allow_passed);
+}
+
+// A body may finish loading while the page is frozen (e.g. in back/forward
+// cache). json() must not parse it until the page is unfrozen, as parsing
+// creates JS objects.
+TEST(ServiceWorkerResponseTest, JsonWaitsUntilUnfrozen) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  using Command = ReplayingBytesConsumer::Command;
+  // Load the body on a task runner that isn't frozen, like loading in
+  // back/forward cache.
+  auto* src = MakeGarbageCollected<ReplayingBytesConsumer>(
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  src->Add(Command(Command::kWait));
+  src->Add(Command(Command::kData, "{"));
+  src->Add(Command(Command::kDone));
+  Response* response = Response::Create(
+      scope.GetExecutionContext(),
+      FetchResponseData::CreateWithBuffer(BodyStreamBuffer::Create(
+          script_state, src, nullptr, /*cached_metadata_handler=*/nullptr)));
+  ScriptPromise<IDLAny> promise =
+      response->json(script_state, scope.GetExceptionState());
+
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+  task_environment.RunUntilIdle();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+  ScriptPromiseTester tester(script_state, promise);
+  tester.WaitUntilSettled();
+  EXPECT_TRUE(tester.IsRejected());
 }
 
 }  // namespace
