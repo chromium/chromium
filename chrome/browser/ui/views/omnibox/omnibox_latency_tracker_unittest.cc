@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "base/notreached.h"
+#include "base/strings/strcat.h"
 #include "base/test/task_environment.h"
 #include "base/test/tracing/test_trace_processor.h"
 #include "base/test/tracing/trace_test_utils.h"
@@ -634,6 +636,382 @@ TEST_F(OmniboxLatencyTrackerTest, RestartJourneyForTestingForgetsShowTime) {
   // Assert: the old show doesn't make the restarted journey's focus late.
   EXPECT_TRUE(journey);
   EXPECT_EQ(state(), State::kEnded);
+}
+
+const char* ToString(State state) {
+  switch (state) {
+    case State::kNotShown:
+      return "kNotShown";
+    case State::kNotMeasured:
+      return "kNotMeasured";
+    case State::kAwaitingAutoFocus:
+      return "kAwaitingAutoFocus";
+    case State::kAwaitingFullWebUIHandoff:
+      return "kAwaitingFullWebUIHandoff";
+    case State::kEnded:
+      return "kEnded";
+    case State::kDropped:
+      return "kDropped";
+  }
+  NOTREACHED();
+}
+
+// A normal browser window with a tracker, whose active tab the test sets, so
+// that `EveryInputInEveryState` can start each case with a new window.
+class TestWindow {
+ public:
+  explicit TestWindow(content::WebContents* active_contents) {
+    ON_CALL(window_, GetActiveTabInterface())
+        .WillByDefault(testing::Return(&active_tab_));
+    SetActiveContents(active_contents);
+  }
+
+  void SetActiveContents(content::WebContents* contents) {
+    ON_CALL(active_tab_, GetContents())
+        .WillByDefault(testing::Return(contents));
+  }
+
+  BrowserWindowInterface* browser() { return &window_; }
+  OmniboxLatencyTracker& tracker() { return tracker_; }
+
+ private:
+  testing::NiceMock<MockBrowserWindowInterface> window_;
+  tabs::MockTabInterface active_tab_;
+  OmniboxLatencyTracker tracker_{window_};
+};
+
+// What a focus input is for.
+enum class Tab {
+  // The active tab, an NTP.
+  kNtp,
+  // The active tab, which isn't an NTP.
+  kPage,
+  // An NTP that isn't the active tab: during a tab switch, the omnibox can
+  // still show the previous tab.
+  kInactiveTab,
+};
+
+const char* ToString(Tab tab) {
+  switch (tab) {
+    case Tab::kNtp:
+      return "kNtp";
+    case Tab::kPage:
+      return "kPage";
+    case Tab::kInactiveTab:
+      return "kInactiveTab";
+  }
+  NOTREACHED();
+}
+
+const char* ToString(Ui ui) {
+  switch (ui) {
+    case Ui::kViews:
+      return "kViews";
+    case Ui::kFullWebUI:
+      return "kFullWebUI";
+  }
+  NOTREACHED();
+}
+
+// The tracker's inputs, in the header's order.
+enum class Input {
+  kWindowWillShow,
+  kWindowShown,
+  kFocusRestoreEnded,
+  kFocusHeldForFullWebUI,
+  kHeldFocusLost,
+  kFullWebUIOmniboxReady,
+  kOmniboxFocused,
+};
+
+// An input with its arguments, for `EveryInputInEveryState`. Each input only
+// reads its own arguments.
+struct Step {
+  Input input;
+  // For `kWindowWillShow`.
+  bool show_inactive = false;
+  // For `kOmniboxFocused`.
+  Ui ui = Ui::kViews;
+  // For `kFocusHeldForFullWebUI` and `kOmniboxFocused`.
+  Tab tab = Tab::kNtp;
+
+  friend bool operator==(const Step&, const Step&) = default;
+};
+
+constexpr Step WindowWillShow(bool show_inactive = false) {
+  return {.input = Input::kWindowWillShow, .show_inactive = show_inactive};
+}
+
+constexpr Step WindowShown() {
+  return {.input = Input::kWindowShown};
+}
+
+constexpr Step FocusRestoreEnded() {
+  return {.input = Input::kFocusRestoreEnded};
+}
+
+constexpr Step FocusHeldForFullWebUI(Tab tab) {
+  return {.input = Input::kFocusHeldForFullWebUI, .tab = tab};
+}
+
+constexpr Step HeldFocusLost() {
+  return {.input = Input::kHeldFocusLost};
+}
+
+constexpr Step FullWebUIOmniboxReady() {
+  return {.input = Input::kFullWebUIOmniboxReady};
+}
+
+constexpr Step OmniboxFocused(Ui ui, Tab tab) {
+  return {.input = Input::kOmniboxFocused, .ui = ui, .tab = tab};
+}
+
+std::string ToString(const Step& step) {
+  switch (step.input) {
+    case Input::kWindowWillShow:
+      return step.show_inactive ? "WindowWillShow(inactive)"
+                                : "WindowWillShow()";
+    case Input::kWindowShown:
+      return "WindowShown()";
+    case Input::kFocusRestoreEnded:
+      return "FocusRestoreEnded()";
+    case Input::kFocusHeldForFullWebUI:
+      return base::StrCat({"FocusHeldForFullWebUI(", ToString(step.tab), ")"});
+    case Input::kHeldFocusLost:
+      return "HeldFocusLost()";
+    case Input::kFullWebUIOmniboxReady:
+      return "FullWebUIOmniboxReady()";
+    case Input::kOmniboxFocused:
+      return base::StrCat({"OmniboxFocused(", ToString(step.ui), ", ",
+                           ToString(step.tab), ")"});
+  }
+  NOTREACHED();
+}
+
+// Every input with every combination of its arguments.
+std::vector<Step> AllSteps() {
+  std::vector<Step> steps = {
+      WindowWillShow(), WindowWillShow(/*show_inactive=*/true),
+      WindowShown(),    FocusRestoreEnded(),
+      HeldFocusLost(),  FullWebUIOmniboxReady(),
+  };
+  for (const Tab tab : {Tab::kNtp, Tab::kPage, Tab::kInactiveTab}) {
+    steps.push_back(FocusHeldForFullWebUI(tab));
+    for (const Ui ui : {Ui::kViews, Ui::kFullWebUI}) {
+      steps.push_back(OmniboxFocused(ui, tab));
+    }
+  }
+  return steps;
+}
+
+// A step that changes the state, and why it drops the journey, if it does.
+struct Transition {
+  State from;
+  Step step;
+  State to;
+  const char* drop_reason = nullptr;
+};
+
+class OmniboxLatencyTrackerTransitionTest : public OmniboxLatencyTrackerTest {
+ protected:
+  // Creates a window whose active tab is the NTP. If it's the startup window,
+  // its journey starts at `application_start_`.
+  std::unique_ptr<TestWindow> CreateWindow() {
+    auto window = std::make_unique<TestWindow>(ntp_.get());
+    window->tracker().SetApplicationStartForTesting(application_start_);
+    return window;
+  }
+
+  // Puts `window`'s tracker in `state` with the inputs that lead there.
+  void Arrange(TestWindow& window, State state) {
+    BrowserWindowInterface* const browser = window.browser();
+    switch (state) {
+      case State::kNotShown:
+        return;
+      case State::kNotMeasured:
+        OmniboxLatencyTracker::OnWindowWillShow(browser,
+                                                /*show_inactive=*/true);
+        return;
+      case State::kAwaitingAutoFocus:
+        OmniboxLatencyTracker::OnWindowWillShow(browser,
+                                                /*show_inactive=*/false);
+        return;
+      case State::kAwaitingFullWebUIHandoff:
+        OmniboxLatencyTracker::OnWindowWillShow(browser,
+                                                /*show_inactive=*/false);
+        OmniboxLatencyTracker::OnFocusHeldForFullWebUI(browser, ntp_.get());
+        return;
+      case State::kEnded:
+        OmniboxLatencyTracker::OnWindowWillShow(browser,
+                                                /*show_inactive=*/false);
+        OmniboxLatencyTracker::OnOmniboxFocused(browser, Ui::kViews,
+                                                ntp_.get());
+        return;
+      case State::kDropped:
+        OmniboxLatencyTracker::OnWindowWillShow(browser,
+                                                /*show_inactive=*/false);
+        OmniboxLatencyTracker::OnFocusRestoreEnded(browser);
+        return;
+    }
+  }
+
+  // Applies `step` to `window`. Returns the journey that it ends, if any.
+  std::optional<EndingJourney> Apply(TestWindow& window, const Step& step) {
+    BrowserWindowInterface* const browser = window.browser();
+    // For the focus inputs: the tab that the omnibox shows focus for, and the
+    // window's active tab, which differ for `Tab::kInactiveTab`.
+    content::WebContents* const focused =
+        step.tab == Tab::kPage ? page_.get() : ntp_.get();
+    content::WebContents* const active =
+        step.tab == Tab::kNtp ? ntp_.get() : page_.get();
+    switch (step.input) {
+      case Input::kWindowWillShow:
+        OmniboxLatencyTracker::OnWindowWillShow(browser, step.show_inactive);
+        return std::nullopt;
+      case Input::kWindowShown:
+        OmniboxLatencyTracker::OnWindowShown(browser);
+        return std::nullopt;
+      case Input::kFocusRestoreEnded:
+        OmniboxLatencyTracker::OnFocusRestoreEnded(browser);
+        return std::nullopt;
+      case Input::kFocusHeldForFullWebUI:
+        window.SetActiveContents(active);
+        OmniboxLatencyTracker::OnFocusHeldForFullWebUI(browser, focused);
+        return std::nullopt;
+      case Input::kHeldFocusLost:
+        OmniboxLatencyTracker::OnHeldFocusLost(browser);
+        return std::nullopt;
+      case Input::kFullWebUIOmniboxReady:
+        OmniboxLatencyTracker::OnFullWebUIOmniboxReady(browser);
+        return std::nullopt;
+      case Input::kOmniboxFocused:
+        window.SetActiveContents(active);
+        return OmniboxLatencyTracker::OnOmniboxFocused(browser, step.ui,
+                                                       focused);
+    }
+    NOTREACHED();
+  }
+};
+
+// Checks every input in every state against the transitions in the header: the
+// next state, the drop reason and the journey that the input ends, if any.
+TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
+  // Arrange: the steps that change the state, on at least one platform. Every
+  // other step changes nothing:
+  // - `kNotMeasured`, `kEnded` and `kDropped` are terminal.
+  // - In `kNotShown`, only `OnWindowWillShow()` moves the journey on: it starts
+  //   it or rules it out. A focus restore before the show can come from a tab
+  //   switch in an inactive window, and a focus can't end a journey that hasn't
+  //   started.
+  // - Another `OnWindowWillShow()`: only the window's first show counts.
+  // - A focus for an inactive tab: the omnibox can still show the previous tab
+  //   during a tab switch.
+  // - In `kAwaitingAutoFocus`, `OnHeldFocusLost()`, since no focus is held
+  //   yet, and `OnFullWebUIOmniboxReady()`, since the focus restore will focus
+  //   the ready Full WebUI omnibox directly.
+  // - In `kAwaitingFullWebUIHandoff`, a Views focus, since only the handoff
+  //   ends the journey, a held focus for the NTP, which is already held, and
+  //   `OnWindowShown()` and `OnFocusRestoreEnded()`, which only bound the
+  //   first focus.
+  const Transition kTransitions[] = {
+      // The first window shown active is the startup window, so its journey
+      // waits for the omnibox to show focus for the NTP.
+      {State::kNotShown, WindowWillShow(), State::kAwaitingAutoFocus},
+      // A first window shown inactive claims the startup window, but its
+      // omnibox isn't focused at startup, so nothing is measured.
+      {State::kNotShown, WindowWillShow(/*show_inactive=*/true),
+       State::kNotMeasured},
+      // On Windows and ChromeOS, `Show()` activates the window synchronously,
+      // so a journey still waiting after it wasn't activated by the startup.
+      // On macOS and Linux, the window is activated later, so the journey
+      // keeps waiting.
+      {State::kAwaitingAutoFocus, WindowShown(),
+       kShowActivatesWindow ? State::kDropped : State::kAwaitingAutoFocus,
+       kShowActivatesWindow ? "not_activated_by_show" : nullptr},
+      // The window's first focus restore is over without focusing the omnibox
+      // for the NTP, so a later focus would be the user's.
+      {State::kAwaitingAutoFocus, FocusRestoreEnded(), State::kDropped,
+       "not_auto_focused"},
+      // The Views omnibox holds the NTP's focus until the Full WebUI omnibox
+      // is ready.
+      {State::kAwaitingAutoFocus, FocusHeldForFullWebUI(Tab::kNtp),
+       State::kAwaitingFullWebUIHandoff},
+      // The omnibox shows focus for the NTP during the startup, in either UI.
+      {State::kAwaitingAutoFocus, OmniboxFocused(Ui::kViews, Tab::kNtp),
+       State::kEnded},
+      {State::kAwaitingAutoFocus, OmniboxFocused(Ui::kFullWebUI, Tab::kNtp),
+       State::kEnded},
+      // StartupToReady only covers startups to the NTP.
+      {State::kAwaitingAutoFocus, FocusHeldForFullWebUI(Tab::kPage),
+       State::kDropped, "not_ntp"},
+      {State::kAwaitingAutoFocus, OmniboxFocused(Ui::kViews, Tab::kPage),
+       State::kDropped, "not_ntp"},
+      {State::kAwaitingAutoFocus, OmniboxFocused(Ui::kFullWebUI, Tab::kPage),
+       State::kDropped, "not_ntp"},
+      // The handoff shows the Full WebUI omnibox focused for the NTP.
+      {State::kAwaitingFullWebUIHandoff,
+       OmniboxFocused(Ui::kFullWebUI, Tab::kNtp), State::kEnded},
+      // The held focus is gone before the handoff, so a later focus would be
+      // the user's.
+      {State::kAwaitingFullWebUIHandoff, HeldFocusLost(), State::kDropped,
+       "held_focus_lost"},
+      // Readiness comes after any handoff, so the handoff didn't show the Full
+      // WebUI omnibox focused.
+      {State::kAwaitingFullWebUIHandoff, FullWebUIOmniboxReady(),
+       State::kDropped, "no_focus_handoff"},
+      // StartupToReady only covers startups to the NTP.
+      {State::kAwaitingFullWebUIHandoff, FocusHeldForFullWebUI(Tab::kPage),
+       State::kDropped, "not_ntp"},
+      {State::kAwaitingFullWebUIHandoff,
+       OmniboxFocused(Ui::kFullWebUI, Tab::kPage), State::kDropped, "not_ntp"},
+  };
+  constexpr State kStates[] = {
+      State::kNotShown,
+      State::kNotMeasured,
+      State::kAwaitingAutoFocus,
+      State::kAwaitingFullWebUIHandoff,
+      State::kEnded,
+      State::kDropped,
+  };
+  const std::vector<Step> steps = AllSteps();
+
+  for (const State from : kStates) {
+    for (const Step& step : steps) {
+      SCOPED_TRACE(base::StrCat({ToString(from), ", ", ToString(step)}));
+      // A new startup window in `from`.
+      OmniboxLatencyTracker::ResetStartupWindowForTesting();
+      std::unique_ptr<TestWindow> window = CreateWindow();
+      Arrange(*window, from);
+      ASSERT_EQ(window->tracker().GetStateForTesting(), from);
+      const Transition* transition = nullptr;
+      for (const Transition& candidate : kTransitions) {
+        if (candidate.from == from && candidate.step == step) {
+          transition = &candidate;
+        }
+      }
+      const State expected_state = transition ? transition->to : from;
+      const char* const expected_drop_reason =
+          transition ? transition->drop_reason
+                     : window->tracker().GetLastDropReasonForTesting();
+
+      // Act
+      const std::optional<EndingJourney> journey = Apply(*window, step);
+
+      // Assert
+      EXPECT_EQ(window->tracker().GetStateForTesting(), expected_state)
+          << ToString(window->tracker().GetStateForTesting());
+      EXPECT_STREQ(window->tracker().GetLastDropReasonForTesting(),
+                   expected_drop_reason);
+      EXPECT_EQ(journey.has_value(),
+                from != State::kEnded && expected_state == State::kEnded);
+      if (journey) {
+        EXPECT_STREQ(journey->histogram_name, step.ui == Ui::kFullWebUI
+                                                  ? kStartupFullWebUIHistogram
+                                                  : kStartupViewsHistogram);
+        EXPECT_EQ(journey->start_time, application_start_);
+      }
+    }
+  }
 }
 
 #if defined(TEST_TRACE_PROCESSOR_ENABLED)
