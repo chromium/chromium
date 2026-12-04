@@ -32,19 +32,6 @@ class PrivacySandboxServiceTestInterface {
   virtual void ForceChromeBuildForTests(bool force_chrome_build) const = 0;
 };
 
-// Allow tests to access private variables and functions from
-// `PrivacySandboxSettingsImpl`.
-class PrivacySandboxSettingsTestPeer {
- public:
-  explicit PrivacySandboxSettingsTestPeer(
-      privacy_sandbox::PrivacySandboxSettingsImpl* pss_impl)
-      : pss_impl_(pss_impl) {}
-  ~PrivacySandboxSettingsTestPeer() = default;
-
- private:
-  raw_ptr<privacy_sandbox::PrivacySandboxSettingsImpl> pss_impl_;
-};
-
 // A declarative test case is a collection of key value pairs, which each define
 // some property of the test, such as the state of the profile, the input, or
 // expected output.

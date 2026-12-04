@@ -14,18 +14,6 @@ class Origin;
 
 namespace privacy_sandbox {
 
-// When a new enum value is added:
-// 1. Update kMaxValue to match it.
-// 2. Update `PrivacySandboxAttestationsGatedAPIProto` in
-//    `privacy_sandbox_attestations.proto`.
-// 3. Update `InsertAPI` in `privacy_sandbox_attestations_parser.cc`.
-enum class PrivacySandboxAttestationsGatedAPI {
-  kTopics,
-  kProtectedAudience,
-
-  kMaxValue = kProtectedAudience,
-};
-
 // The possible operations performable by parties related to the Interest
 // Group API.
 enum class InterestGroupApiOperation {

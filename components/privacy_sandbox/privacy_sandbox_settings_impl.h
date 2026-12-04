@@ -16,9 +16,6 @@ class PrefService;
 namespace content_settings {
 class CookieSettings;
 }
-namespace privacy_sandbox_test_util {
-class PrivacySandboxSettingsTestPeer;
-}
 
 namespace privacy_sandbox {
 
@@ -43,10 +40,6 @@ class PrivacySandboxSettingsImpl : public PrivacySandboxSettings {
       const url::Origin& destination_origin) const override;
 
  private:
-  // NOTE: Do not add any new friend classes for testing; tests that need
-  // access to private functions / variables should go through this peer class.
-  friend class privacy_sandbox_test_util::PrivacySandboxSettingsTestPeer;
-
   raw_ptr<HostContentSettingsMap> host_content_settings_map_;
   scoped_refptr<content_settings::CookieSettings> cookie_settings_;
   raw_ptr<PrefService> pref_service_;
