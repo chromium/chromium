@@ -85,6 +85,7 @@ android_library("unit_device_javatests") {
 robolectric_library("components_variations_junit_tests") {
   sources = [
     "junit/src/org/chromium/components/variations/VariationsCompressionUtilsTest.java",
+    "junit/src/org/chromium/components/variations/firstrun/VariationsSeedBridgeTest.java",
     "junit/src/org/chromium/components/variations/firstrun/VariationsSeedFetcherTest.java",
   ]
   deps = [

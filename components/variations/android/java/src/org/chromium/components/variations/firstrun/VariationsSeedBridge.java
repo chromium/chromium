@@ -7,9 +7,12 @@ package org.chromium.components.variations.firstrun;
 import android.text.TextUtils;
 import android.util.Base64;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -21,6 +24,8 @@ import org.chromium.build.annotations.Nullable;
  */
 @NullMarked
 public class VariationsSeedBridge {
+    private static final String TAG = "VariationsSeedBridge";
+
     protected static final String VARIATIONS_FIRST_RUN_SEED_BASE64 = "variations_seed_base64";
     protected static final String VARIATIONS_FIRST_RUN_SEED_SIGNATURE = "variations_seed_signature";
     protected static final String VARIATIONS_FIRST_RUN_SEED_COUNTRY = "variations_seed_country";
@@ -101,9 +106,20 @@ public class VariationsSeedBridge {
     }
 
     @CalledByNative
-    private static byte[] getVariationsFirstRunSeedData() {
-        return Base64.decode(
-                getVariationsFirstRunSeedPref(VARIATIONS_FIRST_RUN_SEED_BASE64), Base64.NO_WRAP);
+    @VisibleForTesting
+    static byte @Nullable [] getVariationsFirstRunSeedData() {
+        String base64Seed = getVariationsFirstRunSeedPref(VARIATIONS_FIRST_RUN_SEED_BASE64);
+        // Guard against null (Base64.decode() throws NullPointerException)
+        // and skip decoding when the preference is empty.
+        if (TextUtils.isEmpty(base64Seed)) {
+            return null;
+        }
+        try {
+            return Base64.decode(base64Seed, Base64.NO_WRAP);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "Failed to decode first-run variations seed.", e);
+            return null;
+        }
     }
 
     @CalledByNative
