@@ -20883,32 +20883,6 @@
             ]
         }
     ],
-    "UseUtilityThreadGroup": [
-        {
-            "platforms": [
-                "android",
-                "android_webview",
-                "chromeos",
-                "fuchsia",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "UseUtilityThreadGroup",
-                        "V8Flag_concurrent_maglev_high_priority_threads",
-                        "V8Flag_concurrent_marking_high_priority_threads",
-                        "V8Flag_concurrent_sparkplug_high_priority_threads"
-                    ],
-                    "disable_benchmarking": true
-                }
-            ]
-        }
-    ],
     "UseWebUiNtp3PDseAndroid": [
         {
             "platforms": [
