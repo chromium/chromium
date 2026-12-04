@@ -232,9 +232,10 @@ class BASE_EXPORT RefCountedThreadSafeBase {
   ALWAYS_INLINE bool ReleaseImpl() const {
 #if DCHECK_IS_ON()
     DCHECK(!in_dtor_);
-    DCHECK(!ref_count_.IsZero());
 #endif
-    if (!ref_count_.Decrement()) {
+    const int pre_decrement_count = ref_count_.DecrementAndReturnPrevious();
+    if (pre_decrement_count <= 1) {
+      CHECK_EQ(pre_decrement_count, 1);
 #if DCHECK_IS_ON()
       in_dtor_ = true;
 #endif

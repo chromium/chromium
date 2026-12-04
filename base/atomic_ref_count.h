@@ -32,10 +32,10 @@ class AtomicRefCount {
     return ref_count_.fetch_add(increment, std::memory_order_relaxed);
   }
 
-  // Decrement a reference count, and return whether the result is non-zero.
+  // Decrement a reference count, and return the previous value of the count.
   // Insert barriers to ensure that state written before the reference count
   // became zero will be visible to a thread that has just made the count zero.
-  bool Decrement() {
+  int DecrementAndReturnPrevious() {
     // Technically this doesn't need to be an acquire operation unless the
     // result is 1 (i.e., the ref count did indeed reach zero). However,
     // separating the acquire step into a branch (via an acquire fence or
@@ -49,8 +49,13 @@ class AtomicRefCount {
     //   counts.
     // - TSAN does not support `std::atomic_thread_fence(memory_order_acquire)`,
     //   so an explicit acquire load would be needed for TSAN builds.
-    return ref_count_.fetch_sub(1, std::memory_order_acq_rel) != 1;
+    return ref_count_.fetch_sub(1, std::memory_order_acq_rel);
   }
+
+  // Decrement a reference count, and return whether the result is non-zero.
+  // Insert barriers to ensure that state written before the reference count
+  // became zero will be visible to a thread that has just made the count zero.
+  bool Decrement() { return DecrementAndReturnPrevious() != 1; }
 
   // Return whether the reference count is one.  If the reference count is used
   // in the conventional way, a refrerence count of 1 implies that the current

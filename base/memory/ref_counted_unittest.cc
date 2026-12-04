@@ -822,6 +822,42 @@ TEST_F(RefCountedOverflowTest, ThreadSafeStartFromOne) {
   // Ensure `p` doesn't leak and fail lsan builds.
   GetMutableRefCount(p.get()) = 1;
 }
+
+TEST_F(RefCountedOverflowTest, ThreadSafeUnderflowStartFromZero) {
+  class Underflow : public base::RefCountedThreadSafe<Underflow> {
+   public:
+    Underflow() { EXPECT_FALSE(HasOneRef()); }
+
+   private:
+    friend class base::RefCountedThreadSafe<Underflow>;
+    ~Underflow() = default;
+  };
+
+  auto p = base::MakeRefCounted<Underflow>();
+  GetMutableRefCount(p.get()) = 0;
+  EXPECT_CHECK_DEATH(p->Release());
+  // Ensure `p` doesn't leak and fail lsan builds.
+  GetMutableRefCount(p.get()) = 1;
+}
+
+TEST_F(RefCountedOverflowTest, ThreadSafeUnderflowStartFromOne) {
+  class Underflow : public base::RefCountedThreadSafe<Underflow> {
+   public:
+    REQUIRE_ADOPTION_FOR_REFCOUNTED_TYPE();
+
+    Underflow() { EXPECT_TRUE(HasOneRef()); }
+
+   private:
+    friend class base::RefCountedThreadSafe<Underflow>;
+    ~Underflow() = default;
+  };
+
+  auto p = base::MakeRefCounted<Underflow>();
+  GetMutableRefCount(p.get()) = 0;
+  EXPECT_CHECK_DEATH(p->Release());
+  // Ensure `p` doesn't leak and fail lsan builds.
+  GetMutableRefCount(p.get()) = 1;
+}
 #endif
 
 }  // namespace base::subtle
