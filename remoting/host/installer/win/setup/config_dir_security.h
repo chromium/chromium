@@ -26,25 +26,51 @@ namespace remoting::installer {
 //
 // `%ProgramData%` itself may be a junction/symlink or a folder-mounted volume,
 // but a reparse point at any component below it is rejected. Intermediate
-// directories are hardened in place if their owner is untrusted or their DACL
-// grants non-admins delete/rename/ACL-write permissions. A pre-existing
-// `config_dir` has its security descriptor replaced without propagating ACEs to
-// children, and child entries are remediated via
-// `PurgeAndHardenConfigDirEntries()`.
+// directories are hardened if their owner is untrusted or their DACL grants
+// non-admins delete/rename/ACL-write permissions, and any empty pre-existing
+// intermediate directory is atomically unlinked (non-recursively) and recreated
+// so stale handles refer to the deleted object. A non-empty pre-existing
+// intermediate directory (for example `%ProgramData%\Google` when other
+// products are already installed under it) is hardened in place so sibling
+// products are not disrupted; note the residual risk that an unprivileged
+// process which pre-created that intermediate directory and continuously kept
+// a metadata handle (`WRITE_DAC` / `WRITE_OWNER`) open from before hardening
+// retains that handle until the process exits or the machine reboots.
 //
-// TODO(crbug.com/551615326): Pre-existing directories are hardened in place
-// here; a follow-up CL replaces pre-existing `config_dir` (and empty
-// intermediate directories) with freshly created directory objects so stale
-// metadata handles (`FILE_WRITE_ATTRIBUTES`, `WRITE_DAC`, `WRITE_OWNER`)
-// opened before hardening cannot subvert the directory afterwards.
+// When `config_dir` is newly created or replaced by setup, its volume serial
+// and NTFS file index are recorded under `HKLM\SOFTWARE\<kChromotingKeyPath>`.
+// On subsequent runs, if `config_dir` still matches that recorded file object,
+// is owned by `SY`/`BA`, and has a DACL granting non-admins at most read and
+// execute rights, it is hardened in place without replacing the directory
+// object (avoiding unnecessary `FilePathWatcher` disruption during
+// update-pending runs and preventing local users holding
+// `host_unprivileged.json` from blocking routine updates).
 //
-// Fails closed (returns false) if an untrusted entry cannot be safely removed
-// or hardened, or if another handle with delete access to `config_dir` or an
-// intermediate directory is open, since such a handle could be used to rename
-// the directory after it has been hardened.
+// Otherwise (for any unrecorded pre-existing `config_dir`, or one whose owner
+// or DACL was weakened), `config_dir` is replaced with a freshly created
+// directory object so stale handles opened before hardening (including
+// `FILE_WRITE_ATTRIBUTES`, `WRITE_DAC`, and `WRITE_OWNER` handles, which are
+// neither blocked by share-mode checks nor revoked by DACL rewrites) refer to
+// the deleted directory: its security descriptor is replaced without
+// propagating ACEs to children, child entries are remediated via
+// `PurgeAndHardenConfigDirEntries()`, and then either the empty directory is
+// deleted and recreated directly, or retained trusted files are moved into a
+// freshly created sibling staging directory (`<name>.new.<token>`), re-verified
+// via `PurgeAndHardenConfigDirEntries()`, swapped into place via rename-aside
+// (`<name>` -> `<name>.old.<token>`, `<name>.new.<token>` -> `<name>`), and
+// the old directory is removed. Verified setup-owned leftover staging
+// directories from an interrupted prior run are recovered/cleaned up on entry.
+//
+// Fails closed (returns false) if an untrusted entry or pre-existing directory
+// cannot be safely replaced, if a retained file is held open without
+// `FILE_SHARE_DELETE` during the one-time replacement (after brief sharing
+// retries) or fails verification, or if another handle with delete access to
+// `config_dir` or an intermediate directory is open, since such a handle could
+// be used to rename the directory after it has been hardened.
 //
 // If `out_created_dirs` is non-null, populates it in creation order with the
-// directories that did not exist before a successful call.
+// directories that did not exist before a successful call. Pre-existing or
+// recovered directories that were replaced are not included.
 bool SecureConfigDirectory(
     const base::FilePath& config_dir,
     std::vector<base::FilePath>* out_created_dirs = nullptr);

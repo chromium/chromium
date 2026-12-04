@@ -188,6 +188,13 @@ bool IsAllowedExtendedLengthRoot(std::wstring_view rest) {
 
 }  // namespace
 
+bool SameFileObject(const BY_HANDLE_FILE_INFORMATION& a,
+                    const BY_HANDLE_FILE_INFORMATION& b) {
+  return a.dwVolumeSerialNumber == b.dwVolumeSerialNumber &&
+         a.nFileIndexHigh == b.nFileIndexHigh &&
+         a.nFileIndexLow == b.nFileIndexLow;
+}
+
 std::optional<base::FilePath> ToExtendedLengthPath(const base::FilePath& path) {
   const base::FilePath normalized = path.NormalizePathSeparators();
   const std::wstring& value = normalized.value();

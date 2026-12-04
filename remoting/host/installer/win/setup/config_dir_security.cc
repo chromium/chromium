@@ -6,22 +6,38 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/base_paths_win.h"
 #include "base/containers/adapters.h"
+#include "base/files/file.h"
+#include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
+#include "base/strings/stringprintf.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/threading/platform_thread.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/unguessable_token.h"
+#include "base/win/registry.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
 #include "remoting/host/installer/win/setup/config_dir_entry_security.h"
+#include "remoting/host/installer/win/setup/file_util.h"
+#include "remoting/host/installer/win/setup/installer_constants.h"
+#include "remoting/host/installer/win/setup/secure_delete.h"
 #include "remoting/host/win/file_security_util.h"
 #include "remoting/host/win/security_descriptor.h"
 
@@ -45,6 +61,174 @@ constexpr DWORD kShareNoDelete = FILE_SHARE_READ | FILE_SHARE_WRITE;
 // hardened), and no such handle can be opened while the directory is pinned.
 constexpr DWORD kPinnedDirAccess = READ_CONTROL | WRITE_DAC | WRITE_OWNER |
                                    FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY;
+
+// Maximum non-admin rights allowed on an already-recorded `config_dir` to skip
+// replacing the directory object. Accepts both `kHostConfigDirSddl` (traverse
+// only) and `daemon_controller`'s `kConfigDirSecurityDescriptor` (`GRGX`),
+// while rejecting any write, delete, or metadata/ACL-write rights (`WRITE_DAC`,
+// `WRITE_OWNER`, `FILE_WRITE_ATTRIBUTES`, `DELETE`, `FILE_ADD_FILE`, etc.).
+constexpr ACCESS_MASK kReadOnlyNonAdminMask =
+    FILE_GENERIC_READ | FILE_GENERIC_EXECUTE | SYNCHRONIZE;
+
+// Non-admin rights permitted by `kHostConfigDirSddl`, used to verify that a
+// leftover staging or renamed-aside sibling directory was created/hardened by
+// setup before recovering or removing it.
+constexpr ACCESS_MASK kTraverseOnlyNonAdminMask = FILE_TRAVERSE | SYNCHRONIZE;
+
+// Non-admin rights permitted on pre-existing intermediate directories (such as
+// `%ProgramData%\Google`): everything except delete, delete-child, and
+// permission/owner writes.
+constexpr ACCESS_MASK kAllowedAncestorNonAdminMask =
+    ~ACCESS_MASK{DELETE | FILE_DELETE_CHILD | WRITE_DAC | WRITE_OWNER};
+
+// Registry value under `HKLM\SOFTWARE\<kChromotingKeyPath>` recording the
+// volume serial and file index of the `config_dir` created or replaced by
+// setup.
+constexpr wchar_t kSecuredConfigDirIdValueName[] = L"SecuredConfigDirId";
+
+constexpr wchar_t kStagingDirSuffix[] = L".new.";
+constexpr wchar_t kOldDirSuffix[] = L".old.";
+constexpr size_t kTokenHexLength = 32;
+
+// Brief bounded retry for transient sharing violations (e.g. AV scanners or
+// indexers) during the one-time directory swap.
+constexpr int kMoveFileMaxAttempts = 3;
+constexpr base::TimeDelta kMoveFileRetryDelay = base::Milliseconds(25);
+
+bool IsNotFoundError(DWORD err) {
+  return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND;
+}
+
+bool MoveFileWithSharingRetry(const base::FilePath& from,
+                              const base::FilePath& to) {
+  for (int attempt = 0; attempt < kMoveFileMaxAttempts; ++attempt) {
+    if (MoveFileForSetup(from, to, 0)) {
+      return true;
+    }
+    const DWORD err = ::GetLastError();
+    if (err != ERROR_SHARING_VIOLATION || attempt + 1 == kMoveFileMaxAttempts) {
+      ::SetLastError(err);
+      return false;
+    }
+    base::PlatformThread::Sleep(kMoveFileRetryDelay);
+  }
+  return false;
+}
+
+std::wstring FormatFileObjectId(const BY_HANDLE_FILE_INFORMATION& info) {
+  return base::ASCIIToWide(
+      base::StringPrintf("%08lx:%08lx:%08lx",
+                         static_cast<unsigned long>(info.dwVolumeSerialNumber),
+                         static_cast<unsigned long>(info.nFileIndexHigh),
+                         static_cast<unsigned long>(info.nFileIndexLow)));
+}
+
+bool MatchesRecordedConfigDirId(const BY_HANDLE_FILE_INFORMATION& info) {
+  const std::wstring key_path =
+      base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
+  base::win::RegKey key;
+  if (key.Open(HKEY_LOCAL_MACHINE, key_path.c_str(),
+               KEY_QUERY_VALUE | KEY_WOW64_64KEY) != ERROR_SUCCESS) {
+    return false;
+  }
+  std::wstring recorded_id;
+  if (key.ReadValue(kSecuredConfigDirIdValueName, &recorded_id) !=
+      ERROR_SUCCESS) {
+    return false;
+  }
+  return recorded_id == FormatFileObjectId(info);
+}
+
+void RecordTrustedConfigDirId(const BY_HANDLE_FILE_INFORMATION& info) {
+  const std::wstring key_path =
+      base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
+  base::win::RegKey key;
+  LONG result = key.Create(HKEY_LOCAL_MACHINE, key_path.c_str(),
+                           KEY_SET_VALUE | KEY_WOW64_64KEY);
+  if (result != ERROR_SUCCESS) {
+    LOG(WARNING) << "Failed to open/create registry key " << key_path
+                 << " to record secured config directory ID: " << result;
+    return;
+  }
+  const std::wstring id = FormatFileObjectId(info);
+  result = key.WriteValue(kSecuredConfigDirIdValueName, id.c_str());
+  if (result != ERROR_SUCCESS) {
+    LOG(WARNING) << "Failed to record secured config directory ID: " << result;
+  }
+}
+
+bool IsLeftoverSiblingName(std::wstring_view entry_name,
+                           std::wstring_view target_base_name,
+                           std::wstring_view suffix) {
+  if (entry_name.size() !=
+      target_base_name.size() + suffix.size() + kTokenHexLength) {
+    return false;
+  }
+  if (!base::FilePath::CompareEqualIgnoreCase(
+          entry_name.substr(0, target_base_name.size()), target_base_name) ||
+      !base::EqualsCaseInsensitiveASCII(
+          entry_name.substr(target_base_name.size(), suffix.size()), suffix)) {
+    return false;
+  }
+  const std::wstring_view token =
+      entry_name.substr(target_base_name.size() + suffix.size());
+  return std::ranges::all_of(token,
+                             [](wchar_t ch) { return base::IsHexDigit(ch); });
+}
+
+// Enumerates the base names of direct non-directory, non-reparse files in
+// `long_dir` (which must already be in extended-length form), or returns
+// `std::nullopt` if enumeration fails.
+std::optional<std::vector<base::FilePath::StringType>>
+EnumerateRegularFileNames(const base::FilePath& long_dir) {
+  std::vector<base::FilePath::StringType> file_names;
+  base::FileEnumerator enumerator(
+      long_dir, /*recursive=*/false,
+      base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES,
+      /*pattern=*/base::FilePath::StringType(),
+      base::FileEnumerator::FolderSearchPolicy::MATCH_ONLY,
+      base::FileEnumerator::ErrorPolicy::STOP_ENUMERATION);
+  for (base::FilePath entry = enumerator.Next(); !entry.empty();
+       entry = enumerator.Next()) {
+    const base::FileEnumerator::FileInfo info = enumerator.GetInfo();
+    if (info.IsDirectory() || (info.find_data().dwFileAttributes &
+                               FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+      continue;
+    }
+    file_names.push_back(entry.BaseName().value());
+  }
+  if (enumerator.GetError() != base::File::FILE_OK) {
+    LOG(ERROR) << "Failed to enumerate directory " << long_dir.value() << ": "
+               << enumerator.GetError();
+    return std::nullopt;
+  }
+  return file_names;
+}
+
+// Returns whether `canonical_dir` currently has no direct child entries, or
+// `std::nullopt` if enumeration fails.
+std::optional<bool> IsDirectoryEmpty(const base::FilePath& canonical_dir) {
+  const std::optional<base::FilePath> long_dir =
+      ToExtendedLengthPath(canonical_dir);
+  if (!long_dir.has_value()) {
+    LOG(ERROR) << "Directory path cannot be converted to extended-length form: "
+               << canonical_dir.value();
+    return std::nullopt;
+  }
+  base::FileEnumerator enumerator(
+      *long_dir, /*recursive=*/false,
+      base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES,
+      /*pattern=*/base::FilePath::StringType(),
+      base::FileEnumerator::FolderSearchPolicy::MATCH_ONLY,
+      base::FileEnumerator::ErrorPolicy::STOP_ENUMERATION);
+  const base::FilePath first = enumerator.Next();
+  if (enumerator.GetError() != base::File::FILE_OK) {
+    LOG(ERROR) << "Failed to enumerate directory " << canonical_dir.value()
+               << ": " << enumerator.GetError();
+    return std::nullopt;
+  }
+  return first.empty();
+}
 
 // Returns the path components of `child` below `parent`, or `std::nullopt` if
 // `child` is not strictly below `parent` or has `.` or `..` components below
@@ -114,6 +298,633 @@ base::win::ScopedHandle OpenAndVerifyDirectory(
   return handle;
 }
 
+// Opens a sibling `<name>.new.<token>` or `<name>.old.<token>` directory
+// without privileged retry and verifies that it is a non-reparse directory
+// owned by `SY`/`BA` with a traverse-only non-admin DACL (matching
+// `kHostConfigDirSddl`). Returns an invalid handle for any untrusted or
+// unrelated directory (e.g. planted by a user in `%ProgramData%` on Chromium
+// builds).
+base::win::ScopedHandle OpenVerifiedSetupOwnedSiblingDir(
+    const base::FilePath& canonical_sibling) {
+  base::expected<base::win::ScopedHandle, DWORD> opened =
+      OpenEntryNoFollow(canonical_sibling, kPinnedDirAccess, kShareNoDelete,
+                        PrivilegedRetry::kDisabled);
+  if (!opened.has_value()) {
+    return base::win::ScopedHandle();
+  }
+  base::win::ScopedHandle handle = std::move(opened).value();
+
+  BY_HANDLE_FILE_INFORMATION info = {};
+  if (!::GetFileInformationByHandle(handle.Get(), &info)) {
+    return base::win::ScopedHandle();
+  }
+  if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
+      (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+      !IsExpectedCanonicalPath(handle.Get(), canonical_sibling)) {
+    return base::win::ScopedHandle();
+  }
+
+  std::optional<SecurityDescriptorInspection> inspection =
+      InspectFileSecurityDescriptor(
+          handle.Get(), {.allowed_non_admin_mask = kTraverseOnlyNonAdminMask});
+  if (!inspection.has_value() || !inspection->trusted_owner ||
+      !inspection->safe_dacl) {
+    return base::win::ScopedHandle();
+  }
+  return handle;
+}
+
+// If `canonical_config_dir` does not currently exist, checks `canonical_parent`
+// for a verified setup-owned `<name>.new.<token>` staging directory left behind
+// by an interrupted swap, renames it back to `canonical_config_dir`, and
+// returns its `BY_HANDLE_FILE_INFORMATION` so the caller can confirm identity
+// and skip a redundant second replacement.
+std::optional<BY_HANDLE_FILE_INFORMATION>
+RecoverLeftoverStagingDirIfTargetMissing(
+    const base::FilePath& canonical_parent,
+    const base::FilePath& canonical_config_dir,
+    std::wstring_view target_base_name) {
+  const std::optional<base::FilePath> long_parent =
+      ToExtendedLengthPath(canonical_parent);
+  const std::optional<base::FilePath> long_target_dir =
+      ToExtendedLengthPath(canonical_config_dir);
+  if (!long_parent.has_value() || !long_target_dir.has_value()) {
+    return std::nullopt;
+  }
+
+  if (::GetFileAttributesW(long_target_dir->value().c_str()) !=
+          INVALID_FILE_ATTRIBUTES ||
+      !IsNotFoundError(::GetLastError())) {
+    return std::nullopt;
+  }
+
+  base::FileEnumerator enumerator(
+      *long_parent, /*recursive=*/false, base::FileEnumerator::DIRECTORIES,
+      /*pattern=*/base::FilePath::StringType(),
+      base::FileEnumerator::FolderSearchPolicy::MATCH_ONLY,
+      base::FileEnumerator::ErrorPolicy::IGNORE_ERRORS);
+  for (base::FilePath entry = enumerator.Next(); !entry.empty();
+       entry = enumerator.Next()) {
+    const base::FilePath::StringType name = entry.BaseName().value();
+    if (!IsLeftoverSiblingName(name, target_base_name, kStagingDirSuffix)) {
+      continue;
+    }
+    const base::FilePath canonical_candidate = canonical_parent.Append(name);
+    base::win::ScopedHandle candidate_handle =
+        OpenVerifiedSetupOwnedSiblingDir(canonical_candidate);
+    if (!candidate_handle.is_valid()) {
+      continue;
+    }
+    BY_HANDLE_FILE_INFORMATION candidate_info = {};
+    if (!::GetFileInformationByHandle(candidate_handle.Get(),
+                                      &candidate_info)) {
+      PLOG(WARNING) << "GetFileInformationByHandle failed for leftover "
+                    << "staging directory " << canonical_candidate.value();
+      continue;
+    }
+    const std::optional<size_t> retained = PurgeAndHardenConfigDirEntries(
+        canonical_candidate, canonical_candidate);
+    if (!retained.has_value() || *retained == 0) {
+      continue;
+    }
+    const std::optional<base::FilePath> long_candidate =
+        ToExtendedLengthPath(canonical_candidate);
+    if (!long_candidate.has_value()) {
+      continue;
+    }
+    candidate_handle.Close();
+    if (MoveFileWithSharingRetry(*long_candidate, *long_target_dir)) {
+      LOG(WARNING) << "Recovered host configuration directory from leftover "
+                   << "staging directory: " << canonical_candidate.value();
+      return candidate_info;
+    }
+    PLOG(WARNING) << "Failed to recover leftover staging directory "
+                  << canonical_candidate.value();
+  }
+  return std::nullopt;
+}
+
+// Salvages any verified configuration files missing from `canonical_config_dir`
+// out of leftover setup-owned `<name>.new.<token>` directories and cleans up
+// leftover `<name>.new.<token>` and `<name>.old.<token>` directories. Must be
+// called only after `canonical_config_dir` is a freshly created, setup-owned,
+// or already-recorded trusted directory and is pinned by `dir_handle`.
+// Returns false if salvaging a missing configuration file fails.
+bool CleanupAndSalvageLeftoverDirs(
+    const base::FilePath& canonical_parent,
+    const base::FilePath& canonical_config_dir,
+    std::wstring_view target_base_name,
+    const base::win::SecurityDescriptor& admin_only_sd) {
+  const std::optional<base::FilePath> long_parent =
+      ToExtendedLengthPath(canonical_parent);
+  const std::optional<base::FilePath> long_target_dir =
+      ToExtendedLengthPath(canonical_config_dir);
+  if (!long_parent.has_value() || !long_target_dir.has_value()) {
+    return true;
+  }
+
+  std::vector<base::FilePath::StringType> leftover_new_names;
+  std::vector<base::FilePath::StringType> leftover_old_names;
+  {
+    base::FileEnumerator enumerator(
+        *long_parent, /*recursive=*/false, base::FileEnumerator::DIRECTORIES,
+        /*pattern=*/base::FilePath::StringType(),
+        base::FileEnumerator::FolderSearchPolicy::MATCH_ONLY,
+        base::FileEnumerator::ErrorPolicy::IGNORE_ERRORS);
+    for (base::FilePath entry = enumerator.Next(); !entry.empty();
+         entry = enumerator.Next()) {
+      const base::FilePath::StringType name = entry.BaseName().value();
+      if (IsLeftoverSiblingName(name, target_base_name, kStagingDirSuffix)) {
+        leftover_new_names.push_back(name);
+      } else if (IsLeftoverSiblingName(name, target_base_name, kOldDirSuffix)) {
+        leftover_old_names.push_back(name);
+      }
+    }
+  }
+
+  for (const auto& name : leftover_new_names) {
+    const base::FilePath canonical_candidate = canonical_parent.Append(name);
+    base::win::ScopedHandle candidate_handle =
+        OpenVerifiedSetupOwnedSiblingDir(canonical_candidate);
+    if (!candidate_handle.is_valid()) {
+      continue;
+    }
+    const std::optional<size_t> candidate_retained =
+        PurgeAndHardenConfigDirEntries(canonical_candidate,
+                                       canonical_candidate);
+    if (!candidate_retained.has_value()) {
+      LOG(ERROR) << "Failed to verify leftover staging directory: "
+                 << canonical_candidate.value();
+      return false;
+    }
+    const std::optional<base::FilePath> long_candidate =
+        ToExtendedLengthPath(canonical_candidate);
+    if (!long_candidate.has_value()) {
+      continue;
+    }
+
+    if (*candidate_retained > 0) {
+      std::optional<std::vector<base::FilePath::StringType>> salvage_files =
+          EnumerateRegularFileNames(*long_candidate);
+      if (!salvage_files.has_value()) {
+        return false;
+      }
+
+      for (const auto& file_name : *salvage_files) {
+        const base::FilePath dst = long_target_dir->Append(file_name);
+        if (::GetFileAttributesW(dst.value().c_str()) !=
+                INVALID_FILE_ATTRIBUTES ||
+            !IsNotFoundError(::GetLastError())) {
+          continue;
+        }
+        const base::FilePath src = long_candidate->Append(file_name);
+        if (!MoveFileWithSharingRetry(src, dst)) {
+          PLOG(ERROR) << "Failed to salvage configuration file " << src.value()
+                      << " to " << dst.value();
+          return false;
+        }
+      }
+    }
+
+    candidate_handle.Close();
+    if (!DeleteUntrustedEntrySafely(canonical_candidate, canonical_candidate,
+                                    admin_only_sd)) {
+      LOG(WARNING) << "Failed to remove leftover staging directory: "
+                   << canonical_candidate.value();
+    }
+  }
+
+  for (const auto& name : leftover_old_names) {
+    const base::FilePath canonical_candidate = canonical_parent.Append(name);
+    base::win::ScopedHandle candidate_handle =
+        OpenVerifiedSetupOwnedSiblingDir(canonical_candidate);
+    if (!candidate_handle.is_valid()) {
+      continue;
+    }
+    candidate_handle.Close();
+    if (!DeleteUntrustedEntrySafely(canonical_candidate, canonical_candidate,
+                                    admin_only_sd)) {
+      LOG(WARNING) << "Failed to remove leftover old configuration directory: "
+                   << canonical_candidate.value();
+    }
+  }
+
+  return true;
+}
+
+bool InspectAndHardenIntermediateDirectory(
+    HANDLE ancestor_handle,
+    const base::FilePath& cur_path,
+    const base::win::SecurityDescriptor& intermediate_dir_sd) {
+  std::optional<SecurityDescriptorInspection> inspection =
+      InspectFileSecurityDescriptor(
+          ancestor_handle,
+          {.allow_trusted_installer = true,
+           .allow_inherit_only_creator_owner = true,
+           .allowed_non_admin_mask = kAllowedAncestorNonAdminMask});
+  if (!inspection.has_value()) {
+    return false;
+  }
+  if (!inspection->trusted_owner || !inspection->safe_dacl) {
+    LOG(WARNING) << "Hardening untrusted or permissive ancestor directory: "
+                 << cur_path.value();
+    if (!WriteNonPropagatingSecurityDescriptor(ancestor_handle,
+                                               intermediate_dir_sd)) {
+      LOG(ERROR) << "Failed to set security descriptor on " << cur_path.value();
+      return false;
+    }
+  }
+  return true;
+}
+
+// Replaces an empty pre-existing intermediate directory with a newly created
+// directory so stale metadata handles (`WRITE_DAC` / `WRITE_OWNER` /
+// `FILE_WRITE_ATTRIBUTES`) opened before hardening refer to the unlinked
+// directory. If the directory is non-empty (either already or because another
+// product created a child concurrently), keeps the hardened directory in place
+// and returns a valid pin handle. Returns an invalid handle on error.
+base::win::ScopedHandle TryReplaceEmptyIntermediateDirectory(
+    const base::FilePath& cur_path,
+    const base::FilePath& canonical_cur,
+    const base::win::SecurityDescriptor& intermediate_dir_sd,
+    SECURITY_ATTRIBUTES* intermediate_dir_sa,
+    base::win::ScopedHandle opened_ancestor) {
+  const std::optional<bool> is_empty = IsDirectoryEmpty(canonical_cur);
+  if (!is_empty.has_value()) {
+    return base::win::ScopedHandle();
+  }
+  if (!*is_empty) {
+    return opened_ancestor;
+  }
+
+  BY_HANDLE_FILE_INFORMATION old_info = {};
+  if (!::GetFileInformationByHandle(opened_ancestor.Get(), &old_info)) {
+    PLOG(ERROR) << "GetFileInformationByHandle failed for " << cur_path.value();
+    return base::win::ScopedHandle();
+  }
+  opened_ancestor.Close();
+
+  constexpr DWORD kEmptyDirDeleteAccess = DELETE | FILE_READ_ATTRIBUTES |
+                                          FILE_WRITE_ATTRIBUTES |
+                                          FILE_LIST_DIRECTORY;
+  base::expected<base::win::ScopedHandle, DWORD> opened =
+      OpenEntryNoFollow(cur_path, kEmptyDirDeleteAccess, FILE_SHARE_READ,
+                        PrivilegedRetry::kBackupRestore);
+  if (!opened.has_value()) {
+    LOG(ERROR) << "Failed to open empty intermediate directory for "
+               << "replacement: " << cur_path.value() << ": "
+               << logging::SystemErrorCodeToString(opened.error());
+    return base::win::ScopedHandle();
+  }
+  base::win::ScopedHandle delete_handle = std::move(opened).value();
+
+  BY_HANDLE_FILE_INFORMATION delete_info = {};
+  if (!::GetFileInformationByHandle(delete_handle.Get(), &delete_info)) {
+    PLOG(ERROR) << "GetFileInformationByHandle failed for " << cur_path.value();
+    return base::win::ScopedHandle();
+  }
+  if ((delete_info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
+      (delete_info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+      !SameFileObject(delete_info, old_info) ||
+      !IsExpectedCanonicalPath(delete_handle.Get(), canonical_cur)) {
+    LOG(ERROR) << "Empty intermediate directory changed before replacement: "
+               << cur_path.value();
+    return base::win::ScopedHandle();
+  }
+
+  switch (UnlinkEmptyDirectory(delete_handle.Get(),
+                               delete_info.dwFileAttributes, cur_path)) {
+    case EmptyDirectoryUnlinkResult::kFailed:
+      return base::win::ScopedHandle();
+    case EmptyDirectoryUnlinkResult::kNotEmpty: {
+      // Another product created a child in the race window; re-pin the
+      // directory and verify it is still the original directory object with a
+      // safe owner and DACL (re-hardening if weakened via a stale metadata
+      // handle during the race).
+      delete_handle.Close();
+      base::win::ScopedHandle repinned =
+          OpenAndVerifyDirectory(cur_path, canonical_cur);
+      if (!repinned.is_valid()) {
+        return base::win::ScopedHandle();
+      }
+      BY_HANDLE_FILE_INFORMATION repinned_info = {};
+      if (!::GetFileInformationByHandle(repinned.Get(), &repinned_info)) {
+        PLOG(ERROR) << "GetFileInformationByHandle failed for "
+                    << cur_path.value();
+        return base::win::ScopedHandle();
+      }
+      if (!SameFileObject(repinned_info, old_info)) {
+        LOG(ERROR) << "Intermediate directory object changed during "
+                   << "replacement: " << cur_path.value();
+        return base::win::ScopedHandle();
+      }
+      if (!InspectAndHardenIntermediateDirectory(repinned.Get(), cur_path,
+                                                 intermediate_dir_sd)) {
+        return base::win::ScopedHandle();
+      }
+      return repinned;
+    }
+    case EmptyDirectoryUnlinkResult::kUnlinked:
+      break;
+  }
+
+  LOG(WARNING) << "Replacing empty pre-existing intermediate directory: "
+               << cur_path.value();
+  delete_handle.Close();
+
+  // Fails closed with `ERROR_ALREADY_EXISTS` if another process created the
+  // directory in the meantime.
+  if (!::CreateDirectoryW(cur_path.value().c_str(), intermediate_dir_sa)) {
+    PLOG(ERROR) << "Failed to recreate intermediate directory: "
+                << cur_path.value();
+    return base::win::ScopedHandle();
+  }
+  return OpenAndVerifyDirectory(cur_path, canonical_cur);
+}
+
+// Replaces an unrecorded or weakened pre-existing `target_dir` with a freshly
+// created directory object so stale handles opened before hardening (including
+// `FILE_WRITE_ATTRIBUTES`, `WRITE_DAC`, and `WRITE_OWNER` handles, which are
+// neither blocked by share-mode checks nor revoked by DACL rewrites) refer to
+// the deleted directory.
+//
+// When `retained_entries == 0`, deletes and recreates `target_dir` directly.
+// When `retained_entries > 0`, creates a fresh sibling staging directory with
+// `config_dir_sa`, moves the retained files into it, re-verifies them via
+// `PurgeAndHardenConfigDirEntries()` inside the handle-free staging directory,
+// renames the old `target_dir` aside (`<name>.old.<token>`), renames the
+// staging directory into place, and deletes the old directory. If a step fails
+// after files have been moved to staging and `target_had_safe_owner_and_dacl`
+// is true, rolls the files back into the verified `target_dir`; if `target_dir`
+// had an untrusted owner or permissive DACL before hardening (so an attacker
+// could hold a stale metadata handle), leaves the setup-owned staging directory
+// intact for recovery on the next run instead of moving files back through it.
+bool ReplacePreExistingConfigDirectory(
+    const base::FilePath& target_dir,
+    const base::FilePath& canonical_parent,
+    const base::FilePath& canonical_config_dir,
+    const BY_HANDLE_FILE_INFORMATION& original_target_info,
+    bool target_had_safe_owner_and_dacl,
+    size_t retained_entries,
+    SECURITY_ATTRIBUTES* config_dir_sa,
+    const base::win::SecurityDescriptor& admin_only_sd,
+    base::win::ScopedHandle* dir_handle) {
+  if (retained_entries == 0) {
+    LOG(WARNING) << "Replacing empty pre-existing configuration directory: "
+                 << target_dir.value();
+    dir_handle->Close();
+    if (!DeleteUntrustedEntrySafely(target_dir, canonical_config_dir,
+                                    admin_only_sd)) {
+      return false;
+    }
+    // Fails closed with `ERROR_ALREADY_EXISTS` if the directory was created
+    // again in the meantime.
+    if (!::CreateDirectoryW(target_dir.value().c_str(), config_dir_sa)) {
+      PLOG(ERROR) << "Failed to recreate configuration directory: "
+                  << target_dir.value();
+      return false;
+    }
+    return true;
+  }
+
+  const std::optional<base::FilePath> long_target_dir =
+      ToExtendedLengthPath(canonical_config_dir);
+  if (!long_target_dir.has_value()) {
+    LOG(ERROR) << "Configuration directory path cannot be converted to "
+               << "extended-length form: " << canonical_config_dir.value();
+    return false;
+  }
+
+  // Create a fresh sibling staging directory directly with `config_dir_sa` so
+  // no unprivileged process can hold any pre-existing handle to it. Using
+  // `canonical_parent` avoids re-traversing any `%ProgramData%` junction.
+  base::FilePath staging_dir;
+  std::optional<base::FilePath> long_staging_dir;
+  bool created_staging = false;
+  for (int attempt = 0; attempt < 5; ++attempt) {
+    const std::wstring staging_name =
+        target_dir.BaseName().value() + kStagingDirSuffix +
+        base::ASCIIToWide(base::UnguessableToken::Create().ToString());
+    staging_dir = canonical_parent.Append(staging_name);
+    long_staging_dir = ToExtendedLengthPath(staging_dir);
+    if (!long_staging_dir.has_value()) {
+      LOG(ERROR) << "Staging directory path cannot be converted to "
+                 << "extended-length form: " << staging_dir.value();
+      return false;
+    }
+    if (::CreateDirectoryW(long_staging_dir->value().c_str(), config_dir_sa)) {
+      created_staging = true;
+      break;
+    }
+    if (::GetLastError() != ERROR_ALREADY_EXISTS) {
+      PLOG(ERROR) << "Failed to create staging configuration directory: "
+                  << staging_dir.value();
+      return false;
+    }
+  }
+  if (!created_staging) {
+    LOG(ERROR) << "Failed to allocate a unique staging configuration directory";
+    return false;
+  }
+
+  base::win::ScopedHandle staging_handle =
+      OpenAndVerifyDirectory(staging_dir, staging_dir);
+  if (!staging_handle.is_valid()) {
+    ::RemoveDirectoryW(long_staging_dir->value().c_str());
+    return false;
+  }
+
+  // Leave any subdirectory or reparse point (e.g. planted via a stale
+  // `WRITE_DAC` handle on old `target_dir` after the initial purge) behind
+  // for `DeleteUntrustedEntrySafely()` to remove.
+  std::optional<std::vector<base::FilePath::StringType>> file_names =
+      EnumerateRegularFileNames(*long_target_dir);
+  if (!file_names.has_value()) {
+    staging_handle.Close();
+    ::RemoveDirectoryW(long_staging_dir->value().c_str());
+    return false;
+  }
+
+  std::vector<base::FilePath::StringType> moved_names;
+  moved_names.reserve(file_names->size());
+  auto rollback_staging = [&]() {
+    if (moved_names.empty()) {
+      staging_handle.Close();
+      ::RemoveDirectoryW(long_staging_dir->value().c_str());
+      return;
+    }
+
+    // If `target_dir` had an untrusted owner or permissive DACL before
+    // hardening, an unprivileged caller could still hold a stale
+    // `FILE_WRITE_ATTRIBUTES` or `WRITE_DAC` handle and turn the now-empty
+    // `target_dir` into a junction right before a path-based move. Leave the
+    // handle-free, setup-owned `staging_dir` intact for recovery on the next
+    // run rather than moving verified files back into `target_dir`.
+    if (!target_had_safe_owner_and_dacl) {
+      LOG(ERROR) << "Refusing to restore staged configuration files into "
+                 << "previously untrusted or permissive directory "
+                 << target_dir.value()
+                 << "; leaving staging directory intact for recovery: "
+                 << staging_dir.value();
+      staging_handle.Close();
+      return;
+    }
+
+    // Defense in depth: verify `target_dir` is still the original non-reparse
+    // directory before restoring files. If verification fails, leave
+    // `staging_dir` intact for recovery rather than moving config files through
+    // an unexpected path.
+    constexpr DWORD kRestoreDirAccess =
+        FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY;
+    base::expected<base::win::ScopedHandle, DWORD> opened_restore_dir =
+        OpenEntryNoFollow(canonical_config_dir, kRestoreDirAccess,
+                          kShareNoDelete, PrivilegedRetry::kBackupRestore);
+    BY_HANDLE_FILE_INFORMATION restore_dir_info = {};
+    if (!opened_restore_dir.has_value() ||
+        !::GetFileInformationByHandle(opened_restore_dir->Get(),
+                                      &restore_dir_info) ||
+        (restore_dir_info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) !=
+            0 ||
+        (restore_dir_info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+        !SameFileObject(restore_dir_info, original_target_info) ||
+        !IsExpectedCanonicalPath(opened_restore_dir->Get(),
+                                 canonical_config_dir)) {
+      LOG(ERROR) << "Refusing to restore staged configuration files into "
+                 << "unverified or modified directory " << target_dir.value()
+                 << "; leaving staging directory intact for recovery: "
+                 << staging_dir.value();
+      staging_handle.Close();
+      return;
+    }
+    base::win::ScopedHandle restore_dir_handle =
+        std::move(opened_restore_dir).value();
+
+    bool all_restored = true;
+    for (const auto& name : base::Reversed(moved_names)) {
+      BY_HANDLE_FILE_INFORMATION current_info = {};
+      if (!::GetFileInformationByHandle(restore_dir_handle.Get(),
+                                        &current_info) ||
+          (current_info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+        LOG(ERROR) << "Target directory became a reparse point during "
+                   << "rollback: " << target_dir.value();
+        all_restored = false;
+        break;
+      }
+      const base::FilePath src = long_staging_dir->Append(name);
+      const base::FilePath dst = long_target_dir->Append(name);
+      if (!MoveFileWithSharingRetry(src, dst)) {
+        const DWORD err = ::GetLastError();
+        if (err != ERROR_FILE_NOT_FOUND) {
+          LOG(ERROR) << "Failed to restore configuration file " << src.value()
+                     << " to " << dst.value() << ": "
+                     << logging::SystemErrorCodeToString(err);
+          all_restored = false;
+        }
+      }
+    }
+    restore_dir_handle.Close();
+    staging_handle.Close();
+    if (all_restored) {
+      ::RemoveDirectoryW(long_staging_dir->value().c_str());
+    } else {
+      LOG(ERROR) << "Leaving staging directory intact to preserve unrestored "
+                 << "configuration files: " << staging_dir.value();
+    }
+  };
+
+  for (const auto& name : *file_names) {
+    const base::FilePath src = long_target_dir->Append(name);
+    const base::FilePath dst = long_staging_dir->Append(name);
+    // Same-volume `MoveFileExW` preserves each file's MFT record and security
+    // descriptor (including unprotected DACLs) without copying contents.
+    if (!MoveFileWithSharingRetry(src, dst)) {
+      PLOG(ERROR) << "Failed to move retained configuration file "
+                  << src.value() << " to " << dst.value();
+      rollback_staging();
+      return false;
+    }
+    moved_names.push_back(name);
+  }
+
+  // Re-verify moved files inside the freshly created `staging_dir` (which no
+  // unprivileged process can hold a stale `WRITE_DAC` handle to), closing any
+  // TOCTOU window where a stale handle on old `target_dir` planted an untrusted
+  // file or hard link between the initial purge and the move loop.
+  if (!PurgeAndHardenConfigDirEntries(staging_dir, staging_dir).has_value()) {
+    rollback_staging();
+    return false;
+  }
+
+  // Pick a unique sibling path to rename `target_dir` aside before moving
+  // `staging_dir` into place, so the old directory stays intact and reversible
+  // if the final rename fails.
+  base::FilePath old_dir;
+  std::optional<base::FilePath> long_old_dir;
+  bool found_old_slot = false;
+  for (int attempt = 0; attempt < 5; ++attempt) {
+    const std::wstring old_name =
+        target_dir.BaseName().value() + kOldDirSuffix +
+        base::ASCIIToWide(base::UnguessableToken::Create().ToString());
+    old_dir = canonical_parent.Append(old_name);
+    long_old_dir = ToExtendedLengthPath(old_dir);
+    if (!long_old_dir.has_value()) {
+      LOG(ERROR) << "Old directory path cannot be converted to extended-length "
+                 << "form: " << old_dir.value();
+      rollback_staging();
+      return false;
+    }
+    if (::GetFileAttributesW(long_old_dir->value().c_str()) ==
+            INVALID_FILE_ATTRIBUTES &&
+        ::GetLastError() == ERROR_FILE_NOT_FOUND) {
+      found_old_slot = true;
+      break;
+    }
+  }
+  if (!found_old_slot) {
+    LOG(ERROR) << "Failed to allocate a unique rename-aside path for "
+               << target_dir.value();
+    rollback_staging();
+    return false;
+  }
+
+  LOG(WARNING) << "Replacing pre-existing configuration directory: "
+               << target_dir.value();
+  dir_handle->Close();
+  if (!MoveFileWithSharingRetry(*long_target_dir, *long_old_dir)) {
+    PLOG(ERROR) << "Failed to rename pre-existing configuration directory "
+                << target_dir.value() << " aside to " << old_dir.value();
+    rollback_staging();
+    return false;
+  }
+
+  staging_handle.Close();
+  if (!MoveFileWithSharingRetry(*long_staging_dir, *long_target_dir)) {
+    PLOG(ERROR) << "Failed to rename staging directory " << staging_dir.value()
+                << " into place at " << target_dir.value();
+    if (MoveFileWithSharingRetry(*long_old_dir, *long_target_dir)) {
+      rollback_staging();
+    } else {
+      PLOG(ERROR) << "Failed to restore old configuration directory "
+                  << old_dir.value() << " back to " << target_dir.value()
+                  << "; leaving staging directory intact for recovery: "
+                  << staging_dir.value();
+      DeleteUntrustedEntrySafely(old_dir, old_dir, admin_only_sd);
+    }
+    return false;
+  }
+
+  // `staging_dir` is now live at `target_dir`. Best-effort delete `old_dir`: if
+  // deletion fails (for example on a filesystem without POSIX delete while a
+  // running host's `FilePathWatcher` still holds a handle to `old_dir`),
+  // schedule removal on reboot and let the next setup run clean it up.
+  if (!DeleteUntrustedEntrySafely(old_dir, old_dir, admin_only_sd)) {
+    LOG(WARNING) << "Failed to delete renamed-aside configuration directory "
+                 << old_dir.value() << "; scheduling delete on reboot";
+    ScheduleDeleteOnReboot(old_dir);
+  }
+  return true;
+}
+
 }  // namespace
 
 bool SecureConfigDirectory(const base::FilePath& config_dir,
@@ -136,7 +947,10 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
       base::win::SecurityDescriptor::FromSddl(kHostConfigDirSddl);
   std::optional<base::win::SecurityDescriptor> intermediate_dir_sd =
       base::win::SecurityDescriptor::FromSddl(kHostConfigIntermediateDirSddl);
-  if (!config_dir_sd.has_value() || !intermediate_dir_sd.has_value()) {
+  std::optional<base::win::SecurityDescriptor> admin_only_sd =
+      base::win::SecurityDescriptor::FromSddl(kAdminOnlyProtectedSddl);
+  if (!config_dir_sd.has_value() || !intermediate_dir_sd.has_value() ||
+      !admin_only_sd.has_value()) {
     PLOG(ERROR) << "Failed to convert security descriptor strings";
     return false;
   }
@@ -217,15 +1031,17 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
   // `%ProgramData%\Google`). If an unprivileged user pre-created the vendor
   // directory, `CREATOR OWNER` granted them `FILE_DELETE_CHILD`, which would
   // otherwise let them rename the hardened leaf directory away after setup
-  // exits.
-  constexpr ACCESS_MASK kAllowedAncestorNonAdminMask =
-      ~ACCESS_MASK{DELETE | FILE_DELETE_CHILD | WRITE_DAC | WRITE_OWNER};
+  // exits. Empty pre-existing intermediates are replaced with fresh directory
+  // objects so stale `WRITE_DAC` / `WRITE_OWNER` handles are invalidated;
+  // non-empty shared intermediates are hardened in place.
   for (size_t i = 0; i + 1 < components->size(); ++i) {
     cur_path = cur_path.Append((*components)[i]);
     canonical_cur = canonical_cur.Append((*components)[i]);
 
+    bool created_ancestor = false;
     if (::CreateDirectoryW(cur_path.value().c_str(), &intermediate_dir_sa)) {
       created_dirs.push_back(cur_path);
+      created_ancestor = true;
     } else if (::GetLastError() != ERROR_ALREADY_EXISTS) {
       PLOG(ERROR) << "Failed to create intermediate directory: "
                   << cur_path.value();
@@ -246,37 +1062,37 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
     pinned_handles.push_back(std::move(opened_ancestor));
     HANDLE ancestor_handle = pinned_handles.back().Get();
 
-    std::optional<SecurityDescriptorInspection> inspection =
-        InspectFileSecurityDescriptor(
-            ancestor_handle,
-            {.allow_trusted_installer = true,
-             .allow_inherit_only_creator_owner = true,
-             .allowed_non_admin_mask = kAllowedAncestorNonAdminMask});
-    if (!inspection.has_value()) {
+    if (!InspectAndHardenIntermediateDirectory(ancestor_handle, cur_path,
+                                               *intermediate_dir_sd)) {
       cleanup_on_failure();
       return false;
     }
-
-    if (!inspection->trusted_owner || !inspection->safe_dacl) {
-      LOG(WARNING) << "Hardening untrusted or permissive ancestor directory: "
-                   << cur_path.value();
-      if (!WriteNonPropagatingSecurityDescriptor(ancestor_handle,
-                                                 *intermediate_dir_sd)) {
-        LOG(ERROR) << "Failed to set security descriptor on "
-                   << cur_path.value();
+    if (!created_ancestor) {
+      base::win::ScopedHandle replaced_ancestor =
+          TryReplaceEmptyIntermediateDirectory(
+              cur_path, canonical_cur, *intermediate_dir_sd,
+              &intermediate_dir_sa, std::move(pinned_handles.back()));
+      if (!replaced_ancestor.is_valid()) {
         cleanup_on_failure();
         return false;
       }
+      pinned_handles.back() = std::move(replaced_ancestor);
     }
   }
 
   // Create `target_dir` directly with `config_dir_sa` if it does not yet exist
-  // so there is never a window with inherited user-writable `%ProgramData%`
-  // permissions.
+  // (after first recovering any verified setup-owned staging directory left
+  // behind if a prior swap was interrupted).
   const base::FilePath canonical_config_dir =
       canonical_cur.Append(components->back());
+  const std::optional<BY_HANDLE_FILE_INFORMATION> recovered_dir_info =
+      RecoverLeftoverStagingDirIfTargetMissing(
+          canonical_cur, canonical_config_dir, components->back());
+
+  bool created_target_dir = false;
   if (::CreateDirectoryW(target_dir.value().c_str(), &config_dir_sa)) {
     created_dirs.push_back(target_dir);
+    created_target_dir = true;
   } else if (::GetLastError() != ERROR_ALREADY_EXISTS) {
     PLOG(ERROR) << "Failed to create configuration directory: "
                 << target_dir.value();
@@ -288,6 +1104,45 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
   if (!dir_handle.is_valid()) {
     cleanup_on_failure();
     return false;
+  }
+
+  BY_HANDLE_FILE_INFORMATION target_info = {};
+  if (!::GetFileInformationByHandle(dir_handle.Get(), &target_info)) {
+    PLOG(ERROR) << "GetFileInformationByHandle failed for "
+                << target_dir.value();
+    cleanup_on_failure();
+    return false;
+  }
+
+  // Inspect pre-existing `target_dir` before overwriting its SD to determine
+  // whether it is either the setup-owned staging directory just recovered
+  // above, or already the setup-owned directory recorded in HKLM without
+  // weakened permissions.
+  bool is_recovered_trusted_dir = false;
+  bool is_recorded_trusted_dir = false;
+  bool target_had_safe_owner_and_dacl = false;
+  if (!created_target_dir) {
+    if (recovered_dir_info.has_value() &&
+        SameFileObject(target_info, *recovered_dir_info)) {
+      std::optional<SecurityDescriptorInspection> inspection =
+          InspectFileSecurityDescriptor(
+              dir_handle.Get(),
+              {.allowed_non_admin_mask = kTraverseOnlyNonAdminMask});
+      is_recovered_trusted_dir = inspection.has_value() &&
+                                 inspection->trusted_owner &&
+                                 inspection->safe_dacl;
+    }
+    if (!is_recovered_trusted_dir) {
+      std::optional<SecurityDescriptorInspection> inspection =
+          InspectFileSecurityDescriptor(
+              dir_handle.Get(),
+              {.allowed_non_admin_mask = kReadOnlyNonAdminMask});
+      target_had_safe_owner_and_dacl = inspection.has_value() &&
+                                       inspection->trusted_owner &&
+                                       inspection->safe_dacl;
+      is_recorded_trusted_dir = target_had_safe_owner_and_dacl &&
+                                MatchesRecordedConfigDirId(target_info);
+    }
   }
 
   // Applies `kHostConfigDirSddl` directly to `dir_handle` without recursively
@@ -306,11 +1161,52 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
   // can be opened until this function returns, so the directories cannot be
   // renamed or deleted in the meantime. With `target_dir`'s DACL locked down,
   // purge untrusted or reparse entries and tighten read-permissive DACLs on
-  // existing admin/system entries.
-  if (!PurgeAndHardenConfigDirEntries(target_dir, canonical_config_dir)
-           .has_value()) {
+  // existing admin/system entries (already done when `target_dir` was just
+  // recovered from a verified setup-owned staging directory).
+  size_t retained_entries = 0;
+  if (!is_recovered_trusted_dir) {
+    std::optional<size_t> purged_retained =
+        PurgeAndHardenConfigDirEntries(target_dir, canonical_config_dir);
+    if (!purged_retained.has_value()) {
+      cleanup_on_failure();
+      return false;
+    }
+    retained_entries = *purged_retained;
+  }
+
+  BY_HANDLE_FILE_INFORMATION final_info = target_info;
+  bool should_record_id = created_target_dir || is_recovered_trusted_dir;
+  if (!created_target_dir && !is_recovered_trusted_dir &&
+      !is_recorded_trusted_dir) {
+    if (!ReplacePreExistingConfigDirectory(
+            target_dir, canonical_cur, canonical_config_dir, target_info,
+            target_had_safe_owner_and_dacl, retained_entries, &config_dir_sa,
+            *admin_only_sd, &dir_handle)) {
+      cleanup_on_failure();
+      return false;
+    }
+    dir_handle = OpenAndVerifyDirectory(target_dir, canonical_config_dir);
+    if (!dir_handle.is_valid() ||
+        !::GetFileInformationByHandle(dir_handle.Get(), &final_info)) {
+      cleanup_on_failure();
+      return false;
+    }
+    should_record_id = true;
+  }
+
+  // Salvage any remaining verified files from leftover `.new.<token>` staging
+  // directories and clean up leftover `.new.<token>` / `.old.<token>` sibling
+  // directories only after `target_dir` is a handle-free, pinned directory, so
+  // salvaged files are never moved into an unreplaced directory that could
+  // still have stale attacker handles.
+  if (!CleanupAndSalvageLeftoverDirs(canonical_cur, canonical_config_dir,
+                                     components->back(), *admin_only_sd)) {
     cleanup_on_failure();
     return false;
+  }
+
+  if (should_record_id) {
+    RecordTrustedConfigDirId(final_info);
   }
 
   if (out_created_dirs) {

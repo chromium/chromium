@@ -12,23 +12,30 @@
 #include <initializer_list>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "base/base_paths_win.h"
 #include "base/containers/adapters.h"
+#include "base/files/file.h"
+#include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/process/process_info.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/file_path_reparse_point_win.h"
 #include "base/test/scoped_path_override.h"
+#include "base/test/test_reg_util_win.h"
 #include "base/win/access_token.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/scoped_localalloc.h"
 #include "base/win/security_descriptor.h"
+#include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/secure_delete.h"
 #include "remoting/host/win/file_security_util.h"
 #include "remoting/host/win/security_descriptor.h"
@@ -109,6 +116,68 @@ base::win::ScopedHandle OpenDirectoryWithDeleteAccess(
   return base::win::ScopedHandle(
       ::CreateFileW(path.value().c_str(), DELETE, kShareAll, nullptr,
                     OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+}
+
+// Opens the directory `path` with only attribute access (sharing everything).
+// Such a handle does not take part in share-mode checks, so it can be opened
+// before the directory is hardened and stays usable afterwards, like a handle
+// an untrusted user opened on a directory they pre-created.
+base::win::ScopedHandle OpenDirectoryWithAttributeAccess(
+    const base::FilePath& path) {
+  return base::win::ScopedHandle(::CreateFileW(
+      path.value().c_str(), FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES,
+      kShareAll, nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+}
+
+// Opens the directory `path` with `WRITE_DAC | FILE_READ_ATTRIBUTES` (sharing
+// everything). Like an attribute-only handle, this does not take part in
+// share-mode checks and is not revoked by rewriting the directory's DACL.
+base::win::ScopedHandle OpenDirectoryWithWriteDacAccess(
+    const base::FilePath& path) {
+  return base::win::ScopedHandle(::CreateFileW(
+      path.value().c_str(), WRITE_DAC | FILE_READ_ATTRIBUTES, kShareAll,
+      nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+}
+
+// Returns the file ID of the object open as `handle`. It identifies the
+// directory object itself, so it tells a directory that was hardened in place
+// from one that was deleted and recreated at the same path.
+std::optional<uint64_t> GetFileId(HANDLE handle) {
+  BY_HANDLE_FILE_INFORMATION info = {};
+  if (!::GetFileInformationByHandle(handle, &info)) {
+    return std::nullopt;
+  }
+  return (uint64_t{info.nFileIndexHigh} << 32) | info.nFileIndexLow;
+}
+
+std::optional<uint64_t> GetDirectoryFileId(const base::FilePath& path) {
+  base::win::ScopedHandle handle = OpenDirectoryWithAttributeAccess(path);
+  if (!handle.is_valid()) {
+    return std::nullopt;
+  }
+  return GetFileId(handle.Get());
+}
+
+size_t CountSiblingDirsWithSuffix(const base::FilePath& parent_dir,
+                                  std::wstring_view target_base_name,
+                                  std::wstring_view suffix) {
+  const std::wstring prefix =
+      std::wstring(target_base_name) + std::wstring(suffix);
+  size_t count = 0;
+  base::FileEnumerator enumerator(parent_dir, /*recursive=*/false,
+                                  base::FileEnumerator::DIRECTORIES);
+  for (base::FilePath entry = enumerator.Next(); !entry.empty();
+       entry = enumerator.Next()) {
+    const std::wstring name = entry.BaseName().value();
+    if (name.size() >= prefix.size() &&
+        base::FilePath::CompareEqualIgnoreCase(
+            std::wstring_view(name).substr(0, prefix.size()), prefix)) {
+      ++count;
+    }
+  }
+  return count;
 }
 
 std::optional<std::wstring> GetOwnerAndDaclSddl(const base::FilePath& path) {
@@ -214,6 +283,8 @@ void ExpectAdminOwnedAndProtectedDacl(const base::FilePath& path) {
 class ConfigDirSecurityTest : public testing::Test {
  protected:
   void SetUp() override {
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
     // `SecureConfigDirectory()` only accepts directories below
     // `%ProgramData%`, so redirect it to the temporary directory.
@@ -222,6 +293,7 @@ class ConfigDirSecurityTest : public testing::Test {
                                    /*create=*/false);
   }
 
+  registry_util::RegistryOverrideManager registry_override_manager_;
   base::ScopedTempDir temp_dir_;
   std::optional<base::ScopedPathOverride> program_data_override_;
 };
@@ -438,6 +510,572 @@ TEST_F(ConfigDirSecurityTest, ReclaimsOwnershipWhenDeniedAdminAccess) {
   EXPECT_EQ(IsPrivilegeEnabledOnProcess(SE_RESTORE_NAME), restore_before);
 }
 
+TEST_F(ConfigDirSecurityTest, ReplacesEmptyPreExistingConfigDir) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  // An unrecorded empty pre-existing directory is replaced even if it looks
+  // trusted (owned by `BA` with an admin-only DACL), because its owner may have
+  // been rewritten in place after an untrusted user created it.
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"empty_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+
+  // Keeping this handle open also keeps the old directory's file ID from
+  // being reused by the new directory.
+  base::win::ScopedHandle stale_handle =
+      OpenDirectoryWithAttributeAccess(config_dir);
+  ASSERT_TRUE(stale_handle.is_valid());
+  std::optional<uint64_t> old_file_id = GetFileId(stale_handle.Get());
+  ASSERT_TRUE(old_file_id.has_value());
+
+  std::vector<base::FilePath> created_dirs;
+  ASSERT_TRUE(SecureConfigDirectory(config_dir, &created_dirs));
+
+  // The directory existed before the call, so it is not reported as created.
+  EXPECT_TRUE(created_dirs.empty());
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
+  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(new_file_id.has_value());
+  EXPECT_NE(*new_file_id, *old_file_id);
+}
+
+TEST_F(ConfigDirSecurityTest,
+       ReplacesNonEmptyPreExistingConfigDirInvalidatingWriteDacHandle) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"non_empty_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+  std::optional<std::wstring> host_sddl_before = GetOwnerAndDaclSddl(host_json);
+  ASSERT_TRUE(host_sddl_before.has_value());
+
+  base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+  ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
+  std::optional<std::wstring> unpriv_sddl_before =
+      GetOwnerAndDaclSddl(unpriv_json);
+  ASSERT_TRUE(unpriv_sddl_before.has_value());
+
+  // Open a `WRITE_DAC` handle before `SecureConfigDirectory()`. Keeping it open
+  // also prevents the old directory's file ID from being reused.
+  base::win::ScopedHandle stale_write_dac =
+      OpenDirectoryWithWriteDacAccess(config_dir);
+  ASSERT_TRUE(stale_write_dac.is_valid());
+  std::optional<uint64_t> old_file_id = GetFileId(stale_write_dac.Get());
+  ASSERT_TRUE(old_file_id.has_value());
+
+  std::vector<base::FilePath> created_dirs;
+  ASSERT_TRUE(SecureConfigDirectory(config_dir, &created_dirs));
+
+  EXPECT_TRUE(created_dirs.empty());
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
+  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(new_file_id.has_value());
+  EXPECT_NE(*new_file_id, *old_file_id);
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(), L"non_empty_config",
+                                       L".new."),
+            0u);
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(), L"non_empty_config",
+                                       L".old."),
+            0u);
+
+  // Retained files are preserved with their original contents and SDDLs.
+  std::string host_contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &host_contents));
+  EXPECT_EQ(host_contents, "host-secret");
+  EXPECT_EQ(GetOwnerAndDaclSddl(host_json), host_sddl_before);
+
+  std::string unpriv_contents;
+  ASSERT_TRUE(base::ReadFileToString(unpriv_json, &unpriv_contents));
+  EXPECT_EQ(unpriv_contents, "unpriv-info");
+  EXPECT_EQ(GetOwnerAndDaclSddl(unpriv_json), unpriv_sddl_before);
+
+  // Rewriting the DACL through the stale `WRITE_DAC` handle affects at most
+  // the orphaned deleted directory (or fails as delete-pending) and must not
+  // weaken `config_dir`.
+  std::optional<base::win::SecurityDescriptor> world_sd =
+      base::win::SecurityDescriptor::FromSddl(L"D:P(A;;GA;;;WD)");
+  ASSERT_TRUE(world_sd.has_value());
+  std::ignore = world_sd->WriteToHandle(stale_write_dac.Get(),
+                                        base::win::SecurityObjectType::kFile,
+                                        DACL_SECURITY_INFORMATION);
+  std::optional<ACCESS_MASK> dir_everyone_mask =
+      GetDirectAllowMaskForWellKnownSid(config_dir, WinWorldSid);
+  ASSERT_TRUE(dir_everyone_mask.has_value());
+  EXPECT_EQ(*dir_everyone_mask, ACCESS_MASK{0});
+}
+
+TEST_F(ConfigDirSecurityTest,
+       SkipsReplacementOnSubsequentRunAndAllowsLockedUnprivilegedConfig) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"recorded_config");
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  std::optional<uint64_t> file_id_after_first_run =
+      GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(file_id_after_first_run.has_value());
+
+  base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+  ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
+
+  // Simulate `daemon_controller` applying a read/execute DACL (`GRGX`) to
+  // `config_dir` (no non-admin write, delete, or metadata-write rights).
+  std::optional<base::win::SecurityDescriptor> grgx_sd =
+      base::win::SecurityDescriptor::FromSddl(
+          L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;BU)");
+  ASSERT_TRUE(grgx_sd.has_value());
+  ASSERT_TRUE(grgx_sd->WriteToFile(
+      config_dir, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION));
+
+  // Hold `host_unprivileged.json` open without `FILE_SHARE_DELETE`: because
+  // `config_dir`'s file ID matches the HKLM record and its owner/DACL were not
+  // weakened, replacement is skipped and setup succeeds without blocking on
+  // the local user's read handle.
+  base::File locked_unpriv(unpriv_json,
+                           base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(locked_unpriv.IsValid());
+
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  EXPECT_EQ(GetDirectoryFileId(config_dir), file_id_after_first_run);
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
+}
+
+TEST_F(ConfigDirSecurityTest, ReplacesRecordedConfigDirIfDaclWasWeakened) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"weakened_config");
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  // Weaken `config_dir`'s DACL to grant Everyone full control (including
+  // `WRITE_DAC`) and open a stale `WRITE_DAC` handle.
+  std::optional<base::win::SecurityDescriptor> permissive_sd =
+      base::win::SecurityDescriptor::FromSddl(
+          base::ASCIIToWide(kAdminOwnedPermissiveDirSddl));
+  ASSERT_TRUE(permissive_sd.has_value());
+  ASSERT_TRUE(permissive_sd->WriteToFile(
+      config_dir, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION));
+
+  base::win::ScopedHandle stale_write_dac =
+      OpenDirectoryWithWriteDacAccess(config_dir);
+  ASSERT_TRUE(stale_write_dac.is_valid());
+  std::optional<uint64_t> id_before = GetFileId(stale_write_dac.Get());
+  ASSERT_TRUE(id_before.has_value());
+
+  // Because the DACL was weakened, setup must replace `config_dir` even though
+  // its file ID matched the previous HKLM record, and update the record to the
+  // new directory object.
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  std::optional<uint64_t> id_after_replace = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(id_after_replace.has_value());
+  EXPECT_NE(*id_after_replace, *id_before);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &contents));
+  EXPECT_EQ(contents, "host-secret");
+
+  // A subsequent run recognizes the newly recorded directory ID and keeps it in
+  // place.
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  EXPECT_EQ(GetDirectoryFileId(config_dir), id_after_replace);
+}
+
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedAndRollsBackWhenRetainedFileLockedWithoutShareDelete) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"locked_retained");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+  ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
+
+  std::optional<uint64_t> old_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(old_file_id.has_value());
+
+  // Hold one retained file open without `FILE_SHARE_DELETE` during the initial
+  // unrecorded replacement: setup must fail closed, restore any already-moved
+  // sibling files back to `config_dir`, and clean up the staging directory.
+  {
+    base::File locked_file(unpriv_json,
+                           base::File::FLAG_OPEN | base::File::FLAG_READ);
+    ASSERT_TRUE(locked_file.IsValid());
+    EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  }
+
+  EXPECT_EQ(GetDirectoryFileId(config_dir), old_file_id);
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(), L"locked_retained",
+                                       L".new."),
+            0u);
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(), L"locked_retained",
+                                       L".old."),
+            0u);
+
+  std::string host_contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &host_contents));
+  EXPECT_EQ(host_contents, "host-secret");
+  std::string unpriv_contents;
+  ASSERT_TRUE(base::ReadFileToString(unpriv_json, &unpriv_contents));
+  EXPECT_EQ(unpriv_contents, "unpriv-info");
+}
+
+TEST_F(ConfigDirSecurityTest, RollsBackAndPreservesConfigWhenFinalRenameFails) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"fail_final_rename");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+  std::optional<std::wstring> host_sddl_before = GetOwnerAndDaclSddl(host_json);
+  ASSERT_TRUE(host_sddl_before.has_value());
+
+  base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
+  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+      unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+  ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-info"));
+  std::optional<std::wstring> unpriv_sddl_before =
+      GetOwnerAndDaclSddl(unpriv_json);
+  ASSERT_TRUE(unpriv_sddl_before.has_value());
+
+  bool failed_final_rename = false;
+  base::ScopedClosureRunner reset_move_cb(
+      base::BindLambdaForTesting([] { SetMoveFileExCallbackForTesting({}); }));
+  SetMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+      [&](const wchar_t* existing, const wchar_t* new_name,
+          DWORD flags) -> BOOL {
+        if (existing && new_name &&
+            std::wstring_view(existing).find(L".new.") !=
+                std::wstring_view::npos &&
+            base::FilePath(new_name).BaseName().value() ==
+                config_dir.BaseName().value()) {
+          failed_final_rename = true;
+          ::SetLastError(ERROR_ACCESS_DENIED);
+          return FALSE;
+        }
+        return ::MoveFileExW(existing, new_name, flags);
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(failed_final_rename);
+
+  // Rollback restored the original directory and moved all retained files back
+  // into it so nothing is stranded.
+  EXPECT_TRUE(base::DirectoryExists(config_dir));
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"fail_final_rename", L".new."),
+            0u);
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"fail_final_rename", L".old."),
+            0u);
+
+  std::string host_contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &host_contents));
+  EXPECT_EQ(host_contents, "host-secret");
+  EXPECT_EQ(GetOwnerAndDaclSddl(host_json), host_sddl_before);
+
+  std::string unpriv_contents;
+  ASSERT_TRUE(base::ReadFileToString(unpriv_json, &unpriv_contents));
+  EXPECT_EQ(unpriv_contents, "unpriv-info");
+  EXPECT_EQ(GetOwnerAndDaclSddl(unpriv_json), unpriv_sddl_before);
+}
+
+TEST_F(ConfigDirSecurityTest,
+       LeavesStagingIntactWhenTargetBecomesReparsePointBeforeRollback) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"junction_rollback");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  base::FilePath redirect_target =
+      temp_dir_.GetPath().Append(L"attacker_target");
+  ASSERT_TRUE(base::CreateDirectory(redirect_target));
+
+  // Simulate an attacker holding a stale `FILE_WRITE_ATTRIBUTES` handle who
+  // turns the emptied `config_dir` into a junction to `redirect_target` right
+  // before the rename-aside fails with `ERROR_SHARING_VIOLATION`. Rollback
+  // must detect the reparse point, refuse to restore `host.json` through the
+  // junction, and leave the setup-owned `.new.<token>` directory intact.
+  std::optional<base::test::FilePathReparsePoint> junction;
+  bool simulated_attack = false;
+  base::ScopedClosureRunner reset_move_cb(
+      base::BindLambdaForTesting([] { SetMoveFileExCallbackForTesting({}); }));
+  SetMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+      [&](const wchar_t* existing, const wchar_t* new_name,
+          DWORD flags) -> BOOL {
+        if (existing && new_name &&
+            base::FilePath(existing).BaseName().value() ==
+                config_dir.BaseName().value() &&
+            std::wstring_view(new_name).find(L".old.") !=
+                std::wstring_view::npos) {
+          if (!simulated_attack) {
+            simulated_attack = true;
+            junction = base::test::FilePathReparsePoint::Create(
+                config_dir, redirect_target);
+          }
+          ::SetLastError(ERROR_SHARING_VIOLATION);
+          return FALSE;
+        }
+        return ::MoveFileExW(existing, new_name, flags);
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(simulated_attack);
+  ASSERT_TRUE(junction.has_value());
+  EXPECT_FALSE(base::PathExists(redirect_target.Append(L"host.json")));
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"junction_rollback", L".new."),
+            1u);
+
+  // Once the malicious junction is removed, the next setup run recovers
+  // `host.json` from the preserved `.new.<token>` staging directory.
+  reset_move_cb.RunAndReset();
+  junction.reset();
+  ASSERT_TRUE(::RemoveDirectoryW(config_dir.value().c_str()));
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &contents));
+  EXPECT_EQ(contents, "host-secret");
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"junction_rollback", L".new."),
+            0u);
+}
+
+TEST_F(ConfigDirSecurityTest,
+       LeavesStagingIntactOnRollbackWhenTargetHadPermissiveDacl) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir =
+      temp_dir_.GetPath().Append(L"permissive_rollback");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedPermissiveDirSddl));
+
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  base::win::ScopedHandle stale_write_dac =
+      OpenDirectoryWithWriteDacAccess(config_dir);
+  ASSERT_TRUE(stale_write_dac.is_valid());
+  std::optional<uint64_t> old_file_id = GetFileId(stale_write_dac.Get());
+  ASSERT_TRUE(old_file_id.has_value());
+
+  // Fail the rename-aside of `config_dir` after `host.json` has been moved to
+  // the setup-owned `.new.<token>` staging directory. Because `config_dir` had
+  // a permissive DACL before hardening (so a stale `FILE_WRITE_ATTRIBUTES` or
+  // `WRITE_DAC` handle could exist), rollback must leave `.new.<token>` intact
+  // rather than moving `host.json` back into `config_dir`.
+  bool failed_rename_aside = false;
+  base::ScopedClosureRunner reset_move_cb(
+      base::BindLambdaForTesting([] { SetMoveFileExCallbackForTesting({}); }));
+  SetMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+      [&](const wchar_t* existing, const wchar_t* new_name,
+          DWORD flags) -> BOOL {
+        if (existing && new_name &&
+            base::FilePath(existing).BaseName().value() ==
+                config_dir.BaseName().value() &&
+            std::wstring_view(new_name).find(L".old.") !=
+                std::wstring_view::npos) {
+          failed_rename_aside = true;
+          ::SetLastError(ERROR_SHARING_VIOLATION);
+          return FALSE;
+        }
+        return ::MoveFileExW(existing, new_name, flags);
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(failed_rename_aside);
+  EXPECT_FALSE(base::PathExists(host_json));
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"permissive_rollback", L".new."),
+            1u);
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"permissive_rollback", L".old."),
+            0u);
+
+  // On the next setup run, the empty pre-existing `config_dir` is replaced with
+  // a fresh directory object and `host.json` is salvaged from `.new.<token>`.
+  reset_move_cb.RunAndReset();
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(new_file_id.has_value());
+  EXPECT_NE(*new_file_id, *old_file_id);
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &contents));
+  EXPECT_EQ(contents, "host-secret");
+  EXPECT_EQ(CountSiblingDirsWithSuffix(temp_dir_.GetPath(),
+                                       L"permissive_rollback", L".new."),
+            0u);
+}
+
+TEST_F(ConfigDirSecurityTest, RecoversAndCleansUpLeftoverStagingDirectories) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  const std::string host_config_dir_sddl = base::WideToUTF8(kHostConfigDirSddl);
+
+  // Case A: Prior swap crashed after renaming `config_dir` aside and before
+  // renaming `.new.<token>` into place (`config_dir` does not exist). The
+  // verified setup-owned `.new.<token>` directory is recovered directly into
+  // `config_dir` without a redundant second replacement and its ID is recorded
+  // in HKLM.
+  {
+    base::FilePath config_dir = temp_dir_.GetPath().Append(L"recover_missing");
+    base::FilePath leftover_new = temp_dir_.GetPath().Append(
+        L"recover_missing.new.0123456789ABCDEF0123456789ABCDEF");
+    base::FilePath leftover_old = temp_dir_.GetPath().Append(
+        L"recover_missing.old.FEDCBA9876543210FEDCBA9876543210");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(leftover_new, host_config_dir_sddl));
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(leftover_old, host_config_dir_sddl));
+    std::optional<uint64_t> leftover_new_file_id =
+        GetDirectoryFileId(leftover_new);
+    ASSERT_TRUE(leftover_new_file_id.has_value());
+    base::FilePath staged_host = leftover_new.Append(L"host.json");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateFileWithSddl(staged_host, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+    ASSERT_TRUE(base::WriteFile(staged_host, "recovered-secret"));
+
+    std::vector<base::FilePath> created_dirs;
+    ASSERT_TRUE(SecureConfigDirectory(config_dir, &created_dirs));
+    EXPECT_TRUE(created_dirs.empty());
+    EXPECT_FALSE(base::PathExists(leftover_new));
+    EXPECT_FALSE(base::PathExists(leftover_old));
+    EXPECT_EQ(GetDirectoryFileId(config_dir), leftover_new_file_id);
+
+    // A subsequent run recognizes the recorded ID and keeps the recovered
+    // directory in place.
+    ASSERT_TRUE(SecureConfigDirectory(config_dir));
+    EXPECT_EQ(GetDirectoryFileId(config_dir), leftover_new_file_id);
+
+    std::string contents;
+    ASSERT_TRUE(
+        base::ReadFileToString(config_dir.Append(L"host.json"), &contents));
+    EXPECT_EQ(contents, "recovered-secret");
+  }
+
+  // Case B: Prior swap crashed mid-file-move (`config_dir` still exists with
+  // one file, while a setup-owned `.new.<token>` holds the other file).
+  // Salvage must not move files into the unreplaced `config_dir` if
+  // replacement fails; once replacement succeeds, salvage moves `host.json`
+  // directly into the fresh `config_dir`.
+  {
+    base::FilePath config_dir = temp_dir_.GetPath().Append(L"recover_partial");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+    std::optional<uint64_t> old_config_file_id = GetDirectoryFileId(config_dir);
+    ASSERT_TRUE(old_config_file_id.has_value());
+    base::FilePath unpriv_json = config_dir.Append(L"host_unprivileged.json");
+    ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
+        unpriv_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"));
+    ASSERT_TRUE(base::WriteFile(unpriv_json, "unpriv-part"));
+
+    base::FilePath leftover_new = temp_dir_.GetPath().Append(
+        L"recover_partial.new.11111111111111112222222222222222");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(leftover_new, host_config_dir_sddl));
+    base::FilePath staged_host = leftover_new.Append(L"host.json");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateFileWithSddl(staged_host, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+    ASSERT_TRUE(base::WriteFile(staged_host, "salvaged-secret"));
+
+    // While `unpriv_json` is locked without `FILE_SHARE_DELETE`, replacing
+    // `config_dir` fails and `leftover_new` must stay intact rather than
+    // moving `host.json` into the unreplaced `config_dir`.
+    {
+      base::File locked_file(unpriv_json,
+                             base::File::FLAG_OPEN | base::File::FLAG_READ);
+      ASSERT_TRUE(locked_file.IsValid());
+      EXPECT_FALSE(SecureConfigDirectory(config_dir));
+    }
+    EXPECT_TRUE(base::PathExists(staged_host));
+    EXPECT_FALSE(base::PathExists(config_dir.Append(L"host.json")));
+
+    ASSERT_TRUE(SecureConfigDirectory(config_dir));
+    EXPECT_FALSE(base::PathExists(leftover_new));
+    std::optional<uint64_t> new_config_file_id = GetDirectoryFileId(config_dir);
+    ASSERT_TRUE(new_config_file_id.has_value());
+    EXPECT_NE(*new_config_file_id, *old_config_file_id);
+
+    std::string host_contents;
+    ASSERT_TRUE(base::ReadFileToString(config_dir.Append(L"host.json"),
+                                       &host_contents));
+    EXPECT_EQ(host_contents, "salvaged-secret");
+    std::string unpriv_contents;
+    ASSERT_TRUE(base::ReadFileToString(unpriv_json, &unpriv_contents));
+    EXPECT_EQ(unpriv_contents, "unpriv-part");
+  }
+
+  // Case C: An untrusted/permissive `.new.<token>` sibling (e.g. planted by a
+  // standard user in `%ProgramData%` on Chromium-branded builds) must be
+  // ignored rather than recovered into `config_dir`.
+  {
+    base::FilePath config_dir = temp_dir_.GetPath().Append(L"ignore_untrusted");
+    base::FilePath planted_new = temp_dir_.GetPath().Append(
+        L"ignore_untrusted.new.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(planted_new, kAdminOwnedPermissiveDirSddl));
+    base::FilePath fake_host = planted_new.Append(L"host.json");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateFileWithSddl(fake_host, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+    ASSERT_TRUE(base::WriteFile(fake_host, "attacker-planted"));
+
+    ASSERT_TRUE(SecureConfigDirectory(config_dir));
+    EXPECT_FALSE(base::PathExists(config_dir.Append(L"host.json")));
+    EXPECT_TRUE(base::DirectoryExists(planted_new));
+  }
+}
+
 TEST_F(ConfigDirSecurityTest, KeepsTrustedFilesInConfigDirWithUntrustedOwner) {
   if (!base::IsCurrentProcessElevated()) {
     GTEST_SKIP() << "Requires an elevated token to set BA owner.";
@@ -451,8 +1089,9 @@ TEST_F(ConfigDirSecurityTest, KeepsTrustedFilesInConfigDirWithUntrustedOwner) {
   }
 
   // A configuration directory owned by an untrusted user that holds a
-  // `BA`-owned config file: the directory is hardened while the trusted file
-  // is preserved.
+  // `BA`-owned config file. The directory is replaced with a fresh object (so
+  // stale handles opened by the untrusted creator are invalidated) while the
+  // trusted file is preserved.
   base::FilePath config_dir =
       temp_dir_.GetPath().Append(L"untrusted_owner_config");
   ASSERT_NO_FATAL_FAILURE(
@@ -466,6 +1105,12 @@ TEST_F(ConfigDirSecurityTest, KeepsTrustedFilesInConfigDirWithUntrustedOwner) {
       GetOwnerAndDaclSddl(admin_owned_file);
   ASSERT_TRUE(file_sddl_before.has_value());
 
+  base::win::ScopedHandle stale_write_dac =
+      OpenDirectoryWithWriteDacAccess(config_dir);
+  ASSERT_TRUE(stale_write_dac.is_valid());
+  std::optional<uint64_t> old_file_id = GetFileId(stale_write_dac.Get());
+  ASSERT_TRUE(old_file_id.has_value());
+
   std::vector<base::FilePath> created_dirs;
   ASSERT_TRUE(SecureConfigDirectory(config_dir, &created_dirs));
 
@@ -475,11 +1120,147 @@ TEST_F(ConfigDirSecurityTest, KeepsTrustedFilesInConfigDirWithUntrustedOwner) {
       GetDirectAllowMaskForWellKnownSid(config_dir, WinWorldSid);
   ASSERT_TRUE(dir_everyone_mask.has_value());
   EXPECT_EQ(*dir_everyone_mask, ACCESS_MASK{0});
+  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(new_file_id.has_value());
+  EXPECT_NE(*new_file_id, *old_file_id);
 
   std::string contents;
   ASSERT_TRUE(base::ReadFileToString(admin_owned_file, &contents));
   EXPECT_EQ(contents, "trusted-data");
   EXPECT_EQ(GetOwnerAndDaclSddl(admin_owned_file), file_sddl_before);
+}
+
+TEST_F(ConfigDirSecurityTest, ReplacesConfigDirAfterPurgeFailedOnLockedFile) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  std::vector<uint8_t> token_user_buf;
+  PSID current_user_sid = GetCurrentProcessUserSid(&token_user_buf);
+  ASSERT_NE(current_user_sid, nullptr);
+  if (IsTrustedPrincipal(current_user_sid)) {
+    GTEST_SKIP() << "Requires non-BA/SY TokenUser to simulate untrusted owner.";
+  }
+
+  // A configuration directory that an untrusted user pre-created with a
+  // planted file in it. The user keeps a handle to the directory.
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"retried_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedPermissiveDirSddl));
+  base::FilePath planted_file = config_dir.Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(planted_file, "planted"));
+  ASSERT_NO_FATAL_FAILURE(SetOwner(planted_file, current_user_sid));
+  ASSERT_NO_FATAL_FAILURE(SetOwner(config_dir, current_user_sid));
+
+  base::win::ScopedHandle stale_handle =
+      OpenDirectoryWithAttributeAccess(config_dir);
+  ASSERT_TRUE(stale_handle.is_valid());
+  std::optional<uint64_t> old_file_id = GetFileId(stale_handle.Get());
+  ASSERT_TRUE(old_file_id.has_value());
+
+  // The first call fails because the planted file is held open without
+  // `FILE_SHARE_DELETE`. It leaves the same directory behind, now owned by
+  // `BA`, so its owner no longer shows that an untrusted user created it.
+  {
+    base::File locked_handle(planted_file,
+                             base::File::FLAG_OPEN | base::File::FLAG_READ);
+    ASSERT_TRUE(locked_handle.IsValid());
+    EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  }
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
+  EXPECT_EQ(GetDirectoryFileId(config_dir), old_file_id);
+
+  // The second call removes the planted file and, since nothing is left and the
+  // directory is not recorded in HKLM, replaces the directory so `stale_handle`
+  // no longer refers to it.
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+
+  EXPECT_FALSE(base::PathExists(planted_file));
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(config_dir));
+  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(new_file_id.has_value());
+  EXPECT_NE(*new_file_id, *old_file_id);
+}
+
+TEST_F(ConfigDirSecurityTest,
+       ReplacesEmptyIntermediateDirectoryAndKeepsNonEmptyInPlace) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  std::vector<uint8_t> token_user_buf;
+  PSID current_user_sid = GetCurrentProcessUserSid(&token_user_buf);
+  ASSERT_NE(current_user_sid, nullptr);
+
+  // Empty pre-existing `%ProgramData%\Google` with a stale `WRITE_DAC` handle
+  // is replaced with a fresh directory object.
+  base::FilePath empty_program_data =
+      temp_dir_.GetPath().Append(L"empty_vendor_program_data");
+  ASSERT_TRUE(base::CreateDirectory(empty_program_data));
+  {
+    base::ScopedPathOverride override_dir(
+        base::DIR_COMMON_APP_DATA, empty_program_data, /*is_absolute=*/true,
+        /*create=*/false);
+    base::FilePath vendor_dir = empty_program_data.Append(L"Google");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(vendor_dir, "D:P(A;;FA;;;WD)"));
+    if (!IsTrustedPrincipal(current_user_sid)) {
+      ASSERT_NO_FATAL_FAILURE(SetOwner(vendor_dir, current_user_sid));
+    }
+    base::win::ScopedHandle stale_vendor_write_dac =
+        OpenDirectoryWithWriteDacAccess(vendor_dir);
+    ASSERT_TRUE(stale_vendor_write_dac.is_valid());
+    std::optional<uint64_t> old_vendor_file_id =
+        GetFileId(stale_vendor_write_dac.Get());
+    ASSERT_TRUE(old_vendor_file_id.has_value());
+
+    base::FilePath crd_config_dir = vendor_dir.Append(L"Chrome Remote Desktop");
+    std::vector<base::FilePath> created_dirs;
+    ASSERT_TRUE(SecureConfigDirectory(crd_config_dir, &created_dirs));
+    ASSERT_EQ(created_dirs.size(), 1u);
+    EXPECT_EQ(created_dirs[0], crd_config_dir);
+
+    ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(vendor_dir));
+    std::optional<uint64_t> new_vendor_file_id = GetDirectoryFileId(vendor_dir);
+    ASSERT_TRUE(new_vendor_file_id.has_value());
+    EXPECT_NE(*new_vendor_file_id, *old_vendor_file_id);
+  }
+
+  // Non-empty pre-existing `%ProgramData%\Google` holding another product's
+  // subdirectory is hardened in place without disrupting the sibling product.
+  base::FilePath shared_program_data =
+      temp_dir_.GetPath().Append(L"shared_program_data");
+  ASSERT_TRUE(base::CreateDirectory(shared_program_data));
+  {
+    base::ScopedPathOverride shared_override(
+        base::DIR_COMMON_APP_DATA, shared_program_data, /*is_absolute=*/true,
+        /*create=*/false);
+    base::FilePath vendor_dir = shared_program_data.Append(L"Google");
+    ASSERT_NO_FATAL_FAILURE(
+        CreateDirectoryWithSddl(vendor_dir, "D:P(A;;FA;;;WD)"));
+    base::FilePath sibling_dir = vendor_dir.Append(L"OtherProduct");
+    ASSERT_TRUE(base::CreateDirectory(sibling_dir));
+    base::FilePath sibling_file = sibling_dir.Append(L"state.txt");
+    ASSERT_TRUE(base::WriteFile(sibling_file, "sibling"));
+    std::optional<uint64_t> old_vendor_file_id = GetDirectoryFileId(vendor_dir);
+    ASSERT_TRUE(old_vendor_file_id.has_value());
+
+    base::FilePath crd_config_dir = vendor_dir.Append(L"Chrome Remote Desktop");
+    std::vector<base::FilePath> created_dirs;
+    ASSERT_TRUE(SecureConfigDirectory(crd_config_dir, &created_dirs));
+    ASSERT_EQ(created_dirs.size(), 1u);
+    EXPECT_EQ(created_dirs[0], crd_config_dir);
+
+    EXPECT_EQ(GetDirectoryFileId(vendor_dir), old_vendor_file_id);
+    ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(vendor_dir));
+    std::optional<ACCESS_MASK> vendor_everyone_mask =
+        GetDirectAllowMaskForWellKnownSid(vendor_dir, WinWorldSid);
+    ASSERT_TRUE(vendor_everyone_mask.has_value());
+    EXPECT_EQ(*vendor_everyone_mask, ACCESS_MASK{0});
+    std::string sibling_contents;
+    ASSERT_TRUE(base::ReadFileToString(sibling_file, &sibling_contents));
+    EXPECT_EQ(sibling_contents, "sibling");
+  }
 }
 
 TEST_F(ConfigDirSecurityTest,

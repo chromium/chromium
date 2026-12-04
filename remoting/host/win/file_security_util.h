@@ -17,8 +17,8 @@
 //   pin ancestors. Callers that need the parent chain to stay stable after
 //   verification must hold handles to every ancestor that omit
 //   `FILE_SHARE_DELETE` for the duration of the operation.
-// - Every function except `ToExtendedLengthPath()` (which only manipulates
-//   strings) performs blocking file I/O, asserts this via
+// - Every function except `ToExtendedLengthPath()` and `SameFileObject()`
+//   (which do not perform I/O) performs blocking file I/O, asserts this via
 //   `base::ScopedBlockingCall`, and must be called on a sequence that allows
 //   blocking.
 // - Unless documented otherwise, failures are logged and reported to the
@@ -37,6 +37,11 @@ class SecurityDescriptor;
 }  // namespace base::win
 
 namespace remoting {
+
+// Returns true if `a` and `b` identify the same file or directory object on the
+// same volume.
+bool SameFileObject(const BY_HANDLE_FILE_INFORMATION& a,
+                    const BY_HANDLE_FILE_INFORMATION& b);
 
 // Converts an absolute, normalized `path` to its `\\?\` (or `\\?\UNC\`)
 // extended-length form so Win32 path normalization does not strip trailing

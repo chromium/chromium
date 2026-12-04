@@ -61,70 +61,104 @@ bool ClearReadOnlyAttribute(HANDLE handle,
   return true;
 }
 
-// Marks `handle` for deletion and closes it, then verifies `path` is gone.
-bool UnlinkHandleAndVerifyRemoved(base::win::ScopedHandle handle,
-                                  DWORD current_attrs,
-                                  const base::FilePath& path) {
+// Marks `handle` for deletion via POSIX unlink semantics, falling back to
+// clearing `FILE_ATTRIBUTE_READONLY` and `FileDispositionInfo` on older Windows
+// versions. Does not close `handle`.
+EmptyDirectoryUnlinkResult MarkHandleForDeletion(HANDLE handle,
+                                                 DWORD current_attrs,
+                                                 const base::FilePath& path) {
   // Request POSIX unlink semantics so the directory entry is unlinked
   // immediately when `handle` closes even if another process holds a read-only
-  // handle (or `FilePathReparsePoint` holds a junction handle in tests), rather
-  // than lingering in `DELETE_PENDING` where `CreateFileW(CREATE_NEW)` or
-  // parent `RemoveDirectory` would fail. `IGNORE_READONLY_ATTRIBUTE` (Windows
-  // 10 1809+) avoids modifying the attributes of the (possibly hard-linked)
-  // file object.
+  // or metadata handle (or `FilePathReparsePoint` holds a junction handle in
+  // tests), rather than lingering in `DELETE_PENDING` where
+  // `CreateFileW(CREATE_NEW)`, `CreateDirectoryW`, or parent `RemoveDirectory`
+  // would fail. `IGNORE_READONLY_ATTRIBUTE` (Windows 10 1809+) avoids modifying
+  // the attributes of the (possibly hard-linked) file object.
   FILE_DISPOSITION_INFO_EX disp_ex = {
       .Flags = FILE_DISPOSITION_FLAG_DELETE |
                FILE_DISPOSITION_FLAG_POSIX_SEMANTICS |
                FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE};
-  if (!::SetFileInformationByHandle(handle.Get(), FileDispositionInfoEx,
-                                    &disp_ex, sizeof(disp_ex))) {
-    DWORD err = ::GetLastError();
-    if (!IsDispositionFlagUnsupported(err)) {
-      LOG(ERROR) << "SetFileInformationByHandle(FileDispositionInfoEx) failed "
-                 << "for " << path.value() << ": "
-                 << logging::SystemErrorCodeToString(err);
-      return false;
-    }
+  if (::SetFileInformationByHandle(handle, FileDispositionInfoEx, &disp_ex,
+                                   sizeof(disp_ex))) {
+    return EmptyDirectoryUnlinkResult::kUnlinked;
+  }
 
-    // Older Windows versions (without `IGNORE_READONLY_ATTRIBUTE` support):
-    // the read-only attribute must be cleared before the entry can be marked
-    // for deletion. For a hard link this also clears `FILE_ATTRIBUTE_READONLY`
-    // on the shared file object; restore it if marking for deletion fails.
-    const bool cleared_readonly =
-        (current_attrs & FILE_ATTRIBUTE_READONLY) != 0;
-    if (cleared_readonly &&
-        !ClearReadOnlyAttribute(handle.Get(), current_attrs, path)) {
+  DWORD err = ::GetLastError();
+  if (err == ERROR_DIR_NOT_EMPTY) {
+    return EmptyDirectoryUnlinkResult::kNotEmpty;
+  }
+  if (!IsDispositionFlagUnsupported(err)) {
+    LOG(ERROR) << "SetFileInformationByHandle(FileDispositionInfoEx) failed "
+               << "for " << path.value() << ": "
+               << logging::SystemErrorCodeToString(err);
+    return EmptyDirectoryUnlinkResult::kFailed;
+  }
+
+  // Older Windows versions (without `IGNORE_READONLY_ATTRIBUTE` support):
+  // the read-only attribute must be cleared before the entry can be marked
+  // for deletion. For a hard link this also clears `FILE_ATTRIBUTE_READONLY`
+  // on the shared file object; restore it if marking for deletion fails or
+  // the directory is not empty.
+  const bool cleared_readonly = (current_attrs & FILE_ATTRIBUTE_READONLY) != 0;
+  if (cleared_readonly &&
+      !ClearReadOnlyAttribute(handle, current_attrs, path)) {
+    return EmptyDirectoryUnlinkResult::kFailed;
+  }
+  auto restore_readonly = [&]() {
+    if (cleared_readonly) {
+      FILE_BASIC_INFO basic_info = {};
+      basic_info.FileAttributes = current_attrs;
+      ::SetFileInformationByHandle(handle, FileBasicInfo, &basic_info,
+                                   sizeof(basic_info));
+    }
+  };
+
+  disp_ex.Flags =
+      FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS;
+  if (::SetFileInformationByHandle(handle, FileDispositionInfoEx, &disp_ex,
+                                   sizeof(disp_ex))) {
+    return EmptyDirectoryUnlinkResult::kUnlinked;
+  }
+  err = ::GetLastError();
+  if (err == ERROR_DIR_NOT_EMPTY) {
+    restore_readonly();
+    return EmptyDirectoryUnlinkResult::kNotEmpty;
+  }
+  if (!IsDispositionFlagUnsupported(err)) {
+    LOG(ERROR) << "SetFileInformationByHandle(FileDispositionInfoEx) failed "
+               << "for " << path.value() << ": "
+               << logging::SystemErrorCodeToString(err);
+    restore_readonly();
+    return EmptyDirectoryUnlinkResult::kFailed;
+  }
+
+  FILE_DISPOSITION_INFO disp = {.DeleteFile = TRUE};
+  if (::SetFileInformationByHandle(handle, FileDispositionInfo, &disp,
+                                   sizeof(disp))) {
+    return EmptyDirectoryUnlinkResult::kUnlinked;
+  }
+  err = ::GetLastError();
+  restore_readonly();
+  if (err == ERROR_DIR_NOT_EMPTY) {
+    return EmptyDirectoryUnlinkResult::kNotEmpty;
+  }
+  LOG(ERROR) << "SetFileInformationByHandle(FileDispositionInfo) failed for "
+             << path.value() << ": " << logging::SystemErrorCodeToString(err);
+  return EmptyDirectoryUnlinkResult::kFailed;
+}
+
+// Marks `handle` for deletion and closes it, then verifies `path` is gone.
+bool UnlinkHandleAndVerifyRemoved(base::win::ScopedHandle handle,
+                                  DWORD current_attrs,
+                                  const base::FilePath& path) {
+  switch (MarkHandleForDeletion(handle.Get(), current_attrs, path)) {
+    case EmptyDirectoryUnlinkResult::kUnlinked:
+      break;
+    case EmptyDirectoryUnlinkResult::kNotEmpty:
+      LOG(ERROR) << "Directory is not empty while unlinking " << path.value();
       return false;
-    }
-    auto restore_readonly = [&]() {
-      if (cleared_readonly) {
-        FILE_BASIC_INFO basic_info = {};
-        basic_info.FileAttributes = current_attrs;
-        ::SetFileInformationByHandle(handle.Get(), FileBasicInfo, &basic_info,
-                                     sizeof(basic_info));
-      }
-    };
-    disp_ex.Flags =
-        FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS;
-    if (!::SetFileInformationByHandle(handle.Get(), FileDispositionInfoEx,
-                                      &disp_ex, sizeof(disp_ex))) {
-      err = ::GetLastError();
-      if (!IsDispositionFlagUnsupported(err)) {
-        LOG(ERROR) << "SetFileInformationByHandle(FileDispositionInfoEx) "
-                   << "failed for " << path.value() << ": "
-                   << logging::SystemErrorCodeToString(err);
-        restore_readonly();
-        return false;
-      }
-      FILE_DISPOSITION_INFO disp = {.DeleteFile = TRUE};
-      if (!::SetFileInformationByHandle(handle.Get(), FileDispositionInfo,
-                                        &disp, sizeof(disp))) {
-        PLOG(ERROR) << "SetFileInformationByHandle(FileDispositionInfo) "
-                    << "failed for " << path.value();
-        restore_readonly();
-        return false;
-      }
-    }
+    case EmptyDirectoryUnlinkResult::kFailed:
+      return false;
   }
 
   handle.Close();
@@ -279,6 +313,14 @@ bool DeleteUntrustedEntrySafelyImpl(
 }
 
 }  // namespace
+
+EmptyDirectoryUnlinkResult UnlinkEmptyDirectory(HANDLE handle,
+                                                DWORD current_attrs,
+                                                const base::FilePath& path) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  return MarkHandleForDeletion(handle, current_attrs, path);
+}
 
 bool DeleteUntrustedEntrySafely(
     const base::FilePath& path,

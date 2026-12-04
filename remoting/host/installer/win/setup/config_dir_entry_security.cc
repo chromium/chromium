@@ -40,13 +40,6 @@ constexpr DWORD kShareAll =
 constexpr ACCESS_MASK kReadOnlyNonAdminMask =
     FILE_GENERIC_READ | FILE_GENERIC_EXECUTE | SYNCHRONIZE;
 
-bool SameFileObject(const BY_HANDLE_FILE_INFORMATION& a,
-                    const BY_HANDLE_FILE_INFORMATION& b) {
-  return a.dwVolumeSerialNumber == b.dwVolumeSerialNumber &&
-         a.nFileIndexHigh == b.nFileIndexHigh &&
-         a.nFileIndexLow == b.nFileIndexLow;
-}
-
 // Reopens the read-permissive retained file at `path` with `FILE_READ_DATA`
 // and `FILE_SHARE_READ` so `IoCheckShareAccess` rejects any pre-existing
 // data-write, append, or delete handle while still allowing concurrent readers

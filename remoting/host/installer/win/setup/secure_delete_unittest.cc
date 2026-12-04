@@ -20,6 +20,7 @@
 #include "base/strings/cstring_view.h"
 #include "base/test/bind.h"
 #include "base/test/file_path_reparse_point_win.h"
+#include "base/types/expected.h"
 #include "base/win/access_token.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
@@ -351,6 +352,104 @@ TEST_F(SecureDeleteTest, RejectsPathsWithoutExtendedLengthForm) {
   EXPECT_FALSE(DeleteUntrustedEntrySafely(base::FilePath(L"relative"),
                                           canonical_temp_.Append(L"relative"),
                                           user_owned_sd_));
+}
+
+TEST_F(SecureDeleteTest, UnlinkEmptyDirectoryRemovesEmptyAndReadOnlyDirs) {
+  // Empty regular directory held open by a stale metadata (`WRITE_DAC`) handle
+  // is still unlinked immediately via POSIX semantics when the delete handle
+  // closes.
+  base::FilePath empty_dir = temp_dir_.GetPath().Append(L"empty_dir");
+  ASSERT_TRUE(base::CreateDirectory(empty_dir));
+  base::win::ScopedHandle stale_write_dac(::CreateFileW(
+      empty_dir.value().c_str(), WRITE_DAC | FILE_READ_ATTRIBUTES, kShareAll,
+      nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+  ASSERT_TRUE(stale_write_dac.is_valid());
+
+  constexpr DWORD kDeleteAccess =
+      DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES;
+  {
+    base::expected<base::win::ScopedHandle, DWORD> opened = OpenEntryNoFollow(
+        empty_dir, kDeleteAccess, FILE_SHARE_READ, PrivilegedRetry::kDisabled);
+    ASSERT_TRUE(opened.has_value());
+    BY_HANDLE_FILE_INFORMATION info = {};
+    ASSERT_TRUE(::GetFileInformationByHandle(opened->Get(), &info));
+    EXPECT_EQ(
+        UnlinkEmptyDirectory(opened->Get(), info.dwFileAttributes, empty_dir),
+        EmptyDirectoryUnlinkResult::kUnlinked);
+  }
+  EXPECT_FALSE(base::PathExists(empty_dir));
+  stale_write_dac.Close();
+
+  // Read-only empty directory is also unlinked.
+  base::FilePath readonly_dir = temp_dir_.GetPath().Append(L"readonly_dir");
+  ASSERT_TRUE(base::CreateDirectory(readonly_dir));
+  ASSERT_TRUE(
+      ::SetFileAttributesW(readonly_dir.value().c_str(),
+                           FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
+  {
+    base::expected<base::win::ScopedHandle, DWORD> opened =
+        OpenEntryNoFollow(readonly_dir, kDeleteAccess, FILE_SHARE_READ,
+                          PrivilegedRetry::kDisabled);
+    ASSERT_TRUE(opened.has_value());
+    BY_HANDLE_FILE_INFORMATION info = {};
+    ASSERT_TRUE(::GetFileInformationByHandle(opened->Get(), &info));
+    EXPECT_EQ(UnlinkEmptyDirectory(opened->Get(), info.dwFileAttributes,
+                                   readonly_dir),
+              EmptyDirectoryUnlinkResult::kUnlinked);
+  }
+  EXPECT_FALSE(base::PathExists(readonly_dir));
+}
+
+TEST_F(SecureDeleteTest, UnlinkEmptyDirectoryReturnsNotEmptyAndPreservesChild) {
+  base::FilePath non_empty_dir = temp_dir_.GetPath().Append(L"non_empty_dir");
+  ASSERT_TRUE(base::CreateDirectory(non_empty_dir));
+  base::FilePath child_file = non_empty_dir.Append(L"child.txt");
+  ASSERT_TRUE(base::WriteFile(child_file, "keep"));
+  ASSERT_TRUE(
+      ::SetFileAttributesW(non_empty_dir.value().c_str(),
+                           FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
+  base::ScopedClosureRunner clear_readonly(base::BindLambdaForTesting([&] {
+    ::SetFileAttributesW(non_empty_dir.value().c_str(),
+                         FILE_ATTRIBUTE_DIRECTORY);
+  }));
+
+  constexpr DWORD kDeleteAccess =
+      DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES;
+  {
+    base::expected<base::win::ScopedHandle, DWORD> opened =
+        OpenEntryNoFollow(non_empty_dir, kDeleteAccess, FILE_SHARE_READ,
+                          PrivilegedRetry::kDisabled);
+    ASSERT_TRUE(opened.has_value());
+    BY_HANDLE_FILE_INFORMATION info = {};
+    ASSERT_TRUE(::GetFileInformationByHandle(opened->Get(), &info));
+    EXPECT_EQ(UnlinkEmptyDirectory(opened->Get(), info.dwFileAttributes,
+                                   non_empty_dir),
+              EmptyDirectoryUnlinkResult::kNotEmpty);
+  }
+
+  EXPECT_TRUE(base::DirectoryExists(non_empty_dir));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(child_file, &contents));
+  EXPECT_EQ(contents, "keep");
+  DWORD attrs = ::GetFileAttributesW(non_empty_dir.value().c_str());
+  ASSERT_NE(attrs, INVALID_FILE_ATTRIBUTES);
+  EXPECT_NE(attrs & FILE_ATTRIBUTE_READONLY, 0u);
+}
+
+TEST_F(SecureDeleteTest, UnlinkEmptyDirectoryFailsWithoutDeleteAccess) {
+  base::FilePath dir = temp_dir_.GetPath().Append(L"no_delete_access");
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  {
+    base::expected<base::win::ScopedHandle, DWORD> opened = OpenEntryNoFollow(
+        dir, FILE_READ_ATTRIBUTES, kShareAll, PrivilegedRetry::kDisabled);
+    ASSERT_TRUE(opened.has_value());
+    BY_HANDLE_FILE_INFORMATION info = {};
+    ASSERT_TRUE(::GetFileInformationByHandle(opened->Get(), &info));
+    EXPECT_EQ(UnlinkEmptyDirectory(opened->Get(), info.dwFileAttributes, dir),
+              EmptyDirectoryUnlinkResult::kFailed);
+  }
+  EXPECT_TRUE(base::DirectoryExists(dir));
 }
 
 }  // namespace remoting::installer

@@ -6,12 +6,31 @@
 #define REMOTING_HOST_INSTALLER_WIN_SETUP_SECURE_DELETE_H_
 
 #include "base/files/file_path.h"
+#include "base/win/windows_types.h"
 
 namespace base::win {
 class SecurityDescriptor;
 }  // namespace base::win
 
 namespace remoting::installer {
+
+enum class EmptyDirectoryUnlinkResult {
+  kUnlinked,
+  kNotEmpty,
+  kFailed,
+};
+
+// Marks an empty directory `handle` (opened with `DELETE` and
+// `FILE_WRITE_ATTRIBUTES` access) for non-recursive POSIX unlink so stale
+// metadata handles (`WRITE_DAC` / `WRITE_OWNER` / `FILE_WRITE_ATTRIBUTES`) do
+// not leave the directory in `DELETE_PENDING`. Falls back to clearing
+// `FILE_ATTRIBUTE_READONLY` and `FileDispositionInfo` on older Windows builds
+// (restoring `FILE_ATTRIBUTE_READONLY` if marking fails or the directory is not
+// empty). Returns `kNotEmpty` if the directory has child entries. The caller
+// must close `handle` for the unlink to take effect.
+EmptyDirectoryUnlinkResult UnlinkEmptyDirectory(HANDLE handle,
+                                                DWORD current_attrs,
+                                                const base::FilePath& path);
 
 // Deletes an untrusted file, reparse point, or directory subtree at `path`
 // without following junctions/symlinks or exposing TOCTOU directory-swap
