@@ -509,9 +509,16 @@ void MessagePort::OnEntangledPortDisconnected() {
 void MessagePort::PostMessageTaskContainer::AddPostMessageTask(
     scheduler::TaskAttributionInfo* task) {
   CHECK(task);
-  auto it = post_message_tasks_.find(task->Id().value());
+  using KeyTraits = HashTraits<scheduler::TaskAttributionIdType>;
+  static_assert(
+      !scheduler::TaskAttributionId::IsValidValue(KeyTraits::EmptyValue()));
+  static_assert(
+      !scheduler::TaskAttributionId::IsValidValue(KeyTraits::DeletedValue()));
+  const scheduler::TaskAttributionId id = task->Id();
+  CHECK(id.IsValid());
+  auto it = post_message_tasks_.find(id.value());
   if (it == post_message_tasks_.end()) {
-    post_message_tasks_.insert(task->Id().value(),
+    post_message_tasks_.insert(id.value(),
                                MakeGarbageCollected<PostMessageTask>(task));
   } else {
     it->value->IncrementCounter();
@@ -524,7 +531,8 @@ MessagePort::PostMessageTaskContainer::GetAndDecrementPostMessageTask(
   if (!id) {
     return nullptr;
   }
-  auto it = post_message_tasks_.find(id.value().value());
+  CHECK(id->IsValid());
+  auto it = post_message_tasks_.find(id->value());
   CHECK(it != post_message_tasks_.end());
   CHECK(it->value);
   scheduler::TaskAttributionInfo* task = it->value->GetTask();

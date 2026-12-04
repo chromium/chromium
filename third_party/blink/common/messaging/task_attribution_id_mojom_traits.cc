@@ -12,6 +12,9 @@ bool StructTraits<blink::mojom::TaskAttributionId::DataView,
                   blink::scheduler::TaskAttributionId>::
     Read(blink::mojom::TaskAttributionId::DataView data,
          blink::scheduler::TaskAttributionId* out) {
+  if (!blink::scheduler::TaskAttributionId::IsValidValue(data.value())) {
+    return false;
+  }
   *out = blink::scheduler::TaskAttributionId(data.value());
   return true;
 }

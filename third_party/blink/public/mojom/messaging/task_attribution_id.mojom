@@ -4,7 +4,9 @@
 
 module blink.mojom;
 
-// This struct represents a TaskAttributionTracker ID.
+// This struct represents a TaskAttributionTracker ID. Valid values are
+// strictly positive signed 64-bit integers ([1, INT64_MAX]), enforced by
+// the C++ StructTraits.
 struct TaskAttributionId {
-  uint32 value;
+  uint64 value;
 };
