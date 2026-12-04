@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_utils.h"
 
+#include <string>
 #include <utility>
 
 #include "base/containers/circular_deque.h"
@@ -11,13 +12,21 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/escape.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
+#include "build/branding_buildflags.h"
+#include "build/buildflag.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
+#include "components/search/search.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_service.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
+#include "ui/base/ui_base_features.h"
 
 using OEP = ::metrics::OmniboxEventProto;
 
@@ -123,4 +132,39 @@ void OpenUrlAsync(content::WebContents* web_contents,
   }
   PendingNavigations::GetOrCreateForWebContents(web_contents)
       ->Enqueue(params, std::move(navigation_handle_callback));
+}
+
+std::string GetDefaultSearchProviderIcon(
+    const TemplateURLService* template_url_service,
+    bool is_dark_mode) {
+  std::string default_icon_path =
+      features::IsRoundedIconsEnabled()
+          ? "//resources/cr_components/searchbox/icons/search_cr23.svg"
+          : "//resources/cr_components/searchbox/icons/search_cr23_old.svg";
+  if (template_url_service) {
+    bool is_google = false;
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+    is_google = search::DefaultSearchProviderIsGoogle(template_url_service);
+#endif
+    if (is_google) {
+      // In dark mode, match steady-state omnibox
+      // (`OmniboxEditModel::GetSuperGIcon()`) by using the monochrome Super G
+      // icon rather than the 4-color gradient icon.
+      default_icon_path =
+          is_dark_mode
+              ? "//resources/cr_components/searchbox/icons/google_g_cr23.svg"
+              : "//resources/cr_components/searchbox/icons/"
+                "google_g_gradient.svg";
+    } else if (const auto* default_provider =
+                   template_url_service->GetDefaultSearchProvider();
+               default_provider &&
+               !default_provider->favicon_url().is_empty()) {
+      default_icon_path = base::StrCat(
+          {"chrome://favicon2/?iconUrl=",
+           base::EscapeQueryParamValue(default_provider->favicon_url().spec(),
+                                       /*use_plus=*/false),
+           "&size=16&scaleFactor=1x&forceEmptyDefaultFavicon=1"});
+    }
+  }
+  return default_icon_path;
 }
