@@ -490,10 +490,11 @@ void SelectFileDialogLinuxPortal::OnFileChooserResponse(
   awaiting_response_ = false;
 
   if (!results.has_value()) {
-    // The portal rejected the request without showing a dialog, e.g. when
-    // xdg-desktop-portal denies access to the caller. Use the fallback dialog
-    // so that a file chooser still opens.
-    if (results.error() == dbus_xdg::ResponseError::kMethodCallFailed) {
+    // Unless the user explicitly cancelled the dialog, the portal failed to
+    // complete the request (for example a D-Bus call error, or response code 2
+    // when the portal backend fails to start). Fall back to the in-process
+    // LinuxUi dialog so that a file chooser still opens.
+    if (results.error() != dbus_xdg::ResponseError::kRequestCancelledByUser) {
       ShowFallbackDialog();
       return;
     }
@@ -541,7 +542,7 @@ void SelectFileDialogLinuxPortal::OnFileChooserResponse(
 void SelectFileDialogLinuxPortal::CompleteOpen(
     std::vector<base::FilePath> paths,
     std::string current_filter) {
-  dbus_thread_linux::GetSharedSessionBus()->AssertOnOriginThread();
+  CHECK(invoker_task_runner_->RunsTasksInCurrentSequence());
   invoker_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&SelectFileDialogLinuxPortal::CompleteOpenOnInvoker,
@@ -550,7 +551,7 @@ void SelectFileDialogLinuxPortal::CompleteOpen(
 }
 
 void SelectFileDialogLinuxPortal::CancelOpen() {
-  dbus_thread_linux::GetSharedSessionBus()->AssertOnOriginThread();
+  CHECK(invoker_task_runner_->RunsTasksInCurrentSequence());
   invoker_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&SelectFileDialogLinuxPortal::CancelOpenOnInvoker,
