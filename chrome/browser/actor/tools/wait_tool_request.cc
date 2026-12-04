@@ -7,13 +7,13 @@
 #include <optional>
 #include <string_view>
 
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/actor/tools/wait_tool.h"
 #include "chrome/common/actor/action_result.h"
+#include "components/actor/core/actor_surface_handle.h"
 
 namespace actor {
 

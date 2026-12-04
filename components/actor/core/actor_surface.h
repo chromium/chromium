@@ -2,12 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_ACTOR_ACTOR_SURFACE_H_
-#define CHROME_BROWSER_ACTOR_ACTOR_SURFACE_H_
+#ifndef COMPONENTS_ACTOR_CORE_ACTOR_SURFACE_H_
+#define COMPONENTS_ACTOR_CORE_ACTOR_SURFACE_H_
 
 #include <optional>
 
-#include "chrome/browser/actor/actor_surface_handle.h"
+#include "build/build_config.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/tabs/public/tab_interface.h"
 
 namespace content {
@@ -16,7 +17,9 @@ class WebContents;
 
 namespace actor {
 
+#if !BUILDFLAG(IS_IOS)
 class ActorTabData;
+#endif  // !BUILDFLAG(IS_IOS)
 
 // An actuation surface for the actor, backed by either a visible browser tab
 // or an unparented headless WebContents.
@@ -52,12 +55,14 @@ class ActorSurface {
   // Nullopt when headless.
   virtual std::optional<tabs::TabHandle> GetTabHandle() const = 0;
 
+#if !BUILDFLAG(IS_IOS)
   // Per-surface actor data, e.g. the last observed page content used for
   // TOCTOU validation. Never null. Owned by the surface, so it is kept across
   // promotion and demotion.
   virtual ActorTabData* GetActorTabData() const = 0;
+#endif  // !BUILDFLAG(IS_IOS)
 };
 
 }  // namespace actor
 
-#endif  // CHROME_BROWSER_ACTOR_ACTOR_SURFACE_H_
+#endif  // COMPONENTS_ACTOR_CORE_ACTOR_SURFACE_H_

@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "base/check_deref.h"
-#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/tools/one_time_token/actor_login_flow_verifier.h"
 #include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_tool.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
@@ -22,6 +21,7 @@
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/common/actor/action_result.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/core/shared_types.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 

@@ -7,9 +7,9 @@
 #include <optional>
 
 #include "base/memory/weak_ptr.h"
-#include "chrome/browser/actor/actor_surface.h"
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tool_result_data.h"
+#include "components/actor/core/actor_surface.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "content/public/browser/page.h"

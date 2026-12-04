@@ -11,11 +11,11 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context_capturer.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
+#include "components/actor/core/actor_surface_handle.h"
 
 class GURL;
 

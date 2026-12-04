@@ -9,7 +9,7 @@
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/actor/actor_surface.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/tabs/public/tab_interface.h"
 
 namespace content {

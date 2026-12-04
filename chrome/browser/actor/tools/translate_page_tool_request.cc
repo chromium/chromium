@@ -8,7 +8,6 @@
 #include <string_view>
 #include <utility>
 
-#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
@@ -16,6 +15,7 @@
 #include "chrome/browser/actor/tools/translate_page_tool.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 

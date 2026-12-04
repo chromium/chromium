@@ -5,9 +5,9 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_FAKE_TOOL_REQUEST_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_FAKE_TOOL_REQUEST_H_
 
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "components/actor/core/actor_surface_handle.h"
 
 namespace actor {
 

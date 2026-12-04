@@ -10,8 +10,8 @@
 #include <string>
 #include <string_view>
 
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "url/gurl.h"
 
 namespace actor {

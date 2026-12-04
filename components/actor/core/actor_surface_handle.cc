@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/actor_surface_handle.h"
+#include "components/actor/core/actor_surface_handle.h"
 
 #include <cstdint>
 #include <limits>
@@ -18,8 +18,8 @@
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
-#include "chrome/browser/actor/actor_surface.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface.h"
 
 namespace actor {
 namespace {
