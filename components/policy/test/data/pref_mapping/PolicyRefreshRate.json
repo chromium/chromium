@@ -8,8 +8,31 @@
       "fuchsia"
     ],
     "simple_policy_pref_mapping_test": {
+      "policy_settings": {
+        "scope": "machine"
+      },
       "pref_name": "policy.user_refresh_rate",
       "pref_location": "local_state",
+      "default_value": 10800000,
+      "values_to_test": [
+        300000
+      ]
+    }
+  },
+  {
+    "os": [
+      "chromeos",
+      "linux",
+      "mac",
+      "win",
+      "fuchsia"
+    ],
+    "simple_policy_pref_mapping_test": {
+      "policy_settings": {
+        "scope": "user"
+      },
+      "pref_name": "policy.user_refresh_rate",
+      "pref_location": "user_profile",
       "default_value": 10800000,
       "values_to_test": [
         300000
@@ -21,8 +44,28 @@
       "android"
     ],
     "simple_policy_pref_mapping_test": {
+      "policy_settings": {
+        "scope": "machine"
+      },
       "pref_name": "policy.user_refresh_rate",
       "pref_location": "local_state",
+      "default_value": 86400000,
+      "values_to_test": [
+        300000,
+        3600000
+      ]
+    }
+  },
+  {
+    "os": [
+      "android"
+    ],
+    "simple_policy_pref_mapping_test": {
+      "policy_settings": {
+        "scope": "user"
+      },
+      "pref_name": "policy.user_refresh_rate",
+      "pref_location": "user_profile",
       "default_value": 86400000,
       "values_to_test": [
         300000,

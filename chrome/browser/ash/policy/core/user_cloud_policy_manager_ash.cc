@@ -722,8 +722,6 @@ void UserCloudPolicyManagerAsh::StartRefreshSchedulerIfReady() {
   }
 
   core()->StartRefreshScheduler();
-  core()->TrackRefreshDelayPref(&local_state_.get(),
-                                policy_prefs::kUserPolicyRefreshRate);
 }
 
 void UserCloudPolicyManagerAsh::StartReportSchedulerIfReady(
@@ -779,6 +777,11 @@ void UserCloudPolicyManagerAsh::OnProfileInitializationComplete(
   CHECK(observed_profile_.IsObservingSource(profile),
         base::NotFatalUntil::M160);
   observed_profile_.Reset();
+  // Track the profile refresh-rate pref now that `profile_->GetPrefs()` is
+  // initialized; `CloudPolicyCore::StartRefreshScheduler()` picks it up if the
+  // scheduler has not started yet.
+  core()->TrackRefreshDelayPref(profile_->GetPrefs(),
+                                policy_prefs::kUserPolicyRefreshRate);
 
   // Activate user remote commands only for unicorn accounts.
   // The server side only supports user-scoped remote commands for unicorn

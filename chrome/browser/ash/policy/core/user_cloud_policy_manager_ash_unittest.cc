@@ -34,6 +34,7 @@
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/policy/cloud/cloud_policy_test_utils.h"
 #include "chrome/browser/prefs/browser_prefs.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/common/chrome_constants.h"
@@ -54,6 +55,7 @@
 #include "components/policy/core/common/configuration_policy_provider.h"
 #include "components/policy/core/common/external_data_fetcher.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/schema_registry.h"
 #include "components/policy/policy_constants.h"
@@ -1326,6 +1328,74 @@ TEST_F(UserCloudPolicyManagerAshChildTest, RefreshScheduler) {
   FetchPolicy(base::BindOnce(&base::TestMockTimeTaskRunner::FastForwardBy,
                              task_runner_, refresh_delay),
               false);
+}
+
+TEST_F(UserCloudPolicyManagerAshTest,
+       TrackRefreshDelayPrefDeferredUntilProfileInitialized) {
+  ASSERT_NO_FATAL_FAILURE(MakeManagerWithPreloadedStore(base::TimeDelta()));
+  InitAndConnectManager();
+
+  ASSERT_TRUE(manager_->core()->refresh_scheduler());
+  Profile* active_profile = ash::ProfileHelper::Get()->GetProfileByUser(
+      user_manager_->GetActiveUser());
+  ASSERT_TRUE(active_profile);
+
+  // Set the profile pref before `OnProfileInitializationComplete()` runs and
+  // verify refresh-delay tracking is deferred until profile init finishes.
+  active_profile->GetPrefs()->SetInteger(policy_prefs::kUserPolicyRefreshRate,
+                                         3600000);
+  EXPECT_EQ(manager_->core()->refresh_scheduler()->GetActualRefreshDelay(),
+            CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
+
+  static_cast<ProfileObserver*>(manager_.get())
+      ->OnProfileInitializationComplete(active_profile);
+  EXPECT_EQ(manager_->core()->refresh_scheduler()->GetActualRefreshDelay(),
+            3600000);
+
+  active_profile->GetPrefs()->SetInteger(policy_prefs::kUserPolicyRefreshRate,
+                                         7200000);
+  EXPECT_EQ(manager_->core()->refresh_scheduler()->GetActualRefreshDelay(),
+            7200000);
+
+  // Changes to `local_state` must not affect the profile manager's scheduler.
+  TestingBrowserProcess::GetGlobal()->local_state()->SetInteger(
+      policy_prefs::kUserPolicyRefreshRate, 5400000);
+  EXPECT_EQ(manager_->core()->refresh_scheduler()->GetActualRefreshDelay(),
+            7200000);
+}
+
+TEST_F(UserCloudPolicyManagerAshTest,
+       TrackRefreshDelayPrefWhenProfileInitializedBeforeSchedulerStarts) {
+  ASSERT_NO_FATAL_FAILURE(MakeManagerWithPreloadedStore(base::TimeDelta()));
+  EXPECT_FALSE(manager_->core()->refresh_scheduler());
+
+  Profile* active_profile = ash::ProfileHelper::Get()->GetProfileByUser(
+      user_manager_->GetActiveUser());
+  ASSERT_TRUE(active_profile);
+  active_profile->GetPrefs()->SetInteger(policy_prefs::kUserPolicyRefreshRate,
+                                         3600000);
+
+  // `OnProfileInitializationComplete()` before the scheduler starts registers
+  // refresh-delay pref tracking so `StartRefreshScheduler()` applies it once
+  // started.
+  static_cast<ProfileObserver*>(manager_.get())
+      ->OnProfileInitializationComplete(active_profile);
+
+  InitAndConnectManager();
+  ASSERT_TRUE(manager_->core()->refresh_scheduler());
+  EXPECT_EQ(manager_->core()->refresh_scheduler()->GetActualRefreshDelay(),
+            3600000);
+
+  active_profile->GetPrefs()->SetInteger(policy_prefs::kUserPolicyRefreshRate,
+                                         7200000);
+  EXPECT_EQ(manager_->core()->refresh_scheduler()->GetActualRefreshDelay(),
+            7200000);
+
+  // Changes to `local_state` must not affect the profile manager's scheduler.
+  TestingBrowserProcess::GetGlobal()->local_state()->SetInteger(
+      policy_prefs::kUserPolicyRefreshRate, 5400000);
+  EXPECT_EQ(manager_->core()->refresh_scheduler()->GetActualRefreshDelay(),
+            7200000);
 }
 
 }  // namespace policy

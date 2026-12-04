@@ -5,11 +5,14 @@ desc: |-
         Leaving the policy unset uses the default value of 3 hours, or 1 day on Android and iOS.
 
         Note: Policy notifications force a refresh when the policy changes, making frequent refreshes unnecessary. So, if the platform supports these notifications, the refresh delay is 24 hours (ignoring defaults and the value of this policy).
+
+        This policy can be set for the machine and for the user. If set for the user, it controls the policy refresh rate for that user profile and does not affect browser-wide machine policy refreshes, which are controlled by the machine-level value (or <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME">DevicePolicyRefreshRate</ph> for ChromeOS device policies). If this policy is set at both the machine level and the user level, the machine-level value applies, unless the policy precedence order has been changed by the <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME">CloudUserPolicyOverridesCloudMachinePolicy</ph> policy.
 default: 10800000
 example_value: 3600000
 features:
   dynamic_refresh: true
-  per_profile: false
+  per_profile: true
+  uses_machine_and_user_values: true
 future_on:
 - fuchsia
 owners:

@@ -258,7 +258,7 @@ class UserCloudPolicyManagerAsh
   // Called on profile shutdown.
   void ShutdownRemoteCommands();
 
-  // The pref service to pass to the refresh scheduler on initialization.
+  // Browser-wide local state (used for `KnownUser` and `LocalFilesCleanup`).
   const raw_ref<PrefService> local_state_;
 
   const scoped_refptr<network::SharedURLLoaderFactory>
