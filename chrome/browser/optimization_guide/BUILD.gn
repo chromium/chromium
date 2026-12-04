@@ -183,7 +183,9 @@ if (!is_android) {
       "//components/optimization_guide/core:test_support",
       "//components/site_engagement/content",
       "//components/variations/service",
+      "//net",
       "//third_party/tflite:buildflags",
+      "//url",
     ]
   }
 }

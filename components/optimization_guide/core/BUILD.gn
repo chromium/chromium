@@ -530,7 +530,10 @@ static_library("prediction") {
     "delivery/prefs.h",
     "delivery/profile_download_service_tracker.h",
   ]
-  public_deps = [ "//components/download/public/background_service:public" ]
+  public_deps = [
+    "//components/download/public/background_service:public",
+    "//url",
+  ]
   deps = [
     ":core_util",
     ":features",
@@ -810,6 +813,7 @@ source_set("delivery_unit_tests") {
     "//services/network:test_support",
     "//testing/gtest",
     "//third_party/zlib/google:zip",
+    "//url",
   ]
 }
 
