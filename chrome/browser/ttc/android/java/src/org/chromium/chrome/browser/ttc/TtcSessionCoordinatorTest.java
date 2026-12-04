@@ -176,7 +176,7 @@ public class TtcSessionCoordinatorTest {
         // Muted, the button resumes.
         observer.onMicMutedChanged(true);
         assertEquals(
-                mActivity.getString(R.string.ttc_voice_plate_resume),
+                mActivity.getString(R.string.ttc_voice_plate_unmute),
                 pause.getContentDescription());
 
         // Until the session is live, it can't be paused.

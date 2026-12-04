@@ -6,7 +6,7 @@ found in the LICENSE file.
 -->
 
 <!-- The large-screen TTC voice plate: a floating pill with the session's
-     waveform and a button to pause (mute) the microphone, shown in the
+     waveform and a button to mute the microphone, shown in the
      window's floating pill container. TtcVoicePlateView adds the debug-only
      save trace button and the close button at the end. -->
 <org.chromium.components.browser_ui.widget.floating_pill.FloatingPillView
@@ -24,8 +24,9 @@ found in the LICENSE file.
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
 
-    <!-- The filled, pill-shaped pause button of the mocks. Its icon,
-         description and tooltip are set by TtcVoicePlateView. -->
+    <!-- The filled, pill-shaped mute button, as on desktop. Its icon,
+         description and tooltip are set by TtcVoicePlateView, which activates
+         it while the microphone is muted. -->
     <org.chromium.ui.widget.ChromeImageButton
         android:id="@+id/ttc_voice_plate_pause_button"
         android:layout_width="@dimen/ttc_voice_plate_pause_width"
@@ -38,6 +39,6 @@ found in the LICENSE file.
         android:background="@drawable/ttc_voice_plate_pause_background"
         android:pointerIcon="hand"
         android:scaleType="fitCenter"
-        app:tint="@macro/default_icon_color_on_accent1_container" />
+        app:tint="@color/ttc_voice_plate_mute_icon_color" />
 
 </org.chromium.components.browser_ui.widget.floating_pill.FloatingPillView>

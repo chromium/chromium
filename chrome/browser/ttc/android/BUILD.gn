@@ -68,6 +68,8 @@ android_library("entry_point_java") {
 
 android_resources("java_resources") {
   sources = [
+    "java/res/color/ttc_voice_plate_mute_background_color.xml",
+    "java/res/color/ttc_voice_plate_mute_icon_color.xml",
     "java/res/drawable/ttc_keycap_background.xml",
     "java/res/drawable/ttc_session_pill_background.xml",
     "java/res/drawable/ttc_voice_plate_pause_background.xml",

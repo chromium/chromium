@@ -13,7 +13,8 @@ found in the LICENSE file.
         android:bottom="@dimen/ttc_voice_plate_button_inset">
         <shape android:shape="rectangle">
             <corners android:radius="@dimen/ttc_voice_plate_pause_corner_radius" />
-            <solid android:color="?attr/colorPrimaryContainer" />
+            <solid
+                android:color="@color/ttc_voice_plate_mute_background_color" />
         </shape>
     </item>
 </ripple>
