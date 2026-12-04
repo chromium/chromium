@@ -8,6 +8,8 @@
 #include "base/test/run_until.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/context_hub/record_replay/skill_recording_service.h"
+#include "chrome/browser/context_hub/record_replay/skill_recording_service_factory.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
@@ -36,6 +38,7 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -182,6 +185,100 @@ IN_PROC_BROWSER_TEST_F(GlicButtonTest, UnpinCommand) {
 
   glic_button()->ExecuteCommand(IDC_GLIC_TOGGLE_PIN, ui::EF_NONE);
   EXPECT_FALSE(profile_prefs->GetBoolean(glic::prefs::kGlicPinnedToTabstrip));
+}
+
+std::optional<size_t> FindMenuItemIndex(const ui::MenuModel* menu_model,
+                                        int command_id) {
+  for (size_t i = 0; i < menu_model->GetItemCount(); ++i) {
+    if (menu_model->GetCommandIdAt(i) == command_id) {
+      return i;
+    }
+  }
+  return std::nullopt;
+}
+
+IN_PROC_BROWSER_TEST_F(GlicButtonTest, ContextMenuHidesRecordReplayByDefault) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicPinnedToTabstrip, true);
+
+  glic_button()->ShowContextMenuForViewImpl(glic_button(), gfx::Point(),
+                                            ui::mojom::MenuSourceType::kMouse);
+  ASSERT_TRUE(glic_button()->IsContextMenuShowingForTest());
+  ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
+  ASSERT_TRUE(menu_model);
+  EXPECT_FALSE(FindMenuItemIndex(
+                   menu_model, TabStripGlicButton::kRecordReplayToggleCommandId)
+                   .has_value());
+}
+
+class GlicButtonRecordReplayTest : public GlicButtonTest {
+ private:
+  base::test::ScopedFeatureList record_replay_feature_list_{
+      browser::context_hub::mojom::kRecordReplay};
+};
+
+IN_PROC_BROWSER_TEST_F(GlicButtonRecordReplayTest,
+                       ContextMenuTogglesSkillRecording) {
+  Profile* profile = browser()->GetProfile();
+  profile->GetPrefs()->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
+
+  context_hub::SkillRecordingService* service =
+      SkillRecordingServiceFactory::GetForProfile(profile);
+  ASSERT_TRUE(service);
+  EXPECT_FALSE(service->is_recording());
+
+  glic_button()->ShowContextMenuForViewImpl(glic_button(), gfx::Point(),
+                                            ui::mojom::MenuSourceType::kMouse);
+  ASSERT_TRUE(glic_button()->IsContextMenuShowingForTest());
+  ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
+  ASSERT_TRUE(menu_model);
+  std::optional<size_t> item_index = FindMenuItemIndex(
+      menu_model, TabStripGlicButton::kRecordReplayToggleCommandId);
+  ASSERT_TRUE(item_index.has_value());
+  EXPECT_EQ(menu_model->GetLabelAt(*item_index), u"Record a skill");
+
+  glic_button()->ExecuteCommand(
+      TabStripGlicButton::kRecordReplayToggleCommandId, ui::EF_NONE);
+  EXPECT_TRUE(service->is_recording());
+
+  glic_button()->ShowContextMenuForViewImpl(glic_button(), gfx::Point(),
+                                            ui::mojom::MenuSourceType::kMouse);
+  menu_model = glic_button()->GetMenuModelForTesting();
+  ASSERT_TRUE(menu_model);
+  item_index = FindMenuItemIndex(
+      menu_model, TabStripGlicButton::kRecordReplayToggleCommandId);
+  ASSERT_TRUE(item_index.has_value());
+  EXPECT_EQ(menu_model->GetLabelAt(*item_index), u"Stop recording");
+
+  glic_button()->ExecuteCommand(
+      TabStripGlicButton::kRecordReplayToggleCommandId, ui::EF_NONE);
+  EXPECT_FALSE(service->is_recording());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicButtonRecordReplayTest,
+                       ContextMenuHidesRecordReplayWithoutGlicConsent) {
+  Profile* profile = browser()->GetProfile();
+  profile->GetPrefs()->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
+  SetFRECompletion(profile, prefs::FreStatus::kNotStarted);
+
+  context_hub::SkillRecordingService* service =
+      SkillRecordingServiceFactory::GetForProfile(profile);
+  ASSERT_TRUE(service);
+  EXPECT_FALSE(service->is_recording());
+
+  glic_button()->ShowContextMenuForViewImpl(glic_button(), gfx::Point(),
+                                            ui::mojom::MenuSourceType::kMouse);
+  ASSERT_TRUE(glic_button()->IsContextMenuShowingForTest());
+  ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
+  ASSERT_TRUE(menu_model);
+  EXPECT_FALSE(
+      FindMenuItemIndex(menu_model,
+                        TabStripGlicButton::kRecordReplayToggleCommandId)
+          .has_value());
+
+  glic_button()->ExecuteCommand(
+      TabStripGlicButton::kRecordReplayToggleCommandId, ui::EF_NONE);
+  EXPECT_FALSE(service->is_recording());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicButtonTest, TooltipAndA11yTextForOpening) {

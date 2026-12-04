@@ -14,10 +14,14 @@
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
+#include "chrome/browser/context_hub/record_replay/skill_recording_service.h"
+#include "chrome/browser/context_hub/record_replay/skill_recording_service_factory.h"
 #include "chrome/browser/glic/browser_ui/glic_vector_icon_manager.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -31,11 +35,13 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/glic/glic_base_shim.h"
 #include "chrome/browser/ui/views/glic/glic_button_interface.h"
+#include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
+#include "components/vector_icons/vector_icons.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -84,6 +90,12 @@ template <typename T>
 class GlicButton : public GlicBaseShim<T>,
                    public ui::SimpleMenuModel::Delegate {
  public:
+  // Local context menu command ID for toggling Record & Replay skill recording.
+  // TODO(crbug.com/582753237): Remove once Record & Replay has a dedicated
+  // entry point.
+  static constexpr int kRecordReplayToggleCommandId = 1;
+  static_assert(kRecordReplayToggleCommandId != IDC_GLIC_TOGGLE_PIN);
+
   // These states represent the button's width and label contents.
   enum class WidthState {
     // Spark icon and "Gemini".
@@ -194,7 +206,6 @@ class GlicButton : public GlicBaseShim<T>,
                       BaseArgs&&... base_args)
       : GlicBaseShim<T>(std::move(base_args)...),
         browser_window_interface_(browser_window_interface),
-        menu_model_(CreateMenuModel()),
         profile_(browser_window_interface
                      ? browser_window_interface->GetProfile()
                      : nullptr) {
@@ -425,6 +436,10 @@ class GlicButton : public GlicBaseShim<T>,
       return;
     }
 
+    menu_runner_.reset();
+    menu_model_adapter_.reset();
+    menu_model_ = CreateMenuModel();
+
     menu_anchor_higlight_ = this->AddAnchorHighlight();
 
     menu_model_adapter_ = std::make_unique<views::MenuModelAdapter>(
@@ -444,14 +459,37 @@ class GlicButton : public GlicBaseShim<T>,
 
   // ui::SimpleMenuModel::Delegate:
   void ExecuteCommand(int command_id, int event_flags) override {
-    CHECK(command_id == IDC_GLIC_TOGGLE_PIN);
-    this->GetPrefService()->SetBoolean(glic::prefs::kGlicPinnedToTabstrip,
-                                       false);
+    if (command_id == IDC_GLIC_TOGGLE_PIN) {
+      this->GetPrefService()->SetBoolean(glic::prefs::kGlicPinnedToTabstrip,
+                                         false);
+      return;
+    }
+    if (command_id == kRecordReplayToggleCommandId) {
+      // TODO(crbug.com/582753237): Remove once Record & Replay has a dedicated
+      // entry point.
+      if (!base::FeatureList::IsEnabled(
+              browser::context_hub::mojom::kRecordReplay) ||
+          !GlicEnabling::IsEnabledAndConsentForProfile(profile_)) {
+        return;
+      }
+      if (context_hub::SkillRecordingService* service =
+              SkillRecordingServiceFactory::GetForProfile(profile_)) {
+        if (service->is_recording()) {
+          service->StopRecording();
+        } else {
+          service->StartRecording();
+        }
+      }
+      return;
+    }
+    NOTREACHED();
   }
 
   bool IsContextMenuShowingForTest() {
     return menu_runner_ && menu_runner_->IsRunning();
   }
+
+  ui::MenuModel* GetMenuModelForTesting() const { return menu_model_.get(); }
 
   // Sets the button back to its default colors.
   void SetDefaultColors() {
@@ -684,6 +722,27 @@ class GlicButton : public GlicBaseShim<T>,
         ui::ImageModel::FromVectorIcon(
             features::IsRoundedIconsEnabled() ? kKeepOffIcon : kKeepOffOldIcon,
             ui::kColorIcon, 16));
+    // TODO(crbug.com/582753237): Remove once Record & Replay has a dedicated
+    // entry point.
+    if (base::FeatureList::IsEnabled(
+            browser::context_hub::mojom::kRecordReplay) &&
+        GlicEnabling::IsEnabledAndConsentForProfile(profile_)) {
+      if (context_hub::SkillRecordingService* service =
+              SkillRecordingServiceFactory::GetForProfile(profile_)) {
+        model->AddSeparator(ui::NORMAL_SEPARATOR);
+        if (service->is_recording()) {
+          model->AddItemWithIcon(
+              kRecordReplayToggleCommandId, u"Stop recording",
+              ui::ImageModel::FromVectorIcon(vector_icons::kStopCircleIcon,
+                                             ui::kColorIcon, 16));
+        } else {
+          model->AddItemWithIcon(
+              kRecordReplayToggleCommandId, u"Record a skill",
+              ui::ImageModel::FromVectorIcon(
+                  vector_icons::kRadioButtonCheckedIcon, ui::kColorIcon, 16));
+        }
+      }
+    }
     return model;
   }
 
