@@ -1,0 +1,20 @@
+# crbug.com/593126159
+-AmbientBadgeManagerBrowserTest.BlockedIfDismissRecently
+-AmbientBadgeManagerBrowserTest.NoServiceWorker
+
+# crbug.com/593125944
+-BackgroundLoaderOfflinerBrowserTest.DownloadConversionAllowed
+
+# crbug.com/593125946
+-CrElementsTest.CrUrlListItem
+
+# crbug.com/593124934
+-InstallableManagerBrowserTest.CheckManifestWithIconThatIsTooSmall
+
+# crbug.com/593125745
+-All/PointerContextCapturerScaleBrowserTest.CapturesScreenshotAndPageContent/1
+
+# crbug.com/593125650
+-StandardizedBrowserZoomPolicyBrowserTest.OriginTrialOverridesPolicy/Default
+-StandardizedBrowserZoomPolicyBrowserTest.OriginTrialOverridesPolicy/False
+-StandardizedBrowserZoomPolicyBrowserTest.OriginTrialOverridesPolicy/True

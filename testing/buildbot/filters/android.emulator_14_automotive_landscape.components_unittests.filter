@@ -1,0 +1,6 @@
+# crbug.com/593126697
+-CreditCardAccessManagerRiskBasedMaskedServerCardUnmaskingTest.LogCvcFilling_RiskBasedMaskedServerCardUnmaskingSuccess
+-CreditCardAccessManagerTest.LogCvcFillingWithoutInteractiveAuthentication
+
+# crbug.com/1492784
+-FieldTrialUtilTest.AssociateParamsFromFieldTrialConfigWithAllFormFactors
