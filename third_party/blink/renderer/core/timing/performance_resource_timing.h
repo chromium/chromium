@@ -34,6 +34,7 @@
 
 #include "base/time/time.h"
 #include "third_party/blink/public/mojom/timing/performance_mark_or_measure.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/timing/performance_resource_timing.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -105,6 +106,14 @@ class CORE_EXPORT PerformanceResourceTiming : public PerformanceEntry {
 
  protected:
   void BuildJSONValue(V8ObjectBuilder&) const override;
+
+  // Serializes the PerformanceResourceTiming attributes of this entry into a
+  // Mojo snapshot for subclass serializers without recording UseCounters.
+  // Mirrors the script-visible `toJSON()` fields, subject to minor
+  // feature-gating caveats documented in the implementation and `.mojom`
+  // definitions. `context` may be null.
+  mojom::blink::PerformanceResourceTimingDataPtr ToResourceTimingData(
+      const ExecutionContext* context) const;
 
   base::TimeTicks TimeOrigin() const { return time_origin_; }
   bool CrossOriginIsolatedCapability() const {

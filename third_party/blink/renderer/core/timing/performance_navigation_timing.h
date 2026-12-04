@@ -7,6 +7,7 @@
 
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/mojom/back_forward_cache_not_restored_reasons.mojom-blink.h"
+#include "third_party/blink/public/mojom/timing/performance_navigation_timing.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink-forward.h"
 #include "third_party/blink/public/web/web_navigation_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_navigation_timing_type.h"
@@ -68,6 +69,14 @@ class CORE_EXPORT PerformanceNavigationTiming final
   void Trace(Visitor*) const override;
 
   void OnBodyLoadFinished(int64_t encoded_body_size, int64_t decoded_body_size);
+
+  // Serializes this entry into a Mojo snapshot for browser-side observers
+  // (such as DeclarativePerformanceObserver) without going through V8 or
+  // recording UseCounters. Mirrors the script-visible `toJSON()` fields,
+  // subject to minor feature-gating caveats documented in the implementation
+  // and `.mojom` definitions.
+  mojom::blink::PerformanceNavigationTimingDataPtr ToNavigationTimingData()
+      const;
 
  protected:
   void BuildJSONValue(V8ObjectBuilder&) const override;

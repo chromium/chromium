@@ -85,3 +85,31 @@ analytics can take it into account. This requires the following steps:
 3. Add an entry to the map in [`PerformanceMark::GetUseCounterMapping()`](https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/timing/performance_mark.cc) tying the user defined feature name (`NgOptimizedImage` in our example) to the UKM feature.
 
 4. Instrument user framework/application code with `performance.mark('mark_feature_usage',` as described in the [User Timing Level 3 specification](https://w3c.github.io/user-timing/#dfn-mark_feature_usage).
+
+# Mirroring `PerformanceEntry` Web IDL Types in Mojo
+
+Browser-side consumers (such as `DeclarativePerformanceObserver`) receive
+strongly-typed snapshots of `PerformanceEntry` subclasses via Mojom structs
+under `third_party/blink/public/mojom/timing/` (kept under `public/mojom/`
+because `content/browser` cannot depend on `third_party/blink/renderer/`).
+
+When adding a new `PerformanceEntry` subclass or updating an existing Web IDL
+interface that has a Mojom mirror:
+
+1. **File layout**: Mirror the Web IDL inheritance hierarchy in
+   `third_party/blink/public/mojom/timing/` (for example,
+   `performance_entry.mojom`, `performance_resource_timing.mojom`,
+   `performance_navigation_timing.mojom`), reusing base structs via composition.
+2. **Field types**: Use `double` for `DOMHighResTimeStamp` fields (Blink
+   subtracts two clamped `double` millisecond values, which do not always
+   round-trip through integer-microsecond `TimeDelta`), Mojom enums for Web IDL
+   or fixed-vocabulary enums, and `url.mojom.Url?` for optional/nullable URL
+   attributes.
+3. **Blink conversion (`To*Data()`)**: Populate fields from what script would
+   read, matching `BuildJSONValue()`'s runtime-feature gating without recording
+   `UseCounter`s and bounding recursive structures via shared Mojom constants.
+4. **Trust boundary & parity tests**: Document receiver invariants in the
+   `.mojom` file (numeric finiteness/bounds, benign header overflows, nesting
+   limits, browser-derived URLs) and keep a Blink unit test comparing every
+   `toJSON()` key against the Mojom struct so new IDL keys cannot drift
+   silently.

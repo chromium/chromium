@@ -1,0 +1,110 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module blink.mojom;
+
+import "third_party/blink/public/mojom/confidence_level.mojom";
+import "third_party/blink/public/mojom/timing/performance_entry.mojom";
+import "third_party/blink/public/mojom/timing/performance_resource_timing.mojom";
+import "url/mojom/url.mojom";
+
+// Maximum `NotRestoredReasonsData` nesting depth (0-indexed from the root
+// node), well below Mojo's and `base::JSONWriter`'s 200-level recursion limits
+// (each node expands to 2 JSON levels: object + `children` array).
+const uint32 kMaxNotRestoredReasonsDepth = 48;
+
+// The structs in this file mirror the attributes of the
+// `PerformanceNavigationTiming` Web IDL interface
+// (https://w3c.github.io/navigation-timing/#sec-PerformanceNavigationTiming;
+// see `third_party/blink/renderer/core/timing/performance_navigation_timing.idl`
+// for Chromium's Web IDL definition), composing `PerformanceEntryData` and
+// `PerformanceResourceTimingData` for its inherited interfaces. Today this is
+// used by `DeclarativePerformanceObserver`, and kept in its own file so other
+// browser-side consumers of navigation timing values can reuse it.
+//
+// A value produced by the renderer has already been through every rule that
+// limits what script may observe (clock coarsening, Timing-Allow-Origin,
+// cross-origin redirect masking and cross-origin frame masking). A consumer
+// must report such a value as it is, and must not recompute it or combine it
+// with its own clock readings.
+//
+// Trust-boundary contract for browser receivers accepting untrusted renderer
+// payloads:
+// - Validate that all DOMHighResTimeStamp fields in
+//   `PerformanceNavigationTimingData` (including its `entry` and `resource`
+//   fields) are finite and non-negative (`>= 0.0`), since navigation timing
+//   disallows negative timestamps, and validate that
+//   `PerformanceTimingConfidenceData.randomized_trigger_rate` is finite and
+//   within `[0.0, 1.0]`.
+// - Do not `ReportBadMessage()` on non-finite or negative
+//   `ServerTimingInfo.duration` values: arbitrary HTTP `Server-Timing` `dur=`
+//   headers can legitimately overflow to `+/-Infinity` in an uncompromised
+//   renderer; normalize non-finite durations (e.g. to JSON `null`) before
+//   storing them in `base::Value`.
+// - Bound `NotRestoredReasonsData` nesting to `<= kMaxNotRestoredReasonsDepth`
+//   and enforce the biconditional cross-origin masking invariant (`url`,
+//   `reasons`, and `children` must either all be null for a cross-origin
+//   masked frame, or all be non-null for a same-origin frame, including when
+//   `children` is truncated to `[]` at `kMaxNotRestoredReasonsDepth`).
+// - Derive or overwrite `PerformanceEntryData.name` from the browser's
+//   committed URL rather than trusting the renderer string.
+
+// The `NotRestoredReasonDetails` Web IDL interface.
+struct NotRestoredReasonDetailsData {
+  string reason;
+};
+
+// The `NotRestoredReasons` Web IDL interface. A null field is a null attribute
+// value. `url`, `reasons`, and `children` are either all null (a cross-origin
+// frame whose details script may not see) or all non-null (a same-origin
+// frame). Nodes at `kMaxNotRestoredReasonsDepth` truncate descendants by
+// emitting an empty `children` array (`[]`) rather than null. For `url`,
+// receivers must check `has_value()` rather than `is_valid()` to distinguish
+// an empty/invalid URL from a masked null value, and reporting consumers
+// should sanitize valid URLs (e.g. stripping credentials and fragments).
+struct NotRestoredReasonsData {
+  string? src;
+  string? id;
+  string? name;
+  url.mojom.Url? url;
+  array<NotRestoredReasonDetailsData>? reasons;
+  array<NotRestoredReasonsData>? children;
+};
+
+// The `NavigationTimingType` Web IDL enum.
+enum NavigationTimingType {
+  kNavigate,
+  kReload,
+  kBackForward,
+  kPrerender,
+};
+
+// The `PerformanceTimingConfidence` Web IDL interface.
+struct PerformanceTimingConfidenceData {
+  double randomized_trigger_rate;
+  ConfidenceLevel value;
+};
+
+// https://w3c.github.io/navigation-timing/#sec-PerformanceNavigationTiming
+// `entryType` is always "navigation".
+struct PerformanceNavigationTimingData {
+  PerformanceEntryData entry;
+  PerformanceResourceTimingData resource;
+  double unload_event_start;
+  double unload_event_end;
+  double dom_interactive;
+  double dom_content_loaded_event_start;
+  double dom_content_loaded_event_end;
+  double dom_complete;
+  double load_event_start;
+  double load_event_end;
+  NavigationTimingType type;
+  uint16 redirect_count;
+  double activation_start;
+  double critical_ch_restart;
+  // Null when the `notRestoredReasons` attribute is null or disabled.
+  NotRestoredReasonsData? not_restored_reasons;
+  // Null when the `confidence` attribute is null.
+  PerformanceTimingConfidenceData? confidence;
+};

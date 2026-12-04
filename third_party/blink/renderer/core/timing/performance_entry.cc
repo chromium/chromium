@@ -41,6 +41,7 @@
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -65,7 +66,9 @@ PerformanceEntry::PerformanceEntry(double duration,
                                    DOMWindow* source,
                                    uint64_t navigation_id)
     : duration_(duration),
-      name_(name),
+      // `PerformanceEntry.name` is a non-nullable DOMString; normalize null
+      // strings to empty so C++ and Mojo consumers never see a null name.
+      name_(name.IsNull() ? g_empty_atom : name),
       start_time_(start_time),
       index_(index_seq.GetNext()),
       source_(source),

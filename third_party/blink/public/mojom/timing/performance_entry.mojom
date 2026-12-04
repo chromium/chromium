@@ -1,0 +1,32 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module blink.mojom;
+
+// Mirrors the attributes of the `PerformanceEntry` Web IDL interface
+// (https://w3c.github.io/performance-timeline/#the-performanceentry-interface;
+// see `third_party/blink/renderer/core/timing/performance_entry.idl` for
+// Chromium's Web IDL definition).
+//
+// `entryType` has no field: the containing struct implies it.
+//
+// Every `double` named after a DOMHighResTimeStamp attribute is in
+// milliseconds relative to the document's time origin. `double` is used
+// instead of `mojo_base.mojom.TimeDelta` because Blink computes
+// DOMHighResTimeStamp by subtracting two clamped `double` millisecond values
+// (`Performance::MonotonicTimeToDOMHighResTimeStamp`), which cannot always
+// round-trip bit-exact through integer microseconds.
+//
+// Trust-boundary contract for browser receivers accepting untrusted renderer
+// payloads:
+// - Validate finiteness on `start_time` and `duration`.
+// - Derive or overwrite `name` from trusted browser state (such as the
+//   committed document URL for navigation entries) when the entry represents a
+//   browser-known resource rather than trusting the renderer string.
+struct PerformanceEntryData {
+  string name;
+  double start_time;
+  double duration;
+  uint64 navigation_id;
+};

@@ -4,9 +4,16 @@
 
 #include "third_party/blink/renderer/core/timing/performance_navigation_timing.h"
 
+#include <cstdint>
+#include <optional>
+#include <utility>
+
+#include "base/notreached.h"
 #include "services/network/public/mojom/timing_allow_origin.mojom-blink.h"
 #include "services/network/public/mojom/url_response_head.mojom-blink.h"
 #include "third_party/blink/public/mojom/confidence_level.mojom-blink.h"
+#include "third_party/blink/public/mojom/timing/performance_entry.mojom-blink.h"
+#include "third_party/blink/public/mojom/timing/performance_navigation_timing.mojom-blink.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink-forward.h"
 #include "third_party/blink/public/web/web_navigation_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_object_builder.h"
@@ -19,8 +26,12 @@
 #include "third_party/blink/renderer/core/loader/document_load_timing.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/performance_entry_names.h"
+#include "third_party/blink/renderer/core/timing/not_restored_reason_details.h"
+#include "third_party/blink/renderer/core/timing/not_restored_reasons.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
 #include "third_party/blink/renderer/core/timing/performance_navigation_timing_activation_start.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/delivery_type_names.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_initiator_type_names.h"
@@ -28,6 +39,8 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -40,6 +53,65 @@ V8PerformanceTimingConfidenceValue::Enum GetNavigationConfidenceString(
   return confidence == mojom::blink::ConfidenceLevel::kHigh
              ? V8PerformanceTimingConfidenceValue::Enum::kHigh
              : V8PerformanceTimingConfidenceValue::Enum::kLow;
+}
+
+mojom::blink::NavigationTimingType ToMojomNavigationTimingType(
+    V8NavigationTimingType::Enum type) {
+  switch (type) {
+    case V8NavigationTimingType::Enum::kNavigate:
+      return mojom::blink::NavigationTimingType::kNavigate;
+    case V8NavigationTimingType::Enum::kReload:
+      return mojom::blink::NavigationTimingType::kReload;
+    case V8NavigationTimingType::Enum::kBackForward:
+      return mojom::blink::NavigationTimingType::kBackForward;
+    case V8NavigationTimingType::Enum::kPrerender:
+      return mojom::blink::NavigationTimingType::kPrerender;
+  }
+  NOTREACHED();
+}
+
+// `reasons` has already been through the cross-origin masking of
+// BuildNotRestoredReasons(), so this copies what script reads and nothing
+// else. Children beyond `kMaxNotRestoredReasonsDepth` are truncated to an empty
+// array (`[]`) to keep nesting well below Mojo and JSON limits.
+mojom::blink::NotRestoredReasonsDataPtr ToNotRestoredReasonsData(
+    const NotRestoredReasons* reasons,
+    uint32_t depth = 0) {
+  if (!reasons) {
+    return nullptr;
+  }
+
+  std::optional<Vector<mojom::blink::NotRestoredReasonDetailsDataPtr>> details;
+  if (const std::optional<HeapVector<Member<NotRestoredReasonDetails>>>
+          reason_details = reasons->reasons()) {
+    details.emplace();
+    details->reserve(reason_details->size());
+    for (const Member<NotRestoredReasonDetails>& detail : *reason_details) {
+      details->push_back(
+          mojom::blink::NotRestoredReasonDetailsData::New(detail->reason()));
+    }
+  }
+
+  std::optional<Vector<mojom::blink::NotRestoredReasonsDataPtr>> children;
+  if (const std::optional<HeapVector<Member<NotRestoredReasons>>>
+          child_reasons = reasons->children()) {
+    children.emplace();
+    if (depth < mojom::blink::kMaxNotRestoredReasonsDepth) {
+      children->reserve(child_reasons->size());
+      for (const Member<NotRestoredReasons>& child : *child_reasons) {
+        children->push_back(ToNotRestoredReasonsData(child, depth + 1));
+      }
+    }
+  }
+
+  std::optional<KURL> url;
+  if (!reasons->url().IsNull()) {
+    url = KURL(reasons->url());
+  }
+
+  return mojom::blink::NotRestoredReasonsData::New(
+      reasons->src(), reasons->id(), reasons->name(), std::move(url),
+      std::move(details), std::move(children));
 }
 
 }  // namespace
@@ -399,6 +471,42 @@ void PerformanceNavigationTiming::BuildJSONValue(
   } else {
     builder.AddNull("confidence");
   }
+}
+
+mojom::blink::PerformanceNavigationTimingDataPtr
+PerformanceNavigationTiming::ToNavigationTimingData() const {
+  // The fields are in the order of the keys in BuildJSONValue() and its base
+  // classes, so that a key present in one and missing from the other stands
+  // out.
+  const ExecutionContext* context = GetExecutionContext();
+
+  mojom::blink::NotRestoredReasonsDataPtr not_restored_reasons;
+  // `not_restored_reasons` stays null both when
+  // `BackForwardCacheNotRestoredReasons` is disabled and when the attribute
+  // value itself is null; consumers do not distinguish the two on the wire.
+  if (RuntimeEnabledFeatures::BackForwardCacheNotRestoredReasonsEnabled(
+          context)) {
+    not_restored_reasons = ToNotRestoredReasonsData(notRestoredReasons());
+  }
+
+  mojom::blink::PerformanceTimingConfidenceDataPtr confidence;
+  if (const std::optional<RandomizedConfidenceValue>& randomized_confidence =
+          document_load_timing_values_->randomized_confidence) {
+    confidence = mojom::blink::PerformanceTimingConfidenceData::New(
+        randomized_confidence->first, randomized_confidence->second);
+  }
+
+  return mojom::blink::PerformanceNavigationTimingData::New(
+      mojom::blink::PerformanceEntryData::New(name().GetString(), startTime(),
+                                              duration(), navigationId()),
+      ToResourceTimingData(context), unloadEventStart(), unloadEventEnd(),
+      domInteractive(), domContentLoadedEventStart(),
+      domContentLoadedEventEnd(), domComplete(), loadEventStart(),
+      loadEventEnd(), ToMojomNavigationTimingType(type().AsEnum()),
+      redirectCount(),
+      PerformanceNavigationTimingActivationStart::activationStart(*this),
+      criticalCHRestart(), std::move(not_restored_reasons),
+      std::move(confidence));
 }
 
 }  // namespace blink

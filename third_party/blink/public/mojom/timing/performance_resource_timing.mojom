@@ -1,0 +1,96 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module blink.mojom;
+
+import "services/network/public/mojom/service_worker_router_info.mojom";
+import "third_party/blink/public/mojom/timing/resource_timing.mojom";
+import "url/mojom/url.mojom";
+
+// The structs in this file mirror the attributes of the
+// `PerformanceResourceTiming` Web IDL interface
+// (https://w3c.github.io/resource-timing/#performanceresourcetiming; see
+// `third_party/blink/renderer/core/timing/performance_resource_timing.idl` for
+// Chromium's Web IDL definition).
+//
+// A value produced by the renderer has already been through every rule that
+// limits what script may observe (clock coarsening, Timing-Allow-Origin, and
+// cross-origin redirect masking). A consumer must report such a value as it
+// is, and must not recompute it or combine it with its own clock readings.
+//
+// Every `double` named after a DOMHighResTimeStamp attribute is in
+// milliseconds relative to the document's time origin and follows the
+// corresponding Web IDL attribute's semantics (so 0 may indicate a timestamp
+// at the time origin, an inapplicable phase such as a cache hit, non-TLS, or
+// non-redirected request, a milestone not yet reached, or a value masked by
+// cross-origin / Timing-Allow-Origin rules).
+//
+// Trust-boundary contract for browser receivers accepting untrusted renderer
+// payloads:
+// - Validate finiteness on all DOMHighResTimeStamp fields.
+// - Do not `ReportBadMessage()` on non-finite or negative
+//   `ServerTimingInfo.duration` values: arbitrary HTTP `Server-Timing` `dur=`
+//   headers can legitimately overflow to `+/-Infinity` in an uncompromised
+//   renderer; normalize non-finite durations (e.g. to JSON `null`) before
+//   storing them in `base::Value`.
+
+// The `RenderBlockingStatusType` Web IDL enum.
+enum RenderBlockingStatusType {
+  kBlocking,
+  kNonBlocking,
+};
+
+// The keys that script sees only while the ServiceWorkerStaticRouterTimingInfo
+// runtime feature is enabled. `workerMatchedRouterSource` and
+// `workerFinalRouterSource` mirror `matched_source_type` and
+// `final_source_type` when ServiceWorkerStaticRouterTimingRouterSourceFields
+// is enabled.
+struct ServiceWorkerRouterTimingData {
+  // `workerRouterEvaluationStart`.
+  double router_evaluation_start;
+  // `workerCacheLookupStart`.
+  double cache_lookup_start;
+  // `workerMatchedSourceType` (null maps to `""`).
+  network.mojom.ServiceWorkerRouterSourceType? matched_source_type;
+  // `workerFinalSourceType` (null maps to `""`).
+  network.mojom.ServiceWorkerRouterSourceType? final_source_type;
+};
+
+// https://w3c.github.io/resource-timing/#performanceresourcetiming
+struct PerformanceResourceTimingData {
+  string initiator_type;
+  string delivery_type;
+  string next_hop_protocol;
+  RenderBlockingStatusType render_blocking_status;
+  string content_type;
+  string content_encoding;
+  double worker_start;
+  // Null when script does not see the keys this struct holds.
+  ServiceWorkerRouterTimingData? worker_router_timing;
+  // Null when script does not see the `initiatorUrl` key
+  // (`ResourceTimingInitiator` runtime feature). Because `url.mojom.Url?` maps
+  // to `std::optional<GURL>`, receivers must check `has_value()` rather than
+  // `is_valid()` to distinguish an empty `""` (or oversized URL) from an
+  // omitted field, and reporting consumers should sanitize valid URLs (e.g.
+  // stripping credentials and fragments).
+  url.mojom.Url? initiator_url;
+  double redirect_start;
+  double redirect_end;
+  double fetch_start;
+  double domain_lookup_start;
+  double domain_lookup_end;
+  double connect_start;
+  double secure_connection_start;
+  double connect_end;
+  double request_start;
+  double response_start;
+  double first_interim_response_start;
+  double final_response_headers_start;
+  double response_end;
+  uint64 transfer_size;
+  uint64 encoded_body_size;
+  uint64 decoded_body_size;
+  uint16 response_status;
+  array<ServerTimingInfo> server_timing;
+};
