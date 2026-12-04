@@ -95,13 +95,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
   }
 
  private:
-  // Promotes initialization priority for disk checks, performance class, and
-  // manifest loading.
-  void PromoteInitialization();
   // Ensure any delayed initialization tasks are complete, then call `callback`.
   void EnsureInitialization(BrokerInit::TaskCallback callback);
-  // Escalates initialization on behalf of an active consumer.
-  void EnsureConsumerInitialization(BrokerInit::TaskCallback callback);
   // Called by ManifestMonitor whenever the Manifest is updated.
   void OnManifestUpdated();
   // Called whenever a ManifestSolutionFactory finishes loading its initial

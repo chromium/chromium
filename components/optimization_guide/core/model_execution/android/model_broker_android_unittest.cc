@@ -674,43 +674,6 @@ TEST_F(ModelBrokerAndroidStatusCheckTest, BarrierWaitsForAllStatusChecks) {
 }
 
 TEST_F(ModelBrokerAndroidStatusCheckTest,
-       RecordsConsumerWaitLatencyForStatusCheck) {
-  constexpr char kHistogram[] =
-      "OptimizationGuide.OnDeviceModel.ModelBrokerConsumerWaitLatency";
-  fake_broker_.java_helper().settings().SetDefaultStatusCheckResult(
-      std::nullopt);
-  InstallTestFeatureConfig();
-  base::HistogramTester histogram_tester;
-  ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
-
-  // Idle time before the first consumer request must not be counted.
-  task_environment_.FastForwardBy(base::Seconds(10));
-  base::test::TestFuture<ModelBrokerClient::CreateSessionResult> future;
-  client.CreateSession(mojom::OnDeviceFeature::kTest, SessionConfigParams{},
-                       future.GetCallback());
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return fake_broker_.java_helper().GetStatusCheckerCount() == 3;
-  }));
-
-  task_environment_.FastForwardBy(base::Seconds(7));
-  fake_broker_.java_helper().TriggerAllDownloadersOnStatusCheckResult(
-      ModelStatus::kAvailable);
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return client.GetSubscriber(mojom::OnDeviceFeature::kTest)
-               .unavailable_reason() ==
-           mojom::ModelUnavailableReason::kPendingAssets;
-  }));
-
-  histogram_tester.ExpectUniqueTimeSample(kHistogram, base::Seconds(7), 1);
-
-  // Subsequent consumer requests do not emit another sample.
-  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
-  client.GetConfig(mojom::OnDeviceFeature::kTest, config_future.GetCallback());
-  ASSERT_TRUE(config_future.Wait());
-  histogram_tester.ExpectTotalCount(kHistogram, 1);
-}
-
-TEST_F(ModelBrokerAndroidStatusCheckTest,
        AvailableStatusFetchesModelSpecWithoutPriorUsage) {
   fake_broker_.java_helper().settings().SetDefaultStatusCheckResult(
       ModelStatus::kAvailable);

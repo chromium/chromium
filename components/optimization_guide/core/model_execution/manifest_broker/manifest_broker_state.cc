@@ -68,9 +68,8 @@ ManifestBrokerState::ManifestBrokerState(
       usage_tracker_(&local_state),
       model_broker_impl_(
           usage_tracker_,
-          base::BindRepeating(
-              &ManifestBrokerState::EnsureConsumerInitialization,
-              base::Unretained(this)),
+          base::BindRepeating(&ManifestBrokerState::EnsureInitialization,
+                              base::Unretained(this)),
           base::BindRepeating(&ManifestBrokerState::AddDownloadProgressObserver,
                               base::Unretained(this))),
       performance_classifier_(&local_state, service_client_.GetSafeRef()),
@@ -193,13 +192,14 @@ void ManifestBrokerState::GetOnDeviceModelEligibilityAsync(
     std::move(callback).Run(OnDeviceModelEligibilityReason::kFeatureNotEnabled);
     return;
   }
-  EnsureConsumerInitialization(
+  EnsureInitialization(
       base::BindOnce(&ManifestBrokerState::FinishGetOnDeviceModelEligibility,
                      weak_ptr_factory_.GetWeakPtr(), feature, capabilities,
                      std::move(callback)));
 }
 
-void ManifestBrokerState::PromoteInitialization() {
+void ManifestBrokerState::EnsureInitialization(
+    BrokerInit::TaskCallback callback) {
   // Hurry initialization disk checks, manifest loading, and performance class.
   if (!manifest_initialization_complete_) {
     delegate_->SetDiskSpaceCheckPriority(
@@ -208,18 +208,7 @@ void ManifestBrokerState::PromoteInitialization() {
   }
   performance_classifier_.EnsurePerformanceClassAvailable(base::DoNothing());
   manifest_monitor_.RaiseLoadPriority();
-}
-
-void ManifestBrokerState::EnsureInitialization(
-    BrokerInit::TaskCallback callback) {
-  PromoteInitialization();
   broker_init_.QueueTask(std::move(callback));
-}
-
-void ManifestBrokerState::EnsureConsumerInitialization(
-    BrokerInit::TaskCallback callback) {
-  PromoteInitialization();
-  broker_init_.QueueConsumerTask(std::move(callback));
 }
 
 void ManifestBrokerState::OnManifestUpdated() {

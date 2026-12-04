@@ -701,7 +701,7 @@ void ModelBrokerAndroid::EnsureSolutionFactory(
         base::BindOnce(&ModelBrokerAndroid::OnStatusCheckComplete,
                        weak_ptr_factory_.GetWeakPtr()));
   }
-  broker_init_.QueueConsumerTask(std::move(done_callback));
+  broker_init_.QueueTask(std::move(done_callback));
 }
 
 void ModelBrokerAndroid::OnStatusCheckComplete() {

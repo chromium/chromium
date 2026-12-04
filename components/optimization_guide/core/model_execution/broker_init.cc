@@ -7,17 +7,8 @@
 #include <utility>
 
 #include "base/functional/callback.h"
-#include "base/metrics/histogram_functions.h"
-#include "base/time/time.h"
 
 namespace optimization_guide {
-
-namespace {
-
-constexpr char kConsumerWaitLatencyHistogram[] =
-    "OptimizationGuide.OnDeviceModel.ModelBrokerConsumerWaitLatency";
-
-}  // namespace
 
 BrokerInit::BrokerInit() = default;
 BrokerInit::~BrokerInit() = default;
@@ -30,24 +21,9 @@ void BrokerInit::QueueTask(TaskCallback task) {
   tasks_.push_back(std::move(task));
 }
 
-void BrokerInit::QueueConsumerTask(TaskCallback task) {
-  if (!consumer_wait_timer_.has_value()) {
-    consumer_wait_timer_.emplace();
-    if (is_complete()) {
-      base::UmaHistogramLongTimes100(kConsumerWaitLatencyHistogram,
-                                     base::Seconds(0));
-    }
-  }
-  QueueTask(std::move(task));
-}
-
 void BrokerInit::Complete(on_device_model::Capabilities capabilities) {
   if (is_complete()) {
     return;
-  }
-  if (consumer_wait_timer_.has_value()) {
-    base::UmaHistogramLongTimes100(kConsumerWaitLatencyHistogram,
-                                   consumer_wait_timer_->Elapsed());
   }
   capabilities_ = capabilities;
   for (auto& task : std::exchange(tasks_, {})) {
