@@ -114,6 +114,11 @@ DisplayScheduler::DisplayScheduler(BeginFrameSource* begin_frame_source,
           features::kEnableADPFSeparateRendererMainSession)) {
     session_states_.emplace_back(HintSession::SessionType::kRendererMain);
   }
+  if (hint_session_factory_) {
+    wake_up_subscription_ =
+        hint_session_factory_->AddWakeUpCallback(base::BindRepeating(
+            &DisplayScheduler::OnAdpfWakeUp, weak_ptr_factory_.GetWeakPtr()));
+  }
 }
 
 DisplayScheduler::~DisplayScheduler() {
@@ -233,9 +238,13 @@ void DisplayScheduler::OutputSurfaceLost() {
 
 void DisplayScheduler::MaybeCreateHintSessions(
     base::flat_set<base::PlatformThreadId> animation_thread_ids,
-    base::flat_set<base::PlatformThreadId> renderer_main_thread_ids) {
+    base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+    base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids) {
   if (!hint_session_factory_)
     return;
+
+  excluded_renderer_main_thread_ids_ =
+      std::move(excluded_renderer_main_thread_ids);
 
   if (!renderer_main_thread_ids.empty() &&
       !base::FeatureList::IsEnabled(
@@ -274,14 +283,58 @@ void DisplayScheduler::MaybeCreateHintSessions(
   }
 }
 
+void DisplayScheduler::OnAdpfWakeUp() {
+  CHECK(hint_session_factory_);
+  if (!AdpfCanUseSetThreads()) {
+    return;
+  }
+
+  last_wake_up_time_ = NowTicks();
+  if (excluded_renderer_main_thread_ids_.empty()) {
+    return;
+  }
+
+  const HintSession::SessionType target_type =
+      base::FeatureList::IsEnabled(
+          features::kEnableADPFSeparateRendererMainSession)
+          ? HintSession::SessionType::kRendererMain
+          : HintSession::SessionType::kAnimation;
+
+  for (auto& state : session_states_) {
+    if (state.type != target_type || !state.hint_session) {
+      continue;
+    }
+    auto new_thread_ids = state.thread_ids;
+    new_thread_ids.insert(excluded_renderer_main_thread_ids_.begin(),
+                          excluded_renderer_main_thread_ids_.end());
+    if (new_thread_ids != state.thread_ids) {
+      state.thread_ids = std::move(new_thread_ids);
+      state.hint_session->SetThreads(hint_session_factory_->GetSessionThreadIds(
+          state.thread_ids, state.type));
+    }
+  }
+  excluded_renderer_main_thread_ids_.clear();
+}
+
 void DisplayScheduler::ReportFrameTime(
     base::TimeDelta frame_time,
     base::flat_set<base::PlatformThreadId> animation_thread_ids,
     base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+    base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
     base::TimeTicks draw_start,
     HintSession::BoostType boost_type) {
+  // If a scroll frame was drawn before a `WakeUp()` (touch start) and its swap
+  // completes afterward, don't re-exclude the renderer main threads that
+  // `WakeUp()` just restored.
+  if (!excluded_renderer_main_thread_ids.empty() &&
+      draw_start < last_wake_up_time_) {
+    renderer_main_thread_ids.insert(excluded_renderer_main_thread_ids.begin(),
+                                    excluded_renderer_main_thread_ids.end());
+    excluded_renderer_main_thread_ids.clear();
+  }
   MaybeCreateHintSessions(std::move(animation_thread_ids),
-                          std::move(renderer_main_thread_ids));
+                          std::move(renderer_main_thread_ids),
+                          std::move(excluded_renderer_main_thread_ids));
   for (const auto& state : session_states_) {
     if (state.hint_session) {
       state.hint_session->ReportCpuCompletionTime(frame_time, draw_start,

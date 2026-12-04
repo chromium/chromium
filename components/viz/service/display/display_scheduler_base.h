@@ -72,6 +72,7 @@ class VIZ_SERVICE_EXPORT DisplaySchedulerBase
       base::TimeDelta frame_time,
       base::flat_set<base::PlatformThreadId> animation_thread_ids,
       base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+      base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
       base::TimeTicks draw_start,
       HintSession::BoostType boost_type) = 0;
   virtual void OnPresentationFeedback(

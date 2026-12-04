@@ -7,7 +7,9 @@
 
 #include <memory>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "base/threading/platform_thread.h"
 #include "components/viz/service/viz_service_export.h"
 
@@ -80,6 +82,11 @@ class VIZ_SERVICE_EXPORT HintSessionFactory {
 
   // Issue an early hint to wake up some session.
   virtual void WakeUp() = 0;
+
+  // Registers a callback to be invoked synchronously at the start of
+  // `WakeUp()`, before individual sessions are woken up.
+  virtual base::CallbackListSubscription AddWakeUpCallback(
+      base::RepeatingClosure callback) = 0;
 
   virtual void NotifyWorkloadIncrease() = 0;
 

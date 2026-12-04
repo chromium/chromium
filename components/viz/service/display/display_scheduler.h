@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/cancelable_callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -63,6 +64,7 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
       base::TimeDelta frame_time,
       base::flat_set<base::PlatformThreadId> animation_thread_ids,
       base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+      base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
       base::TimeTicks draw_start,
       HintSession::BoostType boost_type) override;
   void OnPresentationFeedback(
@@ -163,7 +165,9 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   bool UpdateHasPendingSurfaces();
   void MaybeCreateHintSessions(
       base::flat_set<base::PlatformThreadId> animation_thread_ids,
-      base::flat_set<base::PlatformThreadId> renderer_main_thread_ids);
+      base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+      base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids);
+  void OnAdpfWakeUp();
 
   BeginFrameObserver begin_frame_observer_;
   raw_ptr<BeginFrameSource> begin_frame_source_;
@@ -197,6 +201,10 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   base::TimeTicks last_targeted_latch_time_;
 
   const raw_ptr<HintSessionFactory> hint_session_factory_;
+  // Renderer main threads excluded during a scroll that should be restored to
+  // the ADPF session on `WakeUp()`.
+  base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids_;
+  base::TimeTicks last_wake_up_time_;
 
   raw_ptr<const base::TickClock> tick_clock_;
 
@@ -211,6 +219,7 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
     ~AdpfSessionState();
   };
   std::vector<AdpfSessionState> session_states_;
+  base::CallbackListSubscription wake_up_subscription_;
 
   FrameDeadlineDecider decider_;
 

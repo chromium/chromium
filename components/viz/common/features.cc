@@ -298,6 +298,15 @@ BASE_FEATURE_PARAM(bool,
                    &kEnableADPFScrollNoRendererMain,
                    false);
 
+// If true, Renderer main threads excluded during a scroll are restored to the
+// ADPF session on `WakeUp()` (touch start) before issuing the wake-up boost, so
+// post-scroll interactions (e.g. taps) don't run unboosted. Only takes effect
+// on Android U+ where `APerformanceHint_setThreads` is supported.
+BASE_FEATURE_PARAM(bool,
+                   kADPFScrollNoRendererMainRestoreOnWakeUp,
+                   &kEnableADPFScrollNoRendererMain,
+                   false);
+
 // If enabled, Chrome calls the SetThreads
 // ADPF(Android Dynamic Performance Framework) method on a worker thread
 // instead of Viz. The goal is to prevent Viz from blocking on a binder call.

@@ -186,6 +186,8 @@ class HintSessionFactoryImpl : public HintSessionFactory {
       base::TimeDelta target_duration,
       HintSession::SessionType type) override;
   void WakeUp() override;
+  base::CallbackListSubscription AddWakeUpCallback(
+      base::RepeatingClosure callback) override;
   void NotifyWorkloadIncrease() override;
   base::flat_set<base::PlatformThreadId> GetSessionThreadIds(
       base::flat_set<base::PlatformThreadId> transient_thread_ids,
@@ -198,6 +200,7 @@ class HintSessionFactoryImpl : public HintSessionFactory {
   const raw_ptr<APerformanceHintManager> manager_;
   const base::flat_set<base::PlatformThreadId> permanent_thread_ids_;
   base::flat_set<raw_ptr<AdpfHintSession>> hint_sessions_;
+  base::RepeatingClosureList wake_up_callbacks_;
   THREAD_CHECKER(thread_checker_);
 };
 
@@ -352,6 +355,7 @@ HintSessionFactoryImpl::HintSessionFactoryImpl(
 HintSessionFactoryImpl::~HintSessionFactoryImpl() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   DCHECK(hint_sessions_.empty());
+  DCHECK(wake_up_callbacks_.empty());
 }
 
 std::unique_ptr<HintSession> HintSessionFactoryImpl::CreateSession(
@@ -391,9 +395,21 @@ std::unique_ptr<HintSession> HintSessionFactoryImpl::CreateSession(
 
 void HintSessionFactoryImpl::WakeUp() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  // Notify before waking up sessions so any `SetThreads()` calls (e.g.
+  // restoring scroll-excluded renderer main threads) take effect before the
+  // wake-up boost. Note: if `kEnableADPFAsyncSetThreads` is enabled,
+  // `SetThreads()` posts asynchronously to a worker thread and may race with
+  // `session->WakeUp()`.
+  wake_up_callbacks_.Notify();
   for (auto& session : hint_sessions_) {
     session->WakeUp();
   }
+}
+
+base::CallbackListSubscription HintSessionFactoryImpl::AddWakeUpCallback(
+    base::RepeatingClosure callback) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return wake_up_callbacks_.Add(std::move(callback));
 }
 
 void HintSessionFactoryImpl::NotifyWorkloadIncrease() {

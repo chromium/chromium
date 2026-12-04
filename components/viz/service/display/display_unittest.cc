@@ -118,11 +118,14 @@ class TestDisplayScheduler : public DisplayScheduler {
       base::TimeDelta frame_time,
       base::flat_set<base::PlatformThreadId> animation_thread_ids,
       base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+      base::flat_set<base::PlatformThreadId> excluded_renderer_main_thread_ids,
       base::TimeTicks draw_start,
       HintSession::BoostType boost_type) override {
     ++report_frame_time_count_;
     last_animation_thread_ids_ = std::move(animation_thread_ids);
     last_renderer_main_thread_ids_ = std::move(renderer_main_thread_ids);
+    last_excluded_renderer_main_thread_ids_ =
+        std::move(excluded_renderer_main_thread_ids);
     if (report_frame_time_closure_) {
       std::move(report_frame_time_closure_).Run();
     }
@@ -146,6 +149,10 @@ class TestDisplayScheduler : public DisplayScheduler {
       const {
     return last_renderer_main_thread_ids_;
   }
+  const base::flat_set<base::PlatformThreadId>&
+  last_excluded_renderer_main_thread_ids() const {
+    return last_excluded_renderer_main_thread_ids_;
+  }
 
  private:
   bool damaged_ = false;
@@ -153,6 +160,8 @@ class TestDisplayScheduler : public DisplayScheduler {
   int report_frame_time_count_ = 0;
   base::flat_set<base::PlatformThreadId> last_animation_thread_ids_;
   base::flat_set<base::PlatformThreadId> last_renderer_main_thread_ids_;
+  base::flat_set<base::PlatformThreadId>
+      last_excluded_renderer_main_thread_ids_;
   base::OnceClosure report_frame_time_closure_;
 };
 
@@ -288,7 +297,8 @@ class DisplayTest : public testing::Test {
   void RunUntilIdle() { VizTestSuite::RunUntilIdle(); }
 
   void LatencyInfoCapTest(bool over_capacity);
-  void AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main);
+  void AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main,
+                                    bool restore_on_wake_up);
 
   gfx::Rect MoveFromDrawToWindowSpace(const gfx::Rect& draw_rect) const {
     return display_->renderer_for_testing()->MoveFromDrawToWindowSpace(
@@ -2612,12 +2622,15 @@ TEST_F(DisplayTest, MoveFromDrawToWindowSpaceMinOrigin) {
             gfx::Rect(10, 20, 30, 40));
 }
 
-void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main) {
+void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main,
+                                               bool restore_on_wake_up) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       features::kEnableADPFScrollNoRendererMain,
       {{features::kADPFScrollNoRendererMainUnlessScrollsOnMain.name,
-        unless_scrolls_on_main ? "true" : "false"}});
+        unless_scrolls_on_main ? "true" : "false"},
+       {features::kADPFScrollNoRendererMainRestoreOnWakeUp.name,
+        restore_on_wake_up ? "true" : "false"}});
 
   SetUpSoftwareDisplay(RendererSettings());
   display_->Initialize(client_.get(), manager_.surface_manager());
@@ -2701,6 +2714,8 @@ void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main) {
   EXPECT_EQ(scheduler_->report_frame_time_count(), 1);
   EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
               testing::UnorderedElementsAre(kRendererMainId));
+  EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
+              testing::IsEmpty());
   EXPECT_THAT(
       scheduler_->last_animation_thread_ids(),
       testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
@@ -2709,6 +2724,13 @@ void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main) {
   submit_and_draw(/*is_scroll=*/true, /*is_main_thread_scroll=*/false);
   EXPECT_EQ(scheduler_->report_frame_time_count(), 2);
   EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(), testing::IsEmpty());
+  if (restore_on_wake_up) {
+    EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
+                testing::UnorderedElementsAre(kRendererMainId));
+  } else {
+    EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
+                testing::IsEmpty());
+  }
   EXPECT_THAT(
       scheduler_->last_animation_thread_ids(),
       testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
@@ -2720,9 +2742,18 @@ void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main) {
   if (unless_scrolls_on_main) {
     EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
                 testing::UnorderedElementsAre(kRendererMainId));
+    EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
+                testing::IsEmpty());
   } else {
     EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
                 testing::IsEmpty());
+    if (restore_on_wake_up) {
+      EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
+                  testing::UnorderedElementsAre(kRendererMainId));
+    } else {
+      EXPECT_THAT(scheduler_->last_excluded_renderer_main_thread_ids(),
+                  testing::IsEmpty());
+    }
   }
   EXPECT_THAT(
       scheduler_->last_animation_thread_ids(),
@@ -2730,11 +2761,24 @@ void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main) {
 }
 
 TEST_F(DisplayTest, AdpfScrollNoRendererMainExcludesRendererMain) {
-  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/false);
+  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/false,
+                               /*restore_on_wake_up=*/false);
 }
 
 TEST_F(DisplayTest, AdpfScrollNoRendererMainUnlessScrollsOnMain) {
-  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/true);
+  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/true,
+                               /*restore_on_wake_up=*/false);
+}
+
+TEST_F(DisplayTest, AdpfScrollNoRendererMainRestoreOnWakeUp) {
+  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/false,
+                               /*restore_on_wake_up=*/true);
+}
+
+TEST_F(DisplayTest,
+       AdpfScrollNoRendererMainUnlessScrollsOnMainAndRestoreOnWakeUp) {
+  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/true,
+                               /*restore_on_wake_up=*/true);
 }
 
 }  // namespace viz

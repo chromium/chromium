@@ -18,6 +18,9 @@
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#if BUILDFLAG(IS_ANDROID)
+#include <android/api-level.h>
+#endif
 #include "cc/test/scheduler_test_common.h"
 #include "components/viz/common/display/display_scheduler_draw_result.h"
 #include "components/viz/common/features.h"
@@ -2032,6 +2035,156 @@ INSTANTIATE_TEST_SUITE_P(All,
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "SkipsSwap" : "DrawFails";
                          });
+
+class FakeHintSession : public HintSession {
+ public:
+  FakeHintSession(base::flat_set<base::PlatformThreadId> initial_threads,
+                  base::OnceClosure on_destroyed)
+      : current_threads_(std::move(initial_threads)),
+        on_destroyed_(std::move(on_destroyed)) {}
+  ~FakeHintSession() override { std::move(on_destroyed_).Run(); }
+
+  void UpdateTargetDuration(base::TimeDelta target_duration) override {}
+  void ReportCpuCompletionTime(base::TimeDelta actual_duration,
+                               base::TimeTicks draw_start,
+                               BoostType preferable_boost_type) override {}
+  void SetThreads(
+      const base::flat_set<base::PlatformThreadId>& thread_ids) override {
+    current_threads_ = thread_ids;
+    ++set_threads_count_;
+  }
+  void NotifyWorkloadReset() override {}
+  void NotifyWorkloadIncrease() override {}
+
+  const base::flat_set<base::PlatformThreadId>& current_threads() const {
+    return current_threads_;
+  }
+  int set_threads_count() const { return set_threads_count_; }
+
+ private:
+  base::flat_set<base::PlatformThreadId> current_threads_;
+  base::OnceClosure on_destroyed_;
+  int set_threads_count_ = 0;
+};
+
+class FakeHintSessionFactory : public HintSessionFactory {
+ public:
+  std::unique_ptr<HintSession> CreateSession(
+      base::flat_set<base::PlatformThreadId> transient_thread_ids,
+      base::TimeDelta target_duration,
+      HintSession::SessionType type) override {
+    auto session = std::make_unique<FakeHintSession>(
+        std::move(transient_thread_ids),
+        base::BindOnce(&FakeHintSessionFactory::OnSessionDestroyed,
+                       base::Unretained(this)));
+    last_session_ = session.get();
+    return session;
+  }
+
+  void WakeUp() override { wake_up_callbacks_.Notify(); }
+
+  base::CallbackListSubscription AddWakeUpCallback(
+      base::RepeatingClosure callback) override {
+    return wake_up_callbacks_.Add(std::move(callback));
+  }
+
+  void NotifyWorkloadIncrease() override {}
+
+  base::flat_set<base::PlatformThreadId> GetSessionThreadIds(
+      base::flat_set<base::PlatformThreadId> transient_thread_ids,
+      HintSession::SessionType type) override {
+    return transient_thread_ids;
+  }
+
+  FakeHintSession* last_session() const { return last_session_; }
+
+ private:
+  void OnSessionDestroyed() { last_session_ = nullptr; }
+
+  raw_ptr<FakeHintSession> last_session_ = nullptr;
+  base::RepeatingClosureList wake_up_callbacks_;
+};
+
+TEST_F(DisplaySchedulerTest, AdpfRestoreExcludedRendererMainOnWakeUp) {
+  if (android_get_device_api_level() < __ANDROID_API_U__) {
+    GTEST_SKIP() << "SetThreads requires Android U+";
+  }
+
+  // TODO(crbug.com/593427664): Remove once
+  // kEnableADPFSeparateRendererMainSession is deleted.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kEnableADPFSeparateRendererMainSession);
+
+  FakeHintSessionFactory factory;
+  DisplayScheduler scheduler(&fake_begin_frame_source_, task_runner_.get(),
+                             PendingSwapParams(kMaxPendingSwaps), &factory,
+                             /*wait_for_all_surfaces_before_draw=*/false);
+  scheduler.SetTickClockForTesting(&now_src());
+  scheduler.SetClient(&client_);
+
+  const base::PlatformThreadId kAnimTid = base::PlatformThreadId::ForTest(100);
+  const base::PlatformThreadId kRendererMainTid =
+      base::PlatformThreadId::ForTest(200);
+
+  // Initial non-scroll frame creates the session with both threads.
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid},
+                            {kRendererMainTid}, {}, now_src().NowTicks(),
+                            HintSession::BoostType::kDefault);
+  ASSERT_NE(factory.last_session(), nullptr);
+  EXPECT_EQ(
+      factory.last_session()->current_threads(),
+      base::flat_set<base::PlatformThreadId>({kAnimTid, kRendererMainTid}));
+  EXPECT_EQ(factory.last_session()->set_threads_count(), 0);
+
+  // Scroll frame excludes kRendererMainTid and records it for wake-up restore.
+  const base::TimeTicks pre_wake_up_draw = now_src().NowTicks();
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid}, {},
+                            {kRendererMainTid}, pre_wake_up_draw,
+                            HintSession::BoostType::kDefault);
+  EXPECT_EQ(factory.last_session()->current_threads(),
+            base::flat_set<base::PlatformThreadId>({kAnimTid}));
+  EXPECT_EQ(factory.last_session()->set_threads_count(), 1);
+
+  // WakeUp restores kRendererMainTid.
+  now_src().Advance(base::Milliseconds(5));
+  factory.WakeUp();
+  EXPECT_EQ(
+      factory.last_session()->current_threads(),
+      base::flat_set<base::PlatformThreadId>({kAnimTid, kRendererMainTid}));
+  EXPECT_EQ(factory.last_session()->set_threads_count(), 2);
+
+  // A second consecutive WakeUp is a no-op (no extra SetThreads).
+  factory.WakeUp();
+  EXPECT_EQ(factory.last_session()->set_threads_count(), 2);
+
+  // An in-flight scroll frame drawn before WakeUp() whose swap completes
+  // afterward should not re-exclude kRendererMainTid.
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid}, {},
+                            {kRendererMainTid}, pre_wake_up_draw,
+                            HintSession::BoostType::kDefault);
+  EXPECT_EQ(
+      factory.last_session()->current_threads(),
+      base::flat_set<base::PlatformThreadId>({kAnimTid, kRendererMainTid}));
+  EXPECT_EQ(factory.last_session()->set_threads_count(), 2);
+
+  // A subsequent non-scroll frame should not issue a redundant SetThreads.
+  now_src().Advance(base::Milliseconds(16));
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid},
+                            {kRendererMainTid}, {}, now_src().NowTicks(),
+                            HintSession::BoostType::kDefault);
+  EXPECT_EQ(factory.last_session()->set_threads_count(), 2);
+
+  // If the touch started a new scroll drawn after WakeUp(), kRendererMainTid
+  // is excluded again.
+  now_src().Advance(base::Milliseconds(16));
+  scheduler.ReportFrameTime(base::Milliseconds(8), {kAnimTid}, {},
+                            {kRendererMainTid}, now_src().NowTicks(),
+                            HintSession::BoostType::kDefault);
+  EXPECT_EQ(factory.last_session()->current_threads(),
+            base::flat_set<base::PlatformThreadId>({kAnimTid}));
+  EXPECT_EQ(factory.last_session()->set_threads_count(), 3);
+}
 
 #endif  // BUILDFLAG(IS_ANDROID)
 
