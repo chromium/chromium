@@ -1060,6 +1060,24 @@ def _crossbench_p90_embedder(
   )
 
 
+# Intentionally omit the 'web-power'/'web_power' prefix:
+# crossbench_result_converter.convert() dispatches on the display name, so a
+# 'web_power*' display name would route to _web_power() and fail on the missing
+# web_power_cpu_time.csv instead of using the generic TraceProcessor CSV /
+# chrome_histograms converter path.
+@_register('scrolling.crossbench')
+def _crossbench_scrolling(
+  estimated_runtime: int = 400, flags: tuple[str, ...] = ()
+):
+  return CrossbenchConfig(
+    'scrolling.crossbench',
+    'web-power-scroll',
+    estimated_runtime=estimated_runtime,
+    flags=flags,
+    auto_enable_field_trials=False,
+  )
+
+
 @_register('devtools_frontend.crossbench')
 def _devtools_frontend_crossbench(
   estimated_runtime: int = 60, flags: tuple[str, ...] = ()

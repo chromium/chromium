@@ -8,7 +8,7 @@
                 "abridged": false
             },
             "blink_perf.css": {
-                "end": 54,
+                "end": 56,
                 "abridged": false
             }
         }
@@ -16,7 +16,7 @@
     "1": {
         "benchmarks": {
             "blink_perf.css": {
-                "begin": 54,
+                "begin": 56,
                 "abridged": false
             },
             "blink_perf.dom": {
@@ -29,7 +29,7 @@
                 "abridged": false
             },
             "blink_perf.layout": {
-                "end": 77,
+                "end": 80,
                 "abridged": false
             }
         }
@@ -37,7 +37,7 @@
     "2": {
         "benchmarks": {
             "blink_perf.layout": {
-                "begin": 77,
+                "begin": 80,
                 "abridged": false
             },
             "blink_perf.owp_storage": {
@@ -53,7 +53,7 @@
                 "abridged": false
             },
             "blink_perf.webaudio": {
-                "end": 8,
+                "end": 9,
                 "abridged": false
             }
         }
@@ -61,7 +61,7 @@
     "3": {
         "benchmarks": {
             "blink_perf.webaudio": {
-                "begin": 8,
+                "begin": 9,
                 "abridged": false
             },
             "blink_perf.webcodecs": {
@@ -193,7 +193,7 @@
                 "abridged": false
             },
             "rendering.mobile": {
-                "end": 3,
+                "end": 4,
                 "abridged": false
             }
         },
@@ -223,8 +223,8 @@
     "9": {
         "benchmarks": {
             "rendering.mobile": {
-                "begin": 3,
-                "end": 65,
+                "begin": 4,
+                "end": 67,
                 "abridged": false
             }
         }
@@ -232,8 +232,8 @@
     "10": {
         "benchmarks": {
             "rendering.mobile": {
-                "begin": 65,
-                "end": 127,
+                "begin": 67,
+                "end": 131,
                 "abridged": false
             }
         }
@@ -241,8 +241,8 @@
     "11": {
         "benchmarks": {
             "rendering.mobile": {
-                "begin": 127,
-                "end": 190,
+                "begin": 131,
+                "end": 195,
                 "abridged": false
             }
         }
@@ -250,8 +250,8 @@
     "12": {
         "benchmarks": {
             "rendering.mobile": {
-                "begin": 190,
-                "end": 258,
+                "begin": 195,
+                "end": 267,
                 "abridged": false
             }
         }
@@ -259,8 +259,8 @@
     "13": {
         "benchmarks": {
             "rendering.mobile": {
-                "begin": 258,
-                "end": 320,
+                "begin": 267,
+                "end": 327,
                 "abridged": false
             }
         }
@@ -268,8 +268,8 @@
     "14": {
         "benchmarks": {
             "rendering.mobile": {
-                "begin": 320,
-                "end": 377,
+                "begin": 327,
+                "end": 386,
                 "abridged": false
             }
         }
@@ -277,10 +277,34 @@
     "15": {
         "benchmarks": {
             "rendering.mobile": {
-                "begin": 377,
+                "begin": 386,
                 "abridged": false
             },
             "rendering.mobile.notracing": {
+                "abridged": false
+            }
+        },
+        "crossbench": {
+            "scrolling.crossbench": {
+                "crossbench_name": "web-power-scroll",
+                "arguments": [
+                    "--probe-config=../../third_party/crossbench/config/team/woa/wv_scroll_jank.probe.config.hjson",
+                    "--required-device-config-mode=warn",
+                    "--cool-down-threshold=moderate",
+                    "--allow-build-type=user,userdebug",
+                    "--repetitions=3",
+                    "--stories=cnn"
+                ]
+            }
+        }
+    },
+    "16": {
+        "benchmarks": {
+            "startup.mobile": {
+                "abridged": false
+            },
+            "system_health.common_mobile": {
+                "end": 39,
                 "abridged": false
             }
         },
@@ -300,26 +324,14 @@
             }
         }
     },
-    "16": {
-        "benchmarks": {
-            "startup.mobile": {
-                "abridged": false
-            },
-            "system_health.common_mobile": {
-                "abridged": false
-            },
-            "system_health.memory_mobile": {
-                "end": 7,
-                "abridged": false,
-                "pageset_repeat": 3
-            }
-        }
-    },
     "17": {
         "benchmarks": {
+            "system_health.common_mobile": {
+                "begin": 39,
+                "abridged": false
+            },
             "system_health.memory_mobile": {
-                "begin": 7,
-                "end": 17,
+                "end": 13,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -328,8 +340,8 @@
     "18": {
         "benchmarks": {
             "system_health.memory_mobile": {
-                "begin": 17,
-                "end": 26,
+                "begin": 13,
+                "end": 22,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -338,8 +350,8 @@
     "19": {
         "benchmarks": {
             "system_health.memory_mobile": {
-                "begin": 26,
-                "end": 44,
+                "begin": 22,
+                "end": 38,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -348,8 +360,8 @@
     "20": {
         "benchmarks": {
             "system_health.memory_mobile": {
-                "begin": 44,
-                "end": 61,
+                "begin": 38,
+                "end": 57,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -358,24 +370,19 @@
     "21": {
         "benchmarks": {
             "system_health.memory_mobile": {
-                "begin": 61,
+                "begin": 57,
                 "abridged": false,
                 "pageset_repeat": 3
             },
             "system_health.webview_startup": {
                 "abridged": false,
                 "pageset_repeat": 20
-            },
-            "v8.browsing_mobile": {
-                "end": 1,
-                "abridged": false
             }
         }
     },
     "22": {
         "benchmarks": {
             "v8.browsing_mobile": {
-                "begin": 1,
                 "abridged": false
             },
             "wasmpspdfkit": {
@@ -387,33 +394,33 @@
         }
     },
     "extra_infos": {
-        "num_stories": 1127,
+        "num_stories": 1131,
         "predicted_min_shard_time": 900,
         "predicted_min_shard_index": 4,
         "predicted_max_shard_time": 2550,
         "predicted_max_shard_index": 5,
-        "shard #0": 1183.0,
-        "shard #1": 1185.0,
-        "shard #2": 1192.0,
-        "shard #3": 1093.0,
+        "shard #0": 1201.0,
+        "shard #1": 1201.0,
+        "shard #2": 1205.0,
+        "shard #3": 1076.0,
         "shard #4": 900,
         "shard #5": 2550,
         "shard #6": 910,
         "shard #7": 900,
-        "shard #8": 1156.0,
-        "shard #9": 1153.0,
-        "shard #10": 1154.0,
-        "shard #11": 1156.0,
-        "shard #12": 1146.0,
-        "shard #13": 1155.0,
-        "shard #14": 1150.0,
-        "shard #15": 1573.0,
-        "shard #16": 1059.0,
-        "shard #17": 1084.0,
-        "shard #18": 1097.0,
-        "shard #19": 1075.0,
-        "shard #20": 1128.0,
-        "shard #21": 1111.0,
-        "shard #22": 1102.0
+        "shard #8": 1173.0,
+        "shard #9": 1177.0,
+        "shard #10": 1183.0,
+        "shard #11": 1191.0,
+        "shard #12": 1186.0,
+        "shard #13": 1153.0,
+        "shard #14": 1178.0,
+        "shard #15": 902.0,
+        "shard #16": 1222.0,
+        "shard #17": 1254.0,
+        "shard #18": 1162.0,
+        "shard #19": 1223.0,
+        "shard #20": 1209.0,
+        "shard #21": 1374.0,
+        "shard #22": 1112.0
     }
 }

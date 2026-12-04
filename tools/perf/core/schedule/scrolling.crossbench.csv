@@ -1,0 +1,3 @@
+bot,repeat,shard,flags
+android-pixel10_webview-perf,1,1,"--probe-config=../../third_party/crossbench/config/team/woa/wv_scroll_jank.probe.config.hjson --required-device-config-mode=warn --cool-down-threshold=moderate --allow-build-type=user,userdebug --repetitions=3 --stories=cnn"
+android-pixel10_webview-perf-pgo,1,1,"--probe-config=../../third_party/crossbench/config/team/woa/wv_scroll_jank.probe.config.hjson --required-device-config-mode=warn --cool-down-threshold=moderate --allow-build-type=user,userdebug --repetitions=3 --stories=cnn"
