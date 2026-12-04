@@ -60,3 +60,12 @@ object returned by the Google Docs API `get()` method.
 
 # generator_utils_tests.py
 Unit tests for generator_utils.py.
+
+# export_annotations_csv.py
+Exports network traffic annotations across Linux, Windows, and Android to a CSV
+file based on canonical annotations.xml and source code extraction, including
+`api_identifier` metadata (`API Identifier`, `Service Name`, `Legacy API URL`,
+`Static Content`).
+
+# export_annotations_csv_test.py
+Unit tests for export_annotations_csv.py.
