@@ -572,10 +572,6 @@ public class HomepageManagerTest {
     }
 
     @Test
-    @EnableFeatures({
-        ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID
-                + ":disable_partner_homepage_android_for_zero_tabs/true"
-    })
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testGetHomepageGurlForZeroTabs_DisablePartnerHomepage() {
         HomepageManager homepageManager = HomepageManager.getInstance();
@@ -603,14 +599,23 @@ public class HomepageManagerTest {
         ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID
                 + ":disable_partner_homepage_android_for_zero_tabs/false"
     })
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testGetHomepageGurlForZeroTabs_PartnerHomepageEnabled() {
+        Locale.setDefault(Locale.US);
         HomepageManager homepageManager = HomepageManager.getInstance();
 
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled())
+                .thenReturn(true);
         when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs())
                 .thenReturn(true);
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         Assert.assertEquals(
+                "NTP should replace the partner homepage outside the zero tabs state.",
+                UrlConstantResolverFactory.getOriginalResolver().getNtpGurl(),
+                homepageManager.getHomepageGurl(/* isIncognito= */ false));
+        Assert.assertEquals(
+                "Partner homepage should still be used for zero tabs.",
                 JUnitTestGURLs.EXAMPLE_URL,
                 homepageManager.getHomepageGurlForZeroTabs(/* isIncognito= */ false));
     }

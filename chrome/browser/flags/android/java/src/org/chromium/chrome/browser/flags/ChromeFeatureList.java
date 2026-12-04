@@ -1254,10 +1254,7 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sDestroyOrphanedReparentingTabs =
             newCachedFlag(DESTROY_ORPHANED_REPARENTING_TABS, /* defaultValue= */ true);
     public static final CachedFlag sDisablePartnerHomepageAndroid =
-            newCachedFlag(
-                    DISABLE_PARTNER_HOMEPAGE_ANDROID,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ false);
+            newCachedFlag(DISABLE_PARTNER_HOMEPAGE_ANDROID, /* defaultValue= */ true);
     public static final CachedFlag sDocumentPictureInPictureAPI =
             newCachedFlag(DOCUMENT_PICTURE_IN_PICTURE_API, false, /* defaultValueInTests= */ true);
     public static final CachedFlag sEdgeToEdgeAutomotive =
@@ -1356,10 +1353,7 @@ public abstract class ChromeFeatureList {
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sHomeButtonRemoval =
-            newCachedFlag(
-                    HOME_BUTTON_REMOVAL,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
+            newCachedFlag(HOME_BUTTON_REMOVAL, /* defaultValue= */ false);
     public static final CachedFlag sInAppUpdateFlow =
             newCachedFlag(
                     IN_APP_UPDATE_FLOW, /* defaultValue= */ false, /* defaultValueInTests= */ true);
@@ -2220,7 +2214,7 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     DISABLE_PARTNER_HOMEPAGE_ANDROID,
                     "disable_partner_homepage_android_for_zero_tabs",
-                    false);
+                    /* defaultValue= */ true);
 
     /**
      * A cached parameter used for specifying the height of the Google Bottom Bar in DP, when its

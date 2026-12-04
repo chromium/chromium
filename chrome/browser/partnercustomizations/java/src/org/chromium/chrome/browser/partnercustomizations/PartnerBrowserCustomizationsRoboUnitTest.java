@@ -189,10 +189,6 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
     }
 
     @Test
-    @EnableFeatures({
-        ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID
-                + ":disable_partner_homepage_android_for_zero_tabs/true"
-    })
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void
             testIsHomepageProviderAvailableAndEnabledForZeroTabs_DisablePartnerHomepageEnabled() {
@@ -215,5 +211,21 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
                 .apply();
         assertFalse(
                 partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID
+                + ":disable_partner_homepage_android_for_zero_tabs/false"
+    })
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+    public void testIsHomepageProviderAvailableAndEnabledForZeroTabs_ExceptZeroTabs() {
+        Locale.setDefault(Locale.US);
+        PartnerBrowserCustomizations partnerBrowserCustomizations =
+                PartnerBrowserCustomizations.getInstance();
+        partnerBrowserCustomizations.initializeAsync(ContextUtils.getApplicationContext());
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertFalse(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        assertTrue(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs());
     }
 }
