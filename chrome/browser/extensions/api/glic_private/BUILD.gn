@@ -16,6 +16,7 @@ source_set("glic_private") {
 
   deps = [
     "//base",
+    "//chrome/browser:browser_process",
     "//chrome/browser/contextual_tasks",
     "//chrome/browser/extensions",
     "//chrome/browser/glic",
@@ -24,16 +25,20 @@ source_set("glic_private") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/navigator",
     "//chrome/common/extensions/api",
     "//components/contextual_tasks/public",
     "//components/endpoint_fetcher",
     "//components/google/core/common",
+    "//components/prefs",
     "//components/signin/public/identity_manager",
+    "//components/tabs:public",
     "//components/variations",
     "//content/public/browser",
     "//extensions/browser",
     "//extensions/common",
+    "//ui/base",
     "//url",
   ]
 }

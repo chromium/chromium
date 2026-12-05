@@ -54,6 +54,7 @@ declare namespace chrome {
       inNewTab?: boolean;
       conversationId?: string;
       turnId?: string;
+      targetUrl?: string;
     }
 
     export enum ErrorCode {
@@ -75,6 +76,8 @@ declare namespace chrome {
       LOCAL_TAB_NOT_IN_WINDOW = 'local-tab-not-in-window',
       LOCAL_GLIC_ACCESS_FROM_PAGE_DISABLED =
           'local-glic-access-from-page-disabled',
+      LOCAL_MISSING_USER_GESTURE = 'local-missing-user-gesture',
+      LOCAL_INVALID_TARGET_URL = 'local-invalid-target-url',
     }
 
     export function getState(documentId: string, params?: GetStateParams):

@@ -6,8 +6,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/json/json_reader.h"
@@ -15,9 +19,11 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/values.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/extensions/glic_util.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -39,19 +45,24 @@
 #include "components/contextual_tasks/public/account_utils.h"
 #include "components/endpoint_fetcher/endpoint_fetcher.h"
 #include "components/google/core/common/google_util.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/variations/synthetic_trials.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace extensions {
 
@@ -83,6 +94,9 @@ constexpr char kGlicApiInvokeSyntheticFieldTrialName[] =
 constexpr char kUniversalCartGroupName[] = "UniversalCart";
 constexpr char kGlicServiceNotAvailable[] = "Glic service not available";
 constexpr char kLockedFullscreen[] = "Browser is in locked fullscreen mode";
+// Bounds web-continuity handoff destination URLs (matching the 1024-character
+// web-continuity URL limit).
+constexpr size_t kMaxTargetUrlLength = 1024;
 
 using PromptCallback =
     base::OnceCallback<void(extensions::api::glic_private::ErrorCode,
@@ -122,7 +136,9 @@ enum class GlicPrivateApiStatusCodeHistogramValue {
   kLocalNoBoundTabs = 14,
   kLocalTabNotInWindow = 15,
   kLocalGlicAccessFromPageDisabled = 16,
-  kMaxValue = kLocalGlicAccessFromPageDisabled,
+  kLocalMissingUserGesture = 17,
+  kLocalInvalidTargetUrl = 18,
+  kMaxValue = kLocalInvalidTargetUrl,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicPrivateApiStatusCodeHistogramValue)
 
@@ -171,6 +187,10 @@ GlicPrivateApiStatusCodeHistogramValue ConvertStatusCodeToHistogramValue(
         kLocalGlicAccessFromPageDisabled:
       return GlicPrivateApiStatusCodeHistogramValue::
           kLocalGlicAccessFromPageDisabled;
+    case extensions::api::glic_private::ErrorCode::kLocalMissingUserGesture:
+      return GlicPrivateApiStatusCodeHistogramValue::kLocalMissingUserGesture;
+    case extensions::api::glic_private::ErrorCode::kLocalInvalidTargetUrl:
+      return GlicPrivateApiStatusCodeHistogramValue::kLocalInvalidTargetUrl;
   }
 }
 
@@ -401,6 +421,41 @@ std::optional<extensions::api::glic_private::ErrorCode> ValidateRenderFrameHost(
   return std::nullopt;
 }
 
+bool IsWebContinuityOriginAllowed(Profile* profile, const url::Origin& origin) {
+  if (origin.opaque() || origin.scheme() != url::kHttpsScheme) {
+    return false;
+  }
+  if (glic::IsGeminiOrigin(origin) ||
+      glic::GetGuestOrigin(profile).IsSameOriginWith(origin)) {
+    return true;
+  }
+  if (g_browser_process && g_browser_process->local_state()) {
+    const std::string& preset_str = g_browser_process->local_state()->GetString(
+        glic::prefs::kGlicWebContinuityOriginatingHostUrlPreset);
+    if (!preset_str.empty()) {
+      GURL preset_url(preset_str);
+      if (preset_url.is_valid() && preset_url.SchemeIs(url::kHttpsScheme) &&
+          origin.IsSameOriginWith(url::Origin::Create(preset_url))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+std::optional<extensions::api::glic_private::ErrorCode>
+ValidateWebContinuityCaller(Profile* profile, content::RenderFrameHost* rfh) {
+  // Web continuity handoff may only be initiated by a top-level Gemini Web tab,
+  // never a subframe, `<webview>` guest, or non-Gemini `*.google.com` page that
+  // also matches the component extension's `externally_connectable` list.
+  if (!rfh || !rfh->IsInPrimaryMainFrame() ||
+      WebViewGuest::FromRenderFrameHost(rfh) ||
+      !IsWebContinuityOriginAllowed(profile, rfh->GetLastCommittedOrigin())) {
+    return api::glic_private::ErrorCode::kLocalInvalidDocumentId;
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 GlicPrivateFunction::GlicPrivateFunction() = default;
@@ -507,10 +562,48 @@ ExtensionFunction::ResponseAction GlicPrivateInvokeFunction::Run() {
     return RespondNow(GetPromptResponseValueAndLog(*validation_error));
   }
 
+  if (params->details.invocation_source ==
+      api::glic_private::InvocationSource::kWebContinuity) {
+    if (!user_gesture()) {
+      return RespondNow(GetPromptResponseValueAndLog(
+          extensions::api::glic_private::ErrorCode::kLocalMissingUserGesture));
+    }
+    std::optional<extensions::api::glic_private::ErrorCode> continuity_error =
+        ValidateWebContinuityCaller(profile, rfh);
+    if (continuity_error.has_value()) {
+      return RespondNow(GetPromptResponseValueAndLog(*continuity_error));
+    }
+  }
+
+  const bool has_prompt_id =
+      params->details.prompt_id && !params->details.prompt_id->empty();
+
+  std::optional<GURL> target_url;
+  if (params->details.target_url.has_value()) {
+    // `targetUrl` is strictly for promptless `web-continuity` link-out
+    // continuation: handle-targeted attachment (`is_new = false`) skips
+    // `WaitForNavigationTask` and `GetPromptFromId` is asynchronous, so
+    // combining `targetUrl` with `promptId` is rejected.
+    if (params->details.invocation_source !=
+            api::glic_private::InvocationSource::kWebContinuity ||
+        has_prompt_id || params->details.target_url->empty() ||
+        params->details.target_url->length() > kMaxTargetUrlLength) {
+      return RespondNow(GetPromptResponseValueAndLog(
+          extensions::api::glic_private::ErrorCode::kLocalInvalidTargetUrl));
+    }
+    GURL parsed_target_url(*params->details.target_url);
+    if (!parsed_target_url.is_valid() ||
+        !parsed_target_url.SchemeIs(url::kHttpsScheme) ||
+        parsed_target_url.spec().size() > kMaxTargetUrlLength) {
+      return RespondNow(GetPromptResponseValueAndLog(
+          extensions::api::glic_private::ErrorCode::kLocalInvalidTargetUrl));
+    }
+    target_url = std::move(parsed_target_url);
+  }
+
   glic::mojom::InvocationSource source =
       glic::mojom::InvocationSource::kUnsupported;
-  glic::mojom::FeatureMode feature_mode =
-      glic::mojom::FeatureMode::kUnspecified;
+  std::optional<glic::mojom::FeatureMode> feature_mode;
   switch (params->details.invocation_source) {
     case api::glic_private::InvocationSource::kUniversalCart:
       source = glic::mojom::InvocationSource::kUniversalCart;
@@ -522,7 +615,12 @@ ExtensionFunction::ResponseAction GlicPrivateInvokeFunction::Run() {
       break;
     case api::glic_private::InvocationSource::kWebContinuity:
       source = glic::mojom::InvocationSource::kWebContinuity;
-      feature_mode = glic::mojom::FeatureMode::kWebContinuity;
+      // Leave `feature_mode` unset on promptless link-out so
+      // `GlicInvokeHandler::RequiresClientInvoke` stays false instead of
+      // sending an empty client invoke payload.
+      if (has_prompt_id) {
+        feature_mode = glic::mojom::FeatureMode::kWebContinuity;
+      }
       break;
     default:
       return RespondNow(GetPromptResponseValueAndLog(
@@ -533,41 +631,64 @@ ExtensionFunction::ResponseAction GlicPrivateInvokeFunction::Run() {
   glic::GlicInvokeOptions options{source};
 
   options.feature_mode = feature_mode;
-  if (params->details.conversation_id) {
+  if (params->details.invocation_source ==
+      api::glic_private::InvocationSource::kWebContinuity) {
+    // Only bypass FRE blocking on promptless link-out continuation; keep
+    // `kDefault` when a prompt is present so auto-submit cannot reach the web
+    // client before FRE consent.
+    if (!has_prompt_id) {
+      options.fre_completion_wait_mode = glic::FreCompletionWaitMode::kNever;
+    }
+    options.supersede_if_in_progress = true;
+  }
+  if (params->details.conversation_id &&
+      !params->details.conversation_id->empty()) {
     options.target.conversation = glic::ConversationId(
         *params->details.conversation_id, params->details.turn_id);
+  } else if (params->details.invocation_source ==
+             api::glic_private::InvocationSource::kWebContinuity) {
+    options.target.conversation = glic::DefaultConversation();
   } else {
     options.target.conversation = glic::NewConversation();
   }
 
   bool in_new_tab = params->details.in_new_tab.value_or(false);
 
-  if (!params->details.prompt_id || params->details.prompt_id->empty()) {
-    // Promotion page and Web Continuity invocations do not require a prompt ID.
-    // We skip fetching the prompt from the server and proceed directly, passing
-    // nullopt for the prompt.
-    if (params->details.invocation_source ==
-            api::glic_private::InvocationSource::kPromotionPage ||
-        params->details.invocation_source ==
+  if (!has_prompt_id) {
+    if (params->details.invocation_source !=
+            api::glic_private::InvocationSource::kPromotionPage &&
+        params->details.invocation_source !=
             api::glic_private::InvocationSource::kWebContinuity) {
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(&GlicPrivateInvokeFunction::OnPromptRetrieved, this,
-                         std::move(options), params->details.invocation_source,
-                         in_new_tab, params->details.document_id,
-                         extensions::api::glic_private::ErrorCode::kNone,
-                         /*prompt=*/std::nullopt,
-                         /*serialized_metadata=*/std::nullopt));
-      return RespondLater();
-    } else {
       return RespondNow(GetPromptResponseValueAndLog(
           extensions::api::glic_private::ErrorCode::kLocalMissingPromptId));
     }
-  }
-  if (!profile_state.actuation_allowed) {
+  } else if (!profile_state.actuation_allowed) {
     return RespondNow(
         GetPromptResponseValueAndLog(extensions::api::glic_private::ErrorCode::
                                          kLocalGlicActuationNotAllowed));
+  }
+
+  if (params->details.invocation_source ==
+          api::glic_private::InvocationSource::kWebContinuity &&
+      !rfh->ConsumeTransientUserActivation()) {
+    return RespondNow(GetPromptResponseValueAndLog(
+        extensions::api::glic_private::ErrorCode::kLocalMissingUserGesture));
+  }
+
+  if (!has_prompt_id) {
+    // Promotion page and Web Continuity invocations do not require a prompt ID.
+    // We skip fetching the prompt from the server and proceed directly, passing
+    // nullopt for the prompt.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&GlicPrivateInvokeFunction::OnPromptRetrieved, this,
+                       std::move(options), params->details.invocation_source,
+                       in_new_tab, std::move(target_url),
+                       params->details.document_id,
+                       extensions::api::glic_private::ErrorCode::kNone,
+                       /*prompt=*/std::nullopt,
+                       /*serialized_metadata=*/std::nullopt));
+    return RespondLater();
   }
 
   GetPromptFromId(
@@ -575,7 +696,8 @@ ExtensionFunction::ResponseAction GlicPrivateInvokeFunction::Run() {
       InvocationSourceToString(params->details.invocation_source),
       base::BindOnce(&GlicPrivateInvokeFunction::OnPromptRetrieved, this,
                      std::move(options), params->details.invocation_source,
-                     in_new_tab, params->details.document_id));
+                     in_new_tab, std::move(target_url),
+                     params->details.document_id));
 
   return RespondLater();
 }
@@ -584,6 +706,7 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
     glic::GlicInvokeOptions options,
     api::glic_private::InvocationSource invocation_source,
     bool in_new_tab,
+    std::optional<GURL> target_url,
     const std::string& document_id,
     extensions::api::glic_private::ErrorCode result,
     std::optional<std::string> prompt,
@@ -617,6 +740,11 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
   content::RenderFrameHost* rfh = GetRfhForDocumentId(document_id);
   std::optional<extensions::api::glic_private::ErrorCode> validation_error =
       ValidateRenderFrameHost(profile, rfh);
+  if (!validation_error.has_value() &&
+      invocation_source ==
+          api::glic_private::InvocationSource::kWebContinuity) {
+    validation_error = ValidateWebContinuityCaller(profile, rfh);
+  }
   if (validation_error.has_value()) {
     Respond(GetPromptResponseValueAndLog(*validation_error));
     return;
@@ -637,26 +765,6 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
     return;
   }
 
-  if (in_new_tab) {
-    extensions_features::GlicOpenNewTabDisposition disposition =
-        extensions_features::kGlicOpenNewTabDispositionParam.Get();
-    bool open_in_foreground = true;
-    if (disposition ==
-        extensions_features::GlicOpenNewTabDisposition::kBackground) {
-      open_in_foreground = false;
-    } else if (disposition == extensions_features::GlicOpenNewTabDisposition::
-                                  kForegroundIfNotConsented) {
-      api::glic_private::ProfileState profile_state =
-          CreateProfileState(profile, invocation_source);
-      open_in_foreground = !profile_state.is_enabled_and_consented ||
-                           !profile_state.user_enable_actuation_on_web;
-    }
-    options.target.surface = glic::NewTab(
-        tab_interface->GetBrowserWindowInterface(), open_in_foreground);
-  } else {
-    options.target.surface = tab_interface->GetHandle();
-  }
-
   glic::GlicKeyedService* glic_service =
       glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile,
                                                          /*create=*/true);
@@ -665,9 +773,83 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
     return;
   }
 
-  glic_service->InvokeWithAutoSubmit(
-      glic::InvokeWithAutoSubmitPasskeyProvider::GetPassKey(),
-      std::move(options));
+  if (target_url.has_value()) {
+    BrowserWindowInterface* browser_window =
+        tab_interface->GetBrowserWindowInterface();
+    NavigateParams nav_params =
+        browser_window
+            ? NavigateParams(browser_window, *target_url,
+                             ui::PAGE_TRANSITION_LINK)
+            : NavigateParams(profile, *target_url, ui::PAGE_TRANSITION_LINK);
+    // Web continuity handoff always opens new tabs in the foreground so the
+    // destination page and attached Glic panel are immediately visible
+    // regardless of consent state.
+    nav_params.disposition =
+        in_new_tab ? ui::mojom::WindowOpenDisposition::kNewForegroundTab
+                   : ui::mojom::WindowOpenDisposition::kCurrentTab;
+    nav_params.window_action = NavigateParams::WindowAction::kShowWindow;
+    nav_params.source_contents = web_contents;
+    nav_params.initiator_origin = rfh->GetLastCommittedOrigin();
+    nav_params.initiator_frame_token = rfh->GetFrameToken();
+    nav_params.initiator_process_id = rfh->GetProcess()->GetDeprecatedID();
+    nav_params.source_site_instance = rfh->GetSiteInstance();
+    nav_params.is_renderer_initiated = true;
+    nav_params.user_gesture = user_gesture();
+    nav_params.original_user_gesture = user_gesture();
+    rfh = nullptr;
+    web_contents = nullptr;
+    Navigate(&nav_params);
+
+    tabs::TabInterface* target_tab =
+        nav_params.navigated_or_inserted_contents
+            ? tabs::TabInterface::MaybeGetFromContents(
+                  nav_params.navigated_or_inserted_contents.get())
+            : nullptr;
+    if (!target_tab) {
+      Respond(GetPromptResponseValueAndLog(
+          extensions::api::glic_private::ErrorCode::kLocalNoActiveTab));
+      return;
+    }
+    // Target the navigated tab by handle (`is_new = false`) rather than
+    // `glic::NewTab` so `GlicInvokeHandler` opens the side panel immediately
+    // instead of stalling on `WaitForNavigationTask` until the external
+    // destination finishes loading.
+    options.target.surface = target_tab->GetHandle();
+  } else if (in_new_tab) {
+    bool open_in_foreground = true;
+    if (invocation_source !=
+        api::glic_private::InvocationSource::kWebContinuity) {
+      extensions_features::GlicOpenNewTabDisposition disposition =
+          extensions_features::kGlicOpenNewTabDispositionParam.Get();
+      if (disposition ==
+          extensions_features::GlicOpenNewTabDisposition::kBackground) {
+        open_in_foreground = false;
+      } else if (disposition == extensions_features::GlicOpenNewTabDisposition::
+                                    kForegroundIfNotConsented) {
+        api::glic_private::ProfileState profile_state =
+            CreateProfileState(profile, invocation_source);
+        open_in_foreground = !profile_state.is_enabled_and_consented ||
+                             !profile_state.user_enable_actuation_on_web;
+      }
+    }
+    options.target.surface = glic::NewTab(
+        tab_interface->GetBrowserWindowInterface(), open_in_foreground);
+  } else {
+    options.target.surface = tab_interface->GetHandle();
+  }
+
+  if (invocation_source ==
+          api::glic_private::InvocationSource::kWebContinuity &&
+      options.prompts.empty()) {
+    // Promptless web continuity only opens and binds the conversation; calling
+    // `InvokeWithAutoSubmit` without a prompt would send an empty auto-submit
+    // payload to the client.
+    glic_service->Invoke(std::move(options));
+  } else {
+    glic_service->InvokeWithAutoSubmit(
+        glic::InvokeWithAutoSubmitPasskeyProvider::GetPassKey(),
+        std::move(options));
+  }
 
   Respond(GetPromptResponseValueAndLog(
       extensions::api::glic_private::ErrorCode::kNone));

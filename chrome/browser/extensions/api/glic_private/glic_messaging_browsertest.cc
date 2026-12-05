@@ -5,6 +5,7 @@
 #include "base/callback_list.h"
 #include "base/json/json_reader.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
@@ -14,12 +15,17 @@
 #include "chrome/browser/extensions/api/glic_private/glic_private_api_test_base.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/extension_apitest.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
+#include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_helper_metrics.h"
+#include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #if !BUILDFLAG(IS_ANDROID)
@@ -42,12 +48,16 @@
 #include "components/guest_view/browser/guest_view_manager_delegate.h"
 #include "components/guest_view/browser/test_guest_view_manager.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/prerender_host_id.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "extensions/browser/api/extensions_api_client.h"
 #include "extensions/browser/background_script_executor.h"
@@ -98,7 +108,10 @@ content::EvalJsResult ExecuteInvoke(
     const std::string& prompt_id,
     const std::string& invocation_source,
     const std::optional<std::string>& conversation_id = std::nullopt,
-    const std::optional<std::string>& turn_id = std::nullopt) {
+    const std::optional<std::string>& turn_id = std::nullopt,
+    const std::optional<std::string>& target_url = std::nullopt,
+    std::optional<bool> in_new_tab = std::nullopt,
+    int eval_options = content::EXECUTE_SCRIPT_DEFAULT_OPTIONS) {
   std::string extra_fields;
   if (conversation_id) {
     extra_fields +=
@@ -106,6 +119,14 @@ content::EvalJsResult ExecuteInvoke(
   }
   if (turn_id) {
     extra_fields += base::StringPrintf(", turnId: '%s'", turn_id->c_str());
+  }
+  if (target_url) {
+    extra_fields +=
+        base::StringPrintf(", targetUrl: '%s'", target_url->c_str());
+  }
+  if (in_new_tab.has_value()) {
+    extra_fields +=
+        base::StringPrintf(", inNewTab: %s", *in_new_tab ? "true" : "false");
   }
   std::string script = base::StringPrintf(
       R"(
@@ -131,7 +152,7 @@ content::EvalJsResult ExecuteInvoke(
       extension_misc::kGlicExtensionId, prompt_id.c_str(),
       invocation_source.c_str(), extra_fields.c_str());
 
-  return content::EvalJs(target, script);
+  return content::EvalJs(target, script, eval_options);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -325,7 +346,6 @@ IN_PROC_BROWSER_TEST_F(GlicMessagingBrowserTest, InvokeAPI) {
   std::string result_string = result.ExtractString();
   EXPECT_EQ("local-glic-not-enabled", result_string);
 }
-
 
 // Tests that the extension cannot query the state of a tab if the tab's URL
 // indicates a different user account (e.g., authuser=1) than the one the
@@ -1323,9 +1343,10 @@ IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
   ASSERT_TRUE(content::NavigateToURL(
       tab, GURL("https://gemini.google.com/empty.html")));
 
-  glic::MockGlicKeyedService* mock_service = static_cast<glic::MockGlicKeyedService*>(
-      glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
-                                                         /*create=*/true));
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
   ASSERT_TRUE(mock_service);
 
   std::string cid = "c_123";
@@ -1336,8 +1357,202 @@ IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
                      testing::Field(&glic::ConversationId::turn_id,
                                     testing::Eq(std::make_optional(turn_id)))));
 
-  // Expect InvokeWithAutoSubmit to be called with kWebContinuity source and
-  // conversation.
+  // Promptless web-continuity calls `Invoke` (never `InvokeWithAutoSubmit`),
+  // leaves `feature_mode` unset, skips waiting on FRE, supersedes in-progress
+  // invocations, and keeps `pin_on_bind = true`.
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(
+      *mock_service,
+      Invoke(testing::AllOf(
+          testing::Property(
+              &glic::GlicInvokeOptions::GetInvocationSource,
+              testing::Eq(glic::mojom::InvocationSource::kWebContinuity)),
+          testing::Field(&glic::GlicInvokeOptions::feature_mode,
+                         testing::Eq(std::nullopt)),
+          testing::Field(&glic::GlicInvokeOptions::fre_completion_wait_mode,
+                         testing::Eq(glic::FreCompletionWaitMode::kNever)),
+          testing::Field(&glic::GlicInvokeOptions::supersede_if_in_progress,
+                         testing::Eq(true)),
+          testing::Field(&glic::GlicInvokeOptions::pin_on_bind,
+                         testing::Eq(true)),
+          testing::Field(&glic::GlicInvokeOptions::target,
+                         testing::Field(&glic::Target::conversation,
+                                        conversation_matcher)))))
+      .Times(1);
+
+  content::EvalJsResult result =
+      ExecuteInvoke(tab, "", "web-continuity", cid, turn_id);
+  EXPECT_EQ("success", result);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
+                       InvokeWebContinuityWithTargetUrlInNewTab) {
+  content::WebContents* origin_tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(
+      origin_tab, GURL("https://gemini.google.com/empty.html")));
+
+  const std::string capabilities_script = base::StringPrintf(
+      R"(
+      new Promise((resolve) => {
+        chrome.runtime.sendMessage(
+            '%s', {type: 'glicPrivate.getCapabilities', args: {}},
+            (response) => {
+              if (chrome.runtime.lastError) {
+                resolve(chrome.runtime.lastError.message);
+              } else {
+                resolve(JSON.stringify(response));
+              }
+            });
+      })
+      )",
+      extension_misc::kGlicExtensionId);
+  EXPECT_EQ(R"({"supportsInvokeTargetUrl":true})",
+            content::EvalJs(origin_tab, capabilities_script));
+
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
+  ASSERT_TRUE(mock_service);
+
+  const GURL target_url("https://example.com/empty.html");
+  tabs::TabHandle invoked_tab_handle;
+
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(
+      *mock_service,
+      Invoke(testing::AllOf(
+          testing::Property(
+              &glic::GlicInvokeOptions::GetInvocationSource,
+              testing::Eq(glic::mojom::InvocationSource::kWebContinuity)),
+          testing::Field(&glic::GlicInvokeOptions::feature_mode,
+                         testing::Eq(std::nullopt)),
+          testing::Field(&glic::GlicInvokeOptions::fre_completion_wait_mode,
+                         testing::Eq(glic::FreCompletionWaitMode::kNever)),
+          testing::Field(&glic::GlicInvokeOptions::supersede_if_in_progress,
+                         testing::Eq(true)),
+          testing::Field(&glic::GlicInvokeOptions::pin_on_bind,
+                         testing::Eq(true)),
+          testing::Field(
+              &glic::GlicInvokeOptions::target,
+              testing::Field(&glic::Target::conversation,
+                             testing::VariantWith<glic::DefaultConversation>(
+                                 testing::_))))))
+      .WillOnce([&](glic::GlicInvokeOptions options) {
+        const auto* handle =
+            std::get_if<tabs::TabHandle>(&options.target.surface);
+        EXPECT_TRUE(handle);
+        if (handle) {
+          invoked_tab_handle = *handle;
+        }
+        return nullptr;
+      });
+
+  content::TestNavigationObserver nav_observer(target_url);
+  nav_observer.StartWatchingNewWebContents();
+
+  EXPECT_EQ("success", ExecuteInvoke(origin_tab, "", "web-continuity",
+                                     std::nullopt, std::nullopt,
+                                     target_url.spec(), /*in_new_tab=*/true));
+  nav_observer.Wait();
+
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+  content::WebContents* active_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  EXPECT_NE(origin_tab, active_contents);
+  EXPECT_EQ(target_url, active_contents->GetLastCommittedURL());
+
+  tabs::TabInterface* new_tab =
+      tabs::TabInterface::MaybeGetFromContents(active_contents);
+  ASSERT_TRUE(new_tab);
+  EXPECT_EQ(new_tab->GetHandle(), invoked_tab_handle);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
+                       InvokeWebContinuityWithTargetUrlCurrentTab) {
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(
+      tab, GURL("https://gemini.google.com/empty.html")));
+
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
+  ASSERT_TRUE(mock_service);
+
+  const GURL target_url("https://example.com/empty.html");
+  const tabs::TabHandle expected_handle =
+      tabs::TabInterface::MaybeGetFromContents(tab)->GetHandle();
+
+  class NavInitiatorObserver : public content::WebContentsObserver {
+   public:
+    NavInitiatorObserver(content::WebContents* contents, const GURL& expected)
+        : content::WebContentsObserver(contents), expected_(expected) {}
+    void DidStartNavigation(content::NavigationHandle* handle) override {
+      if (handle->GetURL() == expected_) {
+        initiator_origin_ = handle->GetInitiatorOrigin();
+        is_renderer_initiated_ = handle->IsRendererInitiated();
+        has_user_gesture_ = handle->HasUserGesture();
+      }
+    }
+
+    const std::optional<url::Origin>& initiator_origin() const {
+      return initiator_origin_;
+    }
+    std::optional<bool> is_renderer_initiated() const {
+      return is_renderer_initiated_;
+    }
+    std::optional<bool> has_user_gesture() const { return has_user_gesture_; }
+
+   private:
+    const GURL expected_;
+    std::optional<url::Origin> initiator_origin_;
+    std::optional<bool> is_renderer_initiated_;
+    std::optional<bool> has_user_gesture_;
+  } initiator_observer(tab, target_url);
+
+  EXPECT_CALL(*mock_service,
+              Invoke(testing::Field(
+                  &glic::GlicInvokeOptions::target,
+                  testing::Field(&glic::Target::surface,
+                                 testing::VariantWith<tabs::TabHandle>(
+                                     testing::Eq(expected_handle))))))
+      .Times(1);
+
+  content::TestNavigationObserver nav_observer(tab);
+  EXPECT_EQ("success",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", "t_456",
+                          target_url.spec(), /*in_new_tab=*/false));
+  nav_observer.Wait();
+
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+  EXPECT_EQ(target_url, tab->GetLastCommittedURL());
+  EXPECT_EQ(url::Origin::Create(GURL("https://gemini.google.com")),
+            initiator_observer.initiator_origin());
+  EXPECT_EQ(true, initiator_observer.is_renderer_initiated());
+  EXPECT_EQ(true, initiator_observer.has_user_gesture());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
+                       InvokeWebContinuityWithPromptAutoSubmits) {
+  auto interceptor = CreateMockPromptResponseInterceptor("continuity prompt");
+
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(
+      tab, GURL("https://gemini.google.com/empty.html")));
+
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
+  ASSERT_TRUE(mock_service);
+
+  EXPECT_CALL(*mock_service, Invoke(testing::_)).Times(0);
   EXPECT_CALL(
       *mock_service,
       InvokeWithAutoSubmit(
@@ -1346,15 +1561,295 @@ IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
               testing::Property(
                   &glic::GlicInvokeOptions::GetInvocationSource,
                   testing::Eq(glic::mojom::InvocationSource::kWebContinuity)),
-              testing::Field(&glic::GlicInvokeOptions::target,
-                             testing::Field(&glic::Target::conversation,
-                                            conversation_matcher)))))
+              testing::Field(
+                  &glic::GlicInvokeOptions::feature_mode,
+                  testing::Eq(glic::mojom::FeatureMode::kWebContinuity)),
+              testing::Field(
+                  &glic::GlicInvokeOptions::fre_completion_wait_mode,
+                  testing::Eq(glic::FreCompletionWaitMode::kDefault)),
+              testing::Field(&glic::GlicInvokeOptions::prompts,
+                             testing::ElementsAre("continuity prompt")))))
       .Times(1);
 
-  // We don't need a prompt ID for web-continuity.
-  content::EvalJsResult result =
-      ExecuteInvoke(tab, "", "web-continuity", cid, turn_id);
-  EXPECT_EQ("success", result);
+  EXPECT_EQ("success", ExecuteInvoke(tab, "p1", "web-continuity", "c_123"));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
+                       RejectsMissingUserGesture) {
+  base::HistogramTester histogram_tester;
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(
+      tab, GURL("https://gemini.google.com/empty.html")));
+
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
+  ASSERT_TRUE(mock_service);
+  EXPECT_CALL(*mock_service, Invoke(testing::_)).Times(0);
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+
+  EXPECT_EQ("local-missing-user-gesture",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", "t_456",
+                          "https://example.com/empty.html", /*in_new_tab=*/true,
+                          content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+  histogram_tester.ExpectUniqueSample(
+      "Glic.PrivateApi.PromptRetrievalResult",
+      /*sample=*/17,  // kLocalMissingUserGesture
+      1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
+                       InvokeWebContinuityConsumesUserGestureOnReplay) {
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(
+      tab, GURL("https://gemini.google.com/empty.html")));
+
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
+  ASSERT_TRUE(mock_service);
+  EXPECT_CALL(*mock_service, Invoke(testing::_)).Times(1);
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+
+  // Fire two `web-continuity` invoke messages inside a single user gesture.
+  // Synchronous consumption of transient user activation in
+  // `GlicPrivateInvokeFunction::Run()` ensures only the first succeeds and the
+  // replayed second call is rejected with `local-missing-user-gesture`.
+  std::string script = base::StringPrintf(
+      R"(
+      (async () => {
+        const sendInvoke = (targetUrl) => new Promise((resolve) => {
+          chrome.runtime.sendMessage(
+              '%s', {type: 'glicPrivate.invoke', args: {
+                promptId: '',
+                invocationSource: 'web-continuity',
+                conversationId: 'c_123',
+                turnId: 't_456',
+                targetUrl,
+                inNewTab: true,
+              }}, () => {
+                if (chrome.runtime.lastError) {
+                  resolve(chrome.runtime.lastError.message);
+                } else {
+                  resolve('success');
+                }
+              });
+        });
+        const results = await Promise.all([
+          sendInvoke('https://example.com/empty.html?first'),
+          sendInvoke('https://example.com/empty.html?second'),
+        ]);
+        return results.join(',');
+      })()
+      )",
+      extension_misc::kGlicExtensionId);
+
+  EXPECT_EQ("success,local-missing-user-gesture", content::EvalJs(tab, script));
+  EXPECT_EQ(2, browser()->tab_strip_model()->count());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
+                       RejectsNonGeminiOriginAndSubframes) {
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
+  ASSERT_TRUE(mock_service);
+  EXPECT_CALL(*mock_service, Invoke(testing::_)).Times(0);
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  // 1. A non-Gemini `externally_connectable` origin (www.google.com) can
+  // connect to the extension, but must be rejected for `web-continuity`.
+  ASSERT_TRUE(
+      content::NavigateToURL(tab, GURL("https://www.google.com/empty.html")));
+  EXPECT_EQ("local-invalid-document-id",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", "t_456",
+                          "https://example.com/empty.html",
+                          /*in_new_tab=*/true));
+
+  // 2. A subframe embedded inside gemini.google.com must also be rejected for
+  // `web-continuity` (top-level main frame required).
+  ASSERT_TRUE(content::NavigateToURL(
+      tab, GURL("https://gemini.google.com/iframe.html")));
+  ASSERT_TRUE(content::NavigateIframeToURL(
+      tab, "test", GURL("https://gemini.google.com/empty.html")));
+  content::RenderFrameHost* subframe =
+      content::ChildFrameAt(tab->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(subframe);
+  EXPECT_EQ("local-invalid-document-id",
+            ExecuteInvoke(subframe, "", "web-continuity", "c_123", "t_456",
+                          "https://example.com/empty.html",
+                          /*in_new_tab=*/true));
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+
+  // 3. Configuring `prefs::kGlicWebContinuityOriginatingHostUrlPreset` allows
+  // a custom HTTPS development origin.
+  g_browser_process->local_state()->SetString(
+      glic::prefs::kGlicWebContinuityOriginatingHostUrlPreset,
+      "https://www.google.com/");
+  ASSERT_TRUE(
+      content::NavigateToURL(tab, GURL("https://www.google.com/empty.html")));
+  EXPECT_CALL(*mock_service, Invoke(testing::_)).Times(1);
+  EXPECT_EQ("success", ExecuteInvoke(tab, "", "web-continuity", "c_123"));
+  g_browser_process->local_state()->ClearPref(
+      glic::prefs::kGlicWebContinuityOriginatingHostUrlPreset);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
+                       RejectsInvalidTargetUrl) {
+  base::HistogramTester histogram_tester;
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(
+      tab, GURL("https://gemini.google.com/empty.html")));
+
+  glic::MockGlicKeyedService* mock_service =
+      static_cast<glic::MockGlicKeyedService*>(
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                             /*create=*/true));
+  ASSERT_TRUE(mock_service);
+  EXPECT_CALL(*mock_service, Invoke(testing::_)).Times(0);
+  EXPECT_CALL(*mock_service, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+
+  // Non-HTTPS scheme.
+  EXPECT_EQ("local-invalid-target-url",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", std::nullopt,
+                          "http://example.com/empty.html",
+                          /*in_new_tab=*/true));
+  // Empty string.
+  EXPECT_EQ("local-invalid-target-url",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", std::nullopt, "",
+                          /*in_new_tab=*/true));
+  // Unparsable URL.
+  EXPECT_EQ("local-invalid-target-url",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", std::nullopt,
+                          "not a valid url", /*in_new_tab=*/true));
+  // Exceeds 1024-character raw limit.
+  const std::string long_url = "https://example.com/" + std::string(1010, 'a');
+  EXPECT_EQ("local-invalid-target-url",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", std::nullopt,
+                          long_url, /*in_new_tab=*/true));
+  // Within raw 1024-character limit, but exceeds 1024 characters after GURL
+  // percent-encoding canonicalization (` ` -> `%20`, with a trailing non-space
+  // character so `url::TrimURL` does not strip trailing ASCII spaces).
+  const std::string canonicalized_long_url =
+      "https://example.com/" + std::string(350, ' ') + "x";
+  ASSERT_LE(canonicalized_long_url.size(), 1024u);
+  EXPECT_EQ("local-invalid-target-url",
+            ExecuteInvoke(tab, "", "web-continuity", "c_123", std::nullopt,
+                          canonicalized_long_url, /*in_new_tab=*/true));
+  // Combining `targetUrl` with `promptId` is disallowed.
+  EXPECT_EQ("local-invalid-target-url",
+            ExecuteInvoke(tab, "p1", "web-continuity", "c_123", std::nullopt,
+                          "https://example.com/empty.html",
+                          /*in_new_tab=*/true));
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+  histogram_tester.ExpectUniqueSample("Glic.PrivateApi.PromptRetrievalResult",
+                                      /*sample=*/18,  // kLocalInvalidTargetUrl
+                                      6);
+}
+
+class GlicWebContinuityEndToEndBrowserTest
+    : public glic::GlicBrowserTestMixin<GlicPrivateApiTestBase> {
+ public:
+  GlicWebContinuityEndToEndBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{extensions_features::kApiGlicPrivate, {}},
+         {extensions_features::kApiGlicAccessFromWebContinuity, {}},
+         {extensions_features::kApiGlicAccessFromPromotionPage, {}}},
+        {});
+  }
+
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    glic::GlicBrowserTestMixin<
+        GlicPrivateApiTestBase>::SetUpBrowserContextKeyedServices(context);
+    ChromeSigninClientFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                                     &test_url_loader_factory_));
+  }
+
+  void SetUpOnMainThread() override {
+    glic::GlicBrowserTestMixin<GlicPrivateApiTestBase>::SetUpOnMainThread();
+    auto* identity_manager = IdentityManagerFactory::GetForProfile(profile());
+    CoreAccountInfo primary =
+        identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+    ASSERT_FALSE(primary.IsEmpty());
+    identity_adaptor_ =
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile());
+    identity_adaptor_->identity_test_env()->SetTestURLLoaderFactory(
+        &test_url_loader_factory_);
+    identity_adaptor_->identity_test_env()->SetCookieAccounts(
+        {{primary.email, primary.gaia}});
+    identity_adaptor_->identity_test_env()->SetAutomaticIssueOfAccessTokens(
+        true);
+  }
+
+  void TearDownOnMainThread() override {
+    identity_adaptor_.reset();
+    glic::GlicBrowserTestMixin<GlicPrivateApiTestBase>::TearDownOnMainThread();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> identity_adaptor_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicWebContinuityEndToEndBrowserTest,
+    UnconsentedNewTabAttachesAutoPinsAndRecordsWebHandoffMetric) {
+  base::HistogramTester histogram_tester;
+
+  // Mark the profile as unconsented (`kNotStarted`) to verify `kWebContinuity`
+  // opens the panel without stalling on FRE completion (`kNever`).
+  glic::SetFRECompletion(profile(), glic::prefs::FreStatus::kNotStarted);
+  ASSERT_FALSE(glic::GlicEnabling::HasConsentedForProfile(profile()));
+
+  ASSERT_TRUE(content::NavigateToURL(
+      GetActiveWebContents(), GURL("https://gemini.google.com/empty.html")));
+
+  // Rejects `targetUrl` on non-`web-continuity` invocation sources.
+  EXPECT_EQ(
+      "local-invalid-target-url",
+      ExecuteInvoke(GetActiveWebContents(), "", "promotion-page", std::nullopt,
+                    std::nullopt, "https://example.com/empty.html",
+                    /*in_new_tab=*/true));
+
+  const GURL target_url("https://example.com/empty.html");
+  content::TestNavigationObserver nav_observer(target_url);
+  nav_observer.StartWatchingNewWebContents();
+
+  EXPECT_EQ("success",
+            ExecuteInvoke(GetActiveWebContents(), "", "web-continuity", "c_123",
+                          "t_456", target_url.spec(), /*in_new_tab=*/true));
+  nav_observer.Wait();
+
+  ASSERT_EQ(2, GetTabListInterface()->GetTabCount());
+  tabs::TabInterface* new_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(new_tab);
+  EXPECT_EQ(target_url, new_tab->GetContents()->GetLastCommittedURL());
+
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen(new_tab));
+  EXPECT_EQ("c_123", instance->conversation_id());
+  EXPECT_TRUE(instance->GetSharingManager()->IsTabPinned(new_tab->GetHandle()));
+
+  SimulateUserInputSubmitted(instance);
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Instance.AutoOpenedPanel.FirstAction.WebHandoff",
+      glic::DaisyChainFirstAction::kInputSubmitted, 1);
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID)

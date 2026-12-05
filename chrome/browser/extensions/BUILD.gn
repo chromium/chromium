@@ -2594,6 +2594,7 @@ source_set("browser_tests") {
     "//chrome/browser/feedback",
     "//chrome/browser/gcm",
     "//chrome/browser/glic",
+    "//chrome/browser/glic:glic_metrics",
     "//chrome/browser/glic/test_support",
     "//chrome/browser/infobars",
     "//chrome/browser/lifetime:termination_notification",

@@ -23,6 +23,13 @@ chrome.runtime.onMessageExternal.addListener(
         throw new Error('missing documentId');
       }
 
+      // Advertise extension-level forwarding capabilities so Gemini Web can
+      // detect older Chrome builds whose `background.ts` would otherwise drop
+      // `targetUrl` silently before WebIDL schema validation.
+      if (message && message.type === 'glicPrivate.getCapabilities') {
+        return {supportsInvokeTargetUrl: true};
+      }
+
       if (message && message.type === 'glicPrivate.getState') {
         const state =
             await chrome.glicPrivate.getState(sender.documentId, message.args);
@@ -42,6 +49,9 @@ chrome.runtime.onMessageExternal.addListener(
         if (!details.invocationSource) {
           throw new Error('missing invocationSource');
         }
+        // Keep zero `await` points before calling `chrome.glicPrivate.invoke()`
+        // so `ScopedWorkerInteraction` in `DeliverMessageToWorker` stays on the
+        // stack and preserves `ExtensionFunction::user_gesture()`.
         return await chrome.glicPrivate.invoke({
           promptId: details.promptId,
           invocationSource: details.invocationSource,
@@ -49,6 +59,7 @@ chrome.runtime.onMessageExternal.addListener(
           inNewTab: details.inNewTab,
           conversationId: details.conversationId,
           turnId: details.turnId,
+          targetUrl: details.targetUrl,
         });
       }
 

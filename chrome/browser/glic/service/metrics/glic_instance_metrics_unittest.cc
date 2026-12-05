@@ -25,7 +25,9 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/provider_features.h"
+#include "chrome/browser/glic/service/glic_instance_helper.h"
 #include "chrome/browser/glic/service/glic_state_tracker.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_helper_metrics.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/glic/test_support/structured_metrics_test_util.h"
@@ -5884,6 +5886,23 @@ TEST_F(GlicInstanceMetricsGeicFreTest, EnterpriseGeicOnboardingDismissed) {
       "Glic.Enterprise.Fre.TotalTime.Dismissed.Onboarding", 1);
   histogram_tester_.ExpectTotalCount(
       "Glic.Consumer.Fre.TotalTime.Dismissed.Onboarding", 0);
+}
+
+TEST_F(GlicInstanceMetricsTest,
+       OnShowInSidePanel_WebContinuityMarksTabAsWebHandoffDaisyChained) {
+  EXPECT_CALL(mock_tab_, GetTabHandle()).WillRepeatedly(testing::Return(1));
+  EXPECT_CALL(mock_tab_, GetContents())
+      .WillRepeatedly(testing::Return(nullptr));
+  GlicInstanceHelper helper(&mock_tab_);
+
+  metrics_.OnOpen(mojom::InvocationSource::kWebContinuity,
+                  ShowOptions::ForSidePanel(mock_tab_));
+  metrics_.OnShowInSidePanel(&mock_tab_);
+  helper.OnDaisyChainAction(DaisyChainFirstAction::kInputSubmitted);
+
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.Instance.AutoOpenedPanel.FirstAction.WebHandoff",
+      DaisyChainFirstAction::kInputSubmitted, 1);
 }
 
 }  // namespace glic

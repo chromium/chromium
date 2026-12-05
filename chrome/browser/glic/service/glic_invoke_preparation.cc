@@ -148,6 +148,7 @@ bool HasSpecialCaseWebFre(const GlicInvokeOptions& options) {
   }
   switch (options.GetInvocationSource()) {
     case mojom::InvocationSource::kNavigationCapture:
+    case mojom::InvocationSource::kWebContinuity:
     case mojom::InvocationSource::kUniversalCart:
     case mojom::InvocationSource::kPasswordChange:
     case mojom::InvocationSource::kIndigoPageAction:

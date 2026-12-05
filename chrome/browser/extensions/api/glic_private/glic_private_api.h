@@ -6,11 +6,13 @@
 #define CHROME_BROWSER_EXTENSIONS_API_GLIC_PRIVATE_GLIC_PRIVATE_API_H_
 
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/common/extensions/api/glic_private.h"
 #include "extensions/browser/extension_function.h"
+#include "url/gurl.h"
 
 namespace extensions {
 
@@ -66,6 +68,7 @@ class GlicPrivateInvokeFunction : public GlicPrivateFunction {
       glic::GlicInvokeOptions options,
       api::glic_private::InvocationSource invocation_source,
       bool in_new_tab,
+      std::optional<GURL> target_url,
       const std::string& document_id,
       extensions::api::glic_private::ErrorCode result,
       std::optional<std::string> prompt,

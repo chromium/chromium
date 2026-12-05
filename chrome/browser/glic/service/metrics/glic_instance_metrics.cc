@@ -872,7 +872,8 @@ void GlicInstanceMetrics::OnShowInSidePanel(tabs::TabInterface* tab) {
 
   if (auto* helper = GlicInstanceHelper::From(tab)) {
     if (last_invocation_source_ ==
-        mojom::InvocationSource::kNavigationCapture) {
+            mojom::InvocationSource::kNavigationCapture ||
+        last_invocation_source_ == mojom::InvocationSource::kWebContinuity) {
       helper->SetIsDaisyChained(DaisyChainSource::kWebHandoff);
     } else if (last_invocation_source_ ==
                mojom::InvocationSource::kAutoOpenedForPdf) {

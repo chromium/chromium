@@ -1161,6 +1161,8 @@ chromium-metrics-reviews@google.com.
   <int value="14" label="LocalNoBoundTabs"/>
   <int value="15" label="LocalTabNotInWindow"/>
   <int value="16" label="LocalGlicAccessFromPageDisabled"/>
+  <int value="17" label="LocalMissingUserGesture"/>
+  <int value="18" label="LocalInvalidTargetUrl"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/extensions/api/glic_private/glic_private_api.cc:GlicPrivateApiStatusCodeHistogramValue) -->

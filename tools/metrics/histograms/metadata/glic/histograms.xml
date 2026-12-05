@@ -2586,7 +2586,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     <variant name="NewTab" summary="clicking a link that opens a new tab"/>
     <variant name="TabContents" summary="clicking a link in the main tab"/>
     <variant name="WebHandoff"
-        summary="opened via navigation capture / web handoff"/>
+        summary="opened via navigation capture or Gemini Web continuity
+                 link-out"/>
   </token>
 <!-- LINT.ThenChange(//chrome/browser/glic/service/metrics/metrics_types.h:DaisyChainSource) -->
 
