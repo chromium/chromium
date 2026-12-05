@@ -82,7 +82,10 @@
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/java_script_feature.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -128,6 +131,7 @@
                                (std::optional<autofill::LocalFrameToken>)
                                    localFrameToken;
 - (CGRect)visibleWebViewportRectForTesting;
+- (void)updateSnapshotWithCallback:(void (^)(UIImage*))callback;
 @end
 
 // Lightweight test doubles for CRWWebViewScrollViewProxy and CRWWebViewProxy to
@@ -174,6 +178,41 @@ std::string EncodeScreenshot(UIImage* image) {
   return base::SysNSStringToUTF8(
       [UIImagePNGRepresentation(image) base64EncodedStringWithOptions:0]);
 }
+
+// Secret text shown on the victim page in cross-navigation tests.
+constexpr char kVictimSecret[] = "VICTIM-SECRET-4242";
+
+// Text shown on the attacker page in cross-navigation tests.
+constexpr char kAttackerText[] = "Attacker page text";
+
+// `PageContext` test IDs of the victim and attacker pages in cross-navigation
+// tests.
+constexpr char kVictimPageId[] = "victim";
+constexpr char kAttackerPageId[] = "attacker";
+
+// Extraction timeout far longer than any test wait, so that a request with a
+// held snapshot only completes when the test releases it.
+constexpr base::TimeDelta kNeverTimeOut = base::Minutes(10);
+
+// Attacker page script from the bug report: uses the extraction nonce attribute
+// written into the shared DOM as a "content captured, completion pending"
+// signal and reacts by navigating back to the previous (victim) page. It
+// matches the nonce attributes of both the refactored extractor
+// (`data-__gCrWeb-annotatedPageContent-processed`) and the legacy one
+// (`data-__gCrWeb-innerText-processed`). Names are matched in lowercase because
+// HTML documents lowercase attribute names set through `setAttribute`.
+constexpr char kNonceTriggeredBackNavigationScript[] = R"(
+<script>
+  new MutationObserver((mutations, observer) => {
+    if (mutations.some(
+            m => m.attributeName &&
+                 m.attributeName.startsWith('data-__gcrweb-') &&
+                 m.attributeName.endsWith('-processed'))) {
+      observer.disconnect();
+      history.back();
+    }
+  }).observe(document.documentElement, {attributes: true, subtree: true});
+</script>)";
 
 // Corresponds to MASKED_TEXT_LENGTH in
 // resources/annotated_page_content_extraction.ts.
@@ -295,6 +334,36 @@ const optimization_guide::proto::ContentNode* FindFirstFormControlNode(
 }
 
 }  // namespace
+
+// A `PageContextWrapper` that holds its snapshot capture without invoking the
+// callback, letting tests keep an async extraction task pending
+// deterministically.
+@interface SnapshotHoldingPageContextWrapper : PageContextWrapper
+// Whether a snapshot capture is currently being held.
+@property(nonatomic, readonly, getter=isSnapshotHeld) BOOL snapshotHeld;
+// Completes the held snapshot capture with a 1x1 image.
+- (void)releaseHeldSnapshot;
+@end
+
+@implementation SnapshotHoldingPageContextWrapper {
+  void (^_heldSnapshotCallback)(UIImage*);
+}
+
+- (BOOL)isSnapshotHeld {
+  return _heldSnapshotCallback != nil;
+}
+
+- (void)updateSnapshotWithCallback:(void (^)(UIImage*))callback {
+  _heldSnapshotCallback = callback;
+}
+
+- (void)releaseHeldSnapshot {
+  CHECK(_heldSnapshotCallback);
+  void (^callback)(UIImage*) = _heldSnapshotCallback;
+  _heldSnapshotCallback = nil;
+  callback(UIImageWithSizeAndSolidColor({1, 1}, UIColor.blackColor));
+}
+@end
 
 // Version of AutofillManager that caches the FormData it receives so we can
 // examine them. The public API deals with FormStructure, the post-parsing
@@ -467,6 +536,76 @@ class PageContextWrapperTest : public PlatformTest,
     }
   }
 
+  // Waits until `url` is committed and has finished loading.
+  // Uses `TestTimeouts::action_max_timeout()` because real `WKWebView`
+  // navigations on freshly booted iOS simulators can stall in WebKit's
+  // out-of-process `WebContent`/`Networking` XPC daemons for >10s.
+  [[nodiscard]] bool WaitForCommittedUrl(const GURL& url) {
+    GURL expected_url = url;
+    web::WebState* state = web_state();
+    return base::test::ios::WaitUntilConditionOrTimeout(
+        TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^{
+          return state->GetLastCommittedURL() == expected_url &&
+                 !state->IsLoading();
+        });
+  }
+
+  // URL of the victim page registered by `LoadVictimThenAttackerPage()`.
+  GURL VictimUrl() { return page_helper_->GetUrlForId(kVictimPageId); }
+
+  // URL of the attacker page registered by `LoadVictimThenAttackerPage()`.
+  GURL AttackerUrl() { return page_helper_->GetUrlForId(kAttackerPageId); }
+
+  // Configures `fake_web_state()` as a visible HTML page with a
+  // `FakeNavigationManager` committed to `committed_item`. Returns the raw
+  // `FakeNavigationManager*` owned by `fake_web_state()`.
+  web::FakeNavigationManager* ConfigureFakeWebStateForNavigation(
+      web::NavigationItem* committed_item) {
+    auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+    navigation_manager->SetLastCommittedItem(committed_item);
+    web::FakeNavigationManager* navigation_manager_ptr =
+        navigation_manager.get();
+    fake_web_state()->SetNavigationManager(std::move(navigation_manager));
+    fake_web_state()->SetCurrentURL(committed_item->GetURL());
+    fake_web_state()->SetVisibleURL(committed_item->GetURL());
+    fake_web_state()->SetContentsMimeType("text/html");
+    fake_web_state()->WasShown();
+    return navigation_manager_ptr;
+  }
+
+  // Simulates a main-frame navigation committing `committed_item` on
+  // `fake_web_state()`.
+  void CommitFakeNavigation(web::FakeNavigationManager* navigation_manager,
+                            web::NavigationItem* committed_item) {
+    web::FakeNavigationContext context;
+    context.SetWebState(fake_web_state());
+    context.SetUrl(committed_item->GetURL());
+    fake_web_state()->OnNavigationStarted(&context);
+    navigation_manager->SetLastCommittedItem(committed_item);
+    fake_web_state()->SetCurrentURL(committed_item->GetURL());
+    fake_web_state()->SetVisibleURL(committed_item->GetURL());
+    context.SetHasCommitted(true);
+    fake_web_state()->OnNavigationFinished(&context);
+  }
+
+  // Loads a victim page containing `kVictimSecret`, then the cross-origin
+  // `attacker_page`, so that the victim page is the previous history entry
+  // the attacker can return to (e.g. with `history.back()`).
+  void LoadVictimThenAttackerPage(
+      std::unique_ptr<HtmlComponent> attacker_page) {
+    cross_navigation_pages_ = HtmlPage(
+        "Setup",
+        Iframe(TestOrigin::kMain,
+               HtmlPage("Victim", Paragraph(std::string(kVictimSecret))),
+               kVictimPageId),
+        Iframe(TestOrigin::kCrossA, std::move(attacker_page), kAttackerPageId));
+    page_helper_->Build(cross_navigation_pages_);
+    web::test::LoadUrl(web_state(), VictimUrl());
+    ASSERT_TRUE(WaitForCommittedUrl(VictimUrl()));
+    web::test::LoadUrl(web_state(), AttackerUrl());
+    ASSERT_TRUE(WaitForCommittedUrl(AttackerUrl()));
+  }
+
   // Runs the PageContextWrapper with a default configuration. Use this when the
   // test does not require specific configuration options.
   PageContextWrapperCallbackResponse RunPageContextWrapper(
@@ -636,12 +775,16 @@ class PageContextWrapperTest : public PlatformTest,
   base::ScopedTempDir temp_dir_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<web::WebState> web_state_;
+  // Pages registered by `LoadVictimThenAttackerPage()`. The test servers'
+  // request handlers are keyed by these components, so they must outlive the
+  // servers (hence declared before them).
+  std::unique_ptr<HtmlComponent> cross_navigation_pages_;
+  std::unique_ptr<PageContext> page_helper_;
   net::EmbeddedTestServer test_server_;
   net::EmbeddedTestServer xorigin_test_server_;
   net::EmbeddedTestServer xorigin_test_server_b_;
   net::EmbeddedTestServer xorigin_test_server_c_;
   std::unique_ptr<FakeWebStateForFailureTest> fake_web_state_;
-  std::unique_ptr<PageContext> page_helper_;
   std::unique_ptr<PrefService> prefs_;
   std::unique_ptr<autofill::TestAutofillClientIOS> autofill_client_;
   AutofillAgent* autofill_agent_;
@@ -12014,6 +12157,125 @@ TEST_P(PageContextWrapperTest,
   EXPECT_NE(stale_token, second_token);
   EXPECT_NE(stale_token, reload_token);
   EXPECT_FALSE(lookup_local_token(stale_token).has_value());
+}
+
+// Tests that `PageContextWrapper` rejects extraction with `kGenericError` when
+// the page navigates to another entry after the wrapper is constructed on the
+// attacker page (latching its url and title), rather than pairing the
+// attacker's identity with the new page's content and screenshot.
+TEST_P(PageContextWrapperTest, RejectsCrossNavigationBeforeExtraction) {
+  auto attacker_item = web::NavigationItem::Create();
+  attacker_item->SetURL(GURL("https://attacker.test/"));
+  auto victim_item = web::NavigationItem::Create();
+  victim_item->SetURL(GURL("https://victim.test/"));
+  web::FakeNavigationManager* navigation_manager =
+      ConfigureFakeWebStateForNavigation(attacker_item.get());
+
+  base::test::TestFuture<PageContextWrapperCallbackResponse> future;
+  PageContextWrapper* wrapper =
+      [[PageContextWrapper alloc] initWithWebState:fake_web_state()
+                                completionCallback:future.GetCallback()];
+  wrapper.shouldGetAnnotatedPageContent = YES;
+  wrapper.shouldGetInnerText = YES;
+  wrapper.shouldGetSnapshot = YES;
+
+  CommitFakeNavigation(navigation_manager, victim_item.get());
+
+  [wrapper populatePageContextFieldsAsync];
+  // The request fails synchronously at the start of extraction.
+  EXPECT_TRUE(future.IsReady());
+
+  PageContextWrapperCallbackResponse response = future.Take();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kGenericError);
+}
+
+// Tests that `PageContextWrapper` rejects extraction with `kGenericError` when
+// another history entry commits while an async extraction task (here a held
+// snapshot) is still pending.
+TEST_P(PageContextWrapperTest, RejectsNavigationCommittedDuringExtraction) {
+  auto attacker_item = web::NavigationItem::Create();
+  attacker_item->SetURL(GURL("https://attacker.test/"));
+  auto victim_item = web::NavigationItem::Create();
+  victim_item->SetURL(GURL("https://victim.test/"));
+  web::FakeNavigationManager* navigation_manager =
+      ConfigureFakeWebStateForNavigation(attacker_item.get());
+
+  base::test::TestFuture<PageContextWrapperCallbackResponse> future;
+  SnapshotHoldingPageContextWrapper* wrapper =
+      [[SnapshotHoldingPageContextWrapper alloc]
+            initWithWebState:fake_web_state()
+          completionCallback:future.GetCallback()];
+  wrapper.shouldGetSnapshot = YES;
+
+  [wrapper populatePageContextFieldsAsyncWithTimeout:kNeverTimeOut];
+  ASSERT_TRUE(wrapper.snapshotHeld);
+
+  CommitFakeNavigation(navigation_manager, victim_item.get());
+  [wrapper releaseHeldSnapshot];
+
+  PageContextWrapperCallbackResponse response = future.Take();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kGenericError);
+}
+
+// Tests that a navigation that never commits (e.g. one that becomes a
+// download) during extraction does not reject the request, since the
+// committed history entry is unchanged.
+TEST_P(PageContextWrapperTest, IgnoresUncommittedNavigationDuringExtraction) {
+  auto attacker_item = web::NavigationItem::Create();
+  attacker_item->SetURL(GURL("https://attacker.test/"));
+  ConfigureFakeWebStateForNavigation(attacker_item.get());
+
+  base::test::TestFuture<PageContextWrapperCallbackResponse> future;
+  SnapshotHoldingPageContextWrapper* wrapper =
+      [[SnapshotHoldingPageContextWrapper alloc]
+            initWithWebState:fake_web_state()
+          completionCallback:future.GetCallback()];
+  wrapper.shouldGetSnapshot = YES;
+
+  [wrapper populatePageContextFieldsAsyncWithTimeout:kNeverTimeOut];
+  ASSERT_TRUE(wrapper.snapshotHeld);
+
+  web::FakeNavigationContext download_context;
+  download_context.SetWebState(fake_web_state());
+  download_context.SetUrl(GURL("https://attacker.test/file.zip"));
+  download_context.SetIsDownload(true);
+  fake_web_state()->OnNavigationStarted(&download_context);
+  fake_web_state()->OnNavigationFinished(&download_context);
+  [wrapper releaseHeldSnapshot];
+
+  PageContextWrapperCallbackResponse response = future.Take();
+  EXPECT_TRUE(response.has_value());
+}
+
+// Tests that `PageContextWrapper` rejects extraction with `kGenericError` when
+// the page itself navigates mid-flight using only attacker-controlled levers:
+// it observes the extraction nonce attribute in the shared DOM and calls
+// `history.back()` to the victim page. The snapshot is held until the victim
+// page has committed, so the request can only complete after the navigation,
+// which keeps the test free of timing races.
+TEST_P(PageContextWrapperTest, RejectsAttackerTriggeredBackNavigation) {
+  ASSERT_NO_FATAL_FAILURE(LoadVictimThenAttackerPage(
+      HtmlPage("Attacker", Paragraph(std::string(kAttackerText)),
+               RawHtml(std::string(kNonceTriggeredBackNavigationScript)))));
+
+  base::test::TestFuture<PageContextWrapperCallbackResponse> future;
+  SnapshotHoldingPageContextWrapper* wrapper =
+      [[SnapshotHoldingPageContextWrapper alloc]
+            initWithWebState:web_state()
+          completionCallback:future.GetCallback()];
+  wrapper.shouldGetAnnotatedPageContent = YES;
+  wrapper.shouldGetSnapshot = YES;
+
+  [wrapper populatePageContextFieldsAsyncWithTimeout:kNeverTimeOut];
+  ASSERT_TRUE(WaitForCommittedUrl(VictimUrl()));
+  ASSERT_TRUE(wrapper.snapshotHeld);
+  [wrapper releaseHeldSnapshot];
+
+  PageContextWrapperCallbackResponse response = future.Take();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kGenericError);
 }
 
 INSTANTIATE_TEST_SUITE_P(,
