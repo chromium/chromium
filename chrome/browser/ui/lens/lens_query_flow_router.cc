@@ -1146,7 +1146,7 @@ LensQueryFlowRouter::CreateContextualInputData(
       !ShouldPopulateFullPageContext()) {
     contextual_input_data->primary_content_type = lens::MimeType::kImage;
     contextual_input_data->tab_session_id = std::nullopt;
-    contextual_input_data->page_url = GURL();
+    contextual_input_data->page_url = std::nullopt;
     contextual_input_data->page_title = std::nullopt;
     contextual_input_data->context_input = std::vector<lens::ContextualInput>();
   } else {
