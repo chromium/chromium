@@ -48,6 +48,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -145,8 +146,11 @@ void StopPendingMainFrameNavigation(content::WebContents* contents) {
 
 ActorTask::ActorControlledTabState::ActorControlledTabState(
     ActorTask* task,
+    ActorSurfaceHandle actor_surface_handle,
     bool stop_task_on_detach)
-    : task(task), stop_task_on_detach(stop_task_on_detach) {}
+    : task(task),
+      actor_surface_handle(actor_surface_handle),
+      stop_task_on_detach(stop_task_on_detach) {}
 ActorTask::ActorControlledTabState::~ActorControlledTabState() {
   // Stop observing the Webcontents immediately to prevent reentrant calls to
   // OnVisibilityChanged() when other members (e.g. `actuation_runner`) are
@@ -177,6 +181,11 @@ void ActorTask::ActorControlledTabState::OnVisibilityChanged(
   }
   task->UpdateVisibilityTimes();
   task->RecomputeHasVisibleTab();
+}
+
+void ActorTask::ActorControlledTabState::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  task->OnNavigationFinishedOnSurface(actor_surface_handle, *navigation_handle);
 }
 
 ActorTask::ActorTask(base::PassKey<ActorKeyedService, ActorTask>,
@@ -673,6 +682,12 @@ void ActorTask::Uninterrupt(State resumed_state) {
       }
       if (contents) {
         JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*contents);
+        // Re-attach if the user's navigation detached `controlled_state`.
+        if (!controlled_state->web_contents()) {
+          DidContentsEnterActorControl(controlled_state.get(), contents);
+        }
+        // The user may have navigated while in control.
+        RecordHistoryEntryReachedByTask(actor_surface_handle, *contents);
       }
     }
   }
@@ -804,7 +819,8 @@ void ActorTask::AddActorSurface(ActorSurfaceHandle actor_surface_handle,
 
   controlled_tabs_.emplace(
       actor_surface_handle,
-      std::make_unique<ActorControlledTabState>(this, stop_task_on_detach));
+      std::make_unique<ActorControlledTabState>(this, actor_surface_handle,
+                                                stop_task_on_detach));
   last_actuated_tab_ = actor_surface_handle;
 
   StopPendingMainFrameNavigation(actor_surface->GetWebContents());
@@ -847,10 +863,8 @@ void ActorTask::OnActorSurfacePromoted(
                            actor_surface_handle.GetTabHandle().raw_value())
           .Build());
 
-  // Outside actor control, `DidTabEnterActorControl()` does this on resume.
-  if (IsActingOnActorSurface(actor_surface_handle)) {
-    ObserveTabDiscard(*state, *tab);
-  }
+  // Discards are observed for as long as the surface is in the task.
+  ObserveTabDiscard(*state, *tab);
   NotifyUiOfAddedTab(tab_handle, base::DoNothing());
   // The delegate already got `OnTabAddedToTask()` when the surface was added,
   // and hears about the new visible tab through
@@ -896,12 +910,14 @@ void ActorTask::HandleDiscardContents(tabs::TabInterface* tab,
   const ActorSurfaceHandle actor_surface_handle =
       ActorSurfaceHandle::From(tab->GetHandle());
   CHECK(controlled_tabs_.contains(actor_surface_handle));
-  if (!IsUnderActorControl()) {
-    // The observer should only be attached when we're under actor control.
-    NOTREACHED();
+  // Also called while the user controls the task, e.g. when paused.
+  RemapHistoryEntriesReachedByTask(actor_surface_handle, *old_contents,
+                                   *new_contents);
+  if (IsUnderActorControl()) {
+    RecordHistoryEntryReachedByTask(actor_surface_handle, *new_contents);
+    DidContentsEnterActorControl(controlled_tabs_[actor_surface_handle].get(),
+                                 new_contents);
   }
-  ActorControlledTabState* state = controlled_tabs_[actor_surface_handle].get();
-  DidContentsEnterActorControl(state, new_contents);
 }
 
 void ActorTask::RemoveTab(tabs::TabHandle tab_handle) {
@@ -980,7 +996,8 @@ void ActorTask::ObserveActorSurfaceOnce(
   auto itr = to_observe_tabs_
                  .emplace(actor_surface_handle,
                           std::make_unique<ActorControlledTabState>(
-                              this, /*stop_task_on_detach=*/true))
+                              this, actor_surface_handle,
+                              /*stop_task_on_detach=*/true))
                  .first;
   ActorControlledTabState* state = itr->second.get();
 
@@ -1129,6 +1146,94 @@ bool ActorTask::IsActingOnActorSurface(
   return HasActorSurface(actor_surface_handle);
 }
 
+bool ActorTask::IsHistoryEntryReachedByTask(
+    ActorSurfaceHandle actor_surface_handle,
+    const content::NavigationEntry& entry) const {
+  const auto* entries =
+      base::FindOrNull(history_entries_reached_by_task_, actor_surface_handle);
+  if (!entries) {
+    return false;
+  }
+  // The URL must also match: replaceState() and location.replace() change an
+  // entry's URL without changing its ID.
+  const GURL* url = base::FindOrNull(*entries, entry.GetUniqueID());
+  return url && *url == entry.GetURL();
+}
+
+size_t ActorTask::GetHistoryEntriesReachedCountForTesting(
+    ActorSurfaceHandle actor_surface_handle) const {
+  const auto* entries =
+      base::FindOrNull(history_entries_reached_by_task_, actor_surface_handle);
+  return entries ? entries->size() : 0;
+}
+
+void ActorTask::RecordHistoryEntryReachedByTask(
+    ActorSurfaceHandle actor_surface_handle,
+    content::WebContents& contents) {
+  content::NavigationController& controller = contents.GetController();
+  const int index = controller.GetLastCommittedEntryIndex();
+  if (index < 0) {
+    return;
+  }
+  const content::NavigationEntry* entry = controller.GetEntryAtIndex(index);
+  auto& entries = history_entries_reached_by_task_[actor_surface_handle];
+  entries.insert_or_assign(entry->GetUniqueID(), entry->GetURL());
+
+  // NavigationController caps session history and drops pruned forward entries.
+  // Bound our map to entries still present in the controller.
+  const int entry_count = controller.GetEntryCount();
+  if (entries.size() > static_cast<size_t>(entry_count)) {
+    absl::flat_hash_set<int> live_ids;
+    live_ids.reserve(entry_count);
+    for (int i = 0; i < entry_count; ++i) {
+      live_ids.insert(controller.GetEntryAtIndex(i)->GetUniqueID());
+    }
+    absl::erase_if(entries, [&](const auto& pair) {
+      return !live_ids.contains(pair.first);
+    });
+  }
+}
+
+void ActorTask::RemapHistoryEntriesReachedByTask(
+    ActorSurfaceHandle actor_surface_handle,
+    content::WebContents& old_contents,
+    content::WebContents& new_contents) {
+  auto it = history_entries_reached_by_task_.find(actor_surface_handle);
+  if (it == history_entries_reached_by_task_.end()) {
+    return;
+  }
+  // Discarding clones each entry with a new ID, at the same index.
+  content::NavigationController& old_controller = old_contents.GetController();
+  content::NavigationController& new_controller = new_contents.GetController();
+  absl::flat_hash_map<int, GURL> remapped;
+  if (old_controller.GetEntryCount() == new_controller.GetEntryCount()) {
+    for (int i = 0; i < old_controller.GetEntryCount(); ++i) {
+      const content::NavigationEntry* old_entry =
+          old_controller.GetEntryAtIndex(i);
+      const content::NavigationEntry* new_entry =
+          new_controller.GetEntryAtIndex(i);
+      if (IsHistoryEntryReachedByTask(actor_surface_handle, *old_entry) &&
+          new_entry->GetURL() == old_entry->GetURL()) {
+        remapped.insert_or_assign(new_entry->GetUniqueID(),
+                                  new_entry->GetURL());
+      }
+    }
+  }
+  it->second = std::move(remapped);
+}
+
+void ActorTask::OnNavigationFinishedOnSurface(
+    ActorSurfaceHandle actor_surface_handle,
+    content::NavigationHandle& handle) {
+  // Includes page-initiated traversals and reloads. Observe-only surfaces and
+  // navigations under user control don't count.
+  if (!handle.HasCommitted() || !IsActingOnActorSurface(actor_surface_handle)) {
+    return;
+  }
+  RecordHistoryEntryReachedByTask(actor_surface_handle,
+                                  *handle.GetWebContents());
+}
+
 ActorTask::ActorSurfaceHandleSet ActorTask::GetActorSurfaces() const {
   ActorSurfaceHandleSet actor_surface_handles;
   for (const auto& [actor_surface_handle, _] : controlled_tabs_) {
@@ -1186,6 +1291,9 @@ void ActorTask::DidTabEnterActorControl(
     return;
   }
   ActorControlledTabState* state = controlled_tabs_[actor_surface_handle].get();
+
+  // The current entry is shared whenever the actor takes control.
+  RecordHistoryEntryReachedByTask(actor_surface_handle, *contents);
 
   // Only tabs discard their contents.
   if (tab) {
@@ -1250,11 +1358,11 @@ void ActorTask::DidTabExitActorControl(
     return;
   }
 
-  // Reset focus and remove observers.
+  // Reset focus and remove observers. The discard subscription stays, so that
+  // shared history entries are remapped if the tab is discarded while paused.
   MaybeRemoveJavaScriptDialogInterceptor(actor_surface_handle, *contents);
   SetFocusState(contents, std::nullopt);
   state->SetContents(nullptr);
-  state->content_discarded_subscription = {};
   DidContentsExitActorControl(state, contents);
 }
 

@@ -43,8 +43,12 @@
 #include "content/public/common/buildflags.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "url/gurl.h"
 
 class Profile;
+namespace content {
+class NavigationEntry;
+}  // namespace content
 namespace actor {
 
 class ActionTrackerForMetrics;
@@ -325,6 +329,14 @@ class ActorTask : public base::SupportsUserData {
   bool IsActingOnActorSurface(ActorSurfaceHandle actor_surface_handle) const;
   bool IsActingOnTab(tabs::TabHandle tab) const;
 
+  // Returns true if the surface's page was on `entry`, at its current URL,
+  // while the actor controlled it, i.e. the entry was shared with the actor.
+  bool IsHistoryEntryReachedByTask(ActorSurfaceHandle actor_surface_handle,
+                                   const content::NavigationEntry& entry) const;
+
+  size_t GetHistoryEntriesReachedCountForTesting(
+      ActorSurfaceHandle actor_surface_handle) const;
+
   using ActorSurfaceHandleSet = absl::flat_hash_set<ActorSurfaceHandle>;
 
   // The set of surfaces that have been acted on at any point during this task.
@@ -404,7 +416,9 @@ class ActorTask : public base::SupportsUserData {
  private:
   class ActorControlledTabState : public content::WebContentsObserver {
    public:
-    ActorControlledTabState(ActorTask* task, bool stop_task_on_detach);
+    ActorControlledTabState(ActorTask* task,
+                            ActorSurfaceHandle actor_surface_handle,
+                            bool stop_task_on_detach);
     ~ActorControlledTabState() override;
 
     void SetContents(content::WebContents* web_contents);
@@ -412,9 +426,13 @@ class ActorTask : public base::SupportsUserData {
     // content::WebContentsObserver overrides
     void PrimaryPageChanged(content::Page& page) override;
     void OnVisibilityChanged(content::Visibility visibility) override;
+    void DidFinishNavigation(
+        content::NavigationHandle* navigation_handle) override;
 
     // Parent task
     raw_ptr<ActorTask> task;
+    // The surface whose page this state observes.
+    const ActorSurfaceHandle actor_surface_handle;
     // Keeps the tab in "actuation mode". The runner is present when the tab is
     // actively being kept awake and is reset during pause.
     base::ScopedClosureRunner actuation_runner;
@@ -466,6 +484,20 @@ class ActorTask : public base::SupportsUserData {
   bool CheckCrossProfileAndLog(ActorSurface* actor_surface,
                                ActorSurfaceHandle actor_surface_handle,
                                std::string_view method_name);
+
+  // Records `contents`' current history entry as reached on the surface.
+  void RecordHistoryEntryReachedByTask(ActorSurfaceHandle actor_surface_handle,
+                                       content::WebContents& contents);
+
+  // Carries reached entries over to `new_contents` when the tab is discarded.
+  void RemapHistoryEntriesReachedByTask(ActorSurfaceHandle actor_surface_handle,
+                                        content::WebContents& old_contents,
+                                        content::WebContents& new_contents);
+
+  // Records the entry a navigation committed to, if the actor controls the
+  // surface.
+  void OnNavigationFinishedOnSurface(ActorSurfaceHandle actor_surface_handle,
+                                     content::NavigationHandle& handle);
 
   // Callback from TabInterface for when the WebContents change.
   void HandleDiscardContents(tabs::TabInterface* tab,
@@ -585,6 +617,11 @@ class ActorTask : public base::SupportsUserData {
   // The surface handle of the tab most recently added for actuation, preserved
   // across task completion.
   ActorSurfaceHandle last_actuated_tab_;
+
+  // History entries reached by the task, per surface: entry ID to the URL it
+  // had. Kept even if a surface is removed and re-added.
+  absl::flat_hash_map<ActorSurfaceHandle, absl::flat_hash_map<int, GURL>>
+      history_entries_reached_by_task_;
 
   // A set of additional tab observations performed directly by the tools.
   std::vector<optimization_guide::proto::TabObservation>

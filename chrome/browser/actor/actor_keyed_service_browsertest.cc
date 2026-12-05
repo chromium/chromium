@@ -7,6 +7,8 @@
 #include <optional>
 #include <string_view>
 
+#include "base/feature_list.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
@@ -43,11 +45,17 @@
 #include "components/page_content_annotations/content/page_context_fetcher_metrics.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "third_party/blink/public/common/features.h"
@@ -58,11 +66,13 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
 #include "chrome/browser/actor/android/actor_task_android.h"
+#include "chrome/browser/actor/android/ui/actor_ui_tab_controller_android.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #else
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
 #endif
@@ -845,6 +855,276 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   EXPECT_EQ(result->action_result(), 0);
   EXPECT_EQ(runner->TakeResult(), nullptr);
 }
+
+// Returns the index of the entry the tab's page is on.
+int CurrentIndex(content::WebContents* web_contents) {
+  return web_contents->GetController().GetLastCommittedEntryIndex();
+}
+
+// Returns whether the entry at `index` in `web_contents` is shared with `task`.
+bool IsReached(ActorTask* task, content::WebContents* web_contents, int index) {
+  tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(web_contents);
+  return task->IsHistoryEntryReachedByTask(
+      ActorSurfaceHandle::From(tab->GetHandle()),
+      *web_contents->GetController().GetEntryAtIndex(index));
+}
+
+// Creates a task and adds the active tab to it.
+ActorTask* StartTaskOnActiveTab(ActorKeyedService* service,
+                                tabs::TabInterface* tab) {
+  ActorTask* task = service->GetTask(
+      service->CreateTask(TestTaskSourceInfo(), NoEnterprisePolicyChecker()));
+  TestFuture<mojom::ActionResultPtr> add_tab_result;
+  task->AddTab(tab->GetHandle(), /*stop_task_on_detach=*/true,
+               add_tab_result.GetCallback());
+  ExpectOkResult(add_tab_result);
+  return task;
+}
+
+// Shared entries: the task's start entry and every entry the page is on while
+// the actor controls it.
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       HistoryEntriesReachedByTask_WhileActorControls) {
+#if BUILDFLAG(IS_ANDROID)
+  const bool prev_suppress = ui::ActorUiTabControllerAndroid::
+      ShouldSuppressNavigationDialogsForTesting();
+  ui::ActorUiTabControllerAndroid::SetSuppressNavigationDialogsForTesting(true);
+  base::ScopedClosureRunner restore_suppress(base::BindOnce(
+      &ui::ActorUiTabControllerAndroid::SetSuppressNavigationDialogsForTesting,
+      prev_suppress));
+#endif
+  const GURL url_before =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?a");
+  const GURL url_start =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?b");
+  const GURL url_in_task =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?c");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_before));
+  const int before = CurrentIndex(web_contents());
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  const int start = CurrentIndex(web_contents());
+
+  ActorTask* task = StartTaskOnActiveTab(actor_keyed_service(), active_tab());
+
+  // Only the entry the task started on is shared.
+  EXPECT_TRUE(IsReached(task, web_contents(), start));
+  EXPECT_FALSE(IsReached(task, web_contents(), before));
+
+  // A navigation while the actor controls the tab is shared.
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(web_contents(), url_in_task));
+  EXPECT_TRUE(IsReached(task, web_contents(), CurrentIndex(web_contents())));
+
+  // Navigating back to an earlier entry while the actor controls the tab also
+  // marks that entry as shared.
+  content::TestNavigationObserver back_observer(web_contents());
+#if BUILDFLAG(IS_ANDROID)
+  web_contents()->GetController().GoToIndex(before);
+#else
+  ASSERT_TRUE(content::ExecJs(web_contents(), "history.go(-2);"));
+#endif
+  back_observer.Wait();
+  ASSERT_EQ(web_contents()->GetURL(), url_before);
+  EXPECT_TRUE(IsReached(task, web_contents(), before));
+
+  actor_keyed_service()->StopTask(task->id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+
+// Of the pages visited while paused, only the one current at resume is shared.
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       HistoryEntriesReachedByTask_UserNavigationWhilePaused) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?a");
+  const GURL url_user_left =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?b");
+  const GURL url_at_resume =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?c");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  ActorTask* task = StartTaskOnActiveTab(actor_keyed_service(), active_tab());
+
+  task->Pause(/*from_actor=*/false);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_user_left));
+  const int user_left = CurrentIndex(web_contents());
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_at_resume));
+  const int at_resume = CurrentIndex(web_contents());
+  EXPECT_FALSE(IsReached(task, web_contents(), at_resume));
+
+  task->Resume();
+  EXPECT_TRUE(IsReached(task, web_contents(), at_resume));
+  EXPECT_FALSE(IsReached(task, web_contents(), user_left));
+
+  actor_keyed_service()->StopTask(task->id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+
+// After an interrupt with user control, navigations are tracked again.
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       HistoryEntriesReachedByTask_InterruptWithUserControl) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html")));
+  ActorTask* task = StartTaskOnActiveTab(actor_keyed_service(), active_tab());
+  task->SetState(ActorTask::State::kReflecting);
+
+  task->Interrupt(/*retain_user_control=*/true);
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_https_test_server().GetURL(
+                          "example.com", "/actor/blank.html?user_left")));
+  const int user_left = CurrentIndex(web_contents());
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_https_test_server().GetURL(
+                          "example.com", "/actor/blank.html?at_uninterrupt")));
+  const int at_uninterrupt = CurrentIndex(web_contents());
+  task->Uninterrupt(ActorTask::State::kReflecting);
+
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(
+      web_contents(), embedded_https_test_server().GetURL(
+                          "example.com", "/actor/blank.html?actor")));
+  EXPECT_TRUE(IsReached(task, web_contents(), CurrentIndex(web_contents())));
+  EXPECT_TRUE(IsReached(task, web_contents(), at_uninterrupt));
+  EXPECT_FALSE(IsReached(task, web_contents(), user_left));
+
+  actor_keyed_service()->StopTask(task->id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+
+// An entry whose URL is replaced while the task is paused is no longer shared.
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       HistoryEntriesReachedByTask_ReplacedWhilePaused) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html")));
+  const int start = CurrentIndex(web_contents());
+  ActorTask* task = StartTaskOnActiveTab(actor_keyed_service(), active_tab());
+  ASSERT_TRUE(IsReached(task, web_contents(), start));
+
+  task->Pause(/*from_actor=*/false);
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "history.replaceState({}, '', '?code=secret');"
+                              "history.pushState({}, '', '?next');"));
+  task->Resume();
+
+  EXPECT_FALSE(IsReached(task, web_contents(), start));
+  EXPECT_TRUE(IsReached(task, web_contents(), CurrentIndex(web_contents())));
+
+  actor_keyed_service()->StopTask(task->id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+
+// Tracked entries are pruned when NavigationController evicts them, keeping
+// the tracked set bounded by the controller's entry count.
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       HistoryEntriesReachedByTask_PrunesEvictedEntries) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_https_test_server().GetURL(
+                          "example.com", "/actor/blank.html?start")));
+  const int start = CurrentIndex(web_contents());
+  ActorTask* task = StartTaskOnActiveTab(actor_keyed_service(), active_tab());
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(active_tab()->GetHandle());
+
+  // Push three forward entries under actor control, then go back to `start`
+  // and push a new entry so NavigationController prunes the three forward ones.
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "history.pushState({}, '', '?a');"
+                              "history.pushState({}, '', '?b');"
+                              "history.pushState({}, '', '?c');"));
+  ASSERT_EQ(task->GetHistoryEntriesReachedCountForTesting(surface), 4u);
+
+  content::TestNavigationObserver back_observer(web_contents());
+  web_contents()->GetController().GoToIndex(start);
+  back_observer.Wait();
+  ASSERT_EQ(CurrentIndex(web_contents()), start);
+
+  ASSERT_TRUE(
+      content::ExecJs(web_contents(), "history.pushState({}, '', '?d');"));
+  const int after_prune = CurrentIndex(web_contents());
+
+  EXPECT_EQ(task->GetHistoryEntriesReachedCountForTesting(surface), 2u);
+  EXPECT_LE(
+      task->GetHistoryEntriesReachedCountForTesting(surface),
+      static_cast<size_t>(web_contents()->GetController().GetEntryCount()));
+  EXPECT_TRUE(IsReached(task, web_contents(), start));
+  EXPECT_TRUE(IsReached(task, web_contents(), after_prune));
+
+  actor_keyed_service()->StopTask(task->id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+// Shared entries carry over to the cloned entries when the tab is discarded.
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       HistoryEntriesReachedByTask_Discard) {
+  const GURL url_before =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?a");
+  const GURL url_start =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?b");
+  const GURL url_in_task =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html?c");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_before));
+  const int before = CurrentIndex(web_contents());
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  const int start = CurrentIndex(web_contents());
+  ActorTask* task = StartTaskOnActiveTab(actor_keyed_service(), active_tab());
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(web_contents(), url_in_task));
+  const int in_task = CurrentIndex(web_contents());
+
+  content::WebContents* old_contents = web_contents();
+  ASSERT_TRUE(resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
+                  old_contents)
+                  ->DiscardTab(::mojom::LifecycleUnitDiscardReason::URGENT));
+  content::WebContents* new_contents = active_tab()->GetContents();
+  if (base::FeatureList::IsEnabled(::features::kWebContentsDiscard)) {
+    ASSERT_EQ(new_contents, old_contents);
+  } else {
+    ASSERT_NE(new_contents, old_contents);
+  }
+  ASSERT_TRUE(new_contents->WasDiscarded());
+
+  EXPECT_FALSE(IsReached(task, new_contents, before));
+  EXPECT_TRUE(IsReached(task, new_contents, start));
+  EXPECT_TRUE(IsReached(task, new_contents, in_task));
+
+  actor_keyed_service()->StopTask(task->id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+
+// Shared entries survive a discard while the task is paused.
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       HistoryEntriesReachedByTask_DiscardWhilePaused) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html")));
+  ActorTask* task = StartTaskOnActiveTab(actor_keyed_service(), active_tab());
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(
+      web_contents(), embedded_https_test_server().GetURL(
+                          "example.com", "/actor/blank.html?in_task")));
+  const int in_task = CurrentIndex(web_contents());
+
+  task->Pause(/*from_actor=*/false);
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_https_test_server().GetURL(
+                          "example.com", "/actor/blank.html?user")));
+  const int user = CurrentIndex(web_contents());
+  content::WebContents* old_contents = web_contents();
+  ASSERT_TRUE(resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
+                  old_contents)
+                  ->DiscardTab(::mojom::LifecycleUnitDiscardReason::URGENT));
+  content::WebContents* new_contents = active_tab()->GetContents();
+  if (base::FeatureList::IsEnabled(::features::kWebContentsDiscard)) {
+    ASSERT_EQ(new_contents, old_contents);
+  } else {
+    ASSERT_NE(new_contents, old_contents);
+  }
+  ASSERT_TRUE(new_contents->WasDiscarded());
+
+  EXPECT_TRUE(IsReached(task, new_contents, in_task));
+  EXPECT_FALSE(IsReached(task, new_contents, user));
+
+  actor_keyed_service()->StopTask(task->id(),
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace actor
