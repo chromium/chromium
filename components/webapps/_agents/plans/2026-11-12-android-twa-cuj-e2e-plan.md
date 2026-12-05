@@ -67,7 +67,7 @@ stack remains completely independent from the WebAPK stack
 
 ## 3. Progress
 
-- [ ] **Milestone 1: Add cross-UID TWA helper APKs [2/N]**
+- [x] **Milestone 1: Add cross-UID TWA helper APKs [2/N]**
 - [ ] **Milestone 2: Add cross-UID TWA CUJ tests [3/N]**
 - [ ] **Milestone 3: Add cross-UID TWA security tests [4/N]**
 - [ ] **Milestone 4: Update test guide for cross-UID TWA E2E [5/N]**

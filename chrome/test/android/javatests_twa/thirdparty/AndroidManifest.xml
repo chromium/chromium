@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 The Chromium Authors
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.chromium.twa.thirdparty">
+
+  <queries>
+    <package android:name="org.chromium.twa.test"/>
+    <package android:name="org.chromium.chrome.tests"/>
+  </queries>
+
+  <application android:label="Test Third Party App">
+    <provider
+        android:name="org.chromium.twa.thirdparty.TestThirdPartyProvider"
+        android:authorities="org.chromium.twa.thirdparty.provider"
+        android:exported="false"
+        android:grantUriPermissions="true"/>
+
+    <activity
+        android:name="org.chromium.twa.thirdparty.TestThirdPartyShareActivity"
+        android:exported="true"
+        android:taskAffinity="org.chromium.twa.thirdparty.trampoline"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:excludeFromRecents="true"
+        android:configChanges="orientation|keyboardHidden|keyboard|screenSize|mcc|mnc|screenLayout|smallestScreenSize|uiMode|navigation|density|touchscreen|colorMode|fontScale|fontWeightAdjustment"/>
+  </application>
+</manifest>

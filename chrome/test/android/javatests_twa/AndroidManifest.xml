@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 The Chromium Authors
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.chromium.twa.test">
+
+  <queries>
+    <package android:name="org.chromium.chrome.tests"/>
+    <package android:name="org.chromium.twa.thirdparty"/>
+    <intent>
+      <action android:name="android.support.customtabs.action.CustomTabsService"/>
+    </intent>
+  </queries>
+
+  <application android:label="Test TWA App">
+    <activity
+        android:name="org.chromium.twa.test.TestTwaLauncherActivity"
+        android:exported="true"
+        android:taskAffinity="org.chromium.twa.test.trampoline"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:excludeFromRecents="true"
+        android:configChanges="orientation|keyboardHidden|keyboard|screenSize|mcc|mnc|screenLayout|smallestScreenSize|uiMode|navigation|density|touchscreen|colorMode|fontScale|fontWeightAdjustment">
+      <meta-data
+          android:name="android.support.customtabs.trusted.LAUNCHING_BROWSER"
+          android:value="org.chromium.chrome.tests"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="twa-test.example.com"/>
+      </intent-filter>
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data
+            android:scheme="https"
+            android:host="springboard.twa-test.example.com"
+            android:pathPrefix="/will-never-match"/>
+      </intent-filter>
+      <!-- Allows cross-UID explicit ACTION_VIEW intents without a data URI (harness launches and
+           third-party file-handling forwards) under Android 13+ intent-filter enforcement. A filter
+           with no <data> only matches null data/type, so https:// URL queries are unaffected. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+      </intent-filter>
+      <!-- Allows cross-UID ACTION_SEND share forwards from JavatestsTwaThirdParty.apk under
+           Android 13+ intent-filter enforcement. -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="*/*"/>
+      </intent-filter>
+    </activity>
+
+    <service
+        android:name="org.chromium.twa.test.TestTwaDelegationService"
+        android:exported="true"
+        android:enabled="true">
+      <intent-filter>
+        <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+      </intent-filter>
+    </service>
+
+    <provider
+        android:name="org.chromium.twa.test.TestTwaControlProvider"
+        android:authorities="org.chromium.twa.test.control"
+        android:exported="true"/>
+  </application>
+</manifest>

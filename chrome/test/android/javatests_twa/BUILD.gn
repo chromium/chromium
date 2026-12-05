@@ -1,0 +1,63 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/android/rules.gni")
+
+android_library("javatests_twa_contracts_java") {
+  chromium_code = true
+  testonly = true
+
+  sources = [ "src/org/chromium/twa/test/TwaTestContracts.java" ]
+
+  deps = [ "//build/android:build_java" ]
+}
+
+android_library("javatests_twa_java") {
+  chromium_code = true
+  testonly = true
+
+  sources = [
+    "src/org/chromium/twa/test/TestTwaControlProvider.java",
+    "src/org/chromium/twa/test/TestTwaDelegationService.java",
+    "src/org/chromium/twa/test/TestTwaLauncherActivity.java",
+    "src/org/chromium/twa/test/TwaLaunchIntentBuilder.java",
+    "src/org/chromium/twa/test/TwaSessionClient.java",
+  ]
+
+  deps = [
+    ":javatests_twa_contracts_java",
+    "//base:log_java",
+    "//build/android:build_java",
+    "//third_party/androidx:androidx_browser_browser_java",
+  ]
+}
+
+android_apk("javatests_twa_apk") {
+  testonly = true
+  apk_name = "JavatestsTwa"
+  android_manifest = "AndroidManifest.xml"
+  deps = [ ":javatests_twa_java" ]
+}
+
+android_library("javatests_twa_thirdparty_java") {
+  chromium_code = true
+  testonly = true
+
+  sources = [
+    "thirdparty/src/org/chromium/twa/thirdparty/TestThirdPartyProvider.java",
+    "thirdparty/src/org/chromium/twa/thirdparty/TestThirdPartyShareActivity.java",
+  ]
+
+  deps = [
+    ":javatests_twa_contracts_java",
+    "//build/android:build_java",
+  ]
+}
+
+android_apk("javatests_twa_thirdparty_apk") {
+  testonly = true
+  apk_name = "JavatestsTwaThirdParty"
+  android_manifest = "thirdparty/AndroidManifest.xml"
+  deps = [ ":javatests_twa_thirdparty_java" ]
+}
