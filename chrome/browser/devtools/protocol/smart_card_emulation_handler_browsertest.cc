@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <string_view>
 
 #include "base/base64.h"
 #include "base/memory/raw_ptr.h"
@@ -47,12 +48,21 @@ struct TestReaderStateOut {
   bool empty = false;
 };
 
+// Exposes the error of the last command response.
+class SmartCardDevToolsProtocolClient
+    : public content::TestDevToolsProtocolClient {
+ public:
+  using content::TestDevToolsProtocolClient::error;
+};
+
 }  // namespace
 
 class SmartCardEmulationBrowserTest : public IsolatedWebAppBrowserTestHarness {
  public:
   SmartCardEmulationBrowserTest() {
-    feature_list_.InitAndEnableFeature(blink::features::kSmartCard);
+    feature_list_.InitWithFeatures({blink::features::kSmartCard,
+                                    blink::features::kSmartCardContextRelease},
+                                   {});
   }
   ~SmartCardEmulationBrowserTest() override = default;
 
@@ -92,9 +102,7 @@ class SmartCardEmulationBrowserTest : public IsolatedWebAppBrowserTestHarness {
                 IsSuccess());
   }
 
-  content::TestDevToolsProtocolClient* client() {
-    return devtools_client_.get();
-  }
+  SmartCardDevToolsProtocolClient* client() { return devtools_client_.get(); }
 
   content::RenderFrameHost* app_frame() {
     return web_contents_->GetPrimaryMainFrame();
@@ -456,7 +464,7 @@ class SmartCardEmulationBrowserTest : public IsolatedWebAppBrowserTestHarness {
   }
 
   void AttachDevTools() {
-    devtools_client_ = std::make_unique<content::TestDevToolsProtocolClient>();
+    devtools_client_ = std::make_unique<SmartCardDevToolsProtocolClient>();
     devtools_client_->AttachToWebContents(web_contents_);
   }
 
@@ -468,7 +476,7 @@ class SmartCardEmulationBrowserTest : public IsolatedWebAppBrowserTestHarness {
   }
 
   base::test::ScopedFeatureList feature_list_;
-  std::unique_ptr<content::TestDevToolsProtocolClient> devtools_client_;
+  std::unique_ptr<SmartCardDevToolsProtocolClient> devtools_client_;
   raw_ptr<content::WebContents> web_contents_ = nullptr;
 };
 
@@ -1509,6 +1517,180 @@ IN_PROC_BROWSER_TEST_F(SmartCardEmulationBrowserTest, ReleaseContextFailure) {
   content::ExecuteScriptAsync(app_frame(), "window.location.reload();");
 
   HandleReleaseContext(123, "internal-error");
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardEmulationBrowserTest, ReleaseContext) {
+  ASSERT_THAT(SendCommand("SmartCardEmulation.enable"), IsSuccess());
+  content::DOMMessageQueue message_queue(web_contents());
+
+  const std::string kScript = R"js(
+    (async () => {
+      try {
+        const context = await navigator.smartCard.establishContext();
+        const readers = await context.listReaders();
+        const c1 = (await context.connect(
+            readers[0], 'shared', {preferredProtocols: ['t1']})).connection;
+        const c2 = (await context.connect(
+            readers[1], 'shared', {preferredProtocols: ['t1']})).connection;
+
+        let enteredTx;
+        let resolveTx;
+        const enteredTxPromise = new Promise(r => { enteredTx = r; });
+        const txPromise = c1.startTransaction(() => {
+          enteredTx();
+          return new Promise(r => { resolveTx = r; });
+        });
+        await enteredTxPromise;
+
+        await context.release();
+
+        resolveTx('leave');
+        let txRejected = false;
+        try {
+          await txPromise;
+        } catch (e) {
+          txRejected = (e.name === 'InvalidStateError');
+        }
+        if (!txRejected) {
+          throw new Error(
+              'Expected startTransaction() to reject with InvalidStateError');
+        }
+
+        let listRejected = false;
+        try {
+          await context.listReaders();
+        } catch (e) {
+          listRejected = (e.name === 'InvalidStateError');
+        }
+        if (!listRejected) {
+          throw new Error(
+              'Expected listReaders() to reject with InvalidStateError');
+        }
+
+        let statusRejected = false;
+        try {
+          await c2.status();
+        } catch (e) {
+          statusRejected = (e.name === 'InvalidStateError');
+        }
+        if (!statusRejected) {
+          throw new Error(
+              'Expected c2.status() to reject with InvalidStateError');
+        }
+
+        window.domAutomationController.send('Released');
+      } catch (e) {
+        window.domAutomationController.send(
+            'Error: ' + e.name + ' - ' + e.message);
+      }
+    })();
+  )js";
+  content::ExecuteScriptAsync(app_frame(), kScript);
+
+  HandleEstablishContext(123);
+  HandleListReaders({"Reader A", "Reader B"}, 123);
+  HandleConnect("Reader A", 101, "t1");
+  HandleConnect("Reader B", 102, "t1");
+  HandleBeginTransaction(101);
+  HandleDisconnect("reset-card", 101);
+  HandleDisconnect("leave-card", 102);
+  HandleReleaseContext(123);
+
+  std::string message;
+  ASSERT_TRUE(message_queue.WaitForMessage(&message));
+  EXPECT_EQ("\"Released\"", message);
+
+  // Reloading after an explicit release() must not emit a duplicate
+  // releaseContextRequested event for context 123.
+  ReloadPage();
+
+  const std::string kPostReloadScript = R"js(
+    (async () => {
+      try {
+        const context2 = await navigator.smartCard.establishContext();
+        await context2.release();
+        window.domAutomationController.send('SecondReleased');
+      } catch (e) {
+        window.domAutomationController.send(
+            'Error: ' + e.name + ' - ' + e.message);
+      }
+    })();
+  )js";
+  content::ExecuteScriptAsync(app_frame(), kPostReloadScript);
+
+  HandleEstablishContext(456);
+  HandleReleaseContext(456);
+
+  ASSERT_TRUE(message_queue.WaitForMessage(&message));
+  EXPECT_EQ("\"SecondReleased\"", message);
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardEmulationBrowserTest,
+                       ReleaseContextExplicitError) {
+  ASSERT_THAT(SendCommand("SmartCardEmulation.enable"), IsSuccess());
+  content::DOMMessageQueue message_queue(app_frame());
+
+  const std::string kScript = R"js(
+    (async () => {
+      try {
+        const context = await navigator.smartCard.establishContext();
+        try {
+          await context.release();
+          window.domAutomationController.send('Failure: release() resolved');
+          return;
+        } catch (e) {
+          if (e.name !== 'SmartCardError' || e.responseCode !== 'no-service') {
+            window.domAutomationController.send(
+                'Failure: wrong release error: ' + e.name + ', ' +
+                e.responseCode);
+            return;
+          }
+        }
+
+        try {
+          await context.release();
+          window.domAutomationController.send(
+              'Failure: second release() resolved');
+        } catch (e) {
+          if (e.name === 'InvalidStateError') {
+            window.domAutomationController.send('Success');
+          } else {
+            window.domAutomationController.send(
+                'Failure: wrong second release error: ' + e.name);
+          }
+        }
+      } catch (e) {
+        window.domAutomationController.send(
+            'Error: ' + e.name + ' - ' + e.message);
+      }
+    })();
+  )js";
+  content::ExecuteScriptAsync(app_frame(), kScript);
+
+  HandleEstablishContext(123);
+
+  auto release_params =
+      WaitForNotificationParams("SmartCardEmulation.releaseContextRequested");
+  EXPECT_EQ(release_params.FindInt("contextId"), 123);
+  std::optional<std::string_view> req_id = release_params.FindStr("requestId");
+  ASSERT_TRUE(req_id);
+
+  // Answering releaseContextRequested with reportPlainResult must fail and
+  // leave the pending request intact.
+  EXPECT_EQ(nullptr, SendCommand("SmartCardEmulation.reportPlainResult",
+                                 base::DictValue().Set("requestId", *req_id)));
+  ASSERT_TRUE(client()->error());
+  std::optional<std::string_view> error_message =
+      client()->error()->FindStr("message");
+  ASSERT_TRUE(error_message);
+  EXPECT_EQ(*error_message, "Request type mismatch");
+
+  SendResponse("SmartCardEmulation.reportError", release_params,
+               base::DictValue().Set("resultCode", "no-service"));
+
+  std::string message;
+  ASSERT_TRUE(message_queue.WaitForMessage(&message));
+  EXPECT_EQ("\"Success\"", message);
 }
 
 }  // namespace web_app

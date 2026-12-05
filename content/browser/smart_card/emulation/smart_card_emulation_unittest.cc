@@ -509,6 +509,42 @@ TEST_F(EmulatedSmartCardContextTest, Release_Failure) {
   EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kInternalError);
 }
 
+TEST_F(EmulatedSmartCardContextTest, Release_NoService) {
+  factory_.reset();
+  mock_manager_.reset();
+
+  TestReleaseObserver observer;
+  context_->Release(observer.BindNewPipeAndPassRemote());
+
+  auto result = observer.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error());
+  EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kNoService);
+}
+
+TEST_F(EmulatedSmartCardContextTest, Release_CallbackDroppedByManager) {
+  const uint32_t kContextId = 123;
+
+  base::OnceCallback<void(device::mojom::SmartCardResultPtr)> stashed_callback;
+  EXPECT_CALL(*manager(), OnReleaseContext(kContextId, _))
+      .WillOnce([&](uint32_t, auto callback) {
+        stashed_callback = std::move(callback);
+      });
+
+  TestReleaseObserver observer;
+  context_->Release(observer.BindNewPipeAndPassRemote());
+  EXPECT_FALSE(observer.IsReady());
+
+  // Dropping the callback without running it (e.g. DevTools session closing
+  // with pending requests) resolves it with kNoService.
+  stashed_callback.Reset();
+
+  auto result = observer.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error());
+  EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kNoService);
+}
+
 TEST_F(EmulatedSmartCardContextTest, Create_ClosesPipeOnRelease) {
   ExpectContextRelease();
 
