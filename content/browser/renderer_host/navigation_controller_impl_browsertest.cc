@@ -26,6 +26,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
+#include "base/run_loop.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -26029,5 +26030,742 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerSkipUrlInvalidationBrowserTest,
 INSTANTIATE_TEST_SUITE_P(All,
                          NavigationControllerSkipUrlInvalidationBrowserTest,
                          ::testing::Bool());
+
+namespace {
+
+// Records whether the navigations that start in a given frame are
+// same-document or cross-document.
+class FrameNavigationTypeRecorder : public WebContentsObserver {
+ public:
+  FrameNavigationTypeRecorder(WebContents* web_contents,
+                              FrameTreeNodeId frame_tree_node_id)
+      : WebContentsObserver(web_contents),
+        frame_tree_node_id_(frame_tree_node_id) {}
+
+  bool started_same_document_navigation() const {
+    return started_same_document_navigation_;
+  }
+  bool started_cross_document_navigation() const {
+    return started_cross_document_navigation_;
+  }
+
+ private:
+  // WebContentsObserver:
+  void DidStartNavigation(NavigationHandle* navigation_handle) override {
+    if (navigation_handle->GetFrameTreeNodeId() != frame_tree_node_id_) {
+      return;
+    }
+    if (navigation_handle->IsSameDocument()) {
+      started_same_document_navigation_ = true;
+    } else {
+      started_cross_document_navigation_ = true;
+    }
+  }
+
+  const FrameTreeNodeId frame_tree_node_id_;
+  bool started_same_document_navigation_ = false;
+  bool started_cross_document_navigation_ = false;
+};
+
+// Creates a temporary file in a ScopedTempDir with dummy content, allowing
+// blocking only during setup and teardown.
+class TempFileForTest {
+ public:
+  TempFileForTest() {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    EXPECT_TRUE(temp_dir_.CreateUniqueTempDir());
+    EXPECT_TRUE(
+        base::CreateTemporaryFileInDir(temp_dir_.GetPath(), &file_path_));
+    EXPECT_TRUE(base::WriteFile(file_path_, "file-content"));
+  }
+
+  ~TempFileForTest() {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    if (temp_dir_.IsValid()) {
+      EXPECT_TRUE(temp_dir_.Delete());
+    }
+  }
+
+  const base::FilePath& path() const { return file_path_; }
+
+ private:
+  base::ScopedTempDir temp_dir_;
+  base::FilePath file_path_;
+};
+
+// Simulates the user choosing `file_path` in the file input with id "file" in
+// `frame`, and waits until the input has the file.
+void ChooseFileInFrame(WebContentsImpl* web_contents,
+                       FrameTreeNode* frame,
+                       const base::FilePath& file_path) {
+  WebContentsDelegate* old_delegate = web_contents->GetDelegate();
+  base::RunLoop run_loop;
+  FileChooserDelegate delegate(file_path, run_loop.QuitClosure());
+  web_contents->SetDelegate(&delegate);
+  base::ScopedClosureRunner restore_delegate(base::BindOnce(
+      [](WebContentsImpl* contents, WebContentsDelegate* old_del) {
+        contents->SetDelegate(old_del);
+      },
+      web_contents, old_delegate));
+  ASSERT_TRUE(ExecJs(frame, R"(
+      window.fileChosen = new Promise(resolve => {
+        document.getElementById('file').onchange = resolve;
+      });
+      document.getElementById('file').click();
+  )"));
+  run_loop.Run();
+  EXPECT_TRUE(ExecJs(frame, "window.fileChosen"));
+}
+
+// Drops DidCommitProvisionalLoad for a matching URL and saves the pending
+// NavigationRequest so a test can simulate a compromised renderer disconnecting
+// its commit NavigationClient instead of committing.
+class DropDidCommitForUrlInterceptor : public DidCommitNavigationInterceptor {
+ public:
+  DropDidCommitForUrlInterceptor(WebContents* web_contents,
+                                 const GURL& target_url)
+      : DidCommitNavigationInterceptor(web_contents), target_url_(target_url) {}
+
+  base::WeakPtr<NavigationRequest> WaitAndTakeRequest() {
+    run_loop_.Run();
+    return std::move(request_);
+  }
+
+ private:
+  bool WillProcessDidCommitNavigation(
+      RenderFrameHost* render_frame_host,
+      NavigationRequest* navigation_request,
+      mojom::DidCommitProvisionalLoadParamsPtr* params,
+      mojom::DidCommitProvisionalLoadInterfaceParamsPtr* interface_params)
+      override {
+    if (navigation_request->GetURL() == target_url_) {
+      request_ = navigation_request->GetWeakPtr();
+      run_loop_.Quit();
+      return false;
+    }
+    return true;
+  }
+
+  const GURL target_url_;
+  base::RunLoop run_loop_;
+  base::WeakPtr<NavigationRequest> request_;
+};
+
+}  // namespace
+
+// Verifies that a history traversal does not send a removed cross-site frame's
+// FrameNavigationEntry to the process of another frame that reuses the removed
+// frame's unique name at a different depth. FrameNavigationEntries are found by
+// unique name, so both the target and the current FrameNavigationEntries found
+// for the reusing frame can belong to the removed frame's document. The
+// traversal must load the target FrameNavigationEntry in a new document rather
+// than sending its URL, PageState, and referenced files to the reusing frame's
+// process in a same-document navigation. See https://crbug.com/584893933.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTestNoServer,
+                       HistoryTraversalWithUniqueNameReusedAtDifferentDepth) {
+  // Serve a synthetic response for `/reusing_frame_parent.html` (no file on
+  // disk) so the test can stream the c.com document in two chunks.
+  net::test_server::ControllableHttpResponse c_response(
+      embedded_test_server(), "/reusing_frame_parent.html");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com", "c.com"});
+  NavigationControllerImpl& controller = contents()->GetController();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  ChildProcessSecurityPolicyImpl* policy =
+      ChildProcessSecurityPolicyImpl::GetInstance();
+
+  // 1. Load a page with a parser-created subframe, and navigate the subframe to
+  // a b.com page that has a file input.
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/frame_tree/page_with_one_frame.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* b_frame = root->child_at(0);
+  const std::string b_frame_unique_name = b_frame->unique_name();
+  GURL b_url(embedded_test_server()->GetURL(
+      "b.com", "/form_that_posts_to_echoall.html"));
+  ASSERT_TRUE(NavigateFrameToURL(b_frame, b_url));
+  const int b_index = controller.GetLastCommittedEntryIndex();
+
+  // 2. Choose a file in the b.com subframe, and add a same-document history
+  // entry in it. The new FrameNavigationEntry references the chosen file.
+  TempFileForTest temp_file;
+  const base::FilePath& file_path = temp_file.path();
+  ASSERT_FALSE(file_path.empty());
+  ASSERT_NO_FATAL_FAILURE(ChooseFileInFrame(contents(), b_frame, file_path));
+  {
+    FrameNavigateParamsCapturer capturer(b_frame);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(b_frame, "history.pushState({}, '', '#pushed');"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  const int b_pushed_index = controller.GetLastCommittedEntryIndex();
+  ASSERT_EQ(b_index + 1, b_pushed_index);
+  GURL b_pushed_url(embedded_test_server()->GetURL(
+      "b.com", "/form_that_posts_to_echoall.html#pushed"));
+  FrameNavigationEntry* b_pushed_frame_entry =
+      controller.GetLastCommittedEntry()->GetFrameEntry(b_frame);
+  ASSERT_EQ(b_pushed_url, b_pushed_frame_entry->url());
+  ASSERT_THAT(b_pushed_frame_entry->page_state().GetReferencedFiles(),
+              testing::Contains(file_path));
+
+  // 3. Add a c.com subframe to the main frame, and commit its document without
+  // finishing it yet (handled inline by `c_response` above, with no file on
+  // disk). `b_pushed_index` (not `b_index`) has a FrameNavigationEntry for the
+  // c.com subframe, which step 4 clones into `b_pushed_index + 1`.
+  GURL c_url(
+      embedded_test_server()->GetURL("c.com", "/reusing_frame_parent.html"));
+  {
+    TestNavigationObserver c_observer(c_url);
+    c_observer.WatchExistingWebContents();
+    ASSERT_TRUE(ExecJs(root, JsReplace("addFrame($1);", c_url)));
+    c_response.WaitForRequest();
+    c_response.Send(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
+        "<!doctype html><body>");
+    c_observer.WaitForNavigationFinished();
+    ASSERT_TRUE(c_observer.last_navigation_succeeded());
+  }
+  ASSERT_EQ(2u, root->child_count());
+  FrameTreeNode* c_frame = root->child_at(1);
+
+  // 4. Remove the b.com subframe, and add a same-document history entry in the
+  // main frame. Earlier NavigationEntries keep the b.com subframe's
+  // FrameNavigationEntries.
+  ASSERT_TRUE(ExecJs(root, "document.getElementById('child0').remove();"));
+  ASSERT_EQ(1u, root->child_count());
+  b_frame = nullptr;
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(root, "history.pushState({}, '', '#main');"));
+    capturer.Wait();
+  }
+  ASSERT_EQ(b_pushed_index + 1, controller.GetLastCommittedEntryIndex());
+
+  // Wait for c.com's renderer to process the detach of `b_frame`'s proxy
+  // before streaming the reusing iframe, so Blink does not still see
+  // `b_frame_unique_name` in use and disambiguate the new frame's unique name.
+  ASSERT_EQ(1, EvalJs(c_frame, "window.parent.length"));
+
+  // 5. Finish the c.com document with a parser-created child frame that has the
+  // removed subframe's unique name as its name. Blink uses the name as the
+  // child frame's unique name, since no other frame has that unique name now.
+  c_response.Send(
+      base::StringPrintf("<iframe name=\"%s\" src=\"/title2.html\"></iframe>",
+                         b_frame_unique_name.c_str()));
+  c_response.Done();
+  ASSERT_TRUE(WaitForLoadStop(contents()));
+  ASSERT_EQ(1u, c_frame->child_count());
+  FrameTreeNode* reusing_frame = c_frame->child_at(0);
+  ASSERT_EQ(b_frame_unique_name, reusing_frame->unique_name());
+
+  // 6. Go back to the NavigationEntry with the b.com subframe's first
+  // FrameNavigationEntry, which has no FrameNavigationEntry for the c.com
+  // subframe. A same-document commit in the reusing frame then leaves it
+  // without a last committed FrameNavigationEntry, since the browser cannot
+  // find its parent's FrameNavigationEntry.
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    controller.GoToIndex(b_index);
+    capturer.Wait();
+  }
+  ASSERT_EQ(b_index, controller.GetLastCommittedEntryIndex());
+  {
+    FrameNavigateParamsCapturer capturer(reusing_frame);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(reusing_frame, "history.replaceState({}, '');"));
+    capturer.Wait();
+  }
+  ASSERT_FALSE(
+      reusing_frame->current_frame_host()->last_committed_frame_entry());
+
+  // 7. Go forward. For the reusing frame, the browser finds the b.com
+  // subframe's FrameNavigationEntries by unique name in both the target and
+  // the last committed NavigationEntries. It must not send the target one to
+  // the reusing frame's c.com process, which would also grant that process
+  // access to the chosen file. It loads the target one in a new document
+  // instead.
+  ASSERT_EQ(b_pushed_url, controller.GetEntryAtIndex(b_pushed_index)
+                              ->GetFrameEntry(reusing_frame)
+                              ->url());
+  ChildProcessId c_process_id =
+      reusing_frame->current_frame_host()->GetProcess()->GetID();
+  ASSERT_FALSE(policy->CanReadFile(c_process_id, file_path));
+  FrameNavigationTypeRecorder recorder(contents(),
+                                       reusing_frame->frame_tree_node_id());
+  TestNavigationManager navigation(contents(), b_pushed_url);
+  controller.GoForward();
+  // The browser starts the traversal's navigations (and grants any file access
+  // for same-document ones) before GoForward() returns.
+  EXPECT_FALSE(policy->CanReadFile(c_process_id, file_path));
+  ASSERT_FALSE(recorder.started_same_document_navigation());
+  ASSERT_TRUE(recorder.started_cross_document_navigation());
+  ASSERT_TRUE(navigation.WaitForRequestStart());
+  EXPECT_EQ(reusing_frame->frame_tree_node_id(),
+            navigation.GetNavigationHandle()->GetFrameTreeNodeId());
+  EXPECT_FALSE(policy->CanReadFile(c_process_id, file_path));
+
+  // Stop the navigation before it commits. At commit time, the browser would
+  // also look up the reusing frame's FrameNavigationEntry by unique name and
+  // find the removed subframe's one, which fails a pre-existing DCHECK in
+  // NavigationControllerImpl::RendererDidNavigate() (see
+  // https://crbug.com/522193 and https://crbug.com/607205).
+  contents()->Stop();
+  ASSERT_TRUE(navigation.WaitForNavigationFinished());
+  EXPECT_FALSE(navigation.was_committed());
+  EXPECT_FALSE(policy->CanReadFile(c_process_id, file_path));
+}
+
+// Verifies that a history traversal does not send a cross-site
+// FrameNavigationEntry to a frame's process, even if the frame's own last
+// committed FrameNavigationEntry belongs to the same cross-site document. This
+// can happen if a cross-site frame with the same unique name updates the
+// FrameNavigationEntry in place. Renderer processes choose unique names, so
+// this simulates compromised renderer processes choosing colliding unique
+// names. See https://crbug.com/584893933.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       HistoryTraversalAfterFrameEntryUpdatedByCrossSiteFrame) {
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com", "c.com"});
+  NavigationControllerImpl& controller = contents()->GetController();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  ChildProcessSecurityPolicyImpl* policy =
+      ChildProcessSecurityPolicyImpl::GetInstance();
+
+  // 1. Load a page with a subframe, and navigate the subframe to c.com.
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/frame_tree/page_with_one_frame.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* c_frame = root->child_at(0);
+  const std::string unique_name = c_frame->unique_name();
+  GURL c_url(embedded_test_server()->GetURL("c.com", "/title1.html"));
+  ASSERT_TRUE(NavigateFrameToURL(c_frame, c_url));
+  ChildProcessId c_process_id =
+      c_frame->current_frame_host()->GetProcess()->GetID();
+  scoped_refptr<FrameNavigationEntry> c_frame_entry =
+      c_frame->current_frame_host()->last_committed_frame_entry();
+  ASSERT_TRUE(c_frame_entry);
+
+  // 2. Simulate the c.com process changing its frame's unique name. Then add a
+  // subframe, simulate the main frame's process giving it the c.com subframe's
+  // previous unique name, and navigate it to b.com. Its first commit updates
+  // `c_frame_entry` in place (see https://crbug.com/849430), which is still
+  // the c.com subframe's last committed FrameNavigationEntry.
+  static_cast<mojom::FrameHost*>(c_frame->current_frame_host())
+      ->DidChangeName("renamed", "renamed");
+  ASSERT_EQ("renamed", c_frame->unique_name());
+  ASSERT_TRUE(ExecJs(root, R"(
+      const frame = document.createElement('iframe');
+      frame.id = 'b_frame';
+      document.body.appendChild(frame);
+  )"));
+  ASSERT_EQ(2u, root->child_count());
+  FrameTreeNode* b_frame = root->child_at(1);
+  static_cast<mojom::FrameHost*>(b_frame->current_frame_host())
+      ->DidChangeName(unique_name, unique_name);
+  ASSERT_EQ(unique_name, b_frame->unique_name());
+  GURL b_url(embedded_test_server()->GetURL(
+      "b.com", "/form_that_posts_to_echoall.html"));
+  {
+    TestFrameNavigationObserver observer(b_frame);
+    ASSERT_TRUE(ExecJs(
+        root,
+        JsReplace("document.getElementById('b_frame').src = $1;", b_url)));
+    observer.Wait();
+  }
+  ASSERT_EQ(c_frame_entry.get(),
+            c_frame->current_frame_host()->last_committed_frame_entry());
+  ASSERT_EQ(b_url, c_frame_entry->url());
+  ASSERT_EQ(b_frame->current_frame_host()->GetSiteInstance(),
+            c_frame_entry->site_instance());
+  const int b_index = controller.GetLastCommittedEntryIndex();
+
+  // 3. Choose a file in the b.com subframe, and add a same-document history
+  // entry in it. The new FrameNavigationEntry references the chosen file.
+  TempFileForTest temp_file;
+  const base::FilePath& file_path = temp_file.path();
+  ASSERT_FALSE(file_path.empty());
+  ASSERT_NO_FATAL_FAILURE(ChooseFileInFrame(contents(), b_frame, file_path));
+  {
+    FrameNavigateParamsCapturer capturer(b_frame);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(b_frame, "history.pushState({}, '', '#pushed');"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  const int b_pushed_index = controller.GetLastCommittedEntryIndex();
+  ASSERT_EQ(b_index + 1, b_pushed_index);
+  GURL b_pushed_url(embedded_test_server()->GetURL(
+      "b.com", "/form_that_posts_to_echoall.html#pushed"));
+  ASSERT_THAT(controller.GetLastCommittedEntry()
+                  ->GetFrameEntry(b_frame)
+                  ->page_state()
+                  .GetReferencedFiles(),
+              testing::Contains(file_path));
+
+  // 4. Go back, and remove the b.com subframe. Since the b.com subframe was
+  // created by script, this removes its FrameNavigationEntry from the last
+  // committed NavigationEntry, but not from the next one.
+  {
+    FrameNavigateParamsCapturer capturer(b_frame);
+    capturer.set_wait_for_load(false);
+    controller.GoBack();
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  ASSERT_EQ(b_index, controller.GetLastCommittedEntryIndex());
+  ASSERT_TRUE(ExecJs(root, "document.getElementById('b_frame').remove();"));
+  ASSERT_EQ(1u, root->child_count());
+  b_frame = nullptr;
+
+  // 5. Simulate the c.com process changing its frame's unique name back, and go
+  // forward. The target FrameNavigationEntry found for the c.com subframe by
+  // unique name and the c.com subframe's own last committed
+  // FrameNavigationEntry both belong to the b.com document. The browser must
+  // not send the target one to the c.com process, which would also grant that
+  // process access to the chosen file.
+  static_cast<mojom::FrameHost*>(c_frame->current_frame_host())
+      ->DidChangeName(unique_name, unique_name);
+  ASSERT_EQ(unique_name, c_frame->unique_name());
+  ASSERT_EQ(b_pushed_url, controller.GetEntryAtIndex(b_pushed_index)
+                              ->GetFrameEntry(c_frame)
+                              ->url());
+  ASSERT_EQ(c_frame_entry.get(),
+            c_frame->current_frame_host()->last_committed_frame_entry());
+  ASSERT_FALSE(policy->CanReadFile(c_process_id, file_path));
+  FrameNavigationTypeRecorder recorder(contents(),
+                                       c_frame->frame_tree_node_id());
+  TestFrameNavigationObserver observer(c_frame);
+  controller.GoForward();
+  // The browser starts the traversal's navigations (and grants any file access
+  // for same-document ones) before GoForward() returns.
+  EXPECT_FALSE(policy->CanReadFile(c_process_id, file_path));
+  ASSERT_FALSE(recorder.started_same_document_navigation());
+  ASSERT_TRUE(recorder.started_cross_document_navigation());
+  observer.Wait();
+  EXPECT_FALSE(policy->CanReadFile(c_process_id, file_path));
+
+  // The c.com subframe loads the b.com FrameNavigationEntry in a new document,
+  // outside the c.com process.
+  EXPECT_EQ(b_pushed_index, controller.GetLastCommittedEntryIndex());
+  EXPECT_EQ(b_pushed_url, c_frame->current_url());
+  EXPECT_EQ(url::Origin::Create(b_url),
+            c_frame->current_frame_host()->GetLastCommittedOrigin());
+  EXPECT_NE(c_process_id, c_frame->current_frame_host()->GetProcess()->GetID());
+}
+
+// Verifies that after a renderer crash and early RenderFrameHost swap, a
+// compromised destination renderer that lets CommitNavigation be sent (setting
+// `has_committed_any_navigation_`), cancels the commit without committing, and
+// requests a history traversal does not receive the crashed cross-site
+// document's FrameNavigationEntry or file read grants as a same-document
+// navigation. See https://crbug.com/586072209.
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerBrowserTest,
+    HistoryTraversalAfterCancelledCommitInEarlySwappedFrame) {
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    GTEST_SKIP();
+  }
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com"});
+  NavigationControllerImpl& controller = contents()->GetController();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  ChildProcessSecurityPolicyImpl* policy =
+      ChildProcessSecurityPolicyImpl::GetInstance();
+
+  // 1. Load a b.com page with a file input, choose a file, flush its PageState
+  // to `b_index`, and add a same-document entry via pushState.
+  GURL b_url(embedded_test_server()->GetURL(
+      "b.com", "/form_that_posts_to_echoall.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), b_url));
+  const int b_index = controller.GetLastCommittedEntryIndex();
+  scoped_refptr<SiteInstanceImpl> b_site_instance =
+      root->current_frame_host()->GetSiteInstance();
+
+  TempFileForTest temp_file;
+  const base::FilePath& file_path = temp_file.path();
+  ASSERT_FALSE(file_path.empty());
+  ASSERT_NO_FATAL_FAILURE(ChooseFileInFrame(contents(), root, file_path));
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(root, "history.replaceState({}, '');"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(root, "history.pushState({}, '', '#pushed');"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  ASSERT_EQ(b_index + 1, controller.GetLastCommittedEntryIndex());
+  ASSERT_THAT(controller.GetEntryAtIndex(b_index)
+                  ->GetFrameEntry(root)
+                  ->page_state()
+                  .GetReferencedFiles(),
+              testing::Contains(file_path));
+
+  // 2. Crash the b.com renderer process.
+  CrashTab(contents());
+  ASSERT_FALSE(root->current_frame_host()->IsRenderFrameLive());
+
+  // 3. Navigate the crashed frame to a.com so an a.com RenderFrameHost is
+  // early-swapped in as current. Intercept DidCommit so CommitNavigation is
+  // sent (setting `has_committed_any_navigation_`), then simulate the renderer
+  // disconnecting its commit NavigationClient without committing.
+  GURL a_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  RenderFrameHostImpl* a_rfh = nullptr;
+  {
+    DropDidCommitForUrlInterceptor interceptor(contents(), a_url);
+    shell()->LoadURL(a_url);
+    base::WeakPtr<NavigationRequest> a_request =
+        interceptor.WaitAndTakeRequest();
+    ASSERT_TRUE(a_request);
+    a_rfh = root->current_frame_host();
+    ASSERT_NE(b_site_instance.get(), a_rfh->GetSiteInstance());
+    ASSERT_TRUE(a_rfh->IsRenderFrameLive());
+    ASSERT_TRUE(a_rfh->has_committed_any_navigation());
+    ASSERT_FALSE(a_rfh->last_committed_frame_entry());
+
+    a_request->RendererRequestedNavigationCancellationForTesting();
+    ASSERT_FALSE(a_request);
+  }
+  ASSERT_EQ(a_rfh, root->current_frame_host());
+  ASSERT_TRUE(a_rfh->IsRenderFrameLive());
+  ASSERT_TRUE(a_rfh->has_committed_any_navigation());
+  ASSERT_FALSE(a_rfh->last_committed_frame_entry());
+  ASSERT_FALSE(
+      root->render_manager()->HasPendingCommitForCrossDocumentNavigation());
+  ChildProcessId a_process_id = a_rfh->GetProcess()->GetID();
+  ASSERT_FALSE(policy->CanReadFile(a_process_id, file_path));
+
+  // 4. Request a back traversal from the uncommitted early-swapped a.com frame.
+  // The browser must treat it as cross-document rather than sending b.com's
+  // FrameNavigationEntry and file read grant to the a.com process.
+  FrameNavigationTypeRecorder recorder(contents(), root->frame_tree_node_id());
+  TestNavigationManager navigation(contents(), b_url);
+  a_rfh->GoToEntryAtOffset(-1, /*has_user_gesture=*/true,
+                           base::TimeTicks::Now(), std::nullopt);
+  EXPECT_FALSE(policy->CanReadFile(a_process_id, file_path));
+  ASSERT_FALSE(recorder.started_same_document_navigation());
+  ASSERT_TRUE(recorder.started_cross_document_navigation());
+  ASSERT_TRUE(navigation.WaitForNavigationFinished());
+  ASSERT_TRUE(navigation.was_committed());
+  EXPECT_FALSE(policy->CanReadFile(a_process_id, file_path));
+
+  EXPECT_EQ(b_index, controller.GetLastCommittedEntryIndex());
+  EXPECT_EQ(b_url, root->current_url());
+  EXPECT_EQ(url::Origin::Create(b_url),
+            root->current_frame_host()->GetLastCommittedOrigin());
+  EXPECT_NE(a_process_id, root->current_frame_host()->GetProcess()->GetID());
+}
+
+// Verifies that when two NavigationEntries share the root FrameNavigationEntry
+// and differ only by a subframe navigation, a back traversal from an
+// uncommitted early-swapped RenderFrameHost while the new navigation is still
+// in flight does not send the crashed cross-site document's root
+// FrameNavigationEntry or file read grants to the early-swapped process. See
+// https://crbug.com/586072209.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       RedundantHistoryTraversalInEarlySwappedFrame) {
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    GTEST_SKIP();
+  }
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com"});
+  NavigationControllerImpl& controller = contents()->GetController();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  ChildProcessSecurityPolicyImpl* policy =
+      ChildProcessSecurityPolicyImpl::GetInstance();
+
+  // 1. Load a b.com page with a file input, choose a file, and flush its
+  // PageState to the root FrameNavigationEntry.
+  GURL b_url(embedded_test_server()->GetURL(
+      "b.com", "/form_that_posts_to_echoall.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), b_url));
+  const int b_index = controller.GetLastCommittedEntryIndex();
+  scoped_refptr<SiteInstanceImpl> b_site_instance =
+      root->current_frame_host()->GetSiteInstance();
+
+  TempFileForTest temp_file;
+  const base::FilePath& file_path = temp_file.path();
+  ASSERT_FALSE(file_path.empty());
+  ASSERT_NO_FATAL_FAILURE(ChooseFileInFrame(contents(), root, file_path));
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(root, "history.replaceState({}, '');"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+
+  // 2. Append a subframe and navigate it so `b_index` and `b_index + 1` share
+  // the same root FrameNavigationEntry and differ only in the subframe.
+  GURL sub_url1(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL sub_url2(embedded_test_server()->GetURL("b.com", "/title2.html"));
+  {
+    TestNavigationObserver sub_observer(contents());
+    ASSERT_TRUE(ExecJs(root, JsReplace(R"(
+        const frame = document.createElement('iframe');
+        frame.id = 'sub';
+        frame.src = $1;
+        document.body.appendChild(frame);
+    )",
+                                       sub_url1)));
+    sub_observer.Wait();
+  }
+  ASSERT_EQ(1u, root->child_count());
+  ASSERT_EQ(b_index, controller.GetLastCommittedEntryIndex());
+  ASSERT_TRUE(NavigateFrameToURL(root->child_at(0), sub_url2));
+  ASSERT_EQ(b_index + 1, controller.GetLastCommittedEntryIndex());
+  ASSERT_EQ(controller.GetEntryAtIndex(b_index)->GetFrameEntry(root),
+            controller.GetEntryAtIndex(b_index + 1)->GetFrameEntry(root));
+  ASSERT_THAT(controller.GetEntryAtIndex(b_index)
+                  ->GetFrameEntry(root)
+                  ->page_state()
+                  .GetReferencedFiles(),
+              testing::Contains(file_path));
+
+  // 3. Crash the b.com renderer process.
+  CrashTab(contents());
+  ASSERT_FALSE(root->current_frame_host()->IsRenderFrameLive());
+
+  // 4. Start navigating the crashed frame to a.com and pause while the request
+  // is still in flight. An a.com RenderFrameHost with no child frames is
+  // early-swapped in as current.
+  GURL a_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  TestNavigationManager a_navigation(contents(), a_url);
+  shell()->LoadURL(a_url);
+  ASSERT_TRUE(a_navigation.WaitForRequestStart());
+
+  RenderFrameHostImpl* a_rfh = root->current_frame_host();
+  ASSERT_NE(b_site_instance.get(), a_rfh->GetSiteInstance());
+  ASSERT_TRUE(a_rfh->IsRenderFrameLive());
+  ASSERT_FALSE(a_rfh->has_committed_any_navigation());
+  ASSERT_FALSE(a_rfh->last_committed_frame_entry());
+  ASSERT_EQ(0u, root->child_count());
+  ChildProcessId a_process_id = a_rfh->GetProcess()->GetID();
+  ASSERT_FALSE(policy->CanReadFile(a_process_id, file_path));
+
+  // 5. Request a back traversal from the uncommitted early-swapped a.com frame.
+  // It must start a cross-document navigation rather than sending b.com's root
+  // FrameNavigationEntry to the a.com process via the redundant same-document
+  // navigation branch.
+  FrameNavigationTypeRecorder recorder(contents(), root->frame_tree_node_id());
+  TestFrameNavigationObserver observer(root);
+  a_rfh->GoToEntryAtOffset(-1, /*has_user_gesture=*/true,
+                           base::TimeTicks::Now(), std::nullopt);
+  EXPECT_FALSE(policy->CanReadFile(a_process_id, file_path));
+  ASSERT_FALSE(recorder.started_same_document_navigation());
+  ASSERT_TRUE(recorder.started_cross_document_navigation());
+  observer.Wait();
+  EXPECT_FALSE(policy->CanReadFile(a_process_id, file_path));
+
+  EXPECT_EQ(b_index, controller.GetLastCommittedEntryIndex());
+  EXPECT_EQ(b_url, root->current_url());
+  EXPECT_EQ(url::Origin::Create(b_url),
+            root->current_frame_host()->GetLastCommittedOrigin());
+  EXPECT_NE(a_process_id, root->current_frame_host()->GetProcess()->GetID());
+}
+
+// Verifies that an uncommitted early-swapped subframe also reloads
+// cross-document on a history traversal whose target and last committed
+// entries share the subframe's FrameNavigationEntry (matching ISN). See
+// https://crbug.com/586072209.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       EarlySwappedSubframeReloadsOnHistoryTraversal) {
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    GTEST_SKIP();
+  }
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com", "c.com"});
+  NavigationControllerImpl& controller = contents()->GetController();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+
+  // 1. Load a.com with a cross-site b.com subframe, then push a same-document
+  // entry in the main frame so `b_index` and `b_index + 1` share the
+  // subframe's FrameNavigationEntry.
+  GURL a_url(embedded_test_server()->GetURL(
+      "a.com", "/frame_tree/page_with_one_frame.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), a_url));
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* subframe = root->child_at(0);
+
+  GURL b_url(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  ASSERT_TRUE(NavigateFrameToURL(subframe, b_url));
+  const int b_index = controller.GetLastCommittedEntryIndex();
+  scoped_refptr<SiteInstanceImpl> b_site_instance =
+      subframe->current_frame_host()->GetSiteInstance();
+  ASSERT_NE(root->current_frame_host()->GetSiteInstance(),
+            b_site_instance.get());
+
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(root, "history.pushState({}, '', '#main');"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  ASSERT_EQ(b_index + 1, controller.GetLastCommittedEntryIndex());
+  ASSERT_EQ(controller.GetEntryAtIndex(b_index)->GetFrameEntry(subframe),
+            controller.GetEntryAtIndex(b_index + 1)->GetFrameEntry(subframe));
+
+  // 2. Crash the b.com subframe process while keeping the a.com main frame
+  // live, then start a cross-site navigation in the subframe to c.com so an
+  // uncommitted c.com RenderFrameHost is early-swapped in as current.
+  RenderProcessHost* child_process =
+      subframe->current_frame_host()->GetProcess();
+  RenderProcessHostWatcher crash_observer(
+      child_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  child_process->Shutdown(0);
+  crash_observer.Wait();
+  ASSERT_FALSE(subframe->current_frame_host()->IsRenderFrameLive());
+  ASSERT_TRUE(root->current_frame_host()->IsRenderFrameLive());
+
+  GURL c_url(embedded_test_server()->GetURL("c.com", "/title1.html"));
+  TestNavigationManager c_navigation(contents(), c_url);
+  ASSERT_TRUE(ExecJs(root, JsReplace("frames[0].location = $1;", c_url)));
+  ASSERT_TRUE(c_navigation.WaitForRequestStart());
+
+  RenderFrameHostImpl* c_rfh = subframe->current_frame_host();
+  ASSERT_NE(b_site_instance.get(), c_rfh->GetSiteInstance());
+  ASSERT_TRUE(c_rfh->IsRenderFrameLive());
+  ASSERT_TRUE(c_rfh->committed_speculative_rfh_before_navigation_commit());
+  ASSERT_FALSE(c_rfh->has_committed_any_navigation());
+  ASSERT_TRUE(c_rfh->GetLastCommittedOrigin().opaque());
+
+  // 3. Going back navigates `root` same-document and must reload `subframe`
+  // cross-document to b.com rather than leaving the uncommitted c.com
+  // RenderFrameHost in place.
+  FrameNavigationTypeRecorder sub_recorder(contents(),
+                                           subframe->frame_tree_node_id());
+  FrameNavigateParamsCapturer root_capturer(root);
+  root_capturer.set_wait_for_load(false);
+  TestNavigationManager b_navigation(contents(), b_url);
+  controller.GoBack();
+  ASSERT_FALSE(sub_recorder.started_same_document_navigation());
+  ASSERT_TRUE(sub_recorder.started_cross_document_navigation());
+  root_capturer.Wait();
+  ASSERT_TRUE(root_capturer.is_same_document());
+  ASSERT_TRUE(b_navigation.WaitForNavigationFinished());
+  ASSERT_TRUE(b_navigation.was_committed());
+  ASSERT_TRUE(c_navigation.WaitForNavigationFinished());
+  EXPECT_FALSE(c_navigation.was_committed());
+
+  EXPECT_EQ(b_index, controller.GetLastCommittedEntryIndex());
+  EXPECT_EQ(a_url, root->current_url());
+  EXPECT_EQ(b_url, subframe->current_url());
+  EXPECT_EQ(url::Origin::Create(b_url),
+            subframe->current_frame_host()->GetLastCommittedOrigin());
+  EXPECT_FALSE(subframe->current_frame_host()
+                   ->committed_speculative_rfh_before_navigation_commit());
+}
 
 }  // namespace content

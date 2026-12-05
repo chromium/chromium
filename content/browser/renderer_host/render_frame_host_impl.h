@@ -2664,6 +2664,9 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void OnCommittedSpeculativeBeforeNavigationCommit() {
     committed_speculative_rfh_before_navigation_commit_ = true;
   }
+  bool committed_speculative_rfh_before_navigation_commit() const {
+    return committed_speculative_rfh_before_navigation_commit_;
+  }
 
   // Returns the child frame if |child_frame_routing_id| is an immediate child
   // of this RenderFrameHost. |child_frame_routing_id| is considered untrusted,
