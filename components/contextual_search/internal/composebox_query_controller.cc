@@ -570,8 +570,7 @@ ComposeboxQueryController::ComposeboxQueryController(
 }
 
 ComposeboxQueryController::~ComposeboxQueryController() {
-  observers_.NotifyAllowReentrancy(
-      &ContextUploadStatusObserver::OnControllerDestroyed);
+  observers_.Notify(&ContextUploadStatusObserver::OnControllerDestroyed);
 }
 
 // static
