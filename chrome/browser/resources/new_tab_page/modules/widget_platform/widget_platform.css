@@ -23,30 +23,29 @@
 }
 
 #grid {
-  align-items: start;
+  align-items: stretch;
   display: grid;
   gap: var(--ntp-grid-gap, 8px);
   grid-auto-flow: row;
+  grid-auto-rows: var(--ntp-grid-row-height, 276px);
   grid-template-columns:
-      repeat(var(--ntp-grid-cols, 3), var(--ntp-grid-column-width, 312px));
+      repeat(var(--ntp-grid-cols, 1), var(--ntp-grid-column-width, 312px));
   justify-content: center;
   position: relative;
 }
 
-.grid-item {
-  background-color: var(--color-new-tab-page-module-background);
-  border-radius: var(--ntp-module-border-radius);
-  box-sizing: border-box;
-  cursor: grab;
-  display: block;
-  height: fit-content;
-  position: relative;
-  user-select: none;
-  width: var(--ntp-grid-column-width, 312px);
+/* Leave room below the grid to grow a widget while it is being resized. */
+#grid:has(ntp-module-wrapper[resizing]) {
+  padding-bottom: 100px;
 }
 
-.grid-item > ntp-module-wrapper {
-  width: 100%;
+/* Card sizing, spans and surface styles come from <ntp-module-wrapper>. */
+.grid-item {
+  user-select: none;
+}
+
+.grid-item:not([resizing]) {
+  cursor: grab;
 }
 
 /* The live card floats under the cursor while it is being dragged. */
@@ -73,29 +72,6 @@
       box-shadow 170ms ease;
 }
 
-.grip {
-  background-color: var(--color-new-tab-page-secondary-foreground);
-  border-radius: 1px;
-  height: 2px;
-  inset-inline-start: 50%;
-  margin-inline-start: -7px;
-  opacity: 0;
-  pointer-events: none;
-  position: absolute;
-  top: 6px;
-  transition: opacity 150ms ease;
-  width: 14px;
-  z-index: 4;
-}
-
-.grid-item:hover .grip {
-  opacity: 0.4;
-}
-
-.grid-item[drag-floating][lifted] .grip {
-  opacity: 0.35;
-}
-
 /* Soft primary-tinted dashed placeholder holding the lifted module's slot. */
 .drag-placeholder {
   background-color: color-mix(
@@ -104,20 +80,17 @@
       var(--color-new-tab-page-background));
   border-radius: var(--ntp-module-border-radius);
   box-sizing: border-box;
+  height: 100%;
   outline: 2px dashed color-mix(
       in srgb, var(--color-new-tab-page-link) 55%, transparent);
   outline-offset: -2px;
   pointer-events: none;
-  width: var(--ntp-grid-column-width, 312px);
+  width: 100%;
 }
 
 @media (forced-colors: active) {
   .grid-item {
     outline: var(--cr-border-hcm);
-  }
-
-  .grip {
-    background-color: CanvasText;
   }
 
   .grid-item[drag-floating] {
@@ -132,8 +105,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .grid-item[drag-floating],
-  .grid-item[drag-floating][dropping],
-  .grip {
+  .grid-item[drag-floating][dropping] {
     transition: none;
   }
 
@@ -144,8 +116,7 @@
 
 @container style(--cr-animations-disabled: 1) {
   .grid-item[drag-floating],
-  .grid-item[drag-floating][dropping],
-  .grip {
+  .grid-item[drag-floating][dropping] {
     transition: none;
   }
 

@@ -9,9 +9,11 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {ModuleInstance} from '../module_wrapper.js';
+import type {WidgetSpan} from '../widget_resize_controller.js';
+import {clampWidgetColSpan, clampWidgetRowSpan} from '../widget_resize_controller.js';
 
 import type {DragPhase, DragState} from './widget_drag_controller.js';
-import {isSameOrder, reconcileOrder, WidgetDragController} from './widget_drag_controller.js';
+import {isSameOrder, placeGridItems, reconcileOrder, WidgetDragController} from './widget_drag_controller.js';
 import {getCss} from './widget_platform.css.js';
 import {getHtml} from './widget_platform.html.js';
 
@@ -19,7 +21,8 @@ import {getHtml} from './widget_platform.html.js';
  * @fileoverview NTP widget platform. `<ntp-widget-platform>` renders the
  * already-ordered modules provided by its parent in a flat CSS Grid whose
  * column count expands with the available viewport width, using
- * module-agnostic card containers. It holds no order state of its own.
+ * resizable `<ntp-module-wrapper>` cards spanning 1x1 up to 4x3 cells. It holds
+ * no order state of its own.
  *
  * Cards can be reordered via direct-manipulation pointer drag-and-drop, driven
  * by `WidgetDragController`. The reordering is only a transient preview while
@@ -29,9 +32,7 @@ import {getHtml} from './widget_platform.html.js';
 
 export const GRID_GAP_WIDTH = 8;
 export const GRID_NARROW_COLUMN_WIDTH = 312;
-export const GRID_MEDIUM_COLUMN_WIDTH = 360;
-export const GRID_MAX_SINGLE_COLUMN_WIDTH = 728;
-export const GRID_WIDE_FORMAT_MIN_WIDTH = 560;
+export const GRID_ROW_HEIGHT = 276;
 
 const MARGIN_WIDTH = 48;
 
@@ -73,9 +74,11 @@ export class WidgetPlatformElement extends CrLitElement {
       moduleInstances: {type: Array},
       disabledModules: {type: Object},
       containerWidth: {type: Number},
+      breakpointCols_: {type: Number},
       draggedKey_: {type: String},
       dragPhase_: {type: String},
-      draggedCardHeight_: {type: Number},
+      draggedColSpan_: {type: Number},
+      draggedRowSpan_: {type: Number},
       dragPreviewOrder_: {type: Array},
     };
   }
@@ -87,9 +90,14 @@ export class WidgetPlatformElement extends CrLitElement {
   };
   accessor containerWidth: number|null = null;
 
+  // Number of columns that fit the available width. Also the widest span a
+  // card can be resized to.
+  private accessor breakpointCols_: number = 1;
   protected accessor draggedKey_: string|null = null;
   private accessor dragPhase_: DragPhase = 'idle';
-  private accessor draggedCardHeight_: number = 0;
+  // Effective spans of the dragged card, mirrored by the drag placeholder.
+  private accessor draggedColSpan_: number = 1;
+  private accessor draggedRowSpan_: number = 1;
   // Transient visual order of the visible modules (applied through CSS grid
   // `order`). Non-null only while a drag session is lifted or settling.
   private accessor dragPreviewOrder_: string[]|null = null;
@@ -103,9 +111,7 @@ export class WidgetPlatformElement extends CrLitElement {
   // syncing additions and removals) so Lit never moves the lifted live card.
   private stableEntries_: RenderEntry[] = [];
 
-  private breakpointCols_: number = 1;
   private activeColumnCount_: number = 0;
-  private columnWidth_: number = GRID_NARROW_COLUMN_WIDTH;
   private eventTracker_: EventTracker = new EventTracker();
   private dragController_: WidgetDragController = new WidgetDragController({
     getGrid: () => this.$.grid,
@@ -114,8 +120,12 @@ export class WidgetPlatformElement extends CrLitElement {
         this.shadowRoot.querySelector<HTMLElement>('.drag-placeholder'),
     getVisibleKeys: () => this.visibleEntries_.map(entry => entry.key),
     getActiveColumnCount: () => this.activeColumnCount_,
-    getColumnWidth: () => this.columnWidth_,
+    getColumnWidth: () => GRID_NARROW_COLUMN_WIDTH,
     getGapWidth: () => GRID_GAP_WIDTH,
+    getCardSpans: (cols: number) => this.getCardSpans_(cols),
+    getRowHeight: () =>
+        parseFloat(getComputedStyle(this.$.grid).gridAutoRows) ||
+        GRID_ROW_HEIGHT,
     getUpdateComplete: () => this.updateComplete,
     onDragStateChanged: (state: DragState) => this.onDragStateChanged_(state),
     onOrderCommitted: (order: string[]) => this.onOrderCommitted_(order),
@@ -164,11 +174,6 @@ export class WidgetPlatformElement extends CrLitElement {
         changedProperties.has('disabledModules')) {
       this.syncCardOrderStyles_();
     }
-    if (changedProperties.has('moduleInstances') ||
-        changedProperties.has('disabledModules') ||
-        changedProperties.has('containerWidth')) {
-      this.applyModuleFormats_();
-    }
 
     this.dragController_.onHostUpdated();
   }
@@ -179,8 +184,8 @@ export class WidgetPlatformElement extends CrLitElement {
   }
 
   /**
-   * Exposed for tests to inspect visible modules grouped by grid column,
-   * including the transient order of an active drag.
+   * Exposed for tests to inspect visible modules grouped by the grid column
+   * they start in, including the transient order of an active drag.
    */
   get renderedColumns(): string[][] {
     const cols = this.activeColumnCount_;
@@ -189,13 +194,16 @@ export class WidgetPlatformElement extends CrLitElement {
     }
     const idByKey = new Map(this.visibleEntries_.map(
         entry => [entry.key, entry.instance.descriptor.id]));
+    const order = this.getActiveOrder_();
+    const placements = placeGridItems(order, cols, this.getCardSpans_(cols));
     const grouped: string[][] = Array.from({length: cols}, () => []);
-    this.getActiveOrder_().forEach((key, index) => {
+    for (const key of order) {
       const id = idByKey.get(key);
-      if (id !== undefined) {
-        grouped[index % cols]!.push(id);
+      const placement = placements.get(key);
+      if (id !== undefined && placement) {
+        grouped[placement.col]!.push(id);
       }
-    });
+    }
     return grouped;
   }
 
@@ -218,7 +226,21 @@ export class WidgetPlatformElement extends CrLitElement {
     }
     const idx = this.getActiveOrder_().indexOf(this.draggedKey_);
     const orderPart = idx >= 0 ? `order: ${idx}; ` : '';
-    return `${orderPart}height: ${Math.max(40, this.draggedCardHeight_)}px;`;
+    return `${orderPart}grid-column: span ${this.draggedColSpan_}; ` +
+        `grid-row: span ${this.draggedRowSpan_};`;
+  }
+
+  protected getMaxColSpan_(): number {
+    return this.breakpointCols_;
+  }
+
+  /** Returns the effective, clamped span of every visible card. */
+  private getCardSpans_(cols: number): Map<string, WidgetSpan> {
+    return new Map(this.visibleEntries_.map(
+        ({key, instance}) => [key, {
+          colSpan: clampWidgetColSpan(instance.colSpan ?? 1, cols),
+          rowSpan: clampWidgetRowSpan(instance.rowSpan ?? 1),
+        }]));
   }
 
   private getActiveOrder_(): string[] {
@@ -300,7 +322,8 @@ export class WidgetPlatformElement extends CrLitElement {
     }
     this.draggedKey_ = state.draggedKey;
     this.dragPhase_ = state.dragPhase;
-    this.draggedCardHeight_ = state.draggedCardHeight;
+    this.draggedColSpan_ = state.draggedColSpan;
+    this.draggedRowSpan_ = state.draggedRowSpan;
     this.dragPreviewOrder_ = state.previewOrder;
     if (state.draggedKey === null) {
       this.stableEntries_ = [];
@@ -345,71 +368,23 @@ export class WidgetPlatformElement extends CrLitElement {
         Math.floor(
             (avail + GRID_GAP_WIDTH) /
             (GRID_NARROW_COLUMN_WIDTH + GRID_GAP_WIDTH)));
-    const cols = Math.min(breakpointCols, this.visibleEntries_.length);
-
-    // The column width is only meaningful (and only applied) while at least
-    // one module is visible.
-    let columnWidth = this.columnWidth_;
-    if (cols === 1) {
-      columnWidth = Math.min(
-          GRID_MAX_SINGLE_COLUMN_WIDTH,
-          Math.max(GRID_NARROW_COLUMN_WIDTH, avail));
-    } else if (cols === 2) {
-      // With room for 3+ columns, widen 2 columns to fill the 3-column
-      // footprint. Otherwise, use medium columns only when they fit without
-      // overflowing.
-      const threeColTotal = 3 * GRID_NARROW_COLUMN_WIDTH + 2 * GRID_GAP_WIDTH;
-      const twoColMediumTotal = 2 * GRID_MEDIUM_COLUMN_WIDTH + GRID_GAP_WIDTH;
-      if (breakpointCols >= 3) {
-        columnWidth = Math.floor((threeColTotal - GRID_GAP_WIDTH) / 2);
-      } else if (avail >= twoColMediumTotal) {
-        columnWidth = GRID_MEDIUM_COLUMN_WIDTH;
-      } else {
-        columnWidth = GRID_NARROW_COLUMN_WIDTH;
-      }
-    } else if (cols >= 3) {
-      columnWidth = GRID_NARROW_COLUMN_WIDTH;
-    }
+    // Use every column that fits, even with few modules, so cards can be
+    // resized across the full width. All tracks share the same width so spans
+    // are exact multiples of a cell; `<ntp-module-wrapper>` sizes each module
+    // and sets its `format` from its span.
+    const cols = this.visibleEntries_.length === 0 ? 0 : breakpointCols;
 
     // Skip no-op recomputations, e.g. `resize` events that do not cross a
     // layout threshold.
     if (breakpointCols === this.breakpointCols_ &&
-        cols === this.activeColumnCount_ && columnWidth === this.columnWidth_) {
+        cols === this.activeColumnCount_) {
       return;
     }
 
-    const prevFormat = this.getColumnFormat_(this.columnWidth_);
     this.breakpointCols_ = breakpointCols;
     this.activeColumnCount_ = cols;
-    this.columnWidth_ = columnWidth;
-    if (cols === 0) {
-      return;
-    }
-
-    this.style.setProperty('--ntp-grid-cols', `${cols}`);
-    this.style.setProperty('--ntp-grid-column-width', `${columnWidth}px`);
-    if (this.hasUpdated && this.getColumnFormat_(columnWidth) !== prevFormat) {
-      this.applyModuleFormats_();
-    }
-  }
-
-  private getColumnFormat_(width: number): string {
-    return width >= GRID_WIDE_FORMAT_MIN_WIDTH ? 'wide' :
-        width >= GRID_MEDIUM_COLUMN_WIDTH      ? 'medium' :
-                                                 'narrow';
-  }
-
-  /**
-   * Synchronizes `width: 100%` and the `format` attribute on each underlying
-   * module element so existing modules fill their wrapper card cleanly and
-   * modules that support wide layouts can adapt automatically.
-   */
-  private applyModuleFormats_() {
-    const colFormat = this.getColumnFormat_(this.columnWidth_);
-
-    for (const {instance} of this.visibleEntries_) {
-      instance.element.style.width = '100%';
-      instance.element.setAttribute('format', colFormat);
+    if (cols > 0) {
+      this.style.setProperty('--ntp-grid-cols', `${cols}`);
     }
   }
 

@@ -6,6 +6,7 @@ import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {isRTL} from 'chrome://resources/js/util.js';
 
 import {WindowProxy} from '../../window_proxy.js';
+import type {WidgetSpan} from '../widget_resize_controller.js';
 
 /**
  * @fileoverview Direct-manipulation pointer drag-and-drop for the NTP widget
@@ -23,7 +24,6 @@ const FLIP_DURATION_MS = 220;
 const FLIP_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 const DROP_SETTLE_MS = 170;
 const AUTO_SCROLL_EDGE_PX = 72;
-const DEFAULT_CARD_HEIGHT_PX = 280;
 
 // Interactive elements inside slotted modules that keep normal pointer clicks
 // instead of initiating a card drag.
@@ -37,7 +37,9 @@ export type DragPhase = 'idle'|'lifting'|'lifted'|'dropping';
 export interface DragState {
   draggedKey: string|null;
   dragPhase: DragPhase;
-  draggedCardHeight: number;
+  // Effective spans of the dragged card (1x1 when idle).
+  draggedColSpan: number;
+  draggedRowSpan: number;
   // Transient visual order of the visible cards. Non-null only while a drag
   // is lifted or settling.
   previewOrder: string[]|null;
@@ -51,6 +53,10 @@ export interface WidgetDragHost {
   getActiveColumnCount(): number;
   getColumnWidth(): number;
   getGapWidth(): number;
+  // Effective (clamped) span of every visible card in a `cols`-column grid.
+  getCardSpans(cols: number): Map<string, WidgetSpan>;
+  // Height of a single grid row, in px.
+  getRowHeight(): number;
   getUpdateComplete(): Promise<boolean>;
   onDragStateChanged(state: DragState): void;
   onOrderCommitted(order: string[]): void;
@@ -80,7 +86,8 @@ interface ActiveDragSession {
   offY: number;
   // Geometry measured once when the card is lifted.
   isRtl: boolean;
-  heights: Map<string, number>;
+  spans: Map<string, WidgetSpan>;
+  rowHeight: number;
   gridLeft: number;
   // Top of the grid in document coordinates, so it survives auto-scrolling.
   gridTopDoc: number;
@@ -95,39 +102,90 @@ interface ActiveDragSession {
   disarmClick: (() => void)|null;
 }
 
+export interface GridPlacement {
+  // Logical (start-aligned) top-left cell.
+  row: number;
+  col: number;
+  colSpan: number;
+  rowSpan: number;
+}
+
+function isAreaFree(
+    occupied: boolean[][], row: number, col: number, colSpan: number,
+    rowSpan: number): boolean {
+  for (let r = row; r < row + rowSpan; r++) {
+    for (let c = col; c < col + colSpan; c++) {
+      if (occupied[r]?.[c]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Places the keys of `order` into a `cols`-column grid the way CSS Grid's
+ * sparse `grid-auto-flow: row` auto-placement does, using each key's span
+ * from `spans` (1x1 if missing).
+ */
+export function placeGridItems(
+    order: string[], cols: number,
+    spans: Map<string, WidgetSpan>): Map<string, GridPlacement> {
+  const placements = new Map<string, GridPlacement>();
+  if (cols <= 0) {
+    return placements;
+  }
+  const occupied: boolean[][] = [];
+
+  let cursorRow = 0;
+  let cursorCol = 0;
+  for (const key of order) {
+    const span = spans.get(key);
+    const colSpan = Math.min(span?.colSpan ?? 1, cols);
+    const rowSpan = span?.rowSpan ?? 1;
+    let row = cursorRow;
+    let col = cursorCol;
+    while (col + colSpan > cols ||
+           !isAreaFree(occupied, row, col, colSpan, rowSpan)) {
+      if (col + colSpan >= cols) {
+        row++;
+        col = 0;
+      } else {
+        col++;
+      }
+    }
+    for (let r = row; r < row + rowSpan; r++) {
+      const cells = occupied[r] ??= [];
+      for (let c = col; c < col + colSpan; c++) {
+        cells[c] = true;
+      }
+    }
+    placements.set(key, {row, col, colSpan, rowSpan});
+    cursorRow = row;
+    cursorCol = col + colSpan;
+  }
+  return placements;
+}
+
 /**
  * Returns the distance from (`gx`, `gy`), in grid coordinates, to the center
- * of the CSS Grid slot that `dragKey` occupies under the candidate `order`.
- * Uses real measured module heights so variable-height modules compute exact
- * row offsets.
+ * of the CSS Grid area that `dragKey` occupies under the candidate `order`.
  */
 export function simulateSlotDistance(
     order: string[], dragKey: string, cols: number, gx: number, gy: number,
-    heights: Map<string, number>, columnWidth: number, isRtl: boolean,
-    gapWidth: number): number {
-  const dragIdx = order.indexOf(dragKey);
-  if (dragIdx === -1 || cols <= 0) {
+    spans: Map<string, WidgetSpan>, rowHeight: number, columnWidth: number,
+    isRtl: boolean, gapWidth: number): number {
+  const placement =
+      cols > 0 ? placeGridItems(order, cols, spans).get(dragKey) : undefined;
+  if (!placement) {
     return Number.POSITIVE_INFINITY;
   }
-  const targetRow = Math.floor(dragIdx / cols);
-  const colInRow = dragIdx % cols;
-  const visualCol = isRtl ? cols - 1 - colInRow : colInRow;
-
-  let rowTop = 0;
-  for (let r = 0; r < targetRow; r++) {
-    let maxH = 0;
-    for (let c = 0; c < cols; c++) {
-      const k = order[r * cols + c];
-      if (k) {
-        maxH = Math.max(maxH, heights.get(k) ?? DEFAULT_CARD_HEIGHT_PX);
-      }
-    }
-    rowTop += maxH + gapWidth;
-  }
-
-  const dragH = heights.get(dragKey) ?? DEFAULT_CARD_HEIGHT_PX;
-  const cx = visualCol * (columnWidth + gapWidth) + columnWidth / 2;
-  const cy = rowTop + dragH / 2;
+  const {row, col, colSpan, rowSpan} = placement;
+  const visualCol = isRtl ? cols - col - colSpan : col;
+  const cx = visualCol * (columnWidth + gapWidth) +
+      (colSpan * columnWidth + (colSpan - 1) * gapWidth) / 2;
+  const cy = row * (rowHeight + gapWidth) +
+      (rowSpan * rowHeight + (rowSpan - 1) * gapWidth) / 2;
   return Math.hypot(gx - cx, gy - cy);
 }
 
@@ -138,10 +196,11 @@ export function simulateSlotDistance(
  */
 export function findBestOrder(
     order: string[], dragKey: string, cols: number, gx: number, gy: number,
-    heights: Map<string, number>, columnWidth: number, isRtl: boolean,
-    gapWidth: number): string[]|null {
+    spans: Map<string, WidgetSpan>, rowHeight: number, columnWidth: number,
+    isRtl: boolean, gapWidth: number): string[]|null {
   const distanceFor = (candidate: string[]) => simulateSlotDistance(
-      candidate, dragKey, cols, gx, gy, heights, columnWidth, isRtl, gapWidth);
+      candidate, dragKey, cols, gx, gy, spans, rowHeight, columnWidth, isRtl,
+      gapWidth);
 
   const others = order.filter(key => key !== dragKey);
   let best: string[]|null = null;
@@ -190,7 +249,9 @@ export class WidgetDragController {
   private dragSession_: ActiveDragSession|null = null;
   private draggedKey_: string|null = null;
   private dragPhase_: DragPhase = 'idle';
-  private draggedCardHeight_: number = 0;
+  // Effective spans of the dragged card, mirrored by the host's placeholder.
+  private draggedColSpan_: number = 1;
+  private draggedRowSpan_: number = 1;
   private previewOrder_: string[]|null = null;
 
   constructor(host: WidgetDragHost) {
@@ -231,6 +292,10 @@ export class WidgetDragController {
     if (!key || visibleKeys.length < 2) {
       return;
     }
+    // Resizing from the corner handle is owned by `<ntp-module-wrapper>`.
+    if (card.hasAttribute('resizing') || this.isResizeHandleTarget_(e, card)) {
+      return;
+    }
     if (this.isInteractiveTarget_(e, card)) {
       return;
     }
@@ -250,7 +315,8 @@ export class WidgetDragController {
       offX: 0,
       offY: 0,
       isRtl: false,
-      heights: new Map(),
+      spans: new Map(),
+      rowHeight: 0,
       gridLeft: 0,
       gridTopDoc: 0,
       lastPx: NaN,
@@ -345,7 +411,8 @@ export class WidgetDragController {
     this.host_.onDragStateChanged({
       draggedKey: this.draggedKey_,
       dragPhase: this.dragPhase_,
-      draggedCardHeight: this.draggedCardHeight_,
+      draggedColSpan: this.draggedColSpan_,
+      draggedRowSpan: this.draggedRowSpan_,
       previewOrder: this.previewOrder_ ? [...this.previewOrder_] : null,
     });
   }
@@ -356,6 +423,18 @@ export class WidgetDragController {
         break;
       }
       if (node instanceof Element && node.matches(INTERACTIVE_SELECTOR)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isResizeHandleTarget_(e: PointerEvent, card: HTMLElement): boolean {
+    for (const node of e.composedPath()) {
+      if (node === card) {
+        break;
+      }
+      if (node instanceof Element && node.id === 'resizeHandle') {
         return true;
       }
     }
@@ -440,24 +519,23 @@ export class WidgetDragController {
     session.offY = session.sy - rect.top;
 
     // Measure everything the per-frame slot simulation needs once, before any
-    // style is written. Card heights and the grid's document position do not
-    // change while cards are merely reordered.
+    // style is written. Card spans, the row height and the grid's document
+    // position do not change while cards are merely reordered.
     session.isRtl = isRTL();
     const gridRect = this.host_.getGrid().getBoundingClientRect();
     session.gridLeft = gridRect.left;
     session.gridTopDoc = gridRect.top + window.scrollY;
-    for (const other of this.host_.getCards()) {
-      const otherKey = other.dataset['moduleId'];
-      if (otherKey && other.offsetHeight > 0) {
-        session.heights.set(otherKey, other.offsetHeight);
-      }
-    }
-    const cardHeight = card.offsetHeight || rect.height;
-    session.heights.set(session.key, cardHeight);
-    this.draggedCardHeight_ = cardHeight;
+    session.spans =
+        this.host_.getCardSpans(Math.max(1, this.host_.getActiveColumnCount()));
+    session.rowHeight = this.host_.getRowHeight();
+    const dragSpan = session.spans.get(session.key);
+    this.draggedColSpan_ = dragSpan?.colSpan ?? 1;
+    this.draggedRowSpan_ = dragSpan?.rowSpan ?? 1;
 
     // Lift the actual live module card directly under the cursor so Shadow
-    // DOM contents, images, and state remain intact without cloning.
+    // DOM contents, images, and state remain intact without cloning. Its size
+    // is locked since `<ntp-module-wrapper>` fills its container (`100%`),
+    // which would be the viewport once the card is `position: fixed`.
     card.style.left = `${rect.left}px`;
     card.style.top = `${rect.top}px`;
     card.style.width = `${rect.width}px`;
@@ -530,8 +608,9 @@ export class WidgetDragController {
         (session.gridTopDoc - scrollY);
     const nextOrder = findBestOrder(
         this.previewOrder_, session.key,
-        Math.max(1, this.host_.getActiveColumnCount()), gx, gy, session.heights,
-        this.host_.getColumnWidth(), session.isRtl, this.host_.getGapWidth());
+        Math.max(1, this.host_.getActiveColumnCount()), gx, gy, session.spans,
+        session.rowHeight, this.host_.getColumnWidth(), session.isRtl,
+        this.host_.getGapWidth());
     if (nextOrder) {
       this.captureFlipRects_();
       this.previewOrder_ = nextOrder;
@@ -677,7 +756,8 @@ export class WidgetDragController {
     this.dragSession_ = null;
     this.draggedKey_ = null;
     this.dragPhase_ = 'idle';
-    this.draggedCardHeight_ = 0;
+    this.draggedColSpan_ = 1;
+    this.draggedRowSpan_ = 1;
     this.previewOrder_ = null;
     if (wasActive) {
       this.notifyState_();
