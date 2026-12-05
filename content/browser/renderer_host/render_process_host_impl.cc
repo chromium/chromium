@@ -471,10 +471,16 @@ class RenderProcessHostIsReadyObserver : public RenderProcessHostObserver {
 
   void CallTask() {
     CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
-    if (render_process_host_->IsReady())
-      std::move(task_).Run();
-
+    // Destroy `this` before running `task_` so that if `task_` synchronously
+    // triggers `RenderProcessHostDestroyed()`, this observer is already
+    // unregistered and won't be deleted a second time.
+    const bool is_ready = render_process_host_->IsReady();
+    base::OnceClosure task = std::move(task_);
     delete this;
+
+    if (is_ready) {
+      std::move(task).Run();
+    }
   }
 
   raw_ptr<RenderProcessHost> render_process_host_;

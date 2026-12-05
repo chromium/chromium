@@ -51,6 +51,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host_creation_observer.h"
 #include "content/public/browser/render_process_host_observer.h"
+#include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/child_process_id.h"
@@ -3504,5 +3505,143 @@ IN_PROC_BROWSER_TEST_F(RenderProcessHostPrefetchTypeBrowserTest,
                   app_launch_prefetch::SubprocessType::kRenderer))));
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+namespace {
+
+// Helper for https://crbug.com/589891956 that mimics `SadTabHelper` in the
+// //chrome/ layer: in production Chrome, `SadTabHelper::RenderViewReady()`
+// tears down `SadTabController`, which detaches the crashed overlay view and
+// makes the `WebContents` visible, synchronously triggering
+// `NavigationControllerImpl::LoadIfNecessary()` and an early swap of the
+// non-live `RenderFrameHost`. Because `content_shell` has no `SadTabHelper`,
+// this observer reproduces that realistic browser behavior in //content/ by
+// navigating `shell` cross-site inside `WebContentsObserver::RenderViewReady()`
+// (invoked from `RenderProcessHostIsReadyObserver::CallTask()`), triggering
+// synchronous `RenderProcessHost::Cleanup()` of `target_process`.
+class EarlySwapOnRenderViewReadyObserver : public WebContentsObserver,
+                                           public RenderProcessHostObserver {
+ public:
+  EarlySwapOnRenderViewReadyObserver(Shell* shell,
+                                     RenderProcessHost* target_process,
+                                     const GURL& swap_url)
+      : WebContentsObserver(shell->web_contents()),
+        shell_(shell),
+        target_process_(target_process),
+        swap_url_(swap_url) {}
+
+  [[nodiscard]] bool Wait() { return future_.Wait(); }
+  bool host_destroyed_synchronously() const {
+    return host_destroyed_synchronously_;
+  }
+
+  // WebContentsObserver:
+  void RenderViewReady() override {
+    Observe(nullptr);
+    rph_observation_.Observe(target_process_);
+    target_process_ = nullptr;
+    shell_->LoadURL(swap_url_);
+    host_destroyed_synchronously_ = host_destroyed_;
+    rph_observation_.Reset();
+    future_.SetValue();
+  }
+
+  // RenderProcessHostObserver:
+  void RenderProcessHostDestroyed(RenderProcessHost* host) override {
+    host_destroyed_ = true;
+    rph_observation_.Reset();
+  }
+
+ private:
+  raw_ptr<Shell> shell_;
+  raw_ptr<RenderProcessHost> target_process_;
+  const GURL swap_url_;
+  base::ScopedObservation<RenderProcessHost, RenderProcessHostObserver>
+      rph_observation_{this};
+  bool host_destroyed_ = false;
+  bool host_destroyed_synchronously_ = false;
+  base::test::TestFuture<void> future_;
+};
+
+}  // namespace
+
+// Regression test for https://crbug.com/589891956: verify that if
+// `WebContentsObserver::RenderViewReady()` triggers an early swap of a non-live
+// main frame that removes the last route on its `RenderProcessHost` (running
+// `RenderProcessHostImpl::Cleanup()` and `RenderProcessHostDestroyed()`
+// synchronously inside `RenderProcessHostIsReadyObserver::CallTask()`),
+// `RenderProcessHostIsReadyObserver` does not use-after-free or double-delete
+// itself when `CallTask()` unwinds.
+// TODO(https://crbug.com/592434803): Remove this test once both
+// `kSkipEarlyCommitPendingForCrashedFrame` and posting the crashed-tab reload
+// on visibility change (https://crbug.com/592511776) ship.
+IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
+                       EarlySwapCrashedFrameInRenderViewReady) {
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    return;
+  }
+
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+  EXPECT_TRUE(embedded_test_server()->Start());
+
+  const GURL url_a =
+      embedded_test_server()->GetURL("a.com", "/page_with_blank_iframe.html");
+  const GURL url_b = embedded_test_server()->GetURL("b.com", "/title1.html");
+  const GURL url_c = embedded_test_server()->GetURL("c.com", "/title1.html");
+
+  // 1. Navigate `shell()` to a.com (which also has a same-process child frame)
+  // and open a related popup on b.com.
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+  ShellAddedObserver shell_added_observer;
+  EXPECT_TRUE(ExecJs(shell(), JsReplace("window.open($1, 'popup')", url_b)));
+  Shell* popup = shell_added_observer.GetShell();
+  ASSERT_TRUE(popup);
+  EXPECT_TRUE(WaitForLoadStop(popup->web_contents()));
+
+  // 2. Shut down b.com's renderer process so `popup`'s main frame becomes
+  // non-live (`must_be_replaced_for_crash()`).
+  RenderProcessHost* process_b =
+      popup->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  EXPECT_TRUE(
+      process_b->FastShutdownIfPossible(0, /*skip_unload_handlers=*/true));
+  EXPECT_FALSE(
+      popup->web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive());
+
+  // 3. Start navigating `popup` cross-site to c.com without a warm spare
+  // renderer. Because `popup`'s main frame is non-live, c.com's RenderFrameHost
+  // and RenderViewHost swap in immediately and register a
+  // `RenderProcessHostIsReadyObserver` via `PostRenderViewReady()` while
+  // `process_c` is still launching (`!IsReady()`). Shut down `process_c`
+  // immediately before its channel connects so `RenderProcessReady()` does not
+  // fire yet and the observer remains registered on `process_c`, while
+  // `popup`'s main frame on c.com becomes non-live.
+  SpareRenderProcessHostManager::Get().CleanupSparesForTesting();
+  popup->LoadURL(url_c);
+  RenderProcessHost* process_c =
+      popup->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  EXPECT_NE(process_b, process_c);
+  EXPECT_FALSE(process_c->IsReady());
+  EXPECT_TRUE(
+      process_c->FastShutdownIfPossible(0, /*skip_unload_handlers=*/true));
+  popup->Stop();
+  EXPECT_FALSE(
+      popup->web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive());
+
+  // 4. Change `popup`'s opener to `shell()`'s child frame via `window.open('',
+  // 'popup')`. Updating opener proxies in c.com's SiteInstanceGroup launches a
+  // new renderer process for `process_c` while `popup`'s main frame on c.com
+  // stays non-live. When `process_c` becomes ready, the waiting
+  // `RenderProcessHostIsReadyObserver` invokes `RenderViewReady()`, where
+  // `observer` navigates `popup` back to b.com, early-swapping out the dead
+  // c.com frame and synchronously running `process_c->Cleanup()`.
+  EarlySwapOnRenderViewReadyObserver observer(popup, process_c, url_b);
+  RenderFrameHost* child_frame =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child_frame);
+  EXPECT_TRUE(ExecJs(child_frame, "window.open('', 'popup')"));
+
+  EXPECT_TRUE(observer.Wait());
+  EXPECT_TRUE(observer.host_destroyed_synchronously());
+  EXPECT_TRUE(WaitForLoadStop(popup->web_contents()));
+}
 
 }  // namespace content
