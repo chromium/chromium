@@ -48,7 +48,7 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/no_destructor.h"
+#include "base/check_deref.h"
 #include "base/numerics/checked_math.h"
 #include "base/task/single_thread_task_runner.h"
 #include "cc/animation/animation_timeline.h"
@@ -1228,7 +1228,7 @@ void PaintLayerScrollableArea::StopApplyingScrollStart() {
 void PaintLayerScrollableArea::DelayableClampScrollOffsetAfterOverflowChange() {
   if (HasBeenDisposed())
     return;
-  if (DelayScrollOffsetClampScope::ClampingIsDelayed()) {
+  if (DelayScrollOffsetClampScope::ClampingIsDelayed(*this)) {
     DelayScrollOffsetClampScope::SetNeedsClamp(this);
     return;
   }
@@ -2916,8 +2916,10 @@ void PaintLayerScrollableArea::ScrollbarManager::SetHasHorizontalScrollbar(
     }
   } else {
     h_bar_is_attached_ = 0;
-    if (!DelayScrollOffsetClampScope::ClampingIsDelayed())
+    if (!DelayScrollOffsetClampScope::ClampingIsDelayed(
+            CHECK_DEREF(ScrollableArea()))) {
       DestroyScrollbar(kHorizontalScrollbar);
+    }
   }
 }
 
@@ -2934,8 +2936,10 @@ void PaintLayerScrollableArea::ScrollbarManager::SetHasVerticalScrollbar(
     }
   } else {
     v_bar_is_attached_ = 0;
-    if (!DelayScrollOffsetClampScope::ClampingIsDelayed())
+    if (!DelayScrollOffsetClampScope::ClampingIsDelayed(
+            CHECK_DEREF(ScrollableArea()))) {
       DestroyScrollbar(kVerticalScrollbar);
+    }
   }
 }
 
@@ -3031,43 +3035,46 @@ PaintLayerScrollableArea::FreezeScrollbarsRootScope::
     scrollable_area_->ClearScrollbarRoot();
 }
 
-int PaintLayerScrollableArea::DelayScrollOffsetClampScope::count_ = 0;
-
 PaintLayerScrollableArea::DelayScrollOffsetClampScope::
-    DelayScrollOffsetClampScope() {
-  DCHECK(count_ > 0 || NeedsClampList().empty());
-  count_++;
+    DelayScrollOffsetClampScope(LocalFrameView& frame_view)
+    : frame_view_(&frame_view) {
+  frame_view.BeginDelayScrollOffsetClamp();
 }
 
 PaintLayerScrollableArea::DelayScrollOffsetClampScope::
     ~DelayScrollOffsetClampScope() {
-  if (--count_ == 0)
-    DelayScrollOffsetClampScope::ClampScrollableAreas();
+  // Clamping can resolve custom scrollbar style, which can synchronously lay
+  // out a document and run another DelayScrollOffsetClampScope. The list is
+  // taken out of the frame view before iterating, so such a scope starts with
+  // an empty one and cannot modify the list being iterated here.
+  for (PaintLayerScrollableArea* scrollable_area :
+       frame_view_->EndDelayScrollOffsetClamp()) {
+    scrollable_area->ClampScrollOffsetAfterOverflowChange();
+  }
+}
+
+LocalFrameView*
+PaintLayerScrollableArea::DelayScrollOffsetClampScope::FrameViewOf(
+    const PaintLayerScrollableArea& scrollable_area) {
+  // GetLayoutBox() is null after disposal.
+  CHECK(!scrollable_area.HasBeenDisposed());
+  return scrollable_area.GetLayoutBox()->GetFrameView();
+}
+
+bool PaintLayerScrollableArea::DelayScrollOffsetClampScope::ClampingIsDelayed(
+    const PaintLayerScrollableArea& scrollable_area) {
+  const LocalFrameView* frame_view = FrameViewOf(scrollable_area);
+  return frame_view && frame_view->IsScrollOffsetClampingDelayed();
 }
 
 void PaintLayerScrollableArea::DelayScrollOffsetClampScope::SetNeedsClamp(
     PaintLayerScrollableArea* scrollable_area) {
+  LocalFrameView* frame_view = FrameViewOf(CHECK_DEREF(scrollable_area));
+  CHECK(frame_view && frame_view->IsScrollOffsetClampingDelayed());
   if (!scrollable_area->NeedsScrollOffsetClamp()) {
     scrollable_area->SetNeedsScrollOffsetClamp(true);
-    NeedsClampList().push_back(scrollable_area);
+    frame_view->AddNeedsScrollOffsetClamp(*scrollable_area);
   }
-}
-
-void PaintLayerScrollableArea::DelayScrollOffsetClampScope::
-    ClampScrollableAreas() {
-  for (auto& scrollable_area : NeedsClampList())
-    scrollable_area->ClampScrollOffsetAfterOverflowChange();
-  NeedsClampList().clear();
-}
-
-HeapVector<Member<PaintLayerScrollableArea>>&
-PaintLayerScrollableArea::DelayScrollOffsetClampScope::NeedsClampList() {
-  DCHECK(IsMainThread());
-  using Holder =
-      DisallowNewWrapper<HeapVector<Member<PaintLayerScrollableArea>>>;
-  static base::NoDestructor<Persistent<Holder>> needs_clamp_list(
-      MakeGarbageCollected<Holder>());
-  return (*needs_clamp_list)->Value();
 }
 
 ScrollbarTheme& PaintLayerScrollableArea::GetPageScrollbarTheme() const {

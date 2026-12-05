@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/layout/grid/grid_layout_algorithm.h"
 
+#include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "third_party/blink/renderer/core/layout/constraint_space_builder.h"
 #include "third_party/blink/renderer/core/layout/disable_layout_side_effects_scope.h"
@@ -68,7 +69,8 @@ const LayoutResult* GridLayoutAlgorithm::Layout() {
 }
 
 const LayoutResult* GridLayoutAlgorithm::LayoutInternal() {
-  PaintLayerScrollableArea::DelayScrollOffsetClampScope delay_clamp_scope;
+  PaintLayerScrollableArea::DelayScrollOffsetClampScope delay_clamp_scope(
+      CHECK_DEREF(Node().GetDocument().View()));
 
   GridItems* grid_items = nullptr;
   LayoutUnit intrinsic_block_size;

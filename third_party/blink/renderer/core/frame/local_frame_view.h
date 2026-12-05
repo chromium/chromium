@@ -60,6 +60,7 @@
 #include "third_party/blink/renderer/platform/graphics/subtree_paint_property_update_reason.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_linked_hash_set.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
 #include "third_party/blink/renderer/platform/timer.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
@@ -552,6 +553,17 @@ class CORE_EXPORT LocalFrameView final
 
   void AddScrollableAreaWithScrollNode(PaintLayerScrollableArea&);
   void RemoveScrollableAreaWithScrollNode(PaintLayerScrollableArea&);
+
+  // State for PaintLayerScrollableArea::DelayScrollOffsetClampScope.
+  void BeginDelayScrollOffsetClamp();
+  // Returns the scrollable areas to clamp when the last scope ends, and an
+  // empty list otherwise. Either way the stored list is then empty whenever
+  // no scope is alive.
+  HeapVector<Member<PaintLayerScrollableArea>> EndDelayScrollOffsetClamp();
+  bool IsScrollOffsetClampingDelayed() const {
+    return delay_scroll_offset_clamp_count_ > 0;
+  }
+  void AddNeedsScrollOffsetClamp(PaintLayerScrollableArea&);
 
   void ServiceScrollAnimations(base::TimeTicks);
 
@@ -1262,6 +1274,10 @@ class CORE_EXPORT LocalFrameView final
   // All scrollable areas in the frame's document.
   ScrollableAreaMap scrollable_areas_;
   ScrollableAreaSet scrollable_areas_with_scroll_node_;
+
+  // See PaintLayerScrollableArea::DelayScrollOffsetClampScope.
+  int delay_scroll_offset_clamp_count_ = 0;
+  HeapVector<Member<PaintLayerScrollableArea>> needs_scroll_offset_clamp_list_;
 
   BoxModelObjectSet background_attachment_fixed_objects_;
   Member<FrameViewAutoSizeInfo> auto_size_info_;

@@ -8,6 +8,7 @@
 #include <optional>
 #include <ranges>
 
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/types/optional_util.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
@@ -1263,7 +1264,8 @@ const LayoutResult* FlexLayoutAlgorithm::LayoutInternal() {
   if (ignore_child_scrollbar_changes_)
     freeze_scrollbars.emplace();
 
-  PaintLayerScrollableArea::DelayScrollOffsetClampScope delay_clamp_scope;
+  PaintLayerScrollableArea::DelayScrollOffsetClampScope delay_clamp_scope(
+      CHECK_DEREF(Node().GetDocument().View()));
 
   Vector<EBreakBetween> row_break_between_outputs;
   FlexLineVector flex_lines;

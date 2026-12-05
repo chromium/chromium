@@ -408,6 +408,7 @@ void LocalFrameView::Trace(Visitor* visitor) const {
   visitor->Trace(animating_scrollable_areas_);
   visitor->Trace(scrollable_areas_);
   visitor->Trace(scrollable_areas_with_scroll_node_);
+  visitor->Trace(needs_scroll_offset_clamp_list_);
   visitor->Trace(background_attachment_fixed_objects_);
   visitor->Trace(auto_size_info_);
   visitor->Trace(pagination_state_);
@@ -1698,7 +1699,7 @@ void LocalFrameView::ViewportSizeChanged() {
         if (auto_size_info_ &&
             RuntimeEnabledFeatures::
                 AutoSizeUsesScrollWidthForOverflowEnabled() &&
-            ClampScope::ClampingIsDelayed()) {
+            ClampScope::ClampingIsDelayed(*scrollable_area)) {
           ClampScope::SetNeedsClamp(scrollable_area);
         } else {
           scrollable_area->ClampScrollOffsetAfterOverflowChange();
@@ -3878,7 +3879,7 @@ void LocalFrameView::UpdateStyleAndLayout() {
       delay_scroll_offset_clamp_scope;
   if (auto_size_info_ &&
       RuntimeEnabledFeatures::AutoSizeUsesScrollWidthForOverflowEnabled()) {
-    delay_scroll_offset_clamp_scope.emplace();
+    delay_scroll_offset_clamp_scope.emplace(*this);
   }
 
   gfx::Size visual_viewport_size =
@@ -4410,6 +4411,30 @@ void LocalFrameView::AddScrollableAreaWithScrollNode(
 void LocalFrameView::RemoveScrollableAreaWithScrollNode(
     PaintLayerScrollableArea& scrollable_area) {
   scrollable_areas_with_scroll_node_.erase(&scrollable_area);
+}
+
+void LocalFrameView::BeginDelayScrollOffsetClamp() {
+  CHECK(delay_scroll_offset_clamp_count_ > 0 ||
+        needs_scroll_offset_clamp_list_.empty())
+      << "Scrollable areas are waiting to be clamped while no "
+         "DelayScrollOffsetClampScope is alive, so nothing will clamp them";
+  ++delay_scroll_offset_clamp_count_;
+}
+
+HeapVector<Member<PaintLayerScrollableArea>>
+LocalFrameView::EndDelayScrollOffsetClamp() {
+  CHECK_GT(delay_scroll_offset_clamp_count_, 0);
+  HeapVector<Member<PaintLayerScrollableArea>> areas_to_clamp;
+  --delay_scroll_offset_clamp_count_;
+  if (delay_scroll_offset_clamp_count_ == 0) {
+    areas_to_clamp.swap(needs_scroll_offset_clamp_list_);
+  }
+  return areas_to_clamp;
+}
+
+void LocalFrameView::AddNeedsScrollOffsetClamp(
+    PaintLayerScrollableArea& scrollable_area) {
+  needs_scroll_offset_clamp_list_.push_back(&scrollable_area);
 }
 
 void LocalFrameView::AttachToLayout() {
