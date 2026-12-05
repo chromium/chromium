@@ -679,6 +679,67 @@ TEST_F(XMLDocumentParserSimTest, EmbeddedNonStylesheetElementInNestedEntity) {
   EXPECT_TRUE(GetDocument().LoadEventFinished());
 }
 
+// crbug.com/586999926
+TEST_F(XMLDocumentParserSimTest,
+       XsltHtmlOutputEscapesAngleBracketsInUriAttributes) {
+  ScopedXSLTForTest disable_xslt(false);
+  ScopedEnableXSLTForCAPAlertsForTest enable_cap(true);
+
+  SimRequest main_resource("https://example.com/cap_alert.xml",
+                           "application/xml");
+  SimSubresourceRequest sheet_resource("https://example.com/style.xsl",
+                                       "text/xsl");
+  LoadURL("https://example.com/cap_alert.xml");
+  main_resource.Complete(R"XML(<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="style.xsl"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <web>?x&lt;/noscript&gt;&lt;mark&gt;escaped&lt;/mark&gt;</web>
+  <ta>?x&lt;/textarea&gt;&lt;mark&gt;escaped&lt;/mark&gt;</ta>
+  <rel>?a=&lt;b&amp;c=d&gt;</rel>
+  <js>javascript:void(1&lt;2&amp;&amp;3&gt;2)</js>
+</alert>)XML");
+
+  sheet_resource.Complete(R"XSL(<xsl:stylesheet version="1.0"
+      xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+      xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2"
+      exclude-result-prefixes="cap">
+    <xsl:output method="html"/>
+    <xsl:template match="/">
+      <html>
+        <head>
+          <noscript><link rel="stylesheet" href="{//cap:web}"/></noscript>
+        </head>
+        <body>
+          <div id="transformed">ok</div>
+          <noscript><a href="{//cap:web}">link</a></noscript>
+          <noscript><img src="{//cap:web}"/></noscript>
+          <noscript><form action="{//cap:web}"></form></noscript>
+          <noscript><a name="{//cap:web}">anchor</a></noscript>
+          <noscript><a HREF="{//cap:web}">upper</a></noscript>
+          <textarea><a href="{//cap:ta}">ta</a></textarea>
+          <a id="rel-link" href="{//cap:rel}">rel</a>
+          <a id="js-link" href="{//cap:js}">js</a>
+        </body>
+      </html>
+    </xsl:template>
+  </xsl:stylesheet>)XSL");
+  test::RunPendingTasks();
+
+  Document* transformed_doc = MainFrame().GetFrame()->GetDocument();
+  ASSERT_TRUE(transformed_doc);
+  ASSERT_TRUE(transformed_doc->getElementById(AtomicString("transformed")));
+  EXPECT_EQ(transformed_doc->QuerySelector(AtomicString("mark")), nullptr);
+
+  Element* rel_link = transformed_doc->getElementById(AtomicString("rel-link"));
+  ASSERT_TRUE(rel_link);
+  EXPECT_EQ(rel_link->getAttribute(AtomicString("href")), "?a=<b&c=d>");
+
+  Element* js_link = transformed_doc->getElementById(AtomicString("js-link"));
+  ASSERT_TRUE(js_link);
+  EXPECT_EQ(js_link->getAttribute(AtomicString("href")),
+            "javascript:void(1<2&&3>2)");
+}
+
 }  // namespace
 
 }  // namespace blink

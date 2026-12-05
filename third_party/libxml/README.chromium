@@ -28,6 +28,8 @@ Modifications:
 - parser-grow-capacity-check.patch: Fixes a heap-buffer-overflow in case the new
   buffer length gets clamped to the maximum value without leaving enough
   headroom.
+- escape-angle-brackets-in-html-uri.patch: Escapes '<' and '>' as '&lt;' and
+  '&gt;' in htmlSerializeUri to match non-URI HTML attribute escaping.
 - Add helper classes in the chromium/ subdirectory.
 - Delete various unused files, see chromium/roll.py
 - Disable various unused libxml features:

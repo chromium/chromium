@@ -1,0 +1,31 @@
+diff --git a/HTMLtree.c b/HTMLtree.c
+index 23cc2dedbdf63..4eb390906d306 100644
+--- a/HTMLtree.c
++++ b/HTMLtree.c
+@@ -717,7 +717,8 @@ htmlSerializeUri(xmlOutputBufferPtr buf, const xmlChar *content) {
+         int replSize;
+         int c = *tmp;
+ 
+-        while ((c > 0x20) && (c < 0x7F) && (c != '"') && (c != '&')) {
++        while ((c > 0x20) && (c < 0x7F) &&
++               (c != '"') && (c != '&') && (c != '<') && (c != '>')) {
+             tmp += 1;
+             c = *tmp;
+         }
+@@ -742,9 +743,15 @@ htmlSerializeUri(xmlOutputBufferPtr buf, const xmlChar *content) {
+         } else if (c == '"') {
+             repl = "&quot;";
+             replSize = 6;
+-        } else {
++        } else if (c == '&') {
+             repl = "&amp;";
+             replSize = 5;
++        } else if (c == '<') {
++            repl = "&lt;";
++            replSize = 4;
++        } else {
++            repl = "&gt;";
++            replSize = 4;
+         }
+ 
+         xmlOutputBufferWrite(buf, replSize, repl);

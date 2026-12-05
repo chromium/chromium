@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/xml/parser/xml_document_parser.h"
 
+#include <libxml/HTMLtree.h>
 #include <libxml/dict.h>
 #include <libxml/encoding.h>
 #include <libxml/parser.h>
@@ -704,6 +705,72 @@ TEST(XMLDocumentParserTest, URIEscapeStrClampedCapacityHeadroom) {
   if (escaped) {
     xmlFree(escaped);
   }
+}
+
+// crbug.com/586999926
+TEST(XMLDocumentParserTest, HtmlSerializeUriEscapesAngleBrackets) {
+  auto serialize_as_html = [](std::string_view xml) -> std::string {
+    xmlDocPtr doc = xmlReadMemory(xml.data(), static_cast<int>(xml.size()),
+                                  "test.xml", nullptr, 0);
+    EXPECT_NE(doc, nullptr);
+    if (!doc) {
+      return {};
+    }
+    xmlBufferPtr xml_buf = xmlBufferCreate();
+    EXPECT_NE(xml_buf, nullptr);
+    xmlOutputBufferPtr out_buf = xmlOutputBufferCreateBuffer(xml_buf, nullptr);
+    EXPECT_NE(out_buf, nullptr);
+    htmlDocContentDumpFormatOutput(out_buf, doc, nullptr, 0);
+    xmlOutputBufferFlush(out_buf);
+    std::string result(reinterpret_cast<const char*>(xmlBufferContent(xml_buf)),
+                       xmlBufferLength(xml_buf));
+    xmlOutputBufferClose(out_buf);
+    xmlBufferFree(xml_buf);
+    xmlFreeDoc(doc);
+    return result;
+  };
+
+  // All four URI attributes (href, src, action, a[name]) and uppercase HREF
+  // must escape '<' and '>' alongside '"' and '&'.
+  EXPECT_EQ(serialize_as_html(
+                "<a href=\"?x&lt;/noscript&gt;&lt;mark&gt;m&lt;/mark&gt;"
+                "&amp;q=&quot;1&quot;\">x</a>"),
+            "<a href=\"?x&lt;/noscript&gt;&lt;mark&gt;m&lt;/mark&gt;"
+            "&amp;q=&quot;1&quot;\">x</a>\n");
+  EXPECT_EQ(
+      serialize_as_html("<img src=\"?a=&lt;1&gt;&amp;b=&quot;2&quot;\"/>"),
+      "<img src=\"?a=&lt;1&gt;&amp;b=&quot;2&quot;\">\n");
+  EXPECT_EQ(
+      serialize_as_html("<form action=\"?a=&lt;1&gt;&amp;b=&quot;2&quot;\"/>"),
+      "<form action=\"?a=&lt;1&gt;&amp;b=&quot;2&quot;\"></form>\n");
+  EXPECT_EQ(
+      serialize_as_html("<a name=\"id&lt;1&gt;&amp;&quot;2&quot;\">x</a>"),
+      "<a name=\"id&lt;1&gt;&amp;&quot;2&quot;\">x</a>\n");
+  EXPECT_EQ(serialize_as_html("<a HREF=\"?a=&lt;1&gt;\">x</a>"),
+            "<a HREF=\"?a=&lt;1&gt;\">x</a>\n");
+
+  // Preserve %HH escaping for space, TAB, LF, and non-ASCII UTF-8 bytes
+  // alongside '&lt;'/'&gt;' escaping.
+  EXPECT_EQ(
+      serialize_as_html("<a href=\"a b&#9;c&#10;d&lt;e&gt;\xC3\xA9\">x</a>"),
+      "<a href=\"a%20b%09c%0Ad&lt;e&gt;%C3%A9\">x</a>\n");
+
+  // Leading HTML whitespace is preserved verbatim, followed by escaped '<'/'>'.
+  EXPECT_EQ(serialize_as_html("<a href=\" &#9;&#10;x&lt;y&gt;z\">x</a>"),
+            "<a href=\" \t\nx&lt;y&gt;z\">x</a>\n");
+
+  // Namespaced attributes continue to escape '<' and '>'.
+  EXPECT_EQ(
+      serialize_as_html("<a xmlns:q=\"urn:example\" q:href=\"?a=&lt;1&gt;\">"
+                        "x</a>"),
+      "<a xmlns:q=\"urn:example\" q:href=\"?a=&lt;1&gt;\">x</a>\n");
+
+  // Comment-like wrappers inside URI and non-URI attributes are escaped
+  // (no legacy SSI pass-through).
+  EXPECT_EQ(serialize_as_html("<a href=\"&lt;!--&lt;/noscript&gt;--&gt;\" "
+                              "title=\"&lt;!--&lt;/noscript&gt;--&gt;\">x</a>"),
+            "<a href=\"&lt;!--&lt;/noscript&gt;--&gt;\" "
+            "title=\"&lt;!--&lt;/noscript&gt;--&gt;\">x</a>\n");
 }
 
 }  // namespace blink
