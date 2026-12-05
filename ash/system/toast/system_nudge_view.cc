@@ -41,6 +41,7 @@
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_tracker.h"
+#include "ui/views/widget/widget.h"
 
 namespace ash {
 

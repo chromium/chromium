@@ -20,6 +20,7 @@
 #include "ash/shell.h"
 #include "base/command_line.h"
 #include "base/json/values_util.h"
+#include "base/time/clock.h"
 #include "base/time/time.h"
 #include "base/timer/wall_clock_timer.h"
 #include "components/prefs/pref_registry_simple.h"

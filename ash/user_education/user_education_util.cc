@@ -28,6 +28,7 @@
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 
 namespace ash::user_education_util {
 namespace {

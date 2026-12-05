@@ -11,6 +11,7 @@
 #include "ash/public/cpp/app_list/app_list_controller_observer.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/timer/timer.h"
 #include "ui/display/display_observer.h"
 
 namespace display {
