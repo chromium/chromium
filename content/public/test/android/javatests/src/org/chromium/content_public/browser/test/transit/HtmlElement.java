@@ -137,6 +137,24 @@ public class HtmlElement extends Element<Rect> {
     }
 
     /**
+     * Returns a {@link Condition} fulfilled when this element's {@code value} property equals
+     * {@code expectedValue}.
+     */
+    public Condition valueIs(String expectedValue) {
+        return new StringPropertyCondition(
+                mWebContentsSupplier, mHtmlElementSpec, "value", expectedValue);
+    }
+
+    /**
+     * Returns a {@link Condition} fulfilled when this element's {@code attributeName} attribute
+     * equals {@code expectedValue}.
+     */
+    public Condition attributeIs(String attributeName, String expectedValue) {
+        return StringPropertyCondition.forAttribute(
+                mWebContentsSupplier, mHtmlElementSpec, attributeName, expectedValue);
+    }
+
+    /**
      * Extra options for declaring an {@link HtmlElement}.
      *
      * <p>By default, the DOM element is expected to exist and have non-zero bounds in a WebContents

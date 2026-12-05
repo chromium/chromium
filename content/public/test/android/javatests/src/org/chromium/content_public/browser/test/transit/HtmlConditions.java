@@ -187,24 +187,47 @@ public class HtmlConditions {
 
     /**
      * Fulfilled when the first DOM Element matching the given {@link HtmlElementSpec} exists and
-     * its string property (e.g. {@code value}, {@code textContent}) equals {@code expected} in a
-     * WebContents that isn't hidden or destroyed.
+     * its string property (e.g. {@code value}, {@code textContent}) or attribute (via {@link
+     * #forAttribute}) equals {@code expected} in a WebContents that isn't hidden or destroyed.
      */
     public static class StringPropertyCondition extends InstrumentationThreadCondition {
         private final Supplier<@Nullable WebContents> mWebContentsSupplier;
         private final HtmlElementSpec mSpec;
-        private final String mPropertyName;
+        private final String mName;
         private final String mExpected;
+        private final boolean mIsAttribute;
 
         public StringPropertyCondition(
                 Supplier<@Nullable WebContents> webContentsSupplier,
                 HtmlElementSpec spec,
                 String propertyName,
                 String expected) {
+            this(webContentsSupplier, spec, propertyName, expected, /* isAttribute= */ false);
+        }
+
+        /**
+         * Creates a condition checking that DOM attribute {@code attributeName} equals expected.
+         */
+        public static StringPropertyCondition forAttribute(
+                Supplier<@Nullable WebContents> webContentsSupplier,
+                HtmlElementSpec spec,
+                String attributeName,
+                String expected) {
+            return new StringPropertyCondition(
+                    webContentsSupplier, spec, attributeName, expected, /* isAttribute= */ true);
+        }
+
+        private StringPropertyCondition(
+                Supplier<@Nullable WebContents> webContentsSupplier,
+                HtmlElementSpec spec,
+                String name,
+                String expected,
+                boolean isAttribute) {
             mWebContentsSupplier = dependOnSupplier(webContentsSupplier, "WebContents");
             mSpec = spec;
-            mPropertyName = propertyName;
+            mName = name;
             mExpected = expected;
+            mIsAttribute = isAttribute;
         }
 
         @Override
@@ -213,21 +236,28 @@ public class HtmlConditions {
             if (isDestroyedOrHidden(webContents)) {
                 return notFulfilled("WebContents destroyed or hidden");
             }
-
             String actual =
-                    DOMUtils.getNodeFieldByJsOrNull(
-                            webContents, mSpec.getSelectorJs(), mPropertyName);
+                    mIsAttribute
+                            ? DOMUtils.getNodeAttributeByJsOrNull(
+                                    webContents, mSpec.getSelectorJs(), mName)
+                            : DOMUtils.getNodeFieldByJsOrNull(
+                                    webContents, mSpec.getSelectorJs(), mName);
             if (actual == null) {
-                return notFulfilled("Element not found or %s is null", mPropertyName);
+                String member = mIsAttribute ? "attribute " + mName : mName;
+                return notFulfilled("Element not found or %s is null", member);
             }
             return whetherEquals(mExpected, actual);
         }
 
         @Override
         public String buildDescription() {
+            if (mIsAttribute) {
+                return String.format(
+                        "DOM element with %s has attribute \"%s\" = \"%s\"",
+                        mSpec.getDescription(), mName, mExpected);
+            }
             return String.format(
-                    "DOM element with %s has %s \"%s\"",
-                    mSpec.getDescription(), mPropertyName, mExpected);
+                    "DOM element with %s has %s \"%s\"", mSpec.getDescription(), mName, mExpected);
         }
     }
 

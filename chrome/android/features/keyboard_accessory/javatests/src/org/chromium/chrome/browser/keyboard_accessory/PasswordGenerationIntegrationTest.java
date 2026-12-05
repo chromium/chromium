@@ -24,7 +24,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -52,6 +51,8 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvi
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.messages.MessagesTestHelper;
 import org.chromium.components.signin.base.CoreAccountInfo;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.net.test.ServerCertificate;
@@ -102,11 +103,19 @@ public class PasswordGenerationIntegrationTest {
     private ChromeTabbedActivity mActivity;
     private RecyclerView mKeyboardAccessoryBarItems;
     private BottomSheetController mBottomSheetController;
+    private WebPageStation mPage;
+    private PasswordGenerationFormPage mFormPage;
+
+    private static class PasswordGenerationFormPage extends WebPage {
+        public final HtmlElement passwordField = declareHtmlElement("#" + PASSWORD_NODE_ID);
+        public final HtmlElement manualPasswordField =
+                declareHtmlElement("#" + PASSWORD_NODE_ID_MANUAL);
+    }
 
     @Before
     public void setUp() throws InterruptedException {
         ChromeWindow.setKeyboardVisibilityDelegateFactory(FakeKeyboard::new);
-        mActivityTestRule.startOnBlankPage();
+        WebPageStation page = mActivityTestRule.startOnBlankPage();
         CoreAccountInfo account = mSyncTestRule.setUpAccountAndSignInForTesting();
         PasswordManagerTestHelper.setAccountForPasswordStore(account.getEmail());
         ManualFillingTestHelper.disableServerPredictions();
@@ -124,7 +133,11 @@ public class PasswordGenerationIntegrationTest {
                 EmbeddedTestServer.createAndStartHTTPSServer(
                         InstrumentationRegistry.getInstrumentation().getContext(),
                         ServerCertificate.CERT_OK);
-        mActivityTestRule.loadUrl(mTestServer.getURL(FORM_URL));
+        mFormPage = new PasswordGenerationFormPage();
+        mPage =
+                page.loadPageProgrammatically(
+                        mTestServer.getURL(FORM_URL),
+                        WebPageStation.newBuilder().withState(mFormPage));
         mHelper = new ManualFillingTestHelper(mActivityTestRule);
         mHelper.updateWebContentsDependentState();
         mActivity = mActivityTestRule.getActivity();
@@ -144,7 +157,7 @@ public class PasswordGenerationIntegrationTest {
         DeviceRestriction.RESTRICTION_TYPE_NON_AUTO
     })
     @DisabledTest(message = "https://crbug.com/562982887")
-    public void testAutomaticGenerationCancel() throws InterruptedException, TimeoutException {
+    public void testAutomaticGenerationCancel() throws TimeoutException {
         waitForGenerationLabel();
         focusField(PASSWORD_NODE_ID);
         dismissBottomSheet();
@@ -154,7 +167,7 @@ public class PasswordGenerationIntegrationTest {
         clickSuggestPasswordInItemsBar();
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
         rejectPasswordInGenerationBottomSheet(mActivity);
-        assertPasswordTextEmpty(PASSWORD_NODE_ID);
+        mPage.noopTo().waitFor(mFormPage.passwordField.valueIs(""));
         assertNoMessagesAreShown();
         CriteriaHelper.pollUiThread(
                 () -> {
@@ -173,7 +186,7 @@ public class PasswordGenerationIntegrationTest {
         DeviceRestriction.RESTRICTION_TYPE_NON_AUTO
     })
     @DisabledTest(message = "flaky, see crbug.com/401272905")
-    public void testManualGenerationCancel() throws InterruptedException, TimeoutException {
+    public void testManualGenerationCancel() throws TimeoutException {
         waitForGenerationLabel();
         focusField(PASSWORD_NODE_ID_MANUAL);
         mHelper.waitForKeyboardAccessoryToBeShown();
@@ -181,7 +194,7 @@ public class PasswordGenerationIntegrationTest {
         pressManualGenerationSuggestion();
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
         rejectPasswordInGenerationBottomSheet(mActivity);
-        assertPasswordTextEmpty(PASSWORD_NODE_ID_MANUAL);
+        mPage.noopTo().waitFor(mFormPage.manualPasswordField.valueIs(""));
         assertNoMessagesAreShown();
         CriteriaHelper.pollUiThread(
                 () -> {
@@ -210,9 +223,7 @@ public class PasswordGenerationIntegrationTest {
         clickSuggestPasswordInItemsBar();
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
         String generatedPassword = acceptPasswordInGenerationBottomSheet(mActivity);
-        CriteriaHelper.pollInstrumentationThread(
-                () -> !mHelper.getFieldText(PASSWORD_NODE_ID).isEmpty());
-        assertPasswordText(PASSWORD_NODE_ID, generatedPassword);
+        mPage.noopTo().waitFor(mFormPage.passwordField.valueIs(generatedPassword));
         submitForm(SUBMIT_NODE_ID);
         waitForMessageShown();
         CriteriaHelper.pollUiThread(
@@ -241,9 +252,7 @@ public class PasswordGenerationIntegrationTest {
         pressManualGenerationSuggestion();
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
         String generatedPassword = acceptPasswordInGenerationBottomSheet(mActivity);
-        CriteriaHelper.pollInstrumentationThread(
-                () -> !mHelper.getFieldText(PASSWORD_NODE_ID_MANUAL).isEmpty());
-        assertPasswordText(PASSWORD_NODE_ID_MANUAL, generatedPassword);
+        mPage.noopTo().waitFor(mFormPage.manualPasswordField.valueIs(generatedPassword));
         submitForm(SUBMIT_NODE_ID_MANUAL);
         waitForMessageShown();
         CriteriaHelper.pollUiThread(
@@ -314,30 +323,17 @@ public class PasswordGenerationIntegrationTest {
     }
 
     /** Submits the form by clicking |node| and waits for the done page to load. */
-    private WebPageStation submitForm(String node) {
-        return Triggers.runTo(
-                        () -> DOMUtils.clickNodeWithJavaScript(mHelper.getWebContents(), node))
-                .reach(
-                        WebPageStation.at(mTestServer.getURL(DONE_URL))
-                                .loadedIn(mActivityTestRule.getActivityTab()));
-    }
-
-    private void assertPasswordTextEmpty(String passwordNode)
-            throws InterruptedException, TimeoutException {
-        assertPasswordText(passwordNode, "");
-    }
-
-    private void assertPasswordText(String passwordNode, String text) throws TimeoutException {
-        Assert.assertEquals(text, mHelper.getFieldText(passwordNode));
+    private void submitForm(String node) {
+        mPage =
+                mPage.runTo(() -> DOMUtils.clickNodeWithJavaScript(mHelper.getWebContents(), node))
+                        .reach(WebPageStation.at(mTestServer.getURL(DONE_URL)).inSameTab(mPage));
     }
 
     private void waitForGenerationLabel() {
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    String attribute =
-                            mHelper.getAttribute(PASSWORD_NODE_ID, PASSWORD_ATTRIBUTE_NAME);
-                    return ELIGIBLE_FOR_GENERATION.equals(attribute);
-                });
+        mPage.noopTo()
+                .waitFor(
+                        mFormPage.passwordField.attributeIs(
+                                PASSWORD_ATTRIBUTE_NAME, ELIGIBLE_FOR_GENERATION));
     }
 
     private void assertNoMessagesAreShown() {

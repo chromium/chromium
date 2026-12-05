@@ -142,11 +142,6 @@ public class ManualFillingTestHelper {
         return page;
     }
 
-    public void loadUrl(String url) {
-        mActivityTestRule.loadUrl(mActivityTestRule.getTestServer().getURL(url));
-        mWebContentsRef.set(mActivityTestRule.getWebContents());
-    }
-
     public void updateWebContentsDependentState() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -240,10 +235,6 @@ public class ManualFillingTestHelper {
                 keyboard.showKeyboard(view);
             }
         }
-    }
-
-    public String getPasswordText() throws TimeoutException {
-        return DOMUtils.getNodeValue(mWebContentsRef.get(), PASSWORD_NODE_ID);
     }
 
     public String getFieldText(String nodeId) throws TimeoutException {
@@ -631,11 +622,6 @@ public class ManualFillingTestHelper {
 
     public static void waitToBeHidden(Matcher<View> matcher) {
         waitForNoView(matcher);
-    }
-
-    public String getAttribute(String node, String attribute)
-            throws InterruptedException, TimeoutException {
-        return DOMUtils.getNodeAttribute(attribute, mWebContentsRef.get(), node, String.class);
     }
 
     // --------------------------------------------

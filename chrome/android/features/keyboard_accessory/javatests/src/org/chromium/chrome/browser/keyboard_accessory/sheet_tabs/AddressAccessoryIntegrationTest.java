@@ -43,7 +43,8 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.autofill.AutofillProfile;
-import org.chromium.content_public.browser.test.util.DOMUtils;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.DeviceRestriction;
 
@@ -61,12 +62,16 @@ public class AddressAccessoryIntegrationTest {
 
     private final ManualFillingTestHelper mHelper = new ManualFillingTestHelper(mActivityTestRule);
 
+    private static class AddressFormPage extends WebPage {
+        public final HtmlElement nameFirst = declareHtmlElement("#NAME_FIRST");
+    }
+
     @After
     public void tearDown() {
         mHelper.clear();
     }
 
-    private WebPageStation startAtTestPage(
+    private AddressFormPage startAtTestPage(
             ChromeWindow.KeyboardVisibilityDelegateFactory keyboardDelegate)
             throws TimeoutException {
         WebPageStation page =
@@ -89,8 +94,9 @@ public class AddressAccessoryIntegrationTest {
                                 .setEmailAddress("marc@acme-mail.inc")
                                 .setLanguageCode("en")
                                 .build());
-        DOMUtils.waitForNonZeroNodeBounds(mHelper.getWebContents(), "NAME_FIRST");
-        return page;
+        AddressFormPage formPage = new AddressFormPage();
+        formPage.setParent(page);
+        return page.noopTo().enterState(formPage);
     }
 
     @Test
@@ -126,7 +132,7 @@ public class AddressAccessoryIntegrationTest {
     @MediumTest
     @DisabledTest(message = "https://crbug.com/418234086,https://crbug.com/40190628")
     public void testFillsSuggestionOnClick() throws TimeoutException {
-        startAtTestPage(FakeKeyboard::new);
+        AddressFormPage formPage = startAtTestPage(FakeKeyboard::new);
         mHelper.clickNodeAndShowKeyboard("NAME_FIRST", 1);
         mHelper.waitForKeyboardAccessoryToBeShown(true);
 
@@ -137,9 +143,8 @@ public class AddressAccessoryIntegrationTest {
         waitForView(withId(R.id.addresses_sheet));
 
         // Click a suggestion.
-        waitForView(withText("Marcus McSpartangregor")).click();
-
-        CriteriaHelper.pollInstrumentationThread(
-                () -> mHelper.getFieldText("NAME_FIRST").equals("Marcus McSpartangregor"));
+        waitForView(withText("Marcus McSpartangregor"))
+                .clickTo()
+                .waitFor(formPage.nameFirst.valueIs("Marcus McSpartangregor"));
     }
 }

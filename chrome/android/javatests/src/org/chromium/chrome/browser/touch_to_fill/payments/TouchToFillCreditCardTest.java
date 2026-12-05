@@ -49,7 +49,6 @@ import org.chromium.content_public.browser.ImeAdapter;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
 import org.chromium.content_public.browser.test.transit.WebPageFacility;
-import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.TestInputMethodManagerWrapper;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 import org.chromium.net.test.EmbeddedTestServerRule;
@@ -171,7 +170,7 @@ public class TouchToFillCreditCardTest {
     @MediumTest
     @DisableFeatures(ChromeFeatureList.AUTOFILL_ANDROID_KEYBOARD_ACCESSORY_DYNAMIC_POSITIONING)
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511288092
-    public void testSelectingLocalCard() throws TimeoutException {
+    public void testSelectingLocalCard() {
         // Focus the field to bring up the touch to fill for credit cards.
         TouchToFillCreditCardFacility sheet =
                 mCardFormFacility
@@ -197,19 +196,14 @@ public class TouchToFillCreditCardTest {
                             assertTrue(getItemsList().getChildAt(2) instanceof ButtonCompat);
                             return layout;
                         });
-        // Click on it to simulate user selection.
-        mPage.runOnUiThreadTo(creditCardSuggestionItemLayout::performClick).exitFacility(sheet);
-
-        // Check that the form is filled with the card credentials
-        checkThat(DOMUtils.getNodeValue(mWebContents, CREDIT_CARD_NAME_FIELD_ID), is(CARD_NAME));
-        checkThat(
-                DOMUtils.getNodeValue(mWebContents, CREDIT_CARD_NUMBER_FIELD_ID), is(CARD_NUMBER));
-        checkThat(
-                DOMUtils.getNodeValue(mWebContents, CREDIT_CARD_EXP_YEAR_FIELD_ID),
-                is(CARD_EXP_YEAR));
-        checkThat(
-                DOMUtils.getNodeValue(mWebContents, CREDIT_CARD_EXP_MONTH_FIELD_ID),
-                is(CARD_EXP_MONTH));
+        // Click on it to simulate user selection and wait for the form to be filled.
+        mPage.runOnUiThreadTo(creditCardSuggestionItemLayout::performClick)
+                .exitFacilityAnd(sheet)
+                .waitFor(
+                        mCardFormFacility.cardName.valueIs(CARD_NAME),
+                        mCardFormFacility.cardNumber.valueIs(CARD_NUMBER),
+                        mCardFormFacility.cardExpYear.valueIs(CARD_EXP_YEAR),
+                        mCardFormFacility.cardExpMonth.valueIs(CARD_EXP_MONTH));
     }
 
     private RecyclerView getItemsList() {

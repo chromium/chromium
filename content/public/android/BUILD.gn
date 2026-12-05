@@ -600,12 +600,14 @@ android_library("content_javatests") {
     "//base:base_java_test_support_uncommon",
     "//base:flagged_apis_java",
     "//base:process_launcher_java",
+    "//base/test:public_transit_java",
     "//base/test:test_support_java",
     "//cc/mojom:android_mojo_bindings_java",
     "//components/payments/mojom:mojom_java",
     "//content/common:common_java",
     "//content/public/common:common_java",
     "//content/public/test/android:content_java_test_support",
+    "//content/public/test/android:content_transit_java",
     "//content/shell/android:content_shell_apk_java",
     "//content/shell/android:content_shell_java",
     "//content/shell/android:content_shell_test_java",
@@ -718,6 +720,7 @@ android_library("content_javatests") {
     "javatests/src/org/chromium/content/browser/webcontents/WebContentsTest.java",
     "javatests/src/org/chromium/content_public/browser/ClientDataJsonTest.java",
     "javatests/src/org/chromium/content_public/browser/SharedArrayBufferTest.java",
+    "javatests/src/org/chromium/content_public/browser/test/transit/HtmlElementAttributeTest.java",
   ]
 
   data = [

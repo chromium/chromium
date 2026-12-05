@@ -14,6 +14,7 @@ import android.view.View;
 import org.hamcrest.Matchers;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
+import org.json.JSONObject;
 import org.junit.Assert;
 
 import org.chromium.base.ContextUtils;
@@ -894,11 +895,33 @@ public class DOMUtils {
     public static @Nullable String getNodeFieldByJsOrNull(
             final WebContents webContents, String jsCode, String fieldName)
             throws TimeoutException {
+        return getNodeStringExpressionByJsOrNull(webContents, jsCode, fieldName);
+    }
+
+    /**
+     * Returns the value of an attribute of a node found by javascript, or null if the node isn't
+     * found or does not have the attribute.
+     *
+     * @param webContents The WebContents in which the node lives.
+     * @param jsCode The javascript to get the node.
+     * @param attributeName The attribute to return the value from.
+     * @return The attribute's value, or null.
+     */
+    public static @Nullable String getNodeAttributeByJsOrNull(
+            final WebContents webContents, String jsCode, String attributeName)
+            throws TimeoutException {
+        return getNodeStringExpressionByJsOrNull(
+                webContents, jsCode, "getAttribute(" + JSONObject.quote(attributeName) + ")");
+    }
+
+    private static @Nullable String getNodeStringExpressionByJsOrNull(
+            final WebContents webContents, String jsCode, String memberExpr)
+            throws TimeoutException {
         StringBuilder sb = new StringBuilder();
         sb.append("(function() {");
         sb.append("  var node = " + jsCode + ";");
         sb.append("  if (!node) return null;");
-        sb.append("  var value = node." + fieldName + ";");
+        sb.append("  var value = node." + memberExpr + ";");
         sb.append("  if (value == null) return null;");
         sb.append("  return [ value ];");
         sb.append("})();");

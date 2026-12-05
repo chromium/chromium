@@ -46,6 +46,9 @@ import org.chromium.chrome.browser.password_manager.PasswordStoreCredential;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.DeviceRestriction;
@@ -67,6 +70,10 @@ public class PasswordAccessoryIntegrationTest {
     private EmbeddedTestServer mTestServer;
     private PasswordStoreBridge mPasswordStoreBridge;
     private final ManualFillingTestHelper mHelper = new ManualFillingTestHelper(mActivityTestRule);
+
+    private static class PasswordFormPage extends WebPage {
+        public final HtmlElement passwordField = declareHtmlElement("#password_field");
+    }
 
     public PasswordAccessoryIntegrationTest() {
         // This test suite relies on the real password store. However, that can only store
@@ -116,17 +123,18 @@ public class PasswordAccessoryIntegrationTest {
         waitForView(withText("SomeHiddenPassword")).check(matches(isTransformed()));
     }
 
-    private void preparePasswordBridge() {
+    private WebPageStation preparePasswordBridge() {
         if (Looper.myLooper() == null) {
             Looper.prepare();
         }
-        mActivityTestRule.startOnBlankPage();
+        WebPageStation page = mActivityTestRule.startOnBlankPage();
         mTestServer = mActivityTestRule.getTestServer();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mPasswordStoreBridge =
                             new PasswordStoreBridge(mActivityTestRule.getProfile(false));
                 });
+        return page;
     }
 
     @Test
@@ -152,7 +160,7 @@ public class PasswordAccessoryIntegrationTest {
     @MediumTest
     @DisableIf.Device(DeviceFormFactor.ONLY_TABLET) // https://crbug.com/40142722
     public void testFillsPasswordOnTap() throws TimeoutException {
-        preparePasswordBridge();
+        WebPageStation page = preparePasswordBridge();
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mPasswordStoreBridge.insertPasswordCredential(
@@ -160,7 +168,11 @@ public class PasswordAccessoryIntegrationTest {
                                         new GURL(mTestServer.getURL("/")),
                                         "mpark@abc.com",
                                         "ShorterPassword")));
-        mHelper.loadUrl("/chrome/test/data/password/password_form.html");
+        PasswordFormPage formPage = new PasswordFormPage();
+        page =
+                page.loadPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/password/password_form.html"),
+                        WebPageStation.newBuilder().withState(formPage));
         mHelper.focusPasswordField(false);
         mHelper.waitForKeyboardAccessoryToBeShown();
         mHelper.waitForKeyboardToShow();
@@ -169,10 +181,9 @@ public class PasswordAccessoryIntegrationTest {
                         selectTabWithDescription(R.string.password_accessory_sheet_toggle));
 
         // Click the suggestion.
-        waitForView(withText("ShorterPassword")).click();
-        // The callback should have triggered and set the reference to the selected Item.
-        CriteriaHelper.pollInstrumentationThread(
-                () -> mHelper.getPasswordText().equals("ShorterPassword"));
+        waitForView(withText("ShorterPassword"))
+                .clickTo()
+                .waitFor(formPage.passwordField.valueIs("ShorterPassword"));
     }
 
     @Test
