@@ -205,6 +205,7 @@ composebox-favicon-group {
   overflow-x: hidden;
   overflow-y: auto;
   padding: 8px 0;
+  scroll-padding-block: 16px;
   width: 320px;
 }
 

@@ -621,7 +621,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
       const nextIndex = index === -1 ?
           (next ? 0 : numOptions - 1) :
           (numOptions + index + (next ? 1 : -1)) % numOptions;
-      items[nextIndex]!.focus({preventScroll: this.isUnboundedMenuEnabled_()});
+      this.focusMenuItem_(items[nextIndex]!);
     }
   }
 
@@ -820,7 +820,23 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   private focusFirstTabItem_() {
     const firstItem = this.$.tabMenu.querySelector<HTMLElement>(
         'button.dropdown-item:not([disabled])');
-    firstItem?.focus({preventScroll: this.isUnboundedMenuEnabled_()});
+    if (firstItem) {
+      this.focusMenuItem_(firstItem);
+    }
+  }
+
+  private focusMenuItem_(item: HTMLElement) {
+    item.focus({preventScroll: this.isUnboundedMenuEnabled_()});
+    // Reset to the top when focusing the first menu item so section headers
+    // rendered above it (such as `#automaticallyAddTabsHeader`) stay visible.
+    if (item === this.$.tabMenu.querySelector('button.dropdown-item')) {
+      this.$.tabMenu.getDialog().scrollTop = 0;
+      return;
+    }
+    // Scroll only the nearest scroll container (`#tabMenu`'s dialog) so the
+    // focused item stays visible without scrolling the host document.
+    item.scrollIntoView(
+        {block: 'nearest', inline: 'nearest', container: 'nearest'});
   }
 
   async openTabMenuForTesting(): Promise<void> {
