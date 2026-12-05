@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_handler.h"
 
+#include <optional>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "base/base64.h"
@@ -25,10 +27,12 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
+#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/searchbox/webui_omnibox_handler.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -36,15 +40,24 @@
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/pref_names.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
+#include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/no_renderer_crashes_assertion.h"
+#include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_observer_test_utils.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -54,6 +67,8 @@
 #include "ui/display/display_switches.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
@@ -382,6 +397,104 @@ IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
   base::test::TestFuture<bool> get_future2;
   handler_->GetSmartTabSharingActive(get_future2.GetCallback());
   EXPECT_TRUE(get_future2.Get());
+}
+
+// The NTP's searchbox handlers outlive the NTP's renderer, and still handle
+// the messages it sent before it crashed. If one of those opens a URL in the
+// tab, the crashed frame is replaced as soon as the navigation starts, which
+// destroys the NTP WebUI and the handlers with it. These tests check that the
+// handlers have returned by then; otherwise they would run on in freed memory.
+class NtpSearchboxRendererCrashBrowserTest : public InProcessBrowserTest {
+ protected:
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    search_test_utils::WaitForTemplateURLServiceToLoad(
+        TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), GURL(chrome::kChromeUINewTabPageURL)));
+  }
+
+  content::WebContents* web_contents() {
+    return browser()->GetTabStripModel()->GetActiveWebContents();
+  }
+
+  NewTabPageUI* ntp_ui() {
+    return web_contents()->GetWebUI()->GetController()->GetAs<NewTabPageUI>();
+  }
+
+  // Kills the NTP's renderer and returns the ID of the frame it leaves behind.
+  // The NTP WebUI stays with that frame until the tab navigates.
+  content::GlobalRenderFrameHostId KillRenderer() {
+    content::ScopedAllowRendererCrashes allow_renderer_crashes;
+    content::RenderFrameHost* frame = web_contents()->GetPrimaryMainFrame();
+    content::RenderProcessHostWatcher exit_watcher(
+        frame->GetProcess(),
+        content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    EXPECT_TRUE(frame->GetProcess()->Shutdown(content::RESULT_CODE_KILLED));
+    exit_watcher.Wait();
+    EXPECT_FALSE(frame->IsRenderFrameLive());
+    EXPECT_TRUE(ntp_ui());
+    return frame->GetGlobalId();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(NtpSearchboxRendererCrashBrowserTest, SubmitQuery) {
+  mojo::Remote<composebox::mojom::PageHandlerFactory> factory;
+  ntp_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+  testing::NiceMock<MockSearchboxPage> page;
+  mojo::Remote<composebox::mojom::PageHandler> composebox_handler;
+  mojo::Remote<searchbox::mojom::PageHandler> searchbox_handler;
+  factory->CreatePageHandler(composebox_handler.BindNewPipeAndPassReceiver(),
+                             page.BindAndGetRemote(),
+                             searchbox_handler.BindNewPipeAndPassReceiver());
+
+  const content::GlobalRenderFrameHostId crashed_frame_id = KillRenderer();
+
+  content::DidStartNavigationObserver navigation_observer(web_contents());
+  searchbox_handler->SubmitQuery("query", /*mouse_button=*/0, /*alt_key=*/false,
+                                 /*ctrl_key=*/false, /*meta_key=*/false,
+                                 /*shift_key=*/false,
+                                 /*is_voice_search=*/false);
+  navigation_observer.Wait();
+
+  EXPECT_NE(web_contents()->GetPrimaryMainFrame()->GetGlobalId(),
+            crashed_frame_id);
+}
+
+IN_PROC_BROWSER_TEST_F(NtpSearchboxRendererCrashBrowserTest,
+                       OpenAutocompleteMatch) {
+  mojo::Remote<searchbox::mojom::PageHandlerFactory> factory;
+  ntp_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+  testing::NiceMock<MockSearchboxPage> page;
+  base::test::TestFuture<searchbox::mojom::AutocompleteResultPtr> result_future;
+  ON_CALL(page, AutocompleteResultChanged)
+      .WillByDefault([&](searchbox::mojom::AutocompleteResultPtr result) {
+        if (!result->matches.empty() && !result_future.IsReady()) {
+          result_future.SetValue(std::move(result));
+        }
+      });
+  mojo::Remote<searchbox::mojom::PageHandler> searchbox_handler;
+  factory->CreatePageHandler(page.BindAndGetRemote(),
+                             searchbox_handler.BindNewPipeAndPassReceiver());
+  searchbox_handler->QueryAutocomplete(
+      0, /*tab_id=*/std::nullopt, u"query",
+      /*prevent_inline_autocomplete=*/false, 0,
+      omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
+      /*is_on_focus=*/false, /*keyword=*/"",
+      searchbox::mojom::InputMethod::kKeyboard);
+  searchbox::mojom::AutocompleteResultPtr result = result_future.Take();
+
+  const content::GlobalRenderFrameHostId crashed_frame_id = KillRenderer();
+
+  content::DidStartNavigationObserver navigation_observer(web_contents());
+  searchbox_handler->OpenAutocompleteMatch(
+      result->sequence_id, /*line=*/0, result->matches[0]->destination_url,
+      /*are_matches_showing=*/true, /*mouse_button=*/0,
+      searchbox::mojom::ActionModifiers::New(), /*via_keyboard=*/false);
+  navigation_observer.Wait();
+
+  EXPECT_NE(web_contents()->GetPrimaryMainFrame()->GetGlobalId(),
+            crashed_frame_id);
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)

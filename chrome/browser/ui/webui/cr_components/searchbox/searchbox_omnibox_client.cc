@@ -19,6 +19,7 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/omnibox/browser/autocomplete_classifier.h"
 #include "components/page_load_metrics/browser/navigation_initiator.h"
@@ -28,6 +29,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/page_navigator.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -173,9 +175,12 @@ void SearchboxOmniboxClient::OnAutocompleteAccept(
             *initiator);
   }
 
-  web_contents_->OpenURL(content::OpenURLParams::CreateBrowserInitiated(
-                             destination_url, disposition, transition),
-                         std::move(navigation_handle_callback));
+  // `web_contents_` hosts the WebUI that owns `this`, so the navigation must
+  // not run on this stack; see `OpenUrlAsync()`.
+  OpenUrlAsync(web_contents_,
+               content::OpenURLParams::CreateBrowserInitiated(
+                   destination_url, disposition, transition),
+               std::move(navigation_handle_callback));
 }
 
 void SearchboxOmniboxClient::OpenUrl(
@@ -191,9 +196,12 @@ void SearchboxOmniboxClient::OpenUrl(
             *initiator);
   }
 
-  web_contents_->OpenURL(content::OpenURLParams::CreateBrowserInitiated(
-                             gurl, disposition, ui::PAGE_TRANSITION_GENERATED),
-                         std::move(navigation_handle_callback));
+  // `web_contents_` hosts the WebUI that owns `this`, so the navigation must
+  // not run on this stack; see `OpenUrlAsync()`.
+  OpenUrlAsync(web_contents_,
+               content::OpenURLParams::CreateBrowserInitiated(
+                   gurl, disposition, ui::PAGE_TRANSITION_GENERATED),
+               std::move(navigation_handle_callback));
 }
 
 base::WeakPtr<OmniboxClient> SearchboxOmniboxClient::AsWeakPtr() {

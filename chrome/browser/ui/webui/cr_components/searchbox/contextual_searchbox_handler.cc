@@ -2749,10 +2749,8 @@ void ContextualSearchboxHandler::OpenUrl(
         navigation_handle_callback) {
   // TODO(crbug.com/469137247): Consider moving this logic to the specific
   // subclasses that have aim navigation.
-  bool should_open_url = true;
 #if !BUILDFLAG(IS_ANDROID)
   if (OmniboxPopupWebContentsHelper::FromWebContents(web_contents_.get())) {
-    should_open_url = false;
     // For the omnibox navigation case, the active tab's web contents differs
     // from the omnibox one. We transfer the session by creating a new handle
     // (copied from the omnibox handle) and assigning it to the active tab.
@@ -2793,15 +2791,16 @@ void ContextualSearchboxHandler::OpenUrl(
         disposition != ui::mojom::WindowOpenDisposition::kNewBackgroundTab) {
       target_web_contents->Focus();
     }
+    return;
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  if (should_open_url) {
-    content::OpenURLParams params =
-        content::OpenURLParams::CreateBrowserInitiated(
-            url, disposition, ui::PAGE_TRANSITION_LINK);
-    web_contents_->OpenURL(params, std::move(navigation_handle_callback));
-  }
+  // `web_contents_` hosts the WebUI that owns `this`, so the navigation must
+  // not run on this stack; see `OpenUrlAsync()`.
+  OpenUrlAsync(web_contents_,
+               content::OpenURLParams::CreateBrowserInitiated(
+                   url, disposition, ui::PAGE_TRANSITION_LINK),
+               std::move(navigation_handle_callback));
 }
 
 std::optional<base::Uuid> ContextualSearchboxHandler::GetTaskId() const {

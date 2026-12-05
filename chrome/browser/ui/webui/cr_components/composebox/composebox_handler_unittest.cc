@@ -16,6 +16,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_move_support.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
@@ -540,6 +541,11 @@ class DestructingTestWebContentsDelegate : public TestWebContentsDelegate {
   base::OnceClosure on_open_url_;
 };
 
+// Opening a URL in the current tab can destroy the WebUI that owns the handler
+// before `WebContents::OpenURL()` returns, e.g. when the tab's renderer has
+// crashed. `DestructingTestWebContentsDelegate` stands in for that in the tests
+// below by destroying the handler once the navigation reaches the delegate.
+// The handler posts the navigation, so it must have returned by then.
 TEST_F(ComposeboxHandlerTest, ProcessContextAndOpenUrl_DestructionSafe) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -560,16 +566,13 @@ TEST_F(ComposeboxHandlerTest, ProcessContextAndOpenUrl_DestructionSafe) {
       base::BindLambdaForTesting([&]() { return contextual_session_handle(); }),
       base::DoNothing());
 
-  // Calling ProcessContextAndOpenUrl will trigger
-  // WebContentsDelegate::OpenURLFromTab, which synchronously destroys the
-  // handler, and it should complete safely without any use-after-free crashes.
   test_handler->ProcessContextAndOpenUrl(
       GURL("https://google.com"),
       ui::mojom::WindowOpenDisposition::kCurrentTab);
+  // The navigation has not started, so the handler is still there.
+  EXPECT_TRUE(test_handler);
 
-  base::RunLoop().RunUntilIdle();
-
-  EXPECT_EQ(test_handler, nullptr);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !test_handler; }));
 }
 
 TEST_F(ComposeboxHandlerTest, SubmitQuery_DestructionSafe) {
@@ -630,13 +633,18 @@ TEST_F(ComposeboxHandlerTest, SubmitQuery_SynchronousDestructionSafe) {
       base::DoNothing());
 
   // SubmitQuery triggers ContextualizeQueryAndOpenUrl -> ComputeAndOpenQueryUrl
-  // -> CreateSearchUrl -> ProcessContextAndOpenUrl -> OpenUrl, which
-  // synchronously destroys the handler inside OpenURLFromTab. Both
-  // ProcessContextAndOpenUrl and ComputeAndOpenQueryUrl must return safely
-  // without touching the destroyed handler.
+  // -> CreateSearchUrl -> ProcessContextAndOpenUrl -> OpenUrl before it
+  // returns. OpenUrl posts the navigation, so the handler is only destroyed
+  // inside OpenURLFromTab once all of them have returned.
+  EXPECT_CALL(query_controller(), CreateSearchUrl)
+      .WillOnce(testing::Invoke(&query_controller(),
+                                &MockQueryController::FakeCreateSearchUrl));
   test_handler->SubmitQuery("test query", 1, false, false, false, false, false);
+  testing::Mock::VerifyAndClearExpectations(&query_controller());
+  // The navigation has not started, so the handler is still there.
+  EXPECT_TRUE(test_handler);
 
-  EXPECT_EQ(test_handler, nullptr);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !test_handler; }));
 }
 
 TEST_F(ComposeboxHandlerTest, SubmitQuery_NullInputStateModel) {
