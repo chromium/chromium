@@ -70,6 +70,22 @@ std::optional<std::vector<uint8_t>> SignJwtEdDsa(
   return sig;
 }
 
+std::optional<std::vector<uint8_t>> SignJwtMldsa(
+    crypto::sign::SignatureKind kind,
+    crypto::keypair::PrivateKey private_key,
+    const std::string_view& message) {
+  const bool key_matches = (kind == crypto::sign::SignatureKind::MLDSA_44 &&
+                            private_key.IsMldsa44()) ||
+                           (kind == crypto::sign::SignatureKind::MLDSA_65 &&
+                            private_key.IsMldsa65()) ||
+                           (kind == crypto::sign::SignatureKind::MLDSA_87 &&
+                            private_key.IsMldsa87());
+  if (!key_matches) {
+    return std::nullopt;
+  }
+  return crypto::sign::Sign(kind, private_key, base::as_byte_span(message));
+}
+
 std::optional<Jwk> ExportPublicKeyEs256(
     const crypto::keypair::PrivateKey& private_key) {
   // Uncompressed X9.62 P-256 point format is 0x04 || x (32B) || y (32B), where
@@ -124,6 +140,17 @@ std::optional<Jwk> ExportPublicKeyEdDsa(
   return jwk;
 }
 
+std::optional<Jwk> ExportPublicKeyMldsa(
+    std::string_view alg,
+    base::span<const uint8_t> public_key_raw) {
+  Jwk jwk;
+  jwk.kty = "AKP";
+  jwk.alg = std::string(alg);
+  jwk.pub = base::Base64UrlEncode(public_key_raw,
+                                  base::Base64UrlEncodePolicy::OMIT_PADDING);
+  return jwk;
+}
+
 }  // namespace
 
 std::optional<Jwk> ExportPublicKey(
@@ -134,6 +161,12 @@ std::optional<Jwk> ExportPublicKey(
     return ExportPublicKeyRsa256(private_key);
   } else if (private_key.IsEd25519()) {
     return ExportPublicKeyEdDsa(private_key);
+  } else if (private_key.IsMldsa44()) {
+    return ExportPublicKeyMldsa("ML-DSA-44", private_key.ToMldsa44PublicKey());
+  } else if (private_key.IsMldsa65()) {
+    return ExportPublicKeyMldsa("ML-DSA-65", private_key.ToMldsa65PublicKey());
+  } else if (private_key.IsMldsa87()) {
+    return ExportPublicKeyMldsa("ML-DSA-87", private_key.ToMldsa87PublicKey());
   }
   return std::nullopt;
 }
@@ -145,6 +178,15 @@ Signer CreateJwtSigner(crypto::keypair::PrivateKey private_key) {
     return base::BindOnce(&SignJwtRs256, std::move(private_key));
   } else if (private_key.IsEd25519()) {
     return base::BindOnce(&SignJwtEdDsa, std::move(private_key));
+  } else if (private_key.IsMldsa44()) {
+    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_44,
+                          std::move(private_key));
+  } else if (private_key.IsMldsa65()) {
+    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_65,
+                          std::move(private_key));
+  } else if (private_key.IsMldsa87()) {
+    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_87,
+                          std::move(private_key));
   }
   return base::BindOnce(
       [](const std::string_view&) -> std::optional<std::vector<uint8_t>> {
@@ -189,6 +231,19 @@ std::optional<crypto::keypair::PublicKey> ImportPublicKey(const Jwk& jwk) {
     }
     return crypto::keypair::PublicKey::FromRsaPublicKeyComponents(*n_bytes,
                                                                   *e_bytes);
+  } else if (jwk.kty == "AKP") {
+    std::optional<std::vector<uint8_t>> pub_bytes = base::Base64UrlDecode(
+        jwk.pub, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    if (!pub_bytes) {
+      return std::nullopt;
+    }
+    if (jwk.alg == "ML-DSA-44") {
+      return crypto::keypair::PublicKey::FromMldsa44PublicKey(*pub_bytes);
+    } else if (jwk.alg == "ML-DSA-65") {
+      return crypto::keypair::PublicKey::FromMldsa65PublicKey(*pub_bytes);
+    } else if (jwk.alg == "ML-DSA-87") {
+      return crypto::keypair::PublicKey::FromMldsa87PublicKey(*pub_bytes);
+    }
   }
 
   return std::nullopt;
@@ -219,12 +274,20 @@ bool VerifyJwt(const Jwk& jwk,
     kind = crypto::sign::SignatureKind::ECDSA_SHA256;
   } else if (jwk.kty == "RSA" && header.alg == "RS256") {
     kind = crypto::sign::SignatureKind::RSA_PKCS1_SHA256;
+  } else if (jwk.kty == "AKP" && jwk.alg == "ML-DSA-44" &&
+             header.alg == "ML-DSA-44") {
+    kind = crypto::sign::SignatureKind::MLDSA_44;
+  } else if (jwk.kty == "AKP" && jwk.alg == "ML-DSA-65" &&
+             header.alg == "ML-DSA-65") {
+    kind = crypto::sign::SignatureKind::MLDSA_65;
+  } else if (jwk.kty == "AKP" && jwk.alg == "ML-DSA-87" &&
+             header.alg == "ML-DSA-87") {
+    kind = crypto::sign::SignatureKind::MLDSA_87;
   } else {
     return false;
   }
 
-  if (kind == crypto::sign::SignatureKind::ED25519 ||
-      kind == crypto::sign::SignatureKind::RSA_PKCS1_SHA256) {
+  if (kind != crypto::sign::SignatureKind::ECDSA_SHA256) {
     return crypto::sign::Verify(kind, *public_key, base::as_byte_span(data),
                                 signature);
   }

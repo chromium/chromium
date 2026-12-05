@@ -4,7 +4,9 @@
 
 #include "content/browser/webid/delegation/jwt_signer.h"
 
+#include "base/base64.h"
 #include "base/functional/callback.h"
+#include "base/strings/stringprintf.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -107,6 +109,48 @@ IN_PROC_BROWSER_TEST_F(JwtSignerBrowserTest, VerifyWithWebCrypto) {
   // Verify the SD-JWT+KB.
   EXPECT_THAT(EvalJs(shell(), verify).TakeValue().TakeList(),
               testing::UnorderedElementsAre("Sam"));
+}
+
+IN_PROC_BROWSER_TEST_F(JwtSignerBrowserTest, VerifyMldsaWithWebCrypto) {
+  EXPECT_TRUE(NavigateToURL(shell(), GetTestUrl(".", "fedcm/sd_jwt.html")));
+
+  const struct {
+    const char* alg;
+    crypto::keypair::PrivateKey (*generate)();
+  } kCases[] = {
+      {"ML-DSA-44", &crypto::keypair::PrivateKey::GenerateMldsa44},
+      {"ML-DSA-65", &crypto::keypair::PrivateKey::GenerateMldsa65},
+      {"ML-DSA-87", &crypto::keypair::PrivateKey::GenerateMldsa87},
+  };
+
+  const std::string message = "hello world";
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.alg);
+
+    auto private_key = test_case.generate();
+    auto jwk = ExportPublicKey(private_key);
+    ASSERT_TRUE(jwk);
+    auto jwk_json = jwk->Serialize();
+    ASSERT_TRUE(jwk_json);
+
+    auto signature = CreateJwtSigner(std::move(private_key)).Run(message);
+    ASSERT_TRUE(signature);
+    std::string signature_b64 = base::Base64Encode(*signature);
+
+    std::string script = base::StringPrintf(
+        R"((async () => {
+          const jwk = %s;
+          const alg = {name: "%s"};
+          const key = await crypto.subtle.importKey(
+              "jwk", jwk, alg, true, ["verify"]);
+          const sigBytes = Uint8Array.from(atob("%s"), c => c.charCodeAt(0));
+          const dataBytes = new TextEncoder().encode("%s");
+          return await crypto.subtle.verify(alg, key, sigBytes, dataBytes);
+        })())",
+        jwk_json->c_str(), test_case.alg, signature_b64.c_str(),
+        message.c_str());
+    EXPECT_EQ(true, EvalJs(shell(), script));
+  }
 }
 
 }  // namespace content::sdjwt

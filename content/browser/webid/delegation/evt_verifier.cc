@@ -36,8 +36,14 @@ base::expected<void, Result> VerifyEVT(const sdjwt::SdJwt& sd_jwt,
   // RFC 9864 deprecated it in favour of the fully-specified "Ed25519", which
   // the Email Verification Protocol requires; it is accepted here only so the
   // browser keeps working with issuers that have not migrated yet.
+  //
+  // TODO(crbug.com/593520518, crbug.com/593520521): Deprecate and remove
+  // classical signing algorithms (Ed25519, RS256, ES256) once issuers have
+  // migrated to post-quantum algorithms.
   if (header.alg != "Ed25519" && header.alg != "EdDSA" &&
-      header.alg != "RS256" && header.alg != "ES256") {
+      header.alg != "RS256" && header.alg != "ES256" &&
+      header.alg != "ML-DSA-44" && header.alg != "ML-DSA-65" &&
+      header.alg != "ML-DSA-87") {
     return base::unexpected(Result::kSdJwtUnsupportedHeaderAlg);
   }
 

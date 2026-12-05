@@ -380,8 +380,24 @@ TEST_F(JwtSignerTest, ExportedKeysCarryFullySpecifiedAlg) {
   ASSERT_TRUE(rsa);
   EXPECT_EQ(rsa->alg, "RS256");
 
+  auto mldsa44 =
+      ExportPublicKey(crypto::keypair::PrivateKey::GenerateMldsa44());
+  ASSERT_TRUE(mldsa44);
+  EXPECT_EQ(mldsa44->alg, "ML-DSA-44");
+
+  auto mldsa65 =
+      ExportPublicKey(crypto::keypair::PrivateKey::GenerateMldsa65());
+  ASSERT_TRUE(mldsa65);
+  EXPECT_EQ(mldsa65->alg, "ML-DSA-65");
+
+  auto mldsa87 =
+      ExportPublicKey(crypto::keypair::PrivateKey::GenerateMldsa87());
+  ASSERT_TRUE(mldsa87);
+  EXPECT_EQ(mldsa87->alg, "ML-DSA-87");
+
   // None of them is the polymorphic identifier RFC 9864 deprecated.
-  for (const auto* jwk : {&*ed25519, &*p256, &*rsa}) {
+  for (const auto* jwk :
+       {&*ed25519, &*p256, &*rsa, &*mldsa44, &*mldsa65, &*mldsa87}) {
     EXPECT_NE(jwk->alg, "EdDSA");
   }
 }
@@ -402,17 +418,29 @@ TEST_F(JwtSignerTest, JwtVerifierEnforcesAlgMatchesKey) {
       {"Ed25519",
        &crypto::keypair::PrivateKey::GenerateEd25519,
        {"Ed25519", "EdDSA"},
-       {"", "ES256", "RS256", "none"}},
+       {"", "ES256", "RS256", "ML-DSA-44", "none"}},
       // The polymorphic identifier is only ever an alias for Ed25519 here, so
       // it must not be accepted for other key types.
       {"ES256",
        &crypto::keypair::PrivateKey::GenerateEcP256,
        {"ES256"},
-       {"", "Ed25519", "EdDSA", "RS256"}},
+       {"", "Ed25519", "EdDSA", "RS256", "ML-DSA-44"}},
       {"RS256",
        &crypto::keypair::PrivateKey::GenerateRsa2048,
        {"RS256"},
-       {"", "Ed25519", "EdDSA", "ES256"}},
+       {"", "Ed25519", "EdDSA", "ES256", "ML-DSA-44"}},
+      {"ML-DSA-44",
+       &crypto::keypair::PrivateKey::GenerateMldsa44,
+       {"ML-DSA-44"},
+       {"", "Ed25519", "ES256", "RS256", "ML-DSA-65", "ML-DSA-87"}},
+      {"ML-DSA-65",
+       &crypto::keypair::PrivateKey::GenerateMldsa65,
+       {"ML-DSA-65"},
+       {"", "Ed25519", "ES256", "RS256", "ML-DSA-44", "ML-DSA-87"}},
+      {"ML-DSA-87",
+       &crypto::keypair::PrivateKey::GenerateMldsa87,
+       {"ML-DSA-87"},
+       {"", "Ed25519", "ES256", "RS256", "ML-DSA-44", "ML-DSA-65"}},
   };
 
   for (const auto& test_case : kCases) {
@@ -439,6 +467,60 @@ TEST_F(JwtSignerTest, JwtVerifierEnforcesAlgMatchesKey) {
       EXPECT_FALSE(CreateJwtVerifier(*jwk, header)
                        .Run(message, base::as_byte_span(*signature)));
     }
+  }
+}
+
+TEST_F(JwtSignerTest, ExportSignAndVerifyMldsa) {
+  const std::string message = "hello world";
+
+  const struct {
+    const char* alg;
+    crypto::sign::SignatureKind kind;
+    crypto::keypair::PrivateKey (*generate)();
+    std::vector<uint8_t> (crypto::keypair::PrivateKey::*export_raw)() const;
+  } kCases[] = {
+      {"ML-DSA-44", crypto::sign::SignatureKind::MLDSA_44,
+       &crypto::keypair::PrivateKey::GenerateMldsa44,
+       &crypto::keypair::PrivateKey::ToMldsa44PublicKey},
+      {"ML-DSA-65", crypto::sign::SignatureKind::MLDSA_65,
+       &crypto::keypair::PrivateKey::GenerateMldsa65,
+       &crypto::keypair::PrivateKey::ToMldsa65PublicKey},
+      {"ML-DSA-87", crypto::sign::SignatureKind::MLDSA_87,
+       &crypto::keypair::PrivateKey::GenerateMldsa87,
+       &crypto::keypair::PrivateKey::ToMldsa87PublicKey},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.alg);
+
+    crypto::keypair::PrivateKey private_key = test_case.generate();
+    std::optional<Jwk> jwk = ExportPublicKey(private_key);
+    ASSERT_TRUE(jwk);
+    EXPECT_EQ(jwk->kty, "AKP");
+    EXPECT_EQ(jwk->alg, test_case.alg);
+    EXPECT_EQ(jwk->pub,
+              base::Base64UrlEncode((private_key.*test_case.export_raw)(),
+                                    base::Base64UrlEncodePolicy::OMIT_PADDING));
+
+    auto public_key = crypto::keypair::PublicKey::FromPrivateKey(private_key);
+    auto signature = CreateJwtSigner(std::move(private_key)).Run(message);
+    ASSERT_TRUE(signature);
+    EXPECT_TRUE(crypto::sign::Verify(test_case.kind, public_key,
+                                     base::as_byte_span(message), *signature));
+
+    Header header;
+    header.alg = test_case.alg;
+    EXPECT_TRUE(CreateJwtVerifier(*jwk, header).Run(message, *signature));
+
+    // Corrupting the signature or key material must fail verification.
+    std::vector<uint8_t> bad_signature = *signature;
+    bad_signature[0] ^= 0xff;
+    EXPECT_FALSE(CreateJwtVerifier(*jwk, header).Run(message, bad_signature));
+
+    Jwk truncated_jwk = *jwk;
+    truncated_jwk.pub = "AAAA";
+    EXPECT_FALSE(
+        CreateJwtVerifier(truncated_jwk, header).Run(message, *signature));
   }
 }
 

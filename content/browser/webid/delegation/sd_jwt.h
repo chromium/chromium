@@ -93,10 +93,9 @@
 */
 namespace content::sdjwt {
 
-// An public key representation.
+// A public key representation.
 // https://datatracker.ietf.org/doc/html/rfc7517#section-3
-// Could be extended in the future to cover other Jwk key types:
-// currently supports EC and RSA keys.
+// Supports EC, RSA, OKP (RFC 8037), and AKP (RFC 9964) key types.
 struct CONTENT_EXPORT Jwk {
   std::string kty;
   std::string crv;
@@ -106,15 +105,18 @@ struct CONTENT_EXPORT Jwk {
   std::string alg;
   std::string n;
   std::string e;
+  // RFC 9964 Algorithm Key Pair ("AKP") public key parameter.
+  std::string pub;
 
   Jwk();
   ~Jwk();
   Jwk(const Jwk& other);
 
-  // Compares key material only: `alg` is deliberately excluded. Keys from
-  // ExportPublicKey() always set `alg`, but issuers need not echo it back in
-  // `cnf.jwk` (Google's issuer omits it), so comparing it would reject valid
-  // tokens. See crbug.com/561405995.
+  // Compares key material only: for EC/RSA/OKP keys, `alg` is deliberately
+  // excluded because keys from ExportPublicKey() always set `alg`, but issuers
+  // need not echo it back in `cnf.jwk` (Google's issuer omits it), so comparing
+  // it would reject valid tokens (see crbug.com/561405995). For AKP keys
+  // (RFC 9964), `alg` is a required key-identifying parameter and is compared.
   bool operator==(const Jwk& other) const;
 
   static std::optional<Jwk> From(const base::DictValue& json);

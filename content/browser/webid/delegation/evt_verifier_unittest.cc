@@ -56,12 +56,17 @@ struct TokenOptions {
   std::string expected_email = "test@example.com";
   std::string expected_nonce = "test_nonce";
   std::string expected_rp = "https://rp.example.com";
+
+  crypto::keypair::PrivateKey (*generate_issuer_key)() =
+      &crypto::keypair::PrivateKey::GenerateEd25519;
+  crypto::keypair::PrivateKey (*generate_browser_key)() =
+      &crypto::keypair::PrivateKey::GenerateEd25519;
 };
 
 TokenContext CreateTokenContext(const TokenOptions& options = TokenOptions()) {
   // 1. Generate Keys
-  auto issuer_key = crypto::keypair::PrivateKey::GenerateEd25519();
-  auto browser_key = crypto::keypair::PrivateKey::GenerateEd25519();
+  auto issuer_key = options.generate_issuer_key();
+  auto browser_key = options.generate_browser_key();
 
   // 2. Construct JWKS for Issuer
   base::DictValue jwks;
@@ -173,6 +178,41 @@ TEST_F(EvtVerifierTest, FullySpecifiedEd25519AlgAccepted) {
       EvtVerifier::Verify(ctx.full_token, ctx.issuer_origin, ctx.jwks,
                           ctx.rp_origin, ctx.email, ctx.nonce, ctx.browser_jwk),
       EvtVerifier::Result::kVerified);
+}
+
+TEST_F(EvtVerifierTest, MldsaVerification) {
+  const struct {
+    const char* alg;
+    crypto::keypair::PrivateKey (*generate)();
+  } kCases[] = {
+      {"ML-DSA-44", &crypto::keypair::PrivateKey::GenerateMldsa44},
+      {"ML-DSA-65", &crypto::keypair::PrivateKey::GenerateMldsa65},
+      {"ML-DSA-87", &crypto::keypair::PrivateKey::GenerateMldsa87},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.alg);
+    TokenOptions options;
+    options.evt_alg = test_case.alg;
+    options.kb_alg = test_case.alg;
+    options.generate_issuer_key = test_case.generate;
+    options.generate_browser_key = test_case.generate;
+    auto ctx = CreateTokenContext(options);
+    EXPECT_EQ(EvtVerifier::Verify(ctx.full_token, ctx.issuer_origin, ctx.jwks,
+                                  ctx.rp_origin, ctx.email, ctx.nonce,
+                                  ctx.browser_jwk),
+              EvtVerifier::Result::kVerified);
+
+    // Passing a different valid ML-DSA key of the same algorithm as the
+    // expected holder key must fail the `cnf.jwk` comparison (guarding
+    // `Jwk::pub` equality).
+    auto other_browser_key = test_case.generate();
+    sdjwt::Jwk other_browser_jwk = *sdjwt::ExportPublicKey(other_browser_key);
+    EXPECT_EQ(EvtVerifier::Verify(ctx.full_token, ctx.issuer_origin, ctx.jwks,
+                                  ctx.rp_origin, ctx.email, ctx.nonce,
+                                  other_browser_jwk),
+              EvtVerifier::Result::kSdJwtInvalidHolderKey);
+  }
 }
 
 // An issuer part-way through migrating can mix the two spellings; neither

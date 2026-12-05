@@ -113,6 +113,45 @@ TEST_F(SdJwtTest, JwkParsingAndSerializingEdDsa) {
   EXPECT_EQ(parsed->x, "x-value");
 }
 
+TEST_F(SdJwtTest, JwkParsingAndSerializingMldsa) {
+  for (const char* alg : {"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}) {
+    SCOPED_TRACE(alg);
+    Jwk jwk;
+    jwk.kty = "AKP";
+    jwk.alg = alg;
+    jwk.pub = "pub-value";
+
+    auto serialized = jwk.Serialize();
+    ASSERT_TRUE(serialized);
+
+    auto parsed = Jwk::From(*base::JSONReader::ReadDict(
+        *serialized, base::JSON_PARSE_CHROMIUM_EXTENSIONS));
+    ASSERT_TRUE(parsed);
+    EXPECT_EQ(parsed->kty, "AKP");
+    EXPECT_EQ(parsed->alg, alg);
+    EXPECT_EQ(parsed->pub, "pub-value");
+    EXPECT_EQ(*parsed, jwk);
+  }
+
+  // RFC 9964 Section 3 requires both "alg" and "pub" on AKP JWKs.
+  EXPECT_FALSE(Jwk::From(
+      *base::JSONReader::ReadDict(R"({"kty":"AKP","pub":"pub-value"})",
+                                  base::JSON_PARSE_CHROMIUM_EXTENSIONS)));
+  EXPECT_FALSE(Jwk::From(
+      *base::JSONReader::ReadDict(R"({"kty":"AKP","alg":"ML-DSA-44"})",
+                                  base::JSON_PARSE_CHROMIUM_EXTENSIONS)));
+
+  // For AKP keys, `alg` is part of the key's identity and affects equality.
+  Jwk mldsa44;
+  mldsa44.kty = "AKP";
+  mldsa44.alg = "ML-DSA-44";
+  mldsa44.pub = "same-pub";
+
+  Jwk mldsa65 = mldsa44;
+  mldsa65.alg = "ML-DSA-65";
+  EXPECT_NE(mldsa44, mldsa65);
+}
+
 TEST_F(SdJwtTest, DisclosureParsing) {
   // Example from
   // https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-13.html#section-4.2.1

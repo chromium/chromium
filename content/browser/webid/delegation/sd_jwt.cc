@@ -42,8 +42,14 @@ Jwk::~Jwk() = default;
 Jwk::Jwk(const Jwk& other) = default;
 
 bool Jwk::operator==(const Jwk& other) const {
-  return kty == other.kty && crv == other.crv && x == other.x && y == other.y &&
-         d == other.d && n == other.n && e == other.e;
+  if (kty != other.kty) {
+    return false;
+  }
+  if (kty == "AKP" && alg != other.alg) {
+    return false;
+  }
+  return crv == other.crv && x == other.x && y == other.y && d == other.d &&
+         n == other.n && e == other.e && pub == other.pub;
 }
 
 // static
@@ -98,6 +104,19 @@ std::optional<Jwk> Jwk::From(const base::DictValue& dict) {
       return std::nullopt;
     }
     result.x = *x;
+  } else if (result.kty == "AKP") {
+    // RFC 9964 Section 3: AKP keys require both "alg" and "pub".
+    std::optional<std::string_view> alg = dict.FindStr("alg");
+    if (!alg || alg->empty()) {
+      return std::nullopt;
+    }
+    result.alg = std::string(*alg);
+
+    std::optional<std::string_view> pub = dict.FindStr("pub");
+    if (!pub || pub->empty()) {
+      return std::nullopt;
+    }
+    result.pub = std::string(*pub);
   } else {
     return std::nullopt;
   }
@@ -131,6 +150,9 @@ base::DictValue Jwk::ToDict() const {
     result.Set("crv", crv);
     result.Set("alg", alg);
     result.Set("x", x);
+  } else if (kty == "AKP") {
+    result.Set("alg", alg);
+    result.Set("pub", pub);
   } else {
     NOTREACHED() << "Unsupported key type: " << kty;
   }
