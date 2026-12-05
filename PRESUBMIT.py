@@ -794,7 +794,7 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         (),
     ),
     BanRule(
-        '\brand\b',
+        r'/\brand\s*\(\s*\)|&\s*(std::)?rand\b',
         (
             'Use base/rand_util.h instead of rand(). The result of rand() is',
             'based on a global random seed, which can be fully deterministic,',
@@ -804,7 +804,7 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         (),
     ),
     BanRule(
-        '\bstd::aligned_(storage|union)\b',
+        r'/\bstd::aligned_(storage|union)\b',
         (
             'std::aligned_storage and std::aligned_union are deprecated in',
             'C++23. Use an aligned char array instead.',
@@ -998,7 +998,7 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         ],
     ),
     BanRule(
-        r'/\b(absl,std)::bind_front\b',
+        r'/\b(absl|std)::bind_front\b',
         (
             '{absl,std}::bind_front() are banned. Use base::Bind{Once,Repeating}() '
             'instead.',
@@ -1206,7 +1206,7 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             r'base/tracing/perfetto_task_runner\.h',
             # Needed for interop with the third-party nearby library type
             # location::nearby::connections::ResultCallback.
-            r'chrome/services/sharing/nearby/nearby_connections_conversions\.cc'
+            r'chrome/services/sharing/nearby/nearby_connections_conversions\.cc',
             # Needed for interop with the internal libassistant library.
             r'chromeos/ash/services/libassistant/callback_utils\.h',
             # Needed for interop with Fuchsia fidl APIs.
@@ -2269,7 +2269,7 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         True,
         # This fuzzing framework is a standalone open source project and
         # cannot rely on Chromium base.
-        (r'third_party/centipede'),
+        (r'third_party/centipede',),
     ),
     BanRule(
         r'TopDocument()',
