@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/case_conversion.h"
 #include "base/metrics/histogram_functions.h"
@@ -35,12 +34,11 @@
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/omnibox/browser/autocomplete_provider_listener.h"
 #include "components/omnibox/browser/autocomplete_result.h"
+#include "components/omnibox/browser/base_search_provider.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/suggestion_group_util.h"
-#include "components/omnibox/browser/zero_suggest_provider.h"
-#include "components/omnibox/common/omnibox_features.h"
 #include "components/search/search.h"
 #include "components/search_engines/template_url_service.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
@@ -79,20 +77,6 @@ bool AllowLocalHistoryZeroSuggestSuggestions(AutocompleteProviderClient* client,
   // their default search engine.
   if (!search::DefaultSearchProviderIsGoogle(client->GetTemplateURLService())) {
     return false;
-  }
-
-  if (base::FeatureList::IsEnabled(
-          omnibox::kLocalHistoryZeroSuggestBeyondNTP)) {
-    // Allow local history zero-suggest where remote zero-suggest is eligible.
-    const auto [result_type, _] =
-        ZeroSuggestProvider::GetResultTypeAndEligibility(client, input);
-    if (result_type == ZeroSuggestProvider::ResultType::kRemoteSendURL) {
-      return base::FeatureList::IsEnabled(
-          omnibox::IsSearchResultsPage(input.current_page_classification())
-              ? omnibox::kZeroSuggestPrefetchingOnSRP
-              : omnibox::kZeroSuggestPrefetchingOnWeb);
-    }
-    return result_type != ZeroSuggestProvider::ResultType::kNone;
   }
 
   // No local history searches if we don't have a default search provider:

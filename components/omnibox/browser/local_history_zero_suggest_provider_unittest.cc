@@ -14,10 +14,8 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
@@ -30,7 +28,6 @@
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/suggestion_group_util.h"
-#include "components/omnibox/common/omnibox_features.h"
 #include "components/search_engines/search_engines_test_util.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
@@ -42,8 +39,6 @@ using base::Time;
 using metrics::OmniboxEventProto;
 
 namespace {
-
-constexpr bool kIsIOS = !!BUILDFLAG(IS_IOS);
 
 // Used to populate the URLDatabase.
 struct TestURLData {
@@ -292,115 +287,19 @@ TEST_F(LocalHistoryZeroSuggestProviderTest, EntryPoint) {
       {default_search_provider(), "hello world", "&foo=bar", 1},
   });
 
-  {
-    // Disable local history zero-prefix suggestions beyond NTP.
-    base::test::ScopedFeatureList features;
-    features.InitAndDisableFeature(omnibox::kLocalHistoryZeroSuggestBeyondNTP);
-    StartProviderAndWaitUntilDone();
-
-    // Local history zero-prefix suggestions are enabled by default.
-    ExpectMatches(
-        {{"hello world", omnibox::kLocalHistoryZeroSuggestRelevance}});
-  }
-  {
-    // Disable local history zero-prefix suggestions beyond NTP.
-    base::test::ScopedFeatureList features;
-    features.InitAndDisableFeature(omnibox::kLocalHistoryZeroSuggestBeyondNTP);
-    StartProviderAndWaitUntilDone(
-        /*text=*/"https://example.com/",
-        metrics::OmniboxFocusType::INTERACTION_FOCUS,
-        OmniboxEventProto::SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT,
-        /*current_url=*/"https://example.com/");
-
-    // Local history zero-prefix suggestions are disabled for on-focus SRP.
-    ExpectMatches({});
-  }
-  {
-    // Enable local history zero-prefix suggestions beyond NTP.
-    base::test::ScopedFeatureList features;
-    features.InitWithFeatures(
-        /*enabled_features=*/{omnibox::kLocalHistoryZeroSuggestBeyondNTP,
-                              omnibox::kZeroSuggestPrefetchingOnSRP},
-        /*disabled_features=*/{});
-#if BUILDFLAG(IS_IOS)
-    StartProviderAndWaitUntilDone(
-        /*text=*/"https://example.com/",
-        metrics::OmniboxFocusType::INTERACTION_FOCUS,
-        OmniboxEventProto::SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT,
-        /*current_url=*/"https://example.com/");
-#else
-    StartProviderAndWaitUntilDone(
-        /*text=*/"", metrics::OmniboxFocusType::INTERACTION_FOCUS,
-        OmniboxEventProto::SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT,
-        /*current_url=*/"https://example.com/");
-#endif
-    // Local history zero-prefix suggestions are enabled for on-focus SRP.
-    ExpectMatches(
-        {{"hello world", omnibox::kLocalHistoryZeroSuggestRelevance}});
-  }
-}
-
-TEST_P(LocalHistoryZeroSuggestProviderTest, SearchResultsRequirePrefetching) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatureStates(
-      {{omnibox::kLocalHistoryZeroSuggestBeyondNTP, true},
-       {omnibox::kZeroSuggestPrefetchingOnSRP, GetParam()},
-       {omnibox::kZeroSuggestPrefetchingOnWeb, !GetParam()}});
-  LoadURLs({{default_search_provider(), "hello world", "", 1}});
-
-  const std::string url = "https://www.google.com/search?q=foo";
-  StartProviderAndWaitUntilDone(
-      kIsIOS ? url : "", metrics::OmniboxFocusType::INTERACTION_FOCUS,
-      OmniboxEventProto::SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT, url);
-
-  if (GetParam()) {
-    ExpectMatches(
-        {{"hello world", omnibox::kLocalHistoryZeroSuggestRelevance}});
-  } else {
-    ExpectMatches({});
-  }
-}
-
-TEST_P(LocalHistoryZeroSuggestProviderTest, WebPagesRequirePrefetching) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatureStates(
-      {{omnibox::kLocalHistoryZeroSuggestBeyondNTP, true},
-       {omnibox::kZeroSuggestPrefetchingOnSRP, !GetParam()},
-       {omnibox::kZeroSuggestPrefetchingOnWeb, GetParam()}});
-  LoadURLs({{default_search_provider(), "hello world", "", 1}});
-
-  const std::string url = "https://example.com/";
-  StartProviderAndWaitUntilDone(kIsIOS ? url : "",
-                                metrics::OmniboxFocusType::INTERACTION_FOCUS,
-                                OmniboxEventProto::OTHER, url);
-
-  if (GetParam()) {
-    ExpectMatches(
-        {{"hello world", omnibox::kLocalHistoryZeroSuggestRelevance}});
-  } else {
-    ExpectMatches({});
-  }
-}
-
-INSTANTIATE_TEST_SUITE_P(Prefetching,
-                         LocalHistoryZeroSuggestProviderTest,
-                         testing::Bool());
-
-TEST_F(LocalHistoryZeroSuggestProviderTest,
-       NtpAndOmniboxEverywhereDoNotRequirePrefetching) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({omnibox::kLocalHistoryZeroSuggestBeyondNTP},
-                            {omnibox::kZeroSuggestPrefetchingOnSRP,
-                             omnibox::kZeroSuggestPrefetchingOnWeb});
-  LoadURLs({{default_search_provider(), "hello world", "", 1}});
-
   StartProviderAndWaitUntilDone();
+
+  // Local history zero-prefix suggestions are enabled by default.
   ExpectMatches({{"hello world", omnibox::kLocalHistoryZeroSuggestRelevance}});
 
-  StartProviderAndWaitUntilDone("",
-                                metrics::OmniboxFocusType::INTERACTION_FOCUS,
-                                OmniboxEventProto::OMNIBOX_EVERYWHERE);
-  ExpectMatches({{"hello world", omnibox::kLocalHistoryZeroSuggestRelevance}});
+  StartProviderAndWaitUntilDone(
+      /*text=*/"https://example.com/",
+      metrics::OmniboxFocusType::INTERACTION_FOCUS,
+      OmniboxEventProto::SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT,
+      /*current_url=*/"https://example.com/");
+
+  // Local history zero-prefix suggestions are disabled for on-focus SRP.
+  ExpectMatches({});
 }
 
 // Tests that search terms are extracted from the default search provider's
