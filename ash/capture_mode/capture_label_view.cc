@@ -5,6 +5,7 @@
 #include "ash/capture_mode/capture_label_view.h"
 
 #include "ash/capture_mode/capture_button_view.h"
+#include "ash/capture_mode/capture_mode_constants.h"
 #include "ash/capture_mode/capture_mode_controller.h"
 #include "ash/capture_mode/capture_mode_session.h"
 #include "ash/capture_mode/capture_mode_util.h"
@@ -38,9 +39,6 @@
 namespace ash {
 
 namespace {
-
-// Capture label button rounded corner radius.
-constexpr int kCaptureLabelRadius = 18;
 
 constexpr int kCountDownStartSeconds = 3;
 
@@ -151,7 +149,7 @@ CaptureLabelView::CaptureLabelView(
     views::Button::PressedCallback on_drop_down_button_pressed)
     : capture_mode_session_(capture_mode_session) {
   SetPaintToLayer(ui::LAYER_SOLID_COLOR);
-  layer()->SetRoundedCornerRadius(gfx::RoundedCornersF(kCaptureLabelRadius));
+  layer()->SetRoundedCornerRadius(capture_mode::kCaptureLabelRoundedCorners);
   SetBackground(views::CreateLayerBasedSolidBackground(
       chromeos::features::IsSystemBlurEnabled()
           ? static_cast<ui::ColorId>(kColorAshShieldAndBase80)
@@ -161,11 +159,6 @@ CaptureLabelView::CaptureLabelView(
     layer()->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
-
-  decoration_ = SystemDecoration::CreateForView(
-      this, SystemDecoration::ShadowType::kElevation12,
-      SystemDecoration::HighlightBorderMode::kHighlightBorder);
-  decoration_->SetRoundedCorners(gfx::RoundedCornersF(kCaptureLabelRadius));
 
   capture_button_container_ = AddChildView(std::make_unique<CaptureButtonView>(
       std::move(on_capture_button_pressed),
@@ -329,8 +322,10 @@ void CaptureLabelView::Layout(PassKey) {
 
 gfx::Size CaptureLabelView::CalculatePreferredSize(
     const views::SizeBounds& available_size) const {
-  if (countdown_finished_callback_)
-    return gfx::Size(kCaptureLabelRadius * 2, kCaptureLabelRadius * 2);
+  if (countdown_finished_callback_) {
+    return gfx::Size(capture_mode::kCaptureLabelRadius * 2,
+                     capture_mode::kCaptureLabelRadius * 2);
+  }
 
   const bool is_label_button_visible = capture_button_container_->GetVisible();
   const bool is_label_visible = label_->GetVisible();
@@ -341,14 +336,14 @@ gfx::Size CaptureLabelView::CalculatePreferredSize(
   if (is_label_button_visible) {
     DCHECK(!is_label_visible);
     return gfx::Size(capture_button_container_->GetPreferredSize().width(),
-                     kCaptureLabelRadius * 2);
+                     capture_mode::kCaptureLabelRadius * 2);
   }
 
   DCHECK(is_label_visible && !is_label_button_visible);
   return gfx::Size(
       label_->GetPreferredSize(views::SizeBounds(label_->width(), {})).width() +
-          kCaptureLabelRadius * 2,
-      kCaptureLabelRadius * 2);
+          capture_mode::kCaptureLabelRadius * 2,
+      capture_mode::kCaptureLabelRadius * 2);
 }
 
 void CaptureLabelView::AnimationEnded(const gfx::Animation* animation) {

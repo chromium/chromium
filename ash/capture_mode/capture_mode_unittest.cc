@@ -16,6 +16,8 @@
 #include "ash/annotator/annotations_overlay_controller.h"
 #include "ash/annotator/annotator_controller.h"
 #include "ash/app_list/app_list_controller_impl.h"
+#include "ash/capture_mode/capture_button_view.h"
+#include "ash/capture_mode/capture_label_view.h"
 #include "ash/capture_mode/capture_mode_bar_view.h"
 #include "ash/capture_mode/capture_mode_behavior.h"
 #include "ash/capture_mode/capture_mode_constants.h"
@@ -124,6 +126,7 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_unittest_util.h"
@@ -136,6 +139,8 @@
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/wm/core/coordinate_conversion.h"
+#include "ui/wm/core/decoration_controller.h"
+#include "ui/wm/core/shadow_types.h"
 #include "ui/wm/core/window_modality_controller.h"
 #include "ui/wm/core/window_util.h"
 
@@ -7892,6 +7897,52 @@ TEST_P(CaptureModeTest, FilenameFormatWithTwoSpaces) {
   base::FilePath path_12 =
       test_api.BuildPathNoExtension("Screenshot", timestamp);
   EXPECT_EQ(path_12.BaseName().value(), "Screenshot 2026-07-17 2.30.05 PM");
+}
+
+TEST_P(CaptureModeTest, WidgetDecorations) {
+  auto verify_decorations = [](views::Widget* widget,
+                               const gfx::RoundedCornersF& expected_corners) {
+    ASSERT_TRUE(widget);
+    SCOPED_TRACE(widget->GetName());
+    aura::Window* window = widget->GetNativeWindow();
+    ASSERT_TRUE(window);
+    EXPECT_EQ(wm::HighlightBorderType::kInside,
+              window->GetProperty(wm::kWindowHighlightBorderKey));
+    EXPECT_TRUE(Shell::Get()
+                    ->decoration_controller()
+                    ->IsHighlightBorderVisibleForWindow(window));
+    EXPECT_EQ(wm::kShadowElevationInactiveWindow,
+              window->GetProperty(wm::kShadowElevationKey));
+    auto* shadow = wm::DecorationController::GetShadowForWindow(window);
+    ASSERT_TRUE(shadow);
+    EXPECT_EQ(wm::kShadowElevationInactiveWindow, shadow->elevation());
+    auto* rounded_corners =
+        window->GetProperty(aura::client::kWindowRoundedCornersKey);
+    ASSERT_TRUE(rounded_corners);
+    EXPECT_EQ(expected_corners, *rounded_corners);
+  };
+
+  CaptureModeController::Get()->SetUserCaptureRegion(gfx::Rect(200, 200),
+                                                     /*by_user=*/true);
+  StartCaptureSession(CaptureModeSource::kRegion, CaptureModeType::kVideo);
+
+  verify_decorations(GetCaptureModeBarWidget(),
+                     capture_mode::kCaptureBarRoundedCorners);
+  verify_decorations(GetCaptureModeLabelWidget(),
+                     capture_mode::kCaptureLabelRoundedCorners);
+
+  CaptureModeSessionTestApi test_api;
+  auto* label_view = test_api.GetCaptureLabelView();
+  ASSERT_TRUE(label_view);
+  ASSERT_TRUE(label_view->IsRecordingTypeDropDownButtonVisible());
+  ClickOnView(label_view->capture_button_container()->drop_down_button(),
+              GetEventGenerator());
+  verify_decorations(test_api.GetRecordingTypeMenuWidget(),
+                     capture_mode::kRecordingTypeMenuRoundedCorners);
+
+  OpenSettingsView();
+  verify_decorations(GetCaptureModeSettingsWidget(),
+                     capture_mode::kSettingsMenuRoundedCorners);
 }
 
 INSTANTIATE_TEST_SUITE_P(

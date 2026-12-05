@@ -22,7 +22,6 @@
 #include "ash/style/ash_color_id.h"
 #include "ash/style/icon_button.h"
 #include "ash/style/style_util.h"
-#include "ash/style/system_decoration.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
@@ -38,9 +37,6 @@
 namespace ash {
 
 namespace {
-
-constexpr int kCornerRadius = 10;
-constexpr gfx::RoundedCornersF kRoundedCorners{kCornerRadius};
 
 constexpr gfx::Size kSettingsSize{266, 248};
 
@@ -117,11 +113,7 @@ CaptureModeSettingsView::CaptureModeSettingsView(
     CaptureModeBehavior* active_behavior)
     : ScrollView(views::ScrollView::ScrollWithLayers::kEnabled),
       capture_mode_session_(session),
-      active_behavior_(active_behavior),
-      decoration_(SystemDecoration::CreateForView(
-          this,
-          SystemDecoration::ShadowType::kElevation12,
-          SystemDecoration::HighlightBorderMode::kHighlightBorder)) {
+      active_behavior_(active_behavior) {
   auto* controller = CaptureModeController::Get();
 
   SetContents(std::make_unique<views::View>());
@@ -239,7 +231,8 @@ CaptureModeSettingsView::CaptureModeSettingsView(
         /*enabled=*/!custom_folder_managed_by_policy);
   }
 
-  layer()->SetRoundedCornerRadius(kRoundedCorners);
+  SetPaintToLayer();
+  layer()->SetRoundedCornerRadius(capture_mode::kSettingsMenuRoundedCorners);
   SetBackground(views::CreateSolidBackground(
       chromeos::features::IsSystemBlurEnabled()
           ? static_cast<ui::ColorId>(kColorAshShieldAndBase80)
@@ -254,8 +247,6 @@ CaptureModeSettingsView::CaptureModeSettingsView(
   // The options should appear vertically stacked on top of each other.
   contents()->SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kVertical));
-
-  decoration_->SetRoundedCorners(kRoundedCorners);
 }
 
 CaptureModeSettingsView::~CaptureModeSettingsView() {

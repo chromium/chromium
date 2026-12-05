@@ -10,6 +10,7 @@
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/highlight_border.h"
 
@@ -128,6 +129,15 @@ constexpr int kGameCaptureBarBottomPadding = 24;
 
 // Height of the capture bar.
 constexpr int kCaptureBarHeight = 64;
+
+// Rounded corners for capture mode widgets.
+inline constexpr int kCaptureLabelRadius = 18;
+inline constexpr gfx::RoundedCornersF kCaptureLabelRoundedCorners{
+    kCaptureLabelRadius};
+inline constexpr gfx::RoundedCornersF kCaptureBarRoundedCorners{
+    kCaptureBarHeight / 2.0f};
+inline constexpr gfx::RoundedCornersF kSettingsMenuRoundedCorners{10};
+inline constexpr gfx::RoundedCornersF kRecordingTypeMenuRoundedCorners{12};
 
 // The minimum distance from the top of the screen to the top of the settings
 // menu.

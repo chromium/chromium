@@ -16,7 +16,6 @@
 #include "ash/style/ash_color_id.h"
 #include "ash/style/icon_button.h"
 #include "ash/style/style_util.h"
-#include "ash/style/system_decoration.h"
 #include "base/functional/bind.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -81,14 +80,7 @@ CaptureModeBarView::CaptureModeBarView() {
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
 
-  const gfx::RoundedCornersF rounded_corners(capture_mode::kCaptureBarHeight /
-                                             2.0f);
-  layer()->SetRoundedCornerRadius(rounded_corners);
-
-  decoration_ = SystemDecoration::CreateForView(
-      this, SystemDecoration::ShadowType::kElevation12,
-      SystemDecoration::HighlightBorderMode::kHighlightBorder);
-  decoration_->SetRoundedCorners(rounded_corners);
+  layer()->SetRoundedCornerRadius(capture_mode::kCaptureBarRoundedCorners);
 
   auto* box_layout = SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kHorizontal, kBarPadding,

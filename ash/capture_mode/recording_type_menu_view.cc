@@ -4,6 +4,7 @@
 
 #include "ash/capture_mode/recording_type_menu_view.h"
 
+#include "ash/capture_mode/capture_mode_constants.h"
 #include "ash/capture_mode/capture_mode_controller.h"
 #include "ash/capture_mode/capture_mode_types.h"
 #include "ash/constants/ash_features.h"
@@ -11,13 +12,11 @@
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/style/ash_color_id.h"
 #include "ash/style/style_util.h"
-#include "ash/style/system_decoration.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/background.h"
 
 namespace ash {
@@ -33,9 +32,6 @@ constexpr int kYOffsetFromLabelWidget = 8;
 
 constexpr int kMinimumWidth = 184;
 constexpr gfx::Size kIdealSize{kMinimumWidth, 96};
-
-constexpr int kCornerRadius = 12;
-constexpr gfx::RoundedCornersF kRoundedCorners{kCornerRadius};
 
 // Gets the ideal size of the widget hosting the `RecordingTypeMenuView` either
 // from the preferred size of `contents_view` (if given), or the default size.
@@ -54,7 +50,8 @@ RecordingTypeMenuView::RecordingTypeMenuView(
     : CaptureModeMenuGroup(this, kMenuPadding),
       on_option_selected_callback_(std::move(on_option_selected_callback)) {
   SetPaintToLayer();
-  layer()->SetRoundedCornerRadius(kRoundedCorners);
+  layer()->SetRoundedCornerRadius(
+      capture_mode::kRecordingTypeMenuRoundedCorners);
   SetBackground(views::CreateSolidBackground(
       chromeos::features::IsSystemBlurEnabled()
           ? static_cast<ui::ColorId>(kColorAshShieldAndBase80)
@@ -65,11 +62,6 @@ RecordingTypeMenuView::RecordingTypeMenuView(
     layer()->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
-
-  decoration_ = SystemDecoration::CreateForView(
-      this, SystemDecoration::ShadowType::kElevation12,
-      SystemDecoration::HighlightBorderMode::kHighlightBorder);
-  decoration_->SetRoundedCorners(kRoundedCorners);
 
   AddOption(
       &kCaptureModeVideoIcon,
