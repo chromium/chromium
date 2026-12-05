@@ -223,6 +223,7 @@ source_set("android") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ttc/core",
+    "//chrome/browser/ttc/core:features",
     "//chrome/browser/ttc/core:prefs",
     "//chrome/browser/ttc/core:shortcut",
     "//components/prefs",
@@ -257,6 +258,8 @@ source_set("unit_tests") {
   deps = [
     ":android",
     "//base",
+    "//base/test:test_support",
+    "//chrome/browser/ttc/core:features",
     "//chrome/browser/ttc/core:prefs",
     "//components/prefs:test_support",
     "//testing/gmock",

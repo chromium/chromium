@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/timer/timer.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "ui/base/accelerators/accelerator.h"
 
@@ -18,11 +19,12 @@ class PrefService;
 namespace ttc {
 
 // Handles TTC's keyboard shortcuts in one window: the keyboard shortcut, which
-// starts or ends a session, and the hold to speak shortcut, which TTC listens
-// to while it is held down. The shortcuts come from the ttc.keyboard_shortcut
-// and ttc.hold_to_speak_shortcut prefs, and are registered with the window's
-// ui::AcceleratorManagerAndroid, like other customizable shortcuts on Android.
-// Presses and releases are reported to the Java TtcShortcutHandler.
+// starts or ends a session, and the hold to speak shortcut, which unmutes a
+// live session's microphone while it is held down. The shortcuts come from the
+// ttc.keyboard_shortcut and ttc.hold_to_speak_shortcut prefs, and are
+// registered with the window's ui::AcceleratorManagerAndroid, like other
+// customizable shortcuts on Android. Presses and releases are reported to the
+// Java TtcShortcutHandler.
 class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
  public:
   // Receives the shortcuts' presses and releases. Outside of tests, this is the
@@ -33,10 +35,13 @@ class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
 
     // The keyboard shortcut was pressed.
     virtual void OnKeyboardShortcut() = 0;
-    // The hold to speak shortcut was pressed down.
-    virtual void OnHoldToSpeakPressed() = 0;
-    // The hold to speak shortcut was released, or stopped being the shortcut.
-    virtual void OnHoldToSpeakReleased() = 0;
+    // The hold to speak shortcut has been held down for
+    // `kTtcHoldToSpeakThreshold`. Shorter presses are ignored, so that brief or
+    // accidental presses do nothing, as on desktop.
+    virtual void OnHoldToSpeakStarted() = 0;
+    // The hold to speak shortcut was released after `OnHoldToSpeakStarted()`,
+    // or stopped being the shortcut.
+    virtual void OnHoldToSpeakEnded() = 0;
   };
 
   // Where the shortcuts are registered. Outside of tests, this is the window's
@@ -78,6 +83,9 @@ class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
   // registered too, whichever of its modifiers are still held by then.
   void StartHolding();
   void StopHolding();
+  // Ends the hold, telling the delegate if the hold had started.
+  void EndHold();
+  void OnHoldThresholdReached();
 
   const std::unique_ptr<Delegate> delegate_;
   const std::unique_ptr<AcceleratorRegistry> registry_;
@@ -87,6 +95,9 @@ class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
   ui::Accelerator hold_to_speak_shortcut_;
   std::vector<ui::Accelerator> registered_;
   bool holding_ = false;
+  // Runs while the hold to speak shortcut is held down but hasn't been held
+  // for `kTtcHoldToSpeakThreshold` yet.
+  base::OneShotTimer hold_threshold_timer_;
 };
 
 }  // namespace ttc

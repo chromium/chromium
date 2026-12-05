@@ -15,8 +15,9 @@ import org.chromium.ui.base.WindowAndroid;
 
 /**
  * Handles TTC's keyboard shortcuts in one window, as saved on the TTC settings page: the keyboard
- * shortcut, which starts or ends a session, and the hold to speak shortcut, which TTC listens to
- * while it is held down. The shortcuts work wherever a keyboard is connected, on every form factor.
+ * shortcut, which starts or ends a session, and the hold to speak shortcut, which unmutes a live
+ * session's microphone while it is held down. The shortcuts work wherever a keyboard is connected,
+ * on every form factor.
  */
 @NullMarked
 @JNINamespace("ttc")
@@ -26,11 +27,17 @@ class TtcShortcutHandler {
         /** The keyboard shortcut was pressed. */
         void onKeyboardShortcut();
 
-        /** The hold to speak shortcut was pressed down. */
-        void onHoldToSpeakPressed();
+        /**
+         * The hold to speak shortcut has been held down long enough to start a hold. Shorter
+         * presses are ignored, so that brief or accidental presses do nothing.
+         */
+        void onHoldToSpeakStarted();
 
-        /** The hold to speak shortcut was released, or stopped being the shortcut. */
-        void onHoldToSpeakReleased();
+        /**
+         * The hold to speak shortcut was released after {@link #onHoldToSpeakStarted()}, or stopped
+         * being the shortcut.
+         */
+        void onHoldToSpeakEnded();
     }
 
     private final Delegate mDelegate;
@@ -60,13 +67,13 @@ class TtcShortcutHandler {
     }
 
     @CalledByNative
-    private void onHoldToSpeakPressed() {
-        mDelegate.onHoldToSpeakPressed();
+    private void onHoldToSpeakStarted() {
+        mDelegate.onHoldToSpeakStarted();
     }
 
     @CalledByNative
-    private void onHoldToSpeakReleased() {
-        mDelegate.onHoldToSpeakReleased();
+    private void onHoldToSpeakEnded() {
+        mDelegate.onHoldToSpeakEnded();
     }
 
     @NativeMethods

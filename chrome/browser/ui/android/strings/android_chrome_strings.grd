@@ -8361,11 +8361,11 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_TTC_SETTINGS_KEYBOARD_SHORTCUT_SUMMARY" desc="Summary of the row on the TTC settings page that shows and edits the keyboard shortcut that starts or ends TTC." translateable="false">
         Open TTC with a keyboard shortcut
       </message>
-      <message name="IDS_TTC_SETTINGS_HOLD_TO_SPEAK_SHORTCUT" desc="Title of the row on the TTC settings page that shows and edits the keyboard shortcut that TTC listens to while it's held down." translateable="false">
+      <message name="IDS_TTC_SETTINGS_HOLD_TO_SPEAK_SHORTCUT" desc="Title of the row on the TTC settings page that shows and edits the keyboard shortcut that unmutes the microphone of a live TTC session while it's held down." translateable="false">
         Hold to speak shortcut
       </message>
-      <message name="IDS_TTC_SETTINGS_HOLD_TO_SPEAK_SHORTCUT_SUMMARY" desc="Summary of the row on the TTC settings page that shows and edits the keyboard shortcut that TTC listens to while it's held down." translateable="false">
-        Use TTC while holding a keyboard shortcut
+      <message name="IDS_TTC_SETTINGS_HOLD_TO_SPEAK_SHORTCUT_SUMMARY" desc="Summary of the row on the TTC settings page that shows and edits the keyboard shortcut that unmutes the microphone of a live TTC session while it's held down." translateable="false">
+        During a session, unmute the microphone while holding a keyboard shortcut
       </message>
       <message name="IDS_TTC_SETTINGS_SHORTCUT_NOT_SET" desc="Shown instead of a keyboard shortcut on the TTC settings page when the user cleared it." translateable="false">
         Not set

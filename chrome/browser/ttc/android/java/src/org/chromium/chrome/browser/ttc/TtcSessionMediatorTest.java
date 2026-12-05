@@ -302,26 +302,57 @@ public class TtcSessionMediatorTest {
     }
 
     @Test
-    public void testHoldToSpeakStartsSessionUntilReleased() {
+    public void testHoldToSpeakWithoutSessionDoesNothing() {
         TtcSessionMediator mediator = createMediator();
 
-        mediator.onHoldToSpeakPressed();
-        verify(mService).startSession();
-
-        when(mService.isSessionActive()).thenReturn(true);
-        mediator.onHoldToSpeakReleased();
-        verify(mService).endSession();
+        mediator.onHoldToSpeakStarted();
+        mediator.onHoldToSpeakEnded();
+        verify(mService, never()).startSession();
+        verify(mService, never()).endSession();
+        verify(mService, never()).setMicMuted(anyBoolean());
     }
 
     @Test
-    public void testHoldToSpeakDuringSessionDoesNotEndIt() {
+    public void testHoldToSpeakUnmutesLiveSessionUntilReleased() {
+        when(mService.isSessionActive()).thenReturn(true);
+        when(mService.getSessionLifecycle()).thenReturn(SessionLifecycle.LIVE);
+        TtcSessionMediator mediator = createMediator();
+
+        mediator.onHoldToSpeakStarted();
+        verify(mService).setMicMuted(false);
+        verify(mService, never()).setMicMuted(true);
+
+        mediator.onHoldToSpeakEnded();
+        verify(mService).setMicMuted(true);
+        verify(mService, never()).startSession();
+        verify(mService, never()).endSession();
+    }
+
+    @Test
+    public void testHoldToSpeakBeforeSessionIsLiveDoesNothing() {
         when(mService.isSessionActive()).thenReturn(true);
         TtcSessionMediator mediator = createMediator();
 
-        mediator.onHoldToSpeakPressed();
-        mediator.onHoldToSpeakReleased();
-        verify(mService, never()).startSession();
+        mediator.onHoldToSpeakStarted();
+        // The session going live while the shortcut is held doesn't make its release mute it.
+        setSessionLifecycle(SessionLifecycle.LIVE, mediator);
+        mediator.onHoldToSpeakEnded();
+        verify(mService, never()).setMicMuted(anyBoolean());
         verify(mService, never()).endSession();
+    }
+
+    @Test
+    public void testDestroyWhileHoldingToSpeakMutesMicrophone() {
+        when(mService.isSessionActive()).thenReturn(true);
+        when(mService.getSessionLifecycle()).thenReturn(SessionLifecycle.LIVE);
+        TtcSessionMediator mediator = createMediator();
+
+        mediator.onHoldToSpeakStarted();
+        verify(mService).setMicMuted(false);
+
+        // E.g. the activity is recreating, and the session lives on in its replacement.
+        mediator.destroy();
+        verify(mService).setMicMuted(true);
     }
 
     @Test
