@@ -1434,7 +1434,6 @@ void ExecutionEngine::CancelOngoingAct(mojom::ActionResultCode reason) {
 
   ToolResultWithLatencyInfo cancel_result(start, std::max(start, now),
                                           MakeResult(reason));
-  MaybeRecordActionResultCodeAfterSkippedWait(cancel_result.tool_result);
   // We might have already completed the dispatcher but be waiting on a pending
   // observation. ToolController::Cancel above will have reset that observation,
   // so re-call CompleteActCall with the cancel result added.
@@ -1454,6 +1453,9 @@ void ExecutionEngine::CancelOngoingAct(mojom::ActionResultCode reason) {
     CompleteActCall(std::move(results));
     return;
   }
+
+  // A ToolRequest was in progress, so its result is the cancellation.
+  RecordToolRequestResultMetrics(cancel_result.tool_result);
 
   // Unwind any nested dispatchers so cancellation terminates on the base
   // dispatcher rather than allowing a composite dispatcher to recover.
@@ -1662,7 +1664,7 @@ void ExecutionEngine::ReportResultAndStartNext(
     std::vector<InterceptedJavaScriptDialog> javascript_dialogs) {
   CHECK(executing_request_);
 
-  MaybeRecordActionResultCodeAfterSkippedWait(tool_result);
+  RecordToolRequestResultMetrics(tool_result);
 
   // Clear the tool controller so the next request starts with a fresh state.
   tool_controller_->ResetActiveTool();
@@ -2025,7 +2027,7 @@ void ExecutionEngine::FinishedUiPostInvoke(
     execute_result.end_time = base::TimeTicks::Now();
   }
 
-  MaybeRecordActionResultCodeAfterSkippedWait(execute_result.tool_result);
+  RecordToolRequestResultMetrics(execute_result.tool_result);
 
   // A pending observation means the next request continues the bundle.
   const base::TimeDelta inter_action_delay = kActorBundleInterActionDelay.Get();
@@ -2064,20 +2066,22 @@ void ExecutionEngine::FinishedInterActionDelay(
   ProcessNextFromDispatcher();
 }
 
-void ExecutionEngine::MaybeRecordActionResultCodeAfterSkippedWait(
+void ExecutionEngine::RecordToolRequestResultMetrics(
     const ToolResult& tool_result) {
-  if (!std::exchange(tool_request_started_after_skipped_wait_, false) ||
-      !base::FeatureList::IsEnabled(kActorStabilizeOncePerBundle)) {
-    return;
-  }
   const mojom::ActionResultPtr& action_result =
       tool_result.deprecated_action_result();
-  RecordActionResultCodeAfterSkippedWait(
-      action_result ? action_result->code : mojom::ActionResultCode::kOk);
-  // Don't record a second reason for a request that already ended the bundle.
-  if (!tool_result.Ok() && !tool_controller_->DidRecordBundleBoundaryReason()) {
-    RecordActorBundleBoundaryReason(
-        ActorBundleBoundaryReason::kEarlyTermination);
+  const mojom::ActionResultCode result_code =
+      action_result ? action_result->code : mojom::ActionResultCode::kOk;
+  RecordActionResultCodePerAction(result_code);
+  if (std::exchange(tool_request_started_after_skipped_wait_, false) &&
+      base::FeatureList::IsEnabled(kActorStabilizeOncePerBundle)) {
+    RecordActionResultCodeAfterSkippedWait(result_code);
+    // Don't record a second reason for a request that already ended the bundle.
+    if (!tool_result.Ok() &&
+        !tool_controller_->DidRecordBundleBoundaryReason()) {
+      RecordActorBundleBoundaryReason(
+          ActorBundleBoundaryReason::kEarlyTermination);
+    }
   }
 }
 

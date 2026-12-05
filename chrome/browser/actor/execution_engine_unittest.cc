@@ -1736,6 +1736,58 @@ TEST_F(ExecutionEngineCriticalActionTest,
 
 // TODO(crbug.com/480230075): Crashing on Android.
 #if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
+#define MAYBE_ActionResultCodeIsRecordedPerActionAndPerTurn \
+  DISABLED_ActionResultCodeIsRecordedPerActionAndPerTurn
+#else
+#define MAYBE_ActionResultCodeIsRecordedPerActionAndPerTurn \
+  ActionResultCodeIsRecordedPerActionAndPerTurn
+#endif
+TEST_F(ExecutionEngineTest,
+       MAYBE_ActionResultCodeIsRecordedPerActionAndPerTurn) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  FakeChromeRenderFrame fake_chrome_render_frame;
+  fake_chrome_render_frame.OverrideBinder(main_rfh());
+
+  // Two actions that succeed, then one that fails: three per-action samples,
+  // one per-turn sample with the failing code. The action after the failure
+  // never runs, so it isn't recorded.
+  auto ok_action = []() -> std::unique_ptr<ToolRequest> {
+    return std::make_unique<FakeToolRequest>(
+        base::BindOnce([](DeprecatedToolCallback callback) {
+          std::move(callback).Run(MakeOkResult());
+        }),
+        base::OnceClosure());
+  };
+  std::unique_ptr<ToolRequest> failing_action =
+      std::make_unique<FakeToolRequest>(
+          base::BindOnce([](DeprecatedToolCallback callback) {
+            std::move(callback).Run(
+                MakeResult(mojom::ActionResultCode::kElementDisabled));
+          }),
+          base::OnceClosure());
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(ok_action(), ok_action(), std::move(failing_action),
+                           ok_action()),
+             result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kElementDisabled);
+
+  histograms_.ExpectBucketCount(
+      "Actor.ExecutionEngine.Action.ResultCode.PerAction",
+      std::to_underlying(mojom::ActionResultCode::kOk), 2);
+  histograms_.ExpectBucketCount(
+      "Actor.ExecutionEngine.Action.ResultCode.PerAction",
+      std::to_underlying(mojom::ActionResultCode::kElementDisabled), 1);
+  histograms_.ExpectTotalCount(
+      "Actor.ExecutionEngine.Action.ResultCode.PerAction", 3);
+  histograms_.ExpectUniqueSample(
+      kActionResultHistogram,
+      std::to_underlying(mojom::ActionResultCode::kElementDisabled), 1);
+}
+
+// TODO(crbug.com/480230075): Crashing on Android.
+#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
 #define MAYBE_CompletedWithInterruptHistogram \
   DISABLED_CompletedWithInterruptHistogram
 #else

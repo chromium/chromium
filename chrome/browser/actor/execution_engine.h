@@ -427,11 +427,11 @@ class ExecutionEngine : public ToolDelegate,
   // Starts the next ToolRequest by calling SafetyChecksForExecutingTool(). Must
   // only be called if there is a next ToolRequest.
   void StartExecutingNewRequest();
-  // Records Action.ResultCode.AfterSkippedWait for the in-progress ToolRequest
+  // Records the per-action result metrics for the in-progress ToolRequest:
+  // Action.ResultCode.PerAction always, and Action.ResultCode.AfterSkippedWait
   // if it started while a skipped stabilization wait was pending. Called
   // wherever a ToolRequest's result is reported to the dispatcher.
-  void MaybeRecordActionResultCodeAfterSkippedWait(
-      const ToolResult& tool_result);
+  void RecordToolRequestResultMetrics(const ToolResult& tool_result);
   void ReportResultAndStartNext(
       ToolResult tool_result,
       std::vector<InterceptedJavaScriptDialog> javascript_dialogs = {});

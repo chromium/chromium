@@ -56,6 +56,10 @@ void RecordToolTimings(
 
 void RecordActorActActionCount(size_t action_count);
 void RecordActorBundleSkippedWaits(size_t skipped_waits);
+
+// Records the result code of a single ToolRequest in an Act() turn.
+void RecordActionResultCodePerAction(
+    actor::mojom::ActionResultCode action_result_code);
 void RecordActionResultCodeAfterSkippedWait(
     actor::mojom::ActionResultCode action_result_code);
 

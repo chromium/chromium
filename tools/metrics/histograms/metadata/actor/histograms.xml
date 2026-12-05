@@ -337,8 +337,15 @@ chromium-metrics-reviews@google.com.
   <owner>boujane@google.com</owner>
   <owner>koilos@google.com</owner>
   <summary>
-    Recorded just before ActionResultCallback within ExecutionEngine. Reports
-    the result codes of completed actions.
+    Reports the result code of an ExecutionEngine::Act() turn (a set of actions
+    sent in one Act() call). Recorded once per turn that starts executing, in
+    ExecutionEngine::CompleteActCall() just before the ActCallback runs. Turns
+    that Act() rejects up front (e.g. while another turn is executing or the
+    task is no longer acting) are not recorded. Records kOk if every action
+    succeeded, otherwise the code of the result that ended the turn. If the task
+    is cancelled or paused while the turn's final page-stabilization wait
+    settles, the cancel or pause code is recorded. For one sample per action,
+    see Actor.ExecutionEngine.Action.ResultCode.PerAction.
   </summary>
 </histogram>
 
@@ -351,12 +358,31 @@ chromium-metrics-reviews@google.com.
   <summary>
     Reports the ActionResultCode of each action in ExecutionEngine that started
     while a preceding bundled action's full page-stabilization wait was still
-    deferred. Only recorded when ActorStabilizeOncePerBundle is enabled. Unlike
-    Actor.ExecutionEngine.Action.ResultCode (which records once per Act()
-    sequence in CompleteActions()), this histogram records once per eligible
-    action when it completes or fails, so the two counts cannot be directly
-    divided as a subset. Includes failures before tool invocation as well as
-    cancellation and pause codes (for example kTaskPaused).
+    deferred. Only recorded when ActorStabilizeOncePerBundle is enabled. This is
+    a per-action subset of Actor.ExecutionEngine.Action.ResultCode.PerAction
+    (not of the per-turn Actor.ExecutionEngine.Action.ResultCode). Includes
+    failures before tool invocation as well as cancellation and pause codes (for
+    example kTaskPaused).
+  </summary>
+</histogram>
+
+<histogram name="Actor.ExecutionEngine.Action.ResultCode.PerAction"
+    enum="ActionResultCode" expires_after="2027-06-01">
+  <owner>ndestin@google.com</owner>
+  <owner>weiguo@google.com</owner>
+  <owner>yuhengh@google.com</owner>
+  <owner>chrome-synapse-team@google.com</owner>
+  <summary>
+    Reports the ActionResultCode of each action (ToolRequest) executed by
+    ExecutionEngine, recorded once per action when its result is reported: after
+    it completes, fails (including failures before tool invocation), or is
+    cancelled or paused while in progress. Actions that never start because an
+    earlier action in the turn failed are not recorded. Unlike the per-turn
+    Actor.ExecutionEngine.Action.ResultCode, a turn with several actions records
+    several samples. Counts ToolRequests rather than model actions: a
+    ToolRequest that runs a composite tool records no sample itself, while each
+    of its inner ToolRequest steps (including validation or recovery steps)
+    records one, and each follow-up ToolRequest records its own sample.
   </summary>
 </histogram>
 

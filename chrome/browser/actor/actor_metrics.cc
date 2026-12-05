@@ -116,6 +116,12 @@ void RecordActorBundleSkippedWaits(size_t skipped_waits) {
                               skipped_waits);
 }
 
+void RecordActionResultCodePerAction(
+    actor::mojom::ActionResultCode action_result_code) {
+  base::UmaHistogramSparse("Actor.ExecutionEngine.Action.ResultCode.PerAction",
+                           std::to_underlying(action_result_code));
+}
+
 void RecordActionResultCodeAfterSkippedWait(
     actor::mojom::ActionResultCode action_result_code) {
   base::UmaHistogramSparse(
