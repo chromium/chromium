@@ -139,13 +139,19 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
   const AtomicString& type() const { return type_; }
   void SetType(const AtomicString& type) { type_ = type; }
 
-  // Web exposed target of the event. Can't be a pseudo-element.
+  // Web-exposed target of the event. Never returns a PseudoElement (maps a
+  // connected PseudoElement to its ultimate originating element, or returns
+  // null if disconnected).
   EventTarget* target() const;
   void SetTarget(EventTarget*);
 
-
-  // This is the target that the event was dispatched to, without any
-  // retargeting. Can be a pseudo-element. Shouldn't we web exposed.
+  // Returns `target_` directly without `target()`'s PseudoElement sanitization,
+  // so it can return a PseudoElement (e.g. during DefaultEventHandler() for
+  // pseudo-elements with activation behavior). `target_` is still updated via
+  // SetTarget() throughout dispatch: retargeted across shadow boundaries while
+  // invoking listeners, set to EventTargetRespectingTargetRules() before
+  // dispatch and during post-processing, and retargeted to the outermost scope
+  // or cleared to null after dispatch.
   EventTarget* RawTarget() const { return target_.Get(); }
 
   // Converts |pseudo_element_target| to its CSSPseudoElement wrapper via
