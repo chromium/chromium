@@ -32,6 +32,7 @@
 #include <string>
 #include <utility>
 
+#include "base/i18n/rtl.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
@@ -551,6 +552,15 @@ class ContextualTasksExtensionBrowserTestBase
                 content::EvalJs(
                     child_rfh,
                     "getComputedStyle(document.documentElement).colorScheme"));
+      EXPECT_EQ(base::i18n::IsRTL() ? "rtl" : "ltr",
+                content::EvalJs(
+                    child_rfh, "document.documentElement.getAttribute('dir')"));
+      std::string lang =
+          content::EvalJs(child_rfh,
+                          "document.documentElement.getAttribute('lang')")
+              .ExtractString();
+      EXPECT_FALSE(lang.empty()) << expectation.tag_name;
+      EXPECT_FALSE(lang.starts_with("$i18n")) << expectation.tag_name;
 
       // Verify the custom element's resolved scheme, suppress hover/focus
       // backgrounds, and paint a per-pass bottom sentinel strip so readback
