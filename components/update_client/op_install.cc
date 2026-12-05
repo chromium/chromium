@@ -176,9 +176,10 @@ void Unpack(base::OnceCallback<void(const Unpacker::Result&)> callback,
             crx_file::VerifierFormat crx_format,
             bool is_foreground,
             base::expected<base::FilePath, UnpackerError> cache_result) {
-  if (!cache_result.has_value()) {
+  if (!cache_result.has_value() && !crx_file.empty()) {
     // Caching is optional: continue with the install, but add a task to clean
-    // up crx_file.
+    // up `crx_file` and the download directory it was in, if that directory is
+    // left empty. (`CrxCache::Put()` removes the directory when it succeeds.)
     callback = base::BindOnce(
         [](const base::FilePath& crx_file,
            base::OnceCallback<void(const Unpacker::Result&)> callback,
@@ -187,7 +188,7 @@ void Unpack(base::OnceCallback<void(const Unpacker::Result&)> callback,
               FROM_HERE, kTaskTraits,
               base::BindOnce(
                   [](const base::FilePath& crx_file) {
-                    RetryFileOperation(&base::DeleteFile, crx_file);
+                    DeleteFileAndEmptyParentDirectory(crx_file);
                   },
                   crx_file),
               base::BindOnce(std::move(callback), result));

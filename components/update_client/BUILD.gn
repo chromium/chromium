@@ -311,6 +311,7 @@ source_set("unit_tests") {
     "cancellation_unittest.cc",
     "crx_cache_unittest.cc",
     "op_download_unittest.cc",
+    "op_install_unittest.cc",
     "op_puffin_unittest.cc",
     "op_space_check_unittest.cc",
     "op_xz_unittest.cc",

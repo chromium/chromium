@@ -29,7 +29,8 @@ class Unzipper;
 // Installs a CRX. `callback` is posted to the sequence InstallOperation was
 // called on. If `crx_cache` is provided, `crx_file` is placed into the cache,
 // regardless of whether the install is successful or not. Otherwise, `crx_file`
-// is deleted. Returns a cancellation callback.
+// is deleted, along with its parent directory if that directory is left empty.
+// Returns a cancellation callback.
 base::OnceClosure InstallOperation(
     scoped_refptr<CrxCache> crx_cache,
     std::unique_ptr<Unzipper> unzipper,
