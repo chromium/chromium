@@ -194,6 +194,17 @@ class TestHostObserver : public Host::Observer {
   }
   void PanelUserInteraction() override { ++panel_interaction_count_; }
 
+  void WebClientStateChanged(mojom::WebClientState state) override {
+    if (on_web_client_state_changed_) {
+      on_web_client_state_changed_.Run(state);
+    }
+  }
+
+  void SetOnWebClientStateChanged(
+      base::RepeatingCallback<void(mojom::WebClientState)> callback) {
+    on_web_client_state_changed_ = std::move(callback);
+  }
+
   std::optional<ClientLoadErrorReason> last_error_reason() const {
     return reasons_.empty() ? std::nullopt
                             : std::make_optional(reasons_.back());
@@ -208,6 +219,8 @@ class TestHostObserver : public Host::Observer {
   std::vector<ClientLoadErrorReason> reasons_;
   int error_count_ = 0;
   int panel_interaction_count_ = 0;
+  base::RepeatingCallback<void(mojom::WebClientState)>
+      on_web_client_state_changed_;
 };
 }  // namespace
 
@@ -1961,6 +1974,40 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   ASSERT_OK(WaitForErrorPanelType(std::nullopt));
   ASSERT_OK(WaitForGlicClient(instance));
 
+  auto* manager = GetNoWebviewContentsManager(instance);
+  ASSERT_TRUE(manager);
+
+  // Verify that while disconnect is deferred before process-gone arrives, the
+  // host leaves `kReady`, `WaitForLoad()` parks instead of resolving
+  // `failed=false`, and `Invoke()` / `StopMicrophone()` do not strand
+  // callbacks on the dead pipe.
+  bool saw_uninitialized_on_crash = false;
+  std::optional<bool> wait_for_load_failed;
+  bool invoke_ran = false;
+  bool stop_mic_ran = false;
+  observer.SetOnWebClientStateChanged(
+      base::BindLambdaForTesting([&](mojom::WebClientState state) {
+        if (state != mojom::WebClientState::kUninitialized ||
+            saw_uninitialized_on_crash) {
+          return;
+        }
+        saw_uninitialized_on_crash = true;
+        EXPECT_FALSE(instance->host().IsWebClientConnected());
+        EXPECT_FALSE(instance->host().IsPrimaryClientOpen());
+        EXPECT_EQ(instance->host().client_load_state(),
+                  ClientLoadState::kLoading);
+        manager->WaitForLoad(base::BindLambdaForTesting(
+            [&](bool failed) { wait_for_load_failed = failed; }));
+        EXPECT_FALSE(wait_for_load_failed.has_value());
+        instance->host().Invoke(
+            mojom::InvokeOptions::New(),
+            base::BindLambdaForTesting([&]() { invoke_ran = true; }));
+        EXPECT_TRUE(invoke_ran);
+        instance->host().StopMicrophone(
+            base::BindLambdaForTesting([&]() { stop_mic_ran = true; }));
+        EXPECT_TRUE(stop_mic_ran);
+      }));
+
   content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
   content::CrashTab(instance->host().web_client_contents());
 #if BUILDFLAG(IS_ANDROID)
@@ -1973,6 +2020,11 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return std::ranges::contains(observer.reasons(), kExpectedCrashReason);
   }));
+  observer.SetOnWebClientStateChanged({});
+  EXPECT_TRUE(saw_uninitialized_on_crash);
+  EXPECT_EQ(wait_for_load_failed, true);
+  EXPECT_FALSE(std::ranges::contains(observer.reasons(),
+                                     ClientLoadErrorReason::kClientError));
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
   EXPECT_EQ(instance->host().client_load_error_reason(), kExpectedCrashReason);
 
@@ -1980,8 +2032,6 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   // the host in `ClientLoadState::kError` with `kUnknown` as the active cause,
   // and does not emit an additional `ClientLoadErrorOccurred` event.
   const int error_count_before_guest_error = observer.error_count();
-  auto* manager = GetNoWebviewContentsManager(instance);
-  ASSERT_TRUE(manager);
   ASSERT_TRUE(content::NavigateToURL(
       manager->guest_contents(),
       embedded_https_test_server().GetURL("/sorry/index")));

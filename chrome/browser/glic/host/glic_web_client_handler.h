@@ -20,6 +20,14 @@ class BrowserContext;
 namespace glic {
 class Host;
 
+enum class WebClientDisconnectReason {
+  kClientError,
+  kPipeDisconnected,
+};
+
+using WebClientDisconnectCallback =
+    base::OnceCallback<void(WebClientDisconnectReason reason)>;
+
 using WebClientStateChangedCallback =
     base::RepeatingCallback<void(mojom::WebClientState state)>;
 
@@ -27,7 +35,7 @@ std::unique_ptr<GlicWebClientAccess> MakeGlicWebClient(
     Host* host,
     content::BrowserContext* browser_context,
     mojo::PendingReceiver<glic::mojom::WebClientHandler> receiver,
-    base::OnceClosure disconnect_callback,
+    WebClientDisconnectCallback disconnect_callback,
     WebClientStateChangedCallback state_changed_callback);
 
 }  // namespace glic

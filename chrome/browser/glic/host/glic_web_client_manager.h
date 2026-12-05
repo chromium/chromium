@@ -13,6 +13,7 @@
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/process/kill.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic.mojom-forward.h"
@@ -38,6 +39,7 @@ namespace glic {
 BASE_DECLARE_FEATURE(kGlicShowSecurityInterstitials);
 
 class Host;
+enum class WebClientDisconnectReason;
 
 // Normalized keyboard event metadata used to decide whether a key press counts
 // as direct user interaction with the Glic panel.
@@ -228,7 +230,9 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
       content::NavigationHandle* navigation_handle) override;
   void OnPrimaryRenderProcessGone(base::TerminationStatus status) override;
 
+  void ClearWebClient(bool had_web_client);
   void OnWebClientStateChanged(mojom::WebClientState state);
+  void OnWebClientDisconnected(WebClientDisconnectReason reason);
   void MaybeMarkGuestMainPageLoaded();
 
   std::unique_ptr<Metrics> metrics_;
@@ -259,6 +263,12 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
 
   mojo::PendingReceiver<glic::mojom::WebClientHandler>
       pending_web_client_receiver_;
+  // Invalidated whenever a deferred Mojo pipe disconnect is cancelled or
+  // resolved (e.g. by process-gone, navigation, replacement client, or guest
+  // reattach) before its delayed `WebClientState::kError` notification runs.
+  base::WeakPtrFactory<GlicWebClientManager>
+      pending_disconnect_weak_ptr_factory_{this};
+  base::WeakPtrFactory<GlicWebClientManager> weak_ptr_factory_{this};
 };
 
 }  // namespace glic

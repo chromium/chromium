@@ -17,13 +17,18 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/process/kill.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/task/task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -43,6 +48,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
+#include "chrome/browser/glic/test_support/fake_web_contents_manager.h"
 #include "chrome/browser/glic/test_support/mock_glic_instance.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -54,6 +60,7 @@
 #include "components/metrics/profile_metrics_service.h"
 #include "components/skills/public/skill.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
@@ -70,6 +77,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
@@ -342,7 +350,13 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
   }
   GlicSkillsManager& skills_manager() override { return skills_manager_; }
   std::unique_ptr<GlicWebContentsManager> CreateWebContentsManager() override {
-    return nullptr;
+    if (!guest_contents_) {
+      return nullptr;
+    }
+    return std::make_unique<FakeWebContentsManager>(guest_contents_);
+  }
+  void set_guest_contents(content::WebContents* guest_contents) {
+    guest_contents_ = guest_contents;
   }
   GlicExperimentalTriggeringManager* GetExperimentalTriggeringManager()
       override {
@@ -354,6 +368,7 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
   bool HibernateIfEligible() override { return false; }
 
  private:
+  raw_ptr<content::WebContents> guest_contents_ = nullptr;
   metrics::ProfileMetricsService profile_metrics_service_;
   GlicInstanceMetrics instance_metrics_;
   FakeGlicSkillsManager skills_manager_;
@@ -380,6 +395,16 @@ class TestGlicHost {
   void InitializeWebClient(GlicWebClientManager& manager) {
     manager.SetPendingWebClientReceiver(NewReceiver());
     manager.WebClientInitialized();
+  }
+
+  GlicWebClientManager& AwakenWithGuestContents(
+      content::WebContents* guest_contents) {
+    instance_delegate_.set_guest_contents(guest_contents);
+    host_.Awaken();
+    auto* manager = host_.GetWebClientManagerForTesting();
+    CHECK(manager);
+    manager->AttachGuestContents(guest_contents);
+    return *manager;
   }
 
  private:
@@ -1351,6 +1376,276 @@ TEST_F(GlicWebClientManagerHostTest,
   send_key(ui::VKEY_PASTE, blink::WebInputEvent::kNoModifiers,
            /*is_browser_shortcut=*/true);
   EXPECT_EQ(observer.interaction_count(), ++expected_count);
+}
+
+namespace {
+
+void PostAfterTwoIoHops(base::OnceClosure callback) {
+  auto post_to_ui =
+      base::BindOnce(base::IgnoreResult(&base::TaskRunner::PostTask),
+                     base::SingleThreadTaskRunner::GetCurrentDefault(),
+                     FROM_HERE, std::move(callback));
+  scoped_refptr<base::SingleThreadTaskRunner> io_runner =
+      content::GetIOThreadTaskRunner({});
+  io_runner->PostTask(
+      FROM_HERE, base::BindOnce(base::IgnoreResult(&base::TaskRunner::PostTask),
+                                io_runner, FROM_HERE, std::move(post_to_ui)));
+}
+
+void FlushTwoIoHops() {
+  base::RunLoop flush_loop;
+  PostAfterTwoIoHops(flush_loop.QuitClosure());
+  flush_loop.Run();
+}
+
+class RecordingWebClientManagerDelegate
+    : public GlicWebClientManager::Delegate {
+ public:
+  void OnWebClientStateChanged(mojom::WebClientState state) override {
+    states_.push_back(state);
+    if (state == mojom::WebClientState::kUninitialized &&
+        on_uninitialized_state_) {
+      std::move(on_uninitialized_state_).Run();
+    } else if (state == mojom::WebClientState::kError && on_error_state_) {
+      std::move(on_error_state_).Run();
+    }
+  }
+
+  void OnGuestProcessGone(base::TerminationStatus status) override {
+    process_gone_statuses_.push_back(status);
+    if (on_process_gone_) {
+      std::move(on_process_gone_).Run();
+    }
+  }
+
+  void SetOnUninitializedState(base::OnceClosure callback) {
+    on_uninitialized_state_ = std::move(callback);
+  }
+
+  void SetOnErrorState(base::OnceClosure callback) {
+    on_error_state_ = std::move(callback);
+  }
+
+  void SetOnProcessGone(base::OnceClosure callback) {
+    on_process_gone_ = std::move(callback);
+  }
+
+  const std::vector<mojom::WebClientState>& states() const { return states_; }
+  const std::vector<base::TerminationStatus>& process_gone_statuses() const {
+    return process_gone_statuses_;
+  }
+
+ private:
+  std::vector<mojom::WebClientState> states_;
+  std::vector<base::TerminationStatus> process_gone_statuses_;
+  base::OnceClosure on_uninitialized_state_;
+  base::OnceClosure on_error_state_;
+  base::OnceClosure on_process_gone_;
+};
+
+struct InitializedDisconnectSetup {
+  InitializedDisconnectSetup(Profile* profile,
+                             content::WebContents* web_contents)
+      : test_host(profile) {
+    GlicWebClientManager& client_manager =
+        test_host.AwakenWithGuestContents(web_contents);
+    client_manager.SetDelegate(&delegate);
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents, GURL("https://gemini.google.com/"));
+    client_manager.CreateWebClient(handler_remote.BindNewPipeAndPassReceiver());
+    handler_remote->WebClientInitialized();
+    handler_remote.FlushForTesting();
+  }
+
+  Host* host() { return test_host.host(); }
+  GlicWebClientManager& manager() {
+    return CHECK_DEREF(test_host.host()->GetWebClientManagerForTesting());
+  }
+
+  void DisconnectAndWaitForUninitialized() {
+    base::RunLoop uninitialized_loop;
+    delegate.SetOnUninitializedState(uninitialized_loop.QuitClosure());
+    handler_remote.reset();
+    uninitialized_loop.Run();
+  }
+
+  RecordingWebClientManagerDelegate delegate;
+  TestGlicHost test_host;
+  mojo::Remote<mojom::WebClientHandler> handler_remote;
+};
+
+}  // namespace
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       DisconnectBeforeRenderProcessGoneDoesNotReportClientError) {
+  base::HistogramTester histogram_tester;
+  InitializedDisconnectSetup setup(profile(), web_contents());
+
+  ASSERT_TRUE(setup.host()->IsWebClientConnected());
+  ASSERT_EQ(setup.host()->client_load_state(), ClientLoadState::kReady);
+  ASSERT_THAT(setup.delegate.states(),
+              testing::ElementsAre(mojom::WebClientState::kResponsive));
+
+  // Mirror the real renderer-crash race: the unassociated Mojo pipe disconnects
+  // on the UI thread first, while `NodeLink` teardown on IO queues
+  // `IPC::ChannelProxy::OnPipeError()` on IO (two IO hops) before posting
+  // `PrimaryMainFrameRenderProcessGone` back to the UI thread.
+  base::RunLoop uninitialized_loop;
+  base::RunLoop process_gone_loop;
+  setup.delegate.SetOnProcessGone(process_gone_loop.QuitClosure());
+
+  bool saw_uninitialized_before_crash = false;
+  setup.delegate.SetOnUninitializedState(base::BindLambdaForTesting([&]() {
+    saw_uninitialized_before_crash = true;
+    EXPECT_THAT(setup.delegate.process_gone_statuses(), testing::IsEmpty());
+    EXPECT_THAT(setup.delegate.states(),
+                testing::ElementsAre(mojom::WebClientState::kResponsive,
+                                     mojom::WebClientState::kUninitialized));
+    EXPECT_FALSE(setup.host()->IsWebClientConnected());
+    EXPECT_EQ(setup.manager().web_client_access(), nullptr);
+    histogram_tester.ExpectBucketCount(
+        "Glic.Host.WebClientLifecycleEvent",
+        GlicWebClientLifecycleEvent::kDisconnectedOnProcessGone, 0);
+    histogram_tester.ExpectBucketCount(
+        "Glic.Host.WebClientLifecycleEvent",
+        GlicWebClientLifecycleEvent::kDisconnectedAfterInitialization, 0);
+
+    // Schedule the crash from inside the `kUninitialized` notification so it is
+    // strictly ordered after `OnDisconnected()` and before `manager`'s deferred
+    // `kError` notification (which is posted after `ClearWebClient()`).
+    PostAfterTwoIoHops(base::BindOnce(
+        [](base::WeakPtr<content::WebContents> contents) {
+          ASSERT_TRUE(contents);
+          static_cast<content::MockRenderProcessHost*>(
+              contents->GetPrimaryMainFrame()->GetProcess())
+              ->SimulateCrash();
+        },
+        web_contents()->GetWeakPtr()));
+    uninitialized_loop.Quit();
+  }));
+
+  setup.handler_remote.reset();
+  uninitialized_loop.Run();
+
+  // After `OnWebClientStateChanged(kUninitialized)` finishes notifying both
+  // `delegate` and `host`, `Host` has left `kReady` before the crash arrives.
+  EXPECT_TRUE(saw_uninitialized_before_crash);
+  EXPECT_THAT(setup.delegate.process_gone_statuses(), testing::IsEmpty());
+  EXPECT_FALSE(setup.host()->IsWebClientConnected());
+  EXPECT_EQ(setup.host()->client_load_state(), ClientLoadState::kLoading);
+
+  process_gone_loop.Run();
+
+  // Flush the two IO-thread hops back to the UI thread so any uncancelled
+  // deferred disconnect callback would have executed.
+  FlushTwoIoHops();
+
+  EXPECT_TRUE(saw_uninitialized_before_crash);
+  EXPECT_THAT(setup.delegate.process_gone_statuses(),
+              testing::ElementsAre(base::TERMINATION_STATUS_PROCESS_CRASHED));
+  EXPECT_THAT(setup.delegate.states(),
+              testing::ElementsAre(mojom::WebClientState::kResponsive,
+                                   mojom::WebClientState::kUninitialized));
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedOnProcessGone, 1);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedAfterInitialization, 0);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedBeforeInitialization, 0);
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       DisconnectWithoutRenderProcessGoneReportsClientError) {
+  base::HistogramTester histogram_tester;
+  InitializedDisconnectSetup setup(profile(), web_contents());
+
+  base::RunLoop error_loop;
+  setup.delegate.SetOnErrorState(error_loop.QuitClosure());
+  setup.handler_remote.reset();
+  error_loop.Run();
+
+  EXPECT_EQ(setup.manager().web_client_state(),
+            mojom::WebClientState::kUninitialized);
+  EXPECT_FALSE(setup.host()->IsWebClientConnected());
+  EXPECT_THAT(setup.delegate.process_gone_statuses(), testing::IsEmpty());
+  EXPECT_THAT(setup.delegate.states(),
+              testing::ElementsAre(mojom::WebClientState::kResponsive,
+                                   mojom::WebClientState::kUninitialized,
+                                   mojom::WebClientState::kError));
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedAfterInitialization, 1);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedOnProcessGone, 0);
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       DisconnectBeforeNavigationCancelsDeferredClientError) {
+  base::HistogramTester histogram_tester;
+  InitializedDisconnectSetup setup(profile(), web_contents());
+
+  setup.DisconnectAndWaitForUninitialized();
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://gemini.google.com/app"));
+  FlushTwoIoHops();
+
+  EXPECT_THAT(setup.delegate.states(),
+              testing::ElementsAre(mojom::WebClientState::kResponsive,
+                                   mojom::WebClientState::kUninitialized));
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedOnNavigation, 1);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedAfterInitialization, 0);
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       DisconnectBeforeNewClientCancelsDeferredClientError) {
+  base::HistogramTester histogram_tester;
+  InitializedDisconnectSetup setup(profile(), web_contents());
+
+  setup.DisconnectAndWaitForUninitialized();
+
+  mojo::Remote<mojom::WebClientHandler> replacement_remote;
+  setup.manager().CreateWebClient(
+      replacement_remote.BindNewPipeAndPassReceiver());
+  replacement_remote->WebClientInitialized();
+  replacement_remote.FlushForTesting();
+  FlushTwoIoHops();
+
+  EXPECT_TRUE(setup.host()->IsWebClientConnected());
+  EXPECT_THAT(setup.delegate.states(),
+              testing::ElementsAre(mojom::WebClientState::kResponsive,
+                                   mojom::WebClientState::kUninitialized,
+                                   mojom::WebClientState::kResponsive));
+  histogram_tester.ExpectBucketCount(
+      "Glic.Host.WebClientLifecycleEvent",
+      GlicWebClientLifecycleEvent::kDisconnectedAfterInitialization, 1);
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       DisconnectObserverHibernatingHostDoesNotCrash) {
+  InitializedDisconnectSetup setup(profile(), web_contents());
+
+  base::RunLoop hibernated_loop;
+  setup.delegate.SetOnUninitializedState(base::BindLambdaForTesting([&]() {
+    setup.host()->Hibernate();
+    hibernated_loop.Quit();
+  }));
+  setup.handler_remote.reset();
+  hibernated_loop.Run();
+  FlushTwoIoHops();
+
+  EXPECT_EQ(setup.host()->GetWebClientManagerForTesting(), nullptr);
+  EXPECT_THAT(setup.delegate.states(),
+              testing::ElementsAre(mojom::WebClientState::kResponsive,
+                                   mojom::WebClientState::kUninitialized));
 }
 
 }  // namespace glic

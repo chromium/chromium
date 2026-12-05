@@ -415,7 +415,7 @@ class GlicWebClientHandler
       Host* host,
       content::BrowserContext* browser_context,
       mojo::PendingReceiver<mojom::WebClientHandler> receiver,
-      base::OnceClosure disconnect_callback,
+      WebClientDisconnectCallback disconnect_callback,
       WebClientStateChangedCallback state_changed_callback)
       : profile_(Profile::FromBrowserContext(browser_context)),
         metric_reporter_(profile_),
@@ -2176,7 +2176,8 @@ class GlicWebClientHandler
     }
     if (state_ == mojom::WebClientState::kError) {
       if (disconnect_callback_) {
-        std::move(disconnect_callback_).Run();
+        std::move(disconnect_callback_)
+            .Run(WebClientDisconnectReason::kClientError);
       }
     }
   }
@@ -2185,7 +2186,13 @@ class GlicWebClientHandler
 
   void OnDisconnected() {
     VLOG(1) << "Glic [WebClientHandler] OnDisconnected";
-    SetState(mojom::WebClientState::kError);
+    if (state_ == mojom::WebClientState::kError) {
+      return;
+    }
+    if (disconnect_callback_) {
+      std::move(disconnect_callback_)
+          .Run(WebClientDisconnectReason::kPipeDisconnected);
+    }
   }
 
   void OnUserEnabledActuationOnWebChanged() {
@@ -2316,7 +2323,7 @@ class GlicWebClientHandler
   base::CallbackListSubscription panel_state_subscription_;
   mojo::Receiver<mojom::WebClientHandler> receiver_;
   mojo::Remote<glic::mojom::WebClient> web_client_;
-  base::OnceClosure disconnect_callback_;
+  WebClientDisconnectCallback disconnect_callback_;
   WebClientStateChangedCallback state_changed_callback_;
   mojom::WebClientState state_ = mojom::WebClientState::kUninitialized;
   std::unique_ptr<GlicWebClientResponsivenessMonitor> responsiveness_monitor_;
@@ -2340,7 +2347,7 @@ std::unique_ptr<GlicWebClientAccess> MakeGlicWebClient(
     Host* host,
     content::BrowserContext* browser_context,
     mojo::PendingReceiver<glic::mojom::WebClientHandler> receiver,
-    base::OnceClosure disconnect_callback,
+    WebClientDisconnectCallback disconnect_callback,
     WebClientStateChangedCallback state_changed_callback) {
   return std::make_unique<GlicWebClientHandler>(
       host, browser_context, std::move(receiver),
