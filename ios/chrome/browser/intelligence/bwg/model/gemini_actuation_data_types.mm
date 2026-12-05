@@ -60,16 +60,6 @@
   return self;
 }
 
-// TODO(crbug.com/567036810): Remove.
-- (instancetype)initWithActionProtos:(NSArray<NSData*>*)actionProtos
-                          taskUpdate:(NSString*)taskUpdate
-                         yieldAction:(GeminiYieldAction*)yieldAction {
-  return [self initWithActionProtos:actionProtos
-                         taskUpdate:taskUpdate
-                        yieldAction:yieldAction
-                     conversationID:nil];
-}
-
 @end
 
 @implementation GeminiActuationResponse

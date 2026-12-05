@@ -557,7 +557,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (void)didStartNewChat {
   [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::
                                    kUserStartedNewChat];
-  // TODO(crbug.com/567036810): This only rejects task creations from the
+  // TODO(crbug.com/579485200): This only rejects task creations from the
   // previous conversation until the next chat message. Match the conversation
   // ID of the task creation request to reject the ones arriving after it.
   _lastPromptedWebStateID = web::WebStateID();
@@ -589,28 +589,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   AnswerCreateTask(completionBlock, [self createTaskForRequest:request]);
 }
 
-// TODO(crbug.com/567036810): Remove.
-- (actor::ActorTaskId)createTaskWithTitle:(NSString*)title {
-  return [self createTaskWithTitle:title conversationID:nil];
-}
-
 - (void)dispatchActuationRequest:(GeminiActuationRequest*)request
-                 completionBlock:(void (^)(GeminiActuationResponse* response))
-                                     completionBlock {
-  CHECK(request);
-  CHECK(completionBlock);
-
-  actor::ActorTaskId taskID =
-      [self taskIDForConversationID:request.conversationID];
-  [self dispatchActuationRequest:request
-                       forTaskID:taskID
-                 completionBlock:completionBlock];
-}
-
-// TODO(crbug.com/567036810): Merge into
-// `-dispatchActuationRequest:completionBlock:`.
-- (void)dispatchActuationRequest:(GeminiActuationRequest*)request
-                       forTaskID:(actor::ActorTaskId)taskID
                  completionBlock:(void (^)(GeminiActuationResponse* response))
                                      completionBlock {
   CHECK(request);
@@ -619,6 +598,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // dispatching sequence.
   completionBlock = MakeAsyncCompletion(completionBlock);
 
+  actor::ActorTaskId taskID =
+      [self taskIDForConversationID:request.conversationID];
   if (!_actorService ||
       _taskToWebStateIDMap.find(taskID) == _taskToWebStateIDMap.end()) {
     completionBlock([[GeminiActuationResponse alloc]
@@ -681,16 +662,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                        completionBlock:completionBlock];
 }
 
-- (void)addTaskUpdatesObserver:(id<ActorTaskUpdatesObserver>)observer
-                     forTaskID:(actor::ActorTaskId)taskID {
-  // TODO(crbug.com/496163970): Implement and test.
-}
-
-- (void)setTaskInterventionDelegate:(id<ActorTaskInterventionDelegate>)delegate
-                          forTaskID:(actor::ActorTaskId)taskID {
-  // TODO(crbug.com/496163970): Implement and test.
-}
-
 - (void)setNavigationConfirmationHandler:
     (GeminiNavigationConfirmationBlock)handler {
   _navigationConfirmationHandler = [handler copy];
@@ -717,17 +688,12 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 #pragma mark - Private
 
-// Creates an actor task with `title` and optional `conversationID` as the
-// source ID, attaching the target WebState.
-- (actor::ActorTaskId)createTaskWithTitle:(NSString*)title
-                           conversationID:(NSString*)conversationID {
-  actor::ActorTaskId taskID;
-  if (!_webStateList || !_actorService) {
-    return taskID;
-  }
-  if (!_lastPromptedWebStateID.valid()) {
-    // No chat message was intercepted, so there is no tab to act on.
-    return taskID;
+// Creates an actor task for `request`, attaching the target WebState, and
+// returns whether it succeeded.
+- (BOOL)createTaskForRequest:(GeminiCreateTaskRequest*)request {
+  if (!_webStateList || !_actorService || !_lastPromptedWebStateID.valid() ||
+      request.conversationID.length == 0) {
+    return NO;
   }
 
   // TODO(crbug.com/579485200): Resolve the tab across all Browser windows on
@@ -739,28 +705,23 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   if (!targetWebState) {
     // The remembered tab was closed before the server created the task: the
     // task is not created on another tab.
-    return taskID;
+    return NO;
   }
 
-  std::optional<actor::TaskSourceInfo::SourceDefinedId> sourceID;
-  if (conversationID.length > 0) {
-    sourceID = base::SysNSStringToUTF8(conversationID);
-  }
-  taskID = _actorService->CreateTask(
-      base::SysNSStringToUTF8(title),
+  std::string sourceID = base::SysNSStringToUTF8(request.conversationID);
+  actor::ActorTaskId taskID = _actorService->CreateTask(
+      base::SysNSStringToUTF8(request.title),
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, sourceID),
       /*allow_incognito_web_states=*/false);
   if (taskID.is_null()) {
-    return taskID;
+    return NO;
   }
   _actorService->AddControlledWebState(taskID, targetWebState);
   _taskToWebStateIDMap[taskID] = targetWebState->GetUniqueIdentifier();
-  if (sourceID.has_value()) {
-    [self applyNavigationConfirmationHandlerToTaskID:taskID
-                                      conversationID:*sourceID];
-    _conversationToTaskIDMap[std::move(*sourceID)] = taskID;
-  }
-  return taskID;
+  [self applyNavigationConfirmationHandlerToTaskID:taskID
+                                    conversationID:sourceID];
+  _conversationToTaskIDMap[std::move(sourceID)] = taskID;
+  return YES;
 }
 
 // Registers `_navigationConfirmationHandler` for `taskID`, or clears it if nil.
@@ -774,13 +735,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                    base::SysUTF8ToNSString(conversationID));
   }
   _actorService->SetNavigationConfirmationCallback(taskID, std::move(callback));
-}
-
-// Creates a task for `request` and returns whether it succeeded.
-- (BOOL)createTaskForRequest:(GeminiCreateTaskRequest*)request {
-  return ![self createTaskWithTitle:request.title
-                     conversationID:request.conversationID]
-              .is_null();
 }
 
 // Stops `priorTaskID` and creates the task for `request` once the prior task

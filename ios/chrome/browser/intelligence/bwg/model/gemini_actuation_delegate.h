@@ -7,10 +7,6 @@
 
 #import <Foundation/Foundation.h>
 
-#import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
-
-@protocol ActorTaskUpdatesObserver;
-@protocol ActorTaskInterventionDelegate;
 @class GeminiActuationRequest;
 @class GeminiActuationResponse;
 @class GeminiCreateTaskRequest;
@@ -44,11 +40,6 @@ typedef void (^GeminiNavigationConfirmationBlock)(
                   completionBlock:(void (^)(GeminiCreateTaskResponse* response))
                                       completionBlock;
 
-// Deprecated: Use `-dispatchCreateTaskRequest:completionBlock:` instead.
-// TODO(crbug.com/567036810): Remove.
-// Creates a new task with the given title.
-- (actor::ActorTaskId)createTaskWithTitle:(NSString*)title;
-
 // Dispatches an actuation request, routing by `request.conversationID`.
 //
 // High-Level Flow:
@@ -62,22 +53,6 @@ typedef void (^GeminiNavigationConfirmationBlock)(
 - (void)dispatchActuationRequest:(GeminiActuationRequest*)request
                  completionBlock:(void (^)(GeminiActuationResponse* response))
                                      completionBlock;
-
-// Deprecated: Use `-dispatchActuationRequest:completionBlock:` instead.
-// TODO(crbug.com/567036810): Remove.
-// Dispatches an actuation request for `taskID`.
-- (void)dispatchActuationRequest:(GeminiActuationRequest*)request
-                       forTaskID:(actor::ActorTaskId)taskID
-                 completionBlock:(void (^)(GeminiActuationResponse* response))
-                                     completionBlock;
-
-// Asynchronously register an updates observer (1-to-N).
-- (void)addTaskUpdatesObserver:(id<ActorTaskUpdatesObserver>)observer
-                     forTaskID:(actor::ActorTaskId)taskID;
-
-// Asynchronously register an intervention delegate (1-to-1).
-- (void)setTaskInterventionDelegate:(id<ActorTaskInterventionDelegate>)delegate
-                          forTaskID:(actor::ActorTaskId)taskID;
 
 // Registers `handler` to confirm the uncached cross-origin navigations of every
 // task created for a conversation, including tasks created later. Passing nil

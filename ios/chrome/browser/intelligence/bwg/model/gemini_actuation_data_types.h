@@ -122,13 +122,6 @@ enum class GeminiYieldReason {
                       conversationID:(NSString*)conversationID
     NS_DESIGNATED_INITIALIZER;
 
-// Deprecated: Use
-// `-initWithActionProtos:taskUpdate:yieldAction:conversationID:` instead.
-// TODO(crbug.com/567036810): Remove.
-- (instancetype)initWithActionProtos:(NSArray<NSData*>*)actionProtos
-                          taskUpdate:(NSString*)taskUpdate
-                         yieldAction:(GeminiYieldAction*)yieldAction;
-
 - (instancetype)init NS_UNAVAILABLE;
 
 @end

@@ -132,15 +132,27 @@ class GeminiActuationHandlerTest : public PlatformTest {
     browser_->GetWebStateList()->InsertWebState(
         std::move(fake_web_state),
         WebStateList::InsertionParams::AtIndex(0).Activate());
+    created_handlers_ = [NSPointerArray weakObjectsPointerArray];
+  }
+
+  ~GeminiActuationHandlerTest() override {
+    // Disconnect handlers that may still be retained by `PlatformTest`'s
+    // autorelease pool before `profile_` destroys `actor_service_`.
+    for (GeminiActuationHandler* handler in created_handlers_.allObjects) {
+      [handler disconnect];
+    }
+    created_handlers_ = nil;
   }
 
  protected:
   GeminiActuationHandler* CreateHandler() {
-    return [[GeminiActuationHandler alloc]
+    GeminiActuationHandler* handler = [[GeminiActuationHandler alloc]
         initWithActorService:actor_service_
                 webStateList:browser_->GetWebStateList()
                    browserId:ActorBrowserAgent::FromBrowser(browser_.get())
                                  ->browser_id()];
+    [created_handlers_ addPointer:(__bridge void*)handler];
+    return handler;
   }
 
   // Simulates intercepting an outgoing user chat message on `handler`.
@@ -160,9 +172,39 @@ class GeminiActuationHandlerTest : public PlatformTest {
   }
 
   // Simulates confirming the Start Task card and creating a task on `handler`.
-  actor::ActorTaskId CreateTask(GeminiActuationHandler* handler) {
+  actor::ActorTaskId CreateTask(
+      GeminiActuationHandler* handler,
+      NSString* conversation_id = kTestConversationID) {
+    TestActorTaskLifecycleObserver* observer =
+        [[TestActorTaskLifecycleObserver alloc] init];
+    base::test::TestFuture<actor::ActorTaskId, actor::TaskSourceInfo>
+        start_future;
+    auto* start_future_ptr = &start_future;
+    observer.onStart = ^(actor::ActorTaskId task_id,
+                         const actor::TaskSourceInfo& source_info) {
+      start_future_ptr->SetValue(task_id, source_info);
+    };
+    actor_service_->AddTaskLifecycleObserver(observer);
+    base::ScopedClosureRunner remove_observer(base::BindOnce(
+        [](actor::ActorService* service,
+           TestActorTaskLifecycleObserver* task_observer) {
+          service->RemoveTaskLifecycleObserver(task_observer);
+        },
+        actor_service_, observer));
+
     SendChatMessage(handler);
-    return [handler createTaskWithTitle:kTestTaskTitle];
+    GeminiCreateTaskRequest* request =
+        [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                        conversationID:conversation_id];
+    if (!DispatchCreateTaskRequest(handler, request)) {
+      ADD_FAILURE() << "DispatchCreateTaskRequest failed.";
+      return actor::ActorTaskId();
+    }
+    if (!start_future.Wait()) {
+      ADD_FAILURE() << "Timed out waiting for task start.";
+      return actor::ActorTaskId();
+    }
+    return start_future.Get<0>();
   }
 
   // Calls `dispatchCreateTaskRequest:completionBlock:` and returns whether
@@ -193,18 +235,18 @@ class GeminiActuationHandlerTest : public PlatformTest {
   // task untouched.
   void TestYieldReasonRejected(GeminiYieldReason reason) {
     GeminiActuationHandler* handler = CreateHandler();
-    actor::ActorTaskId task_id = CreateTask(handler);
+    CreateTask(handler);
 
     GeminiYieldAction* yield_action =
         [[GeminiYieldAction alloc] initWithReason:reason];
-    GeminiActuationRequest* request =
-        [[GeminiActuationRequest alloc] initWithActionProtos:nil
-                                                  taskUpdate:nil
-                                                 yieldAction:yield_action];
+    GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+        initWithActionProtos:nil
+                  taskUpdate:nil
+                 yieldAction:yield_action
+              conversationID:kTestConversationID];
 
     base::test::TestFuture<GeminiActuationResponse*> future;
     [handler dispatchActuationRequest:request
-                            forTaskID:task_id
                       completionBlock:GetCompletionBlock(future)];
 
     GeminiActuationResponse* response = future.Get();
@@ -223,9 +265,11 @@ class GeminiActuationHandlerTest : public PlatformTest {
     GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
         initWithReason:GeminiYieldReason::kConfirmation];
     yield_action.messageToUser = message;
-    return [[GeminiActuationRequest alloc] initWithActionProtos:nil
-                                                     taskUpdate:nil
-                                                    yieldAction:yield_action];
+    return [[GeminiActuationRequest alloc]
+        initWithActionProtos:nil
+                  taskUpdate:nil
+                 yieldAction:yield_action
+              conversationID:kTestConversationID];
   }
 
   // Registers a fake intervention delegate for `task_id` and dispatches a
@@ -240,7 +284,6 @@ class GeminiActuationHandlerTest : public PlatformTest {
         [[FakeActorTaskInterventionDelegate alloc] init];
     actor_service_->SetTaskInterventionDelegate(task_id, delegate);
     [handler dispatchActuationRequest:CreateConfirmationRequest(message)
-                            forTaskID:task_id
                       completionBlock:GetCompletionBlock(future)];
     // Wait until the prompt is shown or the request is answered.
     EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -273,6 +316,7 @@ class GeminiActuationHandlerTest : public PlatformTest {
   id<ActorOverlayCommands> mock_actor_overlay_handler_;
   std::unique_ptr<TestBrowser> browser_;
   raw_ptr<web::FakeWebState> fake_web_state_;
+  NSPointerArray* created_handlers_;
 };
 
 // Tests that a GeminiActuationHandler can be initialized.
@@ -282,16 +326,16 @@ TEST_F(GeminiActuationHandlerTest, Initialization) {
   EXPECT_NE(nil, handler);
 }
 
-// Tests that `createTaskWithTitle:` returns a valid task ID.
+// Tests that `dispatchCreateTaskRequest:completionBlock:` creates a valid task.
 TEST_F(GeminiActuationHandlerTest, CreateTask) {
   GeminiActuationHandler* handler = CreateHandler();
   actor::ActorTaskId task_id = CreateTask(handler);
   EXPECT_FALSE(task_id.is_null());
 }
 
-// Tests that `createTaskWithTitle:` attaches the task to the tab that was
-// active when `handleChatMessageRequest:completion:` was called, even if the
-// user switches tabs before the task is created.
+// Tests that `dispatchCreateTaskRequest:completionBlock:` attaches the task to
+// the tab that was active when `handleChatMessageRequest:completion:` was
+// called, even if the user switches tabs before the task is created.
 TEST_F(GeminiActuationHandlerTest,
        CreateTask_AttachesToRememberedTabAfterTabSwitch) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -309,7 +353,29 @@ TEST_F(GeminiActuationHandlerTest,
   ASSERT_EQ(other_web_state_ptr,
             browser_->GetWebStateList()->GetActiveWebState());
 
-  actor::ActorTaskId task_id = [handler createTaskWithTitle:kTestTaskTitle];
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::test::TestFuture<actor::ActorTaskId, actor::TaskSourceInfo>
+      start_future;
+  auto* start_future_ptr = &start_future;
+  observer.onStart =
+      ^(actor::ActorTaskId task_id, const actor::TaskSourceInfo& source_info) {
+        start_future_ptr->SetValue(task_id, source_info);
+      };
+  actor_service_->AddTaskLifecycleObserver(observer);
+  base::ScopedClosureRunner remove_observer(base::BindOnce(
+      [](actor::ActorService* service,
+         TestActorTaskLifecycleObserver* task_observer) {
+        service->RemoveTaskLifecycleObserver(task_observer);
+      },
+      actor_service_, observer));
+
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  ASSERT_TRUE(DispatchCreateTaskRequest(handler, create_request));
+  ASSERT_TRUE(start_future.Wait());
+  actor::ActorTaskId task_id = start_future.Get<0>();
   ASSERT_FALSE(task_id.is_null());
 
   EXPECT_EQ(
@@ -322,17 +388,20 @@ TEST_F(GeminiActuationHandlerTest,
           web::WebStateID::FromSerializedValue(kOtherFakeWebStateID), task_id));
 }
 
-// Tests that `createTaskWithTitle:` returns a null task ID when no prior chat
-// message was intercepted.
+// Tests that `dispatchCreateTaskRequest:completionBlock:` fails when no prior
+// chat message was intercepted.
 TEST_F(GeminiActuationHandlerTest, CreateTask_FailsWithoutPriorChatMessage) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = [handler createTaskWithTitle:kTestTaskTitle];
-  EXPECT_TRUE(task_id.is_null());
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler, create_request));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
-// Tests that `createTaskWithTitle:` returns a null task ID and does not fall
-// back to the currently active tab when the remembered tab has been closed.
+// Tests that `dispatchCreateTaskRequest:completionBlock:` fails and does not
+// fall back to the currently active tab when the remembered tab has been
+// closed.
 TEST_F(GeminiActuationHandlerTest, CreateTask_FailsWhenRememberedTabClosed) {
   GeminiActuationHandler* handler = CreateHandler();
 
@@ -352,17 +421,19 @@ TEST_F(GeminiActuationHandlerTest, CreateTask_FailsWhenRememberedTabClosed) {
   ASSERT_EQ(other_web_state_ptr,
             browser_->GetWebStateList()->GetActiveWebState());
 
-  actor::ActorTaskId task_id = [handler createTaskWithTitle:kTestTaskTitle];
-  EXPECT_TRUE(task_id.is_null());
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler, create_request));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
@@ -397,7 +468,7 @@ TEST_F(GeminiActuationHandlerTest,
   // Activate the fake web state (index 0).
   browser_->GetWebStateList()->ActivateWebStateAt(0);
 
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   // Create a ClickAction proto without a tab_id.
   optimization_guide::proto::Action action;
@@ -412,11 +483,11 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -448,7 +519,7 @@ TEST_F(GeminiActuationHandlerTest,
 
   GeminiActuationHandler* handler = CreateHandler();
 
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   optimization_guide::proto::Action action;
   auto* navigate = action.mutable_navigate();
@@ -460,11 +531,11 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -489,7 +560,7 @@ TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_InjectsWindowId) {
   GeminiActuationHandler* handler = CreateHandler();
 
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   // Create a CreateTab proto without a window_id.
   optimization_guide::proto::Action action;
@@ -500,11 +571,11 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -546,10 +617,12 @@ TEST_F(GeminiActuationHandlerTest, GeminiActuationRequest_Initialization) {
   GeminiActuationRequest* action_request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ proto ]
                                                 taskUpdate:@"Task Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   EXPECT_EQ(1u, action_request.actionProtos.count);
   EXPECT_NSEQ(@"Task Update", action_request.taskUpdate);
   EXPECT_EQ(nil, action_request.yieldAction);
+  EXPECT_NSEQ(kTestConversationID, action_request.conversationID);
 
   GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
       initWithReason:GeminiYieldReason::kUserTakeover];
@@ -557,10 +630,12 @@ TEST_F(GeminiActuationHandlerTest, GeminiActuationRequest_Initialization) {
   GeminiActuationRequest* yield_request =
       [[GeminiActuationRequest alloc] initWithActionProtos:nil
                                                 taskUpdate:@"Yield Update"
-                                               yieldAction:yield_action];
+                                               yieldAction:yield_action
+                                            conversationID:kTestConversationID];
   EXPECT_EQ(nil, yield_request.actionProtos);
   EXPECT_NSEQ(@"Yield Update", yield_request.taskUpdate);
   EXPECT_EQ(yield_action, yield_request.yieldAction);
+  EXPECT_NSEQ(kTestConversationID, yield_request.conversationID);
 }
 
 // Tests that `GeminiActuationResponse` stores initialized properties correctly.
@@ -599,11 +674,11 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:nil
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:@"unknown_conv"];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:actor::ActorTaskId(99999)
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -615,7 +690,7 @@ TEST_F(GeminiActuationHandlerTest,
 // actuated tab has been closed.
 TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_TabWentAway) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   // Close the controlled tab.
   fake_web_state_ = nullptr;
@@ -625,11 +700,11 @@ TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_TabWentAway) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -642,17 +717,17 @@ TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_TabWentAway) {
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_InvalidProto) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   NSData* invalid_data = [@"invalid" dataUsingEncoding:NSUTF8StringEncoding];
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ invalid_data ]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -676,7 +751,7 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_BothProtosAndYield_Fails) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
       initWithReason:GeminiYieldReason::kConfirmation];
@@ -685,11 +760,11 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* both_request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Update"
-                                               yieldAction:yield_action];
+                                               yieldAction:yield_action
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> both_future;
   [handler dispatchActuationRequest:both_request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(both_future)];
 
   GeminiActuationResponse* both_response = both_future.Get();
@@ -703,16 +778,16 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_NeitherProtosNorYield_Fails) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   GeminiActuationRequest* neither_request =
       [[GeminiActuationRequest alloc] initWithActionProtos:nil
                                                 taskUpdate:nil
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> neither_future;
   [handler dispatchActuationRequest:neither_request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(neither_future)];
 
   GeminiActuationResponse* neither_response = neither_future.Get();
@@ -725,16 +800,16 @@ TEST_F(GeminiActuationHandlerTest,
 // observations when given empty protos.
 TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_EmptyProtos) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -757,7 +832,7 @@ TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_EmptyProtos) {
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_MultipleProtos) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   optimization_guide::proto::Action action;
   NSData* data = SerializeProtoToNSData(action);
@@ -765,11 +840,11 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data, data ]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -834,12 +909,11 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_Confirmation_NoDelegate) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler
       dispatchActuationRequest:CreateConfirmationRequest(kConfirmationMessage)
-                     forTaskID:task_id
                completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -911,11 +985,9 @@ TEST_F(GeminiActuationHandlerTest,
   __weak GeminiActuationHandler* weak_handler = handler;
   [handler
       dispatchActuationRequest:CreateConfirmationRequest(kConfirmationMessage)
-                     forTaskID:task_id
                completionBlock:^(GeminiActuationResponse* response) {
                  completion(response);
                  [weak_handler dispatchActuationRequest:follow_up_request
-                                              forTaskID:task_id
                                         completionBlock:follow_up_completion];
                }];
   ASSERT_TRUE(base::test::RunUntil(
@@ -1003,10 +1075,10 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
       initWithActionProtos:@[ SerializeProtoToNSData(action) ]
                 taskUpdate:@"Update"
-               yieldAction:nil];
+               yieldAction:nil
+            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return actor_service_->GetActiveTaskState() ==
@@ -1046,10 +1118,10 @@ TEST_F(
   GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
       initWithActionProtos:@[ SerializeProtoToNSData(action) ]
                 taskUpdate:@"Update"
-               yieldAction:nil];
+               yieldAction:nil
+            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return actor_service_->GetActiveTaskState() ==
@@ -1099,10 +1171,10 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request2 =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Second Request"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future2;
   [handler dispatchActuationRequest:request2
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future2)];
 
   GeminiActuationResponse* response2 = future2.Get();
@@ -1132,7 +1204,6 @@ TEST_F(
   base::test::TestFuture<GeminiActuationResponse*> future2;
   [handler
       dispatchActuationRequest:CreateConfirmationRequest(kConfirmationMessage)
-                     forTaskID:task_id
                completionBlock:GetCompletionBlock(future2)];
 
   GeminiActuationResponse* response2 = future2.Get();
@@ -1186,7 +1257,6 @@ TEST_F(GeminiActuationHandlerTest,
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:CreateConfirmationRequest(
                                         @"Please confirm again.")
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -1219,18 +1289,18 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Stop_TaskComplete) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
       initWithReason:GeminiYieldReason::kTaskComplete];
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:nil
                                                 taskUpdate:nil
-                                               yieldAction:yield_action];
+                                               yieldAction:yield_action
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -1240,7 +1310,6 @@ TEST_F(GeminiActuationHandlerTest,
   // Subsequent request should fail because task was stopped.
   base::test::TestFuture<GeminiActuationResponse*> subsequent_future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(subsequent_future)];
   GeminiActuationResponse* subsequent_response = subsequent_future.Get();
   ASSERT_NE(nil, subsequent_response);
@@ -1253,18 +1322,18 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Stop_IrrelevantUserInput) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
       initWithReason:GeminiYieldReason::kIrrelevantUserInput];
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:nil
                                                 taskUpdate:nil
-                                               yieldAction:yield_action];
+                                               yieldAction:yield_action
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   GeminiActuationResponse* response = future.Get();
@@ -1274,7 +1343,6 @@ TEST_F(GeminiActuationHandlerTest,
   // Subsequent request should fail because task was stopped.
   base::test::TestFuture<GeminiActuationResponse*> subsequent_future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(subsequent_future)];
   GeminiActuationResponse* subsequent_response = subsequent_future.Get();
   ASSERT_NE(nil, subsequent_response);
@@ -1292,7 +1360,7 @@ TEST_F(GeminiActuationHandlerTest,
 // Tests that `disconnect` ends in-flight requests with `kTaskWentAway`.
 TEST_F(GeminiActuationHandlerTest, Disconnect_CancelsInFlightRequest) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
@@ -1301,11 +1369,11 @@ TEST_F(GeminiActuationHandlerTest, Disconnect_CancelsInFlightRequest) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   EXPECT_TRUE(actor_service_->GetActiveTaskState().has_value());
@@ -1332,11 +1400,11 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_CancelsInFlightRequest) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   actor_service_->StopTask(task_id,
@@ -1359,7 +1427,8 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_FollowUp) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   base::test::TestFuture<GeminiActuationResponse*> follow_up_future;
@@ -1368,12 +1437,10 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_FollowUp) {
       GetCompletionBlock(follow_up_future);
   __weak GeminiActuationHandler* weak_handler = handler;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:^(GeminiActuationResponse* response) {
                       completion(response);
                       [weak_handler
                           dispatchActuationRequest:request
-                                         forTaskID:task_id
                                    completionBlock:follow_up_completion];
                     }];
 
@@ -1404,10 +1471,10 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_Idle_FollowUp) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   ASSERT_NE(nil, future.Get());
@@ -1419,7 +1486,7 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_Idle_FollowUp) {
 // and rejects its follow-up requests with `kTaskWentAway`.
 TEST_F(GeminiActuationHandlerTest, NewChat_StopsTask) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
   ASSERT_TRUE(actor_service_->GetActiveTaskState().has_value());
 
   [handler didStartNewChat];
@@ -1429,10 +1496,10 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsTask) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
   ASSERT_NE(nil, future.Get());
   EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
@@ -1446,7 +1513,7 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsTask) {
 // conversation with `kTaskWentAway`.
 TEST_F(GeminiActuationHandlerTest, NewChat_CancelsInFlightRequest) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
 
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
@@ -1454,10 +1521,10 @@ TEST_F(GeminiActuationHandlerTest, NewChat_CancelsInFlightRequest) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
 
   [handler didStartNewChat];
@@ -1502,9 +1569,10 @@ TEST_F(GeminiActuationHandlerTest, NewChat_ForgetsRememberedTab) {
 
   [handler didStartNewChat];
 
-  actor::ActorTaskId stale_task_id =
-      [handler createTaskWithTitle:kTestTaskTitle];
-  EXPECT_TRUE(stale_task_id.is_null());
+  GeminiCreateTaskRequest* stale_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler, stale_request));
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 
   actor::ActorTaskId task_id = CreateTask(handler);
@@ -1515,22 +1583,25 @@ TEST_F(GeminiActuationHandlerTest, NewChat_ForgetsRememberedTab) {
 // conversation.
 TEST_F(GeminiActuationHandlerTest, NewChat_StopsAllTasks) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId first_task_id = CreateTask(handler);
-  actor::ActorTaskId second_task_id = CreateTask(handler);
+  NSString* second_conversation_id = @"second_conversation_id";
+  actor::ActorTaskId first_task_id = CreateTask(handler, kTestConversationID);
+  actor::ActorTaskId second_task_id =
+      CreateTask(handler, second_conversation_id);
   ASSERT_FALSE(first_task_id.is_null());
   ASSERT_FALSE(second_task_id.is_null());
   ASSERT_NE(first_task_id, second_task_id);
 
   [handler didStartNewChat];
 
-  GeminiActuationRequest* request =
-      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
-                                                taskUpdate:@"Action"
-                                               yieldAction:nil];
-  for (actor::ActorTaskId task_id : {first_task_id, second_task_id}) {
+  for (NSString* conversation_id in
+       @[ kTestConversationID, second_conversation_id ]) {
+    GeminiActuationRequest* request =
+        [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                  taskUpdate:@"Action"
+                                                 yieldAction:nil
+                                              conversationID:conversation_id];
     base::test::TestFuture<GeminiActuationResponse*> future;
     [handler dispatchActuationRequest:request
-                            forTaskID:task_id
                       completionBlock:GetCompletionBlock(future)];
     ASSERT_NE(nil, future.Get());
     EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
@@ -1554,10 +1625,10 @@ TEST_F(GeminiActuationHandlerTest, NewChat_KeepsTaskOfNewChat) {
   GeminiActuationRequest* old_request = [[GeminiActuationRequest alloc]
       initWithActionProtos:@[ SerializeProtoToNSData(action) ]
                 taskUpdate:@"Action"
-               yieldAction:nil];
+               yieldAction:nil
+            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> old_future;
   [handler dispatchActuationRequest:old_request
-                          forTaskID:old_task_id
                     completionBlock:GetCompletionBlock(old_future)];
 
   [handler didStartNewChat];
@@ -1572,16 +1643,15 @@ TEST_F(GeminiActuationHandlerTest, NewChat_KeepsTaskOfNewChat) {
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:new_task_id
                     completionBlock:GetCompletionBlock(future)];
   ASSERT_NE(nil, future.Get());
   EXPECT_NE(actor::mojom::ActionResultCode::kTaskWentAway,
             future.Get().resultCode);
 }
-
 // Tests that an act sent while another one runs is rejected, without dropping
 // the first one.
 TEST_F(GeminiActuationHandlerTest, ConcurrentActions_Rejected) {
@@ -1594,19 +1664,19 @@ TEST_F(GeminiActuationHandlerTest, ConcurrentActions_Rejected) {
   GeminiActuationRequest* actions_request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Action"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> actions_future;
   [handler dispatchActuationRequest:actions_request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(actions_future)];
 
   GeminiActuationRequest* concurrent_request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Concurrent"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   base::test::TestFuture<GeminiActuationResponse*> concurrent_future;
   [handler dispatchActuationRequest:concurrent_request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(concurrent_future)];
   // Queue the stop behind both acts, so that it runs before the first act's
   // tool finishes.
@@ -1631,13 +1701,13 @@ TEST_F(GeminiActuationHandlerTest, Actions_HandlerDeallocated) {
   @autoreleasepool {
     GeminiActuationHandler* handler = CreateHandler();
     weak_handler = handler;
-    actor::ActorTaskId task_id = CreateTask(handler);
-    GeminiActuationRequest* request =
-        [[GeminiActuationRequest alloc] initWithActionProtos:@[]
-                                                  taskUpdate:@"Action"
-                                                 yieldAction:nil];
+    CreateTask(handler);
+    GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+        initWithActionProtos:@[]
+                  taskUpdate:@"Action"
+                 yieldAction:nil
+              conversationID:kTestConversationID];
     [handler dispatchActuationRequest:request
-                            forTaskID:task_id
                       completionBlock:GetCompletionBlock(future)];
   }
   ASSERT_EQ(nil, weak_handler);
@@ -1651,22 +1721,21 @@ TEST_F(GeminiActuationHandlerTest, Actions_HandlerDeallocated) {
 // Tests that a request sent after a completed act is accepted.
 TEST_F(GeminiActuationHandlerTest, FollowUpAfterCompletedAct_Accepted) {
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
+  CreateTask(handler);
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
   ASSERT_NE(nil, future.Get());
   EXPECT_EQ(actor::mojom::ActionResultCode::kOk, future.Get().resultCode);
 
   base::test::TestFuture<GeminiActuationResponse*> follow_up_future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(follow_up_future)];
   ASSERT_NE(nil, follow_up_future.Get());
   EXPECT_EQ(actor::mojom::ActionResultCode::kOk,
@@ -1684,8 +1753,7 @@ TEST_F(GeminiActuationHandlerTest,
   fake_web_state_->SetCurrentURL(GURL("https://safe.com"));
 
   GeminiActuationHandler* handler = CreateHandler();
-  actor::ActorTaskId task_id = CreateTask(handler);
-  ASSERT_FALSE(task_id.is_null());
+  ASSERT_FALSE(CreateTask(handler).is_null());
 
   optimization_guide::proto::Action action;
   action.mutable_wait()->set_wait_time_ms(0);
@@ -1693,13 +1761,13 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationRequest* request =
       [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
                                                 taskUpdate:@"Update"
-                                               yieldAction:nil];
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
   request.addedWritableMainframeOrigins =
       @[ @"https://granted.com/path", @"not a url", @"about:blank" ];
 
   base::test::TestFuture<GeminiActuationResponse*> future;
   [handler dispatchActuationRequest:request
-                          forTaskID:task_id
                     completionBlock:GetCompletionBlock(future)];
   ASSERT_NE(nil, future.Get());
 
@@ -2148,8 +2216,9 @@ TEST_F(GeminiActuationHandlerTest,
       };
   actor_service_->AddTaskLifecycleObserver(observer);
   base::ScopedClosureRunner remove_observer(base::BindOnce(
-      [](actor::ActorService* service, TestActorTaskLifecycleObserver* obs) {
-        service->RemoveTaskLifecycleObserver(obs);
+      [](actor::ActorService* service,
+         TestActorTaskLifecycleObserver* task_observer) {
+        service->RemoveTaskLifecycleObserver(task_observer);
       },
       actor_service_, observer));
 
@@ -2190,8 +2259,9 @@ TEST_F(GeminiActuationHandlerTest,
   // notification before `observer`.
   actor_service_->AddTaskLifecycleObserver(observer);
   base::ScopedClosureRunner remove_observer(base::BindOnce(
-      [](actor::ActorService* service, TestActorTaskLifecycleObserver* obs) {
-        service->RemoveTaskLifecycleObserver(obs);
+      [](actor::ActorService* service,
+         TestActorTaskLifecycleObserver* task_observer) {
+        service->RemoveTaskLifecycleObserver(task_observer);
       },
       actor_service_, observer));
 
@@ -2259,8 +2329,9 @@ TEST_F(GeminiActuationHandlerTest,
   // notification before `observer`.
   actor_service_->AddTaskLifecycleObserver(observer);
   base::ScopedClosureRunner remove_observer(base::BindOnce(
-      [](actor::ActorService* service, TestActorTaskLifecycleObserver* obs) {
-        service->RemoveTaskLifecycleObserver(obs);
+      [](actor::ActorService* service,
+         TestActorTaskLifecycleObserver* task_observer) {
+        service->RemoveTaskLifecycleObserver(task_observer);
       },
       actor_service_, observer));
 
