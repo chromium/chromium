@@ -23,6 +23,7 @@ namespace actor {
 
 class ActorTask;
 class AggregatedJournal;
+enum class ActorBundleBoundaryReason;
 class Tool;
 class ToolRequest;
 class ToolResult;
@@ -36,12 +37,16 @@ class ToolController {
   using ValidateCallback = base::OnceCallback<void(mojom::ActionResultPtr)>;
   using ToolResultCallback = base::OnceCallback<void(ToolResult)>;
 
+  // Returns why the next request can't continue the bundle, or `std::nullopt`
+  // if it can.
+  using BoundaryReasonCallback =
+      base::OnceCallback<std::optional<ActorBundleBoundaryReason>()>;
+
   // Encapsulates the shared bundle `PageStabilityConfig` and continuation
-  // predicate callback passed into `Invoke()` when observation deferral may be
-  // used.
+  // callback passed into `Invoke()` when observation deferral may be used.
   struct DeferredObservation {
     DeferredObservation(ObservationDelayController::PageStabilityConfig config,
-                        base::OnceCallback<bool()> should_defer);
+                        BoundaryReasonCallback get_boundary_reason);
     ~DeferredObservation();
     DeferredObservation(DeferredObservation&&) noexcept;
     DeferredObservation& operator=(DeferredObservation&&) noexcept;
@@ -49,7 +54,7 @@ class ToolController {
     ObservationDelayController::PageStabilityConfig config;
     // Called when the tool finishes to check whether the next request still
     // continues the bundle on the same document.
-    base::OnceCallback<bool()> should_defer;
+    BoundaryReasonCallback get_boundary_reason;
   };
 
   enum class State {
@@ -76,7 +81,8 @@ class ToolController {
   // `deferred_observation` is set, page-stability waiting is deferred so the
   // next tool in the bundle can reuse the observation delayer instead of
   // waiting immediately. The tool still waits when it finishes if it failed,
-  // the page navigated, or `deferred_observation->should_defer` returns false.
+  // the page navigated, or `deferred_observation->get_boundary_reason` returns
+  // a reason, which is then recorded to Bundle.BoundaryReason.
   // If the wait is deferred, the caller must either invoke another tool or call
   // `SettlePendingObservation()` (or `Cancel()`) before finishing.
   void Invoke(
@@ -96,6 +102,9 @@ class ToolController {
   // Returns true if a pending observation carries a page-stabilization wait
   // that an earlier deferred `Invoke()` skipped.
   bool HasPendingStabilization() const;
+  // Returns true if the current tool ended its bundle and recorded a
+  // Bundle.BoundaryReason when it finished.
+  bool DidRecordBundleBoundaryReason() const;
 
   // Runs the pending deferred observation wait and invokes `callback` once
   // complete. Requires `HasPendingObservation()` and no settle already in
@@ -195,6 +204,8 @@ class ToolController {
   // The delayer currently being waited on by `SettlePendingObservation()`.
   std::unique_ptr<ObservationDelayController> settling_delayer_;
   size_t skipped_waits_count_ = 0;
+  // See `DidRecordBundleBoundaryReason()`. Reset when the next tool is created.
+  bool recorded_bundle_boundary_reason_ = false;
 
   // ActorTask indirectly owns `this`.
   raw_ptr<ActorTask> task_;

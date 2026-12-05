@@ -123,6 +123,11 @@ void RecordActionResultCodeAfterSkippedWait(
       std::to_underlying(action_result_code));
 }
 
+void RecordActorBundleBoundaryReason(ActorBundleBoundaryReason reason) {
+  base::UmaHistogramEnumeration("Actor.ExecutionEngine.Bundle.BoundaryReason",
+                                reason);
+}
+
 void RecordActorTaskVisibilityDurationHistograms(
     base::TimeDelta visible_duration,
     base::TimeDelta non_visible_duration,

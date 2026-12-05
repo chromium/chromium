@@ -59,6 +59,24 @@ void RecordActorBundleSkippedWaits(size_t skipped_waits);
 void RecordActionResultCodeAfterSkippedWait(
     actor::mojom::ActionResultCode action_result_code);
 
+// Why a page-action bundle (`kActorStabilizeOncePerBundle`) ended before the
+// end of an ExecutionEngine::Act() call. These values are persisted to logs.
+// Entries should not be renumbered and numeric values should never be reused.
+// LINT.IfChange(ActorBundleBoundaryReason)
+enum class ActorBundleBoundaryReason {
+  kCrossDocumentNavigation = 0,
+  kSameDocumentNavigation = 1,
+  kNonPageTool = 2,
+  kFollowupAction = 3,
+  kTabOrFrameChange = 4,
+  kEarlyTermination = 5,
+  kSkipObservationDelay = 6,
+  kMaxValue = kSkipObservationDelay,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorBundleBoundaryReason)
+
+void RecordActorBundleBoundaryReason(ActorBundleBoundaryReason reason);
+
 // Records histograms tracking the total visible and non-visible durations of an
 // ActorTask while in an actor-controlled state upon completion or cancellation.
 //

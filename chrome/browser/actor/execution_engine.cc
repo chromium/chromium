@@ -2074,6 +2074,11 @@ void ExecutionEngine::MaybeRecordActionResultCodeAfterSkippedWait(
       tool_result.deprecated_action_result();
   RecordActionResultCodeAfterSkippedWait(
       action_result ? action_result->code : mojom::ActionResultCode::kOk);
+  // Don't record a second reason for a request that already ended the bundle.
+  if (!tool_result.Ok() && !tool_controller_->DidRecordBundleBoundaryReason()) {
+    RecordActorBundleBoundaryReason(
+        ActorBundleBoundaryReason::kEarlyTermination);
+  }
 }
 
 void ExecutionEngine::CompleteActCall(
@@ -2540,24 +2545,38 @@ ExecutionEngine::TakeInterceptedJavaScriptDialogs(const ToolRequest& request) {
 
 namespace {
 
+// Returns why `request` can't join the observation bundle of page actions on
+// `target_document` in `actor_surface`, or `std::nullopt` if it can.
+std::optional<ActorBundleBoundaryReason> GetObservationBundleBoundaryReason(
+    const ToolRequest& request,
+    ActorSurfaceHandle actor_surface,
+    const content::WeakDocumentPtr& target_document) {
+  if (request.IsFollowup()) {
+    return ActorBundleBoundaryReason::kFollowupAction;
+  }
+  const PageToolRequest* page_request = request.AsPageToolRequest();
+  if (!page_request) {
+    return ActorBundleBoundaryReason::kNonPageTool;
+  }
+  if (request.ShouldSkipObservationDelay()) {
+    return ActorBundleBoundaryReason::kSkipObservationDelay;
+  }
+  content::RenderFrameHost* target_frame =
+      target_document.AsRenderFrameHostIfValid();
+  if (page_request->GetActorSurfaceHandle() != actor_surface || !target_frame ||
+      FindTargetLocalRootFrame(actor_surface, page_request->GetTarget()) !=
+          target_frame) {
+    return ActorBundleBoundaryReason::kTabOrFrameChange;
+  }
+  return std::nullopt;
+}
+
 bool IsRequestInObservationBundle(
     const ToolRequest& request,
     ActorSurfaceHandle actor_surface,
     const content::WeakDocumentPtr& target_document) {
-  const PageToolRequest* page_request = request.AsPageToolRequest();
-  if (!page_request || request.IsFollowup() ||
-      request.ShouldSkipObservationDelay() ||
-      page_request->GetActorSurfaceHandle() != actor_surface) {
-    return false;
-  }
-  content::RenderFrameHost* target_frame =
-      target_document.AsRenderFrameHostIfValid();
-  if (!target_frame) {
-    return false;
-  }
-  content::RenderFrameHost* next_frame =
-      FindTargetLocalRootFrame(actor_surface, page_request->GetTarget());
-  return next_frame && next_frame == target_frame;
+  return !GetObservationBundleBoundaryReason(request, actor_surface,
+                                             target_document);
 }
 
 }  // namespace
@@ -2597,10 +2616,14 @@ ExecutionEngine::GetDeferredObservation() const {
       static_cast<const BaseDispatcher&>(CurrentDispatcher())
           .PeekRemainingRequests();
 
-  if (remaining.empty() || !IsRequestInObservationBundle(
-                               *remaining[0], actor_surface, target_document)) {
+  if (remaining.empty()) {
     return std::nullopt;
   }
+  // If the next request can't join the bundle now, the tool still waits when
+  // it finishes; the reason is recorded then.
+  const std::optional<ActorBundleBoundaryReason> invoke_boundary_reason =
+      GetObservationBundleBoundaryReason(*remaining[0], actor_surface,
+                                         target_document);
 
   ObservationDelayController::PageStabilityConfig config =
       current_action.GetObservationPageStabilityConfig();
@@ -2614,22 +2637,30 @@ ExecutionEngine::GetDeferredObservation() const {
 
   return ToolController::DeferredObservation(
       config,
-      base::BindOnce(&ExecutionEngine::CanDeferObservationToNextRequest,
-                     base::Unretained(this), actor_surface, target_document));
+      base::BindOnce(&ExecutionEngine::GetNextRequestBundleBoundaryReason,
+                     base::Unretained(this), actor_surface, target_document,
+                     invoke_boundary_reason));
 }
 
-bool ExecutionEngine::CanDeferObservationToNextRequest(
+std::optional<ActorBundleBoundaryReason>
+ExecutionEngine::GetNextRequestBundleBoundaryReason(
     ActorSurfaceHandle actor_surface,
-    content::WeakDocumentPtr target_document) const {
-  if (!IsExecutingBaseDispatcher()) {
-    return false;
+    content::WeakDocumentPtr target_document,
+    std::optional<ActorBundleBoundaryReason> invoke_boundary_reason) const {
+  // A next request that couldn't join when the tool was invoked keeps ending
+  // the bundle, even if it could join now.
+  if (invoke_boundary_reason) {
+    return invoke_boundary_reason;
   }
+  // `GetDeferredObservation()` checked both before invoking the tool, and
+  // neither changes while it runs.
+  CHECK(IsExecutingBaseDispatcher());
   base::span<const std::unique_ptr<ToolRequest>> remaining =
       static_cast<const BaseDispatcher&>(CurrentDispatcher())
           .PeekRemainingRequests();
-  return !remaining.empty() &&
-         IsRequestInObservationBundle(*remaining[0], actor_surface,
-                                      target_document);
+  CHECK(!remaining.empty());
+  return GetObservationBundleBoundaryReason(*remaining[0], actor_surface,
+                                            target_document);
 }
 
 ui::UiEventDispatcher& ExecutionEngine::GetUiEventDispatcher() {

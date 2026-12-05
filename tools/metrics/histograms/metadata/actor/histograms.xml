@@ -360,6 +360,27 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Actor.ExecutionEngine.Bundle.BoundaryReason"
+    enum="ActorBundleBoundaryReason" expires_after="2027-05-01">
+  <owner>ndestin@google.com</owner>
+  <owner>weiguo@google.com</owner>
+  <owner>yuhengh@google.com</owner>
+  <owner>chrome-synapse-team@google.com</owner>
+  <summary>
+    Records why a page-action bundle ended before the end of an
+    ExecutionEngine::Act() call, when ActorStabilizeOncePerBundle is enabled. A
+    single page action that could start a bundle counts as a 1-action bundle.
+    Recorded at most once per bundle: when such a page action succeeds but the
+    next action can't continue the bundle, whether or not a page-stabilization
+    wait then runs; or as EarlyTermination when an action that started while an
+    earlier action's wait was deferred fails or is cancelled, unless that action
+    already recorded a reason. If several reasons apply, navigation
+    (CrossDocumentNavigation, SameDocumentNavigation) wins, then FollowupAction,
+    NonPageTool, SkipObservationDelay and TabOrFrameChange, in that order. Not
+    recorded after the last action of the call.
+  </summary>
+</histogram>
+
 <histogram name="Actor.ExecutionEngine.Bundle.SkippedWaits" units="waits"
     expires_after="2027-05-01">
   <owner>ndestin@google.com</owner>

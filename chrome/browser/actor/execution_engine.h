@@ -466,18 +466,21 @@ class ExecutionEngine : public ToolDelegate,
   std::vector<InterceptedJavaScriptDialog> TakeInterceptedJavaScriptDialogs(
       const ToolRequest& request);
 
-  // Returns the deferred observation config and bundle-continuation predicate
+  // Returns the deferred observation config and bundle-continuation callback
   // for the currently executing ToolRequest when `kActorStabilizeOncePerBundle`
-  // is enabled and the next queued ToolRequest can reuse the same observation
-  // delayer; returns `std::nullopt` if the current ToolRequest must wait
+  // is enabled, it can start or extend a bundle and another ToolRequest is
+  // queued; returns `std::nullopt` if the current ToolRequest must wait
   // immediately.
   std::optional<ToolController::DeferredObservation> GetDeferredObservation()
       const;
-  // Returns whether the next queued tool request continues the observation
-  // bundle for the given actor surface and target document.
-  bool CanDeferObservationToNextRequest(
+  // Returns why the next queued tool request can't continue the observation
+  // bundle for the given actor surface and target document, or `std::nullopt`
+  // if it can. Returns `invoke_boundary_reason`, the reason found when the tool
+  // was invoked, if set.
+  std::optional<ActorBundleBoundaryReason> GetNextRequestBundleBoundaryReason(
       ActorSurfaceHandle actor_surface,
-      content::WeakDocumentPtr target_document) const;
+      content::WeakDocumentPtr target_document,
+      std::optional<ActorBundleBoundaryReason> invoke_boundary_reason) const;
 
   void LogNavigationGating(const url::Origin& source,
                            base::optional_ref<const url::Origin> initiator,

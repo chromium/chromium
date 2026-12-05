@@ -14,6 +14,7 @@
 #include "base/memory/safe_ref.h"
 #include "base/state_transitions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/tools/tool.h"
@@ -36,6 +37,22 @@ namespace actor {
 
 using ::optimization_guide::proto::AnnotatedPageContent;
 
+namespace {
+
+std::optional<ActorBundleBoundaryReason> GetNavigationBoundaryReason(
+    const ObservationDelayController& delayer) {
+  switch (delayer.GetPreWaitNavigationType()) {
+    case ObservationDelayController::PreWaitNavigationType::kNone:
+      return std::nullopt;
+    case ObservationDelayController::PreWaitNavigationType::kSameDocument:
+      return ActorBundleBoundaryReason::kSameDocumentNavigation;
+    case ObservationDelayController::PreWaitNavigationType::kCrossDocument:
+      return ActorBundleBoundaryReason::kCrossDocumentNavigation;
+  }
+}
+
+}  // namespace
+
 ToolController::ActiveState::ActiveState(
     std::unique_ptr<Tool> tool,
     ValidateCallback validate_callback,
@@ -50,9 +67,10 @@ ToolController::ActiveState::~ActiveState() = default;
 
 ToolController::DeferredObservation::DeferredObservation(
     ObservationDelayController::PageStabilityConfig config,
-    base::OnceCallback<bool()> should_defer)
-    : config(std::move(config)), should_defer(std::move(should_defer)) {
-  CHECK(this->should_defer);
+    BoundaryReasonCallback get_boundary_reason)
+    : config(std::move(config)),
+      get_boundary_reason(std::move(get_boundary_reason)) {
+  CHECK(this->get_boundary_reason);
 }
 ToolController::DeferredObservation::~DeferredObservation() = default;
 ToolController::DeferredObservation::DeferredObservation(
@@ -141,6 +159,7 @@ std::ostream& operator<<(std::ostream& o, const ToolController::State& s) {
 void ToolController::CreateToolAndValidate(const ToolRequest& request,
                                            ValidateCallback result_callback) {
   SetState(State::kCreating);
+  recorded_bundle_boundary_reason_ = false;
   ToolRequest::CreateToolResult create_result =
       request.CreateTool(task_->id(), *tool_delegate_);
   VLOG(4) << "Creating Tool for " << request.JournalEvent() << " "
@@ -370,15 +389,25 @@ void ToolController::DidFinishToolInvoke(ToolResult tool_result) {
       requires_page_stabilization;
 
   // Leave the observation pending if the next request continues the bundle,
-  // i.e. the caller's predicate confirms it acts on the same document and the
-  // page didn't start navigating. Otherwise the bundle ends here.
-  if (deferred_observation_ && tool_result.Ok() &&
-      !pending_observation_->delayer->DidPrimaryMainFrameNavigateBeforeWait() &&
-      std::move(deferred_observation_->should_defer).Run()) {
-    journal().Log(tool.JournalURL(), task_->id(),
-                  "ToolController Deferring Observation", {});
-    PostInvokeTool(std::move(tool_result));
-    return;
+  // i.e. the caller confirms it acts on the same document and the page didn't
+  // start navigating. Otherwise the bundle ends here.
+  if (deferred_observation_ && tool_result.Ok()) {
+    // Check navigation first: a cross-document navigation also invalidates
+    // the document the next request is checked against.
+    std::optional<ActorBundleBoundaryReason> boundary_reason =
+        GetNavigationBoundaryReason(*pending_observation_->delayer);
+    if (!boundary_reason) {
+      boundary_reason =
+          std::move(deferred_observation_->get_boundary_reason).Run();
+    }
+    if (!boundary_reason) {
+      journal().Log(tool.JournalURL(), task_->id(),
+                    "ToolController Deferring Observation", {});
+      PostInvokeTool(std::move(tool_result));
+      return;
+    }
+    RecordActorBundleBoundaryReason(*boundary_reason);
+    recorded_bundle_boundary_reason_ = true;
   }
 
   if (!pending_observation_->requires_page_stabilization) {
@@ -446,6 +475,10 @@ void ToolController::CompleteToolRequest(ToolResult tool_result) {
 
 bool ToolController::HasPendingObservation() const {
   return pending_observation_.has_value();
+}
+
+bool ToolController::DidRecordBundleBoundaryReason() const {
+  return recorded_bundle_boundary_reason_;
 }
 
 bool ToolController::HasPendingStabilization() const {

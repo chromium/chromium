@@ -2254,7 +2254,8 @@ class ToolControllerDeferredObservationTest : public ExecutionEngineTest {
   }
 
   // Invokes `request`. If `should_defer` is set, `request` is invoked as part
-  // of a bundle whose continuation predicate returns `*should_defer`.
+  // of a bundle that the next request continues if `*should_defer` is true, or
+  // otherwise ends with kNonPageTool.
   mojom::ActionResultPtr CreateAndInvoke(
       const ToolRequest& request,
       std::optional<bool> should_defer = std::nullopt) {
@@ -2268,7 +2269,15 @@ class ToolControllerDeferredObservationTest : public ExecutionEngineTest {
     if (should_defer.has_value()) {
       deferred_observation.emplace(
           request.GetObservationPageStabilityConfig(),
-          base::BindOnce([](bool result) { return result; }, *should_defer));
+          base::BindOnce(
+              [](bool should_defer)
+                  -> std::optional<ActorBundleBoundaryReason> {
+                if (should_defer) {
+                  return std::nullopt;
+                }
+                return ActorBundleBoundaryReason::kNonPageTool;
+              },
+              *should_defer));
     }
     tool_controller_->Invoke(invoked.GetCallback(),
                              std::move(deferred_observation));
@@ -2332,6 +2341,7 @@ TEST_F(ToolControllerDeferredObservationTest, CancelDropsPendingObservation) {
 }
 
 TEST_F(ToolControllerDeferredObservationTest, WaitsInsteadOfDeferring) {
+  base::HistogramTester histograms;
   // A navigation while the tool runs ends the bundle, so the tool waits right
   // away instead of leaving its observation pending.
   fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
@@ -2344,16 +2354,23 @@ TEST_F(ToolControllerDeferredObservationTest, WaitsInsteadOfDeferring) {
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   EXPECT_THAT(observation_delays(), testing::ElementsAre(base::Seconds(1)));
 
-  // So does the deferral predicate returning false (e.g. next request changed
-  // to a follow-up or a different document).
+  histograms.ExpectUniqueSample(
+      "Actor.ExecutionEngine.Bundle.BoundaryReason",
+      ActorBundleBoundaryReason::kSameDocumentNavigation, 1);
+
+  // So does the next request not continuing the bundle (e.g. a non-page tool,
+  // a follow-up or a different document).
   auto click2 = MakeClickRequest(base::Seconds(2));
   ASSERT_TRUE(IsOk(*CreateAndInvoke(*click2, /*should_defer=*/false)));
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   EXPECT_THAT(observation_delays(),
               testing::ElementsAre(base::Seconds(1), base::Seconds(2)));
+  histograms.ExpectBucketCount("Actor.ExecutionEngine.Bundle.BoundaryReason",
+                               ActorBundleBoundaryReason::kNonPageTool, 1);
 }
 
 TEST_F(ToolControllerDeferredObservationTest, FailedToolHandling) {
+  base::HistogramTester histograms;
   auto click1 = MakeClickRequest(base::Seconds(1));
   auto click2 = MakeClickRequest(base::Seconds(2));
   fake_chrome_render_frame_.FailNextTool(
@@ -2370,6 +2387,8 @@ TEST_F(ToolControllerDeferredObservationTest, FailedToolHandling) {
             mojom::ActionResultCode::kNotImplemented);
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   EXPECT_THAT(observation_delays(), testing::ElementsAre(base::Seconds(2)));
+  // ExecutionEngine records failures as kEarlyTermination.
+  histograms.ExpectTotalCount("Actor.ExecutionEngine.Bundle.BoundaryReason", 0);
 }
 
 TEST_F(ToolControllerDeferredObservationTest,
@@ -2663,6 +2682,10 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
   // In res3, Click1 defers and isn't recorded; Click2 runs the shared wait and
   // second_tab_click runs standalone on the other tab, so both are recorded.
   histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 7);
+  // Click2 ends the bundle because second_tab_click acts on another tab.
+  histograms_.ExpectBucketCount("Actor.ExecutionEngine.Bundle.BoundaryReason",
+                                ActorBundleBoundaryReason::kTabOrFrameChange,
+                                1);
   task_->Stop(kTaskComplete);
 }
 
@@ -2908,6 +2931,184 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
                                   1);
     histograms.ExpectUniqueSample("Actor.ExecutionEngine.Bundle.SkippedWaits",
                                   0, 1);
+  }
+}
+
+TEST_F(ExecutionEngineStabilizeOncePerBundleTest, BundleBoundaryReasonMetric) {
+  constexpr char kBoundaryReason[] =
+      "Actor.ExecutionEngine.Bundle.BoundaryReason";
+  // A bundle running through the end of the Act() call has no boundary.
+  {
+    base::HistogramTester histograms;
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2)),
+                             MakeBundleClickRequest(base::Seconds(3))),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectTotalCount(kBoundaryReason, 0);
+  }
+
+  // The next request is a non-page tool.
+  {
+    base::HistogramTester histograms;
+    std::unique_ptr<ToolRequest> non_page = std::make_unique<FakeToolRequest>(
+        base::BindOnce([](DeprecatedToolCallback cb) {
+          std::move(cb).Run(MakeOkResult());
+        }),
+        base::DoNothing(), ActorSurfaceHandle::From(GetTab()->GetHandle()));
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2)),
+                             std::move(non_page),
+                             MakeBundleClickRequest(base::Seconds(3))),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectUniqueSample(kBoundaryReason,
+                                  ActorBundleBoundaryReason::kNonPageTool, 1);
+  }
+
+  // The next request is a follow-up.
+  {
+    base::HistogramTester histograms;
+    fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+      task_->GetExecutionEngine().EnqueueFollowupAction(
+          MakeBundleClickRequest(base::Seconds(3)));
+    }));
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2))),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectUniqueSample(
+        kBoundaryReason, ActorBundleBoundaryReason::kFollowupAction, 1);
+  }
+
+  // The next request skips the observation delay.
+  {
+    base::HistogramTester histograms;
+    std::unique_ptr<ToolRequest> skip =
+        MakeBundleClickRequest(base::Seconds(2));
+    skip->SetSkipObservationDelay(true);
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             std::move(skip)),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectUniqueSample(
+        kBoundaryReason, ActorBundleBoundaryReason::kSkipObservationDelay, 1);
+  }
+
+  // The page navigated within the document.
+  {
+    base::HistogramTester histograms;
+    fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+      content::NavigationSimulator::CreateRendererInitiated(
+          GURL("http://localhost/#section"), main_rfh())
+          ->CommitSameDocument();
+    }));
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2))),
+               result.GetCallback());
+    ExpectOkResult(result);
+    histograms.ExpectUniqueSample(
+        kBoundaryReason, ActorBundleBoundaryReason::kSameDocumentNavigation, 1);
+  }
+
+  // An action that started with a deferred wait pending fails.
+  {
+    base::HistogramTester histograms;
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(
+                                 base::Seconds(2),
+                                 /*supports_paint_stability=*/true,
+                                 mojom::ClickType::kLeftOnOccludedTarget),
+                             MakeBundleClickRequest(base::Seconds(3))),
+               result.GetCallback());
+    ASSERT_EQ(result.Get().size(), 2u);
+    EXPECT_FALSE(result.Get()[1].tool_result.Ok());
+    histograms.ExpectUniqueSample(
+        kBoundaryReason, ActorBundleBoundaryReason::kEarlyTermination, 1);
+  }
+}
+
+TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
+       BundleBoundaryReasonMetricOnCancel) {
+  constexpr char kBoundaryReason[] =
+      "Actor.ExecutionEngine.Bundle.BoundaryReason";
+  // An action that started with a deferred wait pending is cancelled.
+  {
+    base::HistogramTester histograms;
+    fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+      fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting(
+          [&]() { task_->Pause(/*from_actor=*/false); }));
+    }));
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2))),
+               result.GetCallback());
+    ExpectErrorResult(result, mojom::ActionResultCode::kTaskPaused);
+    histograms.ExpectUniqueSample(
+        kBoundaryReason, ActorBundleBoundaryReason::kEarlyTermination, 1);
+  }
+}
+
+TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
+       BundleBoundaryReasonMetricRecordsOnceOnCancelDuringWait) {
+  constexpr char kBoundaryReason[] =
+      "Actor.ExecutionEngine.Bundle.BoundaryReason";
+  // An action that already ended the bundle doesn't also record
+  // EarlyTermination if the task is cancelled during the bundle's wait.
+  {
+    base::HistogramTester histograms;
+    std::unique_ptr<ToolRequest> non_page = std::make_unique<FakeToolRequest>(
+        base::BindOnce([](DeprecatedToolCallback cb) {
+          std::move(cb).Run(MakeOkResult());
+        }),
+        base::DoNothing(), ActorSurfaceHandle::From(GetTab()->GetHandle()));
+    base::RunLoop wait_held;
+    fake_chrome_render_frame_.page_stability_monitor().HoldNextWait(
+        wait_held.QuitClosure());
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2)),
+                             std::move(non_page)),
+               result.GetCallback());
+    wait_held.Run();
+    task_->Pause(/*from_actor=*/false);
+    ExpectErrorResult(result, mojom::ActionResultCode::kTaskPaused);
+    histograms.ExpectUniqueSample(kBoundaryReason,
+                                  ActorBundleBoundaryReason::kNonPageTool, 1);
+  }
+}
+
+TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
+       BundleBoundaryReasonMetricOnCrossDocumentNavigation) {
+  constexpr char kBoundaryReason[] =
+      "Actor.ExecutionEngine.Bundle.BoundaryReason";
+  // The page navigated to another document. This also invalidates the document
+  // the next request is checked against, so navigation must be checked first.
+  {
+    base::HistogramTester histograms;
+    fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+      std::unique_ptr<content::NavigationSimulator> navigation =
+          content::NavigationSimulator::CreateRendererInitiated(
+              GURL("http://localhost/next"), main_rfh());
+      navigation->ReadyToCommit();
+      fake_chrome_render_frame_.OverrideBinder(
+          navigation->GetFinalRenderFrameHost());
+      navigation->Commit();
+    }));
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                             MakeBundleClickRequest(base::Seconds(2))),
+               result.GetCallback());
+    ASSERT_TRUE(result.Wait());
+    histograms.ExpectUniqueSample(
+        kBoundaryReason, ActorBundleBoundaryReason::kCrossDocumentNavigation,
+        1);
   }
 }
 
