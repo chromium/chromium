@@ -78,7 +78,7 @@
 <translation id="1131264053432022307">تصویری که کپی کرده‌اید</translation>
 <translation id="1132735979845538847">‫<ph name="ORIGIN" /> – برای خارج شدن از حالت تمام‌صفحه، از بالا بکشید و «دکمه برگشتن» را لمس کنید</translation>
 <translation id="1132789342529761192">بارگذاری توصیه نمی‌شود</translation>
-<translation id="1136582904187541177">‫<ph name="ITEM_LABEL" />، علامت‌زده‌شده، گزینه منو. برای خاموش کردن هم‌رسانی، انتخاب کنید</translation>
+<translation id="1136582904187541177">‫<ph name="ITEM_LABEL" />، علامت‌زده‌شده، گزینه منو. انتخاب کردن برای خاموش کردن هم‌رسانی</translation>
 <translation id="11370190534773372">جزئیات کارت پر شد</translation>
 <translation id="1138458427267715730">وقتی قیمت در هر سایتی در وب کاهش پیدا کند، هشدار دریافت می‌کنید</translation>
 <translation id="1142713751288681188">نوع کاغذ</translation>
@@ -1015,7 +1015,7 @@
 <translation id="2666092431469916601">بالا</translation>
 <translation id="2666117266261740852">زبانه‌ها یا برنامه‌های دیگر را ببندید</translation>
 <translation id="266935134738038806">دیدن سایت</translation>
-<translation id="2670682833829583790">‫<ph name="ITEM_LABEL" />، گزینه منو. برای روشن کردن هم‌رسانی انتخاب کنید</translation>
+<translation id="2670682833829583790">‫<ph name="ITEM_LABEL" />، گزینه منو. انتخاب کردن برای روشن کردن هم‌رسانی</translation>
 <translation id="2672201172023654893">مرورگرتان تحت‌مدیریت نیست.</translation>
 <translation id="2674170444375937751">آیا مطمئن هستید می‌خواهید این صفحات را از سابقه خود حذف کنید؟</translation>
 <translation id="2675716371350192683">از محتوای شما برای بهبود هوش مصنوعی استفاده نخواهد شد. سازمان شما هرزمان بخواهد می‌تواند این تنظیمات را تغییر دهد.</translation>
@@ -1996,7 +1996,7 @@
 <translation id="4297502707443874121">ریزعکس صفحه <ph name="THUMBNAIL_PAGE" /></translation>
 <translation id="4297937944457164390"><ph name="ATTRIBUTE_NAME" /> به‌روز شد</translation>
 <translation id="4298148761711700950">پرداخت فوری بدون بارگذاری رمزینه پاسخ‌سریع</translation>
-<translation id="4298297436255194165">‫<ph name="WEEKDAY" /> • <ph name="DATE" /></translation>
+<translation id="4298297436255194165">‏‫<ph name="WEEKDAY" />‏ • ‎<ph name="DATE" /></translation>
 <translation id="4298925811540301889">‏کوکی‌های این سایت در تمام دستگاه‌های ChromeOS شما همگام‌سازی شده‌اند. برای مدیریت آنچه همگام‌سازی می‌کنید، به <ph name="SYNC_SETTINGS" /> بروید.</translation>
 <translation id="4299360487321267760">‫<ph name="APP_NAME" /> منبع <ph name="SOURCE_INDEX" /></translation>
 <translation id="4299919199185766032">تعداد نویسه‌های نام این میان‌بر از حداکثر تعداد مجاز <ph name="MAX_LENGTH" /> نویسه فراتر رفته است.</translation>
@@ -2207,7 +2207,7 @@
 <translation id="4682496302933121474">صفحه ترجمه شود؟</translation>
 <translation id="468314109939257734">مشاهده شماره کارت مجازی</translation>
 <translation id="4686942373615810936">همین الآن ایجاد شد</translation>
-<translation id="468826602575103388">برای خاموش کردن هم‌رسانی، انتخاب کنید</translation>
+<translation id="468826602575103388">انتخاب کردن برای خاموش کردن هم‌رسانی</translation>
 <translation id="4690205240253392065">یک ارائه‌دهنده «پرداخت بعداً» انتخاب کنید</translation>
 <translation id="469028408546145398">دکمه «بستن پنجره‌های ناشناس»؛ برای بستن همه پنجره‌ها ناشناسی که درحال‌حاضر باز هستند، آن را فعال کنید</translation>
 <translation id="4692623383562244444">موتورهای جستجو</translation>
@@ -4178,7 +4178,7 @@
 <translation id="7942349550061667556">قرمز</translation>
 <translation id="7943397946612013052">بارگیری مسدود شد</translation>
 <translation id="7943893128817522649">می‌تواند برای بارگیری خودکار چند فایل درخواست دهد</translation>
-<translation id="7947144323420971076">برای روشن کردن هم‌رسانی انتخاب کنید</translation>
+<translation id="7947144323420971076">انتخاب کردن برای روشن کردن هم‌رسانی</translation>
 <translation id="7947285636476623132">سال انقضا را بررسی و دوباره امتحان کنید</translation>
 <translation id="7947813448670013867">‏<ph name="SEE_CHROME_TIPS_FOCUSED_FRIENDLY_MATCH_TEXT" />؛ برای اطلاع از ویژگی‌های جدید Chrome، کلید «جهش» و سپس «ورود» را فشار دهید</translation>
 <translation id="7947964969544524438">ذخیره کردن «شناسه مسافر شناخته‌شده» به‌طور امن</translation>
