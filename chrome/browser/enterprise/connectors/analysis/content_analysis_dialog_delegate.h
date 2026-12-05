@@ -25,6 +25,7 @@ class BoundsAnimator;
 class BoxLayoutView;
 class Label;
 class Link;
+class ScrollView;
 class StyledLabel;
 class TableLayoutView;
 class Textarea;
@@ -79,6 +80,7 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   views::ImageView* GetTopImageForTesting() const;
   views::Throbber* GetSideIconSpinnerForTesting() const;
   views::StyledLabel* GetMessageForTesting() const;
+  views::ScrollView* GetMessageScrollViewForTesting() const;
   views::Link* GetLearnMoreLinkForTesting() const;
   views::Label* GetBypassJustificationLabelForTesting() const;
   views::Textarea* GetBypassJustificationTextareaForTesting() const;
@@ -106,6 +108,17 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   void AddLinksToDialogMessage();
   void UpdateDialogMessage(std::u16string new_message);
 
+  // Returns the width of the message column at the dialog's current width.
+  int GetMessageWidth() const;
+
+  // Returns whether `message_` is in `message_scroll_view_` and is taller than
+  // its max height at the current width.
+  bool MessageOverflows() const;
+
+  // Makes `message_scroll_view_`, if there is one, focusable and named after
+  // the message when the message overflows, and unfocusable otherwise.
+  void UpdateMessageScrollViewFocus();
+
   // Helper methods to add views to `contents_view_` and `contents_layout_` that
   // are not used for every state of the dialog.
   void AddLearnMoreLinkToDialog();
@@ -125,6 +138,11 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   raw_ptr<ContentAnalysisSideIconImageView> side_icon_image_ = nullptr;
   raw_ptr<ContentAnalysisSideIconSpinnerView> side_icon_spinner_ = nullptr;
   raw_ptr<views::StyledLabel> message_ = nullptr;
+
+  // Scroll view that contains `message_`, so a long message scrolls instead of
+  // pushing the dialog buttons off screen. Only created when
+  // `kEnterpriseCustomMessageImprovements` is enabled, nullptr otherwise.
+  raw_ptr<views::ScrollView> message_scroll_view_ = nullptr;
 
   // The following views are also owned by `contents_view_`, but remain nullptr
   // if they aren't required to be initialized.

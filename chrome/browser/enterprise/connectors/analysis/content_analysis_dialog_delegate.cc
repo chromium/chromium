@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -16,6 +17,8 @@
 #include "chrome/grit/theme_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/enterprise/connectors/core/common.h"
+#include "components/enterprise/connectors/core/features.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -25,6 +28,9 @@
 #include "ui/gfx/color_utils.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/bounds_animator.h"
+#include "ui/views/border.h"
+#include "ui/views/controls/focus_ring.h"
+#include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/textarea/textarea.h"
 #include "ui/views/layout/box_layout_view.h"
@@ -46,6 +52,15 @@ constexpr int kPaddingBeforeBypassJustification = 16;
 constexpr int kMessageAndIconRowLeadingPadding = 32;
 constexpr int kMessageAndIconRowTrailingPadding = 48;
 constexpr int kSideIconBetweenChildSpacing = 16;
+constexpr int kSideIconColumnWidth = kMessageAndIconRowLeadingPadding +
+                                     kSideImageInsets.width() + kSideImageSize +
+                                     kSideIconBetweenChildSpacing;
+
+// Padding around a message in a scroll view, so the focus ring, which is drawn
+// inside the scroll view, doesn't touch the text: the ring's inset and
+// thickness, plus a gap of the same thickness.
+constexpr int kMessagePadding =
+    static_cast<int>(3 * views::FocusRing::kDefaultHaloThickness);
 
 }  // namespace
 
@@ -220,22 +235,54 @@ views::View* ContentAnalysisDialogDelegate::GetContentsView() {
     contents_layout_->AddChildView(CreateSideIcon());
 
     // Add the message.
-    message_ =
-        contents_layout_->AddChildView(std::make_unique<views::StyledLabel>());
+    if (base::FeatureList::IsEnabled(kEnterpriseCustomMessageImprovements)) {
+      // Put the message in a scroll view, so a long custom message scrolls
+      // instead of making the dialog taller than the browser window.
+      message_scroll_view_ =
+          contents_layout_->AddChildView(std::make_unique<views::ScrollView>());
+      message_scroll_view_->ClipHeightTo(
+          0, views::LayoutProvider::Get()->GetDistanceMetric(
+                 views::DISTANCE_MODAL_DIALOG_SCROLLABLE_AREA_MAX_HEIGHT));
+      // Fade out the message where there's more text.
+      message_scroll_view_->SetOverflowGradientMask(
+          views::ScrollView::GradientDirection::kVertical);
+      // Show the focus ring whenever the scroll view has focus. The overflow
+      // gradient mask clips anything drawn outside the scroll view, so draw
+      // the ring inside its bounds.
+      views::FocusRing* focus_ring =
+          views::FocusRing::Get(message_scroll_view_);
+      focus_ring->SetHasFocusPredicate(base::BindRepeating(
+          [](const views::View* view) { return view->HasFocus(); }));
+      focus_ring->SetHaloInset(views::FocusRing::kDefaultHaloThickness);
+      message_ = message_scroll_view_->SetContents(
+          std::make_unique<views::StyledLabel>());
+      message_->SetBorder(
+          views::CreateEmptyBorder(gfx::Insets(kMessagePadding)));
+    } else {
+      message_ = contents_layout_->AddChildView(
+          std::make_unique<views::StyledLabel>());
+    }
     message_->SetText(GetDialogMessage());
     message_->SetLineHeight(kLineHeight);
-
-    // Calculate the width of the side icon column with insets and padding.
-    int side_icon_column_width = kMessageAndIconRowLeadingPadding +
-                                 kSideImageInsets.width() + kSideImageSize +
-                                 kSideIconBetweenChildSpacing;
-    message_->SizeToFit(fixed_width() - side_icon_column_width -
-                        kMessageAndIconRowTrailingPadding);
+    message_->SizeToFit(GetMessageWidth());
     message_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
 
     if (!is_pending()) {
       UpdateDialogAppearance();
+
+      // A dialog shown with its final verdict uses the large width if its
+      // message would scroll at the normal width, so more of it is visible. A
+      // pending dialog keeps its width when the verdict comes, and the message
+      // scrolls.
+      // TODO(b/593191981): Resize a pending dialog that gets a long message
+      // with its verdict, and fit the dialog to the browser window.
+      if (MessageOverflows()) {
+        set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
+            views::DISTANCE_LARGE_MODAL_DIALOG_PREFERRED_WIDTH));
+        message_->SizeToFit(GetMessageWidth());
+      }
     }
+    UpdateMessageScrollViewFocus();
   }
 
   return contents_view_;
@@ -361,6 +408,7 @@ void ContentAnalysisDialogDelegate::Shutdown() {
   side_icon_image_ = nullptr;
   side_icon_spinner_ = nullptr;
   message_ = nullptr;
+  message_scroll_view_ = nullptr;
   learn_more_link_ = nullptr;
   justification_text_label_ = nullptr;
   bypass_justification_ = nullptr;
@@ -440,6 +488,11 @@ views::Throbber* ContentAnalysisDialogDelegate::GetSideIconSpinnerForTesting()
 views::StyledLabel* ContentAnalysisDialogDelegate::GetMessageForTesting()
     const {
   return message_;
+}
+
+views::ScrollView*
+ContentAnalysisDialogDelegate::GetMessageScrollViewForTesting() const {
+  return message_scroll_view_;
 }
 
 views::Link* ContentAnalysisDialogDelegate::GetLearnMoreLinkForTesting() const {
@@ -592,6 +645,41 @@ void ContentAnalysisDialogDelegate::UpdateDialogMessage(
       AddLearnMoreLinkToDialog();
     }
   }
+  UpdateMessageScrollViewFocus();
+}
+
+int ContentAnalysisDialogDelegate::GetMessageWidth() const {
+  return fixed_width() - kSideIconColumnWidth -
+         kMessageAndIconRowTrailingPadding;
+}
+
+bool ContentAnalysisDialogDelegate::MessageOverflows() const {
+  return message_scroll_view_ &&
+         message_->GetHeightForWidth(GetMessageWidth()) >
+             message_scroll_view_->GetMaxHeight();
+}
+
+void ContentAnalysisDialogDelegate::UpdateMessageScrollViewFocus() {
+  if (!message_scroll_view_) {
+    return;
+  }
+
+  // A message that fits isn't focusable, and screen readers read the label.
+  if (!MessageOverflows()) {
+    message_scroll_view_->SetFocusBehavior(views::View::FocusBehavior::NEVER);
+    message_scroll_view_->GetViewAccessibility().RemoveName();
+    message_->GetViewAccessibility().SetIsIgnored(false);
+    return;
+  }
+
+  // A message that overflows can be focused to scroll it with the keyboard.
+  // Views drops non-focusable children of a focusable view from the
+  // accessibility tree, so the scroll view takes the message as its name. The
+  // label is ignored so screen readers that keep it (ChromeOS) don't read the
+  // message twice.
+  message_scroll_view_->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+  message_scroll_view_->GetViewAccessibility().SetName(*message_);
+  message_->GetViewAccessibility().SetIsIgnored(true);
 }
 
 void ContentAnalysisDialogDelegate::AddLearnMoreLinkToDialog() {

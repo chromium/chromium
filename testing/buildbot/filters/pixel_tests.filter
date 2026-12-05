@@ -37,6 +37,7 @@ ChromeSignoutConfirmationPromptWithExtensionsPixelTest.*
 ConfirmBubbleTest.*
 ComposeboxDriveSignInPromoViewPixelTest.*
 ContentAnalysysDialogUiTest.*
+ContentAnalysisDialogCustomMessagePixelTest.*
 ContentSettingBubbleDialogTest.*
 CookieClearOnExitMigrationNoticePixelTest.*
 CookieControlsBubbleViewPixelTest.*
