@@ -18,11 +18,6 @@ class Button;
 
 namespace web_app {
 
-// These test functions work only with the new intent picker UX and requires the
-// `kPwaNavigationCapturing` flag to be set on Windows, Mac and Linux. On
-// ChromeOS, this will work by default. Without these flags set on their
-// respective platforms, the tests will CHECK fail.
-
 // This test function handles the the case where intent picker migration is
 // enabled to use the PageActionView of the intent picker from the
 // IntentChipButton.

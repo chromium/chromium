@@ -9,7 +9,6 @@
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/webui_url_constants.h"
@@ -41,7 +40,6 @@
 #include "components/user_education/views/help_bubble_view.h"
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -54,8 +52,6 @@
 #include "url/gurl.h"
 
 namespace web_app {
-
-using apps::test::LinkCapturingFeatureVersion;
 
 namespace {
 constexpr char kStartPageScopeA[] =
@@ -74,23 +70,12 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSettingsPageId);
 DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(LatestDomMessageObserver,
                                     kLatestDomMessage);
 
-// IPH tests that need the navigation capturing flag to be turned on can use
-// this base class to test the IPH functionality. Note: If the intent is to also
-// test the IPH with the navigation capturing flag *off*, then use the derived
-// class instead (see WebAppNavigationCapturingIphUiTestParameterized below).
 class WebAppNavigationCapturingIphUiTest : public InteractiveFeaturePromoTest {
  public:
   WebAppNavigationCapturingIphUiTest()
-      : WebAppNavigationCapturingIphUiTest(
-            LinkCapturingFeatureVersion::kV2DefaultOn) {}
-
-  explicit WebAppNavigationCapturingIphUiTest(LinkCapturingFeatureVersion flag)
       : InteractiveFeaturePromoTestMixin(UseDefaultTrackerAllowingPromos(
             {feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch,
              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab})) {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(flag),
-        /*disabled_features=*/{});
   }
 
   void SetUpOnMainThread() override {
@@ -112,13 +97,6 @@ class WebAppNavigationCapturingIphUiTest : public InteractiveFeaturePromoTest {
                                            log_time);
     }
     InteractiveFeaturePromoTest::TearDownOnMainThread();
-  }
-
-  virtual bool NavigationCapturingV2Enabled() {
-    // Base class assumes Navigation Capture flag is always on. For testing with
-    // that flag off also, see WebAppNavigationCapturingIphUiTestParameterized
-    // below.
-    return true;
   }
 
  protected:
@@ -229,8 +207,7 @@ class WebAppNavigationCapturingIphUiTest : public InteractiveFeaturePromoTest {
       const std::string& element_id,
       ui_controls::MouseButton button,
       ui_controls::AcceleratorState accel = ui_controls::kNoAccelerator) {
-    auto steps = Steps(ClickLaunchLink(element_id, button, accel),
-                       InAnyContext(WaitForShow(kDestinationPageId)));
+    auto steps = Steps(ClickLaunchLink(element_id, button, accel));
     AddDescriptionPrefix(steps, "TriggerNavigateExisting()");
     return steps;
   }
@@ -269,43 +246,42 @@ class WebAppNavigationCapturingIphUiTest : public InteractiveFeaturePromoTest {
   base::TimeTicks start_time_ = base::TimeTicks::Now();
   base::UserActionTester user_action_tester_;
 
-  base::test::ScopedFeatureList scoped_feature_list_;
   web_app::OsIntegrationTestOverrideBlockingRegistration override_registration_;
 };
 
-// This class is for testing IPH functionality with the Navigation Capturing
-// flag either on/off.
-class WebAppNavigationCapturingIphUiTestParameterized
-    : public WebAppNavigationCapturingIphUiTest,
-      public testing::WithParamInterface<LinkCapturingFeatureVersion> {
- public:
-  WebAppNavigationCapturingIphUiTestParameterized()
-      : WebAppNavigationCapturingIphUiTest(GetParam()) {}
-
-  bool NavigationCapturingV2Enabled() override {
-    return GetParam() == LinkCapturingFeatureVersion::kV2DefaultOn;
-  }
-};
-
-IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
+IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
                        IPHShownOnLinkLeftClick) {
   InstallTestWebApp(GetDestinationUrl());
   RunTestSequence(
       OpenStartPage(),
       TriggerAppLaunch(kToSiteBTargetBlankNoOpener, ui_controls::LEFT),
-      If([this]() { return NavigationCapturingV2Enabled(); },
-         Then(InSameContextAs(
-             kDestinationPageId,
-             WaitForPromo(
-                 feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)))),
+      InSameContextAs(
+          kDestinationPageId,
+          WaitForPromo(feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)),
       InSameContextAs(
           kDestinationPageId,
           CheckPromoRequested(
-              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch,
-              NavigationCapturingV2Enabled())));
+              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch, true)));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
+IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
+                       IPHNotShownWhenLinkCapturingDisabledByUser) {
+  const webapps::AppId app_id = InstallTestWebApp(GetDestinationUrl());
+  ASSERT_THAT(
+      apps::test::DisableLinkCapturingByUser(browser()->GetProfile(), app_id),
+      base::test::HasValue());
+  RunTestSequence(
+      OpenStartPage(),
+      TriggerAppLaunch(kToSiteBTargetBlankNoOpener, ui_controls::LEFT),
+      InSameContextAs(kDestinationPageId,
+                      WaitForWebContentsReady(kDestinationPageId)),
+      InSameContextAs(
+          kDestinationPageId,
+          CheckPromoRequested(
+              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch, false)));
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
                        IPHShownOnLinkMiddleClick) {
   const webapps::AppId app_id = InstallTestWebApp(GetStartUrl());
   RunTestSequence(
@@ -319,16 +295,13 @@ IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
                        ui_controls::MIDDLE
 #endif
                        ),
-      If([this]() { return NavigationCapturingV2Enabled(); },
-         Then(InSameContextAs(
-             kDestinationPageId,
-             WaitForPromo(
-                 feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)))),
+      InSameContextAs(
+          kDestinationPageId,
+          WaitForPromo(feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)),
       InSameContextAs(
           kDestinationPageId,
           CheckPromoRequested(
-              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch,
-              NavigationCapturingV2Enabled())));
+              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch, true)));
 }
 
 // TODO(crbug.com/433312075): Shift-click click does not work (consistently?) on
@@ -338,7 +311,7 @@ IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
 #else
 #define MAYBE_IPHShownOnLinkShiftClick IPHShownOnLinkShiftClick
 #endif
-IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
+IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
                        MAYBE_IPHShownOnLinkShiftClick) {
   const webapps::AppId app_id_a = InstallTestWebApp(GetStartUrl());
   InstallTestWebApp(GetDestinationUrl());
@@ -354,19 +327,16 @@ IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
                        ui_controls::kShift
 #endif
                            ),
-      If([this]() { return NavigationCapturingV2Enabled(); },
-         Then(InSameContextAs(
-             kDestinationPageId,
-             WaitForPromo(
-                 feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)))),
+      InSameContextAs(
+          kDestinationPageId,
+          WaitForPromo(feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)),
       InSameContextAs(
           kDestinationPageId,
           CheckPromoRequested(
-              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch,
-              NavigationCapturingV2Enabled())));
+              feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch, true)));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
+IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
                        IPHShownForFocusExisting) {
   const webapps::AppId app_id = InstallTestWebApp(
       GetDestinationUrl(),
@@ -376,14 +346,11 @@ IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
   RunTestSequence(
       OpenStartPage(), OpenApp(app_id),
       ClickLaunchLink(kToSiteBTargetBlankNoOpener, ui_controls::LEFT),
-      If([this]() { return NavigationCapturingV2Enabled(); },
-         Then(InSameContextAs(
-             kAppPageId,
-             WaitForPromo(
-                 feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)))),
+      InSameContextAs(
+          kAppPageId,
+          WaitForPromo(feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch)),
       InAnyContext(CheckPromoRequested(
-          feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch,
-          NavigationCapturingV2Enabled())));
+          feature_engagement::kIPHDesktopPWAsLinkCapturingLaunch, true)));
 }
 
 IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
@@ -475,7 +442,7 @@ IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
           CheckActionCount("LinkCapturingIPHAppBubbleNotAccepted", 1)));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
+IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
                        IPHShownForNavigateExistingAppInTab) {
   test::InstallWebApp(
       browser()->GetProfile(),
@@ -494,15 +461,14 @@ IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
                               ui_controls::kNoAccelerator),
       // The app will launch in a new tab in the same browser window, so
       // InSameContext can be used throughout.
-      If([this]() { return NavigationCapturingV2Enabled(); },
-         Then(InSameContext(WaitForPromo(
-             feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab)))),
+      InSameContext(WaitForPromo(
+          feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab)),
       InSameContext(CheckPromoRequested(
           feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab,
-          NavigationCapturingV2Enabled())));
+          true)));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
+IN_PROC_BROWSER_TEST_F(WebAppNavigationCapturingIphUiTest,
                        IPHForAppInTabDisappearsOnNewTabOpen) {
   test::InstallWebApp(
       browser()->GetProfile(),
@@ -517,12 +483,11 @@ IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
                        /* expect_new_browser= */ false),
       TriggerNavigateExisting(kToSiteBTargetBlankNoOpener, ui_controls::LEFT,
                               ui_controls::kNoAccelerator),
-      If([this]() { return NavigationCapturingV2Enabled(); },
-         Then(InSameContext(WaitForPromo(
-             feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab)))),
+      InSameContext(WaitForPromo(
+          feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab)),
       InSameContext(CheckPromoRequested(
           feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab,
-          NavigationCapturingV2Enabled())),
+          true)),
       AddInstrumentedTab(kNewPageId, GURL("https://www.example.com")),
       WaitForWebContentsReady(kNewPageId),
       InSameContextAs(
@@ -531,15 +496,6 @@ IN_PROC_BROWSER_TEST_P(WebAppNavigationCapturingIphUiTestParameterized,
               feature_engagement::kIPHDesktopPWAsLinkCapturingLaunchAppInTab,
               false)));
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    WebAppNavigationCapturingIphUiTestParameterized,
-    testing::Values(LinkCapturingFeatureVersion::kV2DefaultOn,
-                    LinkCapturingFeatureVersion::kV2DefaultOff),
-    [](const testing::TestParamInfo<LinkCapturingFeatureVersion>& info) {
-      return apps::test::ToString(info.param);
-    });
 
 }  // namespace
 

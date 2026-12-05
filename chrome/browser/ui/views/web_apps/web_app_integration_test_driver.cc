@@ -110,7 +110,6 @@
 #include "chrome/browser/web_applications/isolated_web_apps/install/isolated_web_app_install_source.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_trust_checker.h"
 #include "chrome/browser/web_applications/isolated_web_apps/iwa_command_scheduler.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/model/management_data.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/os_integration/web_app_file_handler_registration.h"
@@ -5125,10 +5124,6 @@ WebAppIntegrationTest::WebAppIntegrationTest() : helper_(this) {
   enabled_features.push_back(features::kIsolatedWebAppDevMode);
   enabled_features.push_back(features::kIsolatedWebApps);
   enabled_features.push_back(features::kRecordWebAppDebugInfo);
-#if !BUILDFLAG(IS_CHROMEOS)
-  // TODO(b/313492499): Update test driver to work with new intent picker UI.
-  enabled_features.push_back(features::kPwaNavigationCapturing);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   disabled_features.push_back(
       features::kDesktopPWAsWindowControlsOverlayWithNoToggle);
   disabled_features.push_back(features::kPreloadTopChromeWebUI);

@@ -83,39 +83,22 @@ enum class LaunchHandlerTest {
   kUnset
 };
 
-using AppManagementPageHandlerWithUpdateStringsTestParams =
-    std::tuple<apps::test::LinkCapturingFeatureVersion, LaunchHandlerTest>;
-
 std::string LaunchHandlerTestParamsToString(
-    const testing::TestParamInfo<
-        AppManagementPageHandlerWithUpdateStringsTestParams>& info) {
-  std::string version_str = apps::test::LinkCapturingVersionToString(
-      testing::TestParamInfo<apps::test::LinkCapturingFeatureVersion>(
-          std::get<0>(info.param), info.index));
-
-  std::string launch_handler_str;
-  switch (std::get<1>(info.param)) {
+    const testing::TestParamInfo<LaunchHandlerTest>& info) {
+  switch (info.param) {
     case LaunchHandlerTest::kNavigateNew:
-      launch_handler_str = "NavigateNew";
-      break;
+      return "NavigateNew";
     case LaunchHandlerTest::kNavigateExisting:
-      launch_handler_str = "NavigateExisting";
-      break;
+      return "NavigateExisting";
     case LaunchHandlerTest::kFocusExisting:
-      launch_handler_str = "FocusExisting";
-      break;
+      return "FocusExisting";
     case LaunchHandlerTest::kUnset:
-      launch_handler_str = "Unset";
-      break;
+      return "Unset";
   }
-  return version_str + "_" + launch_handler_str;
 }
 }  // namespace
 
-class AppManagementPageHandlerTestBase
-    : public WebAppTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
+class AppManagementPageHandlerTestBase : public WebAppTest {
  public:
   AppManagementPageHandlerTestBase()
       : WebAppTest(WebAppTest::WithTestUrlLoaderFactory{}) {}
@@ -129,17 +112,13 @@ class AppManagementPageHandlerTestBase
 
     mojo::PendingReceiver<app_management::mojom::Page> page;
     mojo::Remote<app_management::mojom::PageHandler> handler;
-    auto features_and_params =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
 #if BUILDFLAG(IS_CHROMEOS)
-    features_and_params.push_back(base::test::FeatureRefAndParams(
-        ash::features::kIsolatedWebAppInlineUpdate, {}));
-    scoped_feature_list_.InitWithFeaturesAndParameters(features_and_params, {});
+    scoped_feature_list_.InitAndEnableFeature(
+        ash::features::kIsolatedWebAppInlineUpdate);
     handler_ = std::make_unique<AppManagementPageHandlerChromeOs>(
         handler.BindNewPipeAndPassReceiver(),
         page.InitWithNewPipeAndPassRemote(), profile(), *delegate_);
 #else
-    scoped_feature_list_.InitWithFeaturesAndParameters(features_and_params, {});
     handler_ = std::make_unique<WebAppSettingsPageHandler>(
         handler.BindNewPipeAndPassReceiver(),
         page.InitWithNewPipeAndPassRemote(), profile(), *delegate_);
@@ -149,10 +128,6 @@ class AppManagementPageHandlerTestBase
   void TearDown() override {
     handler_.reset();
     WebAppTest::TearDown();
-  }
-
-  bool LinkCapturingEnabledByDefault() {
-    return GetParam() == apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
   }
 
   AppManagementPageHandlerBase* handler() { return handler_.get(); }
@@ -182,10 +157,12 @@ class AppManagementPageHandlerTestBase
   data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
   std::unique_ptr<TestDelegate> delegate_;
   std::unique_ptr<AppManagementPageHandlerBase> handler_;
+#if BUILDFLAG(IS_CHROMEOS)
   base::test::ScopedFeatureList scoped_feature_list_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 };
 
-TEST_P(AppManagementPageHandlerTestBase, GetApp) {
+TEST_F(AppManagementPageHandlerTestBase, GetApp) {
   // Create a web app entry with scope, which would be recognised
   // as normal web app in the web app system.
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
@@ -203,7 +180,7 @@ TEST_P(AppManagementPageHandlerTestBase, GetApp) {
   EXPECT_EQ(result.Get()->type, AppType::kWeb);
 }
 
-TEST_P(AppManagementPageHandlerTestBase, GetPreferredAppTest) {
+TEST_F(AppManagementPageHandlerTestBase, GetPreferredAppTest) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/abc/index.html"));
   web_app_info->title = u"app_name";
@@ -211,10 +188,8 @@ TEST_P(AppManagementPageHandlerTestBase, GetPreferredAppTest) {
   std::string app_id =
       web_app::test::InstallWebApp(profile(), std::move(web_app_info));
 
-  if (LinkCapturingEnabledByDefault()) {
-    EXPECT_TRUE(IsAppPreferred(app_id));
-    ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id), base::ok());
-  }
+  EXPECT_TRUE(IsAppPreferred(app_id));
+  ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id), base::ok());
   EXPECT_FALSE(IsAppPreferred(app_id));
 
   handler()->SetPreferredApp(app_id, /*is_preferred_app=*/true);
@@ -228,7 +203,7 @@ TEST_P(AppManagementPageHandlerTestBase, GetPreferredAppTest) {
               testing::Contains("example.com/abc/*"));
 }
 
-TEST_P(AppManagementPageHandlerTestBase, DisablePreferredApp) {
+TEST_F(AppManagementPageHandlerTestBase, DisablePreferredApp) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/abc/index.html"));
   web_app_info->title = u"app_name";
@@ -245,17 +220,14 @@ TEST_P(AppManagementPageHandlerTestBase, DisablePreferredApp) {
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        SetPreferredAppFalseRecordsExplicitOptOut) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/abc/index.html"));
   web_app_info->title = u"app_name";
   std::string app_id =
       web_app::test::InstallWebApp(profile(), std::move(web_app_info));
-  // The install makes the app preferred only if link capturing is on by
-  // default. So kV2DefaultOff tests "false -> false" and kV2DefaultOn tests
-  // "true -> false".
-  ASSERT_EQ(IsAppPreferred(app_id), LinkCapturingEnabledByDefault());
+  ASSERT_TRUE(IsAppPreferred(app_id));
   web_app::WebAppProvider* provider =
       web_app::WebAppProvider::GetForTest(profile());
   ASSERT_EQ(provider->registrar_unsafe()
@@ -273,7 +245,7 @@ TEST_P(AppManagementPageHandlerTestBase,
             web_app::proto::NAVIGATION_CAPTURING_PREFERENCE_DO_NOT_CAPTURE);
 }
 
-TEST_P(AppManagementPageHandlerTestBase, SetPreferredAppTrueRecordsOptIn) {
+TEST_F(AppManagementPageHandlerTestBase, SetPreferredAppTrueRecordsOptIn) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/abc/index.html"));
   web_app_info->title = u"app_name";
@@ -291,7 +263,7 @@ TEST_P(AppManagementPageHandlerTestBase, SetPreferredAppTrueRecordsOptIn) {
             web_app::proto::NAVIGATION_CAPTURING_PREFERENCE_CAPTURE);
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        SetPreferredAppTrueRecordsOptOutForDisplacedApp) {
   // Both apps have the scope "https://example.com/abc/", so they conflict in
   // all link capturing modes.
@@ -327,7 +299,7 @@ TEST_P(AppManagementPageHandlerTestBase,
             web_app::proto::NAVIGATION_CAPTURING_PREFERENCE_CAPTURE);
 }
 
-TEST_P(AppManagementPageHandlerTestBase, SetPreferredAppEmptyAppIdDoesNothing) {
+TEST_F(AppManagementPageHandlerTestBase, SetPreferredAppEmptyAppIdDoesNothing) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/abc/index.html"));
   web_app_info->title = u"app_name";
@@ -352,7 +324,7 @@ TEST_P(AppManagementPageHandlerTestBase, SetPreferredAppEmptyAppIdDoesNothing) {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_CHROMEOS)
-TEST_P(AppManagementPageHandlerTestBase, SupportedLinksWithPort) {
+TEST_F(AppManagementPageHandlerTestBase, SupportedLinksWithPort) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com:8080/abc/index.html"));
   web_app_info->title = u"app_name";
@@ -366,7 +338,7 @@ TEST_P(AppManagementPageHandlerTestBase, SupportedLinksWithPort) {
               testing::Contains("example.com:8080/abc/*"));
 }
 
-TEST_P(AppManagementPageHandlerTestBase, PreferredAppNonOverlappingScopePort) {
+TEST_F(AppManagementPageHandlerTestBase, PreferredAppNonOverlappingScopePort) {
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com:8080/index.html"));
   web_app_info1->title = u"App 1";
@@ -380,14 +352,14 @@ TEST_P(AppManagementPageHandlerTestBase, PreferredAppNonOverlappingScopePort) {
 
   std::string app_id2 =
       web_app::test::InstallWebApp(profile(), std::move(web_app_info2));
-  EXPECT_EQ(IsAppPreferred(app_id1), LinkCapturingEnabledByDefault());
-  EXPECT_EQ(IsAppPreferred(app_id2), LinkCapturingEnabledByDefault());
+  EXPECT_TRUE(IsAppPreferred(app_id1));
+  EXPECT_TRUE(IsAppPreferred(app_id2));
 
   // app_id1 is set to preferred, app_id2 is not affected.
   handler()->SetPreferredApp(app_id1, /*is_preferred_app=*/true);
   AwaitWebAppCommandsComplete();
   EXPECT_TRUE(IsAppPreferred(app_id1));
-  EXPECT_EQ(IsAppPreferred(app_id2), LinkCapturingEnabledByDefault());
+  EXPECT_TRUE(IsAppPreferred(app_id2));
 
   // app_id2 is set as preferred, app_id1 is not affected.
   handler()->SetPreferredApp(app_id2, /*is_preferred_app=*/true);
@@ -397,7 +369,7 @@ TEST_P(AppManagementPageHandlerTestBase, PreferredAppNonOverlappingScopePort) {
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-TEST_P(AppManagementPageHandlerTestBase, PreferredAppOverlappingScopePort) {
+TEST_F(AppManagementPageHandlerTestBase, PreferredAppOverlappingScopePort) {
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com:8080/index.html"));
   web_app_info1->title = u"App 1";
@@ -411,27 +383,22 @@ TEST_P(AppManagementPageHandlerTestBase, PreferredAppOverlappingScopePort) {
 
   std::string app_id2 =
       web_app::test::InstallWebApp(profile(), std::move(web_app_info2));
-  EXPECT_EQ(IsAppPreferred(app_id1), LinkCapturingEnabledByDefault());
-  EXPECT_EQ(IsAppPreferred(app_id2), LinkCapturingEnabledByDefault());
+  EXPECT_TRUE(IsAppPreferred(app_id1));
+  EXPECT_TRUE(IsAppPreferred(app_id2));
 
-  // Setting app_id1 as preferred should set app_id2 as not preferred.
   handler()->SetPreferredApp(app_id1, /*is_preferred_app=*/true);
   AwaitWebAppCommandsComplete();
   EXPECT_TRUE(IsAppPreferred(app_id1));
-  EXPECT_EQ(IsAppPreferred(app_id2), LinkCapturingEnabledByDefault());
+  EXPECT_TRUE(IsAppPreferred(app_id2));
 
   handler()->SetPreferredApp(app_id2, /*is_preferred_app=*/true);
   AwaitWebAppCommandsComplete();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_EQ(IsAppPreferred(app_id1), LinkCapturingEnabledByDefault());
-#else
   EXPECT_TRUE(IsAppPreferred(app_id1));
-#endif  // BUILDFLAG(IS_CHROMEOS)
   EXPECT_TRUE(IsAppPreferred(app_id2));
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        GetPreferredAppDifferentScopesNotReset) {
   // Install app1 and mark it as preferred.
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
@@ -474,7 +441,7 @@ TEST_P(AppManagementPageHandlerTestBase,
   EXPECT_TRUE(IsAppPreferred(app_id3));
 }
 
-TEST_P(AppManagementPageHandlerTestBase, GetPreferredAppTestInvalidAppId) {
+TEST_F(AppManagementPageHandlerTestBase, GetPreferredAppTestInvalidAppId) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/index.html"));
   web_app_info->title = u"app_name";
@@ -482,17 +449,15 @@ TEST_P(AppManagementPageHandlerTestBase, GetPreferredAppTestInvalidAppId) {
   std::string app_id =
       web_app::test::InstallWebApp(profile(), std::move(web_app_info));
 
-  if (LinkCapturingEnabledByDefault()) {
-    EXPECT_TRUE(IsAppPreferred(app_id));
-    ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id), base::ok());
-  }
+  EXPECT_TRUE(IsAppPreferred(app_id));
+  ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id), base::ok());
 
   EXPECT_FALSE(IsAppPreferred(app_id));
   handler()->SetPreferredApp("def", /*is_preferred_app=*/true);
   EXPECT_FALSE(IsAppPreferred(app_id));
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        GetPreferredAppTestInvalidSupportedLink) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("chrome://settings/settingsapp/"));
@@ -502,10 +467,8 @@ TEST_P(AppManagementPageHandlerTestBase,
       web_app::test::InstallWebApp(profile(), std::move(web_app_info));
 
 #if !BUILDFLAG(IS_CHROMEOS)
-  if (LinkCapturingEnabledByDefault()) {
-    EXPECT_TRUE(IsAppPreferred(app_id));
-    ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id), base::ok());
-  }
+  EXPECT_TRUE(IsAppPreferred(app_id));
+  ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id), base::ok());
 #endif  // !BUILDFLAG(IS_CHROMEOS)
   EXPECT_FALSE(IsAppPreferred(app_id));
 
@@ -528,7 +491,7 @@ TEST_P(AppManagementPageHandlerTestBase,
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        GetOverlappingPreferredAppsSingleAppOnly) {
   // First install an app that has some scope set in it.
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
@@ -547,10 +510,8 @@ TEST_P(AppManagementPageHandlerTestBase,
 
   web_app::test::InstallWebApp(profile(), std::move(web_app_info2));
 
-  if (LinkCapturingEnabledByDefault()) {
-    EXPECT_TRUE(IsAppPreferred(app_id1));
-    ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id1), base::ok());
-  }
+  EXPECT_TRUE(IsAppPreferred(app_id1));
+  ASSERT_EQ(test::DisableLinkCapturingByUser(profile(), app_id1), base::ok());
 
   // Set app_id1 as a preferred app.
   handler()->SetPreferredApp(app_id1, /*is_preferred_app=*/true);
@@ -561,7 +522,7 @@ TEST_P(AppManagementPageHandlerTestBase,
   EXPECT_TRUE(overlapping_apps.empty());
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        GetOverlappingPreferredAppsNestedScope) {
   // First install an app that has some scope set in it.
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
@@ -588,18 +549,10 @@ TEST_P(AppManagementPageHandlerTestBase,
   std::vector<std::string> overlapping_apps =
       GetOverlappingPreferredApps(app_id2);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (LinkCapturingEnabledByDefault()) {
-    EXPECT_TRUE(overlapping_apps.empty());
-  } else {
-    EXPECT_THAT(overlapping_apps, testing::ElementsAre(app_id1));
-  }
-#else
   EXPECT_TRUE(overlapping_apps.empty());
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
-TEST_P(AppManagementPageHandlerTestBase, GetOverlappingPreferredAppsTwice) {
+TEST_F(AppManagementPageHandlerTestBase, GetOverlappingPreferredAppsTwice) {
   // First install an app that has some scope set in it.
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/index.html"));
@@ -636,7 +589,7 @@ TEST_P(AppManagementPageHandlerTestBase, GetOverlappingPreferredAppsTwice) {
   EXPECT_THAT(overlapping_apps, testing::ElementsAre(app_id2));
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        GetOverlappingPreferredAppsTwiceNonPreferred) {
   // First install an app that has some scope set in it.
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
@@ -675,7 +628,7 @@ TEST_P(AppManagementPageHandlerTestBase,
   EXPECT_TRUE(overlapping_apps.empty());
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        GetOverlappingPreferredAppsShortcutApp) {
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/index.html"));
@@ -703,7 +656,7 @@ TEST_P(AppManagementPageHandlerTestBase,
 // On ChromeOS, it's possible for the supported links preference file to contain
 // references to apps that don't exist. These should be filtered out from the
 // GetOverlappingPreferredApps call.
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        GetOverlappingPreferredAppsInvalidApp) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/index.html"));
@@ -724,7 +677,7 @@ TEST_P(AppManagementPageHandlerTestBase,
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-TEST_P(AppManagementPageHandlerTestBase, DifferentScopeNoOverlap) {
+TEST_F(AppManagementPageHandlerTestBase, DifferentScopeNoOverlap) {
   auto web_app_info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/index.html"));
   web_app_info1->title = u"app_name";
@@ -746,7 +699,7 @@ TEST_P(AppManagementPageHandlerTestBase, DifferentScopeNoOverlap) {
   EXPECT_TRUE(overlapping_apps.empty());
 }
 
-TEST_P(AppManagementPageHandlerTestBase, GetSupportedLinksWithScopeExtensions) {
+TEST_F(AppManagementPageHandlerTestBase, GetSupportedLinksWithScopeExtensions) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/"));
   web_app_info->title = u"app_name";
@@ -794,7 +747,7 @@ TEST_P(AppManagementPageHandlerTestBase, GetSupportedLinksWithScopeExtensions) {
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-TEST_P(AppManagementPageHandlerTestBase, GetScopeExtensions) {
+TEST_F(AppManagementPageHandlerTestBase, GetScopeExtensions) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/"));
   web_app_info->title = u"app_name";
@@ -849,7 +802,7 @@ TEST_P(AppManagementPageHandlerTestBase, GetScopeExtensions) {
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_CHROMEOS)
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        CheckForIsolatedWebAppUpdate_NotFound) {
   const std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> bundle =
       web_app::IsolatedWebAppBuilder(
@@ -882,7 +835,7 @@ TEST_P(AppManagementPageHandlerTestBase,
   EXPECT_FALSE(web_app->isolation_data()->pending_update_info().has_value());
 }
 
-TEST_P(AppManagementPageHandlerTestBase, CheckForIsolatedWebAppUpdate_Success) {
+TEST_F(AppManagementPageHandlerTestBase, CheckForIsolatedWebAppUpdate_Success) {
   const web_package::test::KeyPair& key_pair =
       web_app::test::GetDefaultEd25519KeyPair();
 
@@ -925,7 +878,7 @@ TEST_P(AppManagementPageHandlerTestBase, CheckForIsolatedWebAppUpdate_Success) {
   EXPECT_FALSE(web_app->isolation_data()->pending_update_info().has_value());
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        CheckForIsolatedWebAppUpdate_SameVersionNoUpdateFound) {
   const web_package::test::KeyPair& key_pair =
       web_app::test::GetDefaultEd25519KeyPair();
@@ -954,7 +907,7 @@ TEST_P(AppManagementPageHandlerTestBase,
   EXPECT_EQ(check_future.Get(), std::nullopt);
 }
 
-TEST_P(AppManagementPageHandlerTestBase,
+TEST_F(AppManagementPageHandlerTestBase,
        CheckForIsolatedWebAppUpdate_UpdateAlreadyPending) {
   const web_package::test::KeyPair& key_pair =
       web_app::test::GetDefaultEd25519KeyPair();
@@ -1000,7 +953,7 @@ TEST_P(AppManagementPageHandlerTestBase,
   EXPECT_EQ(check_future.Get(), base::Version("2.0.0"));
 }
 
-TEST_P(AppManagementPageHandlerTestBase, ApplyIsolatedWebAppUpdate) {
+TEST_F(AppManagementPageHandlerTestBase, ApplyIsolatedWebAppUpdate) {
   const web_package::test::KeyPair& key_pair =
       web_app::test::GetDefaultEd25519KeyPair();
 
@@ -1049,7 +1002,7 @@ TEST_P(AppManagementPageHandlerTestBase, ApplyIsolatedWebAppUpdate) {
   }));
 }
 
-TEST_P(AppManagementPageHandlerTestBase, GetNumWindowsForApp) {
+TEST_F(AppManagementPageHandlerTestBase, GetNumWindowsForApp) {
   const std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> bundle =
       web_app::IsolatedWebAppBuilder(
           web_app::ManifestBuilder().SetName("IWA").SetVersion("1.0.0"))
@@ -1066,7 +1019,7 @@ TEST_P(AppManagementPageHandlerTestBase, GetNumWindowsForApp) {
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-TEST_P(AppManagementPageHandlerTestBase, NavigationCapturingUserChoice) {
+TEST_F(AppManagementPageHandlerTestBase, NavigationCapturingUserChoice) {
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/index.html"));
   web_app_info->title = u"app_name";
@@ -1131,7 +1084,7 @@ class AppManagementPageHandlerArcTest
   ArcAppTest arc_app_test_;
 };
 
-TEST_P(AppManagementPageHandlerArcTest, OpenStorePageArcAppPlayStore) {
+TEST_F(AppManagementPageHandlerArcTest, OpenStorePageArcAppPlayStore) {
   const auto& fake_apps = arc_app_test()->fake_apps();
   std::string package_name = fake_apps[1]->package_name;
   std::string app_id = ArcAppListPrefs::GetAppId(fake_apps[1]->package_name,
@@ -1155,7 +1108,7 @@ TEST_P(AppManagementPageHandlerArcTest, OpenStorePageArcAppPlayStore) {
                 fake_apps[1]->package_name);
 }
 
-TEST_P(AppManagementPageHandlerArcTest, OpenStorePageWebAppPlayStore) {
+TEST_F(AppManagementPageHandlerArcTest, OpenStorePageWebAppPlayStore) {
   std::vector<arc::mojom::ArcPackageInfoPtr> packages;
   auto package = arc::mojom::ArcPackageInfo::New();
   package->package_name = "package_name";
@@ -1193,7 +1146,7 @@ TEST_P(AppManagementPageHandlerArcTest, OpenStorePageWebAppPlayStore) {
             "https://play.google.com/store/apps/details?id=package_name");
 }
 
-TEST_P(AppManagementPageHandlerArcTest, SetAppLocale) {
+TEST_F(AppManagementPageHandlerArcTest, SetAppLocale) {
   // Setup.
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(arc::kPerAppLanguage);
@@ -1223,29 +1176,14 @@ TEST_P(AppManagementPageHandlerArcTest, SetAppLocale) {
   ASSERT_EQ("ja",
             arc_app_test()->app_instance()->selected_locale(test_package_name));
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    AppManagementPageHandlerArcTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
 #endif  // BUILDFLAG(IS_CHROMEOS)
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    AppManagementPageHandlerTestBase,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
 
 // Tests that when `kUpdateAppStringsOnSettings` is enabled, browser-tab web
 // apps have their user choice navigation capturing disabled or enabled
 // depending on their launch handler settings.
 class AppManagementPageHandlerWithUpdateStringsTest
     : public WebAppTest,
-      public testing::WithParamInterface<
-          AppManagementPageHandlerWithUpdateStringsTestParams> {
+      public testing::WithParamInterface<LaunchHandlerTest> {
  public:
   AppManagementPageHandlerWithUpdateStringsTest() = default;
 
@@ -1258,14 +1196,8 @@ class AppManagementPageHandlerWithUpdateStringsTest
 
     mojo::PendingReceiver<app_management::mojom::Page> page;
     mojo::Remote<app_management::mojom::PageHandler> handler;
-    std::vector<base::test::FeatureRefAndParams> features_and_params;
-#if !BUILDFLAG(IS_CHROMEOS)
-    features_and_params =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(std::get<0>(GetParam()));
-#endif
-    features_and_params.push_back(base::test::FeatureRefAndParams(
-        apps::features::kUpdateAppStringsOnSettings, {}));
-    scoped_feature_list_.InitWithFeaturesAndParameters(features_and_params, {});
+    scoped_feature_list_.InitAndEnableFeature(
+        apps::features::kUpdateAppStringsOnSettings);
 
 #if BUILDFLAG(IS_CHROMEOS)
     handler_ = std::make_unique<AppManagementPageHandlerChromeOs>(
@@ -1300,7 +1232,7 @@ TEST_P(AppManagementPageHandlerWithUpdateStringsTest,
   web_app_info->title = u"app_name";
   web_app_info->user_display_mode = web_app::mojom::UserDisplayMode::kBrowser;
 
-  LaunchHandlerTest launch_handler_test = std::get<1>(GetParam());
+  LaunchHandlerTest launch_handler_test = GetParam();
   switch (launch_handler_test) {
     case LaunchHandlerTest::kNavigateNew:
       web_app_info->launch_handler = web_app::LaunchHandler{
@@ -1330,16 +1262,12 @@ TEST_P(AppManagementPageHandlerWithUpdateStringsTest,
             should_link_capturing_setting_be_disabled);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    AppManagementPageHandlerWithUpdateStringsTest,
-    testing::Combine(
-        testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                        apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-        testing::Values(LaunchHandlerTest::kNavigateNew,
-                        LaunchHandlerTest::kNavigateExisting,
-                        LaunchHandlerTest::kFocusExisting,
-                        LaunchHandlerTest::kUnset)),
-    LaunchHandlerTestParamsToString);
+INSTANTIATE_TEST_SUITE_P(,
+                         AppManagementPageHandlerWithUpdateStringsTest,
+                         testing::Values(LaunchHandlerTest::kNavigateNew,
+                                         LaunchHandlerTest::kNavigateExisting,
+                                         LaunchHandlerTest::kFocusExisting,
+                                         LaunchHandlerTest::kUnset),
+                         LaunchHandlerTestParamsToString);
 
 }  // namespace apps

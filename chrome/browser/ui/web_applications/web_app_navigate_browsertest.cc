@@ -12,7 +12,6 @@
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/webapps/common/web_app_id.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -22,9 +21,6 @@ namespace web_app {
 
 class WebAppServiceWorkerOpenWindowBrowserTest : public WebAppBrowserTestBase {
  public:
-  WebAppServiceWorkerOpenWindowBrowserTest()
-      : WebAppBrowserTestBase({}, {features::kPwaNavigationCapturing}) {}
-
   static GURL GetGoogleURL() { return GURL("http://www.google.com/"); }
 
   NavigateParams MakeNavigateParamsForServiceWorker() const {

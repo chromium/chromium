@@ -6,7 +6,6 @@
 
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/sharesheet/sharesheet_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -55,13 +54,6 @@ namespace web_app {
 
 class ShareToTargetBrowserTest : public WebAppBrowserTestBase {
  public:
-  ShareToTargetBrowserTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-        {});
-  }
-
   std::string ExecuteShare(const std::string& script) {
     const GURL url =
         embedded_https_test_server().GetURL("/webshare/index.html");
@@ -113,7 +105,6 @@ class ShareToTargetBrowserTest : public WebAppBrowserTestBase {
 
   webapps::AppId app_id_;
 
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(ShareToTargetBrowserTest, ShareToPosterWebApp) {
