@@ -2241,7 +2241,9 @@ TEST_F(IntegrationTest, NoCheckWhenSuppressed) {
   base::DictValue dict_policies;
   dict_policies.Set("updatessuppressedstarthour", (now.hour - 1 + 24) % 24);
   dict_policies.Set("updatessuppressedstartmin", 0);
-  dict_policies.Set("updatessuppresseddurationmin", 120);
+  // Cover at least two hours past `now` so the suppression window stays active
+  // even if the test starts near the end of an hour or crosses a DST jump.
+  dict_policies.Set("updatessuppresseddurationmin", 240);
   ExpectInstallEvent(test_server, kUpdaterAppId);
   ASSERT_NO_FATAL_FAILURE(Install());
   ASSERT_NO_FATAL_FAILURE(SetDictPolicies(dict_policies));
