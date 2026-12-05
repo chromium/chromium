@@ -37,6 +37,7 @@ suite('AppearanceTest', () => {
   let metrics: MetricsTracker;
 
   suiteSetup(() => {
+    loadTimeData.overrideValues({customizeChromeRefresh: ''});
     document.documentElement.removeAttribute('customize-chrome-refresh');
   });
 
@@ -54,6 +55,10 @@ suite('AppearanceTest', () => {
     document.body.appendChild(appearanceElement);
   });
 
+  function getClassicChromeButton(): HTMLElement {
+    return $$<HTMLElement>(appearanceElement, '#setClassicChromeButton')!;
+  }
+
   test('appearance edit button creates event', async () => {
     const eventPromise = eventToPromise('edit-theme-click', appearanceElement);
     appearanceElement.$.editThemeButton.click();
@@ -68,7 +73,7 @@ suite('AppearanceTest', () => {
     callbackRouterRemote.setTheme(theme);
     await callbackRouterRemote.$.flushForTesting();
 
-    assertTrue(!appearanceElement.$.setClassicChromeButton.hidden);
+    assertTrue(!getClassicChromeButton().hidden);
   });
 
   test('classic chrome button does not show with classic chrome', async () => {
@@ -77,7 +82,7 @@ suite('AppearanceTest', () => {
     callbackRouterRemote.setTheme(theme);
     await callbackRouterRemote.$.flushForTesting();
 
-    assertTrue(appearanceElement.$.setClassicChromeButton.hidden);
+    assertTrue(getClassicChromeButton().hidden);
   });
 
   test('classic chrome button sets theme to classic chrome', async () => {
@@ -87,9 +92,14 @@ suite('AppearanceTest', () => {
     callbackRouterRemote.setTheme(theme);
     await callbackRouterRemote.$.flushForTesting();
 
-    appearanceElement.$.setClassicChromeButton.click();
+    getClassicChromeButton().click();
     assertEquals(1, handler.getCallCount('removeBackgroundImage'));
     assertEquals(1, handler.getCallCount('setDefaultColor'));
+  });
+
+  test('classic chrome button is a hover button', () => {
+    assertEquals(
+        'CUSTOMIZE-CHROME-HOVER-BUTTON', getClassicChromeButton().tagName);
   });
 
   test('announce default theme starting with non-default theme', async () => {
@@ -190,10 +200,10 @@ suite('AppearanceTest', () => {
         await callbackRouterRemote.$.flushForTesting();
 
         // Act.
-        appearanceElement.$.setClassicChromeButton.focus();
+        getClassicChromeButton().focus();
         assertEquals(
             appearanceElement.shadowRoot.activeElement,
-            appearanceElement.$.setClassicChromeButton);
+            getClassicChromeButton());
 
         theme = createTheme();
         callbackRouterRemote.setTheme(theme);
@@ -215,8 +225,7 @@ suite('AppearanceTest', () => {
         callbackRouterRemote.setTheme(theme);
         await callbackRouterRemote.$.flushForTesting();
         const focusedElement = appearanceElement.shadowRoot.activeElement;
-        assertNotEquals(
-            focusedElement, appearanceElement.$.setClassicChromeButton);
+        assertNotEquals(focusedElement, getClassicChromeButton());
 
         // Act.
         theme = createTheme();
@@ -289,7 +298,7 @@ suite('AppearanceTest', () => {
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
 
-    appearanceElement.$.setClassicChromeButton.click();
+    getClassicChromeButton().click();
     await microtasksFinished();
 
     const managedDialog =
@@ -430,8 +439,7 @@ suite('AppearanceTest', () => {
                 await callbackRouterRemote.$.flushForTesting();
 
                 assertNotEquals(
-                    appearanceElement.$.setClassicChromeButton.hidden,
-                    showClassicChromeButton);
+                    getClassicChromeButton().hidden, showClassicChromeButton);
                 assertNotEquals(
                     appearanceElement.$.followThemeToggle.hidden,
                     showDeviceThemeToggle);
@@ -456,11 +464,9 @@ suite('AppearanceTest', () => {
       assertStyle(appearanceElement.$.themeSnapshot, 'display', 'none');
       assertStyle(appearanceElement.$.chromeColors, 'display', 'none');
       if (loadTimeData.getBoolean('footerEnabled')) {
-        assertStyle(
-            appearanceElement.$.setClassicChromeButton, 'display', 'none');
+        assertStyle(getClassicChromeButton(), 'display', 'none');
       } else {
-        assertNotStyle(
-            appearanceElement.$.setClassicChromeButton, 'display', 'none');
+        assertNotStyle(getClassicChromeButton(), 'display', 'none');
       }
     });
 
@@ -491,8 +497,7 @@ suite('AppearanceTest', () => {
         appearanceElement.$.thirdPartyThemeLinkButton, 'display', 'none');
     assertNotStyle(appearanceElement.$.uploadedImageButton, 'display', 'none');
     assertStyle(appearanceElement.$.searchedImageButton, 'display', 'none');
-    assertNotStyle(
-        appearanceElement.$.setClassicChromeButton, 'display', 'none');
+    assertNotStyle(getClassicChromeButton(), 'display', 'none');
     assertStyle(appearanceElement.$.themeSnapshot, 'display', 'none');
     assertNotStyle(appearanceElement.$.chromeColors, 'display', 'none');
   });
@@ -525,8 +530,7 @@ suite('AppearanceTest', () => {
         appearanceElement.$.thirdPartyThemeLinkButton, 'display', 'none');
     assertStyle(appearanceElement.$.uploadedImageButton, 'display', 'none');
     assertNotStyle(appearanceElement.$.searchedImageButton, 'display', 'none');
-    assertNotStyle(
-        appearanceElement.$.setClassicChromeButton, 'display', 'none');
+    assertNotStyle(getClassicChromeButton(), 'display', 'none');
     assertStyle(appearanceElement.$.themeSnapshot, 'display', 'none');
     assertNotStyle(appearanceElement.$.chromeColors, 'display', 'none');
   });
@@ -574,7 +578,7 @@ suite('AppearanceTest', () => {
       callbackRouterRemote.setTheme(theme);
       await callbackRouterRemote.$.flushForTesting();
 
-      appearanceElement.$.setClassicChromeButton.click();
+      getClassicChromeButton().click();
 
       assertEquals(
           1, metrics.count('NewTabPage.CustomizeChromeSidePanelAction'));
@@ -712,7 +716,7 @@ suite('AppearanceTest', () => {
         assertEquals(
             t === NewTabPageType.kFirstPartyWebUI ||
                 t === NewTabPageType.kThirdPartyWebUI,
-            !appearanceElement.$.setClassicChromeButton.hidden);
+            !getClassicChromeButton().hidden);
       });
     });
   });
@@ -762,6 +766,7 @@ suite('AppearanceTest', () => {
       // changeTheme label and is the only button in its row.
       loadTimeData.overrideValues({
         changeTheme: 'A label that is long enough to wrap',
+        customizeChromeRefresh: 'customize-chrome-refresh',
         wallpaperSearchButtonEnabled: false,
       });
       document.documentElement.setAttribute('customize-chrome-refresh', '');
@@ -770,6 +775,7 @@ suite('AppearanceTest', () => {
     suiteTeardown(() => {
       loadTimeData.overrideValues({
         changeTheme: originalChangeTheme,
+        customizeChromeRefresh: '',
         wallpaperSearchButtonEnabled: originalWallpaperSearchButtonEnabled,
       });
       document.documentElement.removeAttribute('customize-chrome-refresh');
@@ -811,5 +817,93 @@ suite('AppearanceTest', () => {
         document.body.style.width = '';
       }
     });
+
+
+    async function setBackgroundImageTheme() {
+      const theme = createTheme();
+      theme.backgroundImage = createBackgroundImage('chrome://theme/foo');
+      callbackRouterRemote.setTheme(theme);
+      await callbackRouterRemote.$.flushForTesting();
+      await microtasksFinished();
+    }
+
+    test('classic chrome button is a full width tonal button', async () => {
+      await setBackgroundImageTheme();
+
+      const button = getClassicChromeButton();
+      assertEquals('CR-BUTTON', button.tagName);
+      assertTrue(button.classList.contains('floating-button'));
+      assertEquals(
+          loadTimeData.getString('resetToClassicChrome'),
+          button.textContent.trim());
+      assertStyle(button, 'border-radius', '12px');
+      const icon =
+          button.querySelector<HTMLElement>('#setClassicChromeIcon')!;
+      assertEquals('prefix-icon', icon.slot);
+      assertTrue(window.getComputedStyle(icon)
+                     .getPropertyValue('mask-image')
+                     .includes('icons/autorenew.svg'));
+      assertEquals(20, icon.offsetWidth);
+      assertEquals(20, icon.offsetHeight);
+      // Spans the card like the "Change theme" button.
+      assertEquals(
+          $$<HTMLElement>(
+              appearanceElement, '#editButtonsContainer')!.offsetWidth,
+          button.offsetWidth);
+    });
+
+    test('classic chrome button is hidden with classic chrome', async () => {
+      callbackRouterRemote.setTheme(createTheme());
+      await callbackRouterRemote.$.flushForTesting();
+      await microtasksFinished();
+
+      assertStyle(getClassicChromeButton(), 'display', 'none');
+    });
+
+    test('classic chrome button grows when its label wraps', async () => {
+      await setBackgroundImageTheme();
+      // Narrow enough for the label to need more than one line.
+      document.body.style.width = '150px';
+
+      try {
+        const button = getClassicChromeButton();
+        assertTrue(button.offsetHeight > 40);
+        assertTrue(button.scrollHeight <= button.clientHeight);
+      } finally {
+        document.body.style.width = '';
+      }
+    });
+
+    test('classic chrome button sets theme to classic chrome', async () => {
+      await setBackgroundImageTheme();
+
+      getClassicChromeButton().click();
+
+      assertEquals(1, handler.getCallCount('removeBackgroundImage'));
+      assertEquals(1, handler.getCallCount('setDefaultColor'));
+      assertEquals(
+          1,
+          metrics.count(
+              'NewTabPage.CustomizeChromeSidePanelAction',
+              CustomizeChromeAction.SET_CLASSIC_CHROME_THEME_CLICKED));
+    });
+
+    test(
+        'move focus to edit theme when classic chrome button disappears',
+        async () => {
+          await setBackgroundImageTheme();
+          getClassicChromeButton().focus();
+          // Compare ids: chai can't print two differing <cr-button>s.
+          assertEquals(
+              'setClassicChromeButton',
+              appearanceElement.shadowRoot.activeElement?.id);
+
+          callbackRouterRemote.setTheme(createTheme());
+          await callbackRouterRemote.$.flushForTesting();
+
+          assertEquals(
+              'editThemeButton',
+              appearanceElement.shadowRoot.activeElement?.id);
+        });
   });
 });

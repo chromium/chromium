@@ -69,11 +69,22 @@ ${this.showManagedButton_ ? html`
       @change="${this.onFollowThemeToggleChange_}">
   </cr-toggle>
 </div>
-<customize-chrome-hover-button id="setClassicChromeButton"
-    ?hidden="${!this.showClassicChromeButton_}"
-    label="$i18n{resetToClassicChrome}"
-    @click="${this.onSetClassicChromeClick_}">
-</customize-chrome-hover-button>
+${this.customizeChromeRefreshEnabled_ ? html`
+  <cr-button id="setClassicChromeButton" class="floating-button"
+      ?hidden="${!this.showClassicChromeButton_}"
+      @click="${this.onSetClassicChromeClick_}">
+    <div id="setClassicChromeIcon" class="cr-icon edit-theme-icon"
+        slot="prefix-icon">
+    </div>
+    $i18n{resetToClassicChrome}
+  </cr-button>
+` : html`
+  <customize-chrome-hover-button id="setClassicChromeButton"
+      ?hidden="${!this.showClassicChromeButton_}"
+      label="$i18n{resetToClassicChrome}"
+      @click="${this.onSetClassicChromeClick_}">
+  </customize-chrome-hover-button>
+`}
 ${this.showManagedDialog_ ? html`
   <managed-dialog @close="${this.onManagedDialogClose_}"
       title="$i18n{managedColorsTitle}" body="$i18n{managedColorsBody}">

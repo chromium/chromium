@@ -164,9 +164,24 @@ cr-theme-color-picker {
 
   /* Same size as #wallpaperSearchIcon. This has to stay after the
    * webui-rounded-icons block, which has the same specificity. */
-  #editThemeIcon {
+  #editThemeIcon,
+  #setClassicChromeIcon {
     --cr-icon-size: 20px;
     height: 20px;
     width: 20px;
+  }
+
+  #setClassicChromeButton {
+    display: flex;
+    margin: 8px var(--sp-card-inline-padding);
+  }
+
+  #setClassicChromeIcon {
+    --cr-icon-image: url(icons/autorenew.svg);
+  }
+
+  /* Same gap under the divider as above it. */
+  #followThemeToggle[hidden] + #setClassicChromeButton {
+    margin-top: 16px;
   }
 }
