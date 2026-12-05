@@ -6,8 +6,8 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingPresentationState, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertArrayEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {AiFeedbackState, Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingPresentationState, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {assertArrayEquals, assertDeepEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -1322,6 +1322,16 @@ suite('AppReceivesToolbarChanges', () => {
         await microtasksFinished();
       }
 
+      function getFeedbackButton(selector: '#thumbsUp'|'#thumbsDown'):
+          CrIconButtonElement {
+        const header = getAiPlaybackHeader();
+        assertTrue(!!header);
+        const button =
+            header.shadowRoot.querySelector<CrIconButtonElement>(selector);
+        assertTrue(!!button);
+        return button;
+      }
+
       test('shows header and recalculates line focus on toggle', async () => {
         await drawContent();
 
@@ -1501,6 +1511,51 @@ suite('AppReceivesToolbarChanges', () => {
             new MouseEvent('mousemove', {bubbles: true, clientY: 100}));
         assertTrue(lineFocusMouseMoveFired);
       });
+
+      test(
+          'thumbs up submits positive feedback, survives redraws, and resets ' +
+              'on loading',
+          async () => {
+            await drawContentAndEnableAiPlayback();
+            const header = getAiPlaybackHeader();
+            assertTrue(!!header);
+            const thumbsUp = getFeedbackButton('#thumbsUp');
+
+            thumbsUp.click();
+            await microtasksFinished();
+            assertEquals(AiFeedbackState.THUMBS_UP, header.feedbackState);
+            assertDeepEquals(
+                [true, [], ''],
+                await audioBrowserProxy.whenCalled('sendAiPlaybackFeedback'));
+
+            // Same-page AXTree redraws preserve the THUMBS_UP latch.
+            app.updateContent();
+            await microtasksFinished();
+            assertFalse(header.hidden);
+            assertEquals(AiFeedbackState.THUMBS_UP, header.feedbackState);
+
+            // Navigating to a new page (showLoading) resets AI Playback and
+            // feedback state.
+            app.showLoading();
+            await microtasksFinished();
+            assertTrue(header.hidden);
+            assertFalse(app.$.toolbar.isAiPlaybackActive);
+            assertEquals(AiFeedbackState.NONE, header.feedbackState);
+          });
+
+      test(
+          'thumbs down is a no-op until feedback dialog is wired', async () => {
+            await drawContentAndEnableAiPlayback();
+            const header = getAiPlaybackHeader();
+            assertTrue(!!header);
+            const thumbsDown = getFeedbackButton('#thumbsDown');
+
+            thumbsDown.click();
+            await microtasksFinished();
+            assertEquals(AiFeedbackState.NONE, header.feedbackState);
+            assertEquals(
+                0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
+          });
     });
   });
 });

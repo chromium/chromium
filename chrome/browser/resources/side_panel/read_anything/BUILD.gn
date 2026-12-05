@@ -74,6 +74,7 @@ build_webui("build") {
     "read_aloud/ai_playback_controller.ts",
     "read_aloud/ai_playback_header.html.ts",
     "read_aloud/ai_playback_header.ts",
+    "read_aloud/ai_playback_types.ts",
     "read_aloud/audio_browser_proxy.ts",
     "read_aloud/highlighter.ts",
     "read_aloud/language_display.ts",

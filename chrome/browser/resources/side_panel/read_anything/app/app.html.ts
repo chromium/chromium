@@ -85,8 +85,10 @@ export function getHtml(this: AppElement) {
       ?inert="${this.isHidingContentForTranslation_}">
     ${this.isAiPlaybackUiEnabled_ ? html`
       <ai-playback-header id="aiPlaybackHeader" class="notranslate"
-          translate="no"
-          ?hidden="${!this.isAiPlaybackActive_ || !this.computeHasContent()}">
+          translate="no" .feedbackState="${this.aiFeedbackState_}"
+          ?hidden="${!this.isAiPlaybackActive_ || !this.computeHasContent()}"
+          @ai-thumbs-up-click="${this.onAiThumbsUpClick_}"
+          @ai-thumbs-down-click="${this.onAiThumbsDownClick_}">
       </ai-playback-header>
     ` : ''}
     <div id="containerScroller" class="sp-scroller"

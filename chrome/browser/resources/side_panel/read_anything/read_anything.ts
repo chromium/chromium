@@ -60,6 +60,7 @@ export {AiFeedbackDialogElement, AiNegativeFeedbackReason} from './read_aloud/ai
 export type {AiPlaybackListener} from './read_aloud/ai_playback_controller.js';
 export {AiPlaybackController} from './read_aloud/ai_playback_controller.js';
 export type {AiPlaybackHeaderElement} from './read_aloud/ai_playback_header.js';
+export {AiFeedbackState} from './read_aloud/ai_playback_types.js';
 export type {AudioBrowserProxy} from './read_aloud/audio_browser_proxy.js';
 export {AudioBrowserProxyImpl} from './read_aloud/audio_browser_proxy.js';
 export {ReadAloudHighlighter} from './read_aloud/highlighter.js';

@@ -2,8 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {AiFeedbackState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {AiPlaybackController, AiPlaybackListener} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {setupTestEnvironment} from './common.js';
 import type {TestAudioBrowserProxy} from './test_audio_browser_proxy.js';
@@ -98,5 +99,50 @@ suite('AiPlaybackController', () => {
     controller.toggle(/*hasContent=*/ false);
     assertFalse(controller.isActive());
     assertEquals(1, stateChangeCount);
+  });
+
+  test('submits positive feedback once and ignores repeat calls', async () => {
+    initController(/*experimentalPlaybackUiEnabled=*/ true);
+    controller.toggle(/*hasContent=*/ true);
+    stateChangeCount = 0;
+
+    controller.submitPositiveFeedback();
+    assertEquals(AiFeedbackState.THUMBS_UP, controller.getFeedbackState());
+    assertEquals(1, stateChangeCount);
+    assertDeepEquals(
+        [true, [], ''],
+        await audioBrowserProxy.whenCalled('sendAiPlaybackFeedback'));
+
+    audioBrowserProxy.resetResolver('sendAiPlaybackFeedback');
+    controller.submitPositiveFeedback();
+    assertEquals(1, stateChangeCount);
+    assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
+  });
+
+  test('ignores positive feedback when inactive', () => {
+    initController(/*experimentalPlaybackUiEnabled=*/ false);
+    controller.submitPositiveFeedback();
+    assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+    assertEquals(0, stateChangeCount);
+    assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
+
+    initController(/*experimentalPlaybackUiEnabled=*/ true);
+    controller.submitPositiveFeedback();
+    assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+    assertEquals(0, stateChangeCount);
+    assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
+  });
+
+  test('toggle and reset clear feedback state', () => {
+    initController(/*experimentalPlaybackUiEnabled=*/ true);
+    controller.toggle(/*hasContent=*/ true);
+    controller.submitPositiveFeedback();
+    controller.toggle(/*hasContent=*/ true);
+    assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+
+    controller.toggle(/*hasContent=*/ true);
+    controller.submitPositiveFeedback();
+    controller.reset();
+    assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
   });
 });

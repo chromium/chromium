@@ -5,6 +5,7 @@
 /* #css_wrapper_metadata_start
  * #type=style-lit
  * #import=//resources/cr_elements/cr_hidden_style_lit.css.js
+ * #import=//resources/cr_elements/cr_shared_vars.css.js
  * #include=cr-hidden-style-lit
  * #scheme=relative
  * #css_wrapper_metadata_end */
@@ -43,6 +44,10 @@
   font-weight: 500;
   letter-spacing: 0.1px;
   line-height: 20px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #icon {
@@ -51,9 +56,45 @@
   flex-shrink: 0;
 }
 
+.separator {
+  border-inline-start: 1px solid
+      color-mix(in srgb, var(--toolbar-icon-color, currentColor) 24%,
+          transparent);
+  flex-shrink: 0;
+  height: 20px;
+  width: 0;
+}
+
+#feedbackActions {
+  align-items: center;
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.feedback-button {
+  --cr-icon-button-fill-color: var(--toolbar-icon-color, currentColor);
+  --cr-icon-button-focus-outline-color:
+      var(--toolbar-focus-outline-color, var(--cr-focus-outline-color));
+  --cr-icon-button-hover-background-color:
+      var(--toolbar-icon-hover-background-color,
+          var(--cr-hover-background-color));
+  --cr-icon-button-icon-size: 16px;
+  --cr-icon-button-size: 28px;
+  margin: 0;
+}
+
 @media (forced-colors: active) {
   #icon {
     --ai-playback-spark-fill: CanvasText;
+  }
+
+  .separator {
+    border-inline-start-color: ButtonBorder;
+  }
+
+  .feedback-button {
+    --cr-icon-button-fill-color: ButtonText;
   }
 }
 

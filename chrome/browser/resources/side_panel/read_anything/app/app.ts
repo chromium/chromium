@@ -31,6 +31,7 @@ import {SelectionController} from '../content/selection_controller.js';
 import {RATE_OPTIONS} from '../menus/rate_menu.js';
 import {AiPlaybackController} from '../read_aloud/ai_playback_controller.js';
 import type {AiPlaybackListener} from '../read_aloud/ai_playback_controller.js';
+import {AiFeedbackState} from '../read_aloud/ai_playback_types.js';
 import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
 import type {LanguageToastElement} from '../read_aloud/language_toast.js';
@@ -116,6 +117,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
       isReadAnythingPinned_: {type: Boolean},
       isHidingContentForTranslation_: {type: Boolean},
       isAiPlaybackActive_: {type: Boolean},
+      aiFeedbackState_: {type: String},
     };
   }
 
@@ -129,6 +131,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   protected accessor hasValidSelection_: boolean = false;
   protected accessor isReadAnythingPinned_: boolean = false;
   protected accessor isAiPlaybackActive_: boolean = false;
+  protected accessor aiFeedbackState_: AiFeedbackState = AiFeedbackState.NONE;
   protected readonly isAiPlaybackUiEnabled_: boolean;
   private isReadAnythingImprovedUiEnabled_: boolean = false;
 
@@ -230,6 +233,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
         this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled();
     this.isAiPlaybackUiEnabled_ = this.aiPlaybackController_.isEnabled();
     this.isAiPlaybackActive_ = this.aiPlaybackController_.isActive();
+    this.aiFeedbackState_ = this.aiPlaybackController_.getFeedbackState();
   }
 
   override connectedCallback() {
@@ -840,10 +844,22 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   onAiPlaybackStateChange(): void {
     this.isAiPlaybackActive_ = this.aiPlaybackController_.isActive();
+    this.aiFeedbackState_ = this.aiPlaybackController_.getFeedbackState();
   }
 
   protected onAiPlaybackToggle_() {
     this.aiPlaybackController_.toggle(this.computeHasContent());
+  }
+
+  protected onAiThumbsUpClick_(event: Event) {
+    event.stopPropagation();
+    this.aiPlaybackController_.submitPositiveFeedback();
+  }
+
+  protected onAiThumbsDownClick_(event: Event) {
+    event.stopPropagation();
+    // TODO(crbug.com/519191810): Open <ai-feedback-dialog> to collect negative
+    // feedback reasons before submitting.
   }
 
   protected onHighlightChange_(event: CustomEvent<{data: number}>) {

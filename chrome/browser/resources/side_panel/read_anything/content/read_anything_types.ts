@@ -190,6 +190,8 @@ export enum ToolbarEvent {
   TRANSLATION_REQUESTED = 'translation-requested',
   SEND_FEEDBACK = 'send-feedback',
   AI_PLAYBACK_TOGGLE = 'ai-playback-toggle',
+  AI_THUMBS_UP = 'ai-thumbs-up-click',
+  AI_THUMBS_DOWN = 'ai-thumbs-down-click',
 }
 
 // The available menu items in Reading mode
