@@ -1823,6 +1823,30 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_UnexpectedBuckets) {
   }
 }
 
+// Tests that under the default feature configuration, an initialized
+// `"Default"` managed profile whose account is also attached to a
+// lexicographically earlier uninitialized profile (`UUID_M < "Default"`, Cohort
+// A from crbug.com/577577623) still sees its managed identity on startup via
+// `IterateOverIdentities()` rather than losing its account (regression test for
+// crbug.com/573292697).
+TEST_F(AccountProfileMapperTest, ShadowedManagedProfileRetainsIdentities) {
+  system_identity_manager_->AddIdentity(gmail_identity1);
+  system_identity_manager_->AddIdentity(google_identity);
+  ConfigureProfile(kPersonalProfileName, {gmail_identity1.gaiaId});
+  ConfigureProfile(kManagedProfileBeforeDefault, {google_identity.gaiaId},
+                   /*initialized=*/false);
+  ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
+                   /*initialized=*/true, base::Time(), google_identity);
+
+  account_profile_mapper_ = std::make_unique<AccountProfileMapper>(
+      system_identity_manager_, profile_manager_.get(),
+      GetApplicationContext()->GetLocalState());
+
+  EXPECT_NSEQ(@[ google_identity ], GetIdentitiesForProfile(kDefaultProfile));
+  EXPECT_NSEQ(@[ gmail_identity1 ],
+              GetIdentitiesForProfile(kPersonalProfileName));
+}
+
 class AccountProfileMapperCleanupTest : public AccountProfileMapperTest {
  protected:
   static constexpr char kStartupStateHistogram[] =
@@ -1888,7 +1912,9 @@ class AccountProfileMapperCleanupTest : public AccountProfileMapperTest {
 };
 
 // Tests that when `kCleanupCorruptedAccountProfileMappings` is disabled,
-// corrupted mappings are left untouched and no cleanup histogram is emitted.
+// corrupted mappings are left untouched, no cleanup histogram is emitted, and
+// `IterateOverIdentities()` still returns `google_identity` for `"Default"`
+// despite `FindProfileNameForGaiaID()` returning the shadowing profile.
 TEST_F(AccountProfileMapperCleanupTest, FeatureDisabled) {
   base::test::ScopedFeatureList disabled_feature_list;
   disabled_feature_list.InitAndDisableFeature(
@@ -1913,6 +1939,9 @@ TEST_F(AccountProfileMapperCleanupTest, FeatureDisabled) {
   EXPECT_EQ(
       account_profile_mapper_->FindProfileNameForGaiaID(google_identity.gaiaId),
       kManagedProfileBeforeDefault);
+  EXPECT_NSEQ(@[ google_identity ], GetIdentitiesForProfile(kDefaultProfile));
+  EXPECT_NSEQ(@[ google_identity ],
+              GetIdentitiesForProfile(kManagedProfileBeforeDefault));
 }
 
 // Tests that `MaybeCleanUpCorruptedProfileMappings` deletes the uninitialized
