@@ -184,9 +184,6 @@ class WebAppInstallFlowBrowserTest : public WebAppBrowserTestBase {
   void AcceptWidgetAndMoveForward(views::Widget* widget) {
     widget->widget_delegate()->AsDialogDelegate()->AcceptDialog();
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_{features::kWebAppInstallDialog};
 };
 
 IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest, SimpleInstallFlow) {

@@ -8,9 +8,9 @@
 
 -All/SoftNavigationTest.LayoutShift/*
 -LayoutInstabilityTest.*
--All/WebAppBrowserTest.PWASizeIsCorrectlyRestored/*
--All/WebAppBrowserTest.SetBounds/*
--All/WebAppBrowserTest.WindowOffsetsClampedToScreen/*
+-WebAppBrowserTest.PWASizeIsCorrectlyRestored
+-WebAppBrowserTest.SetBounds
+-WebAppBrowserTest.WindowOffsetsClampedToScreen
 
 #################################################
 # Also flaky/failing weston and/or other builders

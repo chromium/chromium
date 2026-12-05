@@ -34,10 +34,8 @@ class WebAppFrameToolbarInteractiveUITest
       public testing::WithParamInterface<bool> {
  public:
   WebAppFrameToolbarInteractiveUITest() {
-    feature_list_.InitWithFeatureStates(
-        {{::features::kDesktopPWAsElidedExtensionsMenu,
-          IsExtensionsMenuElided()},
-         {::features::kWebAppInstallDialog, true}});
+    feature_list_.InitWithFeatureState(
+        ::features::kDesktopPWAsElidedExtensionsMenu, IsExtensionsMenuElided());
   }
 
   void LoadAndLaunchExtension() {

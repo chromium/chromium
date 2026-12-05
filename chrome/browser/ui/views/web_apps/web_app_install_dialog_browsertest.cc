@@ -180,10 +180,7 @@ class WebAppInstallDialogBrowserTest
       public testing::WithParamInterface<WebAppInstallDialogTestParams> {
  public:
   WebAppInstallDialogBrowserTest() {
-    // TODO(b/492657940): Remove this once the feature is launched.
-    feature_list_.InitWithFeatures(
-        {features::kWebAppInstallDialog, features::kWebAppInstallDialogWinPin},
-        {});
+    feature_list_.InitAndEnableFeature(features::kWebAppInstallDialogWinPin);
   }
   WebAppInstallDialogBrowserTest(const WebAppInstallDialogBrowserTest&) =
       delete;

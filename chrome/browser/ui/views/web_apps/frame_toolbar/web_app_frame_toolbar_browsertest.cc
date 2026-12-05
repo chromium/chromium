@@ -4560,11 +4560,8 @@ IN_PROC_BROWSER_TEST_F(WebAppFrameToolbarBrowserTest_ScopeExtensionsOriginText,
   }
 }
 
-class WebAppFrameToolbarUninstallButtonTest
-    : public WebAppFrameToolbarBrowserTest_WindowControlsOverlay {
- private:
-  base::test::ScopedFeatureList feature_list_{features::kWebAppInstallDialog};
-};
+using WebAppFrameToolbarUninstallButtonTest =
+    WebAppFrameToolbarBrowserTest_WindowControlsOverlay;
 
 IN_PROC_BROWSER_TEST_F(WebAppFrameToolbarUninstallButtonTest, ButtonExists) {
   const GURL app_url("https://test.org");
