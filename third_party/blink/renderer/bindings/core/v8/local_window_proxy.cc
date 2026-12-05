@@ -111,54 +111,24 @@ LocalDOMWindow* GetOpenerWindowIfSameOrigin(LocalFrame* frame) {
 // To prevent this state-loss, we synchronously inherit runtime feature states
 // from the same-origin opener context just before V8 generates the bindings for
 // the initial context.
-bool MaybeInheritRuntimeFeaturesFromOpener(LocalFrame* frame) {
+void MaybeInheritRuntimeFeaturesFromOpener(LocalFrame* frame) {
   LocalDOMWindow* opener_window = GetOpenerWindowIfSameOrigin(frame);
   if (!opener_window) {
-    return false;
+    return;
   }
 
   auto* target_context =
       frame->DomWindow()->GetRuntimeFeatureStateOverrideContext();
   if (!target_context) {
-    return false;
+    return;
   }
 
-  bool inherited = false;
   if (RuntimeEnabledFeatures::DirectSocketsEnabled(opener_window)) {
     target_context->SetDirectSocketsForceEnabled();
-    inherited = true;
   }
   if (RuntimeEnabledFeatures::SetShapeEnabled(opener_window)) {
     target_context->SetSetShapeForceEnabled();
-    inherited = true;
   }
-  return inherited;
-}
-
-// When a V8 context is created from a pre-compiled V8 Context Snapshot,
-// standard wrapper constructor objects (like Window) are retrieved as quick
-// cache-hits from V8's static PerContextData snapshot.
-//
-// Because V8 gets a cache hit, it entirely bypasses the slow compilation path
-// which would normally run standard properties-installation callbacks. As a
-// result, dynamically-enabled conditional properties (like Direct Sockets or
-// SetShape in an IWA context) are never overlaid onto the restored global
-// Window wrappers.
-//
-// To fix this omission, this helper manually retrieves the restored Window
-// prototype and constructor wrappers from the PerContextData cache, and forces
-// V8 to run the conditional bindings installation for the window.
-void ForceReinstallConditionalFeaturesForWindow(ScriptState* script_state) {
-  V8PerContextData* per_context_data = script_state->PerContextData();
-  v8::Local<v8::Function> interface_object =
-      per_context_data->ConstructorForType(V8Window::GetWrapperTypeInfo());
-  v8::Local<v8::Object> prototype_object =
-      per_context_data->PrototypeForType(V8Window::GetWrapperTypeInfo());
-
-  V8Window::GetWrapperTypeInfo()->InstallConditionalFeatures(
-      script_state->GetContext(), script_state->World(),
-      script_state->GetContext()->Global(), prototype_object, interface_object,
-      v8::Local<v8::Template>());
 }
 
 }  // namespace
@@ -249,6 +219,13 @@ void LocalWindowProxy::Initialize() {
 
   ScriptForbiddenScope::AllowUserAgentScript allow_script;
   v8::HandleScope handle_scope(GetIsolate());
+
+  // Inherit runtime-enabled features from a same-origin opener before creating
+  // the V8 context, wrapping the document, notifying context creation
+  // observers, or installing conditional features, so any wrapper warmup
+  // (including from V8 context snapshots or DidCreateScriptContext callbacks)
+  // sees the updated feature state.
+  MaybeInheritRuntimeFeaturesFromOpener(GetFrame());
 
   CreateContext();
 
@@ -391,22 +368,9 @@ void LocalWindowProxy::InstallConditionalFeatures() {
     V8ContextSnapshot::InstallContextIndependentProps(script_state_);
   }
 
-  // Runtime feature states must be inherited from the opener BEFORE the
-  // unconditional Window wrapper warmup compilation below so that non-snapshot
-  // builds (like ChromeOS) compile the constructor with active features.
-  bool runtime_features_inherited =
-      MaybeInheritRuntimeFeaturesFromOpener(GetFrame());
-
   V8PerContextData* per_context_data = script_state_->PerContextData();
   std::ignore =
       per_context_data->ConstructorForType(V8Window::GetWrapperTypeInfo());
-
-  // On snapshot-based builds, the warmup above gets a cache hit on the
-  // pre-compiled feature-less wrapper. We must force-reinstall the conditional
-  // features AFTER warmup.
-  if (context_was_created_from_snapshot_ && runtime_features_inherited) {
-    ForceReinstallConditionalFeaturesForWindow(script_state_);
-  }
 
   // Inform V8 that origin trial information is now connected with the context,
   // and V8 can extend the context with origin trial features.

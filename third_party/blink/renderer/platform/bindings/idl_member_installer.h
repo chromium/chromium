@@ -36,7 +36,9 @@ class PLATFORM_EXPORT IDLMemberInstaller final {
     kNonMainWorlds = 1 << 1,
     kAllWorlds = kMainWorld | kNonMainWorlds,
   };
-  // v8::Signature check against the receiver object
+  // v8::Signature check against the receiver object. When `kCheck` is used on
+  // non-interface locations (`kInstance` or `kPrototype`), `signature` must be
+  // non-empty.
   enum class FlagReceiverCheck {
     kCheck,
     kDoNotCheck,

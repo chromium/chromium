@@ -6,6 +6,7 @@
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
+#include "build/build_config.h"
 #include "third_party/blink/public/web/web_navigation_params.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
@@ -18,6 +19,7 @@
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/runtime_feature_state/runtime_feature_state_override_context.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "v8/include/v8-context.h"
@@ -359,6 +361,109 @@ TEST_F(WindowProxyTest,
           BackForwardCacheAware::kAllow);
   EXPECT_NE(initial_iso_context, ChildContext(*isolated_world));
   ExpectCreationContext(initial_iso_context, style);
+}
+
+// Main-world receiver brand-check coverage lives in
+// external/wpt/direct-sockets/window-open-brand-check.https.html; keep this
+// unit test for isolated worlds, which are not accessible from WPT.
+TEST_F(WindowProxyTest,
+       IsolatedWorldInheritedRuntimeFeaturesPreserveReceiverSignature) {
+  SimRequest main_resource("https://example.com/index.html", "text/html");
+  LoadURL("https://example.com/index.html");
+  main_resource.Complete("<!DOCTYPE html><html><body></body></html>");
+
+  RuntimeFeatureStateOverrideContext* override_context =
+      Window().GetRuntimeFeatureStateOverrideContext();
+  ASSERT_NE(nullptr, override_context);
+  override_context->SetDirectSocketsForceEnabled();
+
+  v8::Isolate* isolate = Window().GetIsolate();
+  v8::HandleScope scope(isolate);
+
+  const int32_t kIsolatedWorldId = 42;
+  v8::Local<v8::Value> isolated_world_result =
+      MainFrame().ExecuteScriptInIsolatedWorldAndReturnValue(
+          kIsolatedWorldId,
+          WebScriptSource(
+              R"JS(
+        (() => {
+          const child = window.open('');
+          if (!child) {
+            return 'failed to open child window in isolated world';
+          }
+          try {
+              )JS"
+#if !BUILDFLAG(IS_ANDROID)
+              // DirectSockets WebIDL interfaces are excluded on Android builds.
+              R"JS(
+            if (typeof child.TCPSocket !== 'function') {
+              return 'missing inherited TCPSocket in isolated world';
+            }
+              )JS"
+#endif
+              R"JS(
+            const cookieStoreGetter =
+                Object.getOwnPropertyDescriptor(child, 'cookieStore')?.get;
+            const onDeviceMotionDesc =
+                Object.getOwnPropertyDescriptor(child, 'ondevicemotion');
+            const fetchLaterFn = child.fetchLater;
+            if (typeof cookieStoreGetter !== 'function' ||
+                !onDeviceMotionDesc?.get || !onDeviceMotionDesc?.set ||
+                typeof fetchLaterFn !== 'function') {
+              return 'missing isolated world Window members';
+            }
+            if (cookieStoreGetter.call(child) !== null) {
+              return 'valid isolated world cookieStore getter failed';
+            }
+            const handler = () => {};
+            onDeviceMotionDesc.set.call(child, handler);
+            if (onDeviceMotionDesc.get.call(child) !== handler) {
+              return 'valid isolated world ondevicemotion accessor failed';
+            }
+            onDeviceMotionDesc.set.call(child, null);
+
+            const invalidReceivers = [
+              ['empty_object', {}],
+              ['plain_object', {a: 1}],
+              ['proto_chain_object', Object.create(child)],
+              ['document', child.document],
+            ];
+            for (const [receiverName, receiver] of invalidReceivers) {
+              const checks = [
+                ['cookieStore.get', () => cookieStoreGetter.call(receiver)],
+                ['ondevicemotion.get',
+                 () => onDeviceMotionDesc.get.call(receiver)],
+                ['ondevicemotion.set',
+                 () => onDeviceMotionDesc.set.call(receiver, null)],
+                ['fetchLater',
+                 () => fetchLaterFn.call(receiver, 'https://example.com/')],
+              ];
+              for (const [memberName, fn] of checks) {
+                let threwTypeError = false;
+                try {
+                  fn();
+                } catch (e) {
+                  threwTypeError = e instanceof child.TypeError;
+                }
+                if (!threwTypeError) {
+                  return 'missing TypeError for ' + memberName + ' on ' +
+                         receiverName;
+                }
+              }
+            }
+            return 'OK';
+          } catch (unexpected) {
+            return 'UNEXPECTED: ' + unexpected;
+          } finally {
+            child.close();
+          }
+        })()
+      )JS"),
+          BackForwardCacheAware::kAllow);
+  ASSERT_FALSE(isolated_world_result.IsEmpty());
+  ASSERT_TRUE(isolated_world_result->IsString());
+  EXPECT_EQ("OK",
+            ToCoreString(isolate, isolated_world_result.As<v8::String>()));
 }
 
 }  // namespace

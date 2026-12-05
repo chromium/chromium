@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/bindings/idl_member_installer.h"
 
+#include "base/check.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/bindings/v8_private_property.h"
@@ -21,6 +22,21 @@ bool DoesWorldMatch(const Config& config, const DOMWrapperWorld& world) {
       world.IsMainWorld() ? IDLMemberInstaller::FlagWorld::kMainWorld
                           : IDLMemberInstaller::FlagWorld::kNonMainWorlds);
   return config.world & world_bit;
+}
+
+template <typename Config>
+v8::Local<v8::Signature> ResolveSignature(
+    const Config& config,
+    IDLMemberInstaller::FlagLocation location,
+    v8::Local<v8::Signature> signature) {
+  if (static_cast<IDLMemberInstaller::FlagReceiverCheck>(
+          config.receiver_check) ==
+          IDLMemberInstaller::FlagReceiverCheck::kDoNotCheck ||
+      location == IDLMemberInstaller::FlagLocation::kInterface) {
+    return v8::Local<v8::Signature>();
+  }
+  CHECK(!signature.IsEmpty());
+  return signature;
 }
 
 template <v8::ExceptionContext kind, typename Config>
@@ -213,11 +229,7 @@ void InstallAttribute(v8::Isolate* isolate,
 
   IDLMemberInstaller::FlagLocation location =
       static_cast<IDLMemberInstaller::FlagLocation>(config.location);
-  if (static_cast<IDLMemberInstaller::FlagReceiverCheck>(
-          config.receiver_check) ==
-          IDLMemberInstaller::FlagReceiverCheck::kDoNotCheck ||
-      location == IDLMemberInstaller::FlagLocation::kInterface)
-    signature = v8::Local<v8::Signature>();
+  signature = ResolveSignature(config, location, signature);
 
   StringView property_name_as_view(config.property_name);
   v8::Local<v8::String> property_name =
@@ -274,11 +286,7 @@ void InstallAttribute(v8::Isolate* isolate,
 
   IDLMemberInstaller::FlagLocation location =
       static_cast<IDLMemberInstaller::FlagLocation>(config.location);
-  if (static_cast<IDLMemberInstaller::FlagReceiverCheck>(
-          config.receiver_check) ==
-          IDLMemberInstaller::FlagReceiverCheck::kDoNotCheck ||
-      location == IDLMemberInstaller::FlagLocation::kInterface)
-    signature = v8::Local<v8::Signature>();
+  signature = ResolveSignature(config, location, signature);
 
   StringView name_as_view(config.property_name);
   v8::Local<v8::String> property_name = V8AtomicString(isolate, name_as_view);
@@ -334,11 +342,7 @@ void InstallOperation(v8::Isolate* isolate,
 
   IDLMemberInstaller::FlagLocation location =
       static_cast<IDLMemberInstaller::FlagLocation>(config.location);
-  if (static_cast<IDLMemberInstaller::FlagReceiverCheck>(
-          config.receiver_check) ==
-          IDLMemberInstaller::FlagReceiverCheck::kDoNotCheck ||
-      location == IDLMemberInstaller::FlagLocation::kInterface)
-    signature = v8::Local<v8::Signature>();
+  signature = ResolveSignature(config, location, signature);
 
   v8::Local<v8::String> property_name =
       V8AtomicString(isolate, config.property_name);
@@ -385,11 +389,7 @@ void InstallOperation(v8::Isolate* isolate,
 
   IDLMemberInstaller::FlagLocation location =
       static_cast<IDLMemberInstaller::FlagLocation>(config.location);
-  if (static_cast<IDLMemberInstaller::FlagReceiverCheck>(
-          config.receiver_check) ==
-          IDLMemberInstaller::FlagReceiverCheck::kDoNotCheck ||
-      location == IDLMemberInstaller::FlagLocation::kInterface)
-    signature = v8::Local<v8::Signature>();
+  signature = ResolveSignature(config, location, signature);
 
   v8::Local<v8::String> property_name =
       V8AtomicString(isolate, config.property_name);

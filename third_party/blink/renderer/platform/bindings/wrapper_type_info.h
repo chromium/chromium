@@ -33,6 +33,7 @@
 
 #include <type_traits>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "gin/public/wrapper_info.h"
@@ -162,6 +163,7 @@ struct PLATFORM_EXPORT WrapperTypeInfo final
       v8::Local<v8::Object> prototype_object,
       v8::Local<v8::Object> interface_object,
       v8::Local<v8::Template> interface_template) const {
+    CHECK(!interface_template.IsEmpty());
     if (!install_context_dependent_props_func)
       return;
 
