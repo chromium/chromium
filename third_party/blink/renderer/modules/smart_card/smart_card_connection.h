@@ -69,6 +69,9 @@ class MODULES_EXPORT SmartCardConnection final : public ScriptWrappable,
       ExceptionState& exception_state);
   // Called by SmartCardContext
   void OnOperationInProgressCleared();
+  bool IsConnected() const;
+  void MarkDisconnectedForContextRelease();
+  void FinishContextRelease();
 
   void OnTransactionCallbackDone(
       device::mojom::blink::SmartCardDisposition disposition);
@@ -108,6 +111,7 @@ class MODULES_EXPORT SmartCardConnection final : public ScriptWrappable,
 
   class TransactionState;
   Member<TransactionState> transaction_state_;
+  bool disconnected_for_context_release_ = false;
 };
 
 }  // namespace blink

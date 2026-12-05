@@ -479,6 +479,31 @@ void SmartCardConnection::OnOperationInProgressCleared() {
   EndTransaction(transaction_state_->TakePendingEnd());
 }
 
+// Whether this.[[comm]] is non-null:
+// https://wicg.github.io/web-smart-card/#smartcardconnection-comm
+bool SmartCardConnection::IsConnected() const {
+  return !disconnected_for_context_release_ && connection_.is_bound();
+}
+
+// https://wicg.github.io/web-smart-card/#smartcardcontext-release
+// Step 6.5: Set connection.[[comm]] to null.
+void SmartCardConnection::MarkDisconnectedForContextRelease() {
+  CHECK(!disconnected_for_context_release_);
+  disconnected_for_context_release_ = true;
+}
+
+// Closes the connection's Mojo pipes for SmartCardContext.release(), while
+// keeping `transaction_state_` non-null so `EndTransaction()` rejects
+// `startTransaction()` with "InvalidStateError" once its callback settles:
+// https://wicg.github.io/web-smart-card/#smartcardconnection-end-the-transaction
+void SmartCardConnection::FinishContextRelease() {
+  CHECK(disconnected_for_context_release_);
+  connection_.reset();
+  if (transaction_state_) {
+    transaction_state_->Reset();
+  }
+}
+
 void SmartCardConnection::OnTransactionCallbackDone(
     SmartCardDisposition disposition) {
   if (!transaction_state_) {
@@ -542,7 +567,9 @@ void SmartCardConnection::ClearOperationInProgress(
 
 bool SmartCardConnection::EnsureConnection(
     ExceptionState& exception_state) const {
-  if (!connection_.is_bound()) {
+  // Rejects if this.[[comm]] is null:
+  // https://wicg.github.io/web-smart-card/#smartcardconnection-comm
+  if (!IsConnected()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       kDisconnected);
     return false;
@@ -745,18 +772,27 @@ void SmartCardConnection::CleanupTransactionState() {
   transaction_state_ = nullptr;
 }
 
+// https://wicg.github.io/web-smart-card/#smartcardconnection-end-the-transaction
 void SmartCardConnection::EndTransaction(SmartCardDisposition disposition) {
+  // 1. Assert: connection.[[context]].[[operationInProgress]] is false.
   CHECK(!smart_card_context_->IsOperationInProgress());
+  // 2. Assert: connection.[[transactionState]] is not null.
   CHECK(transaction_state_);
 
-  if (!connection_.is_bound()) {
+  // 5. If connection.[[comm]] is null:
+  if (!IsConnected()) {
+    // 5.1. Reject transactionPromise with an "InvalidStateError" DOMException.
     transaction_state_->RejectStartTransaction(
         DOMExceptionCode::kInvalidStateError,
         "Cannot end transaction with an invalid connection.");
+    // 5.2. Set connection.[[transactionState]] to null.
     CleanupTransactionState();
+    // 5.3. Return.
     return;
   }
 
+  // 6-7. Set [[operationInProgress]] to true and call
+  //      connection.[[comm]].EndTransaction() in parallel.
   transaction_state_->EndTransaction(
       disposition, BindOnce(&SmartCardConnection::OnEndTransactionDone,
                             WrapPersistent(this)));

@@ -116,7 +116,9 @@ class MODULES_EXPORT SmartCardContext final : public ScriptWrappable,
                      device::mojom::blink::SmartCardConnectResultPtr result);
 
   HeapMojoRemote<device::mojom::blink::SmartCardContext> scard_context_;
-  // The currently ongoing request, if any.
+  // The currently ongoing request, if any. Non-null while
+  // SmartCardContext.[[operationInProgress]] is true:
+  // https://wicg.github.io/web-smart-card/#smartcardcontext-operationinprogress
   Member<ScriptPromiseResolverBase> request_;
 
   // Whether request_ comes from a blink::SmartCardConnection.
@@ -126,6 +128,8 @@ class MODULES_EXPORT SmartCardContext final : public ScriptWrappable,
   // https://wicg.github.io/web-smart-card/#smartcardcontext-connections
   HeapLinkedHashSet<WeakMember<SmartCardConnection>> connections_;
 
+  // SmartCardContext.[[activeReaderTransactions]]:
+  // https://wicg.github.io/web-smart-card/#smartcardcontext-activereadertransactions
   // The connection that currently has an active transaction on a given reader.
   // It uses WeakMember to avoid preventing garbage collection of connections
   // that are no longer referenced by JS, although a pending transaction promise

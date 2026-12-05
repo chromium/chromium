@@ -208,13 +208,39 @@ ScriptPromise<SmartCardConnectResult> SmartCardContext::connect(
   return resolver->Promise();
 }
 
+// https://wicg.github.io/web-smart-card/#smartcardcontext-release
 ScriptPromise<IDLUndefined> SmartCardContext::release(
     ScriptState* script_state,
     ExceptionState& exception_state) {
-  // TODO(crbug.com/573866986): Implement.
-  exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
-                                    "Not implemented.");
-  return EmptyPromise();
+  // 1. If this.[[operationInProgress]] is true, return a promise rejected with
+  //    an "InvalidStateError" DOMException.
+  // 2. If this.[[resourceManager]] is null, return a promise rejected with an
+  //    "InvalidStateError" DOMException.
+  if (!EnsureNoOperationInProgress(exception_state) ||
+      !EnsureMojoConnection(exception_state)) {
+    return EmptyPromise();
+  }
+
+  // 3-4. Set this.[[resourceManager]] to null. Closing the pipe makes the
+  //      browser release the PC/SC context without reporting the outcome.
+  scard_context_.reset();
+
+  // 5-6. Set connection.[[comm]] to null for each open connection.
+  for (const auto& connection : connections_) {
+    if (!connection->IsConnected()) {
+      continue;
+    }
+    connection->MarkDisconnectedForContextRelease();
+    connection->FinishContextRelease();
+  }
+
+  // 7. Clear this.[[activeReaderTransactions]].
+  active_reader_transactions_.clear();
+
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+      script_state, exception_state.GetContext());
+  resolver->Resolve();
+  return resolver->Promise();
 }
 
 void SmartCardContext::Trace(Visitor* visitor) const {

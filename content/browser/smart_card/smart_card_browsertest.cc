@@ -345,7 +345,7 @@ class SmartCardTest : public ContentBrowserTest {
   std::unique_ptr<SmartCardTestContentBrowserClient> test_client_;
 
   base::test::ScopedFeatureList scoped_feature_list_{
-      blink::features::kSmartCard};
+      {blink::features::kSmartCard, blink::features::kSmartCardContextRelease}};
 
  protected:
   base::HistogramTester histogram_tester_;
@@ -2469,6 +2469,68 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, TransactionBlocksConnect) {
 
       return connectRejected ? "ok" : "context.connect() should have failed";
     })())"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, Release) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+
+  // The PC/SC context is released by closing its pipe. The page keeps the
+  // SmartCardContext alive, so garbage collection can't be what closes it.
+  TestFuture<void> context_disconnected;
+  EXPECT_CALL(mock_context_factory, ContextDisconnected())
+      .WillOnce(base::test::InvokeFuture(context_disconnected));
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      const context = await navigator.smartCard.establishContext();
+      window.scContext = context;
+      const releaseResult = await context.release();
+      if (releaseResult !== undefined) {
+        return `unexpected release result: ${releaseResult}`;
+      }
+
+      const checkUnavailable = async (op, label) => {
+        try {
+          await op();
+          return `${label} should have rejected`;
+        } catch (e) {
+          if (e.name !== 'InvalidStateError' ||
+              !e.message.endsWith('Context unavailable.')) {
+            return `${label}: ${e.name}, ${e.message}`;
+          }
+        }
+        return null;
+      };
+
+      const checks = [
+        [() => context.listReaders(), 'listReaders'],
+        [
+          () => context.getStatusChange(
+              [{readerName: 'Fake reader', currentState: {}}]),
+          'getStatusChange'
+        ],
+        [
+          () => context.connect(
+              'Fake reader', 'shared', {preferredProtocols: ['t1']}),
+          'connect'
+        ],
+        [() => context.release(), 'second release'],
+      ];
+
+      for (const [op, label] of checks) {
+        const err = await checkUnavailable(op, label);
+        if (err) {
+          return err;
+        }
+      }
+
+      return 'ok';
+    })())js"));
+
+  EXPECT_TRUE(context_disconnected.Wait());
 }
 
 }  // namespace content
