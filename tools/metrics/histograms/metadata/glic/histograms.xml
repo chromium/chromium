@@ -1785,6 +1785,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 
 <histogram name="Glic.Preferences.{Preference}" enum="BooleanEnabled"
     expires_after="2027-04-11">
+<!-- Allowed unsplittable: Browser/profile-wide Glic settings recorded once at profile initialization, independent of active provider. -->
+
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -1792,6 +1794,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     per profile initialization. This logs whether the setting to {Preference} is
     enabled.
   </summary>
+<!-- LINT.IfChange(GlicProfilePreferences) -->
+
   <token key="Preference">
     <variant name="ActuationOnWeb" summary="let Chrome auto-browse"/>
     <variant name="DefaultTabContextEnabled"
@@ -1804,7 +1808,11 @@ ApiRequestType variants; see go/geic-metrics-split. -->
                  shortcut"/>
     <variant name="MicrophoneEnabled" summary="use the microphone"/>
     <variant name="PinnedToTabstrip" summary="show Glic in tab the strip"/>
+    <variant name="ShakeTriggerEnabled"
+        summary="shake the cursor to select from the screen"/>
   </token>
+<!-- LINT.ThenChange(//chrome/browser/glic/glic_metrics.cc:GlicProfilePreferences) -->
+
 </histogram>
 
 <histogram name="Glic.PrewarmingFre.{PrewarmDisposition}PreloadFreForSource"

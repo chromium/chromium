@@ -78,6 +78,7 @@ void GlicMetrics::RecordGlicProfilePreferences() {
   PrefService* profile_prefs = profile_->GetPrefs();
   PrefService* local_state = g_browser_process->local_state();
 
+  // LINT.IfChange(GlicProfilePreferences)
   base::UmaHistogramBoolean(
       "Glic.Preferences.PinnedToTabstrip",
       profile_prefs->GetBoolean(prefs::kGlicPinnedToTabstrip));
@@ -101,6 +102,7 @@ void GlicMetrics::RecordGlicProfilePreferences() {
       profile_prefs->GetBoolean(prefs::kGlicShakeTriggerEnabled));
   base::UmaHistogramBoolean("Glic.Preferences.ActuationOnWeb",
                             enabling_->GetUserEnabledActuationOnWeb());
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/histograms.xml:GlicProfilePreferences)
 
 #if !BUILDFLAG(IS_ANDROID)
   HostContentSettingsMap* settings_map =
