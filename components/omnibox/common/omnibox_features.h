@@ -171,9 +171,6 @@ BASE_DECLARE_FEATURE(kOmniboxFuseboxPopupVariations);
 
 // Enables Fusebox user education features on Android.
 BASE_DECLARE_FEATURE(kOmniboxFuseboxUserEdModelSubtitles);
-BASE_DECLARE_FEATURE(kOmniboxFuseboxUserEdPlusButtonIph);
-BASE_DECLARE_FEATURE(kOmniboxFuseboxUserEdTabPickerIph);
-BASE_DECLARE_FEATURE(kOmniboxFuseboxUserEdFakeboxAnimation);
 BASE_DECLARE_FEATURE(kOmniboxFuseboxUserEdGuidedTour);
 
 // Navigation experiments.

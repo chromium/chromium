@@ -186,21 +186,6 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_FUSEBOX_USER_ED_MODEL_SUBTITLES,
                     FeatureState.DISABLED_IN_PROD);
 
-    public static final CachedFlag sFuseboxUserEdPlusButtonIph =
-            newFlag(
-                    OmniboxFeatureList.OMNIBOX_FUSEBOX_USER_ED_PLUS_BUTTON_IPH,
-                    FeatureState.DISABLED_IN_PROD);
-
-    public static final CachedFlag sFuseboxUserEdTabPickerIph =
-            newFlag(
-                    OmniboxFeatureList.OMNIBOX_FUSEBOX_USER_ED_TAB_PICKER_IPH,
-                    FeatureState.DISABLED_IN_PROD);
-
-    public static final CachedFlag sFuseboxUserEdFakeboxAnimation =
-            newFlag(
-                    OmniboxFeatureList.OMNIBOX_FUSEBOX_USER_ED_FAKEBOX_ANIMATION,
-                    FeatureState.DISABLED_IN_PROD);
-
     public static final CachedFlag sFuseboxUserEdGuidedTour =
             newFlag(
                     OmniboxFeatureList.OMNIBOX_FUSEBOX_USER_ED_GUIDED_TOUR,
