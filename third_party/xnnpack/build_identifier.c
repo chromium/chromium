@@ -8,8 +8,14 @@
 //   Generator: generate_build_identifier
 //
 // The following inputs were used to generate this file.
+// - external/xnnpack+/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-25p16c-minmax-avx512skx-acc2.c
+// - external/xnnpack+/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-3p16c-minmax-avx512skx.c
+// - external/xnnpack+/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-4p16c-minmax-avx512skx.c
+// - external/xnnpack+/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-9p16c-minmax-avx512skx.c
 // - external/xnnpack+/src/bf16-f32-gemm/gen/bf16-f32-gemm-11x32c2-minmax-asm-amd64-avx512bf16-broadcast.S
 // - external/xnnpack+/src/bf16-f32-gemm/gen/bf16-f32-gemm-1x32c2-minmax-asm-amd64-avx512bf16-broadcast.S
+// - external/xnnpack+/src/bf16-f32-igemm/gen/bf16-f32-igemm-1x32c2-minmax-avx512bf16-broadcast.c
+// - external/xnnpack+/src/bf16-f32-igemm/gen/bf16-f32-igemm-7x32c2-minmax-avx512bf16-broadcast.c
 // - external/xnnpack+/src/bf16-f32-vcvt/gen/bf16-f32-vcvt-avx2-u16.c
 // - external/xnnpack+/src/bf16-f32-vcvt/gen/bf16-f32-vcvt-avx512skx-u16.c
 // - external/xnnpack+/src/bf16-f32-vcvt/gen/bf16-f32-vcvt-scalar-u2.c
@@ -106,6 +112,10 @@
 // - external/xnnpack+/src/f16-f32acc-igemm/gen/f16-f32acc-igemm-4x16-minmax-f16c-broadcast.c
 // - external/xnnpack+/src/f16-f32acc-igemm/gen/f16-f32acc-igemm-4x16-minmax-fma3-broadcast.c
 // - external/xnnpack+/src/f16-f32acc-igemm/gen/f16-f32acc-igemm-5x64-minmax-avx512skx-broadcast.c
+// - external/xnnpack+/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-avx2-rr1-p2-u32.c
+// - external/xnnpack+/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-avx512f-rr1-p2-u16.c
+// - external/xnnpack+/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-f16c-rr1-p2-u8.c
+// - external/xnnpack+/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-scalar-rr1-p2-u1.c
 // - external/xnnpack+/src/f16-f32acc-rdsum/gen/f16-f32acc-rdsum-7p7x-minmax-avx512skx-u64.c
 // - external/xnnpack+/src/f16-f32acc-rdsum/gen/f16-f32acc-rdsum-7p7x-minmax-f16c-u32.c
 // - external/xnnpack+/src/f16-f32acc-rdsum2/gen/f16-f32acc-rdsum2-7p7x-avx512skx.c
@@ -129,7 +139,8 @@
 // - external/xnnpack+/src/f16-qs8-vcvt/gen/f16-qs8-vcvt-scalar-imagic-u4.c
 // - external/xnnpack+/src/f16-qu8-vcvt/gen/f16-qu8-vcvt-avx512skx-u128.c
 // - external/xnnpack+/src/f16-qu8-vcvt/gen/f16-qu8-vcvt-scalar-imagic-u4.c
-// - external/xnnpack+/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-avx2-rr1-p2-u32.c
+// - external/xnnpack+/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-avx512fp16-rr2-p2-u32.c
+// - external/xnnpack+/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-scalar-rr2-p2-u1.c
 // - external/xnnpack+/src/f16-rdminmax/gen/f16-rdmax-2p2x-scalar-u2.c
 // - external/xnnpack+/src/f16-rdminmax/gen/f16-rdmin-2p2x-scalar-u2.c
 // - external/xnnpack+/src/f16-rminmax/f16-rmax-f16c-u32.c
@@ -1215,10 +1226,10 @@
 #include <string.h>
 
 static const uint8_t xnn_build_identifier[] = {
-   15, 181, 218, 167,  17, 198, 137, 117,
-  162, 175, 211,  58, 247, 199,  81,  93,
-  120, 128, 102,  88, 208,  43,  73,  54,
-  121, 187, 208,  54, 221, 170, 204, 171
+  199, 131,  80,  97, 172, 149, 135, 112,
+   97, 173, 197, 190, 150,  80, 192, 188,
+  107, 254, 136,  77, 102, 145, 196,  43,
+  172, 109, 227,   6,  90, 215, 240, 179
 };
 
 size_t xnn_experimental_get_build_identifier_size() {

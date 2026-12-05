@@ -51,6 +51,8 @@ config("xnnpack_private_config") {
 if (current_cpu == "x64" || current_cpu == "x86") {
   if (build_with_chromium) {
     xnnpack_deps = [
+      ":bf16-f32-dwconv_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl",
+      ":bf16-f32-igemm_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512bf16",
       ":bf16-f32-vcvt_f16c-fma-avx2",
       ":bf16-f32-vcvt_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl",
       ":bf16-f32-vcvt_x64",
@@ -85,6 +87,10 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-f32acc-igemm_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl",
       ":f16-f32acc-igemm_f16c-fma-no-avx2",
       ":f16-f32acc-igemm_f16c-no-avx2-no-fma",
+      ":f16-f32acc-raddstoreexpminusmax_avx512f",
+      ":f16-f32acc-raddstoreexpminusmax_f16c-fma-avx2",
+      ":f16-f32acc-raddstoreexpminusmax_f16c-no-avx2-no-fma",
+      ":f16-f32acc-raddstoreexpminusmax_x64",
       ":f16-f32acc-rdsum2_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl",
       ":f16-f32acc-rdsum2_f16c-no-avx2-no-fma",
       ":f16-f32acc-rdsum_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl",
@@ -104,7 +110,8 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-qs8-vcvt_x64",
       ":f16-qu8-vcvt_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl",
       ":f16-qu8-vcvt_x64",
-      ":f16-raddstoreexpminusmax_f16c-fma-avx2",
+      ":f16-raddstoreexpminusmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512fp16",
+      ":f16-raddstoreexpminusmax_x64",
       ":f16-rdminmax_x64",
       ":f16-rminmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl",
       ":f16-rminmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512fp16",
@@ -672,6 +679,8 @@ if (current_cpu == "x64" || current_cpu == "x86") {
 
   if (build_with_internal_optimization_guide) {
     xnnpack_standalone_deps = [
+      ":bf16-f32-dwconv_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone",
+      ":bf16-f32-igemm_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512bf16_standalone",
       ":bf16-f32-vcvt_f16c-fma-avx2_standalone",
       ":bf16-f32-vcvt_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone",
       ":bf16-f32-vcvt_x64_standalone",
@@ -706,6 +715,10 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-f32acc-igemm_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone",
       ":f16-f32acc-igemm_f16c-fma-no-avx2_standalone",
       ":f16-f32acc-igemm_f16c-no-avx2-no-fma_standalone",
+      ":f16-f32acc-raddstoreexpminusmax_avx512f_standalone",
+      ":f16-f32acc-raddstoreexpminusmax_f16c-fma-avx2_standalone",
+      ":f16-f32acc-raddstoreexpminusmax_f16c-no-avx2-no-fma_standalone",
+      ":f16-f32acc-raddstoreexpminusmax_x64_standalone",
       ":f16-f32acc-rdsum2_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone",
       ":f16-f32acc-rdsum2_f16c-no-avx2-no-fma_standalone",
       ":f16-f32acc-rdsum_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone",
@@ -725,7 +738,8 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-qs8-vcvt_x64_standalone",
       ":f16-qu8-vcvt_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone",
       ":f16-qu8-vcvt_x64_standalone",
-      ":f16-raddstoreexpminusmax_f16c-fma-avx2_standalone",
+      ":f16-raddstoreexpminusmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512fp16_standalone",
+      ":f16-raddstoreexpminusmax_x64_standalone",
       ":f16-rdminmax_x64_standalone",
       ":f16-rminmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512fp16_standalone",
       ":f16-rminmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone",
@@ -1293,6 +1307,10 @@ if (current_cpu == "x64" || current_cpu == "x86") {
 } else if (current_cpu == "arm64") {
   if (build_with_chromium) {
     xnnpack_deps = [
+      ":bf16-f32-dwconv_arch=armv8.2-a+bf16",
+      ":bf16-f32-gemm_arch=armv8.2-a+bf16",
+      ":bf16-f32-gemm_arm64",
+      ":bf16-f32-igemm_arch=armv8.2-a+bf16",
       ":bf16-f32-vcvt_arm64",
       ":bf16-qs8-vcvt_arm64",
       ":bf16-qu8-vcvt_arm64",
@@ -1309,6 +1327,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-dwconv_arch=armv8.2-a+fp16",
       ":f16-dwconv_arm64",
       ":f16-f32-vcvt_arm64",
+      ":f16-f32acc-raddstoreexpminusmax_arm64",
       ":f16-f32acc-rdsum2_arch=armv8.2-a+fp16",
       ":f16-f32acc-rdsum_arch=armv8.2-a+fp16",
       ":f16-f32acc-rsum2_arch=armv8.2-a+fp16",
@@ -1324,6 +1343,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-qs8-vcvt_arm64",
       ":f16-qu8-vcvt_arm64",
       ":f16-raddstoreexpminusmax_arch=armv8.2-a+fp16",
+      ":f16-raddstoreexpminusmax_arm64",
       ":f16-rdminmax_arch=armv8.2-a+fp16",
       ":f16-rdminmax_arm64",
       ":f16-rminmax_arch=armv8.2-a+fp16",
@@ -1553,6 +1573,10 @@ if (current_cpu == "x64" || current_cpu == "x86") {
 
   if (build_with_internal_optimization_guide) {
     xnnpack_standalone_deps = [
+      ":bf16-f32-dwconv_arch=armv8.2-a+bf16_standalone",
+      ":bf16-f32-gemm_arch=armv8.2-a+bf16_standalone",
+      ":bf16-f32-gemm_arm64_standalone",
+      ":bf16-f32-igemm_arch=armv8.2-a+bf16_standalone",
       ":bf16-f32-vcvt_arm64_standalone",
       ":bf16-qs8-vcvt_arm64_standalone",
       ":bf16-qu8-vcvt_arm64_standalone",
@@ -1569,6 +1593,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-dwconv_arch=armv8.2-a+fp16_standalone",
       ":f16-dwconv_arm64_standalone",
       ":f16-f32-vcvt_arm64_standalone",
+      ":f16-f32acc-raddstoreexpminusmax_arm64_standalone",
       ":f16-f32acc-rdsum2_arch=armv8.2-a+fp16_standalone",
       ":f16-f32acc-rdsum_arch=armv8.2-a+fp16_standalone",
       ":f16-f32acc-rsum2_arch=armv8.2-a+fp16_standalone",
@@ -1584,6 +1609,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-qs8-vcvt_arm64_standalone",
       ":f16-qu8-vcvt_arm64_standalone",
       ":f16-raddstoreexpminusmax_arch=armv8.2-a+fp16_standalone",
+      ":f16-raddstoreexpminusmax_arm64_standalone",
       ":f16-rdminmax_arch=armv8.2-a+fp16_standalone",
       ":f16-rdminmax_arm64_standalone",
       ":f16-rminmax_arch=armv8.2-a+fp16_standalone",
@@ -1826,6 +1852,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-dwconv_riscv64",
       ":f16-f32-vcvt_arch=rv64gc_zvfh-abi=lp64d",
       ":f16-f32-vcvt_riscv64",
+      ":f16-f32acc-raddstoreexpminusmax_riscv64",
       ":f16-f32acc-rdsum2_arch=rv64gc_zvfh-abi=lp64d",
       ":f16-f32acc-rdsum_arch=rv64gc_zvfh-abi=lp64d",
       ":f16-f32acc-rsum2_arch=rv64gc_zvfh-abi=lp64d",
@@ -1838,6 +1865,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-qu8-vcvt_arch=rv64gc_zvfh-abi=lp64d",
       ":f16-qu8-vcvt_riscv64",
       ":f16-raddstoreexpminusmax_arch=rv64gc_zvfh-abi=lp64d",
+      ":f16-raddstoreexpminusmax_riscv64",
       ":f16-rdminmax_arch=rv64gc_zvfh-abi=lp64d",
       ":f16-rdminmax_riscv64",
       ":f16-rminmax_arch=rv64gc_zvfh-abi=lp64d",
@@ -2099,6 +2127,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-dwconv_riscv64_standalone",
       ":f16-f32-vcvt_arch=rv64gc_zvfh-abi=lp64d_standalone",
       ":f16-f32-vcvt_riscv64_standalone",
+      ":f16-f32acc-raddstoreexpminusmax_riscv64_standalone",
       ":f16-f32acc-rdsum2_arch=rv64gc_zvfh-abi=lp64d_standalone",
       ":f16-f32acc-rdsum_arch=rv64gc_zvfh-abi=lp64d_standalone",
       ":f16-f32acc-rsum2_arch=rv64gc_zvfh-abi=lp64d_standalone",
@@ -2111,6 +2140,7 @@ if (current_cpu == "x64" || current_cpu == "x86") {
       ":f16-qu8-vcvt_arch=rv64gc_zvfh-abi=lp64d_standalone",
       ":f16-qu8-vcvt_riscv64_standalone",
       ":f16-raddstoreexpminusmax_arch=rv64gc_zvfh-abi=lp64d_standalone",
+      ":f16-raddstoreexpminusmax_riscv64_standalone",
       ":f16-rdminmax_arch=rv64gc_zvfh-abi=lp64d_standalone",
       ":f16-rdminmax_riscv64_standalone",
       ":f16-rminmax_arch=rv64gc_zvfh-abi=lp64d_standalone",
@@ -2465,6 +2495,166 @@ if (build_with_internal_optimization_guide) {
 }
 
 if (current_cpu == "x64" || current_cpu == "x86") {
+  if (build_with_chromium) {
+    source_set(
+        "bf16-f32-dwconv_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl") {
+      cflags = [
+        "-mavx512bw",
+        "-mavx512cd",
+        "-mavx512dq",
+        "-mavx512f",
+        "-mavx512vl",
+        "-mf16c",
+        "-mfma",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-25p16c-minmax-avx512skx-acc2.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-3p16c-minmax-avx512skx.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-4p16c-minmax-avx512skx.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-9p16c-minmax-avx512skx.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set(
+        "bf16-f32-dwconv_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl_standalone") {
+      cflags = [
+        "-mavx512bw",
+        "-mavx512cd",
+        "-mavx512dq",
+        "-mavx512f",
+        "-mavx512vl",
+        "-mf16c",
+        "-mfma",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-25p16c-minmax-avx512skx-acc2.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-3p16c-minmax-avx512skx.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-4p16c-minmax-avx512skx.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-9p16c-minmax-avx512skx.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set(
+        "bf16-f32-igemm_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512bf16") {
+      cflags = [
+        "-mavx512bf16",
+        "-mavx512bw",
+        "-mavx512cd",
+        "-mavx512dq",
+        "-mavx512f",
+        "-mavx512vl",
+        "-mavx512vnni",
+        "-mf16c",
+        "-mfma",
+        "-mgfni",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-1x32c2-minmax-avx512bf16-broadcast.c",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-7x32c2-minmax-avx512bf16-broadcast.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set(
+        "bf16-f32-igemm_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512bf16_standalone") {
+      cflags = [
+        "-mavx512bf16",
+        "-mavx512bw",
+        "-mavx512cd",
+        "-mavx512dq",
+        "-mavx512f",
+        "-mavx512vl",
+        "-mavx512vnni",
+        "-mf16c",
+        "-mfma",
+        "-mgfni",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-1x32c2-minmax-avx512bf16-broadcast.c",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-7x32c2-minmax-avx512bf16-broadcast.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
   if (build_with_chromium) {
     source_set("bf16-f32-vcvt_f16c-fma-avx2") {
       cflags = [
@@ -4808,6 +4998,243 @@ if (current_cpu == "x64" || current_cpu == "x86") {
   }
 
   if (build_with_chromium) {
+    source_set("f16-f32acc-raddstoreexpminusmax_avx512f") {
+      cflags = [ "-mavx512f" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-avx512f-rr1-p2-u16.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-f32acc-raddstoreexpminusmax_avx512f_standalone") {
+      cflags = [ "-mavx512f" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-avx512f-rr1-p2-u16.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("f16-f32acc-raddstoreexpminusmax_f16c-fma-avx2") {
+      cflags = [
+        "-mavx2",
+        "-mf16c",
+        "-mfma",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-avx2-rr1-p2-u32.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-f32acc-raddstoreexpminusmax_f16c-fma-avx2_standalone") {
+      cflags = [
+        "-mavx2",
+        "-mf16c",
+        "-mfma",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-avx2-rr1-p2-u32.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("f16-f32acc-raddstoreexpminusmax_f16c-no-avx2-no-fma") {
+      cflags = [
+        "-mf16c",
+        "-mno-avx2",
+        "-mno-fma",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-f16c-rr1-p2-u8.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set(
+        "f16-f32acc-raddstoreexpminusmax_f16c-no-avx2-no-fma_standalone") {
+      cflags = [
+        "-mf16c",
+        "-mno-avx2",
+        "-mno-fma",
+      ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-f16c-rr1-p2-u8.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("f16-f32acc-raddstoreexpminusmax_x64") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-scalar-rr1-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-f32acc-raddstoreexpminusmax_x64_standalone") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-scalar-rr1-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
     source_set(
         "f16-f32acc-rdsum2_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl") {
       cflags = [
@@ -6131,16 +6558,24 @@ if (current_cpu == "x64" || current_cpu == "x86") {
   }
 
   if (build_with_chromium) {
-    source_set("f16-raddstoreexpminusmax_f16c-fma-avx2") {
+    source_set(
+        "f16-raddstoreexpminusmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512fp16") {
       cflags = [
-        "-mavx2",
+        "-mavx512bw",
+        "-mavx512cd",
+        "-mavx512dq",
+        "-mavx512f",
+        "-mavx512fp16",
+        "-mavx512vl",
+        "-mavx512vnni",
         "-mf16c",
         "-mfma",
+        "-mgfni",
       ]
 
       sources = [
         "src/include/xnnpack.h",
-        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-avx2-rr1-p2-u32.c",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-avx512fp16-rr2-p2-u32.c",
       ]
 
       configs -= [ "//build/config/compiler:chromium_code" ]
@@ -6161,16 +6596,79 @@ if (current_cpu == "x64" || current_cpu == "x86") {
 
   # This is a target that cannot depend on //base.
   if (build_with_internal_optimization_guide) {
-    source_set("f16-raddstoreexpminusmax_f16c-fma-avx2_standalone") {
+    source_set(
+        "f16-raddstoreexpminusmax_f16c-fma-avx512f-avx512cd-avx512bw-avx512dq-avx512vl-avx512vnni-gfni-avx512fp16_standalone") {
       cflags = [
-        "-mavx2",
+        "-mavx512bw",
+        "-mavx512cd",
+        "-mavx512dq",
+        "-mavx512f",
+        "-mavx512fp16",
+        "-mavx512vl",
+        "-mavx512vnni",
         "-mf16c",
         "-mfma",
+        "-mgfni",
       ]
 
       sources = [
         "src/include/xnnpack.h",
-        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-avx2-rr1-p2-u32.c",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-avx512fp16-rr2-p2-u32.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("f16-raddstoreexpminusmax_x64") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-scalar-rr2-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-raddstoreexpminusmax_x64_standalone") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-scalar-rr2-p2-u1.c",
       ]
 
       configs -= [ "//build/config/compiler:chromium_code" ]
@@ -42284,6 +42782,238 @@ if (current_cpu == "x64" || current_cpu == "x86") {
 
 if (current_cpu == "arm64") {
   if (build_with_chromium) {
+    source_set("bf16-f32-dwconv_arch=armv8.2-a+bf16") {
+      cflags = [ "-march=armv8.2-a+bf16" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-25p8c-minmax-neonbf16-acc2.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-3p8c-minmax-neonbf16.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-4p8c-minmax-neonbf16.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-9p8c-minmax-neonbf16.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("bf16-f32-dwconv_arch=armv8.2-a+bf16_standalone") {
+      cflags = [ "-march=armv8.2-a+bf16" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-25p8c-minmax-neonbf16-acc2.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-3p8c-minmax-neonbf16.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-4p8c-minmax-neonbf16.c",
+        "src/src/bf16-f32-dwconv/gen/bf16-f32-dwconv-9p8c-minmax-neonbf16.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("bf16-f32-gemm_arch=armv8.2-a+bf16") {
+      cflags = [ "-march=armv8.2-a+bf16" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-1x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-6x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("bf16-f32-gemm_arch=armv8.2-a+bf16_standalone") {
+      cflags = [ "-march=armv8.2-a+bf16" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-1x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-6x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("bf16-f32-gemm_arm64") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-1x8-minmax-aarch64-neonfma-lane-ld64.c",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-6x8-minmax-aarch64-neonfma-lane-ld64.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("bf16-f32-gemm_arm64_standalone") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-1x8-minmax-aarch64-neonfma-lane-ld64.c",
+        "src/src/bf16-f32-gemm/gen/bf16-f32-gemm-6x8-minmax-aarch64-neonfma-lane-ld64.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("bf16-f32-igemm_arch=armv8.2-a+bf16") {
+      cflags = [ "-march=armv8.2-a+bf16" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-1x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-6x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("bf16-f32-igemm_arch=armv8.2-a+bf16_standalone") {
+      cflags = [ "-march=armv8.2-a+bf16" ]
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-1x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+        "src/src/bf16-f32-igemm/gen/bf16-f32-igemm-6x8c2-minmax-neonbf16-bfdot-lane-ld128.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
     source_set("bf16-f32-vcvt_arm64") {
       cflags = []
 
@@ -43332,6 +44062,61 @@ if (current_cpu == "arm64") {
   }
 
   if (build_with_chromium) {
+    source_set("f16-f32acc-raddstoreexpminusmax_arm64") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-scalar-rr1-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-f32acc-raddstoreexpminusmax_arm64_standalone") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-scalar-rr1-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
     source_set("f16-f32acc-rdsum2_arch=armv8.2-a+fp16") {
       cflags = [ "-march=armv8.2-a+fp16" ]
 
@@ -44178,6 +44963,61 @@ if (current_cpu == "arm64") {
       sources = [
         "src/include/xnnpack.h",
         "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-neonfp16arith-rr2-p2-u32.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("f16-raddstoreexpminusmax_arm64") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-scalar-rr2-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-raddstoreexpminusmax_arm64_standalone") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-scalar-rr2-p2-u1.c",
       ]
 
       configs -= [ "//build/config/compiler:chromium_code" ]
@@ -58626,6 +59466,61 @@ if (current_cpu == "riscv64") {
   }
 
   if (build_with_chromium) {
+    source_set("f16-f32acc-raddstoreexpminusmax_riscv64") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-scalar-rr1-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-f32acc-raddstoreexpminusmax_riscv64_standalone") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-f32acc-raddstoreexpminusmax/gen/f16-f32acc-raddstoreexpminusmax-scalar-rr1-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
     source_set("f16-f32acc-rdsum2_arch=rv64gc_zvfh-abi=lp64d") {
       cflags = [
         "-mabi=lp64d",
@@ -59328,6 +60223,61 @@ if (current_cpu == "riscv64") {
       sources = [
         "src/include/xnnpack.h",
         "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-rvvfp16arith-rr2-p2-u4v.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool:pthreadpool_standalone",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+
+      if (!(is_android && use_order_profiling)) {
+        assert_no_deps = [ "//base" ]
+      }
+    }
+  }
+
+  if (build_with_chromium) {
+    source_set("f16-raddstoreexpminusmax_riscv64") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-scalar-rr2-p2-u1.c",
+      ]
+
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ "//build/config/sanitizers:cfi_icall_generalize_pointers" ]
+      configs += [ ":xnnpack_private_config" ]
+
+      deps = [
+        "//third_party/cpuinfo",
+        "//third_party/fp16",
+        "//third_party/fxdiv",
+        "//third_party/pthreadpool",
+      ]
+
+      public_configs = [ ":xnnpack_public_config" ]
+    }
+  }
+
+  # This is a target that cannot depend on //base.
+  if (build_with_internal_optimization_guide) {
+    source_set("f16-raddstoreexpminusmax_riscv64_standalone") {
+      cflags = []
+
+      sources = [
+        "src/include/xnnpack.h",
+        "src/src/f16-raddstoreexpminusmax/gen/f16-raddstoreexpminusmax-scalar-rr2-p2-u1.c",
       ]
 
       configs -= [ "//build/config/compiler:chromium_code" ]

@@ -2,8 +2,8 @@ Name: LiteRT
 Short Name: litert
 URL: https://github.com/google-ai-edge/LiteRT
 Version: N/A
-Revision: bdd3956ecb5dd69865f5369c6b01e8fb1ed96d8e
-Date: 2026-11-23
+Revision: fbf22b083d405c25842f9c24201062ace0b6bacb
+Date: 2026-12-03
 Update Mechanism: Manual
 License: Apache-2.0
 License File: LICENSE
