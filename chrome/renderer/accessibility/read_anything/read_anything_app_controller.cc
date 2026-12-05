@@ -87,7 +87,7 @@ using ReadabilityDistillationReason =
 // the distillation failed, or the distillation is still processing.
 constexpr int kDistillationLoggingDelayMs = 5000;
 
-constexpr char kUndeterminedLocale[] = "und";
+constexpr char16_t kUndeterminedLocale[] = u"und";
 
 // The number of seconds to wait before distilling after a user has stopped
 // entering text into a richly editable text field.
@@ -2112,32 +2112,34 @@ v8::Local<v8::Value> ReadAnythingAppController::GetImageBitmap(
   return v8::Undefined(isolate);
 }
 
-const std::string ReadAnythingAppController::GetDisplayNameForLocale(
+std::u16string ReadAnythingAppController::GetDisplayNameForLocale(
     const std::string& locale,
     const std::string& display_locale) const {
   bool found_valid_result = false;
-  std::string locale_result;
+  std::u16string locale_result;
   if (base::i18n::LanguageTagConverter::GetInstance()
           .FromString(locale)
           .has_value() &&
       base::i18n::LanguageTagConverter::GetInstance()
           .FromString(display_locale)
           .has_value()) {
-    locale_result = base::UTF16ToUTF8(l10n_util::GetDisplayNameForLocale(
-        locale, display_locale, /*is_for_ui=*/true));
+    locale_result = l10n_util::GetDisplayNameForLocale(locale, display_locale,
+                                                       /*is_for_ui=*/true);
     // Check for valid locales before getting the display name.
     // The ICU Locale class returns "und" for undetermined locales, and
     // returns the locale string directly if it has no translation.
-    // Treat these cases as invalid results.
-    found_valid_result =
-        locale_result != kUndeterminedLocale && locale_result != locale;
+    // Treat these cases and empty results as invalid. `locale` is ASCII since
+    // it's a valid BCP 47 tag.
+    found_valid_result = !locale_result.empty() &&
+                         locale_result != kUndeterminedLocale &&
+                         locale_result != base::ASCIIToUTF16(locale);
   }
 
   // Return an empty string to communicate there's no display name.
   if (!found_valid_result) {
-    locale_result = std::string();
+    locale_result = std::u16string();
   } else {
-    locale_result[0] = std::toupper(locale_result[0]);
+    locale_result[0] = base::ToUpperASCII(locale_result[0]);
   }
 
   return locale_result;

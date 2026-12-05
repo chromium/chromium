@@ -333,7 +333,7 @@ class ReadAnythingAppController
   // supported for speech.
   const std::string& GetLanguageCodeForSpeech() const;
 
-  const std::string GetDisplayNameForLocale(
+  std::u16string GetDisplayNameForLocale(
       const std::string& locale,
       const std::string& display_locale) const;
 

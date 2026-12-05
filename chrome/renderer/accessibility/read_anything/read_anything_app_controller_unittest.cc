@@ -1877,15 +1877,15 @@ TEST_F(ReadAnythingAppControllerTest,
 
 TEST_F(ReadAnythingAppControllerTest, GetDisplayNameForLocale) {
   EXPECT_EQ(controller().GetDisplayNameForLocale("en-US", "en"),
-            "English (United States)");
+            u"English (United States)");
   EXPECT_EQ(controller().GetDisplayNameForLocale("en-US", "es"),
-            "Inglés (Estados Unidos)");
+            u"Inglés (Estados Unidos)");
   EXPECT_EQ(controller().GetDisplayNameForLocale("en-US", "en-US"),
-            "English (United States)");
+            u"English (United States)");
   EXPECT_EQ(controller().GetDisplayNameForLocale("en-UK", "en"),
-            "English (United Kingdom)");
-  EXPECT_EQ(controller().GetDisplayNameForLocale("en-UK", "foo5"), "");
-  EXPECT_EQ(controller().GetDisplayNameForLocale("foo", "en"), "");
+            u"English (United Kingdom)");
+  EXPECT_EQ(controller().GetDisplayNameForLocale("en-UK", "foo5"), u"");
+  EXPECT_EQ(controller().GetDisplayNameForLocale("foo", "en"), u"");
 }
 
 TEST_F(ReadAnythingAppControllerTest, GetUrl) {
