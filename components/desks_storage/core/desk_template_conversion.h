@@ -12,6 +12,7 @@
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/sync/protocol/workspace_desk_specifics.pb.h"
+#include "components/tab_groups/tab_group_color.h"
 
 namespace apps {
 class AppRegistryCache;

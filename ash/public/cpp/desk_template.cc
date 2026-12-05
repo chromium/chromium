@@ -4,14 +4,20 @@
 
 #include "ash/public/cpp/desk_template.h"
 
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/window_properties.h"
 #include "base/i18n/time_formatting.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "components/app_restore/restore_data.h"
 #include "components/sync_device_info/local_device_info_util.h"
 #include "components/tab_groups/tab_group_info.h"
 #include "ui/aura/window.h"
@@ -87,6 +93,11 @@ bool DeskTemplate::IsAppTypeSupported(aura::Window* window) {
 
 constexpr char DeskTemplate::kIncognitoWindowIdentifier[];
 
+void DeskTemplate::set_desk_restore_data(
+    std::unique_ptr<::app_restore::RestoreData> restore_data) {
+  desk_restore_data_ = std::move(restore_data);
+}
+
 std::unique_ptr<DeskTemplate> DeskTemplate::Clone() const {
   std::unique_ptr<DeskTemplate> desk_template = std::make_unique<DeskTemplate>(
       uuid_, source_, base::UTF16ToUTF8(template_name_), created_time_, type_);
@@ -107,6 +118,11 @@ std::unique_ptr<DeskTemplate> DeskTemplate::Clone() const {
 void DeskTemplate::SetDeskUuid(base::Uuid desk_uuid) {
   DCHECK(desk_restore_data_);
   desk_restore_data_->SetDeskUuid(desk_uuid);
+}
+
+void DeskTemplate::set_coral_tab_app_entities(
+    std::vector<coral::mojom::EntityPtr> coral_tab_app_entities) {
+  coral_tab_app_entities_ = std::move(coral_tab_app_entities);
 }
 
 std::string DeskTemplate::ToString() const {

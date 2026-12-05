@@ -6,6 +6,8 @@
 
 #include <algorithm>
 
+#include "components/app_restore/restore_data.h"
+
 namespace desks_storage {
 
 namespace desk_template_util {

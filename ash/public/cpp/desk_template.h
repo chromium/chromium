@@ -5,16 +5,22 @@
 #ifndef ASH_PUBLIC_CPP_DESK_TEMPLATE_H_
 #define ASH_PUBLIC_CPP_DESK_TEMPLATE_H_
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "ash/public/cpp/ash_public_export.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
 #include "base/values.h"
-#include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
-#include "components/app_restore/restore_data.h"
+#include "chromeos/ash/services/coral/public/mojom/coral_service.mojom-forward.h"
 #include "components/sync_device_info/device_info.h"
+
+namespace app_restore {
+class RestoreData;
+}  // namespace app_restore
 
 namespace aura {
 class Window;
@@ -108,9 +114,7 @@ class ASH_PUBLIC_EXPORT DeskTemplate {
   }
 
   void set_desk_restore_data(
-      std::unique_ptr<::app_restore::RestoreData> restore_data) {
-    desk_restore_data_ = std::move(restore_data);
-  }
+      std::unique_ptr<::app_restore::RestoreData> restore_data);
 
   void set_client_cache_guid(std::string client_cache_guid) {
     client_cache_guid_ = client_cache_guid;
@@ -158,9 +162,7 @@ class ASH_PUBLIC_EXPORT DeskTemplate {
   const base::Value& policy_definition() const { return policy_definition_; }
 
   void set_coral_tab_app_entities(
-      std::vector<coral::mojom::EntityPtr> coral_tab_app_entities) {
-    coral_tab_app_entities_ = std::move(coral_tab_app_entities);
-  }
+      std::vector<coral::mojom::EntityPtr> coral_tab_app_entities);
   const std::vector<coral::mojom::EntityPtr>& coral_tab_app_entities() const {
     return coral_tab_app_entities_;
   }

@@ -17,6 +17,7 @@
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "components/app_restore/app_restore_utils.h"
+#include "components/app_restore/restore_data.h"
 #include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_provider.h"
