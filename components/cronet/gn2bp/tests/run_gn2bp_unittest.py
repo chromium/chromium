@@ -1397,6 +1397,181 @@ class TestRunGN2BPUnitTest(unittest.TestCase):
             dafsa_src_mod.cmd,
         )
 
+    def test_crubit_module_ignores_non_crubit_cpp_and_replace_deps(self):
+        # Graph under test:
+        #   //base:base -> cpp_api -> rust_logger -> rust_logger_cxx_generated
+        #     -> base_headers -> {boringssl, some_cc_lib, zlib (arm64 only)}
+        #   cpp_api also depends on crubit_cpp_deps, dep_cpp_api, and
+        #   some_shared_lib; rust_logger also depends on dep_rs.
+        tc_arm64 = "//build/toolchain/android:android_clang_arm64"
+        tc_x64 = "//build/toolchain/android:android_clang_x64"
+        crubit_cpp_deps = (
+            "//build/rust/crubit:cpp_api_from_rust_bindings_cpp_deps"
+        )
+
+        def make_desc(tc, extra_base_header_deps):
+            def cc_target(target_type, source, deps=()):
+                return {
+                    "type": target_type,
+                    "toolchain": tc,
+                    "sources": [source],
+                    "deps": list(deps),
+                }
+
+            def rust_target(crate_name, root, deps=()):
+                return {
+                    "type": "rust_library",
+                    "toolchain": tc,
+                    "crate_name": crate_name,
+                    "crate_root": root,
+                    "sources": [root],
+                    "rustenv": ["CARGO_PKG_VERSION=0.1.0"],
+                    "deps": list(deps),
+                }
+
+            return {
+                "//base:base": cc_target(
+                    "static_library",
+                    "//base/logging.cc",
+                    ["//base/logging/rust_logger:cpp_api"],
+                ),
+                "//base/logging/rust_logger:cpp_api": {
+                    "type": "source_set",
+                    "toolchain": tc,
+                    "metadata": {
+                        "crate_header": [
+                            "base/logging/rust_logger/rust_logger.h"
+                        ],
+                        "crate_namespace": ["logging::internal"],
+                        "rust_target": [
+                            "//base/logging/rust_logger:rust_logger"
+                        ],
+                    },
+                    "deps": [
+                        "//base/logging/rust_logger:cpp_api_crubit_action",
+                        "//base/logging/rust_logger:cpp_api_crubit_impl",
+                        crubit_cpp_deps,
+                        "//foo:dep_cpp_api",
+                        "//zz:some_shared_lib",
+                    ],
+                },
+                "//base/logging/rust_logger:rust_logger": rust_target(
+                    "rust_logger",
+                    "//base/logging/rust_logger/lib.rs",
+                    [
+                        "//base/logging/rust_logger:rust_logger_cxx_generated",
+                        "//foo:dep_rs",
+                    ],
+                ),
+                "//base/logging/rust_logger:rust_logger_cxx_generated": (
+                    cc_target(
+                        "static_library",
+                        "//base/logging/rust_logger/print.cc",
+                        ["//base:base_headers"],
+                    )
+                ),
+                "//base:base_headers": cc_target(
+                    "source_set",
+                    "//base/logging.h",
+                    [
+                        "//foo:some_cc_lib",
+                        "//third_party/boringssl:boringssl",
+                        *extra_base_header_deps,
+                    ],
+                ),
+                "//third_party/boringssl:boringssl": cc_target(
+                    "static_library",
+                    "//third_party/boringssl/src/crypto/crypto.c",
+                ),
+                "//third_party/zlib:zlib": cc_target(
+                    "static_library", "//third_party/zlib/adler32.c"
+                ),
+                "//foo:some_cc_lib": cc_target(
+                    "static_library", "//foo/some.cc"
+                ),
+                "//zz:some_shared_lib": cc_target(
+                    "shared_library", "//zz/shared.cc"
+                ),
+                "//foo:dep_rs": rust_target("dep_rs", "//foo/dep.rs"),
+                "//foo:dep_cpp_api": {
+                    "type": "source_set",
+                    "toolchain": tc,
+                    "metadata": {
+                        "crate_header": ["foo/dep_rs.h"],
+                        "rust_target": ["//foo:dep_rs"],
+                    },
+                    "deps": [],
+                },
+                crubit_cpp_deps: {
+                    "type": "group",
+                    "toolchain": tc,
+                    "deps": [],
+                },
+                gn_utils.CRUBIT_REPRESENTATIVE_SOURCE_SET: {
+                    "type": "source_set",
+                    "toolchain": tc,
+                    "cflags": [],
+                    "cflags_cc": [],
+                    "defines": [],
+                    "include_dirs": [],
+                    "deps": [],
+                },
+            }
+
+        gn = gn_utils.GnParser(
+            gen_android_bp.translation_config.builtin_deps, {}
+        )
+        # Put //third_party/zlib:zlib only on arm64 so we cover both `common`
+        # (boringssl) and arch-specific (`android_arm64`, zlib) paths.
+        gn.parse_gn_desc(
+            make_desc(tc_arm64, ["//third_party/zlib:zlib"]), "//base:base"
+        )
+        gn.parse_gn_desc(make_desc(tc_x64, []), "//base:base")
+        gn.propagate_properties()
+
+        ctx = gen_android_bp.translation_context.TranslationContext("tot")
+        bp = gen_android_bp.soong_ast.Blueprint()
+        (base_mod,) = gen_android_bp.translators.create_modules_from_target(
+            bp, gn, "//base:base", None, False, ctx
+        )
+
+        def module_for(gn_target):
+            matches = [
+                m for m in bp.modules.values() if m.gn_target == gn_target
+            ]
+            self.assertEqual(len(matches), 1, gn_target)
+            return matches[0]
+
+        crubit_mod = module_for("//base/logging/rust_logger:cpp_api")
+        self.assertEqual(crubit_mod.type, "crubit_cpp_from_rust")
+        self.assertEqual(
+            crubit_mod.rust_library,
+            module_for("//base/logging/rust_logger:rust_logger").name,
+        )
+        self.assertEqual(
+            crubit_mod.rustlibs,
+            {
+                module_for("//foo:dep_rs").name,
+                module_for("//foo:dep_cpp_api").name,
+            },
+        )
+        self.assertEqual(
+            crubit_mod.static_libs,
+            {module_for(gn_utils.CRUBIT_CPP_SUPPORT_TARGET).name},
+        )
+        for arch_target in crubit_mod.target.values():
+            self.assertEqual(arch_target.rustlibs, set())
+            self.assertEqual(arch_target.static_libs, set())
+            self.assertFalse(hasattr(arch_target, "shared_libs"))
+
+        # Downstream C++ targets must still receive the bubbled C++ deps.
+        self.assertIn(crubit_mod.name, base_mod.static_libs)
+        self.assertIn(f"{ctx.module_prefix}ssl_and_pki", base_mod.static_libs)
+        self.assertIn(
+            f"{ctx.module_prefix}libcrypto_unstripped", base_mod.shared_libs
+        )
+        self.assertIn("libz", base_mod.target["android_arm64"].shared_libs)
+
 
 if __name__ == '__main__':
     # This allows you to run the file directly

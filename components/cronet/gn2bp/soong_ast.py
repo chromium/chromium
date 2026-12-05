@@ -234,6 +234,23 @@ class RustTarget(Target):
         self.whole_static_libs = set()
 
 
+class CrubitTarget(Target):
+    """Arch-specific properties for a Soong `crubit_cpp_from_rust` module."""
+
+    SUPPORTED_FIELDS = {
+        'aliases',
+        'rustlibs',
+        'static_libs',
+    }
+    _allowed_fields = SUPPORTED_FIELDS.union(Target.COMMON_FIELDS)
+
+    def __init__(self, name, parent=None):
+        super().__init__(name, parent)
+        self.aliases = set()
+        self.rustlibs = set()
+        self.static_libs = set()
+
+
 COMMON_FIELDS = {
     'context',
     'type',
@@ -681,7 +698,7 @@ class CrubitModule(Module):
         # `gn_utils.CRUBIT_CPP_SUPPORT_TARGET`.
         self.no_linked_cc_support = False
         self.min_sdk_version = None
-        self._initialize_targets(RustTarget)
+        self._initialize_targets(CrubitTarget)
 
 
 class GenruleModule(Module):

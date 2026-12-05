@@ -1964,6 +1964,48 @@ def _configure_common_properties(module, target, context):
         module.defaults.add(context.cc_defaults_module)
 
 
+def _add_rust_aliases(module_target, target, dep_module):
+    for alias_name, aliased_dep_name in target.aliased_deps.items():
+        if dep_module.gn_target == aliased_dep_name:
+            module_target.aliases.add(f"{dep_module.crate_name}:{alias_name}")
+
+
+def _resolve_crubit_dependency(module, module_target, target, dep_module):
+    """Wires a single dependency onto a `crubit_cpp_from_rust` module.
+
+    In Soong, `crubit_cpp_from_rust` runs `cc_bindings_from_rs` and compiles
+    only the generated Rust thunk rlib; it does not compile or link arbitrary
+    C++ libraries, genrules, or proc macros. `gn_utils.py` still bubbles
+    transitive static/source_set deps (including `replace_deps` like BoringSSL
+    and `builtin_deps` like zlib) through `crubit_cpp_from_rust` so downstream
+    C++ targets link them, while `CrubitModule` itself only accepts:
+      * `rust_library`: the primary `rust_ffi_static` crate being bound.
+      * `rustlibs` (and `aliases`): dependent `rust_ffi_static` and
+        `crubit_cpp_from_rust` modules.
+      * `static_libs`: Cronet's `CRUBIT_CPP_SUPPORT_TARGET` only.
+    """
+    if dep_module is None:
+        return
+    if dep_module.is_compiled() and not dep_module.has_input_files():
+        return
+    if dep_module.type == 'crubit_cpp_from_rust':
+        module_target.rustlibs.add(dep_module.name)
+    elif dep_module.type == 'rust_ffi_static':
+        if dep_module.gn_target == target.crubit_rust_target:
+            # Point `crubit_cpp_from_rust` at the primary `rust_ffi_static`
+            # module it generates C++ bindings for via `rust_library`.
+            module.rust_library = dep_module.name
+        else:
+            module_target.rustlibs.add(dep_module.name)
+            _add_rust_aliases(module_target, target, dep_module)
+    elif dep_module.type == 'cc_library_static' and (
+        gn_utils.is_crubit_cpp_support_target(dep_module.gn_target)
+    ):
+        # Link Cronet's own build of Crubit's C++ support library (see
+        # `_configure_crubit_cpp_support_module`).
+        module_target.static_libs.add(dep_module.name)
+
+
 def _resolve_dependencies(
     blueprint, gn, module, target, is_test_target, context
 ):
@@ -1981,25 +2023,39 @@ def _resolve_dependencies(
         # |translation_config.builtin_deps| override GN deps with Android-specific ones. See the
         # config in the top of this file.
         if dep_name in translation_config.builtin_deps:
-            translation_config.builtin_deps[dep_name](
-                module.java_unfiltered_module
-                if module.is_java_top_level_module()
-                else module,
-                arch_name,
-                context,
-            )
+            # `crubit_cpp_from_rust` does not link builtin C++/Java libraries
+            # (e.g. zlib); downstream consumers get them via `gn_utils.py`
+            # bubbling.
+            if module.type != 'crubit_cpp_from_rust':
+                translation_config.builtin_deps[dep_name](
+                    module.java_unfiltered_module
+                    if module.is_java_top_level_module()
+                    else module,
+                    arch_name,
+                    context,
+                )
             continue
 
         for dep_module in create_modules_from_target(
             blueprint, gn, dep_name, target.type, is_test_target, context
         ):
             if dep_name in translation_config.replace_deps:
-                translation_config.replace_deps[dep_name](
-                    module.java_unfiltered_module
-                    if module.is_java_top_level_module()
-                    else module,
-                    arch_name,
-                    context,
+                # `crubit_cpp_from_rust` does not link replaced C++ libraries
+                # (e.g. BoringSSL) and has no `shared_libs`/`whole_static_libs`;
+                # downstream C++ consumers get them via `gn_utils.py` bubbling.
+                if module.type != 'crubit_cpp_from_rust':
+                    translation_config.replace_deps[dep_name](
+                        module.java_unfiltered_module
+                        if module.is_java_top_level_module()
+                        else module,
+                        arch_name,
+                        context,
+                    )
+                continue
+
+            if module.type == 'crubit_cpp_from_rust':
+                _resolve_crubit_dependency(
+                    module, module_target, target, dep_module
                 )
                 continue
 
@@ -2047,7 +2103,6 @@ def _resolve_dependencies(
                 if module_is_cc:
                     module_target.static_libs.add(dep_module.name)
                 elif module.type in (
-                    'crubit_cpp_from_rust',
                     'rust_ffi_static',
                     'rust_binary',
                 ):
@@ -2095,21 +2150,6 @@ def _resolve_dependencies(
                     # to rust_proc_macro targets dependencies, so simply ignore them.
                     # See https:/crbug.com/417429009.
                     pass
-                elif (
-                    module.type == 'crubit_cpp_from_rust'
-                    and dep_module.type == 'cc_library_static'
-                ):
-                    if gn_utils.is_crubit_cpp_support_target(
-                        dep_module.gn_target
-                    ):
-                        # Link Cronet's own build of Crubit's C++ support
-                        # library (see `_configure_crubit_cpp_support_module`).
-                        module_target.static_libs.add(dep_module.name)
-                    else:
-                        # Otherwise, crubit_cpp_from_rust modules do not link
-                        # C++ static libraries directly; C++ dependencies are
-                        # consumed by downstream C++ targets.
-                        pass
                 else:
                     raise Exception(
                         f"Cannot add {dep_module.name} ({dep_module.type}) to {module.name} ({module.type})"
@@ -2146,35 +2186,16 @@ def _resolve_dependencies(
                     # consume it. We don't know that until we add the `rust_bindgen` as a dep.
                     dep_module.static_inline_library = module.name
             elif dep_module.type == "rust_ffi_static":
-                if (
-                    module.type == 'crubit_cpp_from_rust'
-                    and dep_module.gn_target == target.crubit_rust_target
-                ):
-                    # Point `crubit_cpp_from_rust` at the primary `rust_ffi_static`
-                    # module it generates C++ bindings for via `rust_library`.
-                    module.rust_library = dep_module.name
-                elif module.type in [
+                if module.type in [
                     "rust_binary",
                     "rust_proc_macro",
                     "rust_ffi_static",
-                    "crubit_cpp_from_rust",
                 ]:
                     module_target.rustlibs.add(dep_module.name)
-                    for (
-                        alias_name,
-                        aliased_dep_name,
-                    ) in target.aliased_deps.items():
-                        if dep_module.gn_target == aliased_dep_name:
-                            module_target.aliases.add(
-                                f"{dep_module.crate_name}:{alias_name}"
-                            )
+                    _add_rust_aliases(module_target, target, dep_module)
             elif dep_module.type == "rust_proc_macro":
                 module_target.proc_macros.add(dep_module.name)
-                for alias_name, aliased_dep_name in target.aliased_deps.items():
-                    if dep_module.gn_target == aliased_dep_name:
-                        module_target.aliases.add(
-                            f"{dep_module.crate_name}:{alias_name}"
-                        )
+                _add_rust_aliases(module_target, target, dep_module)
             elif dep_module.type == "aidl_interface":
                 # See https://cs.android.com/android/platform/superproject/main/+/main:system/tools/aidl/build/aidl_interface_backends.go
                 # for how those modules "-lang-source" is generated.
