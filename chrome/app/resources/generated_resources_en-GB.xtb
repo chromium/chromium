@@ -2440,6 +2440,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3619115746895587757">Cappuccino</translation>
 <translation id="3619294456800709762">Sites can enter picture-in-picture automatically</translation>
 <translation id="3620136223548713675">Geolocation</translation>
+<translation id="3620199734340040152">Related settings</translation>
 <translation id="3621841019087952625">Set later</translation>
 <translation id="3623318122257816196">Sites that you visit can embed content from other sites. For example, images, ads and text. These other sites can ask for permission to use information that they've saved about you as you browse the site.</translation>
 <translation id="362333465072914957">Waiting for the CA to issue a certificate</translation>
@@ -2741,6 +2742,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3899457911440165602">Error deleting certificate</translation>
 <translation id="3900966090527141178">Export passwords</translation>
 <translation id="3904572359926093799">Split view resize handle (draggable)</translation>
+<translation id="3908715699339898190">AI playback</translation>
 <translation id="3909456989251621103">If you delete a server certificate, Chrome will no longer use it to identify servers.</translation>
 <translation id="3909701002594999354">Show All &amp;Controls</translation>
 <translation id="3909791450649380159">Cu&amp;t</translation>
@@ -3741,6 +3743,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5020008942039547742">Choose a different window</translation>
 <translation id="5020146655450187658">You’re offline. Check your Internet connection to manage sites that Gemini can sign you in to.</translation>
 <translation id="5021500396464456616">Contact the person who sent this link</translation>
+<translation id="5022002733221273941">Page content</translation>
 <translation id="5024511550058813796">You'll have your history on all your synced devices, so you can continue what you were doing</translation>
 <translation id="5024992827689317672">Data deleted</translation>
 <translation id="5026572062076949786">controls, customisation, language, privacy, defaults, advanced</translation>
@@ -5926,6 +5929,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7425037327577270384">Help me write</translation>
 <translation id="7427348830195639090">Background Page: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">This profile is managed</translation>
+<translation id="7428628421298269695">Use voice input</translation>
 <translation id="7429568074268678162"><ph name="FILENAME" /> may be dangerous. Add a password if you want Chrome to verify it or you can download it directly.</translation>
 <translation id="7431719494109538750">No HID devices found</translation>
 <translation id="7431991332293347422">Control how your browsing history is used to personalise Search and more</translation>
@@ -6598,6 +6602,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8189257540098107776">Can't reach Google Password Manager</translation>
 <translation id="8191230140820435481">Manage your apps, extensions, and themes</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> wants to share the contents of your screen.</translation>
+<translation id="8192987867137903606">Stop voice input</translation>
 <translation id="8193195501228940758">Remove <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">Add a name or label, like Work or Personal</translation>
 <translation id="8198181050118789419">Theme: <ph name="THEME_NAME" /></translation>

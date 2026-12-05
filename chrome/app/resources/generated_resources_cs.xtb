@@ -784,6 +784,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1851551847729706116">Sdílení webu <ph name="TAB_NAME" /> s touto kartou</translation>
 <translation id="1854180393107901205">Zastavit odesílání</translation>
 <translation id="1857044401921988155">Když kliknete na Uložit, tato skupina karet se stane složkou záložek a bude odstraněna z vašich skupin na všech zařízeních</translation>
+<translation id="1858652634014471688">Toto rozšíření má momentálně přístup k vašim datům na tomto webu, jen když kliknete na jeho ikonu</translation>
 <translation id="1859294693760125695">Už nemám zájem</translation>
 <translation id="1859339856433307593">Heslo pro tento účet už je do <ph name="BRAND" /> pro účet <ph name="USER_EMAIL" /> uloženo</translation>
 <translation id="1861262398884155592">Tato složka je prázdná</translation>
@@ -1007,6 +1008,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="2114326799768592691">Znovu načíst &amp;rámec</translation>
 <translation id="2115808389282428160">Nepovolovat webům přístup k dalším aplikacím a službám na tomto zařízení</translation>
 <translation id="2116619964159595185">Weby se k zařízením Bluetooth obvykle připojují kvůli funkcím, jako je nastavení nebo synchronizace nízkoenergetických lokátorů, zařízení ke sledování kondice a zdraví nebo chytrých žárovek</translation>
+<translation id="2117418736479959999">Kliknutím na ikonu rozšíření můžete spravovat svá rozšíření</translation>
 <translation id="2118594521750010466">Vyřešit</translation>
 <translation id="2119602978828978573">Podporované jazyky okamžitých titulků</translation>
 <translation id="2120639962942052471">Zablokované oprávnění: <ph name="PERMISSION" /></translation>
@@ -3627,6 +3629,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="490375751687810070">Na výšku</translation>
 <translation id="4906679076183257864">Obnovit výchozí zobrazení</translation>
 <translation id="4907129260985716018">Zvolte, kdy toto rozšíření může číst a měnit data webů</translation>
+<translation id="4908893273698037926">Kliknutím na „Jen při kliknutí na rozšíření“ zobrazíte všechny možnosti oprávnění</translation>
 <translation id="4912643508233590958">Probuzení z nečinnosti</translation>
 <translation id="4913209098186576320">Tento soubor může být nebezpečný.<ph name="LINE_BREAK" />Tato kontrola trvá déle než obvykle…</translation>
 <translation id="4915961947098019832">Povolení zobrazovat obrázky</translation>
@@ -4238,6 +4241,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5616571005307953937">Nejstarší</translation>
 <translation id="561698261642843490">Zavřete Firefox</translation>
 <translation id="5616991717083739666">Připnout skupinu na lištu záložek</translation>
+<translation id="5617102698820048861">Některá rozšíření mohou ke správnému fungování vyžadovat trvalý přístup. Toto nastavení můžete kdykoli změnit.</translation>
 <translation id="561748693926762192">Synchronizujte své skupiny karet</translation>
 <translation id="5620163320393916465">Nemáte žádná uložená hesla</translation>
 <translation id="5620540760831960151">Na tento seznam mají vliv seznamy <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> a <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /></translation>
@@ -4891,6 +4895,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="6379228010899751161">Pokud chcete mít vždy možnost používat hesla ve svém účtu <ph name="ACCOUNT_EMAIL" />, ověřte svou totožnost</translation>
 <translation id="6379827283296619736">Ne, pokračovat v práci v tomhle profilu</translation>
 <translation id="6380618366311601172">Gemini nebude moct provádět úkoly, které vyžadují přihlášení na webu <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Spravujte přístup tohoto rozšíření k datům</translation>
 <translation id="6383382161803538830">Režim čtení není na této stránce k dispozici</translation>
 <translation id="638418309848716977">Podporované odkazy</translation>
 <translation id="6384275966486438344">Změnit nastavení vyhledávání na: <ph name="SEARCH_HOST" /></translation>
@@ -6388,6 +6393,8 @@ Svůj soubor klíče uchovávejte na bezpečném místě. Budete jej potřebovat
 <translation id="8000020256436988724">Lišta</translation>
 <translation id="800117767980299235">Zvýrazňování předčítaného textu</translation>
 <translation id="8001561107130904792">Sdílení obsahu stránky</translation>
+<translation id="8001891211663742263">Otevřete nabídku rozšíření</translation>
+<translation id="8001985815636144092">Vyberte, jak má k vašim datům přistupovat</translation>
 <translation id="8002597610026749658">Chrome umí vytvářet titulky pro tady uvedené jazyky</translation>
 <translation id="8004092996156083991">Pokud dojde k prolomení hesel, dáme vám vědět</translation>
 <translation id="8004582292198964060">Prohlížeč</translation>
@@ -7179,6 +7186,7 @@ To může zahrnovat informace o nainstalovaném softwaru, souborech, prohlíže
 <translation id="8845001906332463065">Nápověda</translation>
 <translation id="8846132060409673887">Zjistit výrobce a model počítače</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Určete, kdy má mít rozšíření <ph name="EXTENSION_NAME" /> přístup k vašim datům</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> z <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Argumenty funkce rozhraní API</translation>
 <translation id="8853586775156634952">Tato karta bude uložena jen na tomto zařízení</translation>

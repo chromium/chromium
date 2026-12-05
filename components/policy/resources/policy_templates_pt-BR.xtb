@@ -3423,6 +3423,13 @@ No caso de cookies em domínios não cobertos pelos padrões especificados aqui 
 
 Esta política pode ser removida no futuro.</translation>
 <translation id="2989404644164421834">Atualizar páginas</translation>
+<translation id="2990959334161447095">Quando esta política é ativada, a IU dos controles de mídia fica disponível para sessões do <ph name="PRODUCT_NAME" /> iniciadas por outros dispositivos na rede local.
+
+      Se a política for desativada, a IU dos controles de mídia vai ficar indisponível para as sessões do <ph name="PRODUCT_NAME" /> iniciadas por outros dispositivos na rede local.
+
+      Se a política não for configurada, a IU dos controles de mídia vai ficar disponível por padrão para as sessões do <ph name="PRODUCT_NAME" /> iniciadas por outros dispositivos na rede local, exceto para usuários corporativos no <ph name="PRODUCT_OS_NAME" />, em que ela fica desativada por padrão.
+
+      Se a política <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> for desativada, o valor dela não terá efeito, já que a funcionalidade do <ph name="PRODUCT_NAME" /> vai estar desativada.</translation>
 <translation id="299127280603727143">Um grupo de políticas relacionadas às configurações de acesso à rede local.  Consulte: https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Esta política controla se os usuários podem instalar apps da web pelo navegador.
 Se ela for ativada ou não for configurada, os usuários poderão instalar apps da web pelo navegador.
@@ -5337,6 +5344,9 @@ Se a política <ph name="DOH_TEMPLATES_POLICY_NAME" /> também estiver definida,
 Os domínios precisam estar no formato de um nome de domínio totalmente qualificado (FQDN, na sigla em inglês) ou como sufixos de domínio anotados usando um prefixo curinga especial "*".
 
 Domínios com formato incorreto serão ignorados.</translation>
+<translation id="4238444187386513363">Se a política for definida como "Todos" (0) ou não for configurada, os usuários poderão importar, remover e editar as configurações de confiança e as restrições dos certificados de CA importados pelo usuário usando o Certificate Manager. As configurações de confiança dos certificados integrados (Chrome Root Store) não podem ser mudadas pelos usuários. Se ela for definida como "Nenhum (2)", os usuários poderão ver os certificados de CA, mas não gerenciá-los.
+
+A opção UserOnly (1) foi descontinuada e se comporta da mesma forma que "Todos (0)".</translation>
 <translation id="4238777612788632629">Reinicializar rapidamente em caso de desatualização</translation>
 <translation id="4239692047060622956">Esta política controla se o recurso de histórico da área de transferência do <ph name="PRODUCT_OS_NAME" /> está ativado.
 
@@ -7451,6 +7461,7 @@ os atalhos baseados em pesquisa vão funcionar como padrão.</translation>
 
       Se esta política não for definida ou for configurada como vazia, a mensagem padrão de expiração da atualização automática será exibida ao usuário em ambos os casos acima.
       A mensagem de expiração da atualização automática precisa ser de texto simples, sem qualquer formatação. Nenhuma marcação é permitida.</translation>
+<translation id="5446194691429257819">Permitir que os usuários gerenciem certificados de usuário (descontinuado)</translation>
 <translation id="544654037134815017">Esta política controla a visibilidade de cards na página Nova guia. Os cards exibem pontos de entrada para inicializar jornadas de usuário comuns com base no comportamento de navegação do usuário.
 
       Se a política for definida como "Ativada", a página Nova guia exibirá os cards caso haja conteúdo disponível.

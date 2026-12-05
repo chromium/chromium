@@ -952,7 +952,7 @@ URL должен иметь стандартный вид (например, htt
 
 Параметры POST поддерживаются только для поиска картинок с использованием правила <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />.
 
-Ранее, если правило <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> было включено, с использованием правила <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> можно было задать список параметров, используемых в запросах POST при поиске по URL. Список должен был состоять из пар "имя-значение", разделенных запятыми.</translation>
+Ранее, если правило <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> было включено, с помощью правила <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> можно было задать список параметров, используемых в запросах POST при поиске по URL. Список должен был состоять из пар "имя-значение", разделенных запятыми.</translation>
 <translation id="1615221548356595305">Разрешить повторное использование соединений HTTP/2 для этих хостов, даже если применяются сертификаты клиентов</translation>
 <translation id="1616280227447957376">Разрешить пропуск предупреждений об ошибках SSL на определенных страницах</translation>
 <translation id="1617235075406854669">Удаление истории просмотров и загрузок браузера</translation>
@@ -5974,7 +5974,7 @@ URL ярлыков должны быть уникальными.
 
 Параметры POST поддерживаются только для поиска картинок с использованием правила <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />.
 
-Ранее, если правило <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> было включено, с использованием правила <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> можно было задать список параметров, используемых в запросах POST при поиске подсказок. Список должен был состоять из пар "имя-значение", разделенных запятыми.</translation>
+Ранее, если правило <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> было включено, с помощью правила <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> можно было задать список параметров, используемых в запросах POST при поиске подсказок. Список должен был состоять из пар "имя-значение", разделенных запятыми.</translation>
 <translation id="4732069502693984686">Включить автоматическую запись с нескольких экранов</translation>
 <translation id="4733471537137819387">Правила в отношении интегрированной HTTP-аутентификации.</translation>
 <translation id="4737832614429402441">Использовать значение по умолчанию для постквантового согласования ключей для TLS</translation>

@@ -784,6 +784,7 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="1851551847729706116">Partage de <ph name="TAB_NAME" /> avec cet onglet en cours…</translation>
 <translation id="1854180393107901205">Arrêter l'envoi de contenu</translation>
 <translation id="1857044401921988155">Lorsque vous cliquez sur Enregistrer, ce groupe d'onglets deviendra un dossier de favoris et sera retiré de vos groupes sur tous les appareils</translation>
+<translation id="1858652634014471688">Actuellement, cette extension ne peut accéder à vos données sur ce site que lorsque vous cliquez sur son icône</translation>
 <translation id="1859294693760125695">Fin de l'intérêt</translation>
 <translation id="1859339856433307593">Un mot de passe pour ce compte est déjà enregistré dans votre <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Ce dossier est vide</translation>
@@ -1007,6 +1008,7 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="2114326799768592691">Actualiser le &amp;cadre</translation>
 <translation id="2115808389282428160">Ne pas autoriser les sites à accéder à d'autres applis et services sur cet appareil</translation>
 <translation id="2116619964159595185">Les sites se connectent généralement aux appareils Bluetooth pour proposer des fonctionnalités comme la configuration ou la synchronisation d'une balise à faible consommation d'énergie, d'un moniteur de santé ou d'activité physique, ou d'une ampoule intelligente</translation>
+<translation id="2117418736479959999">Cliquez sur l'icône des extensions pour gérer vos extensions</translation>
 <translation id="2118594521750010466">Corriger maintenant</translation>
 <translation id="2119602978828978573">Langues prises en charge par les Sous-titres instantanés</translation>
 <translation id="2120639962942052471">Bloqué <ph name="PERMISSION" /></translation>
@@ -3632,6 +3634,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="490375751687810070">Vertical</translation>
 <translation id="4906679076183257864">Rétablir les paramètres par défaut</translation>
 <translation id="4907129260985716018">Choisir quand cette extension peut lire et modifier vos données relatives aux sites</translation>
+<translation id="4908893273698037926">Cliquez sur « Uniquement lorsque vous cliquez sur l'extension » pour afficher toutes les options d'autorisation</translation>
 <translation id="4912643508233590958">Sorties de veille</translation>
 <translation id="4913209098186576320">Ce fichier peut être dangereux<ph name="LINE_BREAK" />Cette vérification prend plus de temps que d'habitude…</translation>
 <translation id="4915961947098019832">Autorisés à afficher des images</translation>
@@ -4243,6 +4246,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5616571005307953937">Le plus ancien</translation>
 <translation id="561698261642843490">Fermer Firefox</translation>
 <translation id="5616991717083739666">Épingler le groupe à la barre de favoris</translation>
+<translation id="5617102698820048861">Certaines extensions peuvent nécessiter un accès permanent pour fonctionner comme prévu. Vous pouvez modifier ce paramètre à tout moment.</translation>
 <translation id="561748693926762192">Synchroniser vos groupes d'onglets</translation>
 <translation id="5620163320393916465">Aucun mot de passe enregistré</translation>
 <translation id="5620540760831960151">Cette liste est soumise aux politiques <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4899,6 +4903,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="6379228010899751161">Confirmez votre identité pour vous assurer de toujours pouvoir utiliser les mots de passe de votre compte, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">Non, continuer à travailler dans ce profil</translation>
 <translation id="6380618366311601172">Gemini ne pourra pas effectuer les tâches qui nécessitent de se connecter sur le site <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Gérer l'accès aux données pour cette extension</translation>
 <translation id="6383382161803538830">Le mode lecture n'est pas accessible sur cette page</translation>
 <translation id="638418309848716977">Liens compatibles</translation>
 <translation id="6384275966486438344">Changer vos paramètres de recherche à : <ph name="SEARCH_HOST" /></translation>
@@ -6393,6 +6398,8 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8000020256436988724">Barre d'outils</translation>
 <translation id="800117767980299235">Mise en évidence de la voix</translation>
 <translation id="8001561107130904792">Partage du contenu de la page</translation>
+<translation id="8001891211663742263">Ouvrez le menu des extensions</translation>
+<translation id="8001985815636144092">Choisir comment elle accède à vos données</translation>
 <translation id="8002597610026749658">Chrome peut créer des sous-titres pour les langues affichées ici</translation>
 <translation id="8004092996156083991">Si vos mots de passe sont compromis, nous vous en aviserons.</translation>
 <translation id="8004582292198964060">Navigateur</translation>
@@ -7184,6 +7191,7 @@ Cela peut inclure des renseignements sur les fichiers, les logiciels installés,
 <translation id="8845001906332463065">Obtenir de l'aide</translation>
 <translation id="8846132060409673887">Trouvez le fabricant et le modèle de cet ordinateur</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Contrôlez quand <ph name="EXTENSION_NAME" /> peut accéder à vos données</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> sur <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Arguments de fonction de l'API</translation>
 <translation id="8853586775156634952">Cette carte sera uniquement enregistrée sur cet appareil</translation>
