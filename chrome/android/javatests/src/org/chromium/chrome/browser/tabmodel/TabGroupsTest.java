@@ -11,7 +11,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 
 import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
@@ -36,13 +35,14 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** Integration tests for the Tab Groups feature on Android. */
@@ -82,18 +82,20 @@ public class TabGroupsTest {
 
     private void prepareTabs(List<Integer> tabsPerGroup) {
         for (int tabsToCreate : tabsPerGroup) {
-            List<Tab> tabs = new ArrayList<>();
-            for (int i = 0; i < tabsToCreate; i++) {
-                Tab tab =
-                        ChromeTabUtils.fullyLoadUrlInNewTab(
-                                InstrumentationRegistry.getInstrumentation(),
-                                mActivityTestRule.getActivity(),
-                                "about:blank",
-                                /* incognito= */ false);
-                tabs.add(tab);
-            }
+            mPage =
+                    Journeys.createTabsFast(
+                            mPage,
+                            Collections.nCopies(tabsToCreate, "about:blank"),
+                            /* isIncognito= */ false,
+                            WebPageStation::newBuilder);
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
+                        List<Tab> tabs = new ArrayList<>();
+                        for (int i = mTabModel.getCount() - tabsToCreate;
+                                i < mTabModel.getCount();
+                                i++) {
+                            tabs.add(mTabModel.getTabAt(i));
+                        }
                         mTabModel.mergeListOfTabsToGroup(
                                 tabs, tabs.get(0), TabGroupMergeNotificationType.DONT_NOTIFY);
                     });

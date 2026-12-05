@@ -55,8 +55,8 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -71,6 +71,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Semaphore;
@@ -159,32 +160,34 @@ public class WarmupManagerTest {
     /**
      * Helper methods to create tabs, adding new tabs, and getting current tabs in the tab model.
      */
-    private void prepareTabs(List<Integer> tabsPerGroup) {
+    private WebPageStation prepareTabs(WebPageStation page, List<Integer> tabsPerGroup) {
         for (int tabsToCreate : tabsPerGroup) {
-            List<Tab> tabs = new ArrayList<>();
-            for (int i = 0; i < tabsToCreate; i++) {
-                Tab tab =
-                        ChromeTabUtils.fullyLoadUrlInNewTab(
-                                InstrumentationRegistry.getInstrumentation(),
-                                mActivityTestRule.getActivity(),
-                                "about:blank",
-                                /* incognito= */ false);
-                tabs.add(tab);
-            }
+            page =
+                    Journeys.createTabsFast(
+                            page,
+                            Collections.nCopies(tabsToCreate, "about:blank"),
+                            /* isIncognito= */ false,
+                            WebPageStation::newBuilder);
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
+                        List<Tab> tabs = new ArrayList<>();
+                        for (int i = mTabModel.getCount() - tabsToCreate;
+                                i < mTabModel.getCount();
+                                i++) {
+                            tabs.add(mTabModel.getTabAt(i));
+                        }
                         mTabModel.mergeListOfTabsToGroup(
                                 tabs, tabs.get(0), TabGroupMergeNotificationType.DONT_NOTIFY);
                     });
         }
+        return page;
     }
 
-    private Tab addTabAt(int index, Tab parent) {
+    private WebPageStation addTabAt(WebPageStation page, int index, Tab parent) {
         final String data = "<html><head></head><body><p>Hello World</p></body></html>";
         final String url = mWebServer.setResponse(MAIN_FRAME_FILE, data, null);
 
-        Tab tab =
-                ThreadUtils.runOnUiThreadBlocking(
+        return page.runOnUiThreadTo(
                         () -> {
                             @TabLaunchType
                             int type =
@@ -192,14 +195,10 @@ public class WarmupManagerTest {
                                             ? TabLaunchType.FROM_TAB_GROUP_UI
                                             : TabLaunchType.FROM_CHROME_UI;
                             TabCreator tabCreator =
-                                    mActivityTestRule
-                                            .getActivity()
-                                            .getTabCreator(/* incognito= */ false);
-                            return tabCreator.createNewTab(
-                                    new LoadUrlParams(url), type, parent, index);
-                        });
-        WebPageStation.at(url).shownIn(tab).await();
-        return tab;
+                                    page.getActivity().getTabCreator(/* incognito= */ false);
+                            tabCreator.createNewTab(new LoadUrlParams(url), type, parent, index);
+                        })
+                .reach(WebPageStation.at(url).inNewTab());
     }
 
     private List<Tab> getCurrentTabs() {
@@ -462,7 +461,9 @@ public class WarmupManagerTest {
                         HISTOGRAM_SPARE_TAB_FINAL_STATUS, SpareTabFinalStatus.TAB_USED);
         Assert.assertNotNull(mActivityTestRule.getActivity().getCurrentTabCreator());
 
-        prepareTabs(Arrays.asList(new Integer[] {3, 1}));
+        WebPageStation page =
+                prepareTabs(
+                        mActivityTestRule.startOnBlankPage(), Arrays.asList(new Integer[] {3, 1}));
         List<Tab> tabs = getCurrentTabs();
 
         Profile profile = getProfile(ProfileType.REGULAR_PROFILE);
@@ -477,7 +478,7 @@ public class WarmupManagerTest {
         // Tab 0
         // Tab (tab added here), 1, 2, 3
         // Tab 4 - this uses spare tab.
-        Tab tab = addTabAt(/* index= */ 0, /* parent= */ tabs.get(1));
+        Tab tab = addTabAt(page, /* index= */ 0, /* parent= */ tabs.get(1)).getTab();
         tabs.add(1, tab);
         assertEquals(tabs, getCurrentTabs());
         Assert.assertEquals(TabLaunchType.FROM_TAB_GROUP_UI, tab.getLaunchType());
@@ -497,7 +498,9 @@ public class WarmupManagerTest {
     public void testMetricsRecordedWithSpareTab() {
         Assert.assertNotNull(mActivityTestRule.getActivity().getCurrentTabCreator());
 
-        prepareTabs(Arrays.asList(new Integer[] {1, 1}));
+        WebPageStation page =
+                prepareTabs(
+                        mActivityTestRule.startOnBlankPage(), Arrays.asList(new Integer[] {1, 1}));
         List<Tab> tabs = getCurrentTabs();
 
         Profile profile = getProfile(ProfileType.REGULAR_PROFILE);
@@ -519,7 +522,7 @@ public class WarmupManagerTest {
                         .build();
 
         // Navigate and this should record PageLoadMetrics.
-        Tab tab = addTabAt(/* index= */ 0, /* parent= */ tabs.get(1));
+        Tab tab = addTabAt(page, /* index= */ 0, /* parent= */ tabs.get(1)).getTab();
         tabs.add(1, tab);
         Assert.assertEquals(TabLaunchType.FROM_TAB_GROUP_UI, tab.getLaunchType());
 
