@@ -64,6 +64,42 @@ When this skill is active:
        `Content{Browser,Renderer,Gpu,Utility}Client` when observer interfaces
        (`WebContentsObserver`, `RenderFrameObserver`) or `NavigationThrottle`
        cannot suffice.
+     - **`//content/public/` API Contracts:** For new or changed
+       `//content/public/` methods, `ContentBrowserClient` hooks, or observer
+       callbacks, check that the API comments spell out what embedders must
+       guarantee (consistent answers across calls, immutability, threading,
+       whether they may re-enter or delete objects) and what happens if they
+       don't: a `CHECK()` on an embedder's answer applies across all embedders
+       and crashes any embedder whose override (or the default implementation)
+       violates it. Check how hot the call path is (e.g., called on every
+       navigation or `SiteInfo` computation), and whether `//content/` could own
+       the decision instead (e.g., the embedder passes immutable configuration
+       once, such as a set of sites per `BrowserContext`, and `//content/`
+       applies it, rather than calling an embedder hook on every navigation or
+       `SiteInfo` computation). New ways to defer navigations on common paths (a
+       `NavigationThrottle` returning `DEFER`, a `CommitDeferringCondition`, a
+       `ProcessSelectionDeferringCondition`, or an embedder hook that makes the
+       navigation wait) slow down page loads, so they should be rare and
+       justified, e.g., by a security requirement. The comment on
+       `NavigationThrottle::ThrottleAction::DEFER` explains this, suggests
+       alternatives (sending data to the renderer asynchronously, showing an
+       interstitial later), and asks for histograms that measure the delay.
+     - **Embedder Concepts in `//content/`:** `//content/` implements the web
+       platform and the multi-process architecture; browser features and
+       products belong to embedders (e.g., extensions, the NTP and
+       `chrome-search`, actors and other agentic features, Safe Browsing, PDF
+       and MimeHandlerView, Cast, tabs, enterprise policy), and other embedders
+       may not have them at all. `DEPS` only catches includes, so also flag
+       these concepts in names of `//content/public/` APIs and internal methods,
+       fields, enums, and parameters; in scheme strings and URL constants; in
+       `base::Feature`s, switches, and histogram names declared in `//content/`;
+       in content tests that check embedder behavior; and in code that assumes
+       how an embedder feature behaves. Prefer naming the generic capability the
+       embedder needs (the product can appear as an example in a comment),
+       letting the embedder decide through an existing interface
+       (`ContentBrowserClient`, `WebContentsDelegate`) or register schemes
+       (`ContentClient::AddAdditionalSchemes()`), and keeping the feature's
+       flags, metrics, and tests in the embedder's layer.
    - **All Process Types & Threading**
      (`//content/public/common/process_type.h`): Identify which process(es) and
      threads execute the touched code:
