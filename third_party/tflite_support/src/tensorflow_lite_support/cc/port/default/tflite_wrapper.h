@@ -21,7 +21,7 @@ limitations under the License.
 
 #include "absl/status/status.h"  // from @com_google_absl
 #include "flatbuffers/flatbuffers.h"  // from @flatbuffers
-#include "tensorflow/lite/acceleration/configuration/configuration.pb.h"
+#include "tflite/acceleration/configuration/configuration.pb.h"
 #include "tensorflow/lite/acceleration/configuration/delegate_registry.h"
 #include "tensorflow/lite/c/common.h"
 #include "tensorflow/lite/experimental/acceleration/mini_benchmark/mini_benchmark.h"
