@@ -38,7 +38,7 @@ class AppMenuFocusControllerTest : public ChromeViewsTestBase {
         CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
     search_bar_ =
         menu_widget_->SetContentsView(std::make_unique<AppMenuSearchBarView>());
-    menu_widget_->Show();
+    menu_widget_->ShowInactive();
   }
 
   void TearDown() override {
@@ -216,6 +216,32 @@ TEST_F(AppMenuFocusControllerTest, PreserveSearchBarFocus) {
     EXPECT_FALSE(search_field->HasFocus());
   }
   EXPECT_TRUE(search_field->HasFocus());
+}
+
+TEST_F(AppMenuFocusControllerTest,
+       DoesNotStealActivationWhenOwnerWidgetIsInactive) {
+  auto* browser_textfield =
+      owner_widget_->SetContentsView(std::make_unique<views::Textfield>());
+  browser_textfield->RequestFocus();
+  ASSERT_TRUE(owner_widget_->IsActive());
+  ASSERT_TRUE(browser_textfield->HasFocus());
+
+  std::unique_ptr<views::Widget> other_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  {
+    AppMenuFocusController controller(owner_widget_.get(), search_bar_);
+    ASSERT_FALSE(browser_textfield->HasFocus());
+
+    // Simulate a menu command opening an activating bubble or the user
+    // switching to another window before the menu finishes closing.
+    other_widget->Show();
+    ASSERT_TRUE(other_widget->IsActive());
+    ASSERT_FALSE(owner_widget_->IsActive());
+  }
+
+  EXPECT_TRUE(other_widget->IsActive());
+  EXPECT_FALSE(owner_widget_->IsActive());
+  EXPECT_FALSE(browser_textfield->HasFocus());
 }
 
 }  // namespace

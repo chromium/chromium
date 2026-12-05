@@ -68,7 +68,7 @@ void AppMenuFocusController::RestoreOwnerFocus(bool should_restore) {
       std::move(saved_text_input_client_);
   views::View* const focused_web_view = focused_web_view_tracker_.view();
   focused_web_view_tracker_.SetView(nullptr);
-  if (!owner_widget || owner_widget->IsClosed()) {
+  if (!owner_widget || owner_widget->IsClosed() || !owner_widget->IsActive()) {
     return;
   }
 
