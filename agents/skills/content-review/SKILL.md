@@ -71,11 +71,15 @@ When this skill is active:
        `BrowserThread::IO` affinity across async hops. Prefer `CHECK()` over
        `DCHECK()` for trusted browser-internal invariants
        (`//styleguide/c++/checks.md`), but **never** `CHECK()` on anything a
-       child process can trigger - whether untrusted IPC arguments or unexpected
-       browser-side state (e.g., an IPC arriving on a speculative or inactive
-       `RenderFrameHost`); validate and call `mojo::ReportBadMessage()` /
-       `bad_message::ReceivedBadMessage()` followed by `return` when an IPC
-       contract is violated.
+       child process can trigger before the browser has validated it - whether
+       untrusted IPC arguments or unexpected browser-side state (e.g., an IPC
+       arriving on a speculative or inactive `RenderFrameHost`); validate and
+       call `mojo::ReportBadMessage()` / `bad_message::ReceivedBadMessage()`
+       followed by `return` when an IPC contract is violated. Once the browser
+       has validated a value (and terminated the renderer on a mismatch), or
+       derived it from browser-authoritative state, later `CHECK()`s on it are
+       fine and often desirable; don't object to them just because the value
+       originally came from a renderer.
      - **Renderer (`//content/renderer/`):** Respect `DEPS` (public Blink APIs
        only, no `//content/browser/` or `//storage/browser/`). Per
        `//content/renderer/PRESUBMIT.py`, never use
@@ -115,6 +119,23 @@ When this skill is active:
        `--in-process-gpu`, or `InProcessUtilityThread`), where process-wide
        globals are shared with the browser - and `//content/common/` is linked
        into every process.
+   - **Rolling Out New `CHECK()`s:** A new `CHECK()` on a main navigation,
+     commit, or process-selection path crashes the browser for every user if the
+     invariant doesn't hold in some configuration (e.g., Android WebView or
+     other configurations without full Site Isolation, or embedder-provided
+     schemes). Before suggesting a non-fatal rollout
+     (`CHECK(..., base::NotFatalUntil::M<N>)` or `DUMP_WILL_BE_CHECK()`, with
+     crash keys that identify the failing case), check whether the code fails
+     closed or fails open when the condition is violated. If it still fails
+     closed without the `CHECK()` (e.g., a later check denies access, or the
+     operation is aborted safely), a non-fatal rollout is reasonable. If the
+     `CHECK()` is the only thing preventing a fail-open outcome (e.g., granting
+     access it shouldn't, or continuing after a use-after-free or re-entrant
+     deletion), it must stay fatal, or the CL needs to add a fail-closed
+     fallback (e.g., deny the request) before making it non-fatal. Memory-safety
+     guards are the common fail-open case; for those, the CL should also say how
+     to fix the underlying cause if the check fires (e.g., post the re-entrant
+     work to a task).
    - **Process Model & Site Isolation** (`//content/SECURITY.md`,
      `//docs/process_model_and_site_isolation.md`,
      `//docs/security/compromised-renderers.md`,
@@ -153,6 +174,38 @@ When this skill is active:
        WebUIs (`GetWebUI()`, `chrome://`, `chrome-untrusted://`), GuestViews
        (`GuestPageHolder`), and error pages (`IsErrorDocument()`,
        `IsErrorPage()`) from regular web pages.
+   - **Safety Argument & Kill Switch:** For process-model, navigation, or
+     security changes, the CL description should say why the change can't weaken
+     Site Isolation or give a compromised renderer a new capability (e.g., "the
+     new decision only uses browser-side state, so a renderer can't influence
+     it", or "this only changes which process is picked for sites that don't
+     need a dedicated process, so processes locked to a site are unaffected").
+     Behavior changes, including bug fixes that change behavior on hot paths,
+     should be guarded by a `base::Feature` per
+     `//docs/flag_guarding_guidelines.md`, and the kill switch must be safe in
+     both positions: if disabling the feature grants access by default, it can't
+     be used as a kill switch. New tests should force the feature state they
+     rely on.
+   - **Lopsided, Partial & Unreachable Checks:** Ask "why check X here but not
+     Y?". When the CL adds a `CHECK()` or validation at one call site, look at
+     all the other sites that update the same state. For example, for
+     commit-time checks, look beyond the main
+     `RenderFrameHostImpl::CommitNavigation()` path at the other commit paths,
+     such as the synchronous `about:blank` commit and
+     `RenderFrameHostImpl::FailedNavigation()`. Similarly, checks made while
+     processing a response (e.g., in `NavigationRequest::OnResponseStarted()` or
+     a `NavigationThrottle`'s `WillProcessResponse()`) don't run for navigations
+     that don't need a URL loader (`!NeedsUrlLoader()`, e.g., `about:blank`,
+     `about:srcdoc`, and MHTML subframes), which go straight to commit and only
+     reach throttles through `WillCommitWithoutUrlLoader()`. A check in a
+     generic place that compares only part of the relevant state (e.g., one
+     field of a `SiteInfo` or `ProcessLock`) is suspect, and related checks
+     should stay symmetric (e.g., being able to commit a URL should imply being
+     able to request it). If the CL makes a branch unreachable (e.g., a
+     navigation-state check that can now only run after
+     `WillProcessResponse()`), the branch should become a `CHECK()` or be
+     deleted; also look for branches that became dead because a feature is being
+     removed (check `git log` for the guarding predicate).
    - **Web Worker Contexts** (`//content/browser/worker_host/`,
      `//content/browser/service_worker/`, `browser_interface_binders.h`):
      - For any web-exposed property or API implemented in `//content/`, verify
@@ -207,7 +260,10 @@ When this skill is active:
    - **Automated review harness:** When invoked by an automated review agent or
      orchestrator that defines its own reporting tool or output schema, report
      each finding using that harness's format, anchored to exact 1-based file
-     paths and line ranges.
+     paths and line ranges. Automated findings supplement `//content/` OWNER
+     review and don't replace it: don't emit approval-style verdicts (`LGTM`,
+     "the design is sufficient", "this change is harmless"); say "no issues
+     found" instead, and phrase design concerns you can't verify as questions.
    - **Standalone / interactive review:** Start directly with the CL title, ID,
      and patchset (or branch/commit summary for local diffs) and a brief
      conclusion (`LGTM` if clean), followed by a **Suggested Gerrit Comments**
