@@ -376,7 +376,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1407970155431887387">Klik untuk membuka dialog Edit bagi <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Ikon Apl</translation>
 <translation id="1410616244180625362">Terus benarkan <ph name="HOST" /> mengakses kamera anda</translation>
-<translation id="1410797069449661718">Tatal ke arah tab pertama</translation>
 <translation id="1411400282355634827">Tetapkan semula semua kebenaran peranti Bluetooth?</translation>
 <translation id="1414315029670184034">Jangan benarkan laman menggunakan kamera anda</translation>
 <translation id="1415708812149920388">Akses baca papan keratan ditolak</translation>
@@ -672,7 +671,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1722460139690167654"><ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> anda diurus<ph name="END_LINK" /> oleh <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Tetingkap baharu</translation>
 <translation id="1729533290416704613">Sambungan turut mengawal halaman yang ditunjukkan apabila anda membuat carian dari Kotak Omni.</translation>
-<translation id="1730989807608739928">Tatal ke arah tab terakhir</translation>
 <translation id="1731520826054843792">Templat Sijil Microsoft</translation>
 <translation id="1731911755844941020">Menghantar permintaan...</translation>
 <translation id="1732380773380808394">Anda juga akan turut mendapatkan kata laluan anda dan pelbagai lagi daripada Google Account anda.</translation>
@@ -792,6 +790,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1850508293116537636">Putar &amp;ikut arah jam</translation>
 <translation id="1851551847729706116">Berkongsi <ph name="TAB_NAME" /> pada tab ini</translation>
 <translation id="1854180393107901205">Berhenti menghantar</translation>
+<translation id="1854463785401910334">Cari dalam tab terbuka</translation>
 <translation id="1857044401921988155">Apabila anda klik simpan, kumpulan tab ini akan menjadi folder penanda halaman dan akan dialih keluar daripada kumpulan anda pada semua peranti</translation>
 <translation id="1858652634014471688">Pada masa ini, sambungan ini hanya boleh mengakses data anda pada laman ini apabila anda mengklik ikon sambungan</translation>
 <translation id="1859294693760125695">Tidak berminat lagi</translation>
@@ -2028,7 +2027,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3195773549050092642">Gemini akan menghentikan tugasan</translation>
 <translation id="3199637719075529971">Tab ini disambungkan kepada port bersiri</translation>
 <translation id="3201237270673604992">Z hingga A</translation>
-<translation id="3201749168732432347">Tawaran dan kad kesetiaan</translation>
 <translation id="3202499879214571401">Jeda penghantaran skrin pada <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Terbaharu</translation>
 <translation id="3207344462385471911">Anda melihat carian cadangan dan diskaun beli-belah yang mungkin menarik minat anda berdasarkan aktiviti terbaharu anda.
@@ -6271,6 +6269,7 @@ Maklumat ini termasuk maklumat tentang perisian yang dipasang, fail, penyemak im
 <translation id="7843778027750163580">carian, lihat, halaman, teks, rentetan, gantikan, editor, cari</translation>
 <translation id="7846161022626028328">Terdapat ralat. Cuba lagi.</translation>
 <translation id="7846296061357476882">Perkhidmatan Google</translation>
+<translation id="784652447248278262">Tetingkap semasa</translation>
 <translation id="7848244988854036372">Buka semua (<ph name="URL_COUNT" />) dalam kumpulan tab baharu</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> untuk <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Buka &amp;Imej dalam Tab Baharu</translation>

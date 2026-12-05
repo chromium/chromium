@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">클릭하여 <ph name="SEARCH_ENGINE_NAME" /> 수정 대화상자 열기</translation>
 <translation id="1410197035576869800">앱 아이콘</translation>
 <translation id="1410616244180625362"><ph name="HOST" />에서 카메라에 액세스하도록 계속 허용</translation>
-<translation id="1410797069449661718">첫 번째 탭으로 스크롤</translation>
 <translation id="1411400282355634827">모든 블루투스 기기 권한을 재설정하시겠습니까?</translation>
 <translation id="1414315029670184034">사이트에서 카메라를 사용하도록 허용하지 않음</translation>
 <translation id="1415708812149920388">클립 보드 읽기 액세스 거부됨</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" />에서 <ph name="BEGIN_LINK" />관리하는 <ph name="DEVICE_TYPE" /><ph name="END_LINK" />입니다.</translation>
 <translation id="1723824996674794290">새 창(&amp;N)</translation>
 <translation id="1729533290416704613">또한 검색주소창에서 검색할 때 표시되는 페이지를 설정합니다.</translation>
-<translation id="1730989807608739928">마지막 탭으로 스크롤</translation>
 <translation id="1731520826054843792">Microsoft 인증서 템플릿</translation>
 <translation id="1731911755844941020">요청하는 중...</translation>
 <translation id="1732380773380808394">Google 계정에서 비밀번호 등의 항목을 가져오게 됩니다.</translation>
@@ -792,6 +790,7 @@
 <translation id="1850508293116537636">시계 방향으로 회전(&amp;C)</translation>
 <translation id="1851551847729706116">이 탭에 <ph name="TAB_NAME" /> 공유 중</translation>
 <translation id="1854180393107901205">전송 중지</translation>
+<translation id="1854463785401910334">열린 탭 검색</translation>
 <translation id="1857044401921988155">저장을 클릭하면 이 탭 그룹이 북마크 폴더가 되고 모든 기기의 그룹에서 삭제됩니다</translation>
 <translation id="1858652634014471688">현재 이 확장 프로그램은 아이콘을 클릭할 때만 이 사이트의 데이터에 액세스할 수 있습니다.</translation>
 <translation id="1859294693760125695">더 이상 관심 없음</translation>
@@ -2028,7 +2027,6 @@
 <translation id="3195773549050092642">Gemini가 작업을 중지합니다</translation>
 <translation id="3199637719075529971">이 탭은 직렬 포트에 연결되어 있습니다</translation>
 <translation id="3201237270673604992">알파벳 역순</translation>
-<translation id="3201749168732432347">혜택 및 포인트 카드</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> 기기로의 화면 전송 일시중지</translation>
 <translation id="3202578601642193415">날짜순</translation>
 <translation id="3207344462385471911">최근 활동을 바탕으로 내가 관심을 가질 만한 추천 검색어 및 쇼핑 할인이 표시됩니다.
@@ -6269,6 +6267,7 @@
 <translation id="7843778027750163580">검색, 찾기, 페이지, 텍스트, 문자열, 바꾸기, 편집기, 위치</translation>
 <translation id="7846161022626028328">오류가 발생했습니다. 다시 시도하세요.</translation>
 <translation id="7846296061357476882">Google 서비스</translation>
+<translation id="784652447248278262">현재 창</translation>
 <translation id="7848244988854036372">새 탭 그룹에서 <ph name="URL_COUNT" />개 모두 열기</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">새 탭에서 이미지 열기(&amp;I)</translation>

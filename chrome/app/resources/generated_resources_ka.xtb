@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">დააწკაპუნეთ <ph name="SEARCH_ENGINE_NAME" />-ის რედაქტირების დიალოგის გასახსნელად</translation>
 <translation id="1410197035576869800">აპის ხატულა</translation>
 <translation id="1410616244180625362">გაგრძელება <ph name="HOST" />-ისთვის კამერაზე წვდომის მიცემით</translation>
-<translation id="1410797069449661718">პირველი ჩანართისკენ გადაადგილება</translation>
 <translation id="1411400282355634827">გსურთ Bluetooth მოწყობილობების ყველა ნებართვის გადაყენება?</translation>
 <translation id="1414315029670184034">საიტებისთვის თქვენი კამერის გამოყენების აკრძალვა</translation>
 <translation id="1415708812149920388">გაცვლის ბუფერზე წვდომა უარყოფილია</translation>
@@ -663,7 +662,6 @@
 <translation id="1722460139690167654">თქვენი <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> იმართება<ph name="END_LINK" /> <ph name="ENROLLMENT_DOMAIN" />-ის მიერ</translation>
 <translation id="1723824996674794290">&amp;ახალი ფანჯარა</translation>
 <translation id="1729533290416704613">იგი ასევე აკონტროლებს, თუ რომელი გვერდი გამოჩნდება Omnibox-ში ძიების დროს.</translation>
-<translation id="1730989807608739928">ბოლო ჩანართისკენ გადაადგილება</translation>
 <translation id="1731520826054843792">Microsoft-ის სერტიფიკატის შაბლონი</translation>
 <translation id="1731911755844941020">მოთხოვნის გაგზავნა…</translation>
 <translation id="1732380773380808394">პაროლებისა და სხვა კონტენტის მიღებას, ასევე, შეძლებთ თქვენი Google ანგარიშიდან.</translation>
@@ -783,6 +781,7 @@
 <translation id="1850508293116537636">&amp;საათის ისრის მიმართულებით შემოტრიალება</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> ზიარდება ამ ჩანართში</translation>
 <translation id="1854180393107901205">ტრანსლირების შეწყვეტა</translation>
+<translation id="1854463785401910334">ღია ჩანართებში ძიება</translation>
 <translation id="1857044401921988155">შენახვაზე დაწკაპუნებისას ჩანართების ეს ჯგუფი სანიშნეების საქაღალდე გახდება და ამოიშლება თქვენი ჯგუფებიდან ყველა მოწყობილობაში</translation>
 <translation id="1858652634014471688">ამჟამად ამ გაფართოებას თქვენს მონაცემებზე წვდომა ამ საიტზე მხოლოდ მაშინ აქვს, როცა მის ხატულაზე აწკაპუნებთ</translation>
 <translation id="1859294693760125695">აღარ მაინტერესებს</translation>
@@ -2015,7 +2014,6 @@
 <translation id="3195773549050092642">Gemini შეწყვეტს ამოცანაზე მუშაობას</translation>
 <translation id="3199637719075529971">ეს ჩანართი დაკავშირებულია თანმიმდევრულ პორტთან</translation>
 <translation id="3201237270673604992">ჰ-დან ა-მდე</translation>
-<translation id="3201749168732432347">შეთავაზებები და ერთგული კლიენტის ბარათები</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />-ზე ეკრანის ტრანსლირების დაპაუზება</translation>
 <translation id="3202578601642193415">უახლესი</translation>
 <translation id="3207344462385471911">თქვენ ხედავთ შემოთავაზებულ ძიებებსა და საყიდლებთან დაკავშირებულ ფასდაკლებებს, რომლებმაც, შესაძლოა, დაგაინტერესოთ თვენი ბოლოდროინდელი აქტივობის მიხედვით.
@@ -6257,6 +6255,7 @@
 <translation id="7843778027750163580">ძიება, ძებნა, გვერდი, ტექსტი, ფრაზა, ჩანაცვლება, რედაქტორი, მდებარეობის დადგენა</translation>
 <translation id="7846161022626028328">შეცდომა მოხდა. ცადეთ ხელახლა.</translation>
 <translation id="7846296061357476882">Google სერვისები</translation>
+<translation id="784652447248278262">მიმდინარე ფანჯარა</translation>
 <translation id="7848244988854036372">ყველას (<ph name="URL_COUNT" />) გახსნა ჩანართების ახალ ჯგუფში</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> — <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">გამოსახულებ&amp;ის გახსნა ახალ ჩანართზე</translation>

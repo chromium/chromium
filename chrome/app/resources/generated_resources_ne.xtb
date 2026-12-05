@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> को सम्पादन गर्ने डायलग खोल्न क्लिक गर्नुहोस्</translation>
 <translation id="1410197035576869800">एपको आइकन</translation>
 <translation id="1410616244180625362">तपाईंको क्यामेरा पहुँचका लागि <ph name="HOST" /> लाई अनुमति दिन जारी राख्नुहोस्</translation>
-<translation id="1410797069449661718">स्क्रोल गरेर पहिलो ट्याबमा लगियोस्</translation>
 <translation id="1411400282355634827">ब्लुटुथ डिभाइसलाई दिइएका सबै अनुमति रिसेट गर्ने हो?</translation>
 <translation id="1414315029670184034">साइटहरूलाई मेरो क्यामेरा प्रयोग गर्ने अनुमति नदिनुहोस्</translation>
 <translation id="1415708812149920388">क्लिपबोर्ड पढ्ने पहुँच अस्वीकार गरियो</translation>
@@ -664,7 +663,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" /> ले तपाईंको <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> को व्यवस्थापन गर्छ<ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;नयाँ सञ्झ्याल</translation>
 <translation id="1729533290416704613">तपाईंले ओम्निबक्सबाट खोज्दा पनि कुन पृष्ठ देखाइयो भनि यसले नियन्त्रण गर्छ।</translation>
-<translation id="1730989807608739928">स्क्रोल गरेर अन्तिम ट्याबमा लगियोस्</translation>
 <translation id="1731520826054843792">Microsoft सर्टिफिकेटको टेम्प्लेट</translation>
 <translation id="1731911755844941020">अनुरोध पठाउँदै...</translation>
 <translation id="1732380773380808394">तपाईं आफ्नो Google खाताबाट आफ्ना पासवर्डलगायतका थप कुराहरू पनि प्राप्त गर्न सक्नु हुने छ।</translation>
@@ -784,6 +782,7 @@
 <translation id="1850508293116537636">&amp;घडीको दिशामा घुमाउनुहोस्</translation>
 <translation id="1851551847729706116">यो ट्याबमा <ph name="TAB_NAME" /> सेयर गरिँदै छ</translation>
 <translation id="1854180393107901205">Cast गर्न रोक्नुहोस्</translation>
+<translation id="1854463785401910334">खुला ट्याबहरूमा खोज्नुहोस्</translation>
 <translation id="1857044401921988155">तपाईंले "सेभ गर्नुहोस्" मा क्लिक गर्नुभयो भने यो ट्याब समूह बुकमार्क फोल्डर बन्ने छ र यसलाई तपाईंका सबै डिभाइसमा भएका समूहहरूबाट हटाइने छ</translation>
 <translation id="1858652634014471688">हाल तपाईंले यो एक्स्टेन्सनको आइकनमा क्लिक गरेपछि मात्र यो एक्स्टेन्सनले यो साइटमा भएको तपाईंको डेटा एक्सेस गर्न सक्छ</translation>
 <translation id="1859294693760125695">अब रुचि छैन</translation>
@@ -2013,7 +2012,6 @@
 <translation id="3195773549050092642">Gemini ले कार्य गर्न छाड्ने छ</translation>
 <translation id="3199637719075529971">यो ट्याब कुनै सिरियल पोर्टमा कनेक्ट गरिएको छ</translation>
 <translation id="3201237270673604992">Z देखि A का क्रममा</translation>
-<translation id="3201749168732432347">अफर तथा लोयल्टी कार्डहरू</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> मा स्क्रिन कास्ट गर्ने कार्य पज गर्नुहोस्</translation>
 <translation id="3202578601642193415">नवीनतम</translation>
 <translation id="3207344462385471911">तपाईंलाई तपाईंले हालसालै गरेका क्रियाकलापका आधारमा तपाईंलाई मन पर्न सक्ने सिफारिस गरिएका खोज तथा किनमेल गर्दा पाइने छुटसम्बन्धी जानकारी देखाइँदै छ।
@@ -6252,6 +6250,7 @@
 <translation id="7843778027750163580">खोज्नुहोस्, हेर्नुहोस्, पेज, टेक्स्ट, स्ट्रिङ, बदल्नुहोस्, एडिटर, पत्ता लगाउनुहोस्</translation>
 <translation id="7846161022626028328">कुनै त्रुटि भयो। फेरि प्रयास गर्नुहोस्।</translation>
 <translation id="7846296061357476882">Google का सेवाहरू</translation>
+<translation id="784652447248278262">हालको विन्डो</translation>
 <translation id="7848244988854036372">सबै (<ph name="URL_COUNT" />) नयाँ ट्याब समूहमा खोल्नुहोस्</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> का <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">नयाँ ट्याबमा &amp;छवि खोल्नुहोस्</translation>

@@ -376,7 +376,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1407970155431887387">Chofoza ukuze uvule ibhokisi elithi Hlela le-<ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Isithonjana sohlelo lokusebenza</translation>
 <translation id="1410616244180625362">Qhubeka uvumele i-<ph name="HOST" /> ukuthi ifinyelele kukhamela yakho</translation>
-<translation id="1410797069449661718">Skrolela ngakuthebhu yokuqala</translation>
 <translation id="1411400282355634827">Setha kabusha zonke izimvume zedivayisi ye-Bluetooth?</translation>
 <translation id="1414315029670184034">Ungavumeli amasayithi asebenzise ikhamera yakho</translation>
 <translation id="1415708812149920388">Ukufinyelela ukufunda kubhodi lokunamathisela kunqatshelwe</translation>
@@ -672,7 +671,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1722460139690167654">I-<ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> yakho iphethwe<ph name="END_LINK" />yi-<ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">Iwindi elisha</translation>
 <translation id="1729533290416704613">Iphinda ilawule ukuthi yiliphi ikhasi eliboniswayo uma usesha kusuka ku-Omnibox.</translation>
-<translation id="1730989807608739928">Skrolela ngakuthebhu yokugcina</translation>
 <translation id="1731520826054843792">Isifanekiso Sesitifiketi se-Microsoft</translation>
 <translation id="1731911755844941020">Ithumela isicelo...</translation>
 <translation id="1732380773380808394">Uzothola namaphasiwedi akho kanye nokwengeziwe kuGoogle Account yakho.</translation>
@@ -792,6 +790,7 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1850508293116537636">Phendukisa &amp;njengesikhathi sewashi</translation>
 <translation id="1851551847729706116">Ukwabelana nge-<ph name="TAB_NAME" /> kule thebhu</translation>
 <translation id="1854180393107901205">Misa ukusakaza</translation>
+<translation id="1854463785401910334">Sesha amathebhu avulekile</translation>
 <translation id="1857044401921988155">Uma uchofoza okuthi londoloza, leli qembu lamathebhu lizoba yifolda yamabhukhimakhi futhi lizosuswa emaqenjini akho kuwo wonke amadivayisi</translation>
 <translation id="1858652634014471688">Okwamanje, lesi sandiso singafinyelela kuphela idatha yakho kule sayithi uma uchofoza isithonjana sayo</translation>
 <translation id="1859294693760125695">Awusenayo intshisekelo</translation>
@@ -2027,7 +2026,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3195773549050092642">IGemini izoyeka umsebenzi</translation>
 <translation id="3199637719075529971">Le thebhu ixhunywe kwimbobo ye-serial</translation>
 <translation id="3201237270673604992">Z kuya ku-A</translation>
-<translation id="3201749168732432347">Imititilizo namakhadi obuqotho</translation>
 <translation id="3202499879214571401">Misa ukusakaza isikrini ku-<ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Okusha kakhulu</translation>
 <translation id="3207344462385471911">Ubona ukusesha okuphakanyisiwe kanye nezephulelo zokuthenga ongase uzithande ngokusekelwe ezenzweni zakho zakamuva.
@@ -6271,6 +6269,7 @@ Lokhu kungabandakanya ulwazi mayelana nesofthiwe efakiwe, amafayela, ibhrawuza y
 <translation id="7843778027750163580">sesha, bheka, ikhasi, umbhalo, iyunithi yezinhlamvu, faka esikhundleni, umhleli, thola</translation>
 <translation id="7846161022626028328">Kube nephutha. Zama futhi.</translation>
 <translation id="7846296061357476882">Amasevisi we-Google</translation>
+<translation id="784652447248278262">Iwindi elisebenzayo manje</translation>
 <translation id="7848244988854036372">Vula konke (<ph name="URL_COUNT" />) kwiqembu lethebhu entsha</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> kwe-<ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Vula &amp;isithombe kuthebhu entsha</translation>

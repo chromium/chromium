@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> માટે 'ફેરફાર કરો' સંવાદ ખોલવા માટે ક્લિક કરો</translation>
 <translation id="1410197035576869800">ઍપ આઇકન</translation>
 <translation id="1410616244180625362"><ph name="HOST" />ને તમારા કૅમેરાનો ઍક્સેસ આપવાનું ચાલુ રાખો</translation>
-<translation id="1410797069449661718">પહેલા ટૅબ તરફ સ્ક્રોલ કરો</translation>
 <translation id="1411400282355634827">બ્લૂટૂથ ડિવાઇસની બધી પરવાનગીઓ રીસેટ કરીએ?</translation>
 <translation id="1414315029670184034">સાઇટને તમારા કૅમેરાનો ઉપયોગ કરવાની મંજૂરી આપશો નહીં</translation>
 <translation id="1415708812149920388">ક્લિપબોર્ડ વાંચવાનો ઍક્સેસ નકારેલ છે</translation>
@@ -663,7 +662,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" /> તમારા <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" />ને મેનેજ કરે છે<ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;નવી વિંડો</translation>
 <translation id="1729533290416704613">જ્યારે તમે ઑમ્નિબૉક્સ પરથી શોધ કરો ત્યારે કયું પેજ બતાવવામાં આવે તે તેનું પણ નિયંત્રણ કરે છે.</translation>
-<translation id="1730989807608739928">છેલ્લા ટૅબ તરફ સ્ક્રોલ કરો</translation>
 <translation id="1731520826054843792">Microsoft સર્ટિફિકેટનો નમૂનો</translation>
 <translation id="1731911755844941020">વિનંતિ મોકલી રહ્યું છે...</translation>
 <translation id="1732380773380808394">તમે તમારા Google એકાઉન્ટમાંથી પણ તમારા પાસવર્ડ અને બીજું ઘણું મળશે.</translation>
@@ -784,6 +782,7 @@
 <translation id="1850508293116537636">&amp;ઘડિયાળની દિશામાં ફેરવો</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME" />ને આ ટૅબ પર શેર કરી રહ્યાં છીએ</translation>
 <translation id="1854180393107901205">કાસ્ટ કરવાનું રોકો</translation>
+<translation id="1854463785401910334">ખુલ્લા ટૅબમાં શોધો</translation>
 <translation id="1857044401921988155">જ્યારે તમે સાચવો પર ક્લિક કરો, ત્યારે આ ટૅબનું ગ્રૂપ બુકમાર્ક ફોલ્ડર બની જશે અને તેને બધા ડિવાઇસ પરના તમારા ગ્રૂપમાંથી કાઢી નાખવામાં આવશે</translation>
 <translation id="1858652634014471688">હાલમાં, જ્યારે તમે આ એક્સ્ટેન્શનના આઇકન પર ક્લિક કરો, ત્યારે જ તે આ સાઇટ પરના તમારા ડેટાને ઍક્સેસ કરી શકે છે</translation>
 <translation id="1859294693760125695">હવે રુચિ ધરાવતા નથી</translation>
@@ -2018,7 +2017,6 @@
 <translation id="3195773549050092642">Gemini કાર્ય પર કામ કરવાનું બંધ કરશે</translation>
 <translation id="3199637719075529971">આ ટૅબ કોઈ સિરિઅલ પોર્ટ સાથે કનેક્ટ કરેલું છે</translation>
 <translation id="3201237270673604992">Z થી A</translation>
-<translation id="3201749168732432347">ઑફરો અને લૉયલ્ટિ કાર્ડ</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> પર સ્ક્રીન કાસ્ટ કરવાનું થોભાવો</translation>
 <translation id="3202578601642193415">સૌથી નવું</translation>
 <translation id="3207344462385471911">તમારી તાજેતરની પ્રવૃત્તિના આધારે તમને રુચિ હોય એવી સૂચવેલી શોધ અને શૉપિંગ ડિસ્કાઉન્ટ દેખાઈ રહ્યાં છે.
@@ -6267,6 +6265,7 @@
 <translation id="7843778027750163580">શોધો, જુઓ, પેજ, ટેક્સ્ટ, સ્ટ્રિંગ, બદલો, એડિટર, લોકેટ કરો</translation>
 <translation id="7846161022626028328">કોઈ ભૂલ આવી હતી. ફરી પ્રયાસ કરો.</translation>
 <translation id="7846296061357476882">Googleની સેવાઓ</translation>
+<translation id="784652447248278262">હાલની વિન્ડો</translation>
 <translation id="7848244988854036372">બધા (<ph name="URL_COUNT" />)ને નવા ટૅબના ગ્રૂપમાં ખોલો</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> માટેનો <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">નવા ટૅબમાં &amp;છબી ખોલો</translation>

@@ -376,7 +376,6 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1407970155431887387">I-click para buksan ang I-edit ang dialog para sa <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Icon ng App</translation>
 <translation id="1410616244180625362">Ipagpatuloy ang pagpapahintulot sa <ph name="HOST" /> na i-access ang iyong camera</translation>
-<translation id="1410797069449661718">Mag-scroll papunta sa unang tab</translation>
 <translation id="1411400282355634827">I-reset ang lahat ng pahintulot sa Bluetooth device?</translation>
 <translation id="1414315029670184034">Huwag payagan ang mga site na gamitin ang iyong camera</translation>
 <translation id="1415708812149920388">Tinanggihan ang read access sa clipboard</translation>
@@ -672,7 +671,6 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1722460139690167654">Ang iyong <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> ay pinapamahalaan<ph name="END_LINK" /> ng <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Bagong window</translation>
 <translation id="1729533290416704613">Kinokontrol din nito kung anong pahina ang ipinapakita kapag naghanap ka mula sa Omnibox.</translation>
-<translation id="1730989807608739928">Mag-scroll papunta sa huling tab</translation>
 <translation id="1731520826054843792">Template ng Certificate ng Microsoft</translation>
 <translation id="1731911755844941020">Ipinapadala ang paghiling...</translation>
 <translation id="1732380773380808394">Makukuha mo rin ang iyong mga password at higit pa mula sa Google Account mo.</translation>
@@ -793,6 +791,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1850508293116537636">I-rotate &amp;pakanan</translation>
 <translation id="1851551847729706116">Shine-share ang <ph name="TAB_NAME" /> sa tab na ito</translation>
 <translation id="1854180393107901205">Ihinto ang pagka-cast</translation>
+<translation id="1854463785401910334">Maghanap sa mga bukas na tab</translation>
 <translation id="1857044401921988155">Kapag na-click mo ang i-save, magiging folder ng bookmark ang grupo ng tab na ito at aalisin ito sa iyong mga grupo sa lahat ng device</translation>
 <translation id="1858652634014471688">Sa kasalukuyan, maa-access lang ng extension na ito ang iyong data sa site na ito kapag na-click mo ang icon nito</translation>
 <translation id="1859294693760125695">Hindi na interesado</translation>
@@ -2030,7 +2029,6 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3195773549050092642">Ihihinto ng Gemini ang gawain</translation>
 <translation id="3199637719075529971">Nakakonekta ang tab na ito sa isang serial port</translation>
 <translation id="3201237270673604992">Z hanggang A</translation>
-<translation id="3201749168732432347">Mga alok at loyalty card</translation>
 <translation id="3202499879214571401">I-pause ang pag-cast ng screen sa <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Pinakabago</translation>
 <translation id="3207344462385471911">Nakakakita ka ng mga iminumungkahing paghahanap at diskwento sa pamimili na posibleng interesante sa iyo batay sa kamakailang aktibidad mo.
@@ -6278,6 +6276,7 @@ Puwedeng kasama rito ang impormasyon tungkol sa naka-install na software, mga fi
 <translation id="7843778027750163580">maghanap, tumingin, page, text, string, palitan, editor, hanapin</translation>
 <translation id="7846161022626028328">Nagka-error. Subukan ulit.</translation>
 <translation id="7846296061357476882">Mga serbisyo ng Google</translation>
+<translation id="784652447248278262">Kasalukuyang window</translation>
 <translation id="7848244988854036372">Buksan lahat (<ph name="URL_COUNT" />) sa bagong grupo ng tab</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> para sa <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Buksan ang &amp;Imahe sa Bagong Tab</translation>

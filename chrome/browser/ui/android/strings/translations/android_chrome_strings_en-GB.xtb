@@ -168,6 +168,7 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="1600756129506222718"><ph name="TAB_TITLE" />, sharing tab</translation>
 <translation id="1601378265092360672">Browsing data includes your browsing history, cookies and other site data, cached images and files and open tabs</translation>
 <translation id="160275202205869636">When on, use and save data in your Google Account. When off, data is saved only to this device.</translation>
+<translation id="1620510694547887537">Camera</translation>
 <translation id="1628019612362412531">{NUM_SELECTED,plural, =1{Remove 1 selected item}other{Remove # selected items}}</translation>
 <translation id="1639239467298939599">Loading</translation>
 <translation id="1641113438599504367">Safe Browsing</translation>

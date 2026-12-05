@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">點選即可開啟「<ph name="SEARCH_ENGINE_NAME" />」的編輯對話方塊</translation>
 <translation id="1410197035576869800">應用程式圖示</translation>
 <translation id="1410616244180625362">繼續允許 <ph name="HOST" /> 存取你的攝影機</translation>
-<translation id="1410797069449661718">捲動至第一個分頁</translation>
 <translation id="1411400282355634827">要重設所有藍牙裝置權限嗎？</translation>
 <translation id="1414315029670184034">禁止網站使用攝影機</translation>
 <translation id="1415708812149920388">已禁止讀取剪貼簿</translation>
@@ -663,7 +662,6 @@
 <translation id="1722460139690167654">你的 <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> 是由 <ph name="ENROLLMENT_DOMAIN" /> 管理<ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">新增視窗(&amp;N)</translation>
 <translation id="1729533290416704613">這個擴充功能也會控管你使用網址列搜尋時所顯示的網頁。</translation>
-<translation id="1730989807608739928">捲動至最後一個分頁</translation>
 <translation id="1731520826054843792">Microsoft 憑證範本</translation>
 <translation id="1731911755844941020">正在傳送要求...</translation>
 <translation id="1732380773380808394">登入之後，你也可以使用 Google 帳戶中的密碼和其他資料。</translation>
@@ -783,6 +781,7 @@
 <translation id="1850508293116537636">順時針旋轉(&amp;C)</translation>
 <translation id="1851551847729706116">正在與這個分頁共用「<ph name="TAB_NAME" />」</translation>
 <translation id="1854180393107901205">停止投放</translation>
+<translation id="1854463785401910334">在開啟的分頁中搜尋</translation>
 <translation id="1857044401921988155">點選「儲存」後，這個分頁群組會變成書籤資料夾，並從所有裝置的群組中移除</translation>
 <translation id="1858652634014471688">目前，這項擴充功能只有在你點選其圖示時，才能存取你在這個網站上的資料</translation>
 <translation id="1859294693760125695">已不感興趣</translation>
@@ -2013,7 +2012,6 @@
 <translation id="3195773549050092642">Gemini 將停止處理工作</translation>
 <translation id="3199637719075529971">這個分頁已連線至序列埠</translation>
 <translation id="3201237270673604992">Z 到 A</translation>
-<translation id="3201749168732432347">優惠和會員卡</translation>
 <translation id="3202499879214571401">暫停將畫面投放到「<ph name="DEVICE_NAME" />」</translation>
 <translation id="3202578601642193415">最新</translation>
 <translation id="3207344462385471911">系統會根據你的最近活動，顯示你可能感興趣的建議搜尋與購物折扣。
@@ -6247,6 +6245,7 @@
 <translation id="7843778027750163580">搜尋, 尋找, 頁面, 文字, 字串, 取代, 編輯器, 找出</translation>
 <translation id="7846161022626028328">發生錯誤，請再試一次。</translation>
 <translation id="7846296061357476882">Google 服務</translation>
+<translation id="784652447248278262">目前的視窗</translation>
 <translation id="7848244988854036372">在新分頁群組中開啟所有書籤 (<ph name="URL_COUNT" /> 個)</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> 的<ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">在新分頁中開啟圖片(&amp;I)</translation>

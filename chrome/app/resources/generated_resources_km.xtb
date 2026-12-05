@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">ចុចដើម្បីបើកប្រអប់ "កែ" សម្រាប់ <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">រូបតំណាង​កម្មវិធី</translation>
 <translation id="1410616244180625362">បន្តអនុញ្ញាត <ph name="HOST" /> ឲ្យចូលប្រើកាមេរ៉ារបស់អ្នក</translation>
-<translation id="1410797069449661718">រំកិលទៅផ្ទាំងដំបូង</translation>
 <translation id="1411400282355634827">កំណត់​ការអនុញ្ញាត​ឧបករណ៍​ប៊្លូធូស​ទាំងអស់​ឡើងវិញឬ?</translation>
 <translation id="1414315029670184034">មិនអនុញ្ញាតឱ្យ​គេហទំព័រ​ប្រើកាមេរ៉ា​របស់អ្នកទេ</translation>
 <translation id="1415708812149920388">បាន​បដិសេធ​ការចូល​អាន​អង្គចងចាំ</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654"><ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> របស់អ្នក​ស្ថិតក្រោម​ការគ្រប់គ្រង<ph name="END_LINK" />របស់ <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">ផ្ទាំងថ្មី</translation>
 <translation id="1729533290416704613">វាក៏គ្រប់គ្រងអ្វីដែលទំព័របានបង្ហាញផងដែរ នៅពេលអ្នកស្វែងរកពីប្រអប់អូមនី។</translation>
-<translation id="1730989807608739928">រំកិលទៅផ្ទាំងចុងក្រោយ</translation>
 <translation id="1731520826054843792">ទម្រង់គំរូវិញ្ញាបនបត្រ Microsoft</translation>
 <translation id="1731911755844941020">កំពុងផ្ញើសំណើរ...</translation>
 <translation id="1732380773380808394">អ្នក​ក៏នឹង​ទទួលបាន​ពាក្យ​សម្ងាត់​របស់អ្នក និង​អ្វីៗជាច្រើនទៀត​ពីគណនី Google របស់អ្នក​ផងដែរ។</translation>
@@ -793,6 +791,7 @@
 <translation id="1850508293116537636">បង្វិលបញ្ច្រាសទ្រនិចនាឡិកា</translation>
 <translation id="1851551847729706116">កំពុង​ចែករំលែក <ph name="TAB_NAME" /> ជាមួយ​ផ្ទាំងនេះ</translation>
 <translation id="1854180393107901205">បញ្ឈប់ការខាស</translation>
+<translation id="1854463785401910334">ស្វែងរកផ្ទាំងដែលបើក</translation>
 <translation id="1857044401921988155">នៅពេល​អ្នកចុច "រក្សាទុក" ក្រុមផ្ទាំងនេះ​នឹងក្លាយ​ជាថតចំណាំ ហើយនឹង​ត្រូវបាន​ដកចេញពី​ក្រុម​របស់អ្នក​នៅលើ​ឧបករណ៍​ទាំងអស់</translation>
 <translation id="1858652634014471688">បច្ចុប្បន្ន កម្មវិធីបន្ថែមនេះអាចចូលប្រើទិន្នន័យរបស់អ្នកនៅលើគេហទំព័រនេះបានតែនៅពេលអ្នកចុចរូបតំណាងរបស់វាប៉ុណ្ណោះ</translation>
 <translation id="1859294693760125695">លែង​ចាប់​អារម្មណ៍​ទៀតហើយ</translation>
@@ -2028,7 +2027,6 @@
 <translation id="3195773549050092642">Gemini នឹង​បញ្ឈប់​កិច្ចការ</translation>
 <translation id="3199637719075529971">ផ្ទាំងនេះ​ត្រូវបានភ្ជាប់​ទៅរន្ធស៊េរី</translation>
 <translation id="3201237270673604992">Z ទៅ A</translation>
-<translation id="3201749168732432347">ការផ្ដល់ជូន និង​កាតសមាជិក</translation>
 <translation id="3202499879214571401">ផ្អាក​ការបញ្ជូន​អេក្រង់ទៅ <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">ថ្មីបំផុត</translation>
 <translation id="3207344462385471911">អ្នកកំពុង​មើលឃើញ​ការបញ្ចុះតម្លៃ​លើការទិញទំនិញ និង​ការស្វែងរក​ដែលបានណែនាំ​ដែលអ្នក​អាចចាប់អារម្មណ៍ ផ្អែកលើ​សកម្មភាពថ្មីៗ​របស់អ្នក។
@@ -6272,6 +6270,7 @@
 <translation id="7843778027750163580">ស្វែងរក, រកមើល, ទំព័រ, អក្សរ, ជួរអក្សរ, ជំនួស, មុខងារកែ, កំណត់ទីតាំង</translation>
 <translation id="7846161022626028328">មាន​បញ្ហា​បានកើតឡើង។ សូមព្យាយាមម្ដងទៀត។</translation>
 <translation id="7846296061357476882">សេវាកម្ម Google</translation>
+<translation id="784652447248278262">វិនដូ​បច្ចុប្បន្ន</translation>
 <translation id="7848244988854036372">បើកទាំងអស់ (<ph name="URL_COUNT" />) នៅ​ក្នុង​ក្រុមផ្ទាំង​ថ្មី</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> សម្រាប់ <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">បើករូបភាពនៅក្នុងផ្ទាំងថ្មី</translation>

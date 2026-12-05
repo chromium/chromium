@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">ຄລິກເພື່ອເປີດກ່ອງໂຕ້ຕອບແກ້ໄຂສຳລັບ <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">ໄອຄອນແອັບ</translation>
 <translation id="1410616244180625362">ສືບ​ຕໍ່​ໃຫ້ <ph name="HOST" /> ​ເຂົ້າຫາ​ກ້ອງ​ຖ່າຍ​ຮູບ​ຂອງ​ທ່ານ</translation>
-<translation id="1410797069449661718">ເລື່ອນໄປຫາແຖບທຳອິດ</translation>
 <translation id="1411400282355634827">ຣີເຊັດການອະນຸຍາດອຸປະກອນ Bluetooth ທັງໝົດບໍ?</translation>
 <translation id="1414315029670184034">ບໍ່ອະນຸຍາດໃຫ້ເວັບໄຊໃຊ້ກ້ອງຖ່າຍຮູບຂອງທ່ານ</translation>
 <translation id="1415708812149920388">ການເຂົ້າອ່ານຄລິບບອດຖືກປະຕິເສດ</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654"><ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> ຂອງທ່ານຖືກຈັດການ<ph name="END_LINK" /> ໂດຍ <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">ໜ້າ​ຕ່າງ​ໃໝ່</translation>
 <translation id="1729533290416704613">ມັນຍັງຄວບຄຸມວ່າຈະໃຫ້ສະແດງໜ້າໃດຂຶ້ນ ເມື່ອທ່ານຄົ້ນຫາຈາກ Omnibox.</translation>
-<translation id="1730989807608739928">ເລື່ອນໄປຫາແຖບສຸດທ້າຍ</translation>
 <translation id="1731520826054843792">ແມ່ແບບໃບຮັບຮອງ Microsoft</translation>
 <translation id="1731911755844941020">ກໍາລັງສົ່ງຄໍາຂໍ...</translation>
 <translation id="1732380773380808394">ນອກຈາກນີ້, ທ່ານຍັງຮັບລະຫັດຜ່ານ ແລະ ຂໍ້ມູນອື່ນໆຂອງທ່ານຈາກບັນຊີ Google ຂອງທ່ານໄດ້ນຳ.</translation>
@@ -793,6 +791,7 @@
 <translation id="1850508293116537636">ໝຸນຕາມເຂັມໂມງ</translation>
 <translation id="1851551847729706116">ກຳລັງແບ່ງປັນ <ph name="TAB_NAME" /> ໄປຫາແຖບນີ້</translation>
 <translation id="1854180393107901205">ຢຸດ​ການ​ຄາສທ໌</translation>
+<translation id="1854463785401910334">ຊອກຫາແຖບທີ່ເປີດຢູ່</translation>
 <translation id="1857044401921988155">ເມື່ອທ່ານຄລິກບັນທຶກ, ກຸ່ມແຖບນີ້ຈະກາຍເປັນໂຟນເດີບຸກມາກ ແລະ ຈະຖືກລຶບອອກຈາກກຸ່ມຂອງທ່ານໃນອຸປະກອນທຸກເຄື່ອງ</translation>
 <translation id="1858652634014471688">ປັດຈຸບັນ, ສ່ວນຂະຫຍາຍນີ້ສາມາດເຂົ້າເຖິງຂໍ້ມູນຂອງທ່ານໃນເວັບໄຊນີ້ໄດ້ສະເພາະເມື່ອທ່ານຄລິກໄອຄອນຂອງມັນເທົ່ານັ້ນ</translation>
 <translation id="1859294693760125695">ບໍ່ສົນໃຈແລ້ວ</translation>
@@ -2029,7 +2028,6 @@
 <translation id="3195773549050092642">Gemini ຈະຢຸດໜ້າວຽກ</translation>
 <translation id="3199637719075529971">ແຖບນີ້ເຊື່ອມຕໍ່ກັບຜອດຊີຣຽວ</translation>
 <translation id="3201237270673604992">Z ຫາ A</translation>
-<translation id="3201749168732432347">ຂໍ້ສະເໜີ ແລະ ບັດສະມາຊິກ</translation>
 <translation id="3202499879214571401">ຢຸດສົ່ງສັນຍານໜ້າຈໍໄປຫາ <ph name="DEVICE_NAME" /> ຊົ່ວຄາວ</translation>
 <translation id="3202578601642193415">ໃໝ່ສຸດ</translation>
 <translation id="3207344462385471911">ທ່ານກຳລັງເຫັນການຊອກຫາ ແລະ ສ່ວນຫຼຸດການຊື້ເຄື່ອງທີ່ແນະນຳທີ່ອາດສົນໃຈທ່ານໂດຍອ້າງອີງຈາກການເຄື່ອນໄຫວຫຼ້າສຸດຂອງທ່ານ.
@@ -6274,6 +6272,7 @@
 <translation id="7843778027750163580">ຊອກຫາ, ເບິ່ງ, ໜ້າ, ຂໍ້ຄວາມ, ສະຕຣິງ, ປ່ຽນແທນ, ຕົວແກ້ໄຂ, ຊອກຫາສະຖານທີ່</translation>
 <translation id="7846161022626028328">ມີຂໍ້ຜິດພາດເກີດຂຶ້ນ. ກະລຸນາລອງໃໝ່.</translation>
 <translation id="7846296061357476882">ບໍລິການ Google</translation>
+<translation id="784652447248278262">ໜ້າຈໍປັດຈຸບັນ</translation>
 <translation id="7848244988854036372">ເປີດທັງໝົດ (<ph name="URL_COUNT" />) ໃນກຸ່ມແຖບໃໝ່</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> ສຳລັບ <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">ເປີດຮູບຢູ່ໃນແຖບໃໝ່</translation>

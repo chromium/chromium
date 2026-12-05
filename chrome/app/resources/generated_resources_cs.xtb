@@ -376,7 +376,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1407970155431887387">Kliknutím otevřete dialogové okno Upravit pro <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Ikona aplikace</translation>
 <translation id="1410616244180625362">Povolit webu <ph name="HOST" /> přístup ke kameře i nadále</translation>
-<translation id="1410797069449661718">Přejít na první kartu</translation>
 <translation id="1411400282355634827">Resetovat všechna oprávnění zařízení Bluetooth?</translation>
 <translation id="1414315029670184034">Nepovolovat webům používat kameru</translation>
 <translation id="1415708812149920388">Byl odmítnut přístup ke čtení obsahu schránky</translation>
@@ -663,7 +662,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1722460139690167654">Vaše <ph name="BEGIN_LINK" />zařízení <ph name="DEVICE_TYPE" /> je spravováno<ph name="END_LINK" /> doménou <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">Nové okno</translation>
 <translation id="1729533290416704613">Také řídí, která stránka se zobrazí, když budete vyhledávat v omniboxu.</translation>
-<translation id="1730989807608739928">Přejít na poslední kartu</translation>
 <translation id="1731520826054843792">Šablona certifikátu Microsoft</translation>
 <translation id="1731911755844941020">Zasílání požadavku</translation>
 <translation id="1732380773380808394">Získáte také hesla a další informace ze svého účtu Google.</translation>
@@ -783,6 +781,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1850508293116537636">Otočit &amp;ve směru hodinových ručiček</translation>
 <translation id="1851551847729706116">Sdílení webu <ph name="TAB_NAME" /> s touto kartou</translation>
 <translation id="1854180393107901205">Zastavit odesílání</translation>
+<translation id="1854463785401910334">Vyhledat v otevřených kartách</translation>
 <translation id="1857044401921988155">Když kliknete na Uložit, tato skupina karet se stane složkou záložek a bude odstraněna z vašich skupin na všech zařízeních</translation>
 <translation id="1858652634014471688">Toto rozšíření má momentálně přístup k vašim datům na tomto webu, jen když kliknete na jeho ikonu</translation>
 <translation id="1859294693760125695">Už nemám zájem</translation>
@@ -2013,7 +2012,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="3195773549050092642">Gemini na úkolu přestane pracovat</translation>
 <translation id="3199637719075529971">Tato karta je připojená k sériovému portu</translation>
 <translation id="3201237270673604992">Z až A</translation>
-<translation id="3201749168732432347">Nabídky a věrnostní karty</translation>
 <translation id="3202499879214571401">Pozastavit odesílání obrazovky do zařízení <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Nejnovější</translation>
 <translation id="3207344462385471911">Zobrazují se vám navrhovaná vyhledávání a nákupní slevy, které by vás na základě vaší nedávné aktivity mohly zajímat.
@@ -6254,6 +6252,7 @@ To může zahrnovat informace o nainstalovaném softwaru, souborech, prohlíže
 <translation id="7843778027750163580">hledat, najít, stránka, text, řetězec, nahradit, editor, vyhledat</translation>
 <translation id="7846161022626028328">Došlo k chybě. Zkuste to znovu.</translation>
 <translation id="7846296061357476882">Služby Google</translation>
+<translation id="784652447248278262">Aktuální okno</translation>
 <translation id="7848244988854036372">Otevřít vše (<ph name="URL_COUNT" />) v nové skupině karet</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> pro <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">&amp;Otevřít obrázek v nové kartě</translation>

@@ -168,6 +168,7 @@
 <translation id="1600756129506222718"><ph name="TAB_TITLE" />，正在共享内容的标签页</translation>
 <translation id="1601378265092360672">浏览数据包括您的浏览记录、Cookie 和其他网站数据、缓存的图片和文件，以及打开的标签页</translation>
 <translation id="160275202205869636">当此设置处于开启状态时，系统会将数据保存在您的 Google 账号中并使用这些数据。当此设置处于关闭状态时，数据只会保存在此设备上。</translation>
+<translation id="1620510694547887537">摄像头</translation>
 <translation id="1628019612362412531">{NUM_SELECTED,plural, =1{移除 1 个所选项}other{移除 # 个所选项}}</translation>
 <translation id="1639239467298939599">正在加载</translation>
 <translation id="1641113438599504367">安全浏览</translation>
@@ -1405,6 +1406,7 @@
 <translation id="6411219469806822692">无法继续向上滚动屏幕了。请尝试从页面中更靠上的位置开始截屏。</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />，已多选的标签页</translation>
 <translation id="641643625718530986">打印…</translation>
+<translation id="6421842534761702437">在此菜单的<ph name="EXTENSION_NAME" />下选择“仅在您点击时”，即可更改网站访问您数据的方式。</translation>
 <translation id="6433501201775827830">选择搜索引擎</translation>
 <translation id="6434309073475700221">舍弃</translation>
 <translation id="6435307030888827407">保持未登录状态</translation>

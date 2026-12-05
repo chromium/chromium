@@ -376,7 +376,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1407970155431887387">Otsingumootori <ph name="SEARCH_ENGINE_NAME" /> muutmise dialoogi avamine</translation>
 <translation id="1410197035576869800">Rakenduse ikoon</translation>
 <translation id="1410616244180625362">Luba saidil <ph name="HOST" /> ka edaspidi kaamera juurde pääseda</translation>
-<translation id="1410797069449661718">Keri esimese vahelehe poole</translation>
 <translation id="1411400282355634827">Kas lähtestada kõik Bluetooth-seadme õigused?</translation>
 <translation id="1414315029670184034">Ära luba saitidel kasutada minu kaamerat</translation>
 <translation id="1415708812149920388">Juurdepääsu lõikelaua lugemiseks ei antud</translation>
@@ -664,7 +663,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1722460139690167654">Teie seadet <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> haldab<ph name="END_LINK" /> <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Uus aken</translation>
 <translation id="1729533290416704613">Lisaks juhib omnikastikeses otsingu tegemise lehte.</translation>
-<translation id="1730989807608739928">Keri viimase vahelehe poole</translation>
 <translation id="1731520826054843792">Microsofti sertifikaadi mall</translation>
 <translation id="1731911755844941020">Päringu saatmine...</translation>
 <translation id="1732380773380808394">Saate ka kasutada oma paroole ja oma Google'i konto teisi võimalusi.</translation>
@@ -784,6 +782,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1850508293116537636">Pööra &amp;päripäeva</translation>
 <translation id="1851551847729706116">Vahelehte <ph name="TAB_NAME" /> jagatakse selle vahelehega</translation>
 <translation id="1854180393107901205">Peata ülekandmine</translation>
+<translation id="1854463785401910334">Otsi avatud vahelehtedelt</translation>
 <translation id="1857044401921988155">Kui klõpsate nupul Salvesta, muutub see vahelehegrupp järjehoidjate kaustaks ja see eemaldatakse teie gruppidest kõigis seadmetes</translation>
 <translation id="1858652634014471688">Praegu pääseb see laiendus sellel saidil teie andmetele juurde ainult siis, kui klõpsate selle ikoonil.</translation>
 <translation id="1859294693760125695">Kas te ei ole enam huvitatud?</translation>
@@ -2019,7 +2018,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3195773549050092642">Gemini peatab ülesande täitmise</translation>
 <translation id="3199637719075529971">See vaheleht on ühendatud jadapordiga</translation>
 <translation id="3201237270673604992">Z–A</translation>
-<translation id="3201749168732432347">Pakkumised ja kliendikaardid</translation>
 <translation id="3202499879214571401">Peata ekraani ülekandmine seadmesse <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Uusim</translation>
 <translation id="3207344462385471911">Teie hiljutise tegevuse põhjal kuvatakse teile soovitatud otsinguid ja ostuallahindlusi, mis võivad teile huvi pakkuda.
@@ -6262,6 +6260,7 @@ See võib hõlmata teavet installitud tarkvara, failide, teie brauseri, seadme o
 <translation id="7843778027750163580">otsing, vaata, leht, tekst, string, asenda, redaktor, asukoht</translation>
 <translation id="7846161022626028328">Ilmnes viga. Proovige uuesti.</translation>
 <translation id="7846296061357476882">Google'i teenused</translation>
+<translation id="784652447248278262">Praegune aken</translation>
 <translation id="7848244988854036372">Ava kõik (<ph name="URL_COUNT" />) uues vahelehegrupis</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> – <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Ava &amp;pilt uuel vahelehel</translation>

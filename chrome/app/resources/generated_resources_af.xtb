@@ -376,7 +376,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1407970155431887387">Klik om Wysig dialoog vir <ph name="SEARCH_ENGINE_NAME" /> oop te maak</translation>
 <translation id="1410197035576869800">Programikoon</translation>
 <translation id="1410616244180625362">Hou aan om <ph name="HOST" /> toe te laat om by jou kamera in te gaan</translation>
-<translation id="1410797069449661718">Rollees na die eerste oortjie</translation>
 <translation id="1411400282355634827">Stel alle Bluetooth-toesteltoestemmings terug?</translation>
 <translation id="1414315029670184034">Moenie werwe toelaat om jou kamera te gebruik nie</translation>
 <translation id="1415708812149920388">Knipbord-leestoegang is geweier</translation>
@@ -672,7 +671,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1722460139690167654">Jou <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> word bestuur<ph name="END_LINK" /> deur <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">Nuwe venster</translation>
 <translation id="1729533290416704613">Dit beheer ook watter bladsy gewys word wanneer jy van die omnikassie af soek.</translation>
-<translation id="1730989807608739928">Rollees na die laaste oortjie</translation>
 <translation id="1731520826054843792">Microsoft-sertifikaattemplaat</translation>
 <translation id="1731911755844941020">Stuur tans versoek …</translation>
 <translation id="1732380773380808394">Jy sal ook jou wagwoorde en meer van jou Google-rekening af kry.</translation>
@@ -792,6 +790,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1850508293116537636">Draai kloksgewys</translation>
 <translation id="1851551847729706116">Deel tans <ph name="TAB_NAME" /> na hierdie oortjie</translation>
 <translation id="1854180393107901205">Hou op uitsaai</translation>
+<translation id="1854463785401910334">Deursoek oop oortjies</translation>
 <translation id="1857044401921988155">Wanneer jy Stoor klik, sal hierdie oortjiegroep ’n boekmerkvouer word en van jou groepe op alle toestelle verwyder word</translation>
 <translation id="1858652634014471688">Hierdie uitbreiding kan tans net toegang tot jou data op hierdie werf kry wanneer jy die ikoon daarvan klik</translation>
 <translation id="1859294693760125695">Stel nie meer belang nie</translation>
@@ -2028,7 +2027,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="3195773549050092642">Gemini sal taak stop</translation>
 <translation id="3199637719075529971">Hierdie oortjie is aan ’n reekspoort gekoppel</translation>
 <translation id="3201237270673604992">Z tot A</translation>
-<translation id="3201749168732432347">Aanbiedings en lojaliteitskaarte</translation>
 <translation id="3202499879214571401">Onderbreek uitsending van die skerm na <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Nuutste</translation>
 <translation id="3207344462385471911">Jy sien voorgestelde soektogte en inkopieafslag waarin jy dalk belangstel op grond van jou onlangse aktiwiteit.
@@ -6271,6 +6269,7 @@ Dit kan inligting oor geïnstalleerde sagteware, lêers, jou blaaier, die toeste
 <translation id="7843778027750163580">search, look, page, text, string, replace, editor, locate (soek, kyk, bladsy, teks, string, vervang, redigeerder, spoor op)</translation>
 <translation id="7846161022626028328">Iets is fout. Probeer weer.</translation>
 <translation id="7846296061357476882">Google-dienste</translation>
+<translation id="784652447248278262">Huidige venster</translation>
 <translation id="7848244988854036372">Maak almal (<ph name="URL_COUNT" />) in nuwe oortjiegroep oop</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> vir <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Maak prent in nuwe oortjie oop</translation>

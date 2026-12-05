@@ -376,7 +376,6 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1407970155431887387">Facer clic para abrir o cadro de diálogo Editar de <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Icona de aplicación</translation>
 <translation id="1410616244180625362">Continuar permitindo a <ph name="HOST" /> acceder á túa cámara</translation>
-<translation id="1410797069449661718">Desprazar cara á primeira pestana</translation>
 <translation id="1411400282355634827">Queres restablecer os permisos de todos os dispositivos Bluetooth?</translation>
 <translation id="1414315029670184034">Non permitir que os sitios utilicen a túa cámara</translation>
 <translation id="1415708812149920388">Rexeitouse o acceso de lectura ao portapapeis</translation>
@@ -663,7 +662,6 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1722460139690167654">O dominio <ph name="ENROLLMENT_DOMAIN" /> xestiona o teu dispositivo (<ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /><ph name="END_LINK" />)</translation>
 <translation id="1723824996674794290">&amp;Nova ventá</translation>
 <translation id="1729533290416704613">Tamén controla que páxina se mostra ao buscar desde a omnibox.</translation>
-<translation id="1730989807608739928">Desprazar cara á última pestana</translation>
 <translation id="1731520826054843792">Modelo do certificado de Microsoft</translation>
 <translation id="1731911755844941020">Enviando solicitude...</translation>
 <translation id="1732380773380808394">Obterás os teus contrasinais, entre outras cousas, da túa Conta de Google.</translation>
@@ -783,6 +781,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1850508293116537636">Xirar á &amp;dereita</translation>
 <translation id="1851551847729706116">Compartindo <ph name="TAB_NAME" /> con esta pestana</translation>
 <translation id="1854180393107901205">Deter emisión</translation>
+<translation id="1854463785401910334">Fai buscas nas pestanas abertas</translation>
 <translation id="1857044401921988155">Se fas clic en Gardar, este grupo de pestanas converterase nun cartafol de marcadores e quitarase dos teus grupos en todos os dispositivos</translation>
 <translation id="1858652634014471688">Actualmente, esta extensión só pode acceder aos teus datos neste sitio cando fas clic na súa icona</translation>
 <translation id="1859294693760125695">Xa non me interesa</translation>
@@ -2015,7 +2014,6 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3195773549050092642">Gemini deterá a tarefa</translation>
 <translation id="3199637719075529971">Esta pestana está conectada a un porto en serie</translation>
 <translation id="3201237270673604992">Do Z ao A</translation>
-<translation id="3201749168732432347">Ofertas e tarxetas de fidelidade</translation>
 <translation id="3202499879214571401">Pór en pausa a emisión da pantalla no seguinte dispositivo: <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Máis recente</translation>
 <translation id="3207344462385471911">Estás vendo buscas suxeridas e descontos para compras que poderían interesarche en función da túa actividade recente.
@@ -6254,6 +6252,7 @@ Pode tratarse de información sobre o software instalado, os ficheiros, o navega
 <translation id="7843778027750163580">buscar, mirar, páxina, texto, cadea, substituír, editor, localizar</translation>
 <translation id="7846161022626028328">Produciuse un erro. Téntao de novo.</translation>
 <translation id="7846296061357476882">Servizos de Google</translation>
+<translation id="784652447248278262">Ventá actual</translation>
 <translation id="7848244988854036372">Abrir todo (<ph name="URL_COUNT" />) nun grupo de pestanas novo</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> de <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Abrir &amp;imaxe na pestana nova</translation>

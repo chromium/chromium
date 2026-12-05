@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> အတွက် ‘တည်းဖြတ်ရန်’ ဒိုင်ယာလော့ဖွင့်ရန် နှိပ်ပါ</translation>
 <translation id="1410197035576869800">အက်ပ်သင်္ကေတ</translation>
 <translation id="1410616244180625362"><ph name="HOST" />အား သင်၏ ကင်မရာကို ရယူမှု ဆက်ပြီး ခွင့်ပြုရန်</translation>
-<translation id="1410797069449661718">ပထမဆုံး တဘ်အထိ လှိမ့်ခြင်း</translation>
 <translation id="1411400282355634827">ဘလူးတုသ်သုံးစက် ခွင့်ပြုချက်အားလုံးကို ပြင်ဆင်သတ်မှတ်မလား။</translation>
 <translation id="1414315029670184034">သင့်ကင်မရာသုံးရန် ဝဘ်ဆိုက်များကို ခွင့်မပြုပါနှင့်</translation>
 <translation id="1415708812149920388">ကလစ်ဘုတ် ကြည့်ရှုခွင့်ကို ငြင်းပယ်ထားခြင်း</translation>
@@ -671,7 +670,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" /> က သင်၏ <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> ကို စီမံခန့်ခွဲပါသည်<ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;ဝင်ဒိုး အသစ်</translation>
 <translation id="1729533290416704613">၎င်းသည် သင်က Omnibox ဖြင့် ရှာဖွေရာတွင် ဘယ်စာမျက်နှာကို ပြကြောင်းကိုပါ ထိန်းချုပ်သည်။</translation>
-<translation id="1730989807608739928">နောက်ဆုံး တဘ်အထိ လှိမ့်ခြင်း</translation>
 <translation id="1731520826054843792">Microsoft အသိအမှတ်ပြုလက်မှတ် ပုံစံ</translation>
 <translation id="1731911755844941020">တောင်းဆိုချက် ပို့နေ...</translation>
 <translation id="1732380773380808394">သင့် Google Account ရှိ စကားဝှက်နှင့် အခြားအရာများကိုလည်း ရရှိပါမည်။</translation>
@@ -791,6 +789,7 @@
 <translation id="1850508293116537636">&amp;နာရီလက်တံအတိုင်း လည်</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> ကို ဤတဘ်သို့ မျှဝေနေသည်</translation>
 <translation id="1854180393107901205">ကက်စ်လုပ်နေခြင်း ရပ်မည်</translation>
+<translation id="1854463785401910334">ဖွင့်ထားသည့်တဘ်များတွင် ရှာဖွေခြင်း</translation>
 <translation id="1857044401921988155">သိမ်းရန်ကို နှိပ်သောအခါ ဤတဘ်အုပ်စုသည် လိပ်စာဖိုင်တွဲ ဖြစ်လာမည်ဖြစ်ပြီး စက်အားလုံးရှိ သင့်အုပ်စုများမှ ဖယ်ရှားပါမည်</translation>
 <translation id="1858652634014471688">လောလောဆယ်တွင် ဤနောက်ဆက်တွဲသည် ၎င်း၏သင်္ကေတကို သင်နှိပ်သောအခါမှသာ ဤဝဘ်ဆိုက်ရှိ သင့်ဒေတာကို သုံးနိုင်သည်</translation>
 <translation id="1859294693760125695">စိတ်မဝင်စားတော့ပါ</translation>
@@ -2027,7 +2026,6 @@
 <translation id="3195773549050092642">Gemini သည် လုပ်ဆောင်စရာကို ရပ်လိုက်ပါမည်</translation>
 <translation id="3199637719075529971">ဤတဘ်ကို အမှတ်စဉ်ပို့တ်နှင့် ချိတ်ဆက်ထားသည်</translation>
 <translation id="3201237270673604992">Z မှ A</translation>
-<translation id="3201749168732432347">ကမ်းလှမ်းချက်နှင့် ဖောက်သည်ကတ်များ</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> သို့ ကာစ်လုပ်ခြင်း ခဏရပ်ရန်</translation>
 <translation id="3202578601642193415">အသစ်ဆုံး</translation>
 <translation id="3207344462385471911">မကြာသေးမီက သင်၏လုပ်ဆောင်ချက်ပေါ် အခြေခံပြီး သင်စိတ်ဝင်စားလောက်မည့် အကြံပြု ရှာဖွေမှုများနှင့် လျှော့ဈေးဖြင့် ဝယ်နိုင်သည်များကို တွေ့နေရခြင်းဖြစ်သည်။
@@ -6268,6 +6266,7 @@
 <translation id="7843778027750163580">ရှာရန်၊ ကြည့်ရန်၊ စာမျက်နှာ၊ စာသား၊ စာကြောင်း၊ အစားထိုးရန်၊ တည်းဖြတ်စနစ်၊ ရှာဖွေရန်</translation>
 <translation id="7846161022626028328">အမှားတစ်ခု ဖြစ်သွားသည်။ ထပ်စမ်းကြည့်ပါ။</translation>
 <translation id="7846296061357476882">Google ဝန်ဆောင်မှုများ</translation>
+<translation id="784652447248278262">လက်ရှိဝင်းဒိုး</translation>
 <translation id="7848244988854036372">(<ph name="URL_COUNT" />) ခုစလုံးကို တဘ်အုပ်စုအသစ်တွင် ဖွင့်ရန်</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> အတွက် <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">ပုံကို&amp;တဘ် အသစ်မှာ ဖွင့်ရန်</translation>

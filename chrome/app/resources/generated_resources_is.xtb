@@ -376,7 +376,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1407970155431887387">Smelltu til að opna „Breyta glugga“ fyrir <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Forritstákn</translation>
 <translation id="1410616244180625362">Halda áfram að gefa <ph name="HOST" /> aðgang að myndavélinni</translation>
-<translation id="1410797069449661718">Fletta að fyrsta flipanum</translation>
 <translation id="1411400282355634827">Endurstilla allar heimildir Bluetooth-tækja?</translation>
 <translation id="1414315029670184034">Ekki leyfa vefsvæðum að nota myndavélina</translation>
 <translation id="1415708812149920388">Lesaðgangi að klippiborði var hafnað</translation>
@@ -672,7 +671,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" /> <ph name="BEGIN_LINK" />hefur umsjón með <ph name="DEVICE_TYPE" /><ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;Nýr gluggi</translation>
 <translation id="1729533290416704613">Hún stýrir því einnig hvaða síða birtist þegar þú leitar með veffangastikunni.</translation>
-<translation id="1730989807608739928">Fletta að síðasta flipanum</translation>
 <translation id="1731520826054843792">Sniðmát Microsoft-vottorðs</translation>
 <translation id="1731911755844941020">Sendir beiðni...</translation>
 <translation id="1732380773380808394">Þú getur einnig nálgast aðgangsorðin þín og fleira á Google-reikningnum þínum.</translation>
@@ -792,6 +790,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1850508293116537636">Snúa réttsælis</translation>
 <translation id="1851551847729706116">Bjóða <ph name="TAB_NAME" /> í þennan flipa</translation>
 <translation id="1854180393107901205">Hætta útsendingu</translation>
+<translation id="1854463785401910334">Leita í opnum flipum</translation>
 <translation id="1857044401921988155">Þegar þú smellir á „Vista“ verður þessi flipahópur bókamerkjamappa og verður fjarlægður úr hópunum þínum í öllum tækjum</translation>
 <translation id="1858652634014471688">Sem stendur hefur þessi viðbót aðeins aðgang að gögnunum þínum á þessu vefsvæði þegar þú smellir á tákn hennar</translation>
 <translation id="1859294693760125695">Hef ekki lengur áhuga</translation>
@@ -2028,7 +2027,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3195773549050092642">Gemini mun stöðva verkefni</translation>
 <translation id="3199637719075529971">Þessi flipi er tengdur við raðtengi</translation>
 <translation id="3201237270673604992">Ö til A</translation>
-<translation id="3201749168732432347">Tilboð og tryggðarkort</translation>
 <translation id="3202499879214571401">Gera hlé á vörpun skjás yfir í <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Nýjast</translation>
 <translation id="3207344462385471911">Þú sérð leitartillögur og afslætti sem kunna að vekja áhuga þinn byggt á nýlegri virkni þinni.
@@ -6272,6 +6270,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="7843778027750163580">leita, skoða, síða, texti, strengur, skipta út, ritill, staðsetja</translation>
 <translation id="7846161022626028328">Villa kom upp. Reyndu aftur.</translation>
 <translation id="7846296061357476882">Google þjónusta</translation>
+<translation id="784652447248278262">Núverandi gluggi</translation>
 <translation id="7848244988854036372">Opna allt (<ph name="URL_COUNT" />) í nýjum flipahóp</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> í <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Opna mynd í nýjum fl&amp;ipa</translation>

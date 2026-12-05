@@ -376,7 +376,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1407970155431887387">Cliciwch i agor deialog Golygu ar gyfer <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Eicon Ap</translation>
 <translation id="1410616244180625362">Parhau i ganiatáu i <ph name="HOST" /> gael mynediad at eich camera</translation>
-<translation id="1410797069449661718">Sgrolio tuag at y tab cyntaf</translation>
 <translation id="1411400282355634827">Ailosod pob caniatâd dyfais Bluetooth?</translation>
 <translation id="1414315029670184034">Peidio â chaniatáu i wefannau ddefnyddio'ch camera</translation>
 <translation id="1415708812149920388">Gwrthodwyd mynediad darllen y clipfwrdd</translation>
@@ -672,7 +671,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1722460139690167654"><ph name="BEGIN_LINK" />Rheolir eich <ph name="DEVICE_TYPE" /><ph name="END_LINK" /> gan <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Ffenestr newydd</translation>
 <translation id="1729533290416704613">Mae hefyd yn rheoli pa dudalen sy'n cael ei dangos pan fyddwch yn chwilio o'r Omniflwch.</translation>
-<translation id="1730989807608739928">Sgrolio tuag at y tab olaf</translation>
 <translation id="1731520826054843792">Templed Tystysgrif Microsoft</translation>
 <translation id="1731911755844941020">Wthi'n anfon cais…</translation>
 <translation id="1732380773380808394">Byddwch hefyd yn cael eich cyfrineiriau a rhagor o'ch Cyfrif Google.</translation>
@@ -792,6 +790,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1850508293116537636">Cylchdroi yn &amp;glocwedd</translation>
 <translation id="1851551847729706116">Yn rhannu <ph name="TAB_NAME" /> i'r tab hwn</translation>
 <translation id="1854180393107901205">Stopio castio</translation>
+<translation id="1854463785401910334">Chwilio tabiau sydd ar agor</translation>
 <translation id="1857044401921988155">Pan fyddwch yn clicio cadw, bydd y grŵp tabiau hwn yn dod yn ffolder nod tudalen a bydd yn cael ei dynnu o'ch grwpiau ar bob dyfais</translation>
 <translation id="1858652634014471688">Ar hyn o bryd, dim ond pan fyddwch yn clicio ar ei eicon y gall yr estyniad hwn gael mynediad at eich data ar y wefan hon</translation>
 <translation id="1859294693760125695">Dim diddordeb bellach</translation>
@@ -2028,7 +2027,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3195773549050092642">Bydd Gemini yn stopio'r dasg</translation>
 <translation id="3199637719075529971">Mae'r tab hwn wedi'i gysylltu â phorth cyfresol</translation>
 <translation id="3201237270673604992">Y i A</translation>
-<translation id="3201749168732432347">Cynigion a chardiau teyrngarwch</translation>
 <translation id="3202499879214571401">Seibio castio'r sgrîn i <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Diweddaraf</translation>
 <translation id="3207344462385471911">Rydych yn gweld chwiliadau a awgrymir a gostyngiadau siopa a allai fod o ddiddordeb i chi yn seiliedig ar eich gweithgarwch diweddar.
@@ -6278,6 +6276,7 @@ Gall hyn gynnwys gwybodaeth am feddalwedd sydd wedi'i gosod, ffeiliau, eich porw
 <translation id="7843778027750163580">chwilio, edrych, tudalen, testun, llinyn, disodli, golygydd, lleoli</translation>
 <translation id="7846161022626028328">Bu gwall. Rhowch gynnig arall arni.</translation>
 <translation id="7846296061357476882">Gwasanaethau Google</translation>
+<translation id="784652447248278262">Ffenestr gyfredol</translation>
 <translation id="7848244988854036372">Agor pob un (<ph name="URL_COUNT" />) mewn grŵp tabiau newydd</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> ar gyfer <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Agor y &amp;Llun mewn Tab Newydd</translation>

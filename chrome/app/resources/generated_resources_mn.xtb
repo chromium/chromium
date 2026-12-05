@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" />-н засварын харилцах цонхыг нээхийн тулд товшино уу</translation>
 <translation id="1410197035576869800">Aппын дүрс тэмдэг</translation>
 <translation id="1410616244180625362"><ph name="HOST" /> нь таны камерт хандах зөвшөөрлийг үргэлжлүүл.</translation>
-<translation id="1410797069449661718">Эхний таб руу гүйлгэх</translation>
 <translation id="1411400282355634827">Bluetooth төхөөрөмжийн бүх зөвшөөрлийг шинэчлэх үү?</translation>
 <translation id="1414315029670184034">Сайтуудад таны камерыг ашиглахыг бүү зөвшөөр</translation>
 <translation id="1415708812149920388">Түр санах ойн унших хандалтыг зөвшөөрөөгүй</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" />-с таны <ph name="BEGIN_LINK" /> <ph name="DEVICE_TYPE" />-г удирдаж байна<ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;Шинэ цонх</translation>
 <translation id="1729533290416704613">Omnibox-оос хайлт хийхэд ямар хуудсуудыг харуулахыг мөн хянадаг.</translation>
-<translation id="1730989807608739928">Сүүлийн таб руу гүйлгэх</translation>
 <translation id="1731520826054843792">Microsoft-н сертификатын загвар</translation>
 <translation id="1731911755844941020">Хүсэлтийг илгээж байна...</translation>
 <translation id="1732380773380808394">Та мөн нууц үг болон бусад зүйлээ Google Бүртгэлээсээ авна.</translation>
@@ -792,6 +790,7 @@
 <translation id="1850508293116537636">Цагийн зүүний дагуу эргүүлэх</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME" />-г энэ табд хуваалцаж байна</translation>
 <translation id="1854180393107901205">Каст хийхийг зогсоох</translation>
+<translation id="1854463785401910334">Нээлттэй табуудаас хайх</translation>
 <translation id="1857044401921988155">Таныг хадгалах дээр товших үед энэ табын бүлэг хавчуургын фолдер болж, бүх төхөөрөмж дээрх таны бүлгүүдээс хасагдана</translation>
 <translation id="1858652634014471688">Одоогоор энэ өргөтгөл зөвхөн таныг дүрс тэмдэг дээр нь товшиход энэ сайт дээрх таны өгөгдөлд хандах боломжтой</translation>
 <translation id="1859294693760125695">Сонирхохоо больсон</translation>
@@ -2027,7 +2026,6 @@
 <translation id="3195773549050092642">Gemini даалгаврыг зогсооно</translation>
 <translation id="3199637719075529971">Энэ таб цуваа портод холбогдсон</translation>
 <translation id="3201237270673604992">Z-с A руу</translation>
-<translation id="3201749168732432347">Санал, лояалти карт</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />-д дэлгэц дамжуулахыг түр зогсоох</translation>
 <translation id="3202578601642193415">Хамгийн шинэ</translation>
 <translation id="3207344462385471911">Таны саяхны үйл ажиллагаанд тулгуурлан сонирхлыг тань татаж магадгүй санал болгосон хайлт болон худалдан авалтын хөнгөлөлтийг та харж байна.
@@ -6268,6 +6266,7 @@
 <translation id="7843778027750163580">хайх, харах, хуудас, текст, мөр, солих, засварлагч, байршил тогтоох</translation>
 <translation id="7846161022626028328">Алдаа гарлаа. Дахин оролдоно уу.</translation>
 <translation id="7846296061357476882">Google-н үйлчилгээнүүд</translation>
+<translation id="784652447248278262">Одоогийн цонх</translation>
 <translation id="7848244988854036372">Бүгдийг (<ph name="URL_COUNT" />) шинэ табын бүлэгт нээх</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" />-н <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">Зургийг шинэ цонхонд нээх</translation>

@@ -376,7 +376,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1407970155431887387">Hacer clic para abrir el diálogo de edición de <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Ícono de la app</translation>
 <translation id="1410616244180625362">Seguir permitiendo que <ph name="HOST" /> acceda a la cámara</translation>
-<translation id="1410797069449661718">Desplazarse hacia la primer pestaña</translation>
 <translation id="1411400282355634827">¿Quieres restablecer todos los permisos de dispositivos Bluetooth?</translation>
 <translation id="1414315029670184034">No permitir que los sitios usen la cámara</translation>
 <translation id="1415708812149920388">Se denegó el acceso de lectura al portapapeles</translation>
@@ -663,7 +662,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" /> administra tu <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /><ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;Nueva ventana</translation>
 <translation id="1729533290416704613">También controla qué página se muestra al realizar búsquedas desde el cuadro multifunción.</translation>
-<translation id="1730989807608739928">Desplazarse hacia la última pestaña</translation>
 <translation id="1731520826054843792">Plantilla de certificado de Microsoft</translation>
 <translation id="1731911755844941020">Enviando solicitud...</translation>
 <translation id="1732380773380808394">También obtendrás tus contraseñas y más de tu Cuenta de Google.</translation>
@@ -783,6 +781,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1850508293116537636">Girar &amp;a la derecha</translation>
 <translation id="1851551847729706116">Compartiendo <ph name="TAB_NAME" /> en esta pestaña</translation>
 <translation id="1854180393107901205">Detener transmisión</translation>
+<translation id="1854463785401910334">Buscar pestañas abiertas</translation>
 <translation id="1857044401921988155">Cuando hagas clic en Guardar, este grupo de pestañas se convertirá en una carpeta de marcadores y se quitará de tus grupos en todos los dispositivos</translation>
 <translation id="1858652634014471688">Actualmente, esta extensión solo puede acceder a tus datos en este sitio cuando haces clic en su ícono</translation>
 <translation id="1859294693760125695">Ya no me interesa</translation>
@@ -2015,7 +2014,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3195773549050092642">Gemini detendrá la tarea</translation>
 <translation id="3199637719075529971">Esta pestaña está conectada a un puerto en serie</translation>
 <translation id="3201237270673604992">De la Z a la A</translation>
-<translation id="3201749168732432347">Ofertas y tarjetas de lealtad</translation>
 <translation id="3202499879214571401">Pausar la transmisión de la pantalla a <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Más reciente</translation>
 <translation id="3207344462385471911">Te mostramos búsquedas sugeridas y descuentos para compras que podrían interesarte en función de tu actividad reciente.
@@ -6258,6 +6256,7 @@ Esto puede incluir información sobre el software instalado, los archivos, el na
 <translation id="7843778027750163580">buscar, encontrar, mirar, página, texto, cadena, reemplazar, editor, localizar, actual</translation>
 <translation id="7846161022626028328">Se produjo un error. Vuelve a intentarlo.</translation>
 <translation id="7846296061357476882">Servicios de Google</translation>
+<translation id="784652447248278262">Ventana actual</translation>
 <translation id="7848244988854036372">Abrir todo (<ph name="URL_COUNT" />) en un grupo nuevo de pestañas</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> para <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Abrir &amp;imagen en una pestaña nueva</translation>

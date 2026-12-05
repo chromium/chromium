@@ -376,7 +376,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1407970155431887387">Klikk for å åpne dialogboksen for redigering for <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Appikon</translation>
 <translation id="1410616244180625362">Fortsett å tillate <ph name="HOST" /> å bruke kameraet ditt</translation>
-<translation id="1410797069449661718">Bla mot den første fanen</translation>
 <translation id="1411400282355634827">Vil du tilbakestille alle Bluetooth-enhetstillatelser?</translation>
 <translation id="1414315029670184034">Ikke la nettsteder bruke kameraet</translation>
 <translation id="1415708812149920388">Lesetilgang til utklippstavlen er avvist</translation>
@@ -670,7 +669,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1722460139690167654"><ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> administreres<ph name="END_LINK" /> av <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Nytt vindu</translation>
 <translation id="1729533290416704613">Den styrer også hvilken side som vises når du søker fra multifunksjonsfeltet.</translation>
-<translation id="1730989807608739928">Bla mot den siste fanen</translation>
 <translation id="1731520826054843792">Microsoft-sertifikatmal</translation>
 <translation id="1731911755844941020">Sender forespørsel...</translation>
 <translation id="1732380773380808394">Du får også passordene dine med mer fra Google-kontoen din.</translation>
@@ -790,6 +788,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1850508293116537636">Rotér &amp;med klokken</translation>
 <translation id="1851551847729706116">Deler <ph name="TAB_NAME" /> med denne fanen</translation>
 <translation id="1854180393107901205">Stopp castingen</translation>
+<translation id="1854463785401910334">Søk i åpne faner</translation>
 <translation id="1857044401921988155">Når du klikker på «Lagre», blir denne fanegruppen en bokmerkemappe og fjernes fra gruppene dine på alle enheter</translation>
 <translation id="1858652634014471688">For øyeblikket kan denne utvidelsen bare få tilgang til dataene dine på dette nettstedet når du klikker på ikonet for den</translation>
 <translation id="1859294693760125695">Ikke interessert lenger</translation>
@@ -2025,7 +2024,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="3195773549050092642">Gemini stopper oppgaven</translation>
 <translation id="3199637719075529971">Denne fanen er koblet til en seriell port</translation>
 <translation id="3201237270673604992">Å til A</translation>
-<translation id="3201749168732432347">Tilbud og stamkundekort</translation>
 <translation id="3202499879214571401">Sett casting av skjermen til <ph name="DEVICE_NAME" /> på pause</translation>
 <translation id="3202578601642193415">Nyest</translation>
 <translation id="3207344462385471911">Du ser forslag til søk og shopping-rabatter som kan være av interesse for deg, basert på den nylige aktiviteten din.
@@ -6264,6 +6262,7 @@ Dette kan omfatte informasjon om installert programvare, filer, nettleseren, enh
 <translation id="7843778027750163580">søk, se, side, tekst, streng, erstatt, rediger, finn</translation>
 <translation id="7846161022626028328">Det oppsto en feil. Prøv på nytt.</translation>
 <translation id="7846296061357476882">Google-tjenester</translation>
+<translation id="784652447248278262">Gjeldende vindu</translation>
 <translation id="7848244988854036372">Åpne alle (<ph name="URL_COUNT" />) i en ny fanegruppe</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> for <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Åpne b&amp;ilde i ny fane</translation>

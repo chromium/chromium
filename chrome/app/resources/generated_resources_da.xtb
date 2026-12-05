@@ -376,7 +376,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1407970155431887387">Klik for at åbne dialogboksen Rediger for <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Appikon</translation>
 <translation id="1410616244180625362">Tillad fortsat, at <ph name="HOST" /> har adgang til dit kamera</translation>
-<translation id="1410797069449661718">Rul til første fane</translation>
 <translation id="1411400282355634827">Vil du nulstille alle Bluetooth-enhedstilladelser?</translation>
 <translation id="1414315029670184034">Tillad ikke, at websites anvender dit kamera</translation>
 <translation id="1415708812149920388">Læseadgang til udklipsholderen blev afvist</translation>
@@ -672,7 +671,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1722460139690167654">Din <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> administreres<ph name="END_LINK" /> af <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Nyt vindue</translation>
 <translation id="1729533290416704613">Den styrer også, hvilken side der vises, når du søger via omnifeltet.</translation>
-<translation id="1730989807608739928">Rul til sidste fane</translation>
 <translation id="1731520826054843792">Microsoft-certifikatskabelon</translation>
 <translation id="1731911755844941020">Sender anmodning...</translation>
 <translation id="1732380773380808394">Du kan også se dine adgangskoder m.m. fra din Google-konto.</translation>
@@ -793,6 +791,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1850508293116537636">Roter med &amp;uret</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> deles med denne fane</translation>
 <translation id="1854180393107901205">Stop cast</translation>
+<translation id="1854463785401910334">Søg i åbne faner</translation>
 <translation id="1857044401921988155">Når du klikker på Gem, bliver denne fanegruppe til en mappe med bogmærker og fjernes fra dine grupper på alle enheder</translation>
 <translation id="1858652634014471688">I øjeblikket kan denne udvidelse kun tilgå dine data på dette website, når du klikker på dens ikon</translation>
 <translation id="1859294693760125695">Ikke længere interesseret</translation>
@@ -2029,7 +2028,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3195773549050092642">Gemini stopper opgaven</translation>
 <translation id="3199637719075529971">Denne fane er tilsluttet en serieport</translation>
 <translation id="3201237270673604992">Å til A</translation>
-<translation id="3201749168732432347">Tilbud og loyalitetskort</translation>
 <translation id="3202499879214571401">Sæt casting af skærmen til <ph name="DEVICE_NAME" /> på pause</translation>
 <translation id="3202578601642193415">Seneste</translation>
 <translation id="3207344462385471911">Du får vist foreslåede søgninger og shoppingrabatter, der kan være interessante for dig, baseret på din seneste aktivitet.
@@ -6274,6 +6272,7 @@ Dette kan omfatte oplysninger om installeret software, filer, din browser, enhed
 <translation id="7843778027750163580">søg, kig, side, tekst, streng, erstat, redigeringsværktøj, find</translation>
 <translation id="7846161022626028328">Der opstod en fejl. Prøv igen.</translation>
 <translation id="7846296061357476882">Google-tjenester</translation>
+<translation id="784652447248278262">Aktuelt vindue</translation>
 <translation id="7848244988854036372">Åbn alle (<ph name="URL_COUNT" />) i en ny fanegruppe</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> til <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Åbn &amp;billede på ny fane</translation>

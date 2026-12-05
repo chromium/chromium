@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">点击即可打开<ph name="SEARCH_ENGINE_NAME" />的“修改”对话框</translation>
 <translation id="1410197035576869800">应用图标</translation>
 <translation id="1410616244180625362">继续允许 <ph name="HOST" /> 使用您的摄像头</translation>
-<translation id="1410797069449661718">滚动至第一个标签页</translation>
 <translation id="1411400282355634827">重置所有蓝牙设备权限？</translation>
 <translation id="1414315029670184034">不允许网站使用您的摄像头</translation>
 <translation id="1415708812149920388">已被禁止读取剪贴板</translation>
@@ -663,7 +662,6 @@
 <translation id="1722460139690167654">您的<ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /><ph name="END_LINK" />由 <ph name="ENROLLMENT_DOMAIN" /> 管理</translation>
 <translation id="1723824996674794290">打开新的窗口(&amp;N)</translation>
 <translation id="1729533290416704613">它还能够控制您通过多功能框进行搜索时系统显示的页面。</translation>
-<translation id="1730989807608739928">滚动至最后一个标签页</translation>
 <translation id="1731520826054843792">Microsoft 证书模板</translation>
 <translation id="1731911755844941020">正在发送请求...</translation>
 <translation id="1732380773380808394">登录后，您还可以使用 Google 账号中存储的密码等信息。</translation>
@@ -783,7 +781,9 @@
 <translation id="1850508293116537636">顺时针旋转(&amp;C)</translation>
 <translation id="1851551847729706116">正在将“<ph name="TAB_NAME" />”共享到此标签页</translation>
 <translation id="1854180393107901205">停止投放</translation>
+<translation id="1854463785401910334">在打开的标签页中搜索</translation>
 <translation id="1857044401921988155">点击“保存”后，此标签页分组将成为书签文件夹，并会从您所有设备上的分组中移除</translation>
+<translation id="1858652634014471688">目前，此扩展程序仅在您点击其图标时，才能访问您在此网站上的数据</translation>
 <translation id="1859294693760125695">不再感兴趣了</translation>
 <translation id="1859339856433307593">此账号的密码已保存到您的 <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">此文件夹中没有内容</translation>
@@ -1007,6 +1007,7 @@
 <translation id="2114326799768592691">重新加载框架(&amp;F)</translation>
 <translation id="2115808389282428160">不允许网站访问此设备上的其他应用和服务</translation>
 <translation id="2116619964159595185">网站通常会连接到蓝牙设备以实现某些功能（例如设置或同步低功耗信标、健康或健身跟踪器，或智能灯泡）</translation>
+<translation id="2117418736479959999">点击扩展程序图标即可管理扩展程序</translation>
 <translation id="2118594521750010466">立即修正</translation>
 <translation id="2119602978828978573">支持的实时字幕语言</translation>
 <translation id="2120639962942052471">已禁用<ph name="PERMISSION" /></translation>
@@ -2011,7 +2012,6 @@
 <translation id="3195773549050092642">Gemini 将停止处理任务</translation>
 <translation id="3199637719075529971">此标签页已连接到串行端口</translation>
 <translation id="3201237270673604992">由 Z 到 A</translation>
-<translation id="3201749168732432347">优惠和会员卡</translation>
 <translation id="3202499879214571401">暂停将屏幕投放到“<ph name="DEVICE_NAME" />”</translation>
 <translation id="3202578601642193415">创建时间（从晚到早）</translation>
 <translation id="3207344462385471911">系统会根据您的近期活动向您推荐您可能感兴趣的搜索内容和购物折扣。
@@ -3627,6 +3627,7 @@
 <translation id="490375751687810070">纵向</translation>
 <translation id="4906679076183257864">重置为默认值</translation>
 <translation id="4907129260985716018">选择此扩展程序何时可以读取和更改您的网站数据</translation>
+<translation id="4908893273698037926">点击“仅在您点击此扩展程序时”，即可查看所有权限选项</translation>
 <translation id="4912643508233590958">空闲唤醒</translation>
 <translation id="4913209098186576320">这可能是个危险文件<ph name="LINE_BREAK" />此项检查的用时比平时长…</translation>
 <translation id="4915961947098019832">允许显示图片</translation>
@@ -4238,6 +4239,7 @@
 <translation id="5616571005307953937">最早</translation>
 <translation id="561698261642843490">关闭 Firefox</translation>
 <translation id="5616991717083739666">将分组固定到书签栏</translation>
+<translation id="5617102698820048861">某些扩展程序可能需要永久访问权限才能按预期运行。您可随时更改此设置。</translation>
 <translation id="561748693926762192">同步标签页分组</translation>
 <translation id="5620163320393916465">尚未保存任何密码</translation>
 <translation id="5620540760831960151">此列表受 <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />、<ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" /> 和 <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /> 影响</translation>
@@ -4891,6 +4893,7 @@
 <translation id="6379228010899751161">请验证您的身份，以确保您可以一直使用账号 <ph name="ACCOUNT_EMAIL" /> 中的密码</translation>
 <translation id="6379827283296619736">否，继续在工作时使用此资料</translation>
 <translation id="6380618366311601172">Gemini 将无法完成需要在 <ph name="DOMAIN" /> 上登录的任务。</translation>
+<translation id="6382325494528333354">管理此扩展程序的数据访问权限</translation>
 <translation id="6383382161803538830">此页面不支持朗读模式</translation>
 <translation id="638418309848716977">支持的链接</translation>
 <translation id="6384275966486438344">将您的搜索设置更改为：<ph name="SEARCH_HOST" /></translation>
@@ -6245,6 +6248,7 @@
 <translation id="7843778027750163580">搜索, 查找, 页面, 文本, 字符串, 替换, 编辑器, 定位, search, look, page, text, string, replace, editor, locate</translation>
 <translation id="7846161022626028328">出错了，请重试。</translation>
 <translation id="7846296061357476882">Google 服务</translation>
+<translation id="784652447248278262">当前窗口</translation>
 <translation id="7848244988854036372">在新标签页分组中打开所有（<ph name="URL_COUNT" /> 个）网址</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> 的<ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">在新标签页中打开图片(&amp;I)</translation>
@@ -6384,6 +6388,8 @@
 <translation id="8000020256436988724">工具栏</translation>
 <translation id="800117767980299235">语音突出显示</translation>
 <translation id="8001561107130904792">分享网页内容</translation>
+<translation id="8001891211663742263">打开扩展程序菜单</translation>
+<translation id="8001985815636144092">选择此扩展程序访问您数据的方式</translation>
 <translation id="8002597610026749658">Chrome 可以为此处显示的语言创建字幕</translation>
 <translation id="8004092996156083991">如果您的密码已泄露，我们会通知您。</translation>
 <translation id="8004582292198964060">浏览器</translation>
@@ -7176,6 +7182,7 @@
 <translation id="8845001906332463065">获取帮助</translation>
 <translation id="8846132060409673887">查看此计算机的制造商和型号</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">控制“<ph name="EXTENSION_NAME" />”何时可以访问您的数据</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> 个（共 <ph name="CHECKING" /> 个）</translation>
 <translation id="885246833287407341">API 函数参数</translation>
 <translation id="8853586775156634952">此卡的信息将仅保存到此设备上</translation>

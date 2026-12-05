@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">برای باز کردن کادر گفتگوی «ویرایش» مربوط به <ph name="SEARCH_ENGINE_NAME" />، کلیک کنید</translation>
 <translation id="1410197035576869800">نماد برنامه</translation>
 <translation id="1410616244180625362">ادامه اجازه به <ph name="HOST" /> برای دسترسی به دوربین</translation>
-<translation id="1410797069449661718">پیمایش به‌سمت اولین زبانه</translation>
 <translation id="1411400282355634827">همه اجازه‌های دستگاه بلوتوث بازنشانی شود؟</translation>
 <translation id="1414315029670184034">به سایت‌ها اجازه داده نشود از دوربین استفاده کنند</translation>
 <translation id="1415708812149920388">دسترسی برای خواندن محتوای بریده‌دان امکان‌پذیر نیست</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654"><ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /><ph name="END_LINK" /> شما توسط <ph name="ENROLLMENT_DOMAIN" /> مدیریت می‌شود</translation>
 <translation id="1723824996674794290">پنجره &amp;جدید</translation>
 <translation id="1729533290416704613">‏این برنامه صفحه‌ای را که هنگام جستجو از Omnibox نشان داده می‌شود، کنترل می‌کند.</translation>
-<translation id="1730989807608739928">پیمایش به‌سمت آخرین زبانه</translation>
 <translation id="1731520826054843792">‏الگوی گواهینامه Microsoft</translation>
 <translation id="1731911755844941020">در حال ارسال درخواست...</translation>
 <translation id="1732380773380808394">‏همچنین گذرواژه‌ها و موارد دیگر را از «حساب Google» خود دریافت می‌کنید.</translation>
@@ -792,6 +790,7 @@
 <translation id="1850508293116537636">چرخاندن در جهت &amp;عقربه‌های ساعت</translation>
 <translation id="1851551847729706116">درحال هم‌رسانی <ph name="TAB_NAME" /> در این زبانه</translation>
 <translation id="1854180393107901205">توقف فرستادن</translation>
+<translation id="1854463785401910334">جستجوی برگه‌های باز</translation>
 <translation id="1857044401921988155">وقتی‌که روی «ذخیره» کلیک کنید، این گروه زبانه‌ها به پوشه نشانک تبدیل خواهد شد و از گروه‌هایتان در همه دستگاه‌ها برداشته خواهد شد</translation>
 <translation id="1858652634014471688">درحال‌حاضر، این افزونه تنها زمانی می‌تواند به داده‌های شما در این سایت دسترسی داشته باشد که روی نماد آن کلیک کنید.</translation>
 <translation id="1859294693760125695">دیگر علاقه‌ای ندارم</translation>
@@ -2027,7 +2026,6 @@
 <translation id="3195773549050092642">‏‫Gemini تکلیف را متوقف خواهد کرد</translation>
 <translation id="3199637719075529971">این زبانه به درگاه سریال متصل است</translation>
 <translation id="3201237270673604992">ی تا الف</translation>
-<translation id="3201749168732432347">پیشنهاد‌های ویژه و کارت‌های وفاداری</translation>
 <translation id="3202499879214571401">مکث پخش محتوای صفحه‌نمایش در <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">جدیدترین</translation>
 <translation id="3207344462385471911">‏براساس فعالیت اخیرتان، جستجوهای پیشنهادی و تخفیف‌های خریدی را می‌بینید که شاید برایتان جالب باشد.
@@ -6272,6 +6270,7 @@
 <translation id="7843778027750163580">جستجو کردن، نگاه کردن، صفحه، متن، نوشتار، رشته، جایگزین کردن، ویرایشگر، پیدا کردن، مکان‌یابی</translation>
 <translation id="7846161022626028328">خطایی وجود داشت. دوباره امتحان کنید.</translation>
 <translation id="7846296061357476882">‏سرویس‌های Google</translation>
+<translation id="784652447248278262">پنجره کنونی</translation>
 <translation id="7848244988854036372">باز کردن همه (<ph name="URL_COUNT" />) در گروه زبانه جدید</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> برای <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">باز کردن &amp;تصویر در برگهٔ جدید</translation>

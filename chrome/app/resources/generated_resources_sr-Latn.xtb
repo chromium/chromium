@@ -376,7 +376,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1407970155431887387">Kliknite da biste otvorili dijalog za izmene za <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Ikona aplikacije</translation>
 <translation id="1410616244180625362">I dalje dozvoljavaj da <ph name="HOST" /> pristupa kameri</translation>
-<translation id="1410797069449661718">Skrolujte ka prvoj kartici</translation>
 <translation id="1411400282355634827">Želite da resetujete sve dozvole za Bluetooth uređaje?</translation>
 <translation id="1414315029670184034">Ne dozvoljavaj sajtovima da koriste kameru</translation>
 <translation id="1415708812149920388">Pristup za čitanje privremene memorije je odbijen</translation>
@@ -663,7 +662,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1722460139690167654"><ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" />-om upravlja<ph name="END_LINK" /> <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Novi prozor</translation>
 <translation id="1729533290416704613">Kontroliše i stranicu koja se prikazuje kada pretražujete iz omniboksa.</translation>
-<translation id="1730989807608739928">Skrolujte ka poslednjoj kartici</translation>
 <translation id="1731520826054843792">Šablon Microsoft sertifikata</translation>
 <translation id="1731911755844941020">Šalje se zahtev...</translation>
 <translation id="1732380773380808394">Moći ćete da pristupate i svojim lozinkama i drugim podacima sa Google naloga.</translation>
@@ -783,6 +781,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1850508293116537636">Okreći &amp;u smeru kretanja kazaljke na satu</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> se deli na ovoj kartici</translation>
 <translation id="1854180393107901205">Zaustavi prebacivanje</translation>
+<translation id="1854463785401910334">Pretražite otvorene kartice</translation>
 <translation id="1857044401921988155">Kada kliknete na Sačuvaj, ova grupa kartica će postati folder sa obeleživačima i biće uklonjena iz grupa na svim uređajima</translation>
 <translation id="1858652634014471688">Ovaj dodatak trenutno može da pristupa vašim podacima na ovom sajtu samo kada kliknete na njegovu ikonu</translation>
 <translation id="1859294693760125695">Ovo me više ne zanima</translation>
@@ -2015,7 +2014,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3195773549050092642">Gemini će zaustaviti zadatak</translation>
 <translation id="3199637719075529971">Ova kartica je povezana sa serijskim portom</translation>
 <translation id="3201237270673604992">Od Z do A</translation>
-<translation id="3201749168732432347">Ponude i kartice lojalnosti</translation>
 <translation id="3202499879214571401">Pauzirajte ekran za prebacivanje na <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Najnovija</translation>
 <translation id="3207344462385471911">Prikazuju vam se predložene pretrage i popusti za kupovinu koji bi mogli da vas zanimaju na osnovu nedavnih aktivnosti.
@@ -6262,6 +6260,7 @@ To može da obuhvata informacije o instaliranom softveru, fajlovima, pregledaču
 <translation id="7843778027750163580">pretraga, izgled, stranica, tekst, string, zameni, uređivač, pronađi</translation>
 <translation id="7846161022626028328">Došlo je do greške. Probajte ponovo.</translation>
 <translation id="7846296061357476882">Google usluge</translation>
+<translation id="784652447248278262">Aktuelni prozor</translation>
 <translation id="7848244988854036372">Otvori sve (<ph name="URL_COUNT" />) u novoj grupi kartica</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> za <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Otvori &amp;sliku na novoj kartici</translation>

@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" />ৰ বাবে ডায়লগ সম্পাদনা কৰক খুলিবলৈ ক্লিক কৰক</translation>
 <translation id="1410197035576869800">এপৰ আইকন</translation>
 <translation id="1410616244180625362"><ph name="HOST" />ক আপোনাৰ কেমেৰাৰ এক্সেছ দিয়াটো অব্যাহত ৰাখক</translation>
-<translation id="1410797069449661718">প্ৰথম টেবটোৰ ফালে স্ক্ৰ’ল কৰক</translation>
 <translation id="1411400282355634827">ব্লুটুথ ডিভাইচৰ আটাইবোৰ অনুমতি ৰিছেট কৰিবনে?</translation>
 <translation id="1414315029670184034">ছাইটক আপোনাৰ কেমেৰা ব্যৱহাৰ কৰাৰ অনুমতি নিদিব</translation>
 <translation id="1415708812149920388">ক্লিপব'ৰ্ড পঢ়াৰ এক্সেছ অগ্রাহ্য কৰা হৈছে</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654">আপোনাৰ <ph name="BEGIN_LINK" /> <ph name="DEVICE_TYPE" /><ph name="END_LINK" /> <ph name="ENROLLMENT_DOMAIN" />এ পৰিচালনা কৰে</translation>
 <translation id="1723824996674794290">&amp;নতুন ৱিণ্ড’</translation>
 <translation id="1729533290416704613">এইটোৱে লগতে আপুনি Omniboxৰ পৰা সন্ধান কৰিলে কি পৃষ্ঠা দেখুওৱা হয় সেয়াও নিয়ন্ত্ৰণ কৰে।</translation>
-<translation id="1730989807608739928">অন্তিম টেবটোৰ ফালে স্ক্ৰ’ল কৰক</translation>
 <translation id="1731520826054843792">Microsoft প্ৰমাণপত্ৰৰ টেমপ্লে’ট</translation>
 <translation id="1731911755844941020">অনুৰোধ পঠিয়াই থকা হৈছে...</translation>
 <translation id="1732380773380808394">আপুনি লগতে আপোনাৰ Google একাউণ্টৰ পৰা নিজৰ পাছৱৰ্ড আৰু অধিক পাব।</translation>
@@ -792,6 +790,7 @@
 <translation id="1850508293116537636">ঘড়ীৰ কাঁটাৰ দিশ&amp;ত ঘূৰাওক</translation>
 <translation id="1851551847729706116">এই টেবটোত <ph name="TAB_NAME" /> শ্বেয়াৰ কৰি থকা হৈছে</translation>
 <translation id="1854180393107901205">কাষ্ট কৰা বন্ধ কৰক</translation>
+<translation id="1854463785401910334">খোলা থকা টেবত সন্ধান কৰক</translation>
 <translation id="1857044401921988155">আপুনি ছেভ কৰকত ক্লিক কৰিলে, এই টেবৰ গোটটো এটা বুকমাৰ্কৰ ফ’ল্ডাৰ হৈ পৰিব আৰু ইয়াক আটাইবোৰ ডিভাইচত আপোনাৰ গোটসমূহৰ পৰা আঁতৰোৱা হ’ব</translation>
 <translation id="1858652634014471688">বৰ্তমান, আপুনি ইয়াৰ চিহ্নটোত ক্লিক কৰিলেহে এই এক্সটেনশ্বনটোৱে এই ছাইটটোত আপোনাৰ ডেটা এক্সেছ কৰিব পাৰে</translation>
 <translation id="1859294693760125695">এতিয়া আৰু আগ্ৰহী নহয়</translation>
@@ -2028,7 +2027,6 @@
 <translation id="3195773549050092642">Geminiএ কাৰ্য বন্ধ কৰিব</translation>
 <translation id="3199637719075529971">এই টেবটো এটা ছিৰিয়েল প’ৰ্টৰ সৈতে সংযোগ কৰা হৈছে</translation>
 <translation id="3201237270673604992">Zৰ পৰা Aলৈ</translation>
-<translation id="3201749168732432347">অফাৰ আৰু লয়েল্টী কাৰ্ড</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />লৈ স্ক্ৰীন কাষ্ট কৰাটো পজ কৰক</translation>
 <translation id="3202578601642193415">একেবাৰে নতুন</translation>
 <translation id="3207344462385471911">আপোনাৰ শেহতীয়া কাৰ্যকলাপৰ ওপৰত ভিত্তি কৰি আপুনি আগ্ৰহী হ’ব পৰা সন্ধান আৰু শ্বপিঙৰ ৰেহাই সম্পৰ্কীয় পৰামৰ্শ দেখা পাইছে।
@@ -6271,6 +6269,7 @@
 <translation id="7843778027750163580">সন্ধান, চাওক, পৃষ্ঠা, পাঠ, ষ্ট্ৰিং, সলনি কৰক, সম্পাদক, বিচাৰি উলিয়াওক</translation>
 <translation id="7846161022626028328">কিবা আসোঁৱাহ হৈছে। পুনৰ চেষ্টা কৰক।</translation>
 <translation id="7846296061357476882">Google সেৱাসমূহ</translation>
+<translation id="784652447248278262">বৰ্তমানৰ ৱিণ্ড’</translation>
 <translation id="7848244988854036372">নতুন টেবৰ গোটত আটাইবোৰ (<ph name="URL_COUNT" /> টা) খোলক</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" />ৰ বাবে <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">&amp;ছবি নতুন টেবত খোলক</translation>

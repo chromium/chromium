@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" />க்கான திருத்துதல் உரையாடலைத் திறக்க கிளிக் செய்யவும்</translation>
 <translation id="1410197035576869800">ஆப்ஸின் ஐகான்</translation>
 <translation id="1410616244180625362">உங்கள் கேமராவை அணுக <ph name="HOST" /> ஐத் தொடர்ந்து அனுமதிக்கவும்</translation>
-<translation id="1410797069449661718">முதல் பக்கத்திற்குச் செல்லும்</translation>
 <translation id="1411400282355634827">அனைத்து புளூடூத் சாதன அனுமதிகளையும் மீட்டமைக்கவா?</translation>
 <translation id="1414315029670184034">கேமராவைப் பயன்படுத்த தளங்களை அனுமதிக்காதே</translation>
 <translation id="1415708812149920388">கிளிப்போர்டைப் படிப்பதற்கான அணுகல் மறுக்கப்பட்டது</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654">உங்கள் <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" />ஐ நிர்வகிப்பது<ph name="END_LINK" />: <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;புதிய சாளரம்</translation>
 <translation id="1729533290416704613">ஆம்னிபாக்ஸிலிருந்து தேடலை மேற்கொள்ளும்போது காண்பிக்கப்படும் பக்கத்தையும் இது கட்டுப்படுத்துகிறது.</translation>
-<translation id="1730989807608739928">கடைசிப் பக்கத்திற்குச் செல்லும்</translation>
 <translation id="1731520826054843792">Microsoft சான்றிதழ் டெம்ப்ளேட்</translation>
 <translation id="1731911755844941020">கோரிக்கையை அனுப்புகிறது…</translation>
 <translation id="1732380773380808394">உங்கள் கடவுச்சொற்கள் மற்றும் பலவற்றை உங்கள் Google கணக்கில் இருந்தும் பெறலாம்.</translation>
@@ -792,6 +790,7 @@
 <translation id="1850508293116537636">&amp;வலஞ்சுழியாகச் சுற்று</translation>
 <translation id="1851551847729706116">இந்தப் பக்கத்தில் <ph name="TAB_NAME" /> பகிரப்படுகிறது</translation>
 <translation id="1854180393107901205">அனுப்புவதை நிறுத்து</translation>
+<translation id="1854463785401910334">திறந்துள்ள பக்கங்களில் தேடுங்கள்</translation>
 <translation id="1857044401921988155">சேமி என்பதைக் கிளிக் செய்தால், இந்தப் பக்கக் குழு புக்மார்க் ஃபோல்டராக மாற்றப்பட்டு எல்லாச் சாதனங்களிலும் உள்ள உங்கள் குழுக்களில் இருந்து அகற்றப்படும்</translation>
 <translation id="1858652634014471688">தற்போது, இந்த நீட்டிப்பின் ஐகானைக் கிளிக் செய்தால் மட்டுமே இந்தத் தளத்தில் உள்ள உங்கள் தரவை அதனால் அணுக முடியும்</translation>
 <translation id="1859294693760125695">ஆர்வம் இல்லை</translation>
@@ -2028,7 +2027,6 @@
 <translation id="3195773549050092642">Gemini பணியை நிறுத்தும்</translation>
 <translation id="3199637719075529971">இந்தப் பக்கம் ஒரு சீரியல் போர்ட் உடன் இணைக்கப்பட்டுள்ளது</translation>
 <translation id="3201237270673604992">Z - A</translation>
-<translation id="3201749168732432347">ஆஃபர்கள் மற்றும் லாயல்டி கார்டுகள்</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />க்குத் திரையை அலைபரப்புவதை இடைநிறுத்தும்</translation>
 <translation id="3202578601642193415">புத்தம் புதிது</translation>
 <translation id="3207344462385471911">உங்கள் சமீபத்திய செயல்பாடுகளின் அடிப்படையில் பரிந்துரைக்கப்படும் தேடல்களும் ஷாப்பிங் தள்ளுபடிகளும் காட்டப்படுகின்றன.
@@ -6272,6 +6270,7 @@
 <translation id="7843778027750163580">தேடல், தோற்றம், பக்கங்கள், வார்த்தைகள், வாக்கியம், மாற்று, எடிட்டர், தேடு</translation>
 <translation id="7846161022626028328">பிழை ஏற்பட்டது. மீண்டும் முயலவும்.</translation>
 <translation id="7846296061357476882">Google சேவைகள்</translation>
+<translation id="784652447248278262">தற்போதைய சாளரம்</translation>
 <translation id="7848244988854036372">எல்லாவற்றையும் (<ph name="URL_COUNT" />) புதிய பக்கக் குழுவில் திறக்கும்</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> கணக்கிற்கான <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">&amp;படத்தை புதிய தாவலில் திற</translation>

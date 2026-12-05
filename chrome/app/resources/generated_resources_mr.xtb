@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> यासाठी संपादन डायलॉग उघडण्यासाठी क्लिक करा</translation>
 <translation id="1410197035576869800">अ‍ॅप आयकन</translation>
 <translation id="1410616244180625362">तुमचा कॅमेरा ॲक्सेस करण्यासाठी <ph name="HOST" /> ला परवानगी  देणे सुरू ठेवा</translation>
-<translation id="1410797069449661718">पहिल्या टॅबवर स्क्रोल करा</translation>
 <translation id="1411400282355634827">सर्व ब्लूटूथ डिव्हाइस परवानग्या रीसेट करायच्या का?</translation>
 <translation id="1414315029670184034">साइटना तुमचा कॅमेरा वापरण्याची अनुमती देऊ नका</translation>
 <translation id="1415708812149920388">क्लिपबोर्डचा रीड अ‍ॅक्सेस नाकारला</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" />ने तुमचे <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> व्यवस्थापित केले आहे <ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;नवीन विंडो</translation>
 <translation id="1729533290416704613">तुम्ही ओम्निबॉक्समधून शोध घेता तेव्हा कोणते पेज दाखवावे हेदेखील ते नियंत्रित करते.</translation>
-<translation id="1730989807608739928">शेवटच्या टॅबवर स्क्रोल करा</translation>
 <translation id="1731520826054843792">Microsoft सर्टिफिकेट टेंप्लेट</translation>
 <translation id="1731911755844941020">विनंती पाठवत आहे...</translation>
 <translation id="1732380773380808394">तुम्हाला तुमच्या Google खाते मधून तुमचे पासवर्ड आणि आणखी बऱ्याच गोष्टीदेखील मिळतील.</translation>
@@ -793,6 +791,7 @@
 <translation id="1850508293116537636">&amp;घड्याळाच्या दिशेने फिरवा</translation>
 <translation id="1851551847729706116">या टॅबवर <ph name="TAB_NAME" /> शेअर करत आहे</translation>
 <translation id="1854180393107901205">कास्ट करणे थांबवा</translation>
+<translation id="1854463785401910334">उघडलेल्या टॅबमध्ये शोधा</translation>
 <translation id="1857044401921988155">तुम्ही सेव्ह करा वर क्लिक करता, तेव्हा हा टॅब गट बुकमार्क फोल्डर बनेल आणि सर्व डिव्हाइसवरील तुमच्या गटांमधून काढून टाकला जाईल</translation>
 <translation id="1858652634014471688">सध्या, तुम्ही या एक्स्टेंशनच्या आयकनवर क्लिक करता, तेव्हाच ते या साइटवरील तुमचा डेटा अ‍ॅक्सेस करू शकते</translation>
 <translation id="1859294693760125695">आता स्वारस्य नाही</translation>
@@ -2030,7 +2029,6 @@
 <translation id="3195773549050092642">Gemini टास्क थांबवेल</translation>
 <translation id="3199637719075529971">हा टॅब सिरीअल पोर्टशी कनेक्ट केलेला आहे</translation>
 <translation id="3201237270673604992">Z ते A</translation>
-<translation id="3201749168732432347">ऑफर आणि लॉयल्‍टी कार्ड</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> वर स्क्रीन कास्ट करणे थांबवा</translation>
 <translation id="3202578601642193415">नवीनतम</translation>
 <translation id="3207344462385471911">तुमच्या अलीकडील अ‍ॅक्टिव्हिटीनुसार तुम्हाला स्वारस्य असेल असे सुचवलेले शोध आणि खरेदीच्या सवलती तुम्हाला दिसत आहेत.
@@ -6276,6 +6274,7 @@ I feel - विटांची इमारत</translation>
 <translation id="7843778027750163580">शोध, पहा, पेज, मजकूर, स्ट्रिंग, बदला, संपादक, शोधा</translation>
 <translation id="7846161022626028328">एरर आली. पुन्हा प्रयत्न करा.</translation>
 <translation id="7846296061357476882">Google सेवा</translation>
+<translation id="784652447248278262">सद्य विंडो</translation>
 <translation id="7848244988854036372">सर्व (<ph name="URL_COUNT" />) नवीन टॅब गटामध्ये उघडा</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> साठी <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">नवीन टॅबमध्ये &amp;प्रतिमा उघडा</translation>

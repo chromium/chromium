@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> కోసం ఎడిట్ డైలాగ్‌ను తెరవడానికి క్లిక్ చేయండి</translation>
 <translation id="1410197035576869800">యాప్ చిహ్నం</translation>
 <translation id="1410616244180625362">మీ కెమెరాను యాక్సెస్ చేయడానికి <ph name="HOST" />కు అనుమతిని కొనసాగించండి</translation>
-<translation id="1410797069449661718">మొదటి ట్యాబ్ వైపు స్క్రోల్ చేయండి</translation>
 <translation id="1411400282355634827">బ్లూటూత్ పరికర అనుమతులన్నింటినీ రీసెట్ చేయాలా?</translation>
 <translation id="1414315029670184034">కెమెరాను ఉపయోగించడానికి సైట్‌లను అనుమతించకండి</translation>
 <translation id="1415708812149920388">క్లిప్‌బోర్డ్‌ను చదివే యాక్సెస్ నిరాకరించబడింది</translation>
@@ -670,7 +669,6 @@
 <translation id="1722460139690167654">మీ <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> నిర్వహణ<ph name="END_LINK" /> <ph name="ENROLLMENT_DOMAIN" /> ద్వారా చేయబడుతోంది</translation>
 <translation id="1723824996674794290">&amp;కొత్త విండో</translation>
 <translation id="1729533290416704613">ఓమ్నిబాక్స్ నుండి వెతికేటప్పుడు చూపబడే పేజీని కూడా ఇది నియంత్రిస్తుంది.</translation>
-<translation id="1730989807608739928">చివరి ట్యాబ్ వైపు స్క్రోల్ చేయండి</translation>
 <translation id="1731520826054843792">Microsoft సర్టిఫికెట్ టెంప్లేట్</translation>
 <translation id="1731911755844941020">రిక్వెస్ట్‌ను పంపుతోంది...</translation>
 <translation id="1732380773380808394">మీ Google ఖాతా నుండి మీ పాస్‌వర్డ్‌లను, ఇంకా మరిన్నింటిని కూడా మీరు పొందుతారు.</translation>
@@ -790,6 +788,7 @@
 <translation id="1850508293116537636">&amp;సవ్యదిశలో తిప్పు</translation>
 <translation id="1851551847729706116">ఈ ట్యాబ్‌కు <ph name="TAB_NAME" />‌ను షేర్ చేయండి</translation>
 <translation id="1854180393107901205">ప్రసారాన్ని ఆపివేయి</translation>
+<translation id="1854463785401910334">తెరిచి ఉన్న ట్యాబ్‌లలో సెర్చ్ చేయండి</translation>
 <translation id="1857044401921988155">మీరు సేవ్ చేయండిని క్లిక్ చేసినప్పుడు, ఈ ట్యాబ్ గ్రూప్ బుక్‌మార్క్ ఫోల్డర్‌గా మారుతుంది, డివైజ్‌లన్నింటిలో ఉన్న మీ గ్రూప్‌ల నుండి తీసివేయబడుతుంది</translation>
 <translation id="1858652634014471688">ప్రస్తుతం, మీరు ఈ ఎక్స్‌టెన్షన్ చిహ్నాన్ని క్లిక్ చేసినప్పుడు మాత్రమే ఇది ఈ సైట్‌లోని మీ డేటాను యాక్సెస్ చేయగలదు</translation>
 <translation id="1859294693760125695">ఇకపై ఆసక్తి లేదు</translation>
@@ -2026,7 +2025,6 @@
 <translation id="3195773549050092642">Gemini టాస్క్‌ను ఆపివేస్తుంది</translation>
 <translation id="3199637719075529971">ఈ ట్యాబ్ ఒక సీరియల్ పోర్ట్‌కు కనెక్ట్ చేయబడింది</translation>
 <translation id="3201237270673604992">Z నుండి A వరకు</translation>
-<translation id="3201749168732432347">ఆఫర్‌లు, లాయల్టీ కార్డ్‌లు</translation>
 <translation id="3202499879214571401">స్క్రీన్‌ను <ph name="DEVICE_NAME" />లో ప్రసారం చేయడాన్ని పాజ్ చేయండి</translation>
 <translation id="3202578601642193415">కొత్తది</translation>
 <translation id="3207344462385471911">మీ ఇటీవలి యాక్టివిటీ ఆధారంగా, మీకు ఆసక్తి ఉండే అవకాశం గల సెర్చ్ సూచనలు, షాపింగ్ డిస్కౌంట్‌లు మీకు ప్రదర్శించబడుతున్నాయి.
@@ -6268,6 +6266,7 @@
 <translation id="7843778027750163580">సెర్చ్, లుక్, పేజీ, టెక్స్ట్, స్ట్రింగ్, రీప్లేస్, ఎడిటర్, లొకేట్</translation>
 <translation id="7846161022626028328">ఎర్రర్ ఏర్పడింది. మళ్లీ ట్రై చేయండి.</translation>
 <translation id="7846296061357476882">Google సర్వీస్‌లు</translation>
+<translation id="784652447248278262">ప్రస్తుత విండో</translation>
 <translation id="7848244988854036372">అన్నింటినీ (<ph name="URL_COUNT" />) కొత్త ట్యాబ్ గ్రూప్‌లో తెరవండి</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> కోసం <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">&amp;చిత్రాన్ని కొత్త‌ ట్యాబ్‌లో తెరువు</translation>

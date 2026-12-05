@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> සඳහා සංස්කරණ සංවාදය විවෘත කිරීමට ක්ලික් කරන්න</translation>
 <translation id="1410197035576869800">යෙදුම් නිරූපකය</translation>
 <translation id="1410616244180625362"><ph name="HOST" /> හට ඔබේ කැමරාවට පිවිසීමට අඛණ්ඩව ඉඩ දෙන්න</translation>
-<translation id="1410797069449661718">පළමු ටැබය දෙසට අනුචලනය කරන්න</translation>
 <translation id="1411400282355634827">සියලු බ්ලූටූත් උපාංග අවසර යළි සකසන්න ද?</translation>
 <translation id="1414315029670184034">ඔබගේ කැමරාව භාවිත කිරීමට අඩවිවලට ඉඩ නොදෙන්න</translation>
 <translation id="1415708812149920388">පසුරු පුවරුව කියවීමේ ප්‍රවේශය ප්‍රතික්ෂේපයි</translation>
@@ -663,7 +662,6 @@
 <translation id="1722460139690167654">ඔබේ <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> කළමනා කෙරෙන්නේ<ph name="END_LINK" /> <ph name="ENROLLMENT_DOMAIN" /> විසිනි</translation>
 <translation id="1723824996674794290">&amp;නව කවුළුව</translation>
 <translation id="1729533290416704613">තවද එය Omnibox වෙතින් සොයන විට පෙන්වන වෙබ් පිටුව නිර්ණය කරයි.</translation>
-<translation id="1730989807608739928">අවසාන ටැබය දෙසට අනුචලනය කරන්න</translation>
 <translation id="1731520826054843792">Microsoft සහතික අච්චුව</translation>
 <translation id="1731911755844941020">ඉල්ලීම යවමින්...</translation>
 <translation id="1732380773380808394">ඔබ ඔබේ Google ගිණුමෙන් ඔබේ මුරපද සහ තවත් දේ ද ලබා ගනී.</translation>
@@ -783,6 +781,7 @@
 <translation id="1850508293116537636">දක්ෂිණාවර්ථව කරකවන්න (&amp;c)</translation>
 <translation id="1851551847729706116">මෙම පටිත්තට <ph name="TAB_NAME" /> බෙදා ගනිමින්</translation>
 <translation id="1854180393107901205">Cast කිරීම නවත්වන්න</translation>
+<translation id="1854463785401910334">විවෘත ටැබ සොයන්න</translation>
 <translation id="1857044401921988155">ඔබ සුරකින්න ක්ලික් කළ විට, මෙම පටිති සමූහය පිටුසන් ෆෝල්ඩරයක් බවට පත් වන අතර සියලු උපාංගවල ඔබේ සමූහවලින් ඉවත් කරනු ලැබේ</translation>
 <translation id="1858652634014471688">දැනට, මෙම දිගුවට මෙම අඩවියේ ඔබේ දත්ත වෙත ප්‍රවේශ විය හැක්කේ ඔබ එහි නිරූපකය ක්ලික් කළ විට පමණි</translation>
 <translation id="1859294693760125695">තවදුරටත් උනන්දු නැත</translation>
@@ -2016,7 +2015,6 @@
 <translation id="3195773549050092642">Gemini කාර්යය නවත්වනු ඇත</translation>
 <translation id="3199637719075529971">මෙම පටිත්ත අනුක්‍රමික පෝටයකට සම්බන්ධ කර ඇත</translation>
 <translation id="3201237270673604992">Z සිට A</translation>
-<translation id="3201749168732432347">දීමනා සහ විශ්වාස කාඩ්පත්</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> වෙත තිරය විකාශනය විරාම කරන්න</translation>
 <translation id="3202578601642193415">නවතම</translation>
 <translation id="3207344462385471911">ඔබ ඔබේ මෑත ක්‍රියාකාරකමට අනුව ඔබට උනන්දුව ඇති කළ හැකි යෝජිත සෙවීම් සහ සාප්පු සවාරි වට්ටම් දකින්නෙහි.
@@ -6258,6 +6256,7 @@
 <translation id="7843778027750163580">සෙවීම, බැලීම, පිටුව, පෙළ, තන්තුව, ප්‍රතිස්ථාපනය, සංස්කාරකය, ස්ථානගත කිරීම</translation>
 <translation id="7846161022626028328">දෝෂයක් සිදු විය. නැවත උත්සාහ කරන්න.</translation>
 <translation id="7846296061357476882">Google සේවා</translation>
+<translation id="784652447248278262">වත්මන් කවුළුව</translation>
 <translation id="7848244988854036372">නව පටිති සමූහයක සියල්ල (<ph name="URL_COUNT" />) විවෘත කරන්න</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> සඳහා <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">පින්තූරය නව ටැබයක විවෘත කරන්න (&amp;I)</translation>

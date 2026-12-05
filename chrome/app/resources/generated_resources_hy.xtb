@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">Սեղմեք՝ <ph name="SEARCH_ENGINE_NAME" />-ի կարգավորումների փոփոխման պատուհանը բացելու համար</translation>
 <translation id="1410197035576869800">Հավելվածի պատկերակ</translation>
 <translation id="1410616244180625362">Շարունակել <ph name="HOST" />-ին թույլ տալ ձեր տեսախցիկի օգտագործումը</translation>
-<translation id="1410797069449661718">Ոլորել դեպի առաջին ներդիրը</translation>
 <translation id="1411400282355634827">Զրոյացնե՞լ Bluetooth սարքերի բոլոր թույլտվությունները։</translation>
 <translation id="1414315029670184034">Թույլ չտալ կայքերին օգտագործել ձեր սարքի տեսախցիկը</translation>
 <translation id="1415708812149920388">Սեղմատախտակի ընթերցումը մերժվեց</translation>
@@ -663,7 +662,6 @@
 <translation id="1722460139690167654">Ձեր <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> սարքը կառավարվում է <ph name="END_LINK" /> <ph name="ENROLLMENT_DOMAIN" /> կայքի կողմից</translation>
 <translation id="1723824996674794290">&amp;Նոր պատուհան</translation>
 <translation id="1729533290416704613">Այն նաև վերահսկում է ցուցադրվող էջերը, երբ դուք որոնում եք կատարում Omnibox-ից:</translation>
-<translation id="1730989807608739928">Ոլորել դեպի վերջին ներդիրը</translation>
 <translation id="1731520826054843792">Microsoft-ի հավաստագրի ձևանմուշ</translation>
 <translation id="1731911755844941020">Հարցումն ուղարկվում է…</translation>
 <translation id="1732380773380808394">Դուք նաև կկարողանաք օգտագործել ձեր գաղտնաբառերը և այլ տվյալներ ձեր Google հաշվից։</translation>
@@ -783,6 +781,7 @@
 <translation id="1850508293116537636">Պտտել &amp;ժամացույցի սլաքի ուղղությամբ</translation>
 <translation id="1851551847729706116">«<ph name="TAB_NAME" />» ներդիրի ցուցադրում այս ներդիրում</translation>
 <translation id="1854180393107901205">Կանգնեցնել հեռարձակումը</translation>
+<translation id="1854463785401910334">Որոնել բաց ներդիրներում</translation>
 <translation id="1857044401921988155">Երբ սեղմեք «Պահել», ներդիրների այս խումբը կդառնա էջանիշների պանակ և կհեռացվի ձեր խմբերից բոլոր սարքերում</translation>
 <translation id="1858652634014471688">Ներկայումս այս ընդլայնումը կարող է օգտագործել ձեր տվյալներն այս կայքում, միայն երբ սեղմում եք դրա պատկերակը</translation>
 <translation id="1859294693760125695">Այլևս չի հետաքրքրում</translation>
@@ -2013,7 +2012,6 @@
 <translation id="3195773549050092642">Gemini-ը կկանգնեցնի առաջադրանքի կատարումը</translation>
 <translation id="3199637719075529971">Այս ներդիրը միացած է հերթական միացքի</translation>
 <translation id="3201237270673604992">Z–A</translation>
-<translation id="3201749168732432347">Առաջարկներ և մշտական հաճախորդի քարտեր</translation>
 <translation id="3202499879214571401">Դադարեցնել էկրանի հեռարձակումը <ph name="DEVICE_NAME" /> սարքին</translation>
 <translation id="3202578601642193415">Ամենանոր</translation>
 <translation id="3207344462385471911">Դուք տեսնում եք առաջարկվող որոնումներ և գնումների զեղչեր, որոնք կարող են ձեզ հետաքրքրել, ձեր վերջին գործողությունների հիման վրա։
@@ -6251,6 +6249,7 @@
 <translation id="7843778027750163580">որոնում, դիտում, էջ, տեքստ, տող, փոխարինում, խմբագրիչ, տեղադրություն</translation>
 <translation id="7846161022626028328">Սխալ առաջացավ։ Նորից փորձեք։</translation>
 <translation id="7846296061357476882">Google-ի ծառայություններ</translation>
+<translation id="784652447248278262">Ընթացիկ պատուհան</translation>
 <translation id="7848244988854036372">Բացել բոլորը (<ph name="URL_COUNT" />) ներդիրների նոր խմբում</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> հաշվի <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">Բացել &amp;պատկերը նոր ներդիրով</translation>

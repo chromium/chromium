@@ -641,7 +641,7 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="2091887806945687916">Geluid</translation>
 <translation id="2092361763640578821">Meer informatie over</translation>
 <translation id="2093184051799735948">Zoek op <ph name="ENGINE_NAME" /> of typ een URL</translation>
-<translation id="2093982008204312032">Google Chrome probeert Windows Hello aan te zetten voor het invullen van wachtwoorden.</translation>
+<translation id="2093982008204312032">Google Chrome probeert Windows Hello uit te zetten voor het invullen van wachtwoorden.</translation>
 <translation id="2094505752054353250">Domeinen komen niet overeen</translation>
 <translation id="2094704029599359040">Versiegegevens</translation>
 <translation id="2096183846792489672">De content en URL's van de pagina's die je bezoekt, kunnen worden verwerkt in een privégedeelte in de cloud</translation>
@@ -1309,7 +1309,6 @@ Het kan langer dan normaal duren voordat je app wordt gestart.</translation>
 <translation id="3196374699162453920">Boekingscode</translation>
 <translation id="3196902089458890316">Altijd relevante tabbladen delen voor betere reacties?</translation>
 <translation id="3197136577151645743">Kan vragen of deze site mag weten wanneer je dit apparaat actief gebruikt</translation>
-<translation id="3201749168732432347">Aanbiedingen en klantenkaarten</translation>
 <translation id="3202497928925179914"><ph name="MANAGE_SYNC_FOCUSED_FRIENDLY_MATCH_TEXT" />, druk op Tab en daarna op Enter om de informatie die je synchroniseert te beheren in de Chrome-instellingen</translation>
 <translation id="3203025201812691413">De URL mag niet leeg zijn</translation>
 <translation id="320323717674993345">Betaling annuleren</translation>
@@ -2098,7 +2097,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" />.</translation>
 <translation id="4477350412780666475">Volgend nummer</translation>
 <translation id="4480760608050410381">MP4-video</translation>
-<translation id="4487815908577379452">Aanbiedingen en klantenkaarten invullen</translation>
 <translation id="4489023393592172404">Envelop Kaku 4</translation>
 <translation id="4489977488133295402">Laat verifiëren dat jij het bent om betaalmethoden automatisch in te vullen</translation>
 <translation id="4490717597759821841">A7</translation>

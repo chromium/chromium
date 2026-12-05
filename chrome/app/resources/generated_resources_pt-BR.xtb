@@ -376,7 +376,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1407970155431887387">Clique para abrir a caixa de diálogo "Editar" de <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Ícone do app</translation>
 <translation id="1410616244180625362">Continuar permitindo que <ph name="HOST" /> acesse sua câmera</translation>
-<translation id="1410797069449661718">Rolar até a primeira guia</translation>
 <translation id="1411400282355634827">Redefinir todas as permissões de dispositivos Bluetooth?</translation>
 <translation id="1414315029670184034">Não permitir que os sites usem a câmera</translation>
 <translation id="1415708812149920388">Acesso de leitura para a área de transferência negado</translation>
@@ -672,7 +671,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1722460139690167654">Seu <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> é gerenciado<ph name="END_LINK" /> por <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Nova janela</translation>
 <translation id="1729533290416704613">Controla também qual página deve ser exibida quando você faz uma pesquisa na Omnibox.</translation>
-<translation id="1730989807608739928">Rolar até a última guia</translation>
 <translation id="1731520826054843792">Modelo de certificado da Microsoft</translation>
 <translation id="1731911755844941020">Enviando solicitação...</translation>
 <translation id="1732380773380808394">Você também terá acesso a senhas e muito mais da sua Conta do Google.</translation>
@@ -792,6 +790,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1850508293116537636">Girar no &amp;sentido horário</translation>
 <translation id="1851551847729706116">Compartilhando <ph name="TAB_NAME" /> com esta guia</translation>
 <translation id="1854180393107901205">Parar transmissão</translation>
+<translation id="1854463785401910334">Pesquisar guias abertas</translation>
 <translation id="1857044401921988155">Quando você clicar em "Salvar", este grupo de guias vai se transformar em uma pasta de favoritos e ser removido dos seus grupos em todos os dispositivos</translation>
 <translation id="1858652634014471688">No momento, esta extensão só pode acessar seus dados neste site se você clicar no ícone dela</translation>
 <translation id="1859294693760125695">Não tenho mais interesse</translation>
@@ -2027,7 +2026,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3195773549050092642">O Gemini vai interromper a tarefa</translation>
 <translation id="3199637719075529971">Esta guia está conectada a uma porta serial</translation>
 <translation id="3201237270673604992">De Z a A</translation>
-<translation id="3201749168732432347">Ofertas e cartões fidelidade</translation>
 <translation id="3202499879214571401">Pausar a transmissão da tela para <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Mais recente</translation>
 <translation id="3207344462385471911">Com base nas suas atividades recentes, são exibidas pesquisas sugeridas e descontos em compras que podem ser do seu interesse.
@@ -6274,6 +6272,7 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
 <translation id="7843778027750163580">pesquisar, procurar, página, texto, string, substituir, editor, localizar</translation>
 <translation id="7846161022626028328">Ocorreu um erro. Tente de novo.</translation>
 <translation id="7846296061357476882">Serviços do Google</translation>
+<translation id="784652447248278262">Janela atual</translation>
 <translation id="7848244988854036372">Abrir tudo (<ph name="URL_COUNT" />) em um novo grupo de guias</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> de <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Abrir &amp;imagem em uma nova guia</translation>

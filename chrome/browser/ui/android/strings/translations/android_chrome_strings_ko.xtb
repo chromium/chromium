@@ -168,6 +168,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="1600756129506222718"><ph name="TAB_TITLE" />, 공유 중인 탭</translation>
 <translation id="1601378265092360672">인터넷 사용 기록에는 방문 기록, 쿠키 및 기타 사이트 데이터, 캐시된 이미지 및 파일, 열려 있는 탭이 포함됩니다.</translation>
 <translation id="160275202205869636">이 설정을 사용하도록 설정하면 Google 계정을 통해 데이터를 사용하고 저장할 수 있습니다. 사용 중지하면 데이터가 이 기기에만 저장됩니다.</translation>
+<translation id="1620510694547887537">카메라</translation>
 <translation id="1628019612362412531">{NUM_SELECTED,plural, =1{선택한 1개 항목 삭제}other{선택한 #개 항목 삭제}}</translation>
 <translation id="1639239467298939599">로드 중</translation>
 <translation id="1641113438599504367">세이프 브라우징</translation>

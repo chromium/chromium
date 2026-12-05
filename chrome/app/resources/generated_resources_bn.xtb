@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" />-এর জন্য এডিট ডায়ালগ খুলতে ক্লিক করুন</translation>
 <translation id="1410197035576869800">অ্যাপ আইকন</translation>
 <translation id="1410616244180625362">আপনার ক্যামেরা অ্যাক্সেস করতে <ph name="HOST" /> এর মঞ্জুরি অবিরত রাখুন</translation>
-<translation id="1410797069449661718">প্রথম ট্যাবের দিকে স্ক্রল করুন</translation>
 <translation id="1411400282355634827">সব ব্লুটুথ ডিভাইসের অনুমতি রিসেট করবেন?</translation>
 <translation id="1414315029670184034">সাইটগুলিকে আপনার ক্যামেরা ব্যবহার করার অনুমতি দেয় না</translation>
 <translation id="1415708812149920388">ক্লিপবোর্ড পড়ার অ্যাক্সেস প্রত্যাখ্যান করা হয়েছে</translation>
@@ -672,7 +671,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" /> আপনার <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> ম্যানেজ করে<ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;নতুন উইন্ডো</translation>
 <translation id="1729533290416704613">আপনি Omnibox থেকে সার্চ করলে কোন পৃষ্ঠাটি দেখানো হবে তাও এটি নিয়ন্ত্রণ করে।</translation>
-<translation id="1730989807608739928">শেষ ট্যাবের দিকে স্ক্রল করুন</translation>
 <translation id="1731520826054843792">Microsoft সার্টিফিকেট টেমপ্লেট</translation>
 <translation id="1731911755844941020">অনুরোধ পাঠানো হচ্ছে...</translation>
 <translation id="1732380773380808394">এছাড়াও আপনি নিজের Google অ্যাকাউন্ট থেকে আপনার পাসওয়ার্ড ও আরও অনেক কিছু পাবেন।</translation>
@@ -793,6 +791,7 @@
 <translation id="1850508293116537636">&amp;ঘড়ির কাঁটার দিকে ঘোরান</translation>
 <translation id="1851551847729706116">ট্যাবের সাথে <ph name="TAB_NAME" /> শেয়ার করা হচ্ছে</translation>
 <translation id="1854180393107901205">কাস্ট করা বন্ধ করুন</translation>
+<translation id="1854463785401910334">খুলে রাখা ট্যাবে সার্চ করুন</translation>
 <translation id="1857044401921988155">আপনি 'সেভ করুন' বিকল্পে ক্লিক করলে, এই ট্যাব গ্রুপ একটি বুকমার্ক ফোল্ডারে পরিণত হবে এবং সব ডিভাইসের আপনার গ্রুপ থেকে সরিয়ে দেওয়া হবে</translation>
 <translation id="1858652634014471688">বর্তমানে, এই এক্সটেনশনটি শুধু তখনই এই সাইটে আপনার ডেটা অ্যাক্সেস করতে পারবে যখন আপনি এর আইকনে ক্লিক করবেন</translation>
 <translation id="1859294693760125695">আর আগ্রহী নই</translation>
@@ -2030,7 +2029,6 @@
 <translation id="3195773549050092642">Gemini টাস্ক বন্ধ করে দেবে</translation>
 <translation id="3199637719075529971">এই ট্যাব একটি সিরিয়াল পোর্টে কানেক্ট করা রয়েছে</translation>
 <translation id="3201237270673604992">Z থেকে A</translation>
-<translation id="3201749168732432347">অফার ও লয়ালটি কার্ড</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />-এ স্ক্রিন কাস্ট করা পজ করুন</translation>
 <translation id="3202578601642193415">নবীনতম</translation>
 <translation id="3207344462385471911">আপনার সাম্প্রতিক অ্যাক্টিভিটির ভিত্তিতে সাজেস্ট করা সার্চ ও কেনাকাটায় ছাড় দেখছেন যাতে আপনি আগ্রহী হতে পারেন।
@@ -6279,6 +6277,7 @@
 <translation id="7843778027750163580">সার্চ, দেখুন, পৃষ্ঠা, টেক্সট, স্ট্রিং, পরিবর্তন করুন, এডিটর, লোকেট করুন</translation>
 <translation id="7846161022626028328">কোনও সমস্যা হয়েছে। আবার চেষ্টা করুন।</translation>
 <translation id="7846296061357476882">Google পরিষেবা</translation>
+<translation id="784652447248278262">বর্তমান উইন্ডো</translation>
 <translation id="7848244988854036372">সবকটি (<ph name="URL_COUNT" />) নতুন ট্যাব গ্রুপে খুলুন</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" />-এর জন্য <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">&amp;ছবি নতুন ট্যাবে খুলুন</translation>

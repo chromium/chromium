@@ -376,7 +376,6 @@
 <translation id="1407970155431887387">Кликнете, за да отворите диалоговия прозорец за редактиране за <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="1410197035576869800">Икона на приложението</translation>
 <translation id="1410616244180625362">Достъпът на <ph name="HOST" /> до камерата ви да продължава да е разрешен</translation>
-<translation id="1410797069449661718">Превъртане към първия раздел</translation>
 <translation id="1411400282355634827">Да се нулират ли разрешенията за всички устройства с Bluetooth?</translation>
 <translation id="1414315029670184034">Да не се разрешава на сайтовете да използват камерата ви</translation>
 <translation id="1415708812149920388">Отказан е достъп за четене на съдържанието на буферната памет</translation>
@@ -671,7 +670,6 @@
 <translation id="1722460139690167654">Вашият <ph name="BEGIN_LINK" /><ph name="DEVICE_TYPE" /> се управлява<ph name="END_LINK" /> от <ph name="ENROLLMENT_DOMAIN" /></translation>
 <translation id="1723824996674794290">&amp;Нов прозорец</translation>
 <translation id="1729533290416704613">То също контролира коя страница се показва при търсене от полето за всичко.</translation>
-<translation id="1730989807608739928">Превъртане към последния раздел</translation>
 <translation id="1731520826054843792">Шаблон за сертификат от Microsoft</translation>
 <translation id="1731911755844941020">Заявката се изпраща...</translation>
 <translation id="1732380773380808394">Също така ще получите паролите си и др. от профила си в Google.</translation>
@@ -791,6 +789,7 @@
 <translation id="1850508293116537636">Завъртане &amp;по часовниковата стрелка</translation>
 <translation id="1851551847729706116"><ph name="TAB_NAME" /> се споделя в този раздел</translation>
 <translation id="1854180393107901205">Спиране на предаването</translation>
+<translation id="1854463785401910334">Търсене в отворените раздели</translation>
 <translation id="1857044401921988155">Когато кликнете върху „Запазване“, тази група раздели ще стане папка с отметки и ще бъде премахната от групите ви на всички устройства</translation>
 <translation id="1858652634014471688">Понастоящем това разширение може да осъществява достъп до данните ви на този сайт само когато кликнете върху иконата му</translation>
 <translation id="1859294693760125695">Повече не се интересувам</translation>
@@ -2027,7 +2026,6 @@
 <translation id="3195773549050092642">Gemini ще спре задачата</translation>
 <translation id="3199637719075529971">Този раздел е свързан със сериен порт</translation>
 <translation id="3201237270673604992">Я – A</translation>
-<translation id="3201749168732432347">Оферти и карти за лоялност</translation>
 <translation id="3202499879214571401">Поставяне на пауза на предаването на екрана към „<ph name="DEVICE_NAME" />“</translation>
 <translation id="3202578601642193415">Най-нова</translation>
 <translation id="3207344462385471911">Показват се предложения за търсене и отстъпки при пазаруване, които може да ви заинтересуват, въз основа на скорошната ви активност.
@@ -6271,6 +6269,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7843778027750163580">търсене, търся, страница, текст, низ, замяна, редактор, намиране</translation>
 <translation id="7846161022626028328">Възникна грешка. Опитайте отново.</translation>
 <translation id="7846296061357476882">Услуги на Google</translation>
+<translation id="784652447248278262">Текущият прозорец</translation>
 <translation id="7848244988854036372">Отваряне на всички (<ph name="URL_COUNT" />) в нова група раздели</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> за <ph name="USER_EMAIL" /></translation>
 <translation id="7849264908733290972">Отваряне на &amp;изображението в нов раздел</translation>

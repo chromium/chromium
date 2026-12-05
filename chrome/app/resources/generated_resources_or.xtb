@@ -376,7 +376,6 @@
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> ପାଇଁ ଏଡିଟ ଡାଏଲଗ ଖୋଲିବାକୁ କ୍ଲିକ କରନ୍ତୁ</translation>
 <translation id="1410197035576869800">ଆପ୍ ଆଇକନ୍</translation>
 <translation id="1410616244180625362"><ph name="HOST" />କୁ ଆପଣଙ୍କ କ୍ୟାମେରାର ଆକ୍ସେସ୍ ଦେବା ଜାରି ରଖନ୍ତୁ</translation>
-<translation id="1410797069449661718">ପ୍ରଥମ ଟାବ ଆଡ଼କୁ ସ୍କ୍ରୋଲ କରନ୍ତୁ</translation>
 <translation id="1411400282355634827">ସମସ୍ତ ବ୍ଲୁଟୁଥ ଡିଭାଇସ ଅନୁମତିକୁ ରିସେଟ କରିବେ?</translation>
 <translation id="1414315029670184034">ଆପଣଙ୍କ କ୍ୟାମେରା ବ୍ୟବହାର କରିବା ପାଇଁ ସାଇଟଗୁଡ଼ିକୁ ଅନୁମତି ଦିଅନ୍ତୁ ନାହିଁ</translation>
 <translation id="1415708812149920388">କ୍ଲିପ୍‌ବୋର୍ଡ ପଢ଼ିବାର ଆକ୍ସେସ୍ ଅଗ୍ରାହ୍ୟ କରାଯାଇଛି</translation>
@@ -664,7 +663,6 @@
 <translation id="1722460139690167654"><ph name="ENROLLMENT_DOMAIN" /> ଦ୍ଵାରା ଆପଣଙ୍କର <ph name="BEGIN_LINK" /> <ph name="DEVICE_TYPE" /> ପରିଚାଳିତ ହେଉଛି<ph name="END_LINK" /></translation>
 <translation id="1723824996674794290">&amp;ନୂତନ ୱିଣ୍ଡୋ</translation>
 <translation id="1729533290416704613">ଯେତେବେଳେ ଆପଣ Omniboxରୁ ଖୋଜନ୍ତି, ସେତେବେଳେ କେଉଁ ପୃଷ୍ଠା ଦେଖାଯିବ ତାହା ଏହା ନିୟନ୍ତ୍ରଣ କରିଥାଏ।</translation>
-<translation id="1730989807608739928">ଶେଷ ଟାବ ଆଡ଼କୁ ସ୍କ୍ରୋଲ କରନ୍ତୁ</translation>
 <translation id="1731520826054843792">Microsoft ସାର୍ଟିଫିକେଟ ଟେମ୍ପଲେଟ</translation>
 <translation id="1731911755844941020">ପଠାଇବା ଅନୁରୋଧ...</translation>
 <translation id="1732380773380808394">ଆପଣ ଆପଣଙ୍କର Google ଆକାଉଣ୍ଟରୁ ଆପଣଙ୍କ ପାସୱାର୍ଡ ଏବଂ ଆହୁରି ଅନେକ କିଛି ମଧ୍ୟ ପାଇବେ।</translation>
@@ -784,6 +782,7 @@
 <translation id="1850508293116537636">&amp;ଡାହାଣ ପଟକୁ ଘୂରାନ୍ତୁ</translation>
 <translation id="1851551847729706116">ଏହି ଟାବରେ <ph name="TAB_NAME" /> ସେୟାର କରାଯାଉଛି</translation>
 <translation id="1854180393107901205">କାଷ୍ଟ କରିବା ବନ୍ଦ କରନ୍ତୁ</translation>
+<translation id="1854463785401910334">ଖୋଲା ଥିବା ଟାବଗୁଡ଼ିକରେ ସର୍ଚ୍ଚ କରନ୍ତୁ</translation>
 <translation id="1857044401921988155">ଆପଣ ସେଭ କରନ୍ତୁରେ କ୍ଲିକ କଲେ, ଏହି ଟାବ ଗ୍ରୁପ ଏକ ବୁକମାର୍କ ଫୋଲ୍ଡର ହୋଇଯିବ ଏବଂ ସମସ୍ତ ଡିଭାଇସରେ ଥିବା ଆପଣଙ୍କ ଗ୍ରୁପଗୁଡ଼ିକରୁ ଏହାକୁ କାଢ଼ି ଦିଆଯିବ</translation>
 <translation id="1858652634014471688">ବର୍ତ୍ତମାନ, ଆପଣ ଏହି ଏକ୍ସଟେନସନର ଆଇକନରେ କ୍ଲିକ କଲେ ହିଁ ଏହା ଏହି ସାଇଟରେ ଆପଣଙ୍କ ଡାଟାକୁ ଆକ୍ସେସ କରିପାରିବ</translation>
 <translation id="1859294693760125695">ଆଉ ଆଗ୍ରହୀ ନୁହଁନ୍ତି</translation>
@@ -2017,7 +2016,6 @@
 <translation id="3195773549050092642">Gemini ଟାସ୍କକୁ ବନ୍ଦ କରିଦେବ</translation>
 <translation id="3199637719075529971">ଏହି ଟାବକୁ ଏକ ସିରିଏଲ ପୋର୍ଟ ସହ କନେକ୍ଟ କରାଯାଇଛି</translation>
 <translation id="3201237270673604992">Zଠାରୁ A ପର୍ଯ୍ୟନ୍ତ</translation>
-<translation id="3201749168732432347">ଅଫର ଏବଂ ଲୟାଲ୍ଟି କାର୍ଡ</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />ରେ ସ୍କ୍ରିନ କାଷ୍ଟ କରିବା ବିରତ କରନ୍ତୁ</translation>
 <translation id="3202578601642193415">ନୂତନତ୍ତମ</translation>
 <translation id="3207344462385471911">ଆପଣ ଆପଣଙ୍କ ବର୍ତ୍ତମାନର କାର୍ଯ୍ୟକଳାପ ଆଧାରରେ ଆପଣଙ୍କର ରୁଚି ଥିବା ପ୍ରସ୍ତାବିତ ସର୍ଚ୍ଚ ଏବଂ ସପିଂ ରିହାତିଗୁଡ଼ିକ ଦେଖୁଛନ୍ତି।
@@ -6254,6 +6252,7 @@
 <translation id="7843778027750163580">ସର୍ଚ୍ଚ କରନ୍ତୁ, ଦେଖନ୍ତୁ, ପୃଷ୍ଠା, ଟେକ୍ସଟ, ଷ୍ଟ୍ରିଙ୍ଗ, ବଦଳାନ୍ତୁ, ଏଡିଟର, ଖୋଜନ୍ତୁ</translation>
 <translation id="7846161022626028328">ଏକ ତ୍ରୁଟି ହୋଇଛି। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</translation>
 <translation id="7846296061357476882">Google ସର୍ଭିସେସ</translation>
+<translation id="784652447248278262">ବର୍ତ୍ତମାନର ୱିଣ୍ଡୋ</translation>
 <translation id="7848244988854036372">ନୂଆ ଟାବ ଗ୍ରୁପରେ ସବୁ (<ph name="URL_COUNT" />) ଖୋଲନ୍ତୁ</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> ପାଇଁ <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="7849264908733290972">ନୂତନ ଟାବ୍‌ରେ &amp;ଛବି ଖୋଲନ୍ତୁ</translation>
