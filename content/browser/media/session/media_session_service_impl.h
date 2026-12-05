@@ -10,6 +10,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "third_party/blink/public/mojom/mediasession/media_session.mojom.h"
 
 namespace content {
@@ -43,9 +44,7 @@ class CONTENT_EXPORT MediaSessionServiceImpl
   const blink::mojom::SpecMediaMetadataPtr& metadata() const {
     return metadata_;
   }
-  const std::set<media_session::mojom::MediaSessionAction>& actions() const {
-    return actions_;
-  }
+  media_session::MediaSessionActionSet actions() const { return actions_; }
   const std::optional<media_session::MediaPosition>& position() const {
     return position_;
   }
@@ -89,7 +88,7 @@ class CONTENT_EXPORT MediaSessionServiceImpl
   mojo::Remote<blink::mojom::MediaSessionClient> client_;
   blink::mojom::MediaSessionPlaybackState playback_state_;
   blink::mojom::SpecMediaMetadataPtr metadata_;
-  std::set<media_session::mojom::MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
   std::optional<media_session::MediaPosition> position_;
 
   // Tracks whether the microphone is muted in a WebRTC session.

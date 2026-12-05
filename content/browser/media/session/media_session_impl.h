@@ -31,6 +31,7 @@
 #include "media/base/picture_in_picture_events_info.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/audio_focus.mojom.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
 #include "third_party/blink/public/mojom/mediasession/media_session.mojom.h"
@@ -608,7 +609,7 @@ class MediaSessionImpl : public MediaSession,
 
   // A set of actions supported by |routed_service_| and the current media
   // session.
-  std::set<media_session::mojom::MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
 
   std::unique_ptr<AudioFocusDelegate> delegate_;
 

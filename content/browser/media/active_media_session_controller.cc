@@ -71,7 +71,7 @@ void ActiveMediaSessionController::MediaSessionActionsChanged(
   // This loop is what tells the media keys listener manager to stop watching
   // next/previous when a new tab is active because next/previous are in
   // actions_ but NOT in |actions|.
-  for (const MediaSessionAction& action : actions_) {
+  for (MediaSessionAction action : actions_) {
     std::optional<ui::KeyboardCode> action_key_code =
         MediaSessionActionToKeyCode(action);
     if (!action_key_code.has_value())
@@ -83,8 +83,11 @@ void ActiveMediaSessionController::MediaSessionActionsChanged(
 
   // Populate |actions_| with the new MediaSessionActions and start listening
   // to necessary media keys.
-  actions_.clear();
-  for (const MediaSessionAction& action : actions) {
+  actions_.Clear();
+  for (MediaSessionAction action : actions) {
+    if (!media_session::mojom::IsKnownEnumValue(action)) {
+      continue;
+    }
     std::optional<ui::KeyboardCode> action_key_code =
         MediaSessionActionToKeyCode(action);
     if (action_key_code.has_value()) {
@@ -92,13 +95,13 @@ void ActiveMediaSessionController::MediaSessionActionsChanged(
       // it's a no-op in that case.
       if (media_keys_listener_manager->StartWatchingMediaKey(
               *action_key_code, this, request_id_)) {
-        actions_.insert(action);
+        actions_.Put(action);
       }
     } else {
       // If there is no media key associated with this action, then just add it
       // to the list of actions we listen to (since we can receive certain
       // non-key actions like SeekTo).
-      actions_.insert(action);
+      actions_.Put(action);
     }
   }
 }
@@ -158,7 +161,7 @@ void ActiveMediaSessionController::OnSeek(const base::TimeDelta& time) {
 }
 
 void ActiveMediaSessionController::OnSeekTo(const base::TimeDelta& time) {
-  if (actions_.contains(media_session::mojom::MediaSessionAction::kSeekTo)) {
+  if (actions_.Has(media_session::mojom::MediaSessionAction::kSeekTo)) {
     media_controller_remote_->SeekTo(time);
   } else if (position_) {
     auto time_diff =
@@ -180,7 +183,7 @@ void ActiveMediaSessionController::MaybePerformAction(
 
 bool ActiveMediaSessionController::SupportsAction(
     MediaSessionAction action) const {
-  return actions_.contains(action);
+  return actions_.Has(action);
 }
 
 void ActiveMediaSessionController::PerformAction(MediaSessionAction action) {

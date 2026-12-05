@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -881,8 +882,7 @@ MediaSessionImpl::GetMediaSessionMetadata() {
 
 std::vector<media_session::mojom::MediaSessionAction>
 MediaSessionImpl::GetMediaSessionActionsSync() const {
-  return std::vector<media_session::mojom::MediaSessionAction>(actions_.begin(),
-                                                               actions_.end());
+  return base::ToVector(actions_);
 }
 
 void MediaSessionImpl::StartDucking() {
@@ -1250,9 +1250,7 @@ void MediaSessionImpl::AddObserver(
   media_session_observer->MediaSessionImagesChanged(images_);
   media_session_observer->MediaSessionPositionChanged(position_);
 
-  std::vector<media_session::mojom::MediaSessionAction> actions(
-      actions_.begin(), actions_.end());
-  media_session_observer->MediaSessionActionsChanged(actions);
+  media_session_observer->MediaSessionActionsChanged(base::ToVector(actions_));
 
   observers_.Add(std::move(media_session_observer));
 }
@@ -1912,7 +1910,7 @@ void MediaSessionImpl::SetRemotePlaybackMetadata(
 
 bool MediaSessionImpl::ShouldRouteAction(
     media_session::mojom::MediaSessionAction action) const {
-  return routed_service_ && routed_service_->actions().contains(action);
+  return routed_service_ && routed_service_->actions().Has(action);
 }
 
 const base::UnguessableToken& MediaSessionImpl::GetSourceId() const {
@@ -1938,9 +1936,9 @@ base::WeakPtr<MediaSessionImpl> MediaSessionImpl::GetWeakPtr() {
 }
 
 void MediaSessionImpl::RebuildAndNotifyActionsChanged() {
-  std::set<media_session::mojom::MediaSessionAction> actions =
+  media_session::MediaSessionActionSet actions =
       routed_service_ ? routed_service_->actions()
-                      : std::set<media_session::mojom::MediaSessionAction>();
+                      : media_session::MediaSessionActionSet();
 
   // Picture-in-Picture window controller needs to know only actions that are
   // handled by the website.
@@ -1953,65 +1951,62 @@ void MediaSessionImpl::RebuildAndNotifyActionsChanged() {
   // If we are controllable then we should always add these actions as we can
   // support them by directly interacting with the players underneath.
   if (IsControllable()) {
-    actions.insert(media_session::mojom::MediaSessionAction::kPlay);
-    actions.insert(media_session::mojom::MediaSessionAction::kPause);
-    actions.insert(media_session::mojom::MediaSessionAction::kStop);
+    actions.PutAll({media_session::mojom::MediaSessionAction::kPlay,
+                    media_session::mojom::MediaSessionAction::kPause,
+                    media_session::mojom::MediaSessionAction::kStop});
 
     // Support seeking as long as this isn't live media.
     if (!is_considered_live_) {
-      actions.insert(media_session::mojom::MediaSessionAction::kSeekTo);
-      actions.insert(media_session::mojom::MediaSessionAction::kScrubTo);
-      actions.insert(media_session::mojom::MediaSessionAction::kSeekForward);
-      actions.insert(media_session::mojom::MediaSessionAction::kSeekBackward);
+      actions.PutAll({media_session::mojom::MediaSessionAction::kSeekTo,
+                      media_session::mojom::MediaSessionAction::kScrubTo,
+                      media_session::mojom::MediaSessionAction::kSeekForward,
+                      media_session::mojom::MediaSessionAction::kSeekBackward});
     }
   }
 
   // If the website has specified an action handler for 'enterpictureinpicture',
   // then we should expose EnterAutoPictureInPicture as an available action if
   // the routed service is in the primary main frame.
-  if (actions.contains(
+  if (actions.Has(
           media_session::mojom::MediaSessionAction::kEnterPictureInPicture)) {
     if (routed_service_ && routed_service_->GetRenderFrameHost() &&
         routed_service_->GetRenderFrameHost()->IsInPrimaryMainFrame()) {
-      actions.insert(
+      actions.Put(
           media_session::mojom::MediaSessionAction::kEnterAutoPictureInPicture);
     }
-    actions.insert(
+    actions.Put(
         media_session::mojom::MediaSessionAction::kExitPictureInPicture);
   }
 
   if (IsPictureInPictureAvailable()) {
-    actions.insert(
-        media_session::mojom::MediaSessionAction::kEnterPictureInPicture);
-    actions.insert(
-        media_session::mojom::MediaSessionAction::kExitPictureInPicture);
+    actions.PutAll(
+        {media_session::mojom::MediaSessionAction::kEnterPictureInPicture,
+         media_session::mojom::MediaSessionAction::kExitPictureInPicture});
   } else if (web_contents()->HasPictureInPictureVideo() ||
              web_contents()->HasPictureInPictureDocument()) {
     // If the media is already in the picture-in-picture state, we allow the
     // player to exit it.
-    actions.insert(
+    actions.Put(
         media_session::mojom::MediaSessionAction::kExitPictureInPicture);
   }
 
   // If the website could enter browser-initiated automatic picture in picture,
   // then we should expose EnterAutoPictureInPicture as an available action.
   if (CanEnterBrowserInitiatedAutomaticPictureInPicture()) {
-    actions.insert(
-        media_session::mojom::MediaSessionAction::kEnterAutoPictureInPicture);
-    actions.insert(
-        media_session::mojom::MediaSessionAction::kExitPictureInPicture);
+    actions.PutAll(
+        {media_session::mojom::MediaSessionAction::kEnterAutoPictureInPicture,
+         media_session::mojom::MediaSessionAction::kExitPictureInPicture});
   }
 
   if (base::FeatureList::IsEnabled(
           media::kGlobalMediaControlsSeamlessTransfer) &&
       IsAudioOutputDeviceSwitchingSupported()) {
-    actions.insert(
-        media_session::mojom::MediaSessionAction::kSwitchAudioDevice);
+    actions.Put(media_session::mojom::MediaSessionAction::kSwitchAudioDevice);
   }
 
   if (base::FeatureList::IsEnabled(media::kGlobalMediaControlsSaveVideoFrame) &&
       IsVideoFrameAvailable()) {
-    actions.insert(media_session::mojom::MediaSessionAction::kSaveVideoFrame);
+    actions.Put(media_session::mojom::MediaSessionAction::kSaveVideoFrame);
   }
 
   if (actions_ == actions)
@@ -2019,8 +2014,8 @@ void MediaSessionImpl::RebuildAndNotifyActionsChanged() {
 
   actions_ = actions;
 
-  std::vector<media_session::mojom::MediaSessionAction> actions_vec(
-      actions.begin(), actions.end());
+  std::vector<media_session::mojom::MediaSessionAction> actions_vec =
+      base::ToVector(actions);
   for (auto& observer : observers_)
     observer->MediaSessionActionsChanged(actions_vec);
 }
@@ -2389,7 +2384,7 @@ bool MediaSessionImpl::CanEnterBrowserInitiatedAutomaticPictureInPicture()
   // If the website has specified an action handler for 'enterpictureinpicture',
   // then we should not enter browser-initiated automatic picture-in-picture.
   if (routed_service_ &&
-      routed_service_->actions().contains(
+      routed_service_->actions().Has(
           media_session::mojom::MediaSessionAction::kEnterPictureInPicture)) {
     return false;
   }

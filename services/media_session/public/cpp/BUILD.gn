@@ -43,16 +43,19 @@ component("cpp") {
     "features.h",
     "media_image_manager.cc",
     "media_image_manager.h",
+    "media_session_action_set.h",
     "media_session_service.h",
     "util.cc",
     "util.h",
   ]
 
-  public_deps = [ ":base_cpp" ]
-
-  deps = [
+  public_deps = [
+    ":base_cpp",
     "//base",
     "//services/media_session/public/mojom",
+  ]
+
+  deps = [
     "//skia",
     "//ui/gfx/geometry",
     "//url",
@@ -67,6 +70,7 @@ source_set("tests") {
   sources = [
     "media_image_manager_unittest.cc",
     "media_position_unittest.cc",
+    "media_session_action_set_unittest.cc",
     "mojom_traits_unittest.cc",
   ]
 

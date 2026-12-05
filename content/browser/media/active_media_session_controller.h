@@ -9,11 +9,11 @@
 #include <utility>
 #include <vector>
 
-#include "base/containers/flat_set.h"
 #include "base/unguessable_token.h"
 #include "content/common/content_export.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_controller.mojom.h"
 #include "ui/base/accelerators/media_keys_listener.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -97,7 +97,7 @@ class CONTENT_EXPORT ActiveMediaSessionController
   media_session::mojom::MediaSessionInfoPtr session_info_;
 
   // Used to check which actions are currently supported.
-  base::flat_set<media_session::mojom::MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
 
   // Used to receive updates from the media session.
   mojo::Receiver<media_session::mojom::MediaControllerObserver>

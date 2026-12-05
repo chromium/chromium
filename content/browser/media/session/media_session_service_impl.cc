@@ -140,7 +140,7 @@ void MediaSessionServiceImpl::EnableAction(
     mojo::ReportBadMessage("Attempted to enable invalid media session action");
     return;
   }
-  actions_.insert(action);
+  actions_.Put(action);
   if (media_session_) {
     media_session_->OnMediaSessionActionsChanged(this);
   }
@@ -152,14 +152,14 @@ void MediaSessionServiceImpl::DisableAction(
     mojo::ReportBadMessage("Attempted to disable invalid media session action");
     return;
   }
-  actions_.erase(action);
+  actions_.Remove(action);
   if (media_session_) {
     media_session_->OnMediaSessionActionsChanged(this);
   }
 }
 
 void MediaSessionServiceImpl::ClearActions() {
-  actions_.clear();
+  actions_.Clear();
   if (media_session_) {
     media_session_->OnMediaSessionActionsChanged(this);
   }
