@@ -72,10 +72,6 @@ class SharesheetBubbleView : public views::BubbleDialogDelegateView,
   // ui::EventHandler:
   bool OnKeyPressed(const ui::KeyEvent& event) override;
 
-  // views::WidgetDelegate:
-  std::unique_ptr<views::FrameView> CreateFrameView(
-      views::Widget* widget) override;
-
   // views::BubbleDialogDelegateView:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;

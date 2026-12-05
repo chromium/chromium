@@ -53,7 +53,6 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/image_button_factory.h"
 #include "ui/views/controls/image_view.h"
@@ -517,19 +516,6 @@ bool SharesheetBubbleView::OnKeyPressed(const ui::KeyEvent& event) {
   return true;
 }
 
-std::unique_ptr<views::FrameView> SharesheetBubbleView::CreateFrameView(
-    views::Widget* widget) {
-  // TODO(crbug.com/40136695) Replace this with layer->SetRoundedCornerRadius.
-  auto bubble_border =
-      std::make_unique<views::BubbleBorder>(arrow(), GetShadow());
-  bubble_border->set_background_color(background_color());
-  bubble_border->set_rounded_corners(gfx::RoundedCornersF(kCornerRadius));
-  auto frame = views::BubbleDialogDelegateView::CreateFrameView(widget);
-  static_cast<views::BubbleFrameView*>(frame.get())
-      ->SetBubbleBorder(std::move(bubble_border));
-  return frame;
-}
-
 gfx::Size SharesheetBubbleView::CalculatePreferredSize(
     const views::SizeBounds& available_size) const {
   return gfx::Size(width_, height_);
@@ -587,6 +573,7 @@ void SharesheetBubbleView::InitBubble() {
 
   // Margins must be set to 0 or share_action_view will have undesired margins.
   set_margins(gfx::Insets());
+  set_corner_radius(kCornerRadius);
 
   auto main_view = std::make_unique<views::View>();
   main_view_ = AddChildView(std::move(main_view));
