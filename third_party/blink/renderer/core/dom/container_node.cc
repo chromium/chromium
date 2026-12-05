@@ -1045,6 +1045,66 @@ static bool ShouldMergeCombinedTextAfterRemoval(const Node& old_child) {
   return false;
 }
 
+bool ContainerNode::RemoveChildInternal(Node& old_child,
+                                        ChildrenChangeSource change_source,
+                                        ExceptionState* exception_state) {
+  // Reject generated PseudoElements (which set parentNode() to their
+  // originating element without being linked in its child list).
+  CHECK(IsInParentChildList(old_child));
+
+  GetDocument().RemoveFocusedElementOfSubtree(old_child);
+
+  // Events fired when blurring currently focused node might have moved this
+  // child into a different parent.
+  if (old_child.parentNode() != this) {
+    if (exception_state) {
+      exception_state->ThrowDOMException(
+          DOMExceptionCode::kNotFoundError,
+          "The node to be removed is no longer a "
+          "child of this node. Perhaps it was moved "
+          "in a 'blur' event handler?");
+    }
+    return false;
+  }
+
+  WillRemoveChild(old_child);
+
+  // TODO(crbug.com/927646): |WillRemoveChild()| may dispatch events that set
+  // focus to a node that will be detached, leaving behind a detached focused
+  // node. Fix it.
+
+  // Synchronous events like `blur` might have moved this child into a
+  // different parent.
+  if (old_child.parentNode() != this) {
+    if (exception_state) {
+      exception_state->ThrowDOMException(
+          DOMExceptionCode::kNotFoundError,
+          "The node to be removed is no longer a child of this node. Perhaps "
+          "it was moved in response to a mutation?");
+    }
+    return false;
+  }
+
+  if (!GetForceReattachLayoutTree() &&
+      ShouldMergeCombinedTextAfterRemoval(old_child)) [[unlikely]] {
+    SetForceReattachLayoutTree();
+  }
+
+  TreeOrderedMap::RemoveScope tree_remove_scope;
+  StyleEngine& engine = GetDocument().GetStyleEngine();
+  StyleEngine::DetachLayoutTreeScope detach_scope(engine);
+  Node* prev = old_child.previousSibling();
+  Node* next = old_child.nextSibling();
+  {
+    StyleEngine::DOMRemovalScope style_scope(engine);
+    RemoveBetween(prev, next, old_child);
+    NotifyNodeRemoved(old_child);
+  }
+  ChildrenChanged(
+      ChildrenChange::ForRemoval(old_child, prev, next, change_source));
+  return true;
+}
+
 Node* ContainerNode::RemoveChild(Node* old_child,
                                  ExceptionState& exception_state) {
   // NotFoundError: Raised if oldChild is not a child of this node.
@@ -1054,61 +1114,11 @@ Node* ContainerNode::RemoveChild(Node* old_child,
         "The node to be removed is not a child of this node.");
     return nullptr;
   }
-  // Reject generated PseudoElements (which set parentNode() to their
-  // originating element without being linked in its child list).
-  CHECK(IsInParentChildList(*old_child));
-
-  Node* child = old_child;
-
-  GetDocument().RemoveFocusedElementOfSubtree(*child);
-
-  // Events fired when blurring currently focused node might have moved this
-  // child into a different parent.
-  if (child->parentNode() != this) {
-    exception_state.ThrowDOMException(
-        DOMExceptionCode::kNotFoundError,
-        "The node to be removed is no longer a "
-        "child of this node. Perhaps it was moved "
-        "in a 'blur' event handler?");
+  if (!RemoveChildInternal(*old_child, ChildrenChangeSource::kAPI,
+                           &exception_state)) {
     return nullptr;
   }
-
-  WillRemoveChild(*child);
-
-  // TODO(crbug.com/927646): |WillRemoveChild()| may dispatch events that set
-  // focus to a node that will be detached, leaving behind a detached focused
-  // node. Fix it.
-
-  // Synchronous events like `blur` might have moved this child into a
-  // different parent.
-  if (child->parentNode() != this) {
-    exception_state.ThrowDOMException(
-        DOMExceptionCode::kNotFoundError,
-        "The node to be removed is no longer a child of this node. Perhaps it "
-        "was moved in response to a mutation?");
-    return nullptr;
-  }
-
-  if (!GetForceReattachLayoutTree() &&
-      ShouldMergeCombinedTextAfterRemoval(*child)) [[unlikely]] {
-    SetForceReattachLayoutTree();
-  }
-
-  {
-    TreeOrderedMap::RemoveScope tree_remove_scope;
-    StyleEngine& engine = GetDocument().GetStyleEngine();
-    StyleEngine::DetachLayoutTreeScope detach_scope(engine);
-    Node* prev = child->previousSibling();
-    Node* next = child->nextSibling();
-    {
-      StyleEngine::DOMRemovalScope style_scope(engine);
-      RemoveBetween(prev, next, *child);
-      NotifyNodeRemoved(*child);
-    }
-    ChildrenChanged(ChildrenChange::ForRemoval(*child, prev, next,
-                                               ChildrenChangeSource::kAPI));
-  }
-  return child;
+  return old_child;
 }
 
 Node* ContainerNode::RemoveChild(Node* old_child) {
@@ -1166,36 +1176,9 @@ void ContainerNode::RemoveBetween(Node* previous_child,
 void ContainerNode::ParserRemoveChild(Node& old_child) {
   DCHECK_EQ(old_child.parentNode(), this);
   DCHECK(!old_child.IsDocumentFragment());
-
-  // This may cause arbitrary Javascript execution via onunload handlers.
   CHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
-  if (old_child.ConnectedSubframeCount()) {
-    ChildFrameDisconnector(
-        old_child, ChildFrameDisconnector::DisconnectReason::kDisconnectSelf)
-        .Disconnect();
-  }
-  if (old_child.parentNode() != this)
-    return;
-
-  ChildListMutationScope(*this).WillRemoveChild(old_child);
-  old_child.NotifyMutationObserversNodeWillDetach();
-
-  probe::WillRemoveDOMNode(&old_child);
-
-  TreeOrderedMap::RemoveScope tree_remove_scope;
-  StyleEngine& engine = GetDocument().GetStyleEngine();
-  StyleEngine::DetachLayoutTreeScope detach_scope(engine);
-
-  Node* prev = old_child.previousSibling();
-  Node* next = old_child.nextSibling();
-  {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
-    StyleEngine::DOMRemovalScope style_scope(engine);
-    RemoveBetween(prev, next, old_child);
-    NotifyNodeRemoved(old_child);
-  }
-  ChildrenChanged(ChildrenChange::ForRemoval(old_child, prev, next,
-                                             ChildrenChangeSource::kParser));
+  RemoveChildInternal(old_child, ChildrenChangeSource::kParser,
+                      /*exception_state=*/nullptr);
 }
 
 // This differs from other remove functions because it forcibly removes all the

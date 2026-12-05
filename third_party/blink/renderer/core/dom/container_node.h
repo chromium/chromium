@@ -554,6 +554,9 @@ class CORE_EXPORT ContainerNode : public Node {
   void AppendChildCommon(Node& child);
   void WillRemoveChildren();
   void WillRemoveChild(Node& child);
+  bool RemoveChildInternal(Node& old_child,
+                           ChildrenChangeSource,
+                           ExceptionState*);
 
   void NotifyNodeInserted(Node&,
                           ChildrenChangeSource = ChildrenChangeSource::kAPI);
