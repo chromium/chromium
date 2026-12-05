@@ -3069,9 +3069,12 @@ bool VaapiWrapper::UploadVideoFrameToSurface(const VideoFrame& frame,
     FillNV12Padding(image, visible_size, image_ptr);
   }
   if (needs_va_put_image) {
-    va_res = vaPutImage(va_display_, va_surface_id, image.image_id, 0, 0,
-                        visible_size.width(), visible_size.height(), 0, 0,
-                        visible_size.width(), visible_size.height());
+    va_res = vaPutImage(
+        va_display_, va_surface_id, image.image_id, 0, 0,
+        base::checked_cast<unsigned int>(va_surface_size.width()),
+        base::checked_cast<unsigned int>(va_surface_size.height()), 0, 0,
+        base::checked_cast<unsigned int>(va_surface_size.width()),
+        base::checked_cast<unsigned int>(va_surface_size.height()));
     VA_SUCCESS_OR_RETURN(va_res, VaapiFunctions::kVAPutImage, false);
   }
   return ret == 0;
