@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
 #include <string_view>
 
 #include "base/functional/bind.h"
@@ -143,6 +144,72 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, FollowsNewSessions) {
                       "document.getElementById('session-id').textContent"),
       "server session srv-second");
   service->EndSession(second);
+}
+
+// The Events list leaves out frequent events, can hide server frames, and
+// highlights events that mean data was lost.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ListsEvents) {
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  session->OnTransportStateChanged(true);
+  session->OnMicLevel(0.1f);
+  session->OnServerFrame(
+      DebugSink::SessionStatus{.server_session_id = "srv-events"});
+  session->OnFrameDropped();
+  // Raises an error problem, whose event is labelled "error: <title>".
+  session->OnError("boom");
+  ASSERT_TRUE(std::ranges::any_of(
+      session->events(), [](const TtcDebugSession::TimelineEvent& event) {
+        return event.kind == TtcDebugSession::EventKind::kMicLevel;
+      }));
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(), "document.querySelector('#events .error') !== null"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+    // Each line is "<time>  <kind> <label>".
+    const lines = () => [...document.querySelectorAll('#events > div')];
+    const kind = line => line.textContent.trim().split(/\s+/)[1];
+    const kinds = () => lines().map(kind);
+    const problems = [];
+    if (kinds().includes('mic_level')) {
+      problems.push('mic levels are listed');
+    }
+    if (!kinds().includes('server_frame')) {
+      problems.push('server frames are not listed');
+    }
+    const dropped = lines().find(line => kind(line) === 'frame_dropped');
+    if (!dropped) {
+      problems.push('the dropped frame is not listed');
+    } else if (!dropped.classList.contains('error')) {
+      problems.push('the dropped frame is not highlighted');
+    }
+    const issue = lines().find(line => kind(line) === 'issue');
+    if (!issue) {
+      problems.push('the error problem is not listed');
+    } else if (!issue.classList.contains('error')) {
+      problems.push('the error problem is not highlighted');
+    }
+    if (lines().some(line => kind(line) === 'server_frame' &&
+                             line.classList.contains('error'))) {
+      problems.push('a server frame is highlighted');
+    }
+    const checkbox = document.getElementById('show-frames');
+    checkbox.click();
+    if (kinds().includes('server_frame')) {
+      problems.push('server frames are listed while hidden');
+    }
+    if (!kinds().includes('frame_dropped')) {
+      problems.push('hiding server frames hides other events');
+    }
+    checkbox.click();
+    if (!kinds().includes('server_frame')) {
+      problems.push('server frames are not listed again');
+    }
+    return problems.join('\n') || 'ok';
+  })())"),
+            "ok");
+  service->EndSession(session);
 }
 
 class TtcInternalsDisabledDebugPagesBrowserTest

@@ -85,8 +85,31 @@ button:disabled:hover {
   background: white;
 }
 
+/* A checkbox and its text, centered on each other. */
+label:has(> input[type=checkbox]) {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 8px;
+  line-height: 20px;
+  min-height: var(--control-height);
+  user-select: none;
+}
+
+input[type=checkbox] {
+  accent-color: #1a73e8;
+  flex: none;
+  height: 16px;
+  margin: 0;
+  width: 16px;
+}
+
 button:hover {
   background: var(--idle-bg);
+}
+
+.spacer {
+  flex: 1;
 }
 
 .mono {
@@ -162,6 +185,10 @@ button:hover {
   overflow-wrap: anywhere;
   overflow-y: auto;
   white-space: pre-wrap;
+}
+
+.events .error {
+  color: var(--err);
 }
 
 @container page (max-width: 720px) {

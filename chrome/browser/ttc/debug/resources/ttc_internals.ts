@@ -13,6 +13,19 @@ import {hasSession, markAllDirty, scheduleRender, setFrameCallback, state} from 
 import type {Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
 import {$, el, formatClock, logError} from './util.js';
 
+// Events too frequent or too detailed for the Events list: the record's
+// frequent events, and actor journal entries.
+const VERBOSE_KINDS =
+    new Set(['mic_level', 'output_level', 'chunk_sent', 'playback', 'actor']);
+// Events that mean something went wrong or data was lost. Error problems
+// (`issue` events labelled "error: ...") are highlighted too.
+const ERROR_KINDS = new Set([
+  'error',
+  'frame_dropped',
+  'no_response_suspected',
+  'items_truncated',
+  'audio_cap_reached',
+]);
 // How many of the most recent events the Events list shows.
 const MAX_LISTED_EVENTS = 400;
 // How close to the bottom (in pixels) a list counts as scrolled to the end.
@@ -38,6 +51,12 @@ function onState({snapshot, events}: State) {
   markAllDirty();
 }
 
+// Whether the Events list shows `event`.
+function isListedEvent(event: TimelineEvent, showFrames: boolean): boolean {
+  return !VERBOSE_KINDS.has(event.kind) &&
+      (showFrames || event.kind !== 'server_frame');
+}
+
 function setSnapshot(snapshot: Snapshot) {
   state.snapshot = snapshot;
   renderHeader();
@@ -59,10 +78,13 @@ function onUpdate(
   }
   // Only rebuild the lists whose content changed.
   const dirty = state.dirty;
+  const showFrames = $<HTMLInputElement>('show-frames').checked;
   const added = newEvents.slice(state.events.length - first);
   for (const event of added) {
     state.events.push(event);
-    dirty.events = true;
+    if (isListedEvent(event, showFrames)) {
+      dirty.events = true;
+    }
   }
   setSnapshot(snapshot);
 }
@@ -108,18 +130,25 @@ function isAtBottom(container: HTMLElement): boolean {
       container.scrollHeight - AT_BOTTOM_SLACK_PX;
 }
 
+function eventClass(event: TimelineEvent): string {
+  const isError = ERROR_KINDS.has(event.kind) ||
+      (event.kind === 'issue' && event.label.startsWith('error:'));
+  return isError ? 'error' : '';
+}
+
 function renderEvents() {
   const container = $('events');
   // Follow new events only if the user hasn't scrolled up.
   const atBottom = isAtBottom(container);
-  const lines = state.events;
+  const showFrames = $<HTMLInputElement>('show-frames').checked;
+  const lines = state.events.filter(event => isListedEvent(event, showFrames));
   $('events-empty').hidden = lines.length > 0;
   container.hidden = lines.length === 0;
   container.replaceChildren(
       ...lines.slice(-MAX_LISTED_EVENTS)
           .map(
               event =>
-                  el('div', {},
+                  el('div', {className: eventClass(event)},
                      `${formatClock(event.tMs).padStart(8)}  ${
                          event.kind.padEnd(22)} ` +
                          `${event.label}`)));
@@ -159,6 +188,7 @@ function main() {
     requestState();
   });
 
+  $('show-frames').addEventListener('change', () => renderEvents());
   $('copy-session-id').addEventListener('click', () => {
     if (state.snapshot) {
       navigator.clipboard.writeText(state.snapshot.serverSessionId)
