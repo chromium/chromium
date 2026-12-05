@@ -620,6 +620,26 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="PreloadServingMetrics.UsedInstantLoad.InitiatedBy{NavigationInitiator}.To{NavigationDestinationSuffix}"
+    enum="UsedInstantLoad" expires_after="2027-06-04">
+  <owner>nhiroki@chromium.org</owner>
+  <owner>robertlin@chromium.org</owner>
+  <owner>kenoss@chromium.org</owner>
+  <owner>chrome-prerendering@google.com</owner>
+  <summary>
+    Records the instant load technology used for a navigation. Recorded when a
+    committed primary main-frame navigation (including prerender activation and
+    BackForwardCache restore) completes, enters BackForwardCache, or the app
+    enters background.
+
+    Recorded for {NavigationDestinationSuffix} {NavigationInitiator}.
+  </summary>
+  <token key="NavigationDestinationSuffix"
+      variants="NavigationDestinationSuffix"/>
+  <token key="NavigationInitiator" variants="NavigationInitiator"/>
+</histogram>
+
+<histogram
     name="PreloadServingMetrics.{NavigationInitiator}.{NavigationDestinationSuffix}"
     enum="UsedInstantLoad" expires_after="2027-04-11">
   <owner>robertlin@chromium.org</owner>
@@ -628,6 +648,10 @@ chromium-metrics-reviews@google.com.
     Recorded when navigation finishes. Records the instant load technology used
     for the navigation. Evaluated for {NavigationInitiator} and for
     {NavigationDestinationSuffix}.
+
+    Note: This is going to be obsolete. Use
+    PreloadServingMetrics.UsedInstantLoad.InitiatedBy{{NavigationInitiator}}.To{{NavigationDestinationSuffix}}
+    instead.
   </summary>
   <token key="NavigationDestinationSuffix"
       variants="NavigationDestinationSuffix"/>

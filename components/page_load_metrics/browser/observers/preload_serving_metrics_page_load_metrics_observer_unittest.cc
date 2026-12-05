@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -40,6 +41,20 @@ void ExpectLCP(const base::HistogramTester& histogram_tester,
                     suffix});
   if (lcp) {
     histogram_tester.ExpectUniqueTimeSample(name, base::Milliseconds(*lcp), 1);
+  } else {
+    histogram_tester.ExpectTotalCount(name, 0);
+  }
+}
+
+void ExpectUsedInstantLoad(const base::HistogramTester& histogram_tester,
+                           std::string_view initiator,
+                           std::string_view destination,
+                           std::optional<int> expected_sample) {
+  const std::string name =
+      base::StrCat({"PreloadServingMetrics.UsedInstantLoad.InitiatedBy",
+                    initiator, ".", destination});
+  if (expected_sample) {
+    histogram_tester.ExpectUniqueSample(name, *expected_sample, 1);
   } else {
     histogram_tester.ExpectTotalCount(name, 0);
   }
@@ -107,6 +122,10 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
                                       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
 
 // Verifies metrics recording when navigation occurs in background.
@@ -150,6 +169,10 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
                                       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
 
 // Verifies metrics recording for BackForwardCache restore navigation.
@@ -170,6 +193,10 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
 
   histogram_tester.ExpectBucketCount("PreloadServingMetrics.Backward.All",
                                      3 /* kBFCache */, 1);
+
+  ExpectUsedInstantLoad(histogram_tester, "Backward", "ToAll",
+                        3 /* kBFCache */);
+  ExpectUsedInstantLoad(histogram_tester, "Backward", "ToSRP", std::nullopt);
 
   ExpectFCP(histogram_tester, "WithoutPreload", {});
   ExpectFCP(histogram_tester, "WithPrefetch", {});
@@ -231,6 +258,11 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest, NavigationWithSRP) {
                                       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.SRP",
                                       0 /* kNoInstantLoad */, 1);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP",
+                        0 /* kNoInstantLoad */);
 }
 
 // Verifies metrics recording for navigation with legacy search prefetch.
@@ -274,6 +306,9 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
                                       1 /* kPrefetch */, 1);
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.SRP",
                                       1 /* kPrefetch */, 1);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 1 /* kPrefetch */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", 1 /* kPrefetch */);
 }
 
 // Verifies metrics recording for navigation with prefetch.
@@ -349,6 +384,9 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest, NavigationWithPrefetch) {
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
                                       1 /* kPrefetch */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 1 /* kPrefetch */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
 
 // Verifies metrics recording for navigation with prefetch using pre-prefetch.
@@ -425,6 +463,9 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
                                       1 /* kPrefetch */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 1 /* kPrefetch */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
 
 // Verifies metrics recording for various navigation initiators and SRP
@@ -451,6 +492,11 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
                                       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.TestInitiator.SRP",
                                       0 /* kNoInstantLoad */, 1);
+
+  ExpectUsedInstantLoad(histogram_tester, "TestInitiator", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "TestInitiator", "ToSRP",
+                        0 /* kNoInstantLoad */);
 
   ExpectFCP(histogram_tester, "All.All.All", {334});
   ExpectFCP(histogram_tester, "All.All.NoInstantLoad", {334});
@@ -538,6 +584,9 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
                                       2 /* kPrerender */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 2 /* kPrerender */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
 
 // Verifies metrics recording for a navigation served by disk cache without
@@ -602,6 +651,10 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
                                       4 /* kNoInstantLoadDiskCache */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
+
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
+                        4 /* kNoInstantLoadDiskCache */);
+  ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
 
 }  // namespace

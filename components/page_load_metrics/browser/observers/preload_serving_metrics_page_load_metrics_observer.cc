@@ -149,6 +149,9 @@ void RecordPreloadServingMetricsByNavigationInitiator(
   UsedInstantLoadUma used_instant_load_uma =
       ToUsedInstantLoadUma(used_instant_load, is_served_by_disk_cache);
 
+  // TODO(crbug.com/517725655): Remove these obsolete histograms once
+  // `PreloadServingMetrics.UsedInstantLoad.InitiatedBy{NavigationInitiator}.`
+  // `To{NavigationDestinationSuffix}` are fully rolled out.
   base::UmaHistogramEnumeration(
       base::StrCat(
           {"PreloadServingMetrics.", navigation_initiator_string, ".All"}),
@@ -157,6 +160,19 @@ void RecordPreloadServingMetricsByNavigationInitiator(
     base::UmaHistogramEnumeration(
         base::StrCat(
             {"PreloadServingMetrics.", navigation_initiator_string, ".SRP"}),
+        used_instant_load_uma);
+  }
+
+  static constexpr std::string_view kToAllOnly[] = {"ToAll"};
+  static constexpr std::string_view kToAllAndToSrp[] = {"ToAll", "ToSRP"};
+  const base::span<const std::string_view> destinations =
+      is_url_srp ? base::span<const std::string_view>(kToAllAndToSrp)
+                 : base::span<const std::string_view>(kToAllOnly);
+
+  for (const auto destination : destinations) {
+    base::UmaHistogramEnumeration(
+        base::StrCat({"PreloadServingMetrics.UsedInstantLoad.InitiatedBy",
+                      navigation_initiator_string, ".", destination}),
         used_instant_load_uma);
   }
 }
