@@ -10,8 +10,9 @@ assert(enable_webui_downloads)
 build_webui("build") {
   grd_prefix = "downloads"
 
+  entrypoint_html_files = [ "downloads.html" ]
+
   static_files = [
-    "downloads.html",
     "images/incognito_marker.svg",
     "images/incognito_marker_old.svg",
     "images/no_downloads.svg",
@@ -45,11 +46,7 @@ build_webui("build") {
     icons_html_files += [ "internal/icons.html" ]
   }
 
-  mojo_files_deps =
-      [ "//chrome/browser/ui/webui/downloads:mojo_bindings_ts__generator" ]
-  mojo_files = [
-    "$root_gen_dir/chrome/browser/ui/webui/downloads/downloads.mojom-webui.ts",
-  ]
+  mojo_deps = [ "//chrome/browser/ui/webui/downloads:mojo_bindings_webui" ]
 
   ts_composite = true
   ts_definitions = [ "//tools/typescript/definitions/chrome_send.d.ts" ]
@@ -59,7 +56,6 @@ build_webui("build") {
     "//ui/webui/resources/cr_components/managed_footnote:build_ts",
     "//ui/webui/resources/cr_elements:build_ts",
     "//ui/webui/resources/js:build_ts",
-    "//ui/webui/resources/mojo:build_ts",
   ]
 
   webui_context_type = "trusted"

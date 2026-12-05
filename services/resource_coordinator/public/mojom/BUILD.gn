@@ -3,6 +3,9 @@
 # found in the LICENSE file.
 
 import("//mojo/public/tools/bindings/mojom.gni")
+import("//ui/webui/resources/tools/webui_mojo_library.gni")
+
+mojo_deps = [ "//mojo/public/mojom/base" ]
 
 mojom_component("mojom") {
   generate_blink = true
@@ -14,13 +17,13 @@ mojom_component("mojom") {
     "memory_instrumentation/memory_instrumentation.mojom",
   ]
 
-  public_deps = [
-    "//mojo/public/mojom/base",
-    "//services/metrics/public/mojom",
-  ]
+  # `//services/metrics/public/mojom` is not imported by any `.mojom` file in
+  # `sources` and has no `webui_mojo_library()` target, so keep it out of
+  # `mojo_deps`.
+  public_deps = mojo_deps + [ "//services/metrics/public/mojom" ]
 
-  webui_module_path = "/"
   generate_legacy_js_bindings = true
+  webui_module_path = "REPO_PATHS"
 
   cpp_typemaps = [
     {
@@ -68,4 +71,9 @@ mojom_component("mojom") {
       traits_public_deps = [ "//base" ]
     },
   ]
+}
+
+webui_mojo_library("mojom_webui") {
+  mojo_target_name = "mojom"
+  mojo_target_deps = mojo_deps
 }

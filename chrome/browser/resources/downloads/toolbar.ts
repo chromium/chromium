@@ -9,6 +9,8 @@ import 'chrome://resources/cr_elements/cr_shared_vars.css.js';
 import 'chrome://resources/js/util.js';
 import '/strings.m.js';
 
+import {browserProxyFactory} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
+import type {BrowserProxy} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
 import {getToastManager} from 'chrome://resources/cr_elements/cr_toast/cr_toast_manager.js';
 import type {CrToolbarElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
 import {assert} from 'chrome://resources/js/assert.js';
@@ -17,8 +19,6 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {MojomData} from './data.js';
-import {browserProxyFactory} from './downloads.mojom-webui.js';
-import type {BrowserProxy} from './downloads.mojom-webui.js';
 import {SearchService} from './search_service.js';
 import {getCss} from './toolbar.css.js';
 import {getHtml} from './toolbar.html.js';

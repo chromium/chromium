@@ -2,10 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import type {GraphDumpRemote} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
+import {GraphChangeStreamReceiver, GraphDump} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {GraphDumpRemote} from './discards.mojom-webui.js';
-import {GraphChangeStreamReceiver, GraphDump} from './discards.mojom-webui.js';
 import {Graph} from './graph.js';
 import {getCss} from './graph_tab.css.js';
 import {getHtml} from './graph_tab.html.js';

@@ -3,6 +3,14 @@
 # found in the LICENSE file.
 
 import("//mojo/public/tools/bindings/mojom.gni")
+import("//ui/webui/resources/tools/webui_mojo_library.gni")
+
+mojo_deps = [
+  "//chrome/browser/resource_coordinator:mojo_bindings",
+  "//mojo/public/mojom/base",
+  "//services/resource_coordinator/public/mojom",
+  "//url/mojom:url_mojom_gurl",
+]
 
 mojom("mojo_bindings") {
   sources = [
@@ -10,14 +18,14 @@ mojom("mojo_bindings") {
     "site_data.mojom",
   ]
 
-  public_deps = [
-    "//chrome/browser/resource_coordinator:mojo_bindings",
-    "//mojo/public/mojom/base",
-    "//services/resource_coordinator/public/mojom",
-    "//url/mojom:url_mojom_gurl",
-  ]
+  public_deps = mojo_deps
 
-  webui_module_path = "/"
+  webui_module_path = "REPO_PATHS"
+}
+
+webui_mojo_library("mojo_bindings_webui") {
+  mojo_target_name = "mojo_bindings"
+  mojo_target_deps = mojo_deps
 }
 
 if (!is_android || is_desktop_android) {

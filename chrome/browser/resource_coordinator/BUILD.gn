@@ -5,10 +5,16 @@
 import("//chrome/common/features.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 import("//third_party/protobuf/proto_library.gni")
+import("//ui/webui/resources/tools/webui_mojo_library.gni")
 
 mojom("mojo_bindings") {
   sources = [ "lifecycle_unit_state.mojom" ]
-  webui_module_path = "/"
+
+  webui_module_path = "REPO_PATHS"
+}
+
+webui_mojo_library("mojo_bindings_webui") {
+  mojo_target_name = "mojo_bindings"
 }
 
 source_set("resource_coordinator") {

@@ -4,11 +4,11 @@
 
 import 'chrome://discards/memory_tab.js';
 
+import {LifecycleUnitDiscardReason, LifecycleUnitLoadingState} from 'chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-webui.js';
+import type {TabDiscardsInfo} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
+import {CanFreeze} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
 import {durationToString, maybeMakePlural} from 'chrome://discards/discards.js';
-import type {TabDiscardsInfo} from 'chrome://discards/discards.mojom-webui.js';
-import {CanFreeze} from 'chrome://discards/discards.mojom-webui.js';
 import {getSortFunctionForKey} from 'chrome://discards/discards_tab.js';
-import {LifecycleUnitDiscardReason, LifecycleUnitLoadingState} from 'chrome://discards/lifecycle_unit_state.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 

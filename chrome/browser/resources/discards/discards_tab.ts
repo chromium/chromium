@@ -5,17 +5,17 @@
 import 'chrome://resources/js/action_link.js';
 import '/strings.m.js';
 
+import {LifecycleUnitDiscardReason, LifecycleUnitLoadingState, LifecycleUnitState} from 'chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-webui.js';
+import type {DetailsProviderRemote, TabDiscardsInfo} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
+import {CanFreeze, LifecycleUnitVisibility} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
 import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {boolToString, durationToString, getOrCreateDetailsProvider} from './discards.js';
-import type {DetailsProviderRemote, TabDiscardsInfo} from './discards.mojom-webui.js';
-import {CanFreeze, LifecycleUnitVisibility} from './discards.mojom-webui.js';
 import {getCss} from './discards_tab.css.js';
 import {getHtml} from './discards_tab.html.js';
-import {LifecycleUnitDiscardReason, LifecycleUnitLoadingState, LifecycleUnitState} from './lifecycle_unit_state.mojom-webui.js';
 import {SortedTableMixinLit} from './sorted_table_mixin_lit.js';
 
 function compareByTitle(a: TabDiscardsInfo, b: TabDiscardsInfo): number {

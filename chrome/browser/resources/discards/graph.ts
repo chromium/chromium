@@ -4,9 +4,8 @@
 
 import 'chrome://resources/d3/d3.min.js';
 
+import type {FavIconInfo, FrameInfo, GraphChangeStreamInterface, PageInfo, ProcessInfo, WorkerInfo} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
 import {assert} from 'chrome://resources/js/assert.js';
-
-import type {FavIconInfo, FrameInfo, GraphChangeStreamInterface, PageInfo, ProcessInfo, WorkerInfo} from './discards.mojom-webui.js';
 
 // Radius of a node circle.
 const kNodeRadius: number = 6;

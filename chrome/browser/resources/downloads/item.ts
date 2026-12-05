@@ -18,6 +18,8 @@ import 'chrome://resources/cr_elements/icons.html.js';
 import 'chrome://resources/js/action_link.js';
 import '/strings.m.js';
 
+import {browserProxyFactory, DangerType, SafeBrowsingState, State, TailoredWarningType} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
+import type {BrowserProxy} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
@@ -33,9 +35,6 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {MojomData} from './data.js';
-import {browserProxyFactory} from './downloads.mojom-webui.js';
-import type {BrowserProxy} from './downloads.mojom-webui.js';
-import {DangerType, SafeBrowsingState, State, TailoredWarningType} from './downloads.mojom-webui.js';
 import {IconLoaderImpl} from './icon_loader.js';
 import {getCss} from './item.css.js';
 import {getHtml} from './item.html.js';
