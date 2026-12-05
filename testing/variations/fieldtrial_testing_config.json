@@ -850,24 +850,6 @@
             ]
         }
     ],
-    "AndroidLffBookmarkMultiColumn": [
-        {
-            "platforms": [
-                "android"
-            ],
-            "form_factors": [
-                "tablet"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "AndroidDesktopBookmarkLayout"
-                    ]
-                }
-            ]
-        }
-    ],
     "AndroidMediaInsertion": [
         {
             "platforms": [
