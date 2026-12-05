@@ -35,7 +35,10 @@ import org.chromium.ui.widget.RectProvider;
 import org.chromium.ui.widget.ViewRectProvider;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -67,10 +70,15 @@ public class UserEducationHelper {
     private final Activity mActivity;
     private final Handler mHandler;
 
+    // Minimum valid request ID per feature; in-flight async requests with smaller IDs were
+    // cancelled by cancelPendingIph() before showing.
+    private final Map<String, Integer> mMinValidRequestIdByFeature = new HashMap<>();
     private Profile mProfile;
     private @Nullable List<IphCommand> mPendingIphCommands;
     private @Nullable TextBubble mTextBubble;
     private @Nullable Callback<Boolean> mDismissCallback;
+    // Monotonically increasing ID assigned to each requestShowIph() call.
+    private int mNextRequestId;
     private long mShowStartTimeMs;
 
     /**
@@ -132,23 +140,36 @@ public class UserEducationHelper {
         }
 
         try (TraceEvent te = TraceEvent.scoped("UserEducationHelper::requestShowIph")) {
+            final int requestId = mNextRequestId++;
+            final boolean wasAttached =
+                    iphCommand.anchorView != null && iphCommand.anchorView.isAttachedToWindow();
             final Tracker tracker = TrackerFactory.getTrackerForProfile(mProfile);
-            tracker.addOnInitializedCallback(success -> showIph(tracker, iphCommand));
+            tracker.addOnInitializedCallback(
+                    success -> showIph(tracker, iphCommand, requestId, wasAttached));
         }
     }
 
-    private void showIph(Tracker tracker, IphCommand iphCommand) {
-        // Activity was destroyed; don't show IPH.
+    private void showIph(
+            Tracker tracker, IphCommand iphCommand, int requestId, boolean wasAttached) {
+        // Don't show IPH or consume a trigger if:
+
+        // 1) Request was canceled
+        String featureName = iphCommand.featureName;
+        Integer minValidRequestId =
+                featureName != null ? mMinValidRequestIdByFeature.get(featureName) : null;
         View anchorView = iphCommand.anchorView;
-        if (mActivity == null
+        if ((minValidRequestId != null && requestId < minValidRequestId)
+                // 2) Activity was destroyed
+                || mActivity == null
                 || mActivity.isFinishing()
                 || mActivity.isDestroyed()
-                || anchorView == null) {
+                // 3) Anchor view is missing or an attached anchor view detached
+                || anchorView == null
+                || (wasAttached && !anchorView.isAttachedToWindow())) {
             iphCommand.onBlockedCallback.run();
             return;
         }
 
-        String featureName = iphCommand.featureName;
         assert (featureName != null);
 
         ViewRectProvider viewRectProvider = iphCommand.viewRectProvider;
@@ -269,6 +290,30 @@ public class UserEducationHelper {
         }
 
         iphCommand.onShowCallback.run();
+    }
+
+    /**
+     * Cancels any pending or in-flight {@link #requestShowIph} requests for {@code featureName}
+     * without dismissing a showing text bubble or affecting requests for other features.
+     */
+    public void cancelPendingIph(String featureName) {
+        mMinValidRequestIdByFeature.put(featureName, mNextRequestId);
+        if (mPendingIphCommands == null) return;
+        List<IphCommand> cancelled = new ArrayList<>();
+        Iterator<IphCommand> it = mPendingIphCommands.iterator();
+        while (it.hasNext()) {
+            IphCommand iphCommand = it.next();
+            if (featureName.equals(iphCommand.featureName)) {
+                cancelled.add(iphCommand);
+                it.remove();
+            }
+        }
+        if (mPendingIphCommands.isEmpty()) {
+            mPendingIphCommands = null;
+        }
+        for (IphCommand iphCommand : cancelled) {
+            iphCommand.onBlockedCallback.run();
+        }
     }
 
     /** Dismisses the currently showing text bubble, if any. */

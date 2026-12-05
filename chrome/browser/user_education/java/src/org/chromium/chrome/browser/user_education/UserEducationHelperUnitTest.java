@@ -10,10 +10,12 @@ import static org.mockito.Mockito.doReturn;
 
 import android.app.Activity;
 import android.os.Handler;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -77,6 +79,11 @@ public class UserEducationHelperUnitTest {
                         .build();
     }
 
+    @After
+    public void tearDown() {
+        TextBubble.dismissBubbles();
+    }
+
     @Test
     public void testConstructor_ProfileSupplier_DelayedInit() {
         TrackerFactory.setTrackerForTests(mTracker);
@@ -121,6 +128,8 @@ public class UserEducationHelperUnitTest {
         UserEducationHelper educationHelper =
                 new UserEducationHelper(mActivity, mProfile, new Handler());
         doReturn(true).when(mTracker).shouldTriggerHelpUi("TEST");
+        FrameLayout anchor = new FrameLayout(mActivity);
+        mActivity.setContentView(anchor);
 
         IphCommand testIphCommand =
                 new IphCommandBuilder(
@@ -130,7 +139,7 @@ public class UserEducationHelperUnitTest {
                                 "test")
                         .setDelayedDismissOnTouch(200)
                         .setShowTextBubble(true)
-                        .setAnchorView(new FrameLayout(mActivity))
+                        .setAnchorView(anchor)
                         .build();
         educationHelper.requestShowIph(testIphCommand);
         Mockito.verify(mTracker).addOnInitializedCallback(mInitCallbackCaptor.capture());
@@ -141,6 +150,7 @@ public class UserEducationHelperUnitTest {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         assertTrue(textBubble.getDismissOnTouchInteractionForTesting());
+        textBubble.onDismissForTesting(/* byInsideTouch= */ false);
     }
 
     @Test
@@ -151,6 +161,8 @@ public class UserEducationHelperUnitTest {
                 new UserEducationHelper(mActivity, mProfile, new Handler());
         doReturn(true).when(mTracker).shouldTriggerHelpUi("TEST");
         final String featureName = "TEST";
+        FrameLayout anchor = new FrameLayout(mActivity);
+        mActivity.setContentView(anchor);
 
         IphCommand testIphCommand =
                 new IphCommandBuilder(
@@ -159,7 +171,7 @@ public class UserEducationHelperUnitTest {
                                 "test",
                                 "test")
                         .setShowTextBubble(true)
-                        .setAnchorView(new FrameLayout(mActivity))
+                        .setAnchorView(anchor)
                         .setEnableSnoozeMode(true)
                         .build();
 
@@ -195,6 +207,8 @@ public class UserEducationHelperUnitTest {
                 new UserEducationHelper(mActivity, mProfile, new Handler());
         doReturn(true).when(mTracker).shouldTriggerHelpUi("TEST");
         final String featureName = "TEST";
+        FrameLayout anchor = new FrameLayout(mActivity);
+        mActivity.setContentView(anchor);
 
         IphCommand testIphCommand =
                 new IphCommandBuilder(
@@ -203,7 +217,7 @@ public class UserEducationHelperUnitTest {
                                 "test",
                                 "test")
                         .setShowTextBubble(true)
-                        .setAnchorView(new FrameLayout(mActivity))
+                        .setAnchorView(anchor)
                         .build();
 
         educationHelper.requestShowIph(testIphCommand);
@@ -233,6 +247,8 @@ public class UserEducationHelperUnitTest {
                 new UserEducationHelper(mActivity, mProfile, new Handler());
         doReturn(true).when(mTracker).shouldTriggerHelpUi("TEST");
         final String featureName = "TEST";
+        FrameLayout anchor = new FrameLayout(mActivity);
+        mActivity.setContentView(anchor);
 
         IphCommand testIphCommand =
                 new IphCommandBuilder(
@@ -241,7 +257,7 @@ public class UserEducationHelperUnitTest {
                                 "test",
                                 "test")
                         .setShowTextBubble(true)
-                        .setAnchorView(new FrameLayout(mActivity))
+                        .setAnchorView(anchor)
                         .setAutoDismissTimeout(5000)
                         .build();
 
@@ -319,5 +335,164 @@ public class UserEducationHelperUnitTest {
         mInitCallbackCaptor.getValue().onResult(true);
 
         Mockito.verify(mTracker).shouldTriggerHelpUi("TEST");
+    }
+
+    @Test
+    public void testCancelPendingIphCancelsInFlightRequestForFeatureOnly() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        UserEducationHelper educationHelper =
+                new UserEducationHelper(mActivity, mProfile, new Handler());
+        Runnable onBlocked = Mockito.mock(Runnable.class);
+        Runnable onOtherBlocked = Mockito.mock(Runnable.class);
+        FrameLayout anchor = new FrameLayout(mActivity);
+        mActivity.setContentView(anchor);
+        IphCommand command =
+                new IphCommandBuilder(
+                                ContextUtils.getApplicationContext().getResources(),
+                                "TEST",
+                                "test",
+                                "test")
+                        .setAnchorView(anchor)
+                        .setOnNotShownCallback(onBlocked)
+                        .build();
+        IphCommand otherCommand =
+                new IphCommandBuilder(
+                                ContextUtils.getApplicationContext().getResources(),
+                                "OTHER",
+                                "test",
+                                "test")
+                        .setShowTextBubble(false)
+                        .setAnchorView(anchor)
+                        .setOnNotShownCallback(onOtherBlocked)
+                        .build();
+
+        educationHelper.requestShowIph(command);
+        educationHelper.requestShowIph(otherCommand);
+        Mockito.verify(mTracker, Mockito.times(2))
+                .addOnInitializedCallback(mInitCallbackCaptor.capture());
+
+        // Dismissing a showing bubble or cancelling "TEST" does not cancel "OTHER".
+        doReturn(true).when(mTracker).shouldTriggerHelpUi("OTHER");
+        educationHelper.dismissTextBubble();
+        educationHelper.cancelPendingIph("TEST");
+        mInitCallbackCaptor.getAllValues().get(0).onResult(true);
+        mInitCallbackCaptor.getAllValues().get(1).onResult(true);
+
+        Mockito.verify(mTracker, Mockito.never()).shouldTriggerHelpUi("TEST");
+        Mockito.verify(onBlocked).run();
+        Mockito.verify(mTracker).shouldTriggerHelpUi("OTHER");
+        Mockito.verifyNoInteractions(onOtherBlocked);
+
+        // Subsequent request for "TEST" after cancelPendingIph() still triggers normally.
+        IphCommand followUp =
+                new IphCommandBuilder(
+                                ContextUtils.getApplicationContext().getResources(),
+                                "TEST",
+                                "test",
+                                "test")
+                        .setShowTextBubble(false)
+                        .setAnchorView(anchor)
+                        .build();
+        educationHelper.requestShowIph(followUp);
+        Mockito.verify(mTracker, Mockito.times(3))
+                .addOnInitializedCallback(mInitCallbackCaptor.capture());
+        mInitCallbackCaptor.getValue().onResult(true);
+        Mockito.verify(mTracker).shouldTriggerHelpUi("TEST");
+    }
+
+    @Test
+    public void testCancelPendingIphCancelsQueuedCommandsBeforeProfileSetForFeatureOnly() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        SettableMonotonicObservableSupplier<Profile> profileSupplier =
+                ObservableSuppliers.createMonotonic();
+        UserEducationHelper educationHelper =
+                new UserEducationHelper(mActivity, profileSupplier, new Handler());
+        Runnable onBlocked = Mockito.mock(Runnable.class);
+        Runnable onOtherBlocked = Mockito.mock(Runnable.class);
+        Runnable onFollowUpBlocked = Mockito.mock(Runnable.class);
+        FrameLayout anchor = new FrameLayout(mActivity);
+        mActivity.setContentView(anchor);
+        IphCommand command =
+                new IphCommandBuilder(
+                                ContextUtils.getApplicationContext().getResources(),
+                                "TEST",
+                                "test",
+                                "test")
+                        .setAnchorView(anchor)
+                        .setOnNotShownCallback(onBlocked)
+                        .build();
+        IphCommand otherCommand =
+                new IphCommandBuilder(
+                                ContextUtils.getApplicationContext().getResources(),
+                                "OTHER",
+                                "test",
+                                "test")
+                        .setShowTextBubble(false)
+                        .setAnchorView(anchor)
+                        .setOnNotShownCallback(onOtherBlocked)
+                        .build();
+        IphCommand followUp =
+                new IphCommandBuilder(
+                                ContextUtils.getApplicationContext().getResources(),
+                                "TEST",
+                                "test",
+                                "test")
+                        .setShowTextBubble(false)
+                        .setAnchorView(anchor)
+                        .setOnNotShownCallback(onFollowUpBlocked)
+                        .build();
+
+        educationHelper.requestShowIph(command);
+        educationHelper.requestShowIph(otherCommand);
+        Mockito.verifyNoInteractions(onBlocked);
+        Mockito.verifyNoInteractions(onOtherBlocked);
+
+        educationHelper.dismissTextBubble();
+        educationHelper.cancelPendingIph("TEST");
+        Mockito.verify(onBlocked).run();
+        Mockito.verifyNoInteractions(onOtherBlocked);
+
+        // Uncancelled commands and requests queued after cancelPendingIph() replay on Profile set.
+        doReturn(true).when(mTracker).shouldTriggerHelpUi("OTHER");
+        doReturn(true).when(mTracker).shouldTriggerHelpUi("TEST");
+        educationHelper.requestShowIph(followUp);
+        profileSupplier.set(mProfile);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        Mockito.verify(mTracker, Mockito.times(2))
+                .addOnInitializedCallback(mInitCallbackCaptor.capture());
+        mInitCallbackCaptor.getAllValues().get(0).onResult(true);
+        mInitCallbackCaptor.getAllValues().get(1).onResult(true);
+        Mockito.verify(mTracker).shouldTriggerHelpUi("OTHER");
+        Mockito.verify(mTracker).shouldTriggerHelpUi("TEST");
+        Mockito.verifyNoInteractions(onOtherBlocked);
+        Mockito.verifyNoInteractions(onFollowUpBlocked);
+    }
+
+    @Test
+    public void testShowIphBlocksDetachedAnchorViewBeforeTriggeringTracker() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        UserEducationHelper educationHelper =
+                new UserEducationHelper(mActivity, mProfile, new Handler());
+        Runnable onBlocked = Mockito.mock(Runnable.class);
+        FrameLayout anchor = new FrameLayout(mActivity);
+        mActivity.setContentView(anchor);
+        IphCommand command =
+                new IphCommandBuilder(
+                                ContextUtils.getApplicationContext().getResources(),
+                                "TEST",
+                                "test",
+                                "test")
+                        .setAnchorView(anchor)
+                        .setOnNotShownCallback(onBlocked)
+                        .build();
+
+        educationHelper.requestShowIph(command);
+        Mockito.verify(mTracker).addOnInitializedCallback(mInitCallbackCaptor.capture());
+        ((ViewGroup) anchor.getParent()).removeView(anchor);
+        mInitCallbackCaptor.getValue().onResult(true);
+
+        Mockito.verify(mTracker, Mockito.never()).shouldTriggerHelpUi(Mockito.any());
+        Mockito.verify(onBlocked).run();
     }
 }
