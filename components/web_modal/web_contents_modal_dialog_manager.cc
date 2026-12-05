@@ -32,35 +32,34 @@ void WebContentsModalDialogManager::SetDelegate(
     return;
   }
   delegate_ = d;
+  // Synchronize the web contents blocked state with the new delegate when a
+  // dialog is active. This ensures the new window's TabModel correctly reflects
+  // an active dialog after a tab is moved between windows, while avoiding
+  // redundant focus changes when there are no dialogs.
+  delegate_needs_block_sync_ = (delegate_ != nullptr);
   UpdateDialogHost();
-
-  // Synchronize the web contents blocked state with the new delegate.
-  // This ensures the new window's TabModel correctly reflects an active
-  // dialog after a tab is moved between windows.
-  // Only call this if a dialog is active, to avoid redundant focus changes
-  // when there are no dialogs.
-  if (delegate_ && IsDialogActive()) {
-    delegate_->SetWebContentsBlocked(web_contents(), true);
-  }
 }
 
 // TODO(gbillock): Maybe "ShowBubbleWithManager"?
 void WebContentsModalDialogManager::ShowDialogWithManager(
     gfx::NativeWindow dialog,
     std::unique_ptr<SingleWebContentsDialogManager> manager) {
+  base::WeakPtr<WebContentsModalDialogManager> weak_this =
+      weak_factory_.GetWeakPtr();
   observer_list_.Notify(&Observer::OnWillShow);
-  if (delegate_) {
-    manager->HostChanged(
-        delegate_->GetWebContentsModalDialogHost(web_contents()));
+  if (!weak_this) {
+    return;
   }
-  child_dialogs_.emplace_back(dialog, std::move(manager));
 
-  if (child_dialogs_.size() == 1) {
-    BlockWebContentsInteraction(true);
-    if (delegate_ && delegate_->IsWebContentsVisible(web_contents())) {
-      ShowNextDialog();
-    }
+  const bool was_empty = child_dialogs_.empty();
+  child_dialogs_.emplace_back(dialog, std::move(manager),
+                              /*needs_host_update=*/delegate_ != nullptr);
+  if (was_empty && !closing_all_dialogs_ && delegate_ &&
+      delegate_->IsWebContentsVisible(web_contents())) {
+    pending_visibility_action_ = PendingVisibilityAction::kShow;
   }
+
+  Reconcile();
 }
 
 bool WebContentsModalDialogManager::IsDialogActive() const {
@@ -73,12 +72,13 @@ void WebContentsModalDialogManager::FocusTopmostDialog() const {
 }
 
 void WebContentsModalDialogManager::UpdateDialogHost() {
-  for (const auto& dialog : child_dialogs_) {
-    // Delegate can be null on Views/Win32 during tab drag.
-    dialog.manager->HostChanged(
-        delegate_ ? delegate_->GetWebContentsModalDialogHost(web_contents())
-                  : nullptr);
+  if (child_dialogs_.empty()) {
+    return;
   }
+  for (DialogState& dialog : child_dialogs_) {
+    dialog.needs_host_update = true;
+  }
+  Reconcile();
 }
 
 void WebContentsModalDialogManager::AddObserver(Observer* observer) {
@@ -102,15 +102,19 @@ void WebContentsModalDialogManager::WillClose(gfx::NativeWindow dialog) {
     return;
   }
 
-  bool removed_topmost_dialog = dlg == child_dialogs_.begin();
+  const bool removed_topmost_dialog = dlg == child_dialogs_.begin();
   child_dialogs_.erase(dlg);
-  if (!closing_all_dialogs_ &&
-      (!child_dialogs_.empty() && removed_topmost_dialog) &&
-      (delegate_ && delegate_->IsWebContentsVisible(web_contents()))) {
-    ShowNextDialog();
+  if (child_dialogs_.empty()) {
+    pending_visibility_action_ = PendingVisibilityAction::kNone;
+  } else if (removed_topmost_dialog) {
+    pending_visibility_action_ =
+        (!closing_all_dialogs_ && delegate_ &&
+         delegate_->IsWebContentsVisible(web_contents()))
+            ? PendingVisibilityAction::kShow
+            : PendingVisibilityAction::kNone;
   }
 
-  BlockWebContentsInteraction(!child_dialogs_.empty());
+  Reconcile();
 }
 
 WebContentsModalDialogManager::WebContentsModalDialogManager(
@@ -122,8 +126,11 @@ WebContentsModalDialogManager::WebContentsModalDialogManager(
 
 WebContentsModalDialogManager::DialogState::DialogState(
     gfx::NativeWindow dialog,
-    std::unique_ptr<SingleWebContentsDialogManager> mgr)
-    : dialog(dialog), manager(std::move(mgr)) {}
+    std::unique_ptr<SingleWebContentsDialogManager> mgr,
+    bool needs_host_update)
+    : dialog(dialog),
+      manager(std::move(mgr)),
+      needs_host_update(needs_host_update) {}
 
 WebContentsModalDialogManager::DialogState::DialogState(DialogState&& state) =
     default;
@@ -142,7 +149,9 @@ void WebContentsModalDialogManager::BlockWebContentsInteraction(bool blocked) {
   }
 
   if (blocked) {
-    scoped_ignore_input_events_ = contents->IgnoreInputEvents(std::nullopt);
+    if (!scoped_ignore_input_events_) {
+      scoped_ignore_input_events_ = contents->IgnoreInputEvents(std::nullopt);
+    }
   } else {
     scoped_ignore_input_events_.reset();
   }
@@ -151,19 +160,88 @@ void WebContentsModalDialogManager::BlockWebContentsInteraction(bool blocked) {
   }
 }
 
-void WebContentsModalDialogManager::ShowNextDialog() {
-  child_dialogs_.front().manager->Show();
+void WebContentsModalDialogManager::Reconcile() {
+  if (is_reconciling_ || closing_all_dialogs_) {
+    return;
+  }
+
+  base::WeakPtr<WebContentsModalDialogManager> weak_this =
+      weak_factory_.GetWeakPtr();
+  is_reconciling_ = true;
+
+  while (weak_this) {
+    // 1. Propagate the current host to any dialog needing a host update.
+    auto stale_host_it = std::ranges::find(child_dialogs_, true,
+                                           &DialogState::needs_host_update);
+    if (stale_host_it != child_dialogs_.end()) {
+      stale_host_it->needs_host_update = false;
+      // Delegate can be null on Views/Win32 during tab drag.
+      stale_host_it->manager->HostChanged(
+          delegate_ ? delegate_->GetWebContentsModalDialogHost(web_contents())
+                    : nullptr);
+      continue;
+    }
+
+    // 2. Synchronize WebContents input blocking and delegate blocked state.
+    const bool should_block = !child_dialogs_.empty();
+    if (should_block != is_web_contents_blocked_ ||
+        (should_block && delegate_ && delegate_needs_block_sync_)) {
+      is_web_contents_blocked_ = should_block;
+      delegate_needs_block_sync_ = false;
+      BlockWebContentsInteraction(should_block);
+      continue;
+    }
+
+    // 3. Apply any pending visibility change to the front dialog.
+    if (pending_visibility_action_ != PendingVisibilityAction::kNone) {
+      const PendingVisibilityAction action = std::exchange(
+          pending_visibility_action_, PendingVisibilityAction::kNone);
+      if (!child_dialogs_.empty()) {
+        if (action == PendingVisibilityAction::kHide) {
+          child_dialogs_.front().manager->Hide();
+          continue;
+        }
+        if (delegate_) {
+          child_dialogs_.front().manager->Show();
+          continue;
+        }
+      }
+    }
+
+    break;
+  }
+
+  if (weak_this) {
+    is_reconciling_ = false;
+  }
 }
 
 void WebContentsModalDialogManager::CloseAllDialogs() {
+  const bool was_closing = closing_all_dialogs_;
   closing_all_dialogs_ = true;
+  pending_visibility_action_ = PendingVisibilityAction::kNone;
 
+  base::WeakPtr<WebContentsModalDialogManager> weak_this =
+      weak_factory_.GetWeakPtr();
   // Clear out any dialogs since we are leaving this page entirely.
-  while (!child_dialogs_.empty()) {
-    child_dialogs_.front().manager->Close();
+  while (weak_this) {
+    if (!child_dialogs_.empty()) {
+      child_dialogs_.front().manager->Close();
+      continue;
+    }
+    if (is_web_contents_blocked_) {
+      is_web_contents_blocked_ = false;
+      delegate_needs_block_sync_ = false;
+      BlockWebContentsInteraction(false);
+      continue;
+    }
+    break;
+  }
+  if (!weak_this) {
+    return;
   }
 
-  closing_all_dialogs_ = false;
+  closing_all_dialogs_ = was_closing;
 }
 
 void WebContentsModalDialogManager::DidFinishNavigation(
@@ -212,7 +290,8 @@ void WebContentsModalDialogManager::OnVisibilityChanged(
   // Hide the dialog if the web contents are newly hidden.
   if (previous_web_contents_visibility != content::Visibility::HIDDEN &&
       web_contents_visibility_ == content::Visibility::HIDDEN) {
-    child_dialogs_.front().manager->Hide();
+    pending_visibility_action_ = PendingVisibilityAction::kHide;
+    Reconcile();
     return;
   }
 
@@ -224,7 +303,8 @@ void WebContentsModalDialogManager::OnVisibilityChanged(
        web_contents_visibility_ == content::Visibility::VISIBLE &&
        !child_dialogs_.front().manager->IsActive())) {
     // TODO(crbug.com/40283251): Add an interaction test for this.
-    ShowNextDialog();
+    pending_visibility_action_ = PendingVisibilityAction::kShow;
+    Reconcile();
   }
 }
 
