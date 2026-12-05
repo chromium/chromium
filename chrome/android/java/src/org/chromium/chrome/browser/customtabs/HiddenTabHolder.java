@@ -20,6 +20,7 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 
 import org.chromium.base.Callback;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -64,6 +65,8 @@ public class HiddenTabHolder {
         public final HiddenTab hiddenTab;
         public final String referrer;
         public final boolean isEarlyNav;
+        public final @Nullable String clientPackageName;
+        public final @Nullable String accountId;
 
         private SpeculationParams(
                 @Nullable SessionHolder session,
@@ -73,7 +76,9 @@ public class HiddenTabHolder {
                 TabObserverRegistrar tabObserverRegistrar,
                 CustomTabObserver customTabObserver,
                 CustomTabNavigationEventObserver customTabNavigationEventObserver,
-                boolean isEarlyNav) {
+                boolean isEarlyNav,
+                @Nullable String clientPackageName,
+                @Nullable String accountId) {
             this.session = session;
             this.hiddenTab =
                     new HiddenTab(
@@ -84,6 +89,8 @@ public class HiddenTabHolder {
                             url);
             this.referrer = referrer;
             this.isEarlyNav = isEarlyNav;
+            this.clientPackageName = clientPackageName;
+            this.accountId = accountId;
         }
     }
 
@@ -149,7 +156,14 @@ public class HiddenTabHolder {
         if (mSpeculation != null && mSpeculation.isEarlyNav) return;
         assert mSpeculation == null;
         Intent extrasIntent = new Intent();
-        if (extras != null) extrasIntent.putExtras(extras);
+        if (extras != null) {
+            try {
+                extrasIntent.putExtras(extras);
+            } catch (Throwable t) {
+                // Catches un-parceling exceptions from the untrusted client Bundle.
+                return;
+            }
+        }
 
         // Ensures no Browser.EXTRA_HEADERS were in the Intent.
         if (IntentHandler.getExtraHeadersFromIntent(extrasIntent) != null) return;
@@ -204,6 +218,11 @@ public class HiddenTabHolder {
         CustomTabActivityTabController.addTabNavigationObservers(
                 registrar, customTabObserver, customTabNavigationEventObserver, tab, session);
 
+        String accountId =
+                normalizeEmptyToNull(
+                        IntentUtils.safeGetStringExtra(
+                                extrasIntent,
+                                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ACCOUNT_ID));
         mSpeculation =
                 new SpeculationParams(
                         session,
@@ -213,7 +232,9 @@ public class HiddenTabHolder {
                         registrar,
                         customTabObserver,
                         customTabNavigationEventObserver,
-                        /* isEarlyNav= */ false);
+                        /* isEarlyNav= */ false,
+                        clientManager.getClientPackageNameForSession(session),
+                        accountId);
         tab.loadUrl(loadParams);
     }
 
@@ -235,12 +256,22 @@ public class HiddenTabHolder {
             BrowserServicesIntentDataProvider intentDataProvider) {
         try (TraceEvent e = TraceEvent.scoped("CustomTabsConnection.takeHiddenTab")) {
             if (mSpeculation == null) return null;
+            if (intentDataProvider.shouldOpenTabSwitcherOnLaunch()) {
+                String launchPackageName = getLaunchClientPackageName(intentDataProvider);
+                if (!TextUtils.isEmpty(launchPackageName)) {
+                    destroyHiddenTabIfAccountMismatch(
+                            launchPackageName, intentDataProvider.getTabbedCctAccountId());
+                }
+                return null;
+            }
             // ~10% of CCT startups have no session, allow them to use Early Nav.
             if (!Objects.equals(session, mSpeculation.session)) return null;
 
             HiddenTab hiddenTab = mSpeculation.hiddenTab;
             String speculatedUrl = hiddenTab.url;
             String speculationReferrer = mSpeculation.referrer;
+            String speculationPackageName = mSpeculation.clientPackageName;
+            String speculationAccountId = mSpeculation.accountId;
 
             mSpeculation = null;
 
@@ -254,13 +285,64 @@ public class HiddenTabHolder {
                             assertNonNull(intentDataProvider.getIntent()));
             if (referrer == null) referrer = "";
 
-            if (urlsMatch && TextUtils.equals(speculationReferrer, referrer)) {
+            boolean scopeMatches =
+                    matchesClientAndAccountScope(
+                            speculationPackageName, speculationAccountId, intentDataProvider);
+
+            if (urlsMatch && TextUtils.equals(speculationReferrer, referrer) && scopeMatches) {
                 return hiddenTab;
             } else {
                 destroyHiddenTabAndObservers(hiddenTab);
                 return null;
             }
         }
+    }
+
+    private static boolean matchesClientAndAccountScope(
+            @Nullable String speculationPackageName,
+            @Nullable String speculationAccountId,
+            BrowserServicesIntentDataProvider intentDataProvider) {
+        String launchPackageName = getLaunchClientPackageName(intentDataProvider);
+        if (!Objects.equals(
+                normalizeEmptyToNull(speculationPackageName),
+                normalizeEmptyToNull(launchPackageName))) {
+            return false;
+        }
+        return Objects.equals(
+                normalizeEmptyToNull(speculationAccountId),
+                normalizeEmptyToNull(intentDataProvider.getTabbedCctAccountId()));
+    }
+
+    private static @Nullable String getLaunchClientPackageName(
+            BrowserServicesIntentDataProvider intentDataProvider) {
+        String launchPackageName = intentDataProvider.getClientPackageName();
+        if (TextUtils.isEmpty(launchPackageName)) {
+            launchPackageName = intentDataProvider.getClientPackageNameIdentitySharing();
+        }
+        return launchPackageName;
+    }
+
+    private static @Nullable String normalizeEmptyToNull(@Nullable String value) {
+        return TextUtils.isEmpty(value) ? null : value;
+    }
+
+    /**
+     * Cancels a preloaded hidden tab owned by {@code clientPackageName} when its account scope does
+     * not match {@code activeAccountId}.
+     */
+    void destroyHiddenTabIfAccountMismatch(
+            String clientPackageName, @Nullable String activeAccountId) {
+        ThreadUtils.assertOnUiThread();
+        if (TextUtils.isEmpty(clientPackageName)) return;
+        if (mSpeculation == null || mSpeculation.isEarlyNav) return;
+        if (!TextUtils.equals(clientPackageName, mSpeculation.clientPackageName)) return;
+        if (Objects.equals(
+                normalizeEmptyToNull(mSpeculation.accountId),
+                normalizeEmptyToNull(activeAccountId))) {
+            return;
+        }
+        destroyHiddenTabAndObservers(mSpeculation.hiddenTab);
+        mSpeculation = null;
     }
 
     /** Cancels the speculation for a given session, or any session if null. */
@@ -292,6 +374,12 @@ public class HiddenTabHolder {
             return false;
         }
 
+        SessionHolder token = SessionHolder.getSessionHolderFromIntent(intent);
+        // Tab-switcher-only launches open the tab picker directly without loading a page.
+        if (CustomTabIntentDataProvider.shouldOpenTabSwitcherOnLaunch(intent, token)) {
+            return false;
+        }
+
         WarmupManager manager = WarmupManager.getInstance();
         if (!manager.hasSpareTab(profile, /* targetsNetwork= */ false)) return false;
 
@@ -320,7 +408,6 @@ public class HiddenTabHolder {
         if (referrer == null) referrer = "";
 
         TabObserverRegistrar registrar = new TabObserverRegistrar();
-        SessionHolder token = SessionHolder.getSessionHolderFromIntent(intent);
         CustomTabObserver customTabObserver =
                 new CustomTabObserver(/* openedByChrome= */ false, token);
         CustomTabNavigationEventObserver customTabNavigationEventObserver =
@@ -346,6 +433,18 @@ public class HiddenTabHolder {
                     assertNonNull(packageName));
         }
 
+        String clientPackageName =
+                CustomTabIntentDataProvider.getClientPackageNameFromSessionOrCallingActivity(
+                        intent, token);
+        if (TextUtils.isEmpty(clientPackageName)) {
+            clientPackageName =
+                    IntentUtils.safeGetStringExtra(
+                            intent, IntentHandler.EXTRA_LAUNCHED_FROM_PACKAGE);
+        }
+        String accountId =
+                normalizeEmptyToNull(
+                        IntentUtils.safeGetStringExtra(
+                                intent, CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ACCOUNT_ID));
         mSpeculation =
                 new SpeculationParams(
                         token,
@@ -355,7 +454,9 @@ public class HiddenTabHolder {
                         registrar,
                         customTabObserver,
                         customTabNavigationEventObserver,
-                        /* isEarlyNav= */ true);
+                        /* isEarlyNav= */ true,
+                        clientPackageName,
+                        accountId);
 
         // Notifies PreloadingImpl that a navigation to CCT is happening. This is used to calculate
         // the recall of CCT prefetch's attempt. Please see

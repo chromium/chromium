@@ -2169,15 +2169,66 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
             return false;
         }
 
+        return isTabbedCctFeatureEnabled(
+                mDataHolder.mTabbedCctEnabledByEmbedder, mDataHolder.mTabbedCctAllowedByEmbedder);
+    }
+
+    private static boolean isTabbedCctFeatureEnabled(
+            boolean enabledByEmbedder, boolean allowedByEmbedder) {
         boolean isEnabledForEmbedderExperiment =
-                sTabbedCctIfEnabledByEmbedder.isEnabled()
-                        && mDataHolder.mTabbedCctEnabledByEmbedder;
-
+                sTabbedCctIfEnabledByEmbedder.isEnabled() && enabledByEmbedder;
         boolean isEnabledForChromeExperiment =
-                sTabbedCctIfAllowedByEmbedder.isEnabled()
-                        && mDataHolder.mTabbedCctAllowedByEmbedder;
-
+                sTabbedCctIfAllowedByEmbedder.isEnabled() && allowedByEmbedder;
         return isEnabledForEmbedderExperiment || isEnabledForChromeExperiment;
+    }
+
+    /**
+     * Returns whether {@code intent} will launch Tabbed CCT directly into the tab switcher, using
+     * the same feature and eligibility checks as {@link #shouldOpenTabSwitcherOnLaunch()}.
+     */
+    static boolean shouldOpenTabSwitcherOnLaunch(Intent intent, @Nullable SessionHolder session) {
+        if (!IntentUtils.safeGetBooleanExtra(intent, EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER, false)) {
+            return false;
+        }
+        if (!isTabbedCctFeatureEnabled(
+                IntentUtils.safeGetBooleanExtra(
+                        intent, EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, false),
+                IntentUtils.safeGetBooleanExtra(
+                        intent, EXTRA_TABBED_CCT_ALLOWED_BY_EMBEDDER, false))) {
+            return false;
+        }
+        if (IntentHandler.willLaunchIncognitoCustomTab(intent)
+                || AuthTabIntentDataProvider.isAuthTabIntent(intent)
+                || (session != null
+                        && IntentUtils.safeGetBooleanExtra(
+                                intent,
+                                TrustedWebUtils.EXTRA_LAUNCH_AS_TRUSTED_WEB_ACTIVITY,
+                                false))
+                || IntentUtils.safeGetBooleanExtra(
+                        intent, EXTRA_DISABLE_APP_TAB_RETENTION, false)) {
+            return false;
+        }
+
+        String packageName = getClientPackageNameFromSessionOrCallingActivity(intent, session);
+        String identitySharingPackage =
+                IntentUtils.safeGetStringExtra(intent, IntentHandler.EXTRA_LAUNCHED_FROM_PACKAGE);
+        if (TextUtils.isEmpty(packageName) && TextUtils.isEmpty(identitySharingPackage)) {
+            return false;
+        }
+
+        if (!DeviceInfo.isAutomotive()) {
+            int rawHeight = getInitialActivityHeightFromIntent(intent);
+            int rawWidth = getInitialActivityWidthFromIntent(intent);
+            if (rawHeight > 0 || rawWidth > 0) {
+                boolean isTrustedIntent = isTrustedCustomTab(intent, session);
+                if (getInitialActivityHeight(isTrustedIntent, rawHeight, packageName) > 0
+                        || getInitialActivityWidth(isTrustedIntent, rawWidth, packageName) > 0) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     @Override

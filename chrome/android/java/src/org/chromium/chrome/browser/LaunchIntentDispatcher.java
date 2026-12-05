@@ -511,15 +511,14 @@ public class LaunchIntentDispatcher {
             }
         }
 
+        Intent intent = new Intent(mIntent);
         // Should not be set by external apps, remove if present.
-        mIntent.removeExtra(IntentHandler.EXTRA_CCT_EARLY_NAV);
-        boolean startedNavigationEarly = maybeStartNavigation();
+        intent.removeExtra(IntentHandler.EXTRA_CCT_EARLY_NAV);
+        maybePutCallingAppPackage(intent);
+        boolean startedNavigationEarly = maybeStartNavigation(intent);
         RecordHistogram.recordBooleanHistogram(
                 "CustomTabs.Startup.StartedNavigationEarly", startedNavigationEarly);
         if (!startedNavigationEarly) maybePrefetchDnsInBackground();
-
-        Intent intent = new Intent(mIntent);
-        maybePutCallingAppPackage(intent);
 
         if (ChromeFeatureList.isEnabled(ChromeFeatureList.AVOID_TASK_TRAMPOLINES)) {
             // Avoid unnecessarily creating a second new task as we inherit these flags from the
@@ -606,19 +605,19 @@ public class LaunchIntentDispatcher {
         }
     }
 
-    private boolean maybeStartNavigation() {
+    private boolean maybeStartNavigation(Intent intent) {
         if (!ProfileManager.isInitialized()) return false;
-        if (IntentHandler.willLaunchIncognitoCustomTab(mIntent)) return false;
-        if (clearTopIntentsForCustomTabsEnabled(mIntent)
+        if (IntentHandler.willLaunchIncognitoCustomTab(intent)) return false;
+        if (clearTopIntentsForCustomTabsEnabled(intent)
                 && SessionDataHolder.getInstance()
-                                .getActiveHandlerClassInCurrentTask(mIntent, mActivity)
+                                .getActiveHandlerClassInCurrentTask(intent, mActivity)
                         != null) {
             return false;
         }
         // Not opening into an existing Activity, can start navigation early if a spare tab
         // exists.
         Profile profile = ProfileManager.getLastUsedRegularProfile();
-        return CustomTabsConnection.getInstance().startEarlyNavigationInHiddenTab(profile, mIntent);
+        return CustomTabsConnection.getInstance().startEarlyNavigationInHiddenTab(profile, intent);
     }
 
     /**

@@ -802,6 +802,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/customtabs/CustomTabsConnectionUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/CustomTabsFilterTouchUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/CustomTabsOpenTimeRecorderTest.java",
+      "src/org/chromium/chrome/browser/customtabs/HiddenTabHolderUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/LaunchesWithColorSchemeTest.java",
       "src/org/chromium/chrome/browser/customtabs/MockPostMessageHandler.java",
       "src/org/chromium/chrome/browser/customtabs/NavigationInfoCaptureTriggerTest.java",

@@ -53,6 +53,7 @@ import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabDelegateFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
+import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
@@ -603,6 +604,20 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         assertTrue(appMetadataFile.exists());
         assertEquals(List.of(301), readTabIdsFromMetadataFile(appMetadataFile));
         factoryA.destroyTabModelOrchestrator();
+    }
+
+    @Test
+    public void testAccountSwitchCancelsStaleHiddenTabSpeculation() {
+        CustomTabsConnection connection = mock(CustomTabsConnection.class);
+        CustomTabsConnection.setInstanceForTesting(connection);
+
+        CustomTabAppTabModelOrchestrator.getOrCreate(mActivity1, CLIENT_PACKAGE, ACCOUNT_A);
+        CustomTabAppTabModelOrchestrator.getOrCreate(mActivity2, CLIENT_PACKAGE, ACCOUNT_A);
+        verify(connection, never()).cancelSpeculationIfAccountMismatch(any(), any());
+
+        CustomTabAppTabModelOrchestrator.getOrCreate(mActivityAccountB, CLIENT_PACKAGE, ACCOUNT_B);
+
+        verify(connection).cancelSpeculationIfAccountMismatch(CLIENT_PACKAGE, ACCOUNT_B);
     }
 
     @Test

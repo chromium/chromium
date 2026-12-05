@@ -23,6 +23,7 @@ import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModel.PersistedAp
 import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
+import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -110,7 +111,8 @@ public class CustomTabAppTabModelOrchestrator {
      *
      * <p>If an orchestrator already exists for {@code clientPackageName} under a different account,
      * the existing orchestrator is torn down first (closing all live tabs and Custom Tab activities
-     * for the previous account) before creating the new instance.
+     * for the previous account, and cancelling any hidden tab preloaded for it) before creating the
+     * new instance.
      *
      * @param activity The hosting Custom Tab activity.
      * @param clientPackageName Verified package name of the client app.
@@ -123,7 +125,7 @@ public class CustomTabAppTabModelOrchestrator {
         CustomTabAppTabModelOrchestrator existing = sInstancesByPackage.get(clientPackageName);
         if (existing != null && !existing.mTornDown) {
             if (!existing.isSameAccount(accountId)) {
-                existing.tearDownForAccountSwitch();
+                existing.tearDownForAccountSwitch(accountId);
             } else {
                 existing.registerActivity(activity);
                 existing.scheduleMergeRetiredMetadataFiles();
@@ -533,9 +535,13 @@ public class CustomTabAppTabModelOrchestrator {
      * Tears down this orchestrator when a Custom Tab is launched for the same app under a different
      * account: saves and retires each Custom Tab activity's active metadata file to disk, closes
      * all live {@link Tab} objects for this account, finishes all Custom Tab activities for this
-     * account, and destroys this orchestrator.
+     * account, cancels any hidden tab this app preloaded for an account other than {@code
+     * newAccountId}, and destroys this orchestrator.
+     *
+     * @param newAccountId Account ID of the Custom Tab launch that triggered the switch, or null
+     *     for the default account.
      */
-    private void tearDownForAccountSwitch() {
+    private void tearDownForAccountSwitch(@Nullable String newAccountId) {
         ThreadUtils.assertOnUiThread();
         if (mTornDown) return;
 
@@ -573,6 +579,9 @@ public class CustomTabAppTabModelOrchestrator {
             }
         }
 
+        // A hidden tab preloaded for the previous account must not be shown under the new one.
+        CustomTabsConnection.getInstance()
+                .cancelSpeculationIfAccountMismatch(mClientPackageName, newAccountId);
         destroy();
     }
 

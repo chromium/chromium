@@ -1547,6 +1547,43 @@ public class LaunchIntentDispatcherTest {
     }
 
     @Test
+    public void testDispatchToCustomTabActivity_EarlyNavReceivesVerifiedCallingActivityExtra() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"));
+        intent.putExtra(CustomTabsIntent.EXTRA_SESSION, (IBinder) null);
+        intent.putExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE, "spoofed");
+        shadowOf(mActivity).setCallingPackage("com.foo.bar");
+
+        LaunchIntentDispatcher.dispatchToCustomTabActivity(mActivity, intent);
+
+        ArgumentCaptor<Intent> earlyNavIntentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mCustomTabsConnection)
+                .startEarlyNavigationInHiddenTab(eq(mProfile), earlyNavIntentCaptor.capture());
+        assertEquals(
+                "com.foo.bar",
+                earlyNavIntentCaptor
+                        .getValue()
+                        .getStringExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE));
+    }
+
+    @Test
+    public void testDispatchToCustomTabActivity_EarlyNavStripsSpoofedCallingActivityExtra() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"));
+        intent.putExtra(CustomTabsIntent.EXTRA_SESSION, (IBinder) null);
+        intent.putExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE, "spoofed");
+        assertNull(mActivity.getCallingPackage());
+
+        LaunchIntentDispatcher.dispatchToCustomTabActivity(mActivity, intent);
+
+        ArgumentCaptor<Intent> earlyNavIntentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mCustomTabsConnection)
+                .startEarlyNavigationInHiddenTab(eq(mProfile), earlyNavIntentCaptor.capture());
+        assertNull(
+                earlyNavIntentCaptor
+                        .getValue()
+                        .getStringExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE));
+    }
+
+    @Test
     @Config(sdk = HandoffUtils.HANDOFF_SDK_VERSION)
     public void
             testDispatchToTabbedActivity_HandoffIntentDispatcher_AttachesTrustTokenAndKeepsOuterUntrusted() {

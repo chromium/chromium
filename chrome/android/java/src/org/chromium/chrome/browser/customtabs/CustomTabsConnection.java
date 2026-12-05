@@ -2098,6 +2098,16 @@ public class CustomTabsConnection {
         mHiddenTabHolder.destroyHiddenTab(session);
     }
 
+    /**
+     * Cancels any preloaded hidden tab owned by {@code clientPackageName} whose account scope does
+     * not match {@code activeAccountId}.
+     */
+    public void cancelSpeculationIfAccountMismatch(
+            String clientPackageName, @Nullable String activeAccountId) {
+        ThreadUtils.assertOnUiThread();
+        mHiddenTabHolder.destroyHiddenTabIfAccountMismatch(clientPackageName, activeAccountId);
+    }
+
     /*
      * This function will do as much as it can to have a subsequent navigation
      * to the specified url sped up, including speculatively loading a url, preconnecting,

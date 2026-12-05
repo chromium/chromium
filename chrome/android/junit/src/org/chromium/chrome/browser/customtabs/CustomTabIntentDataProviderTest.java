@@ -2848,6 +2848,70 @@ public class CustomTabIntentDataProviderTest {
         assertFalse(optedOutProvider.shouldOpenTabSwitcherOnLaunch());
     }
 
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    @DisableFeatures(ChromeFeatureList.TABBED_CCT_IF_ALLOWED_BY_EMBEDDER)
+    public void shouldOpenTabSwitcherOnLaunch_staticHelperMatchesProvider() {
+        assertTabSwitcherLaunchParity(createTabSwitcherIntent(), /* expected= */ true);
+
+        Intent noSwitcherExtra = createTabSwitcherIntent();
+        noSwitcherExtra.removeExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER);
+        assertTabSwitcherLaunchParity(noSwitcherExtra, /* expected= */ false);
+
+        Intent notEnabledByEmbedder = createTabSwitcherIntent();
+        notEnabledByEmbedder.putExtra(
+                CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, false);
+        assertTabSwitcherLaunchParity(notEnabledByEmbedder, /* expected= */ false);
+
+        Intent optedOut = createTabSwitcherIntent();
+        optedOut.putExtra(CustomTabIntentDataProvider.EXTRA_DISABLE_APP_TAB_RETENTION, true);
+        assertTabSwitcherLaunchParity(optedOut, /* expected= */ false);
+
+        Intent noClientPackage = createTabSwitcherIntent();
+        noClientPackage.removeExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE);
+        assertTabSwitcherLaunchParity(noClientPackage, /* expected= */ false);
+
+        Intent ephemeral = createTabSwitcherIntent();
+        ephemeral.putExtra(CustomTabsIntent.EXTRA_ENABLE_EPHEMERAL_BROWSING, true);
+        assertTabSwitcherLaunchParity(ephemeral, /* expected= */ false);
+
+        // Partial Custom Tab sizes only apply to trusted callers, so mark the caller as trusted.
+        Intent partialCustomTab = createTabSwitcherIntent();
+        partialCustomTab.putExtra(CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_HEIGHT_PX, 50);
+        setIsTrustedCustomTab(partialCustomTab);
+        assertTabSwitcherLaunchParity(partialCustomTab, /* expected= */ false);
+    }
+
+    @Test
+    @DisableFeatures({
+        ChromeFeatureList.TABBED_CCT_IF_ALLOWED_BY_EMBEDDER,
+        ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER
+    })
+    public void shouldOpenTabSwitcherOnLaunch_staticHelperMatchesProvider_featureDisabled() {
+        assertTabSwitcherLaunchParity(createTabSwitcherIntent(), /* expected= */ false);
+    }
+
+    private Intent createTabSwitcherIntent() {
+        Intent intent = createTabbedCctIntent();
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER, true);
+        return intent;
+    }
+
+    /**
+     * Asserts that the static intent-only helper used before the activity starts agrees with the
+     * provider used by the activity.
+     */
+    private void assertTabSwitcherLaunchParity(Intent intent, boolean expected) {
+        CustomTabIntentDataProvider provider =
+                new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertEquals(expected, provider.shouldOpenTabSwitcherOnLaunch());
+        assertEquals(
+                expected,
+                CustomTabIntentDataProvider.shouldOpenTabSwitcherOnLaunch(
+                        intent, /* session= */ null));
+    }
+
     private int getOibStateForType(int type) {
         if (type == CustomTabsUiType.AUTH_TAB) {
             Intent intent = new Intent(Intent.ACTION_VIEW);
