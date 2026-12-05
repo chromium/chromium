@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
@@ -15,6 +16,8 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/widget/glic_loading_placeholder_view.h"
 #include "chrome/browser/glic/widget/glic_widget.h"
@@ -50,7 +53,15 @@
 #include "ui/compositor/compositor_switches.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/test/draw_waiter_for_test.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/gesture_event_details.h"
+#include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -706,7 +717,8 @@ TEST_F(GlicViewTest, LoadingPlaceholder_SidePanelLayoutAndCloseCallback) {
   auto* placeholder =
       widget->SetContentsView(std::make_unique<GlicLoadingPlaceholderView>(
           GlicLoadingPlaceholderView::Mode::kSidePanel,
-          base::BindRepeating([](int* count) { ++(*count); }, &close_count)));
+          base::BindRepeating([](int* count) { ++(*count); }, &close_count),
+          base::DoNothing()));
   widget->LayoutRootViewIfNecessary();
 
   EXPECT_EQ(placeholder->mode_for_testing(),
@@ -750,7 +762,8 @@ TEST_F(GlicViewTest, LoadingPlaceholder_FloatingLayoutAndDraggableRegion) {
   auto* placeholder =
       widget->SetContentsView(std::make_unique<GlicLoadingPlaceholderView>(
           GlicLoadingPlaceholderView::Mode::kFloating,
-          base::BindRepeating([](int* count) { ++(*count); }, &close_count)));
+          base::BindRepeating([](int* count) { ++(*count); }, &close_count),
+          base::DoNothing()));
   widget->LayoutRootViewIfNecessary();
 
   EXPECT_EQ(placeholder->mode_for_testing(),
@@ -792,7 +805,8 @@ TEST_F(GlicViewTest, LoadingPlaceholder_PulseAnimationStaggerAndReset) {
   widget->SetBounds(gfx::Rect(0, 0, 400, 700));
   auto* placeholder =
       widget->SetContentsView(std::make_unique<GlicLoadingPlaceholderView>(
-          GlicLoadingPlaceholderView::Mode::kSidePanel, base::DoNothing()));
+          GlicLoadingPlaceholderView::Mode::kSidePanel, base::DoNothing(),
+          base::DoNothing()));
   widget->Show();
   widget->LayoutRootViewIfNecessary();
 
@@ -836,7 +850,8 @@ TEST_F(GlicViewTest, SetShowingLoadingPlaceholder_TogglesHolderAndForwards) {
   int close_count = 0;
   view->ConfigureLoadingPlaceholder(
       GlicLoadingPlaceholderView::Mode::kFloating,
-      base::BindRepeating([](int* count) { ++(*count); }, &close_count));
+      base::BindRepeating([](int* count) { ++(*count); }, &close_count),
+      base::DoNothing());
   view->SetBackgroundRoundedCorners(gfx::RoundedCornersF(16.0f));
 
   EXPECT_FALSE(view->IsShowingLoadingPlaceholder());
@@ -942,7 +957,7 @@ TEST_F(GlicViewPixelTest,
       std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr);
   GlicView* view = detached_view.get();
   view->ConfigureLoadingPlaceholder(GlicLoadingPlaceholderView::Mode::kFloating,
-                                    base::DoNothing());
+                                    base::DoNothing(), base::DoNothing());
   view->SetShowingLoadingPlaceholder(false);
   EXPECT_EQ(view->loading_placeholder_view_for_testing(), nullptr);
 
@@ -1058,7 +1073,8 @@ TEST_F(
           std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr);
       GlicView* view = detached_view.get();
       view->ConfigureLoadingPlaceholder(
-          GlicLoadingPlaceholderView::Mode::kFloating, base::DoNothing());
+          GlicLoadingPlaceholderView::Mode::kFloating, base::DoNothing(),
+          base::DoNothing());
       view->SetShowingLoadingPlaceholder(true);
 
       auto delegate =
@@ -1143,7 +1159,8 @@ TEST_F(GlicViewTest,
     widget->SetBounds(gfx::Rect(0, 0, 400, 700));
     auto* placeholder =
         widget->SetContentsView(std::make_unique<GlicLoadingPlaceholderView>(
-            GlicLoadingPlaceholderView::Mode::kSidePanel, base::DoNothing()));
+            GlicLoadingPlaceholderView::Mode::kSidePanel, base::DoNothing(),
+            base::DoNothing()));
     widget->LayoutRootViewIfNecessary();
 
     views::ImageButton* close_button = placeholder->close_button_for_testing();
@@ -1166,7 +1183,8 @@ TEST_F(GlicViewTest,
     auto* placeholder =
         widget->SetContentsView(std::make_unique<GlicLoadingPlaceholderView>(
             GlicLoadingPlaceholderView::Mode::kFloating,
-            base::BindRepeating([](int* count) { ++(*count); }, &close_count)));
+            base::BindRepeating([](int* count) { ++(*count); }, &close_count),
+            base::DoNothing()));
     widget->LayoutRootViewIfNecessary();
 
     views::ImageButton* close_button = placeholder->close_button_for_testing();
@@ -1191,7 +1209,8 @@ TEST_F(GlicViewTest,
       std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr);
   GlicView* view = detached_view.get();
   view->ConfigureLoadingPlaceholder(
-      GlicLoadingPlaceholderView::Mode::kSidePanel, base::DoNothing());
+      GlicLoadingPlaceholderView::Mode::kSidePanel, base::DoNothing(),
+      base::DoNothing());
   view->SetShowingLoadingPlaceholder(true);
 
   auto web_contents = content::WebContents::Create(
@@ -1221,7 +1240,7 @@ TEST_F(GlicViewTest,
   // Reconfiguring the placeholder mode while focused preserves focus inside the
   // replacement placeholder without painting a focus ring on the Close button.
   view->ConfigureLoadingPlaceholder(GlicLoadingPlaceholderView::Mode::kFloating,
-                                    base::DoNothing());
+                                    base::DoNothing(), base::DoNothing());
   auto* placeholder = view->loading_placeholder_view_for_testing();
   ASSERT_NE(placeholder, nullptr);
   EXPECT_EQ(focus_manager->GetFocusedView(), placeholder);
@@ -1258,7 +1277,8 @@ TEST_F(GlicViewTest,
         std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr);
     GlicView* view = detached_view.get();
     view->ConfigureLoadingPlaceholder(
-        GlicLoadingPlaceholderView::Mode::kFloating, base::DoNothing());
+        GlicLoadingPlaceholderView::Mode::kFloating, base::DoNothing(),
+        base::DoNothing());
     view->SetShowingLoadingPlaceholder(true);
 
     auto delegate =
@@ -1348,7 +1368,7 @@ TEST_F(GlicViewTest, LoadingPlaceholder_HideWithFocusDoesNotTraverseFocus) {
       std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr);
   GlicView* view = detached_view.get();
   view->ConfigureLoadingPlaceholder(GlicLoadingPlaceholderView::Mode::kFloating,
-                                    base::DoNothing());
+                                    base::DoNothing(), base::DoNothing());
   view->SetShowingLoadingPlaceholder(true);
   auto web_contents = content::WebContents::Create(
       content::WebContents::CreateParams(profile()));
@@ -1557,6 +1577,154 @@ TEST_F(
   ASSERT_TRUE(image_view->IsDrawn());
   EXPECT_EQ(image_view->GetImage().size(), gfx::Size(300, 400));
   EXPECT_FALSE(image_view->GetImage().BackedBySameObjectAs(initial_image));
+}
+
+TEST_F(GlicViewTest,
+       LoadingPlaceholderInteractionCallbackFiltersInputAndIgnoresCloseButton) {
+  int close_count = 0;
+  int interaction_count = 0;
+  auto widget = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 400, 500));
+
+  auto* view = widget->SetContentsView(
+      std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr));
+  view->ConfigureLoadingPlaceholder(
+      GlicLoadingPlaceholderView::Mode::kSidePanel,
+      base::BindRepeating([](int* count) { ++(*count); }, &close_count),
+      base::BindRepeating([](int* count) { ++(*count); }, &interaction_count));
+  view->SetShowingLoadingPlaceholder(true);
+  widget->Show();
+  widget->Activate();
+  widget->LayoutRootViewIfNecessary();
+
+  auto* placeholder = view->loading_placeholder_view_for_testing();
+  ASSERT_NE(placeholder, nullptr);
+  views::ImageButton* close_button = placeholder->close_button_for_testing();
+  ASSERT_NE(close_button, nullptr);
+  views::View* block = placeholder->block_for_testing(0);
+  ASSERT_NE(block, nullptr);
+
+  auto widget_center = [](const views::View* target) {
+    gfx::Point point = target->GetLocalBounds().CenterPoint();
+    views::View::ConvertPointToWidget(target, &point);
+    return point;
+  };
+
+  // Clicking or tapping the close button invokes close_callback without
+  // triggering interaction_callback.
+  const gfx::Point close_pt = widget_center(close_button);
+  ui::MouseEvent close_press(ui::EventType::kMousePressed,
+                             gfx::PointF(close_pt), gfx::PointF(close_pt),
+                             base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
+                             ui::EF_LEFT_MOUSE_BUTTON);
+  ui::MouseEvent close_release(ui::EventType::kMouseReleased,
+                               gfx::PointF(close_pt), gfx::PointF(close_pt),
+                               base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
+                               ui::EF_LEFT_MOUSE_BUTTON);
+  widget->OnMouseEvent(&close_press);
+  widget->OnMouseEvent(&close_release);
+  EXPECT_EQ(close_count, 1);
+  EXPECT_EQ(interaction_count, 0);
+
+  ui::GestureEvent close_tap(
+      close_pt.x(), close_pt.y(), ui::EF_NONE, base::TimeTicks::Now(),
+      ui::GestureEventDetails(ui::EventType::kGestureTap));
+  ui::GestureEvent close_end(
+      close_pt.x(), close_pt.y(), ui::EF_NONE, base::TimeTicks::Now(),
+      ui::GestureEventDetails(ui::EventType::kGestureEnd));
+  widget->OnGestureEvent(&close_tap);
+  widget->OnGestureEvent(&close_end);
+  EXPECT_EQ(close_count, 2);
+  EXPECT_EQ(interaction_count, 0);
+
+  // Clicking a placeholder skeleton block bubbles up to the placeholder view.
+  const gfx::Point block_pt = widget_center(block);
+  ui::MouseEvent block_press(ui::EventType::kMousePressed,
+                             gfx::PointF(block_pt), gfx::PointF(block_pt),
+                             base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
+                             ui::EF_LEFT_MOUSE_BUTTON);
+  widget->OnMouseEvent(&block_press);
+  EXPECT_EQ(interaction_count, 1);
+
+  // Scrolling with the mouse wheel over the placeholder counts as interaction.
+  ui::MouseWheelEvent wheel_event(gfx::Vector2d(0, -120), gfx::PointF(block_pt),
+                                  gfx::PointF(block_pt), base::TimeTicks::Now(),
+                                  ui::EF_NONE, ui::EF_NONE);
+  widget->OnMouseEvent(&wheel_event);
+  EXPECT_EQ(interaction_count, 2);
+
+  // Touch tap and scroll begin count, whereas tap down / gesture end do not.
+  ui::GestureEvent surface_tap_down(
+      block_pt.x(), block_pt.y(), ui::EF_NONE, base::TimeTicks::Now(),
+      ui::GestureEventDetails(ui::EventType::kGestureTapDown));
+  widget->OnGestureEvent(&surface_tap_down);
+  EXPECT_EQ(interaction_count, 2);
+
+  ui::GestureEvent surface_tap(
+      block_pt.x(), block_pt.y(), ui::EF_NONE, base::TimeTicks::Now(),
+      ui::GestureEventDetails(ui::EventType::kGestureTap));
+  widget->OnGestureEvent(&surface_tap);
+  EXPECT_EQ(interaction_count, 3);
+
+  ui::GestureEvent surface_end(
+      block_pt.x(), block_pt.y(), ui::EF_NONE, base::TimeTicks::Now(),
+      ui::GestureEventDetails(ui::EventType::kGestureEnd));
+  widget->OnGestureEvent(&surface_end);
+  EXPECT_EQ(interaction_count, 3);
+
+  ui::GestureEvent surface_scroll(
+      block_pt.x(), block_pt.y(), ui::EF_NONE, base::TimeTicks::Now(),
+      ui::GestureEventDetails(ui::EventType::kGestureScrollBegin, 0.f, 10.f));
+  widget->OnGestureEvent(&surface_scroll);
+  EXPECT_EQ(interaction_count, 4);
+
+  auto send_key = [&](ui::KeyboardCode key_code, int flags) {
+    placeholder->RequestFocus();
+    ASSERT_EQ(widget->GetFocusManager()->GetFocusedView(), placeholder);
+    ui::KeyEvent key_event(ui::EventType::kKeyPressed, key_code, flags,
+                           base::TimeTicks::Now());
+    widget->OnKeyEvent(&key_event);
+  };
+
+  // Bare modifiers, focus/dismissal keys, and non-paste shortcut chords are
+  // ignored.
+  send_key(ui::VKEY_CONTROL, ui::EF_CONTROL_DOWN);
+  send_key(ui::VKEY_MENU, ui::EF_ALT_DOWN);
+  send_key(ui::VKEY_SHIFT, ui::EF_SHIFT_DOWN);
+  send_key(ui::VKEY_ESCAPE, ui::EF_NONE);
+  send_key(ui::VKEY_TAB, ui::EF_NONE);
+  send_key(ui::VKEY_F6, ui::EF_NONE);
+  send_key(ui::VKEY_T, ui::EF_CONTROL_DOWN);
+  send_key(ui::VKEY_T, ui::EF_COMMAND_DOWN);
+#if !BUILDFLAG(IS_MAC)
+  send_key(ui::VKEY_A, ui::EF_ALT_DOWN);
+#endif
+  EXPECT_EQ(interaction_count, 4);
+
+  // Regular keys, macOS Option-composed keys, and platform paste shortcuts
+  // count as direct interaction.
+  send_key(ui::VKEY_A, ui::EF_NONE);
+  EXPECT_EQ(interaction_count, 5);
+
+  int expected_count = 5;
+#if BUILDFLAG(IS_MAC)
+  send_key(ui::VKEY_3, ui::EF_ALT_DOWN);
+  EXPECT_EQ(interaction_count, ++expected_count);
+#endif
+
+#if BUILDFLAG(IS_MAC)
+  constexpr int kPasteFlag = ui::EF_COMMAND_DOWN;
+#else
+  constexpr int kPasteFlag = ui::EF_CONTROL_DOWN;
+#endif
+  send_key(ui::VKEY_V, kPasteFlag);
+  EXPECT_EQ(interaction_count, ++expected_count);
+
+  send_key(ui::VKEY_V, kPasteFlag | ui::EF_SHIFT_DOWN);
+  EXPECT_EQ(interaction_count, ++expected_count);
+
+  send_key(ui::VKEY_PASTE, ui::EF_NONE);
+  EXPECT_EQ(interaction_count, ++expected_count);
 }
 
 }  // namespace glic

@@ -452,6 +452,9 @@ const base::FeatureParam<std::string> kGlicConversationSharingCaptureUrls{
     &kGlicConversationSharing, "glic-conversation-sharing-capture-urls", ""};
 #endif  // BUILDFLAG(IS_ANDROID)
 
+BASE_FEATURE(kGlicDisableDaisyChainingFromPromotionPage,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_ANDROID)
 // crbug.com/577140928
 // Default-enabled platforms: Android only.

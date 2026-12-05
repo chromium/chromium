@@ -5,11 +5,13 @@
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 #include <sstream>
 
 #include "base/auto_reset.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/notimplemented.h"
@@ -143,6 +145,15 @@ constexpr auto kZssWarmingBlocklist = std::to_array<mojom::InvocationSource>({
     mojom::InvocationSource::kPromotionPage,
 });
 
+// Invocation sources that suppress daisy chaining until the user interacts
+// with the panel, submits a prompt, or explicitly invokes Glic.
+// TODO(b/593174017): Evaluate expanding this list to other automatic
+// invocation sources (e.g. kAutoOpenedForPdf, kAutoOpenedByContextualCue).
+constexpr auto kDaisyChainingSuppressedInvocationSources =
+    std::to_array<mojom::InvocationSource>({
+        mojom::InvocationSource::kPromotionPage,
+    });
+
 // Invocation sources that are not a user-triggered entry point and can mean
 // the panel was reopened or reshown due to browser state changes, window
 // management, or layout adjustments (e.g. restoring a tab or re-attaching
@@ -231,6 +242,10 @@ void GlicInstanceImpl::MaybeDaisyChainToTab(tabs::TabInterface* source_tab,
     if (!GlicEnabling::HasConsentedForProfile(profile())) {
       return;
     }
+  }
+
+  if (ShouldSuppressDaisyChaining()) {
+    return;
   }
 
   // Only bind if the previous instance was showing or backgrounded.
@@ -576,6 +591,8 @@ void GlicInstanceImpl::Show(ShowOptions options) {
   }
   base::AutoReset<bool> in_show_reset(&is_in_show_, true);
 
+  UpdateDaisyChainingSuppressionState(options.invocation_source);
+
   if (const auto* side_panel_options =
           std::get_if<SidePanelShowOptions>(&options.embedder_options);
       side_panel_options) {
@@ -700,6 +717,7 @@ void GlicInstanceImpl::Attach(tabs::TabHandle tab) {
 }
 
 void GlicInstanceImpl::AcceptNativeFre() {
+  daisy_chaining_suppression_state_ = DaisyChainingSuppressionState::kUnlocked;
   instance_metrics_.OnNativeFreAccepted();
   // Before CompleteOnboarding(), so the FRE attempt is still unconsented and
   // ends as kAccepted rather than kAcceptedElsewhere on the next close.
@@ -919,6 +937,7 @@ void GlicInstanceImpl::PrepareForOpen() {
 void GlicInstanceImpl::OnUserInputSubmitted(mojom::WebClientMode mode,
                                             mojom::PromptType /*prompt_type*/) {
   last_prompt_submission_time_ = base::TimeTicks::Now();
+  daisy_chaining_suppression_state_ = DaisyChainingSuppressionState::kUnlocked;
   if (coordinator_delegate_) {
     tabs::TabInterface* tab =
         GetSharingManagerInternal().GetFocusedTabData().focus();
@@ -1740,6 +1759,41 @@ void GlicInstanceImpl::MaybeDeactivateEmbedder(EmbedderKey key) {
   }
 }
 
+void GlicInstanceImpl::UpdateDaisyChainingSuppressionState(
+    mojom::InvocationSource invocation_source) {
+  // Daisy-chaining suppression state machine:
+  // - Showing via a source in `kDaisyChainingSuppressedInvocationSources` while
+  //   in `kDefault` enters `kSuppressed`.
+  // - Internal/implicit sources (`kUnsupported`, `kImplicitInvocationSources`)
+  //   and `kDaisyChainOnFollowLink` preserve the current state.
+  // - Any other explicit invocation (as well as panel interaction or prompt
+  //   submission) transitions monotonically to `kUnlocked`.
+  if (std::ranges::contains(kDaisyChainingSuppressedInvocationSources,
+                            invocation_source)) {
+    if (daisy_chaining_suppression_state_ ==
+        DaisyChainingSuppressionState::kDefault) {
+      daisy_chaining_suppression_state_ =
+          DaisyChainingSuppressionState::kSuppressed;
+    }
+  } else if (invocation_source != mojom::InvocationSource::kUnsupported &&
+             invocation_source !=
+                 mojom::InvocationSource::kDaisyChainOnFollowLink &&
+             !std::ranges::contains(kImplicitInvocationSources,
+                                    invocation_source)) {
+    // Unlock on explicit user invocations (preserving state for
+    // internal/implicit sources or daisy-chained shows).
+    daisy_chaining_suppression_state_ =
+        DaisyChainingSuppressionState::kUnlocked;
+  }
+}
+
+bool GlicInstanceImpl::ShouldSuppressDaisyChaining() const {
+  return daisy_chaining_suppression_state_ ==
+             DaisyChainingSuppressionState::kSuppressed &&
+         base::FeatureList::IsEnabled(
+             features::kGlicDisableDaisyChainingFromPromotionPage);
+}
+
 void GlicInstanceImpl::MaybeWarmZeroStateSuggestions(
     mojom::InvocationSource invocation_source) {
   if (conversation_id() ||
@@ -1965,6 +2019,10 @@ void GlicInstanceImpl::ContextAccessIndicatorChanged(bool enabled) {
   if (coordinator_delegate_) {
     coordinator_delegate_->ContextAccessIndicatorChanged(*this, enabled);
   }
+}
+
+void GlicInstanceImpl::PanelUserInteraction() {
+  daisy_chaining_suppression_state_ = DaisyChainingSuppressionState::kUnlocked;
 }
 
 void GlicInstanceImpl::OnEmbedderWindowActivationChanged(bool has_focus) {

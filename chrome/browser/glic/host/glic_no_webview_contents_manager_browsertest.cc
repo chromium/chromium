@@ -23,6 +23,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_enabling.h"
 #include "chrome/browser/glic/glic_enums.h"
@@ -40,6 +41,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/input/native_web_keyboard_event.h"
 #include "components/metrics/structured/buildflags/buildflags.h"
 #include "components/metrics/structured/structured_events.h"
 #include "components/metrics/structured/test/test_structured_metrics_recorder.h"
@@ -48,6 +50,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/render_widget_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
@@ -62,7 +65,10 @@
 #include "services/network/public/cpp/network_switches.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -186,12 +192,14 @@ class TestHostObserver : public Host::Observer {
     reasons_.push_back(reason);
     ++error_count_;
   }
+  void PanelUserInteraction() override { ++panel_interaction_count_; }
 
   std::optional<ClientLoadErrorReason> last_error_reason() const {
     return reasons_.empty() ? std::nullopt
                             : std::make_optional(reasons_.back());
   }
   int error_count() const { return error_count_; }
+  int panel_interaction_count() const { return panel_interaction_count_; }
 
   const std::vector<ClientLoadErrorReason>& reasons() const { return reasons_; }
 
@@ -199,6 +207,7 @@ class TestHostObserver : public Host::Observer {
   base::ScopedObservation<Host, Host::Observer> observation_{this};
   std::vector<ClientLoadErrorReason> reasons_;
   int error_count_ = 0;
+  int panel_interaction_count_ = 0;
 };
 }  // namespace
 
@@ -2933,5 +2942,59 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   EXPECT_EQ(observer.last_error_reason(),
             ClientLoadErrorReason::kGuestApiNotAllowed);
   EXPECT_FALSE(instance->host().IsWebClientConnected());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
+                       OverlayUserInteractionNotifiesHostObservers) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetNoWebviewContentsManager(instance);
+  ASSERT_TRUE(manager);
+  content::WebContents* overlay = manager->overlay_contents();
+  ASSERT_NE(nullptr, overlay);
+  ASSERT_TRUE(content::WaitForLoadStop(overlay));
+  content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(overlay);
+
+  content::RenderWidgetHost* rwh =
+      overlay->GetPrimaryMainFrame()->GetRenderWidgetHost();
+  ASSERT_NE(nullptr, rwh);
+
+  TestHostObserver observer(instance->host());
+
+  auto send_key = [&](ui::KeyboardCode key_code, int modifiers) {
+    input::NativeWebKeyboardEvent key_event(
+        blink::WebInputEvent::Type::kRawKeyDown, modifiers,
+        base::TimeTicks::Now());
+    key_event.windows_key_code = key_code;
+    rwh->ForwardKeyboardEvent(key_event);
+  };
+
+  // Bare modifier keys do not count as direct panel interaction.
+  send_key(ui::VKEY_SHIFT, blink::WebInputEvent::kShiftKey);
+  send_key(ui::VKEY_CONTROL, blink::WebInputEvent::kControlKey);
+  EXPECT_EQ(observer.panel_interaction_count(), 0);
+
+  // Direct click on the WebUI loading overlay notifies host observers.
+  blink::WebMouseEvent mouse_event(blink::WebInputEvent::Type::kMouseDown,
+                                   blink::WebInputEvent::kNoModifiers,
+                                   base::TimeTicks::Now());
+  mouse_event.button = blink::WebMouseEvent::Button::kLeft;
+  mouse_event.SetPositionInWidget(10, 10);
+  mouse_event.click_count = 1;
+  rwh->ForwardMouseEvent(mouse_event);
+  mouse_event.SetType(blink::WebInputEvent::Type::kMouseUp);
+  rwh->ForwardMouseEvent(mouse_event);
+  EXPECT_EQ(observer.panel_interaction_count(), 1);
+
+  // Regular typing and platform paste chords on the overlay also count.
+  send_key(ui::VKEY_A, blink::WebInputEvent::kNoModifiers);
+  EXPECT_EQ(observer.panel_interaction_count(), 2);
+
+#if BUILDFLAG(IS_MAC)
+  constexpr int kPasteModifier = blink::WebInputEvent::kMetaKey;
+#else
+  constexpr int kPasteModifier = blink::WebInputEvent::kControlKey;
+#endif
+  send_key(ui::VKEY_V, kPasteModifier);
+  EXPECT_EQ(observer.panel_interaction_count(), 3);
 }
 }  // namespace glic

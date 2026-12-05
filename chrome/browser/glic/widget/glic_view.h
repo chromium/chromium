@@ -101,7 +101,8 @@ class GlicView : public views::WebView,
   }
 
   void ConfigureLoadingPlaceholder(GlicLoadingPlaceholderView::Mode mode,
-                                   base::RepeatingClosure close_callback);
+                                   base::RepeatingClosure close_callback,
+                                   base::RepeatingClosure interaction_callback);
   void SetShowingLoadingPlaceholder(bool showing);
   bool IsShowingLoadingPlaceholder() const;
   bool HasFocusInHierarchy() const;

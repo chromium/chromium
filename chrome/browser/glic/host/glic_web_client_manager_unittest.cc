@@ -12,17 +12,22 @@
 
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/notreached.h"
 #include "base/process/kill.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
@@ -48,20 +53,25 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/input/native_web_keyboard_event.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/skills/public/skill.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_navigation_throttle.h"
 #include "content/public/test/test_navigation_throttle_inserter.h"
+#include "content/public/test/test_renderer_host.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
@@ -69,6 +79,9 @@
 #include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1172,6 +1185,184 @@ TEST_F(GlicWebClientManagerGeicNavigationTest,
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 1);
   commit_and_block(3, mojom::GuestPageType::kSignInRequired);
   histogram_tester.ExpectTotalCount("Geic.GuestClient", 1);
+}
+
+TEST_F(GlicWebClientManagerHostTest,
+       DidGetUserInteractionNotifiesHostObservers) {
+  class GuestInteractionObserver : public Host::Observer {
+   public:
+    explicit GuestInteractionObserver(Host* host) {
+      observation_.Observe(host);
+    }
+
+    void PanelUserInteraction() override { ++interaction_count_; }
+    int interaction_count() const { return interaction_count_; }
+
+   private:
+    int interaction_count_ = 0;
+    base::ScopedObservation<Host, Host::Observer> observation_{this};
+  };
+
+  TestGlicHost test_host(profile());
+  GuestInteractionObserver observer(test_host.host());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://gemini.google.com/app"));
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  // Flush post-navigation paint-holding so ForwardMouseEvent() dispatches
+  // immediately in unit tests without a real compositor frame.
+  web_contents()->WasHidden();
+  web_contents()->WasShown();
+
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+
+  content::RenderWidgetHost* rwh =
+      web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost();
+  ASSERT_NE(nullptr, rwh);
+
+  blink::WebMouseEvent mouse_down(blink::WebInputEvent::Type::kMouseDown,
+                                  blink::WebInputEvent::kNoModifiers,
+                                  base::TimeTicks::Now());
+  mouse_down.button = blink::WebMouseEvent::Button::kLeft;
+  mouse_down.SetPositionInWidget(1, 1);
+  mouse_down.click_count = 1;
+
+  // User interaction before AttachToHost() is ignored safely.
+  rwh->ForwardMouseEvent(mouse_down);
+  EXPECT_EQ(observer.interaction_count(), 0);
+
+  manager.AttachToHost(test_host.host());
+
+  // Non-interaction mouse movement does not notify host observers.
+  blink::WebMouseEvent mouse_move(blink::WebInputEvent::Type::kMouseMove,
+                                  blink::WebInputEvent::kNoModifiers,
+                                  base::TimeTicks::Now());
+  mouse_move.SetPositionInWidget(2, 2);
+  rwh->ForwardMouseEvent(mouse_move);
+  EXPECT_EQ(observer.interaction_count(), 0);
+
+  // Direct user interaction notifies host observers.
+  rwh->ForwardMouseEvent(mouse_down);
+  EXPECT_EQ(observer.interaction_count(), 1);
+
+  class ScopedShortcutWebContentsDelegate
+      : public content::WebContentsDelegate {
+   public:
+    // `web_contents` must be non-null and outlive this object.
+    explicit ScopedShortcutWebContentsDelegate(
+        content::WebContents* web_contents)
+        : web_contents_(CHECK_DEREF(web_contents)),
+          previous_delegate_(web_contents_->GetDelegate()) {
+      web_contents_->SetDelegate(this);
+    }
+    ~ScopedShortcutWebContentsDelegate() override {
+      web_contents_->SetDelegate(previous_delegate_);
+    }
+
+    void set_mark_as_shortcut(bool value) { mark_as_shortcut_ = value; }
+
+    content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
+        content::WebContents* source,
+        const input::NativeWebKeyboardEvent& event) override {
+      return mark_as_shortcut_
+                 ? content::KeyboardEventProcessingResult::
+                       NOT_HANDLED_IS_SHORTCUT
+                 : content::KeyboardEventProcessingResult::NOT_HANDLED;
+    }
+
+   private:
+    const raw_ref<content::WebContents> web_contents_;
+    raw_ptr<content::WebContentsDelegate> previous_delegate_;
+    bool mark_as_shortcut_ = false;
+  };
+
+  ScopedShortcutWebContentsDelegate shortcut_delegate(web_contents());
+  auto send_key = [&](ui::KeyboardCode key_code, int modifiers,
+                      bool is_browser_shortcut = false) {
+    shortcut_delegate.set_mark_as_shortcut(is_browser_shortcut);
+    input::NativeWebKeyboardEvent key_event(
+        blink::WebInputEvent::Type::kRawKeyDown, modifiers,
+        base::TimeTicks::Now());
+    key_event.windows_key_code = key_code;
+    rwh->ForwardKeyboardEvent(key_event);
+  };
+
+  // Bare modifier keys, focus/dismissal keys, and browser shortcut chords do
+  // not count as direct panel interaction.
+  send_key(ui::VKEY_CONTROL, blink::WebInputEvent::kControlKey);
+  send_key(ui::VKEY_MENU, blink::WebInputEvent::kAltKey);
+  send_key(ui::VKEY_LWIN, blink::WebInputEvent::kMetaKey);
+  send_key(ui::VKEY_SHIFT, blink::WebInputEvent::kShiftKey);
+  send_key(ui::VKEY_ALTGR, blink::WebInputEvent::kAltGrKey);
+  send_key(ui::VKEY_ESCAPE, blink::WebInputEvent::kNoModifiers);
+  send_key(ui::VKEY_TAB, blink::WebInputEvent::kNoModifiers);
+  send_key(ui::VKEY_F6, blink::WebInputEvent::kNoModifiers);
+  send_key(ui::VKEY_T, blink::WebInputEvent::kControlKey);
+  send_key(ui::VKEY_T, blink::WebInputEvent::kMetaKey);
+  send_key(ui::VKEY_V,
+           blink::WebInputEvent::kControlKey | blink::WebInputEvent::kAltKey);
+#if BUILDFLAG(IS_MAC)
+  send_key(ui::VKEY_V, blink::WebInputEvent::kControlKey);
+  send_key(ui::VKEY_V,
+           blink::WebInputEvent::kMetaKey | blink::WebInputEvent::kAltKey);
+#else
+  send_key(ui::VKEY_A, blink::WebInputEvent::kAltKey);
+  send_key(ui::VKEY_V, blink::WebInputEvent::kMetaKey);
+#endif
+  send_key(ui::VKEY_A, blink::WebInputEvent::kNoModifiers,
+           /*is_browser_shortcut=*/true);
+  EXPECT_EQ(observer.interaction_count(), 1);
+
+  // Regular character input and AltGr / macOS Option character input notify
+  // host observers.
+  send_key(ui::VKEY_A, blink::WebInputEvent::kNoModifiers);
+  EXPECT_EQ(observer.interaction_count(), 2);
+
+  send_key(ui::VKEY_E,
+           blink::WebInputEvent::kAltKey | blink::WebInputEvent::kAltGrKey);
+  EXPECT_EQ(observer.interaction_count(), 3);
+
+  int expected_count = 3;
+#if BUILDFLAG(IS_MAC)
+  // On macOS, Option maps strictly to kAltKey and is used for composed text
+  // (e.g. Option+3) and word editing (e.g. Option+Backspace).
+  send_key(ui::VKEY_3, blink::WebInputEvent::kAltKey);
+  EXPECT_EQ(observer.interaction_count(), ++expected_count);
+
+  send_key(ui::VKEY_BACK, blink::WebInputEvent::kAltKey);
+  EXPECT_EQ(observer.interaction_count(), ++expected_count);
+#endif
+
+  // Keyboard paste shortcuts notify host observers, even when marked as a
+  // browser shortcut (e.g. Cmd+V / IDC_PASTE on macOS).
+#if BUILDFLAG(IS_MAC)
+  constexpr int kPasteModifier = blink::WebInputEvent::kMetaKey;
+#else
+  constexpr int kPasteModifier = blink::WebInputEvent::kControlKey;
+#endif
+  send_key(ui::VKEY_V, kPasteModifier, /*is_browser_shortcut=*/false);
+  EXPECT_EQ(observer.interaction_count(), ++expected_count);
+
+  send_key(ui::VKEY_V, kPasteModifier, /*is_browser_shortcut=*/true);
+  EXPECT_EQ(observer.interaction_count(), ++expected_count);
+
+  send_key(ui::VKEY_V, kPasteModifier | blink::WebInputEvent::kShiftKey,
+           /*is_browser_shortcut=*/true);
+  EXPECT_EQ(observer.interaction_count(), ++expected_count);
+
+#if BUILDFLAG(IS_MAC)
+  send_key(ui::VKEY_V,
+           blink::WebInputEvent::kMetaKey | blink::WebInputEvent::kAltKey |
+               blink::WebInputEvent::kShiftKey,
+           /*is_browser_shortcut=*/true);
+  EXPECT_EQ(observer.interaction_count(), ++expected_count);
+#endif
+
+  send_key(ui::VKEY_PASTE, blink::WebInputEvent::kNoModifiers,
+           /*is_browser_shortcut=*/true);
+  EXPECT_EQ(observer.interaction_count(), ++expected_count);
 }
 
 }  // namespace glic

@@ -203,6 +203,11 @@ class Host : public GlicSharingManagerProvider {
     virtual void NativeLoadingStateChanged(bool is_showing) {}
 
     virtual void ContextAccessIndicatorChanged(bool enabled) {}
+
+    // Called when the user interacts directly with the Glic panel (guest web
+    // contents, overlay WebUI, or native loading placeholder), such as a click,
+    // key press, touch, or scroll.
+    virtual void PanelUserInteraction() {}
   };
 
   // When no sharing manager provider is supplied, GlicKeyedService is used.
@@ -457,6 +462,10 @@ class Host : public GlicSharingManagerProvider {
   void NotifyInstanceActivationChanged(bool is_active);
   void OnActuatingChanged(bool actuating);
   void OnTaskTabsVisibilityChanged(bool has_visible_tab);
+
+  // Notifies observers that the user directly interacted with the Glic panel
+  // (guest WebContents, overlay WebUI, or native loading placeholder).
+  void OnPanelUserInteraction();
 
   // Informs the web client that additional context is available.
   void NotifyAdditionalContext(mojom::AdditionalContextPtr context);

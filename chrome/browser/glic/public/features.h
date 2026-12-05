@@ -344,6 +344,11 @@ extern const base::FeatureParam<std::string>
     kGlicConversationSharingCaptureUrls;
 #endif  // BUILDFLAG(IS_ANDROID)
 
+// Disables daisy-chaining from a side panel auto-opened by the promotion page
+// until the user interacts with the panel, submits a prompt, or explicitly
+// invokes Glic.
+BASE_DECLARE_FEATURE(kGlicDisableDaisyChainingFromPromotionPage);
+
 #if BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringBackgroundOptInNotification);
 extern const base::FeatureParam<base::TimeDelta>

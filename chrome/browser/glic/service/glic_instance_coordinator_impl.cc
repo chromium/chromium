@@ -673,6 +673,7 @@ void GlicInstanceCoordinatorImpl::Show(BrowserWindowInterface* browser,
     } else {
       EmbedderKey key = FloatingEmbedderKey();
       if (GlicInstanceImpl* instance = GetInstanceWithFloaty()) {
+        instance->UpdateDaisyChainingSuppressionState(source);
         instance->instance_metrics().OnToggle(source, key, /*is_showing=*/true);
         return;
       }
@@ -696,6 +697,7 @@ void GlicInstanceCoordinatorImpl::Show(BrowserWindowInterface* browser,
   EmbedderKey key = SidePanelEmbedderKey(tab);
   if (GlicInstanceImpl* instance = GetInstanceImplForTab(tab);
       instance && instance->IsActiveEmbedder(key)) {
+    instance->UpdateDaisyChainingSuppressionState(source);
     instance->instance_metrics().OnToggle(source, key, /*is_showing=*/true);
     return;
   }
@@ -1997,6 +1999,11 @@ void GlicInstanceCoordinatorImpl::MaybeDaisyChainNewTab(
 
   if (!GlicSidePanelCoordinator::IsGlicSidePanelActive(
           creation_event.old_tab)) {
+    return;
+  }
+
+  if (auto* old_instance = GetInstanceImplForTab(creation_event.old_tab);
+      old_instance && old_instance->ShouldSuppressDaisyChaining()) {
     return;
   }
 

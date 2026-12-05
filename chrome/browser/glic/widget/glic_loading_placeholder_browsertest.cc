@@ -4,9 +4,11 @@
 
 #include <cstddef>
 
+#include "base/scoped_observation.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
@@ -23,10 +25,17 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/types/event_type.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/native/native_view_host.h"
 #include "ui/views/test/button_test_api.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 namespace glic {
@@ -100,6 +109,59 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
   views::test::ButtonTestApi(placeholder->close_button_for_testing())
       .NotifyDefaultMouseClick();
   ASSERT_OK(WaitForGlicClose(instance));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+                       NativePlaceholderSurfaceClickNotifiesHostObservers) {
+  class PanelInteractionObserver : public Host::Observer {
+   public:
+    explicit PanelInteractionObserver(Host* host) {
+      observation_.Observe(host);
+    }
+
+    void PanelUserInteraction() override { ++interaction_count_; }
+    int interaction_count() const { return interaction_count_; }
+
+   private:
+    int interaction_count_ = 0;
+    base::ScopedObservation<Host, Host::Observer> observation_{this};
+  };
+
+  auto click_placeholder_block = [](GlicInstanceImpl* instance) {
+    GlicView* glic_view = GetGlicViewForInstance(instance);
+    ASSERT_NE(glic_view, nullptr);
+    ASSERT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+    auto* placeholder = glic_view->loading_placeholder_view_for_testing();
+    ASSERT_NE(placeholder, nullptr);
+    views::Widget* widget = placeholder->GetWidget();
+    ASSERT_NE(widget, nullptr);
+    widget->LayoutRootViewIfNecessary();
+    ASSERT_GT(placeholder->block_count_for_testing(), 0u);
+    views::View* block = placeholder->block_for_testing(
+        placeholder->block_count_for_testing() - 1);
+    ASSERT_NE(block, nullptr);
+    ASSERT_FALSE(block->bounds().IsEmpty());
+    gfx::Point pt = block->GetLocalBounds().CenterPoint();
+    views::View::ConvertPointToWidget(block, &pt);
+    ui::MouseEvent press(ui::EventType::kMousePressed, gfx::PointF(pt),
+                         gfx::PointF(pt), base::TimeTicks::Now(),
+                         ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
+    widget->OnMouseEvent(&press);
+  };
+
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_NE(tab, nullptr);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  PanelInteractionObserver observer(&instance->host());
+
+  click_placeholder_block(instance);
+  EXPECT_EQ(observer.interaction_count(), 1);
+
+  instance->Detach(*tab);
+  ASSERT_OK(RunUntilEqual([&]() { return instance->IsDetached(); }, true,
+                          "Timed out waiting for detach"));
+  click_placeholder_block(instance);
+  EXPECT_EQ(observer.interaction_count(), 2);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,

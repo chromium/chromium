@@ -30,6 +30,10 @@
 
 class Profile;
 
+namespace blink {
+class WebInputEvent;
+}  // namespace blink
+
 namespace content {
 class RenderFrameHost;
 class RenderWidgetHostView;
@@ -121,6 +125,7 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
     void DidFinishNavigation(
         content::NavigationHandle* navigation_handle) override;
     void PrimaryMainFrameWasResized(bool width_changed) override;
+    void DidGetUserInteraction(const blink::WebInputEvent& event) override;
 
     // mojom::GlicOverlayPageHandler:
     void OnRetryClicked() override;

@@ -19,6 +19,13 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/view.h"
 
+namespace ui {
+class GestureEvent;
+class KeyEvent;
+class MouseEvent;
+class MouseWheelEvent;
+}  // namespace ui
+
 namespace views {
 class ImageButton;
 }  // namespace views
@@ -42,7 +49,9 @@ class GlicLoadingPlaceholderView : public views::View,
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kElementIdForTesting);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCloseButtonElementIdForTesting);
 
-  GlicLoadingPlaceholderView(Mode mode, base::RepeatingClosure close_callback);
+  GlicLoadingPlaceholderView(Mode mode,
+                             base::RepeatingClosure close_callback,
+                             base::RepeatingClosure interaction_callback);
   GlicLoadingPlaceholderView(const GlicLoadingPlaceholderView&) = delete;
   GlicLoadingPlaceholderView& operator=(const GlicLoadingPlaceholderView&) =
       delete;
@@ -60,6 +69,10 @@ class GlicLoadingPlaceholderView : public views::View,
   void VisibilityChanged(views::View* starting_from, bool is_visible) override;
   void AddedToWidget() override;
   void RemovedFromWidget() override;
+  bool OnMousePressed(const ui::MouseEvent& event) override;
+  bool OnMouseWheel(const ui::MouseWheelEvent& event) override;
+  void OnGestureEvent(ui::GestureEvent* event) override;
+  bool OnKeyPressed(const ui::KeyEvent& event) override;
 
   // gfx::AnimationDelegate:
   void AnimationEnded(const gfx::Animation* animation) override;
@@ -96,6 +109,7 @@ class GlicLoadingPlaceholderView : public views::View,
 
   const Mode mode_;
   base::RepeatingClosure close_callback_;
+  base::RepeatingClosure interaction_callback_;
   gfx::RoundedCornersF radii_;
 
   raw_ptr<views::View> header_view_ = nullptr;

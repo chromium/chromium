@@ -26,6 +26,7 @@
 #include "chrome/browser/glic/host/glic_pwc_permission_delegate.h"
 #include "chrome/browser/glic/host/glic_pwc_policy_delegate.h"
 #include "chrome/browser/glic/host/glic_theme_util.h"
+#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/guest_source.h"
 #include "chrome/browser/glic/host/guest_util.h"
@@ -54,6 +55,7 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 
@@ -535,6 +537,13 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::
   cached_size_ = size;
   owner_->cached_overlay_size_ = size;
   owner_->ApplySizeToGuest();
+}
+
+void GlicNoWebviewContentsManager::OverlayContentsManager::
+    DidGetUserInteraction(const blink::WebInputEvent& event) {
+  if (owner_->host_ && IsDirectPanelInteractionEvent(event)) {
+    owner_->host_->OnPanelUserInteraction();
+  }
 }
 
 void GlicNoWebviewContentsManager::OverlayContentsManager::OnRetryClicked() {

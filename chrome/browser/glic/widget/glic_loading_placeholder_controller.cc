@@ -29,7 +29,8 @@ GlicLoadingPlaceholderController::~GlicLoadingPlaceholderController() {
 
 void GlicLoadingPlaceholderController::Configure(
     GlicLoadingPlaceholderView::Mode mode,
-    base::RepeatingClosure close_callback) {
+    base::RepeatingClosure close_callback,
+    base::RepeatingClosure interaction_callback) {
   views::FocusManager* focus_manager = glic_view_->GetFocusManager();
   const views::View* focused_view =
       focus_manager ? focus_manager->GetFocusedView() : nullptr;
@@ -43,6 +44,7 @@ void GlicLoadingPlaceholderController::Configure(
 
   mode_ = mode;
   close_callback_ = std::move(close_callback);
+  interaction_callback_ = std::move(interaction_callback);
   if (placeholder_view_) {
     glic_view_->RemoveChildViewT(std::exchange(placeholder_view_, nullptr));
   }
@@ -206,8 +208,8 @@ void GlicLoadingPlaceholderController::EnsurePlaceholderView() {
   if (placeholder_view_) {
     return;
   }
-  auto placeholder =
-      std::make_unique<GlicLoadingPlaceholderView>(mode_, close_callback_);
+  auto placeholder = std::make_unique<GlicLoadingPlaceholderView>(
+      mode_, close_callback_, interaction_callback_);
   placeholder->SetBackgroundRoundedCorners(
       glic_view_->background_rounded_corners());
   placeholder->SetBoundsRect(glic_view_->GetContentsBounds());

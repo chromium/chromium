@@ -254,6 +254,16 @@ class GlicInstanceImpl : public GlicInstance,
                             tabs::TabInterface* target_tab,
                             DaisyChainSource source);
 
+  // Updates daisy-chaining suppression state for `invocation_source` when
+  // showing or explicitly re-invoking this instance.
+  void UpdateDaisyChainingSuppressionState(
+      mojom::InvocationSource invocation_source);
+
+  // Returns true if this instance was opened by a daisy-chaining-suppressed
+  // invocation source and should suppress daisy chaining until the user
+  // interacts with the panel, submits a prompt, or explicitly invokes Glic.
+  bool ShouldSuppressDaisyChaining() const;
+
   // Closes the embedder identified by `key`.
   // NOTE: This method may result in the deletion of `this`.
   void Close(EmbedderKey key, const CloseOptions& options = {});
@@ -407,6 +417,7 @@ class GlicInstanceImpl : public GlicInstance,
   void WebUiStateChanged(mojom::WebUiState state) override;
   void ClientLoadErrorOccurred(ClientLoadErrorReason reason) override;
   void ContextAccessIndicatorChanged(bool enabled) override;
+  void PanelUserInteraction() override;
 
   // Returns true if `url` is a tutorial or marketing URL eligible to bypass
   // onboarding suppression and auto-peek during daisy chaining.
@@ -597,6 +608,14 @@ class GlicInstanceImpl : public GlicInstance,
       browser_collection_observation_{this};
   base::ScopedObservation<Host, Host::Observer> host_observation_{this};
   bool zss_warming_enabled_ = true;
+  enum class DaisyChainingSuppressionState {
+    kDefault,
+    kSuppressed,
+    kUnlocked,
+  };
+
+  DaisyChainingSuppressionState daisy_chaining_suppression_state_ =
+      DaisyChainingSuppressionState::kDefault;
 
   std::unique_ptr<GlicZeroStateSuggestionsManager>
       zero_state_suggestions_manager_;

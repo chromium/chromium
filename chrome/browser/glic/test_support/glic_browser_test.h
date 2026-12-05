@@ -27,6 +27,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "build/android_buildflags.h"
@@ -69,6 +70,7 @@
 #include "content/public/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -469,6 +471,32 @@ class GlicBrowserTestMixin : public T {
     GlicWebClientAccess* client = instance->host().GetPrimaryWebClient();
     CHECK(client);
     client->OnUserInputSubmittedForTesting(mode, prompt_type);
+  }
+
+  // Simulates a direct user click inside the Glic guest WebContents,
+  // triggering WebContentsObserver::DidGetUserInteraction().
+  void SimulateGuestUserInteraction(GlicInstanceImpl* instance = nullptr) {
+    if (!instance) {
+      instance = GetOnlyGlicInstance();
+    }
+    ASSERT_NE(nullptr, instance);
+    ASSERT_OK(WaitForGlicClient(instance));
+    content::WebContents* guest_contents =
+        instance->host().web_client_contents();
+    ASSERT_NE(nullptr, guest_contents);
+    content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(guest_contents);
+    blink::WebMouseEvent mouse_event(blink::WebInputEvent::Type::kMouseDown,
+                                     blink::WebInputEvent::kNoModifiers,
+                                     base::TimeTicks::Now());
+    mouse_event.button = blink::WebMouseEvent::Button::kLeft;
+    mouse_event.SetPositionInWidget(1, 1);
+    mouse_event.click_count = 1;
+    content::RenderWidgetHost* rwh =
+        guest_contents->GetPrimaryMainFrame()->GetRenderWidgetHost();
+    ASSERT_NE(nullptr, rwh);
+    rwh->ForwardMouseEvent(mouse_event);
+    mouse_event.SetType(blink::WebInputEvent::Type::kMouseUp);
+    rwh->ForwardMouseEvent(mouse_event);
   }
 
   [[nodiscard]] TestResult<> WaitForInstanceDeletion(

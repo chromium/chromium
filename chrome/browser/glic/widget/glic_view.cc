@@ -292,8 +292,10 @@ void GlicView::SetBackgroundRoundedCorners(const gfx::RoundedCornersF& radii) {
 
 void GlicView::ConfigureLoadingPlaceholder(
     GlicLoadingPlaceholderView::Mode mode,
-    base::RepeatingClosure close_callback) {
-  loading_placeholder_controller_.Configure(mode, std::move(close_callback));
+    base::RepeatingClosure close_callback,
+    base::RepeatingClosure interaction_callback) {
+  loading_placeholder_controller_.Configure(mode, std::move(close_callback),
+                                            std::move(interaction_callback));
 }
 
 void GlicView::SetShowingLoadingPlaceholder(bool showing) {

@@ -860,6 +860,10 @@ void Host::OnGuestNavigationStarted() {
   UpdateNativeLoadingState();
 }
 
+void Host::OnPanelUserInteraction() {
+  observers_.Notify(&Observer::PanelUserInteraction);
+}
+
 void Host::UpdateNativeLoadingState() {
   const bool should_show = ComputeIsShowingNativeLoading();
   if (is_showing_native_loading_ == should_show) {

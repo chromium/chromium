@@ -21,7 +21,12 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
+
+namespace blink {
+class WebInputEvent;
+}  // namespace blink
 
 namespace content {
 class RenderFrameHost;
@@ -33,6 +38,27 @@ namespace glic {
 BASE_DECLARE_FEATURE(kGlicShowSecurityInterstitials);
 
 class Host;
+
+// Normalized keyboard event metadata used to decide whether a key press counts
+// as direct user interaction with the Glic panel.
+struct PanelKeyEventInfo {
+  ui::KeyboardCode key_code = ui::VKEY_UNKNOWN;
+  bool is_browser_shortcut = false;
+  bool has_ctrl = false;
+  bool has_alt = false;
+  bool has_meta = false;
+  bool has_shift = false;
+  bool has_altgr = false;
+};
+
+// Returns true when `key_event` represents direct user interaction with the
+// Glic panel rather than a bare modifier key, focus/dismissal key, or browser
+// keyboard shortcut (such as Ctrl/Cmd+T while an auto-opened panel has focus).
+bool IsDirectPanelKeyInteraction(const PanelKeyEventInfo& key_event);
+
+// Returns true when `event` represents direct user interaction with a Glic
+// WebContents (guest or overlay).
+bool IsDirectPanelInteractionEvent(const blink::WebInputEvent& event);
 
 // LINT.IfChange(GlicWebClientLifecycleEvent)
 enum class GlicWebClientLifecycleEvent {
@@ -180,6 +206,7 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
 
   // content::WebContentsObserver:
   void DocumentOnLoadCompletedInPrimaryMainFrame() override;
+  void DidGetUserInteraction(const blink::WebInputEvent& event) override;
 
  private:
   class GuestPresentationTracker;

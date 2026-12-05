@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/vector_icons/vector_icons.h"
@@ -18,6 +19,8 @@
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
 #include "ui/compositor/layer.h"
+#include "ui/events/event.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/insets.h"
@@ -51,9 +54,11 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(GlicLoadingPlaceholderView,
 
 GlicLoadingPlaceholderView::GlicLoadingPlaceholderView(
     Mode mode,
-    base::RepeatingClosure close_callback)
+    base::RepeatingClosure close_callback,
+    base::RepeatingClosure interaction_callback)
     : mode_(mode),
       close_callback_(std::move(close_callback)),
+      interaction_callback_(std::move(interaction_callback)),
       pulse_animation_(kPulseDuration, kPulseFrameRateHz, this) {
   SetProperty(views::kElementIdentifierKey, kElementIdForTesting);
   // Make the placeholder container focusable (without a `views::FocusRing`) so
@@ -124,6 +129,44 @@ void GlicLoadingPlaceholderView::AddedToWidget() {
 void GlicLoadingPlaceholderView::RemovedFromWidget() {
   UpdateAnimationState();
   views::View::RemovedFromWidget();
+}
+
+bool GlicLoadingPlaceholderView::OnMousePressed(const ui::MouseEvent& event) {
+  if (interaction_callback_) {
+    interaction_callback_.Run();
+  }
+  return views::View::OnMousePressed(event);
+}
+
+bool GlicLoadingPlaceholderView::OnMouseWheel(
+    const ui::MouseWheelEvent& event) {
+  if (interaction_callback_) {
+    interaction_callback_.Run();
+  }
+  return views::View::OnMouseWheel(event);
+}
+
+void GlicLoadingPlaceholderView::OnGestureEvent(ui::GestureEvent* event) {
+  if (interaction_callback_ &&
+      (event->type() == ui::EventType::kGestureTap ||
+       event->type() == ui::EventType::kGestureScrollBegin)) {
+    interaction_callback_.Run();
+  }
+  views::View::OnGestureEvent(event);
+}
+
+bool GlicLoadingPlaceholderView::OnKeyPressed(const ui::KeyEvent& event) {
+  if (interaction_callback_ && IsDirectPanelKeyInteraction({
+                                   .key_code = event.key_code(),
+                                   .has_ctrl = event.IsControlDown(),
+                                   .has_alt = event.IsAltDown(),
+                                   .has_meta = event.IsCommandDown(),
+                                   .has_shift = event.IsShiftDown(),
+                                   .has_altgr = event.IsAltGrDown(),
+                               })) {
+    interaction_callback_.Run();
+  }
+  return views::View::OnKeyPressed(event);
 }
 
 void GlicLoadingPlaceholderView::AnimationEnded(
