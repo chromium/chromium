@@ -185,6 +185,7 @@
 }
 
 #screenshotMenu::part(dialog) {
+  cursor: default;
   min-width: 320px;
 }
 
