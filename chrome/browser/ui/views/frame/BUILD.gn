@@ -2466,6 +2466,7 @@ source_set("browser_tests") {
       "//chromeos/ui/frame:test_support",
       "//components/account_id:test_support",
       "//ui/events:test_support",
+      "//ui/wm",
     ]
   }
   if (is_chromeos) {
