@@ -22,6 +22,13 @@ const CGFloat kTrailingButtonIconPointSizeMedium = 15.0f;
 /// Size of the dot shown in the trailing button.
 const CGFloat kTrailingButtonDotPointSize = 8.0f;
 
+/// Whether the button gets the append arrow's size for `type`, so that the
+/// icon is centered where the arrow is on other rows.
+bool UsesAppendArrowSize(TrailingIconType type) {
+  return type == TrailingIconType::kDot ||
+         type == TrailingIconType::kNavigationArrow;
+}
+
 }  // namespace
 
 @implementation OmniboxPopupRowTrailingButton {
@@ -63,11 +70,9 @@ const CGFloat kTrailingButtonDotPointSize = 8.0f;
 #pragma mark - UIView
 
 - (CGSize)intrinsicContentSize {
-  if (self.trailingIconType != TrailingIconType::kDot) {
+  if (!UsesAppendArrowSize(self.trailingIconType)) {
     return [super intrinsicContentSize];
   }
-  // The dot gets the append arrow's size, so that it is centered where the
-  // arrow is on other rows.
   CGFloat multiplier = OmniboxPopupRowContentSizeMultiplierForCategory(
       self.traitCollection.preferredContentSizeCategory);
   UIImage* appendArrow = SymbolWithPointSize(
@@ -77,11 +82,11 @@ const CGFloat kTrailingButtonDotPointSize = 8.0f;
 
 - (void)layoutSubviews {
   [super layoutSubviews];
-  if (self.trailingIconType != TrailingIconType::kDot ||
+  if (!UsesAppendArrowSize(self.trailingIconType) ||
       CGRectIsEmpty(self.bounds)) {
     return;
   }
-  // Keep the dot image unstretched even if UIButton shrinks its content rect
+  // Keep the icon unstretched even if UIButton shrinks its content rect
   // vertically across cell reuse.
   CGSize imageSize = self.currentImage.size;
   if (imageSize.width > 0 && imageSize.height > 0) {
@@ -139,6 +144,15 @@ const CGFloat kTrailingButtonDotPointSize = 8.0f;
         self.accessibilityIdentifier =
             kOmniboxPopupRowSwitchTabAccessibilityIdentifier;
         break;
+      case TrailingIconType::kNavigationArrow:
+        icon = SymbolWithPointSize(
+            SymbolChevronForward,
+            kTrailingButtonIconPointSizeMedium * multiplier);
+        self.accessibilityIdentifier = nil;
+        // The arrow is only an indicator. Taps on it go to the row, which opens
+        // the suggestion.
+        self.userInteractionEnabled = NO;
+        break;
       case TrailingIconType::kDot:
         icon = SymbolWithPointSize(SymbolCircleFill,
                                    kTrailingButtonDotPointSize * multiplier);
@@ -149,9 +163,13 @@ const CGFloat kTrailingButtonDotPointSize = 8.0f;
         break;
     }
 
-    // `imageWithHorizontallyFlippedOrientation` is flipping the icon
-    // automatically when the UI is RTL/LTR.
-    icon = [icon imageWithHorizontallyFlippedOrientation];
+    // `kNavigationArrow` already gets flipped based on the text
+    // directionality.
+    if (self.trailingIconType != TrailingIconType::kNavigationArrow) {
+      // `imageWithHorizontallyFlippedOrientation` is flipping the icon
+      // automatically when the UI is RTL/LTR.
+      icon = [icon imageWithHorizontallyFlippedOrientation];
+    }
     icon = [icon imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
 
     [self setImage:icon forState:UIControlStateNormal];

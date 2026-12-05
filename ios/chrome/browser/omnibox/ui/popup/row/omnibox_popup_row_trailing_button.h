@@ -16,6 +16,9 @@ enum class TrailingIconType {
   kRefineQuery,
   /// Open existing tab icon type.
   kOpenExistingTab,
+  /// Navigation arrow icon type. The arrow is only an indicator and isn't
+  /// tappable.
+  kNavigationArrow,
   /// Dot icon type. The dot is only an indicator and isn't tappable.
   kDot,
 };

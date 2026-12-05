@@ -547,6 +547,50 @@ public class BasicSuggestionProcessorUnitTest {
     }
 
     @Test
+    public void navigationArrow_replacesRefineButton() {
+        mProcessor.onNativeInitialized();
+        var template =
+                SuggestTemplateInfo.newBuilder()
+                        .setActionIcon(SuggestTemplateInfo.ActionIconType.NAVIGATION_ARROW)
+                        .build();
+        mSuggestion =
+                createSuggestionBuilder(OmniboxSuggestionType.SEARCH_SUGGEST, "query")
+                        .setIsSearch(true)
+                        .setSerializedSuggestTemplate(template.toByteArray())
+                        .build();
+        mModel = mProcessor.createModel();
+        mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
+
+        // Nothing on the right reacts to taps, so tapping the arrow opens the suggestion.
+        assertNull(mModel.get(BaseSuggestionViewProperties.ACTION_BUTTONS));
+        OmniboxDrawableState arrow = mModel.get(BaseSuggestionViewProperties.END_ICON);
+        assertNotNull(arrow);
+        assertEquals(R.drawable.outline_chevron_right_24dp, arrow.resourceIdForTesting);
+        assertTrue(arrow.allowTint);
+    }
+
+    @Test
+    public void navigationArrow_shownForNonRefineableSuggestions() {
+        mProcessor.onNativeInitialized();
+        var template =
+                SuggestTemplateInfo.newBuilder()
+                        .setActionIcon(SuggestTemplateInfo.ActionIconType.NAVIGATION_ARROW)
+                        .build();
+        mSuggestion =
+                createSuggestionBuilder(OmniboxSuggestionType.SEARCH_WHAT_YOU_TYPED, "query")
+                        .setIsSearch(true)
+                        .setSerializedSuggestTemplate(template.toByteArray())
+                        .build();
+        assertFalse(mSuggestion.isRefineable());
+        mModel = mProcessor.createModel();
+        mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
+
+        OmniboxDrawableState arrow = mModel.get(BaseSuggestionViewProperties.END_ICON);
+        assertNotNull(arrow);
+        assertEquals(R.drawable.outline_chevron_right_24dp, arrow.resourceIdForTesting);
+    }
+
+    @Test
     public void refineIcon_notShownForQueryTiles() {
         createSearchSuggestion(OmniboxSuggestionType.TILE_SUGGESTION, "Music");
         PropertyModel model = mProcessor.createModel();
