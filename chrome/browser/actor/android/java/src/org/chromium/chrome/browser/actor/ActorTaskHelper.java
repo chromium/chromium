@@ -9,6 +9,7 @@ import android.view.WindowManager;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
@@ -118,9 +119,12 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
                                 mActivity.findViewById(android.R.id.content).getHeight());
             }
         } else {
+            // Headless (tabless) tasks do not belong to any window's TabModelSelector, so pause
+            // all running tasks once no Chrome activity remains visible.
+            boolean noVisibleActivities = !ApplicationStatus.hasVisibleActivities();
             forEachRunningTask(
                     task -> {
-                        if (isTaskInCurrentWindow(task)) {
+                        if (isTaskInCurrentWindow(task) || noVisibleActivities) {
                             task.pause();
                         }
                     });
@@ -177,9 +181,14 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
      */
     public void destroy() {
         if (!ActorUtils.isBackgroundActuationEnabled()) {
+            // Headless (tabless) tasks do not belong to any window's TabModelSelector, so stop
+            // windowless active tasks only when the last Chrome window is closing.
+            boolean isLastWindowClosing = isLastWindowClosing();
             forEachActiveTask(
                     task -> {
-                        if (isTaskInCurrentWindow(task) && mActorService != null) {
+                        if ((isTaskInCurrentWindow(task)
+                                        || (isLastWindowClosing && task.getTabs().isEmpty()))
+                                && mActorService != null) {
                             mActorService.stopTask(task.getId(), StoppedReason.SHUTDOWN);
                         }
                     });
@@ -198,6 +207,17 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
             mActivity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             mKeepScreenOn = false;
         }
+    }
+
+    private boolean isLastWindowClosing() {
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (activity != mActivity
+                    && !activity.isFinishing()
+                    && ApplicationStatus.getStateForActivity(activity) != ActivityState.DESTROYED) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private @Nullable Tab getCurrentActingTab() {

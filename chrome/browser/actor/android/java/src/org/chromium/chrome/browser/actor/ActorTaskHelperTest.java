@@ -727,4 +727,101 @@ public class ActorTaskHelperTest {
 
         verify(manager, never()).resendWorkingNotifications();
     }
+
+    @Test
+    public void testOnStop_BackgroundActuationDisabled_WindowlessTaskPausedWhenNoVisibleActivity() {
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mActorTask));
+        when(mActorTask.getState()).thenReturn(ActorTaskState.ACTING);
+        when(mActorTask.getTabs()).thenReturn(Collections.emptySet());
+
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
+
+        mActorTaskHelper.onStopWithNative();
+
+        verify(mActorTask).pause();
+    }
+
+    @Test
+    public void
+            testOnStop_BackgroundActuationDisabled_WindowlessTaskNotPausedWhenActivityVisible() {
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mActorTask));
+        when(mActorTask.getState()).thenReturn(ActorTaskState.ACTING);
+        when(mActorTask.getTabs()).thenReturn(Collections.emptySet());
+
+        Activity otherActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        ApplicationStatus.onStateChangeForTesting(otherActivity, ActivityState.RESUMED);
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
+
+        try {
+            mActorTaskHelper.onStopWithNative();
+            verify(mActorTask, never()).pause();
+        } finally {
+            ApplicationStatus.onStateChangeForTesting(otherActivity, ActivityState.DESTROYED);
+        }
+    }
+
+    @Test
+    public void
+            testDestroy_BackgroundActuationDisabled_WindowlessTaskStoppedWhenLastWindowClosing() {
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mActorTask));
+        when(mActorTask.getId()).thenReturn(42);
+        when(mActorTask.getTabs()).thenReturn(Collections.emptySet());
+
+        // destroy() runs before super.onDestroy() updates ApplicationStatus, so mActivity is still
+        // STOPPED.
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
+
+        mActorTaskHelper.destroy();
+
+        verify(mActorService).stopTask(42, StoppedReason.SHUTDOWN);
+    }
+
+    @Test
+    public void
+            testDestroy_BackgroundActuationDisabled_WindowlessTaskNotStoppedWhenActivityVisible() {
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mActorTask));
+        when(mActorTask.getTabs()).thenReturn(Collections.emptySet());
+
+        Activity otherActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        ApplicationStatus.onStateChangeForTesting(otherActivity, ActivityState.RESUMED);
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
+
+        try {
+            mActorTaskHelper.destroy();
+            verify(mActorService, never()).stopTask(anyInt(), anyInt());
+        } finally {
+            ApplicationStatus.onStateChangeForTesting(otherActivity, ActivityState.DESTROYED);
+        }
+    }
+
+    @Test
+    public void
+            testDestroy_BackgroundActuationDisabled_WindowlessTaskNotStoppedWhenOtherWindowStopped() {
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mActorTask));
+        when(mActorTask.getTabs()).thenReturn(Collections.emptySet());
+
+        Activity otherActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        ApplicationStatus.onStateChangeForTesting(otherActivity, ActivityState.STOPPED);
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
+
+        try {
+            mActorTaskHelper.destroy();
+            verify(mActorService, never()).stopTask(anyInt(), anyInt());
+        } finally {
+            ApplicationStatus.onStateChangeForTesting(otherActivity, ActivityState.DESTROYED);
+        }
+    }
+
+    @Test
+    public void testDestroy_BackgroundActuationDisabled_OtherWindowTabTaskNotStopped() {
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mActorTask));
+        when(mActorTask.getTabs()).thenReturn(Collections.singleton(99));
+        when(mTabModelSelector.getTabById(99)).thenReturn(null);
+
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.DESTROYED);
+
+        mActorTaskHelper.destroy();
+
+        verify(mActorService, never()).stopTask(anyInt(), anyInt());
+    }
 }
