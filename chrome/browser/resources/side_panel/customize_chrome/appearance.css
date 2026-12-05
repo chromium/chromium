@@ -153,6 +153,11 @@ cr-theme-color-picker {
   .floating-button {
     border-radius: 12px;
     flex-shrink: 1;
+<if expr="is_android">
+    /* Clank's TextMediumThick. cr-button already uses weight 500 and a 20px
+     * line height. */
+    font-size: 14px;
+</if>
     height: auto;
     min-height: 40px;
   }
