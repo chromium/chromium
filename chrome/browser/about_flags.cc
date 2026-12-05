@@ -13822,6 +13822,13 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kAgentsDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kAgents)},
 
+#if BUILDFLAG(IS_ANDROID)
+    {"android-account-profile-mapper",
+     flag_descriptions::kAndroidAccountProfileMapperName,
+     flag_descriptions::kAndroidAccountProfileMapperDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(switches::kAndroidAccountProfileMapper)},
+#endif  // BUILDFLAG(IS_ANDROID)
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

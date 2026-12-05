@@ -342,6 +342,11 @@
     "expiry_milestone": 165
   },
   {
+    "name": "android-account-profile-mapper",
+    "owners": [ "samarchehade@google.com", "chrome-signin-mobile-team@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "android-adaptive-frame-rate",
     "owners": [ "boliu@chromium.org", "//components/viz/OWNERS" ],
     "expiry_milestone": 180

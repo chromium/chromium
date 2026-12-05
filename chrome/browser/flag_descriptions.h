@@ -5299,6 +5299,12 @@ inline constexpr char kAlwaysDrawCompositedToolbarHairlineName[] =
 inline constexpr char kAlwaysDrawCompositedToolbarHairlineDescription[] =
     "If enabled, the toolbar hairline's composited layer will remain visible.";
 
+inline constexpr char kAndroidAccountProfileMapperName[] =
+    "Android account profile mapper";
+inline constexpr char kAndroidAccountProfileMapperDescription[] =
+    "Makes the accounts on the device reach each profile through a "
+    "browser-wide AccountProfileMapper.";
+
 inline constexpr char kAndroidAnimatedProgressBarInBrowserName[] =
     "Animate composited progress bar with browser frames.";
 inline constexpr char kAndroidAnimatedProgressBarInBrowserDescription[] =
