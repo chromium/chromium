@@ -9,9 +9,11 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/lazy_instance.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -33,7 +35,8 @@ class CommandLine;
 
 namespace content {
 class BrowserContext;
-}
+class WebContents;
+}  // namespace content
 
 namespace url {
 class Origin;
@@ -52,6 +55,7 @@ class ExtensionsAPIClient;
 class ProcessManagerDelegate;
 class SafeBrowsingDelegate;
 class ScopedBrowserContextKeepAlive;
+class ServiceWorkerStartupDeferral;
 class UserScriptListener;
 
 // Implementation of BrowserClient for Chrome, which includes
@@ -88,6 +92,9 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
       const ChromeExtensionsBrowserClient&) = delete;
 
   ~ChromeExtensionsBrowserClient() override;
+
+  // Returns the single instance of `ChromeExtensionsBrowserClient`, or nullptr.
+  static ChromeExtensionsBrowserClient* Get();
 
   // ExtensionsBrowserClient overrides:
   void Init() override;
@@ -352,6 +359,24 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
   bool IsLazyKeyedServiceInstantiationEnabled() const override;
   bool IsLazySocketAndUsbKeyedServiceInstantiationEnabled() const override;
   bool IsLazyChromeOSResourceKeyedServiceInstantiationEnabled() const override;
+  bool IsDeferringServiceWorkerStartup() const override;
+  [[nodiscard]] base::CallbackListSubscription
+  RegisterOnServiceWorkerStartupDeferralComplete(
+      base::OnceClosure callback) override;
+
+  // Arms one-shot extension service worker startup deferral with a failsafe
+  // timeout of `timeout` (restarted once initial tab monitoring begins).
+  // No-op when `kDeferExtensionServiceWorkerStartup` is disabled, on
+  // subsequent calls after arming, or with a non-positive `timeout`.
+  void ArmServiceWorkerStartupDeferral(base::TimeDelta timeout);
+
+  // Observes `web_contents` (may be null) and ends startup deferral on its
+  // first visually non-empty paint, destruction, or timeout. Passing nullptr
+  // or an already-painted or being-destroyed `web_contents` completes deferral
+  // immediately. No-op if deferral is not currently active or already
+  // monitoring a `WebContents`.
+  void MonitorFirstWebContentsPaintForStartupDeferral(
+      content::WebContents* web_contents);
 
   void SetAPIClientForTest(std::unique_ptr<ExtensionsAPIClient> client);
 
@@ -363,6 +388,8 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
 
  private:
   friend struct base::LazyInstanceTraitsBase<ChromeExtensionsBrowserClient>;
+
+  void TearDownServiceWorkerStartupDeferral();
 
   void AddAPIActionOrEventToActivityLog(
       content::BrowserContext* browser_context,
@@ -392,6 +419,12 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
   scoped_refptr<EventRouterForwarder> event_router_forwarder_;
 
   base::OnceClosure on_clear_back_forward_cache_for_test_;
+
+  // False once startup deferral arming has been attempted or teardown has
+  // started, preventing arming more than once or during shutdown.
+  bool can_arm_service_worker_startup_deferral_ = true;
+  std::unique_ptr<ServiceWorkerStartupDeferral>
+      service_worker_startup_deferral_;
 };
 
 }  // namespace extensions

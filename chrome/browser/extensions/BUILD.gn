@@ -1832,9 +1832,12 @@ source_set("chrome_extensions_browser_client") {
   sources = [
     "chrome_extensions_browser_client.cc",
     "chrome_extensions_browser_client.h",
+    "service_worker_startup_deferral.cc",
+    "service_worker_startup_deferral.h",
   ]
 
   deps = [
+    "//base",
     "//chrome/browser:browser_process",
     "//chrome/browser/app_mode",
     "//chrome/browser/content_settings:content_settings_factory",
@@ -1868,6 +1871,8 @@ source_set("chrome_extensions_browser_client") {
     "//components/safe_browsing/core/browser:safe_browsing_metrics_collector",
     "//components/sessions",
     "//components/update_client",
+    "//content/public/browser",
+    "//extensions/browser",
     "//extensions/browser:crx_installer",
     "//extensions/browser:keepalive",
     "//extensions/browser/api/content_settings",
@@ -1884,7 +1889,6 @@ source_set("chrome_extensions_browser_client") {
       "//chrome/common",
       "//components/signin/core/browser",
       "//components/version_info",
-      "//extensions/browser",
       "//extensions/browser/kiosk",
     ]
   } else {
@@ -2055,6 +2059,7 @@ source_set("unit_tests") {
     "permissions_based_management_policy_provider_unittest.cc",
     "policy_handlers_unittest.cc",
     "profile_util_unittest.cc",
+    "service_worker_startup_deferral_unittest.cc",
     "shared_module_service_unittest.cc",
     "standard_management_policy_provider_unittest.cc",
     "sync/account_extension_tracker_unittest.cc",
@@ -2073,6 +2078,7 @@ source_set("unit_tests") {
   ]
 
   deps = [
+    ":chrome_extensions_browser_client",
     ":extensions",
     ":test_support",
     "//base",

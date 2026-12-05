@@ -8,7 +8,12 @@
 #include <optional>
 #include <utility>
 
+#include "base/callback_list.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -63,6 +68,7 @@
 #include "chrome/browser/extensions/install_verifier_factory.h"
 #include "chrome/browser/extensions/pref_mapping.h"
 #include "chrome/browser/extensions/profile_util.h"
+#include "chrome/browser/extensions/service_worker_startup_deferral.h"
 #include "chrome/browser/extensions/shared_module_service_factory.h"
 #include "chrome/browser/extensions/tab_helper.h"
 #include "chrome/browser/extensions/updater/chrome_update_client_config.h"
@@ -147,6 +153,7 @@
 #include "extensions/browser/screenshot_access.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/browser/url_request_util.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/extension_urls.h"
 #include "extensions/common/features/feature_channel.h"
@@ -190,6 +197,8 @@ constexpr std::string_view kJsonUrlPath = "/service/update2/json";
 // If true, the extensions client will behave as though there is always a
 // new chrome update.
 bool g_did_chrome_update_for_testing = false;
+
+ChromeExtensionsBrowserClient* g_chrome_extensions_browser_client = nullptr;
 
 class ChromeScopedBrowserContextKeepAlive
     : public ScopedBrowserContextKeepAlive {
@@ -294,6 +303,8 @@ ChromeExtensionsBrowserClient::ChromeExtensionsBrowserClient()
           std::make_unique<ChromeComponentExtensionResourceManager>()),
       api_client_(std::make_unique<ChromeExtensionsAPIClient>()),
       event_router_forwarder_(base::MakeRefCounted<EventRouterForwarder>()) {
+  CHECK(!g_chrome_extensions_browser_client);
+  g_chrome_extensions_browser_client = this;
   AddAPIProvider(std::make_unique<CoreExtensionsBrowserAPIProvider>());
   AddAPIProvider(std::make_unique<ChromeExtensionsBrowserAPIProvider>());
   // This ensures transformers are only registered once. This is required
@@ -305,7 +316,15 @@ ChromeExtensionsBrowserClient::ChromeExtensionsBrowserClient()
   SetCurrentChannel(chrome::GetChannel());
 }
 
-ChromeExtensionsBrowserClient::~ChromeExtensionsBrowserClient() = default;
+ChromeExtensionsBrowserClient::~ChromeExtensionsBrowserClient() {
+  CHECK_EQ(g_chrome_extensions_browser_client, this);
+  g_chrome_extensions_browser_client = nullptr;
+}
+
+// static
+ChromeExtensionsBrowserClient* ChromeExtensionsBrowserClient::Get() {
+  return g_chrome_extensions_browser_client;
+}
 
 bool ChromeExtensionsBrowserClient::IsShuttingDown() {
   return g_browser_process->IsShuttingDown();
@@ -1422,9 +1441,55 @@ bool ChromeExtensionsBrowserClient::
 #endif
 }
 
+bool ChromeExtensionsBrowserClient::IsDeferringServiceWorkerStartup() const {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  return service_worker_startup_deferral_ &&
+         service_worker_startup_deferral_->is_deferring();
+}
+
+base::CallbackListSubscription
+ChromeExtensionsBrowserClient::RegisterOnServiceWorkerStartupDeferralComplete(
+    base::OnceClosure callback) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  CHECK(IsDeferringServiceWorkerStartup());
+  return service_worker_startup_deferral_->RegisterCallback(
+      std::move(callback));
+}
+
+void ChromeExtensionsBrowserClient::ArmServiceWorkerStartupDeferral(
+    base::TimeDelta timeout) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!can_arm_service_worker_startup_deferral_ ||
+      !base::FeatureList::IsEnabled(
+          extensions_features::kDeferExtensionServiceWorkerStartup)) {
+    return;
+  }
+  can_arm_service_worker_startup_deferral_ = false;
+  if (!timeout.is_positive()) {
+    return;
+  }
+  service_worker_startup_deferral_ =
+      std::make_unique<ServiceWorkerStartupDeferral>(timeout);
+}
+
+void ChromeExtensionsBrowserClient::
+    MonitorFirstWebContentsPaintForStartupDeferral(
+        content::WebContents* web_contents) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!service_worker_startup_deferral_) {
+    return;
+  }
+  service_worker_startup_deferral_->MonitorWebContents(web_contents);
+}
+
 void ChromeExtensionsBrowserClient::SetAPIClientForTest(
     std::unique_ptr<ExtensionsAPIClient> client) {
   api_client_ = std::move(client);
+}
+
+void ChromeExtensionsBrowserClient::TearDownServiceWorkerStartupDeferral() {
+  can_arm_service_worker_startup_deferral_ = false;
+  service_worker_startup_deferral_.reset();
 }
 
 }  // namespace extensions

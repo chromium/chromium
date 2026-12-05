@@ -72,6 +72,7 @@ void ChromeExtensionsBrowserClient::Init() {
 }
 
 void ChromeExtensionsBrowserClient::StartTearDown() {
+  TearDownServiceWorkerStartupDeferral();
   user_script_listener_->StartTearDown();
 }
 
