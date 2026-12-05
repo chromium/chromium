@@ -58,7 +58,8 @@ void ViewsTestBase::SetUp() {
                                   base::Unretained(this));
   }
   test_helper_ = std::make_unique<ScopedViewsTestHelper>(
-      std::move(views_delegate_for_setup_), std::move(factory));
+      std::move(views_delegate_for_setup_), std::move(factory),
+      std::move(views_test_helper_for_setup_));
 }
 
 void ViewsTestBase::TearDown() {

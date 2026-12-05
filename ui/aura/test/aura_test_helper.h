@@ -51,35 +51,36 @@ class AuraTestHelper {
   AuraTestHelper(const AuraTestHelper&) = delete;
   AuraTestHelper& operator=(const AuraTestHelper&) = delete;
 
-  virtual ~AuraTestHelper();
+  ~AuraTestHelper();
 
   // Returns the current AuraTestHelper, or nullptr if it's not alive.
   static AuraTestHelper* GetInstance();
 
   // Creates and initializes (shows and sizes) the RootWindow for use in tests.
-  // This implementation does not create a task environment, but subclasses may
-  // choose to do so.
-  virtual void SetUp();
+  // This implementation does not create a task environment.
+  void SetUp();
 
   // Destroys the window, Env, and most other objects.  This will be called
   // automatically on destruction if it is not called manually earlier.
-  virtual void TearDown();
+  void TearDown();
 
   // Flushes message loop.
   void RunAllPendingInMessageLoop();
 
-  virtual Window* GetContext();
-  virtual WindowTreeHost* GetHost();
-  virtual TestScreen* GetTestScreen();
-  virtual client::FocusClient* GetFocusClient();
-  virtual client::CaptureClient* GetCaptureClient();
+  // May only be called after `SetUp()` and before `TearDown()`. Environments
+  // that manage their own root window/screen (such as AshTestHelper) skip
+  // `SetUp()` and must not call these, or will result in CHECK failure.
+  Window* GetContext();
+  WindowTreeHost* GetHost();
+  TestScreen* GetTestScreen();
+  client::FocusClient* GetFocusClient();
+  client::CaptureClient* GetCaptureClient();
 
   static constexpr gfx::Size kDefaultHostSize{800, 600};
 
   Env* GetEnv();
 
- protected:
-  // May only be called between SetUp() and TearDown().
+  // May only be called before TearDown().
   ui::ContextFactory* GetContextFactory();
 
  private:

@@ -9,6 +9,7 @@
 
 #include <concepts>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "ash/shell_delegate.h"
@@ -93,7 +94,7 @@ class ScopedFakeStatisticsProvider;
 
 // A helper class that does common initialization required for Ash. Creates a
 // root window and an ash::Shell instance with a test delegate.
-class AshTestHelper : public aura::test::AuraTestHelper {
+class AshTestHelper {
  public:
   // Parameters for `SetUp()`. This is an aggregate, so designated initializers
   // can be used, e.g.:
@@ -125,6 +126,9 @@ class AshTestHelper : public aura::test::AuraTestHelper {
     // TestingBrowserProcess, and tests under //ash (e.g. via AshTestBase) or
     // //components need to create and own it.
     raw_ptr<PrefService> local_state = nullptr;
+
+    // ContextFactory for the compositor. If null, a default one is created.
+    raw_ptr<ui::ContextFactory> context_factory = nullptr;
 
     // Passed to `UserSessionTestEnvironment` created during `SetUp()`, e.g. to
     // integrate with ProfileManager. Must not be set if
@@ -160,29 +164,19 @@ class AshTestHelper : public aura::test::AuraTestHelper {
   // Instantiates/destroys an AshTestHelper. This can happen in a
   // single-threaded phase without a backing task environment or ViewsDelegate,
   // and must not create those lest the caller wish to do so.
-  explicit AshTestHelper(ui::ContextFactory* context_factory = nullptr);
+  AshTestHelper();
 
   AshTestHelper(const AshTestHelper&) = delete;
   AshTestHelper& operator=(const AshTestHelper&) = delete;
 
-  ~AshTestHelper() override;
+  ~AshTestHelper();
 
-  // Not supported, because InitParams::local_state is required. Use
-  // SetUp(InitParams) below instead. Subclasses used via the
-  // aura::test::AuraTestHelper interface (e.g. by views::ViewsTestHelperAura)
-  // need to override this to give LocalState.
-  void SetUp() override;
+  aura::Window* GetContext();
+  aura::WindowTreeHost* GetHost();
 
   // Tears down everything but the Screen instance, which some tests access
-  // after this point.  This will be called automatically on destruction if it
-  // is not called manually earlier.
-  void TearDown() override;
-
-  aura::Window* GetContext() override;
-  aura::WindowTreeHost* GetHost() override;
-  aura::TestScreen* GetTestScreen() override;
-  aura::client::FocusClient* GetFocusClient() override;
-  aura::client::CaptureClient* GetCaptureClient() override;
+  // after this point.
+  void TearDown();
 
   // Creates the ash::Shell and performs associated initialization according
   // to |init_params|.  When this function returns it guarantees a task
@@ -265,6 +259,11 @@ class AshTestHelper : public aura::test::AuraTestHelper {
   class FlossDBusManagerInitializer;
   class PowerPolicyControllerInitializer;
   class ScopedInputMethodManagerHolder;
+
+  // Provides `aura::Env`, `ui::ContextFactory` and `wm::WMState`. As in
+  // production, they are created before `Shell` (in `SetUp()`) and destroyed
+  // after it (in `TearDown()`).
+  std::optional<aura::test::AuraTestHelper> aura_test_helper_;
 
   // Must be constructed so that `base::SystemMonitor::Get()` returns a valid
   // instance.

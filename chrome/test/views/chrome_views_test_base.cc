@@ -17,27 +17,44 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/test/ash_test_helper.h"
+#include "ash/test/ash_test_views_delegate.h"
 #include "chrome/test/base/testing_browser_process.h"
-#include "ui/views/test/views_test_helper_aura.h"
+#include "ui/views/test/views_test_helper.h"
 #endif
 
 namespace {
 
 #if BUILDFLAG(IS_CHROMEOS)
-// AshTestHelper using LocalState of TestingBrowserProcess.
-class ChromeViewsAshTestHelper : public ash::AshTestHelper {
+// ViewsTestHelper implementation for ChromeOS Ash tests using LocalState of
+// TestingBrowserProcess.
+class ChromeViewsAshTestHelper : public views::ViewsTestHelper {
  public:
-  // ash::AshTestHelper:
+  ChromeViewsAshTestHelper() = default;
+  ChromeViewsAshTestHelper(const ChromeViewsAshTestHelper&) = delete;
+  ChromeViewsAshTestHelper& operator=(const ChromeViewsAshTestHelper&) = delete;
+  ~ChromeViewsAshTestHelper() override = default;
+
+  // views::ViewsTestHelper:
+  std::unique_ptr<views::TestViewsDelegate> GetFallbackTestViewsDelegate()
+      override {
+    return std::make_unique<ash::AshTestViewsDelegate>();
+  }
+
   void SetUp() override {
-    ash::AshTestHelper::SetUp(
-        {.users = InitParams::DefaultUsers(),
+    ash_test_helper_.SetUp(
+        {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
          .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
   }
-};
 
-std::unique_ptr<aura::test::AuraTestHelper> MakeTestHelper() {
-  return std::make_unique<ChromeViewsAshTestHelper>();
-}
+  void TearDown() override { ash_test_helper_.TearDown(); }
+
+  gfx::NativeWindow GetContext() override {
+    return ash_test_helper_.GetContext();
+  }
+
+ private:
+  ash::AshTestHelper ash_test_helper_;
+};
 #endif
 
 }  // namespace
@@ -52,7 +69,7 @@ ChromeViewsTestBase::~ChromeViewsTestBase() = default;
 
 void ChromeViewsTestBase::SetUp() {
 #if BUILDFLAG(IS_CHROMEOS)
-  views::ViewsTestHelperAura::SetAuraTestHelperFactory(&MakeTestHelper);
+  set_views_test_helper(std::make_unique<ChromeViewsAshTestHelper>());
 #endif
 
   views::ViewsTestBase::SetUp();
@@ -77,10 +94,6 @@ void ChromeViewsTestBase::SetUp() {
 
 void ChromeViewsTestBase::TearDown() {
   WebUIContentsPreloadManager::GetInstance()->ReenableNavigationForTesting();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  views::ViewsTestHelperAura::SetAuraTestHelperFactory(nullptr);
-#endif
 
   ui::ColorProviderManager::ResetForTesting();
 

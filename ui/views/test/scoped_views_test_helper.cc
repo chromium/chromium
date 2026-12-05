@@ -22,7 +22,10 @@ namespace views {
 
 ScopedViewsTestHelper::ScopedViewsTestHelper(
     std::unique_ptr<TestViewsDelegate> test_views_delegate,
-    std::optional<ViewsDelegate::NativeWidgetFactory> factory) {
+    std::optional<ViewsDelegate::NativeWidgetFactory> factory,
+    std::unique_ptr<ViewsTestHelper> test_helper)
+    : test_helper_(test_helper ? std::move(test_helper)
+                               : ViewsTestHelper::Create()) {
   test_views_delegate_ = test_views_delegate
                              ? std::move(test_views_delegate)
                              : test_helper_->GetFallbackTestViewsDelegate();

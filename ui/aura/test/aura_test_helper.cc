@@ -211,22 +211,27 @@ void AuraTestHelper::RunAllPendingInMessageLoop() {
 }
 
 Window* AuraTestHelper::GetContext() {
-  return host_ ? host_->window() : nullptr;
+  CHECK(host_);
+  return host_->window();
 }
 
 WindowTreeHost* AuraTestHelper::GetHost() {
+  CHECK(host_);
   return host_.get();
 }
 
 TestScreen* AuraTestHelper::GetTestScreen() {
+  CHECK(test_screen_);
   return test_screen_.get();
 }
 
 client::FocusClient* AuraTestHelper::GetFocusClient() {
+  CHECK(focus_client_);
   return focus_client_.get();
 }
 
 client::CaptureClient* AuraTestHelper::GetCaptureClient() {
+  CHECK(capture_client_);
   return capture_client_.get();
 }
 

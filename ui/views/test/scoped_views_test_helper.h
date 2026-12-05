@@ -26,7 +26,8 @@ class ScopedViewsTestHelper {
   // Initialize with the given TestViewsDelegate instance.
   explicit ScopedViewsTestHelper(
       std::unique_ptr<TestViewsDelegate> test_views_delegate = nullptr,
-      std::optional<ViewsDelegate::NativeWidgetFactory> factory = std::nullopt);
+      std::optional<ViewsDelegate::NativeWidgetFactory> factory = std::nullopt,
+      std::unique_ptr<ViewsTestHelper> test_helper = nullptr);
   ScopedViewsTestHelper(const ScopedViewsTestHelper&) = delete;
   ScopedViewsTestHelper& operator=(const ScopedViewsTestHelper&) = delete;
   ~ScopedViewsTestHelper();
@@ -55,7 +56,7 @@ class ScopedViewsTestHelper {
   // and the delegate owns objects like the layout provider that may be accessed
   // when the run loop spins.
   std::unique_ptr<TestViewsDelegate> test_views_delegate_;
-  std::unique_ptr<ViewsTestHelper> test_helper_ = ViewsTestHelper::Create();
+  std::unique_ptr<ViewsTestHelper> test_helper_;
 };
 
 }  // namespace views
