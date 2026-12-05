@@ -552,6 +552,7 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/customtabs/TranslucentCustomTabActivity.java",
   "java/src/org/chromium/chrome/browser/customtabs/TwaOfflineDataProvider.java",
   "java/src/org/chromium/chrome/browser/customtabs/apptabs/AppTabsPlaceholder.java",
+  "java/src/org/chromium/chrome/browser/customtabs/apptabs/TabbedCctServiceApi.java",
   "java/src/org/chromium/chrome/browser/customtabs/apptabs/TabbedCctUiConfig.java",
   "java/src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityNavigationController.java",
   "java/src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityTabController.java",
