@@ -56,6 +56,11 @@
   --cr-composebox-max-height: 800px;
   --cr-composebox-text-container-padding-block-start: 0;
   --cr-composebox-voice-icon-fill-color: var(--color-sys-on-surface);
+  /* The suggestion icon is 16px and is centered under the input row's 20px
+   * icon, so it ends 2px before that icon does. Use a 14px gap, not the
+   * shared style's 12px, so that suggestion text starts where the input text
+   * does: 20px + 16px + 14px == 18px + 20px + 12px. */
+  --cr-searchbox-match-text-padding-inline-start: 14px;
   --search-animated-glif-rotation-duration: 2000ms;
 
   --color-composebox-aim-chip-hover-background: var(--color-omnibox-action-icon-hover);
@@ -166,7 +171,6 @@
   --cr-composebox-icon-container-height: 40px;
   --cr-composebox-input-padding-block: 8px;
   --text-input-inline-end-spacing: 15px;
-  --text-input-inline-start-spacing: 16px;
 }
 
 cr-composebox-aim-button {
