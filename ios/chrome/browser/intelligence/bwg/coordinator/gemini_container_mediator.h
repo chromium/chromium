@@ -88,7 +88,6 @@ class GeminiSharedTabsManager;
 // Consumer for zero-state updates.
 @property(nonatomic, weak) id<GeminiZeroStateConsumer> zeroStateConsumer;
 
-// TODO(crbug.com/537719170): Mediator should be the target directly.
 // Initializes the mediator with the given dependencies.
 - (instancetype)
           initWithBrowser:(Browser*)browser
