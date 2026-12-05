@@ -3657,7 +3657,7 @@ target(_test_target_type, "net_unittests") {
     sources += [ "base/sockaddr_util_posix_unittest.cc" ]
   }
 
-  if (is_android || is_chromeos) {
+  if (is_android || is_chromeos || is_linux) {
     sources += [ "base/network_change_notifier_passive_unittest.cc" ]
   }
 

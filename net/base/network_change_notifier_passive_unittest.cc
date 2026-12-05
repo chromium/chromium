@@ -150,4 +150,181 @@ TEST_F(NetworkChangeNotifierPassiveTest, OnDNSChanged) {
   NetworkChangeNotifier::RemoveDNSObserver(&observer);
 }
 
+class MockConnectionCostObserver
+    : public NetworkChangeNotifier::ConnectionCostObserver {
+ public:
+  MOCK_METHOD(void,
+              OnConnectionCostChanged,
+              (NetworkChangeNotifier::ConnectionCost),
+              (override));
+};
+
+TEST_F(NetworkChangeNotifierPassiveTest,
+       GetConnectionCostFallsBackWhenUnknown) {
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_UNKNOWN,
+            NetworkChangeNotifier::GetConnectionType());
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_4G);
+  FastForwardUntilIdle();
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_METERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_WIFI);
+  FastForwardUntilIdle();
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            NetworkChangeNotifier::GetConnectionCost());
+}
+
+TEST_F(NetworkChangeNotifierPassiveTest, OnConnectionCostChanged) {
+  testing::StrictMock<MockConnectionCostObserver> observer;
+  NetworkChangeNotifier::AddConnectionCostObserver(&observer);
+
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_WIFI);
+  FastForwardUntilIdle();
+
+  // Setting UNMETERED on an already-unmetered connection should not notify.
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_UNMETERED);
+  FastForwardUntilIdle();
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  // Transitioning to METERED notifies once.
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_METERED));
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_METERED);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_METERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  // Duplicate METERED notification is suppressed.
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_METERED);
+  FastForwardUntilIdle();
+
+  // Transitioning back to UNMETERED notifies once.
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_UNMETERED));
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_UNMETERED);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  // Explicit UNMETERED override takes precedence over cellular fallback until
+  // cleared back to CONNECTION_COST_UNKNOWN.
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_4G);
+  FastForwardUntilIdle();
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_METERED));
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_METERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  NetworkChangeNotifier::RemoveConnectionCostObserver(&observer);
+}
+
+TEST_F(NetworkChangeNotifierPassiveTest,
+       OnConnectionChangedNotifiesFallbackCostChanges) {
+  testing::StrictMock<MockConnectionCostObserver> observer;
+  NetworkChangeNotifier::AddConnectionCostObserver(&observer);
+
+  // Initial CONNECTION_UNKNOWN falls back to UNMETERED; switching to cellular
+  // should notify observers of the fallback cost change to METERED.
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_METERED));
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_4G);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_METERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  // Switching between cellular types keeps effective cost METERED (no notify).
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_5G);
+  FastForwardUntilIdle();
+
+  // Switching back to non-cellular should notify observers of UNMETERED.
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_UNMETERED));
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_WIFI);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  // Switching between non-cellular types keeps effective cost UNMETERED.
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_NONE);
+  FastForwardUntilIdle();
+
+  NetworkChangeNotifier::RemoveConnectionCostObserver(&observer);
+}
+
+TEST_F(NetworkChangeNotifierPassiveTest,
+       OnConnectionChangedAndCostUnknownTransitions) {
+  testing::StrictMock<MockConnectionCostObserver> observer;
+  NetworkChangeNotifier::AddConnectionCostObserver(&observer);
+
+  // Start at (CONNECTION_4G, CONNECTION_COST_UNKNOWN) -> effective METERED.
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_METERED));
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_4G);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Sequence 1: OnConnectionChanged(NONE) precedes
+  // OnConnectionCostChanged(UNKNOWN). Observers must be notified once with
+  // UNMETERED (neither dropped nor duplicated).
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_UNMETERED));
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_NONE);
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_UNMETERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  // Set (CONNECTION_WIFI, CONNECTION_COST_METERED).
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_WIFI);
+  EXPECT_CALL(observer, OnConnectionCostChanged(
+                            NetworkChangeNotifier::CONNECTION_COST_METERED));
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_METERED);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Sequence 2: OnConnectionCostChanged(UNKNOWN) precedes
+  // OnConnectionChanged(4G). Clearing the override falls back to WIFI
+  // (UNMETERED), and the subsequent cellular type change restores METERED
+  // without leaving observers desynced.
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(observer,
+                OnConnectionCostChanged(
+                    NetworkChangeNotifier::CONNECTION_COST_UNMETERED));
+    EXPECT_CALL(observer, OnConnectionCostChanged(
+                              NetworkChangeNotifier::CONNECTION_COST_METERED));
+  }
+  notifier()->OnConnectionCostChanged(
+      NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
+  notifier()->OnConnectionChanged(NetworkChangeNotifier::CONNECTION_4G);
+  FastForwardUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(NetworkChangeNotifier::CONNECTION_COST_METERED,
+            NetworkChangeNotifier::GetConnectionCost());
+
+  NetworkChangeNotifier::RemoveConnectionCostObserver(&observer);
+}
+
 }  // namespace net

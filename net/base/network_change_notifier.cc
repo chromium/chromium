@@ -570,6 +570,15 @@ bool NetworkChangeNotifier::IsConnectionCellular(ConnectionType type) {
   return is_cellular;
 }
 
+// static
+NetworkChangeNotifier::ConnectionCost
+NetworkChangeNotifier::GetFallbackConnectionCost(ConnectionType type) {
+  // This is the default non-platform specific implementation and assumes that
+  // cellular connectivity is metered and non-cellular is not.
+  return IsConnectionCellular(type) ? CONNECTION_COST_METERED
+                                    : CONNECTION_COST_UNMETERED;
+}
+
 #if !BUILDFLAG(IS_IOS)
 // static
 NetworkChangeNotifier::ConnectionType
@@ -921,12 +930,9 @@ NetworkChangeNotifier::GetNetworkInterfaceCacheInternal() const {
 
 NetworkChangeNotifier::ConnectionCost
 NetworkChangeNotifier::GetCurrentConnectionCost() {
-  // This is the default non-platform specific implementation and assumes that
-  // cellular connectivity is metered and non-cellular is not. The function can
-  // be specialized on each platform specific notifier implementation.
-  return IsConnectionCellular(GetCurrentConnectionType())
-             ? CONNECTION_COST_METERED
-             : CONNECTION_COST_UNMETERED;
+  // The function can be specialized on each platform specific notifier
+  // implementation.
+  return GetFallbackConnectionCost(GetCurrentConnectionType());
 }
 
 NetworkChangeNotifier::ConnectionSubtype

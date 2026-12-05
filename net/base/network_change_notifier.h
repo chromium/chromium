@@ -733,6 +733,11 @@ class NET_EXPORT NetworkChangeNotifier {
   static void NotifyObserversOfConnectionCostChange();
   static void NotifyObserversOfDefaultNetworkActive();
 
+  // Returns the default fallback connection cost heuristic for |type| when a
+  // platform-specific cost is unavailable (cellular is metered, non-cellular
+  // is unmetered).
+  static ConnectionCost GetFallbackConnectionCost(ConnectionType type);
+
 #if !BUILDFLAG(IS_IOS)
   // Infer connection type from |GetNetworkList|. If all network interfaces
   // have the same type, return it, otherwise return CONNECTION_UNKNOWN.

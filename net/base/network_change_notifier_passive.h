@@ -45,9 +45,14 @@ class NET_EXPORT NetworkChangeNotifierPassive : public NetworkChangeNotifier {
   void OnConnectionSubtypeChanged(
       NetworkChangeNotifier::ConnectionType connection_type,
       NetworkChangeNotifier::ConnectionSubtype connection_subtype);
+  // Passing CONNECTION_COST_UNKNOWN clears any explicit override and falls
+  // back to GetFallbackConnectionCost() based on the current connection type.
+  void OnConnectionCostChanged(
+      NetworkChangeNotifier::ConnectionCost connection_cost);
 
  protected:
   // NetworkChangeNotifier overrides.
+  NetworkChangeNotifier::ConnectionCost GetCurrentConnectionCost() override;
   NetworkChangeNotifier::ConnectionType GetCurrentConnectionType()
       const override;
   void GetCurrentMaxBandwidthAndConnectionType(
@@ -73,6 +78,9 @@ class NET_EXPORT NetworkChangeNotifierPassive : public NetworkChangeNotifier {
   static NetworkChangeNotifier::NetworkChangeCalculatorParams
   NetworkChangeCalculatorParamsPassive();
 
+  NetworkChangeNotifier::ConnectionCost GetEffectiveConnectionCostLocked() const
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
   THREAD_CHECKER(thread_checker_);
 
 #if BUILDFLAG(IS_LINUX)
@@ -82,6 +90,8 @@ class NET_EXPORT NetworkChangeNotifierPassive : public NetworkChangeNotifier {
   mutable base::Lock lock_;
   NetworkChangeNotifier::ConnectionType connection_type_ GUARDED_BY(lock_);
   double max_bandwidth_mbps_ GUARDED_BY(lock_);
+  NetworkChangeNotifier::ConnectionCost connection_cost_ GUARDED_BY(lock_) =
+      CONNECTION_COST_UNKNOWN;
 };
 
 }  // namespace net

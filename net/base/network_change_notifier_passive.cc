@@ -62,11 +62,18 @@ void NetworkChangeNotifierPassive::OnIPAddressChanged(
 void NetworkChangeNotifierPassive::OnConnectionChanged(
     NetworkChangeNotifier::ConnectionType connection_type) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  bool cost_changed = false;
   {
     base::AutoLock scoped_lock(lock_);
+    const ConnectionCost old_effective_cost =
+        GetEffectiveConnectionCostLocked();
     connection_type_ = connection_type;
+    cost_changed = GetEffectiveConnectionCostLocked() != old_effective_cost;
   }
   NetworkChangeNotifier::NotifyObserversOfConnectionTypeChange();
+  if (cost_changed) {
+    NetworkChangeNotifier::NotifyObserversOfConnectionCostChange();
+  }
 }
 
 void NetworkChangeNotifierPassive::OnConnectionSubtypeChanged(
@@ -81,6 +88,36 @@ void NetworkChangeNotifierPassive::OnConnectionSubtypeChanged(
   }
   NetworkChangeNotifier::NotifyObserversOfMaxBandwidthChange(max_bandwidth_mbps,
                                                              connection_type);
+}
+
+void NetworkChangeNotifierPassive::OnConnectionCostChanged(
+    NetworkChangeNotifier::ConnectionCost connection_cost) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  bool cost_changed = false;
+  {
+    base::AutoLock scoped_lock(lock_);
+    const ConnectionCost old_effective_cost =
+        GetEffectiveConnectionCostLocked();
+    connection_cost_ = connection_cost;
+    cost_changed = GetEffectiveConnectionCostLocked() != old_effective_cost;
+  }
+  if (cost_changed) {
+    NetworkChangeNotifier::NotifyObserversOfConnectionCostChange();
+  }
+}
+
+NetworkChangeNotifier::ConnectionCost
+NetworkChangeNotifierPassive::GetCurrentConnectionCost() {
+  base::AutoLock scoped_lock(lock_);
+  return GetEffectiveConnectionCostLocked();
+}
+
+NetworkChangeNotifier::ConnectionCost
+NetworkChangeNotifierPassive::GetEffectiveConnectionCostLocked() const {
+  if (connection_cost_ != CONNECTION_COST_UNKNOWN) {
+    return connection_cost_;
+  }
+  return GetFallbackConnectionCost(connection_type_);
 }
 
 NetworkChangeNotifier::ConnectionType
