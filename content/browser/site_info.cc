@@ -1401,7 +1401,15 @@ SiteShard SiteInfo::GetShardForUrlInfo(BrowserContext* browser_context,
     return SiteShard::kDefault;
   }
 
-  return browser_context_impl->GetShardForSite(net::SchemefulSite(url));
+  // A trailing dot shouldn't be able to move a site out of its shard: if
+  // https://foo.com is in a shard, https://foo.com. should be in the same
+  // shard. net::SchemefulSite preserves the trailing dot, so strip it before
+  // the lookup. Configured sites never have a trailing dot (see
+  // BrowserContextImpl::SetSitesForEmbedderShard()).
+  const std::optional<GURL> url_without_trailing_dot =
+      IsolatedOriginUtil::RemoveTrailingDotFromUrlIfNecessary(url);
+  return browser_context_impl->GetShardForSite(
+      net::SchemefulSite(url_without_trailing_dot.value_or(url)));
 }
 
 // static

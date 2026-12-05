@@ -185,6 +185,52 @@ IN_PROC_BROWSER_TEST_F(ShardBrowserTest, Subframes) {
   ExpectAlive(root->child_at(1)->current_frame_host());
 }
 
+// Tests that a trailing dot doesn't move a site out of its shard: subframes on
+// the dotted form of a site in the embedder shard share the embedder shard's
+// process, rather than the process of the default-shard page embedding them.
+IN_PROC_BROWSER_TEST_F(ShardBrowserTest, TrailingDot) {
+  GURL main_url(
+      GetURL("unisolated.com",
+             "/cross_site_iframe_factory.html?unisolated.com("
+             "unisolated.com.,isolated.com,isolated.com.,sub.isolated.com.)"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  ASSERT_EQ(4U, root->child_count());
+  RenderFrameHostImpl* main_rfh = root->current_frame_host();
+  RenderFrameHostImpl* unisolated_dotted_rfh =
+      root->child_at(0)->current_frame_host();
+  RenderFrameHostImpl* isolated_rfh = root->child_at(1)->current_frame_host();
+  RenderFrameHostImpl* isolated_dotted_rfh =
+      root->child_at(2)->current_frame_host();
+  RenderFrameHostImpl* isolated_sub_dotted_rfh =
+      root->child_at(3)->current_frame_host();
+
+  EXPECT_EQ(main_rfh->GetProcess(), unisolated_dotted_rfh->GetProcess());
+  EXPECT_EQ(SiteShard::kDefault, GetSiteInstanceShard(unisolated_dotted_rfh));
+
+  EXPECT_NE(main_rfh->GetProcess(), isolated_rfh->GetProcess());
+  for (RenderFrameHostImpl* rfh :
+       {isolated_dotted_rfh, isolated_sub_dotted_rfh}) {
+    EXPECT_EQ(isolated_rfh->GetSiteInstance(), rfh->GetSiteInstance());
+    EXPECT_EQ(isolated_rfh->GetProcess(), rfh->GetProcess());
+    EXPECT_EQ(SiteShard::kEmbedderSites, GetSiteInstanceShard(rfh));
+    EXPECT_EQ(SiteShard::kEmbedderSites, GetProcessShard(rfh));
+  }
+
+  // The dotted form is still a distinct origin.
+  EXPECT_NE(isolated_rfh->GetLastCommittedOrigin(),
+            isolated_dotted_rfh->GetLastCommittedOrigin());
+  EXPECT_EQ(url::Origin::Create(GetURL("isolated.com.")).Serialize(),
+            EvalJs(isolated_dotted_rfh, "location.origin"));
+
+  for (RenderFrameHostImpl* rfh :
+       {main_rfh, unisolated_dotted_rfh, isolated_rfh, isolated_dotted_rfh,
+        isolated_sub_dotted_rfh}) {
+    ExpectAlive(rfh);
+  }
+}
+
 // Tests that main frame navigations between shards swap processes, including
 // for popups which stay in the same BrowsingInstance.
 IN_PROC_BROWSER_TEST_F(ShardBrowserTest, CrossShardPopupAndNavigation) {

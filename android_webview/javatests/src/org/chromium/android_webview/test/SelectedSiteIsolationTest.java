@@ -503,6 +503,9 @@ public class SelectedSiteIsolationTest {
         assertInvalidSiteSetThrowsOnUiThread(Set.of("https://*.example.com"));
         // Credentials are not allowed.
         assertInvalidSiteSetThrowsOnUiThread(Set.of("https://user:pass@example.com"));
+        // Trailing dots are not allowed; the site without the dot covers both forms.
+        assertInvalidSiteSetThrowsOnUiThread(Set.of("https://example.com."));
+        assertInvalidSiteSetThrowsOnUiThread(Set.of("http://example.com."));
         // A set containing both valid and invalid sites should be rejected as a whole.
         assertInvalidSiteSetThrowsOnUiThread(Set.of("https://example.com", "https://example.com/"));
     }
