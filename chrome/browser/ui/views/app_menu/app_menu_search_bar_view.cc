@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -67,6 +68,8 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
   void Layout(PassKey) override;
+  bool OnMousePressed(const ui::MouseEvent& event) override;
+  void OnGestureEvent(ui::GestureEvent* event) override;
   void OnFocus() override;
   void OnBlur() override;
   bool HandleAccessibleAction(const ui::AXActionData& action_data) override;
@@ -81,6 +84,11 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   // ContentsChanged() only runs for user edits.
   void SetQuery(std::u16string_view text);
 
+  bool was_focused() const { return focus_history_ != FocusHistory::kNone; }
+  bool was_focused_by_pointer() const {
+    return focus_history_ == FocusHistory::kPointer;
+  }
+
   // Runs `callback` once per change of the query, with the final text. The
   // textfield's own text changed callbacks also run for the intermediate
   // states of an edit, such as the empty text an IME composition update
@@ -90,6 +98,12 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
       base::RepeatingClosure callback);
 
  private:
+  enum class FocusHistory {
+    kNone,
+    kNonPointer,
+    kPointer,
+  };
+
   // Empties the query and keeps the search bar focused.
   void ClearQuery();
 
@@ -106,6 +120,10 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   base::RepeatingClosureList query_changed_callbacks_;
   // The text the query changed callbacks last ran for.
   std::u16string notified_query_;
+  FocusHistory focus_history_ = FocusHistory::kNone;
+  // True while handling a mouse press or gesture so OnFocus() classifies
+  // pointer focus without leaking into later keyboard focus.
+  bool pending_pointer_focus_ = false;
 };
 
 AppMenuSearchBarView::SearchField::SearchField() {
@@ -184,8 +202,32 @@ void AppMenuSearchBarView::SearchField::Layout(PassKey) {
                                          icon_size));
 }
 
+bool AppMenuSearchBarView::SearchField::OnMousePressed(
+    const ui::MouseEvent& event) {
+  base::AutoReset<bool> pointer_focus(&pending_pointer_focus_, true);
+  const bool handled = views::Textfield::OnMousePressed(event);
+  if (HasFocus()) {
+    focus_history_ = FocusHistory::kPointer;
+  }
+  return handled;
+}
+
+void AppMenuSearchBarView::SearchField::OnGestureEvent(
+    ui::GestureEvent* event) {
+  base::AutoReset<bool> pointer_focus(&pending_pointer_focus_, true);
+  views::Textfield::OnGestureEvent(event);
+  if (event->type() == ui::EventType::kGestureTap && HasFocus()) {
+    focus_history_ = FocusHistory::kPointer;
+  }
+}
+
 void AppMenuSearchBarView::SearchField::OnFocus() {
   views::Textfield::OnFocus();
+  if (pending_pointer_focus_) {
+    focus_history_ = FocusHistory::kPointer;
+  } else if (focus_history_ == FocusHistory::kNone) {
+    focus_history_ = FocusHistory::kNonPointer;
+  }
   if (auto* ink_drop = views::InkDrop::Get(this)) {
     ink_drop->SetMode(views::InkDropHost::InkDropMode::OFF);
   }
@@ -293,6 +335,14 @@ std::u16string_view AppMenuSearchBarView::GetText() const {
 
 void AppMenuSearchBarView::SetText(std::u16string_view text) {
   search_field_->SetQuery(text);
+}
+
+bool AppMenuSearchBarView::was_focused() const {
+  return search_field_->was_focused();
+}
+
+bool AppMenuSearchBarView::was_focused_by_pointer() const {
+  return search_field_->was_focused_by_pointer();
 }
 
 base::CallbackListSubscription AppMenuSearchBarView::AddQueryChangedCallback(

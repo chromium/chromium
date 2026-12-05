@@ -114,6 +114,22 @@ void RecordQueryLengthMetrics(std::string_view outcome_suffix,
       base::saturated_cast<int>(word_count), kMaxQueryWordsExclusive);
 }
 
+WrenchMenuSearchSessionOutcome SessionOutcomeForCategory(
+    WrenchMenuSearchResultCategory category) {
+  switch (category) {
+    case WrenchMenuSearchResultCategory::kAction:
+      return WrenchMenuSearchSessionOutcome::kClickedAction;
+    case WrenchMenuSearchResultCategory::kBookmark:
+      return WrenchMenuSearchSessionOutcome::kClickedBookmark;
+    case WrenchMenuSearchResultCategory::kTabGroup:
+      return WrenchMenuSearchSessionOutcome::kClickedTabGroup;
+    case WrenchMenuSearchResultCategory::kRecentTab:
+      return WrenchMenuSearchSessionOutcome::kClickedRecentTab;
+    case WrenchMenuSearchResultCategory::kSettingsFallback:
+      return WrenchMenuSearchSessionOutcome::kClickedSettingsFallback;
+  }
+}
+
 // Maps known dynamic submenus to their corresponding search category type.
 AppMenuSearchItem::Type GetSubmenuType(
     std::optional<actions::ActionId> action_id,
@@ -286,8 +302,60 @@ std::unique_ptr<actions::ActionItem> AppMenuSearchController::Search(
   return BuildSearchResultsTree(std::move(results), trimmed_query);
 }
 
-void AppMenuSearchController::OnSearchResultSelected() {
+void AppMenuSearchController::OnSearchResultSelected(
+    WrenchMenuSearchResultCategory category) {
   RecordSettledQueryMetrics(QuerySettlement::kResultSelected);
+  RecordSessionOutcome(SessionOutcomeForCategory(category));
+}
+
+void AppMenuSearchController::OnNormalMenuItemSelected() {
+  switch (session_state_) {
+    case SessionState::kFinalized:
+      return;
+    case SessionState::kNoTextInput:
+      // Down-arrow navigation passes through the search field on the way to
+      // normal menu items; selecting a normal item without text input is not a
+      // search session.
+      session_state_ = SessionState::kFinalized;
+      return;
+    case SessionState::kQueryBelowMinLength:
+    case SessionState::kSearchedNoResults:
+    case SessionState::kSearchedWithResults: {
+      const bool query_cleared =
+          base::TrimWhitespace(search_bar_->GetText(), base::TRIM_ALL).empty();
+      RecordSessionOutcome(
+          query_cleared
+              ? WrenchMenuSearchSessionOutcome::kClearedAndSelectedMenuItem
+              : WrenchMenuSearchSessionOutcome::kQueryBelowMinLength);
+      return;
+    }
+  }
+}
+
+void AppMenuSearchController::OnMenuClosed(bool search_focused_on_close) {
+  switch (session_state_) {
+    case SessionState::kFinalized:
+      return;
+    case SessionState::kSearchedWithResults:
+      RecordSessionOutcome(
+          WrenchMenuSearchSessionOutcome::kDismissedWithResults);
+      return;
+    case SessionState::kSearchedNoResults:
+      RecordSessionOutcome(
+          WrenchMenuSearchSessionOutcome::kDismissedWithNoResults);
+      return;
+    case SessionState::kQueryBelowMinLength:
+      RecordSessionOutcome(
+          WrenchMenuSearchSessionOutcome::kQueryBelowMinLength);
+      return;
+    case SessionState::kNoTextInput:
+      if (search_bar_->was_focused_by_pointer() || search_focused_on_close) {
+        RecordSessionOutcome(WrenchMenuSearchSessionOutcome::kFocusedNoQuery);
+      } else {
+        session_state_ = SessionState::kFinalized;
+      }
+      return;
+  }
 }
 
 void AppMenuSearchController::OnQueryChanged() {
@@ -297,6 +365,10 @@ void AppMenuSearchController::OnQueryChanged() {
     // instead of previous search results.
     RestoreMenu();
     return;
+  }
+
+  if (session_state_ == SessionState::kNoTextInput) {
+    session_state_ = SessionState::kQueryBelowMinLength;
   }
 
   std::unique_ptr<actions::ActionItem> results = Search(query);
@@ -314,6 +386,12 @@ void AppMenuSearchController::OnQueryChanged() {
             kAppMenuSearchQueryEnteredEventId, search_field)) {
       has_emitted_query_entered_event_ = true;
     }
+  }
+
+  if (session_state_ != SessionState::kFinalized) {
+    session_state_ = active_query_metrics_->total_results() > 0
+                         ? SessionState::kSearchedWithResults
+                         : SessionState::kSearchedNoResults;
   }
 
   delegate_->ShowSearchResults(results.get());
@@ -366,6 +444,15 @@ void AppMenuSearchController::RecordSettledQueryMetrics(
     RecordQueryLengthMetrics("NoResults", metrics.query_char_count,
                              metrics.query_word_count);
   }
+}
+
+void AppMenuSearchController::RecordSessionOutcome(
+    WrenchMenuSearchSessionOutcome outcome) {
+  if (session_state_ == SessionState::kFinalized) {
+    return;
+  }
+  session_state_ = SessionState::kFinalized;
+  base::UmaHistogramEnumeration("WrenchMenu.Search.SessionOutcome", outcome);
 }
 
 void AppMenuSearchController::FlattenHierarchyRecursive(

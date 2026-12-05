@@ -81,6 +81,7 @@ class ActionAppMenu : public views::MenuDelegate,
                                               const ui::Event& e) override;
   void OnMenuClosed(views::MenuItemView* menu) override;
   void WillShowMenu(views::MenuItemView* menu) override;
+  void WillHideMenu(views::MenuItemView* menu) override;
   bool IsItemChecked(int id) const override;
   const gfx::FontList* GetLabelFontList(int id) const override;
   const gfx::FontList* GetSecondaryLabelFontList(int id) const override;
@@ -240,6 +241,7 @@ class ActionAppMenu : public views::MenuDelegate,
   // The states associated with the populated app menu.
   bool has_notification_header_ = false;
   bool showing_search_results_ = false;
+  bool search_focused_on_close_ = false;
   size_t section_header_count_ = 0;
 
   struct ActionExecutionParams {

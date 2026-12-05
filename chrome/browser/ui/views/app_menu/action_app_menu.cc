@@ -54,6 +54,7 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/menu_button_controller.h"
+#include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/menu_scroll_view_container.h"
@@ -481,9 +482,11 @@ void ActionAppMenu::ExecuteCommand(int id, int mouse_event_flags) {
                                     metadata->position,
                                     kMaxSelectedResultPositionExclusive);
       if (search_controller_) {
-        search_controller_->OnSearchResultSelected();
+        search_controller_->OnSearchResultSelected(metadata->category);
       }
     }
+  } else if (search_controller_) {
+    search_controller_->OnNormalMenuItemSelected();
   }
 
   // A row's action runs before OnMenuClosed() gives the browser window its
@@ -526,6 +529,10 @@ void ActionAppMenu::OnMenuClosed(views::MenuItemView* menu) {
   }
 
   search_query_changed_subscription_ = {};
+  if (search_controller_) {
+    search_controller_->OnMenuClosed(search_focused_on_close_);
+  }
+  search_focused_on_close_ = false;
   search_bar_ = nullptr;
   owner_widget_.reset();
   menu_width_lock_.RunAndReset();
@@ -571,6 +578,19 @@ void ActionAppMenu::WillShowMenu(views::MenuItemView* menu) {
   if (base_action && base_action->HasPopulateChildActionsCallback()) {
     PopulateMenu(menu, base_action);
   }
+}
+
+void ActionAppMenu::WillHideMenu(views::MenuItemView* menu) {
+  if (menu != root_ || !search_bar_) {
+    return;
+  }
+  // MenuController blurs the focused textfield before OnMenuClosed(), so
+  // record whether the search row was still selected when the root menu began
+  // hiding.
+  views::MenuController* const controller = root_->GetMenuController();
+  search_focused_on_close_ =
+      search_bar_->was_focused() && controller &&
+      controller->GetSelectedMenuItem() == search_bar_->parent();
 }
 
 bool ActionAppMenu::IsItemChecked(int id) const {
@@ -831,6 +851,9 @@ void ActionAppMenu::CancelAndEvaluate(actions::ActionId action_id,
     CHECK(action_iterator != command_to_action_map_.end());
     actions::BaseAction* base_action = action_iterator->second;
     metrics_.LogMenuAction(base_action);
+    if (search_controller_) {
+      search_controller_->OnNormalMenuItemSelected();
+    }
     action_to_execute_on_close_ = {.action_id = action_id,
                                    .context = BuildActionInvocationContext(
                                        base_action, mouse_event_flags)};

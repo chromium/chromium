@@ -315,7 +315,7 @@ TEST_F(AppMenuSearchControllerTest,
   }
   ExpectSettledMetrics(histogram_tester, {});
 
-  controller_->OnSearchResultSelected();
+  controller_->OnSearchResultSelected(WrenchMenuSearchResultCategory::kAction);
   // "New   Tab" (trimmed) has 9 UTF-16 chars and 2 words.
   ExpectSettledMetrics(histogram_tester, {.has_results = true,
                                           .result_count = 1,
@@ -324,7 +324,7 @@ TEST_F(AppMenuSearchControllerTest,
 
   // Repeated selection (e.g. repeatable zoom action) and closing the menu do
   // not double-log the already settled query.
-  controller_->OnSearchResultSelected();
+  controller_->OnSearchResultSelected(WrenchMenuSearchResultCategory::kAction);
   controller_.reset();
   histogram_tester.ExpectTotalCount("WrenchMenu.Search.HasResults", 1);
   histogram_tester.ExpectTotalCount(
@@ -406,7 +406,7 @@ TEST_F(AppMenuSearchControllerTest, SettledQueryMetricsAllSectionCapsHit) {
   EXPECT_CALL(delegate_, ShowSearchResults(testing::NotNull()));
 
   search_bar_->SetText(u"Item");
-  controller_->OnSearchResultSelected();
+  controller_->OnSearchResultSelected(WrenchMenuSearchResultCategory::kAction);
   ExpectSettledMetrics(histogram_tester, {.has_results = true,
                                           .result_count = 15,
                                           .cap_hits = {true, true, true, true},
@@ -454,7 +454,7 @@ TEST_F(AppMenuSearchControllerTest,
 
   search_bar_->SetText(u"New Tab");
   search_bar_->SetText(u"N");
-  controller_->OnSearchResultSelected();
+  controller_->OnSearchResultSelected(WrenchMenuSearchResultCategory::kAction);
   ExpectSettledMetrics(histogram_tester, {.has_results = true,
                                           .result_count = 1,
                                           .selected_chars = 7,

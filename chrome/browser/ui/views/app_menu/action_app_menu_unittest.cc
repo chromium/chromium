@@ -7293,4 +7293,322 @@ TEST_F(ActionAppMenuWithSearchTest,
   menu.CloseMenu();
 }
 
+TEST_F(ActionAppMenuWithSearchTest, SessionOutcomeClickedResultCategories) {
+  RecentTabsDynamicMenu recent_tabs_menu(&mock_window_interface_,
+                                         &mock_drag_and_drop_host_);
+  auto run_click_outcome = [&](auto&& populate, std::u16string_view query,
+                               WrenchMenuSearchSessionOutcome expected) {
+    base::MockCallback<base::RepeatingClosure> on_menu_closed;
+    ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+    populate();
+
+    menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+    ASSERT_TRUE(menu.IsShowing());
+
+    base::HistogramTester histogram_tester;
+    ASSERT_NE(menu.search_bar_for_testing(), nullptr);
+    menu.search_bar_for_testing()->SetText(query);
+
+    views::MenuItemView* match = nullptr;
+    for (views::MenuItemView* item :
+         menu.root_menu_item_for_testing()->GetSubmenu()->GetMenuItems()) {
+      if (item->title() == query) {
+        match = item;
+        break;
+      }
+    }
+    ASSERT_NE(match, nullptr);
+
+    menu.ExecuteCommand(match->GetCommand(), ui::EF_NONE);
+    EXPECT_CALL(on_menu_closed, Run()).Times(1);
+    menu.CloseMenu();
+
+    histogram_tester.ExpectUniqueSample("WrenchMenu.Search.SessionOutcome",
+                                        expected, 1);
+  };
+
+  {
+    SCOPED_TRACE("Action");
+    EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+    run_click_outcome([] {}, u"Print",
+                      WrenchMenuSearchSessionOutcome::kClickedAction);
+  }
+  {
+    SCOPED_TRACE("Bookmark");
+    run_click_outcome(
+        [&] {
+          actions::BaseAction* submenu =
+              FindBaseAction(root_action_, kActionBookmarksSubmenu);
+          ASSERT_NE(submenu, nullptr);
+          submenu->AddChild(actions::ActionItem::Builder()
+                                .SetText(u"UniqueBookmarkTarget")
+                                .Build());
+        },
+        u"UniqueBookmarkTarget",
+        WrenchMenuSearchSessionOutcome::kClickedBookmark);
+  }
+  {
+    SCOPED_TRACE("TabGroup");
+    run_click_outcome(
+        [&] {
+          actions::BaseAction* submenu =
+              FindBaseAction(root_action_, kActionSavedTabGroupsSubmenu);
+          ASSERT_NE(submenu, nullptr);
+          submenu->AddChild(actions::ActionItem::Builder()
+                                .SetText(u"UniqueTabGroupTarget")
+                                .Build());
+        },
+        u"UniqueTabGroupTarget",
+        WrenchMenuSearchSessionOutcome::kClickedTabGroup);
+  }
+  {
+    SCOPED_TRACE("RecentTab");
+    run_click_outcome(
+        [&] {
+          actions::BaseAction* submenu =
+              FindBaseAction(root_action_, kActionRecentTabsSubmenu);
+          ASSERT_NE(submenu, nullptr);
+          RecentTabItem tab(RecentTabItem::Type::kTab,
+                            u"UniqueRecentTabTarget");
+          tab.set_url(GURL("https://example.com/recent"));
+          tab.set_is_local(true);
+          recent_tabs_menu.CreateRecentTabsActionForTesting(submenu, {tab});
+        },
+        u"UniqueRecentTabTarget",
+        WrenchMenuSearchSessionOutcome::kClickedRecentTab);
+  }
+}
+
+TEST_F(ActionAppMenuWithSearchTest, SessionOutcomeClearedAndSelectedMenuItem) {
+  auto run_after_clear = [&](auto&& select_item) {
+    base::MockCallback<base::RepeatingClosure> on_menu_closed;
+    ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+    menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+    ASSERT_TRUE(menu.IsShowing());
+
+    base::HistogramTester histogram_tester;
+    ASSERT_NE(menu.search_bar_for_testing(), nullptr);
+    menu.search_bar_for_testing()->SetText(u"Print");
+    menu.search_bar_for_testing()->SetText(std::u16string());
+
+    EXPECT_CALL(on_menu_closed, Run()).Times(1);
+    select_item(menu);
+    if (menu.IsShowing()) {
+      menu.CloseMenu();
+    }
+
+    histogram_tester.ExpectUniqueSample(
+        "WrenchMenu.Search.SessionOutcome",
+        WrenchMenuSearchSessionOutcome::kClearedAndSelectedMenuItem, 1);
+  };
+
+  // Regular menu row via ExecuteCommand.
+  run_after_clear([&](ActionAppMenu& menu) {
+    EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+    menu.ExecuteCommand(kActionPrint, ui::EF_NONE);
+  });
+
+  // Footer button via CancelAndEvaluate.
+  run_after_clear([&](ActionAppMenu& menu) {
+    AppMenuFooterButton* settings_button = GetSettingsFooterButton(menu);
+    ASSERT_NE(settings_button, nullptr);
+    EXPECT_CALL(mock_action_invoked_, Call(kActionOptions, _, _));
+    views::test::ButtonTestApi(settings_button).NotifyDefaultMouseClick();
+    EXPECT_FALSE(menu.IsShowing());
+  });
+}
+
+TEST_F(ActionAppMenuWithSearchTest, SessionOutcomeDismissedAndBelowMinLength) {
+  const struct {
+    const char* label;
+    std::u16string_view query;
+    bool clear_query;
+    WrenchMenuSearchSessionOutcome expected;
+  } kCases[] = {
+      {"DismissedWithResults", u"Print", false,
+       WrenchMenuSearchSessionOutcome::kDismissedWithResults},
+      {"ClearedAfterResultsThenDismissed", u"Print", true,
+       WrenchMenuSearchSessionOutcome::kDismissedWithResults},
+      {"DismissedWithNoResults", u"qzxj qzxj", false,
+       WrenchMenuSearchSessionOutcome::kDismissedWithNoResults},
+      {"ClearedAfterNoResultsThenDismissed", u"qzxj qzxj", true,
+       WrenchMenuSearchSessionOutcome::kDismissedWithNoResults},
+      {"QueryBelowMinLength", u"P", false,
+       WrenchMenuSearchSessionOutcome::kQueryBelowMinLength},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.label);
+    base::MockCallback<base::RepeatingClosure> on_menu_closed;
+    ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+    menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+    ASSERT_TRUE(menu.IsShowing());
+
+    base::HistogramTester histogram_tester;
+    ASSERT_NE(menu.search_bar_for_testing(), nullptr);
+    menu.search_bar_for_testing()->SetText(test_case.query);
+    if (test_case.clear_query) {
+      menu.search_bar_for_testing()->SetText(std::u16string());
+    }
+
+    EXPECT_CALL(on_menu_closed, Run()).Times(1);
+    menu.CloseMenu();
+
+    histogram_tester.ExpectUniqueSample("WrenchMenu.Search.SessionOutcome",
+                                        test_case.expected, 1);
+  }
+}
+
+TEST_F(ActionAppMenuWithSearchTest, SessionOutcomeFocusedNoQuery) {
+  auto send_down = [](ActionAppMenu& menu) {
+    views::MenuController* controller =
+        menu.root_menu_item_for_testing()->GetMenuController();
+    ASSERT_NE(controller, nullptr);
+    ui::KeyEvent down(ui::EventType::kKeyPressed, ui::VKEY_DOWN, ui::EF_NONE);
+    controller->OnWillDispatchKeyEvent(&down);
+  };
+
+  // Pointer-focusing then moving selection off still logs kFocusedNoQuery on
+  // dismiss.
+  {
+    ShowWidgetForPointerEvents();
+    base::MockCallback<base::RepeatingClosure> on_menu_closed;
+    ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+    menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+    ASSERT_TRUE(menu.IsShowing());
+
+    base::HistogramTester histogram_tester;
+    views::Textfield* search_field =
+        GetSearchField(menu.search_bar_for_testing());
+    ASSERT_NE(search_field, nullptr);
+    ClickAt(search_field, search_field->GetLocalBounds().CenterPoint());
+    ASSERT_TRUE(search_field->HasFocus());
+    send_down(menu);
+    ASSERT_FALSE(search_field->HasFocus());
+
+    EXPECT_CALL(on_menu_closed, Run()).Times(1);
+    menu.CloseMenu();
+    histogram_tester.ExpectUniqueSample(
+        "WrenchMenu.Search.SessionOutcome",
+        WrenchMenuSearchSessionOutcome::kFocusedNoQuery, 1);
+  }
+
+  // Dismissing while keyboard-focused in the search bar logs kFocusedNoQuery.
+  {
+    base::MockCallback<base::RepeatingClosure> on_menu_closed;
+    ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+    menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+    ASSERT_TRUE(menu.IsShowing());
+
+    base::HistogramTester histogram_tester;
+    views::Textfield* search_field =
+        GetSearchField(menu.search_bar_for_testing());
+    ASSERT_NE(search_field, nullptr);
+    send_down(menu);
+    ASSERT_TRUE(search_field->HasFocus());
+
+    EXPECT_CALL(on_menu_closed, Run()).Times(1);
+    menu.CloseMenu();
+    histogram_tester.ExpectUniqueSample(
+        "WrenchMenu.Search.SessionOutcome",
+        WrenchMenuSearchSessionOutcome::kFocusedNoQuery, 1);
+  }
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       SessionOutcomeDownArrowPassThroughDoesNotLog) {
+  auto pass_through_down = [&](ActionAppMenu& menu) {
+    views::Textfield* search_field =
+        GetSearchField(menu.search_bar_for_testing());
+    ASSERT_NE(search_field, nullptr);
+    views::MenuController* controller =
+        menu.root_menu_item_for_testing()->GetMenuController();
+    ASSERT_NE(controller, nullptr);
+    ui::KeyEvent down1(ui::EventType::kKeyPressed, ui::VKEY_DOWN, ui::EF_NONE);
+    controller->OnWillDispatchKeyEvent(&down1);
+    ASSERT_TRUE(search_field->HasFocus());
+    ui::KeyEvent down2(ui::EventType::kKeyPressed, ui::VKEY_DOWN, ui::EF_NONE);
+    controller->OnWillDispatchKeyEvent(&down2);
+    ASSERT_FALSE(search_field->HasFocus());
+  };
+
+  auto run_no_outcome_case = [&](auto&& act) {
+    base::MockCallback<base::RepeatingClosure> on_menu_closed;
+    ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+    menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+    ASSERT_TRUE(menu.IsShowing());
+
+    base::HistogramTester histogram_tester;
+    EXPECT_CALL(on_menu_closed, Run()).Times(1);
+    act(menu);
+    if (menu.IsShowing()) {
+      menu.CloseMenu();
+    }
+    histogram_tester.ExpectTotalCount("WrenchMenu.Search.SessionOutcome", 0);
+  };
+
+  // Down through SearchField, then select a normal menu item.
+  run_no_outcome_case([&](ActionAppMenu& menu) {
+    pass_through_down(menu);
+    EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+    menu.ExecuteCommand(kActionPrint, ui::EF_NONE);
+  });
+
+  // Down through SearchField, then click a footer button (CancelAndEvaluate).
+  run_no_outcome_case([&](ActionAppMenu& menu) {
+    pass_through_down(menu);
+    AppMenuFooterButton* settings_button = GetSettingsFooterButton(menu);
+    ASSERT_NE(settings_button, nullptr);
+    EXPECT_CALL(mock_action_invoked_, Call(kActionOptions, _, _));
+    views::test::ButtonTestApi(settings_button).NotifyDefaultMouseClick();
+    EXPECT_FALSE(menu.IsShowing());
+  });
+
+  // Down through SearchField onto normal menu items, then dismiss.
+  run_no_outcome_case([&](ActionAppMenu& menu) { pass_through_down(menu); });
+
+  // Pointer-focus without typing, then click a normal menu item.
+  ShowWidgetForPointerEvents();
+  run_no_outcome_case([&](ActionAppMenu& menu) {
+    views::Textfield* search_field =
+        GetSearchField(menu.search_bar_for_testing());
+    ASSERT_NE(search_field, nullptr);
+    ClickAt(search_field, search_field->GetLocalBounds().CenterPoint());
+    ASSERT_TRUE(search_field->HasFocus());
+    EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+    menu.ExecuteCommand(kActionPrint, ui::EF_NONE);
+  });
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       SessionOutcomeZoomRepeatableClicksDoNotDoubleLog) {
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  base::HistogramTester histogram_tester;
+  ASSERT_NE(menu.search_bar_for_testing(), nullptr);
+  menu.search_bar_for_testing()->SetText(u"Zoom In");
+
+  views::MenuItemView* zoom_in_item =
+      menu.root_menu_item_for_testing()->GetMenuItemByID(kActionZoomPlus);
+  ASSERT_NE(zoom_in_item, nullptr);
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(0);
+  EXPECT_CALL(mock_action_invoked_, Call(kActionZoomPlus, _, _)).Times(2);
+  ActivateMenuItemWithEnter(zoom_in_item);
+  EXPECT_TRUE(menu.IsShowing());
+  ActivateMenuItemWithEnter(zoom_in_item);
+  EXPECT_TRUE(menu.IsShowing());
+  testing::Mock::VerifyAndClearExpectations(&on_menu_closed);
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
+
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.SessionOutcome",
+      WrenchMenuSearchSessionOutcome::kClickedAction, 1);
+}
+
 }  // namespace

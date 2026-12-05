@@ -34,6 +34,8 @@ class AppMenuSearchBarView : public views::BoxLayoutView {
 
   std::u16string_view GetText() const;
   void SetText(std::u16string_view text);
+  bool was_focused() const;
+  bool was_focused_by_pointer() const;
   // Runs `callback` once per change of the query, after the change is
   // complete.
   [[nodiscard]] base::CallbackListSubscription AddQueryChangedCallback(
