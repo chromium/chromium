@@ -8,8 +8,10 @@
 
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
@@ -101,8 +103,11 @@ class PrimaryAccountAccessTokenFetcherTest
     return access_token_info_;
   }
 
+  base::test::TaskEnvironment& task_environment() { return task_environment_; }
+
  private:
-  base::test::TaskEnvironment task_environment_;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::unique_ptr<IdentityTestEnvironment> identity_test_env_;
   AccessTokenInfo access_token_info_;
 };
@@ -502,6 +507,128 @@ TEST_P(PrimaryAccountAccessTokenFetcherTest,
   EXPECT_CALL(callback, Run(error, AccessTokenInfo()));
   identity_test_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
       error);
+}
+
+TEST_P(PrimaryAccountAccessTokenFetcherTest,
+       WaitForCredentialsRecordsLatencyOnSuccess) {
+  constexpr base::TimeDelta kPreStartDelay = base::Milliseconds(500);
+  constexpr base::TimeDelta kSignInWaitDelay = base::Milliseconds(200);
+  constexpr base::TimeDelta kRefreshTokenWaitDelay = base::Milliseconds(150);
+  constexpr base::TimeDelta kRequestDelay = base::Milliseconds(100);
+
+  base::HistogramTester histogram_tester;
+  TestTokenCallback callback;
+
+  std::unique_ptr<PrimaryAccountAccessTokenFetcher> fetcher =
+      CreateDelayedStartFetcher(
+          PrimaryAccountAccessTokenFetcher::Mode::kWaitUntilAvailable);
+
+  // Time before Start() should not be counted.
+  task_environment().FastForwardBy(kPreStartDelay);
+  fetcher->Start(callback.Get());
+
+  // Time waiting for sign-in and for the refresh token should both be counted.
+  task_environment().FastForwardBy(kSignInWaitDelay);
+  identity_test_env()->SetPrimaryAccount("me@gmail.com",
+                                         signin::ConsentLevel::kSync);
+
+  task_environment().FastForwardBy(kRefreshTokenWaitDelay);
+  identity_test_env()->SetRefreshTokenForPrimaryAccount();
+
+  task_environment().FastForwardBy(kRequestDelay);
+  EXPECT_CALL(callback, Run(GoogleServiceAuthError::AuthErrorNone(),
+                            access_token_info()));
+  identity_test_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      access_token_info().token, access_token_info().expiration_time,
+      access_token_info().id_token);
+
+  constexpr base::TimeDelta kTotalWaitDelay =
+      kSignInWaitDelay + kRefreshTokenWaitDelay;
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.RefreshTokenWait.Success",
+      kTotalWaitDelay, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.Request.Success", kRequestDelay, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.EndToEnd.Success",
+      kTotalWaitDelay + kRequestDelay, 1);
+}
+
+TEST_P(PrimaryAccountAccessTokenFetcherTest,
+       RetryOnRequestCanceledDoesNotDoubleCountWaitTime) {
+  constexpr base::TimeDelta kRefreshTokenWaitDelay = base::Milliseconds(200);
+  constexpr base::TimeDelta kFirstRequestDelay = base::Milliseconds(50);
+  constexpr base::TimeDelta kRetryRequestDelay = base::Milliseconds(100);
+
+  base::HistogramTester histogram_tester;
+  TestTokenCallback callback;
+
+  identity_test_env()->SetPrimaryAccount("me@gmail.com",
+                                         signin::ConsentLevel::kSync);
+
+  std::unique_ptr<PrimaryAccountAccessTokenFetcher> fetcher = CreateFetcher(
+      callback.Get(),
+      PrimaryAccountAccessTokenFetcher::Mode::kWaitUntilAvailable);
+
+  task_environment().FastForwardBy(kRefreshTokenWaitDelay);
+  identity_test_env()->SetRefreshTokenForPrimaryAccount();
+
+  task_environment().FastForwardBy(kFirstRequestDelay);
+  identity_test_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
+      GoogleServiceAuthError::CreateRequestCanceled());
+
+  task_environment().FastForwardBy(kRetryRequestDelay);
+  EXPECT_CALL(callback, Run(GoogleServiceAuthError::AuthErrorNone(),
+                            access_token_info()));
+  identity_test_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      access_token_info().token, access_token_info().expiration_time,
+      access_token_info().id_token);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.RefreshTokenWait.Failure",
+      kRefreshTokenWaitDelay, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.Request.Failure", kFirstRequestDelay, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.EndToEnd.Failure",
+      kRefreshTokenWaitDelay + kFirstRequestDelay, 1);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.RefreshTokenWait.Success",
+      base::TimeDelta(), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.Request.Success", kRetryRequestDelay, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.EndToEnd.Success", kRetryRequestDelay,
+      1);
+}
+
+TEST_P(PrimaryAccountAccessTokenFetcherTest,
+       ImmediateModeRecordsZeroRefreshTokenWait) {
+  constexpr base::TimeDelta kRequestDelay = base::Milliseconds(100);
+
+  base::HistogramTester histogram_tester;
+  TestTokenCallback callback;
+
+  SignIn();
+
+  std::unique_ptr<PrimaryAccountAccessTokenFetcher> fetcher = CreateFetcher(
+      callback.Get(), PrimaryAccountAccessTokenFetcher::Mode::kImmediate);
+
+  task_environment().FastForwardBy(kRequestDelay);
+  EXPECT_CALL(callback, Run(GoogleServiceAuthError::AuthErrorNone(),
+                            access_token_info()));
+  identity_test_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      access_token_info().token, access_token_info().expiration_time,
+      access_token_info().id_token);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.RefreshTokenWait.Success",
+      base::TimeDelta(), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.Request.Success", kRequestDelay, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Signin.AccessTokenFetch.Latency.EndToEnd.Success", kRequestDelay, 1);
 }
 
 // The above tests all use a consented primary account, so they should all work

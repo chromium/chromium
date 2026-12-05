@@ -105,6 +105,16 @@ AccessTokenFetcher::AccessTokenFetcher(
 
 AccessTokenFetcher::~AccessTokenFetcher() = default;
 
+void AccessTokenFetcher::SetFetchStartTime(
+    base::PassKey<PrimaryAccountAccessTokenFetcher>,
+    base::TimeTicks fetch_start_time) {
+  if (fetch_start_time.is_null() ||
+      fetch_start_time > access_token_request_start_time_) {
+    return;
+  }
+  fetch_start_time_ = fetch_start_time;
+}
+
 void AccessTokenFetcher::VerifyScopeAccess() {
   if (account_id_.empty()) {
     // Fetching access tokens for an empty account should fail, but not crash.
@@ -275,9 +285,9 @@ void AccessTokenFetcher::RecordLatency(bool success) {
   const base::TimeTicks now = base::TimeTicks::Now();
   const base::TimeDelta request_latency =
       now - access_token_request_start_time_;
-  const base::TimeDelta end_to_end_latency = now - creation_time_;
+  const base::TimeDelta end_to_end_latency = now - fetch_start_time_;
   const base::TimeDelta refresh_token_wait_latency =
-      access_token_request_start_time_ - creation_time_;
+      access_token_request_start_time_ - fetch_start_time_;
   base::UmaHistogramMediumTimes(
       success ? "Signin.AccessTokenFetch.Latency.Request.Success"
               : "Signin.AccessTokenFetch.Latency.Request.Failure",

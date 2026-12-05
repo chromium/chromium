@@ -300,14 +300,17 @@ to monitor/debug fetching OAuth2 Token issues. -->
                  during the fetch. Recorded once when the token service fetch
                  completes."/>
     <variant name="EndToEnd"
-        summary="From the creation of the AccessTokenFetcher until the result
-                 is returned to the client, including any wait for a token in
-                 AccessTokenFetcher::Mode::kWaitUntilRefreshTokenAvailable
-                 (excludes waiting inside PrimaryAccountAccessTokenFetcher,
-                 which creates AccessTokenFetcher in kImmediate mode only
-                 once credentials are available). Includes requests served
-                 from the cache. Recorded when the fetcher returns its
-                 result."/>
+        summary="From when the client requests an access token until the
+                 result is returned. Includes all stages of the fetch (some
+                 of which are optional and can be skipped): waiting for
+                 refresh tokens to load, cache lookups, token service and
+                 platform/network requests, DBSC challenge signing, retry
+                 backoff delays, and waiting for a signed-out user to sign
+                 in. Because this includes waiting for user sign-in, values
+                 can be very large (up to the 3-minute overflow bucket).
+                 Recorded when the fetch completes. Before M161, this
+                 duration excluded the time spent waiting for a valid refresh
+                 token in PrimaryAccountAccessTokenFetcher."/>
     <variant name="Network"
         summary="The cumulative latency of all HTTP token requests to Gaia
                  (IssueToken or GetToken) across all retry attempts of a
@@ -318,14 +321,16 @@ to monitor/debug fetching OAuth2 Token issues. -->
                  excluded). Recorded once when the token service fetch
                  completes."/>
     <variant name="RefreshTokenWait"
-        summary="From the creation of the AccessTokenFetcher until the access
-                 token request is started (0ms if the refresh token was
-                 available or in kImmediate mode). Only captures waits in
-                 AccessTokenFetcher::Mode::kWaitUntilRefreshTokenAvailable.
-                 PrimaryAccountAccessTokenFetcher waits for credentials
-                 before creating AccessTokenFetcher in kImmediate mode, so
-                 its wait time is not included. Recorded when the fetcher
-                 returns its result."/>
+        summary="Time spent waiting for credentials to become available
+                 before the access token request can start (0ms if
+                 credentials were already available or the caller requested
+                 an immediate fetch). Includes both waiting for refresh
+                 tokens to load and waiting for a signed-out user to sign in;
+                 because of user sign-in waits, values can be very large (up
+                 to the 3-minute overflow bucket). Recorded when the fetch
+                 completes. Before M161, this duration excluded the time
+                 spent waiting for a valid refresh token in
+                 PrimaryAccountAccessTokenFetcher."/>
     <variant name="Request"
         summary="From the start of the access token request until the result
                  is returned to the client, excluding any wait for a refresh

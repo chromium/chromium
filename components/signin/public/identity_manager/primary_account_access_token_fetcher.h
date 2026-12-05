@@ -11,6 +11,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
 #include "components/signin/public/identity_manager/access_token_fetcher.h"
@@ -253,6 +254,12 @@ class PrimaryAccountAccessTokenFetcher : public IdentityManager::Observer {
   // Used in kWaitUntilAvailable mode when waiting for the account to be
   // available.
   bool waiting_for_account_available_ = false;
+
+  // Time at which this fetch started when waiting for the primary account and
+  // its refresh token in `Mode::kWaitUntilAvailable`. Null if the request
+  // started immediately or the timestamp has already been passed to
+  // `AccessTokenFetcher`.
+  base::TimeTicks fetch_start_time_;
 
   Mode mode_;
 

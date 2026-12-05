@@ -8,6 +8,7 @@
 
 #include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/types/pass_key.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
@@ -52,6 +53,7 @@ void PrimaryAccountAccessTokenFetcher::Start(
     return;
   }
   waiting_for_account_available_ = true;
+  fetch_start_time_ = base::TimeTicks::Now();
 }
 
 CoreAccountId PrimaryAccountAccessTokenFetcher::GetAccountId() const {
@@ -88,6 +90,9 @@ void PrimaryAccountAccessTokenFetcher::StartAccessTokenRequest() {
           &PrimaryAccountAccessTokenFetcher::OnAccessTokenFetchComplete,
           base::Unretained(this)),
       AccessTokenFetcher::Mode::kImmediate);
+  access_token_fetcher_->SetFetchStartTime(
+      base::PassKey<PrimaryAccountAccessTokenFetcher>(),
+      std::exchange(fetch_start_time_, base::TimeTicks()));
 }
 
 void PrimaryAccountAccessTokenFetcher::OnPrimaryAccountChanged(

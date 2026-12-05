@@ -13,6 +13,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
+#include "base/types/pass_key.h"
 #include "components/signin/internal/identity_manager/primary_account_manager.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_observer.h"
@@ -29,6 +30,7 @@ class SharedURLLoaderFactory;
 class GoogleServiceAuthError;
 
 namespace signin {
+class PrimaryAccountAccessTokenFetcher;
 struct AccessTokenInfo;
 
 // Class that supports obtaining OAuth2 access tokens for any of the user's
@@ -201,6 +203,11 @@ class AccessTokenFetcher : public ProfileOAuth2TokenServiceObserver,
 
   ~AccessTokenFetcher() override;
 
+  // Sets the time at which the access token fetch started externally.
+  // Ignored if `fetch_start_time` is null or after the request already started.
+  void SetFetchStartTime(base::PassKey<PrimaryAccountAccessTokenFetcher>,
+                         base::TimeTicks fetch_start_time);
+
  private:
   // Returns true iff a refresh token is available for |account_id_|. Should
   // only be called in mode |kWaitUntilAvailable|.
@@ -224,8 +231,8 @@ class AccessTokenFetcher : public ProfileOAuth2TokenServiceObserver,
 
   // Records the latency of the access token fetch for various fetch stages:
   // - "Request", measured from `StartAccessTokenRequest()`,
-  // - "EndToEnd", measured from the creation of this object, and
-  // - "RefreshTokenWait", measured from creation until
+  // - "EndToEnd", measured from `fetch_start_time_`, and
+  // - "RefreshTokenWait", measured from `fetch_start_time_` until
   //   `StartAccessTokenRequest()`.
   void RecordLatency(bool success);
 
@@ -257,10 +264,10 @@ class AccessTokenFetcher : public ProfileOAuth2TokenServiceObserver,
 
   std::unique_ptr<OAuth2AccessTokenManager::Request> access_token_request_;
 
-  // Time at which this fetcher was created. Used to record the end-to-end
-  // latency of the access token fetch, including any time spent waiting for a
-  // refresh token to become available.
-  const base::TimeTicks creation_time_ = base::TimeTicks::Now();
+  // Time at which the access token fetch started. Defaults to this fetcher's
+  // creation time, and may be overridden via `SetFetchStartTime()` when the
+  // fetch started externally.
+  base::TimeTicks fetch_start_time_ = base::TimeTicks::Now();
 
   // Time at which the access token request was started. Used to record the
   // latency of the access token request. Note that this excludes any time spent
