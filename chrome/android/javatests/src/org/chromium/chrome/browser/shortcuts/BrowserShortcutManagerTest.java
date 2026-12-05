@@ -4,6 +4,9 @@
 
 package org.chromium.chrome.browser.shortcuts;
 
+import static android.view.KeyEvent.ACTION_DOWN;
+import static android.view.KeyEvent.ACTION_UP;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -11,6 +14,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import static org.chromium.ui.base.KeyEventPreHandleResult.HANDLED;
+import static org.chromium.ui.base.KeyEventPreHandleResult.NOT_HANDLED;
 
 import android.view.KeyEvent;
 
@@ -30,12 +36,17 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.blink_public.common.BlinkFeatures;
 import org.chromium.chrome.browser.ChromeCommandIds;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
+import org.chromium.device.gamepad.GamepadList;
 import org.chromium.ui.base.AcceleratorManager;
 import org.chromium.ui.base.KeyEventPreHandleResult;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.util.KeyEventUtils;
 
 /**
  * Native unit tests for {@link BrowserShortcutManager} and {@code BrowserShortcutManagerAndroid}.
@@ -233,5 +244,103 @@ public class BrowserShortcutManagerTest {
                 preHandleKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON));
         verify(mCommandDelegate, never()).executeCommand(ChromeCommandIds.NEW_TAB);
         verify(mCommandDelegate, never()).executeCommand(ChromeCommandIds.FIND);
+    }
+
+    private HistogramWatcher expectTriggered(int commandId) {
+        return HistogramWatcher.newSingleRecordWatcher(TRIGGERED_HISTOGRAM, commandId);
+    }
+
+    @Test
+    @SmallTest
+    public void testShouldIgnoreKeyEvent_TvAndNonAlphabeticF1() {
+        assertTrue(
+                BrowserShortcutManager.shouldIgnoreKeyEvent(
+                        new KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_TV)));
+        assertEquals(NOT_HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_TV, 0));
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(false);
+        assertTrue(
+                BrowserShortcutManager.shouldIgnoreKeyEvent(
+                        new KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_F1)));
+        assertEquals(NOT_HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_F1, 0));
+        assertFalse(handleKeyDown(KeyEvent.KEYCODE_F1, 0));
+        verify(mCommandDelegate, never()).executeCommand(ChromeCommandIds.HELP_PAGE_VIA_KEYBOARD);
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.HELP_PAGE_VIA_KEYBOARD))
+                .thenReturn(true);
+        assertFalse(
+                BrowserShortcutManager.shouldIgnoreKeyEvent(
+                        new KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_F1)));
+        assertTrue(handleKeyDown(KeyEvent.KEYCODE_F1, 0));
+    }
+
+    @Test
+    @SmallTest
+    public void testSearchKey_ConsumesAllEventsAndExecutesFocusSearch() {
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.FOCUS_SEARCH)).thenReturn(true);
+        KeyEvent repeat = new KeyEvent(0, 0, ACTION_DOWN, KeyEvent.KEYCODE_SEARCH, 1);
+        try (var watcher = expectTriggered(ChromeCommandIds.FOCUS_SEARCH)) {
+            assertEquals(HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_SEARCH, 0));
+            assertEquals(HANDLED, preHandleKey(ACTION_UP, KeyEvent.KEYCODE_SEARCH, 0));
+            assertEquals(
+                    HANDLED,
+                    preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_SEARCH, KeyEvent.META_CTRL_ON));
+            int repeatResult =
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> mShortcutManager.preHandleKeyEvent(repeat));
+            assertEquals(HANDLED, repeatResult);
+            assertFalse(handleKeyDown(KeyEvent.KEYCODE_SEARCH, 0));
+        }
+        verify(mCommandDelegate).executeCommand(ChromeCommandIds.FOCUS_SEARCH);
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures(BlinkFeatures.ANDROID_KEYBOARD_CONTEXT_MENU)
+    public void testMenuKey_ContextMenuDisabled() {
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.SHOW_APP_MENU)).thenReturn(true);
+        try (var watcher = expectTriggered(ChromeCommandIds.SHOW_APP_MENU)) {
+            assertEquals(HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_MENU, 0));
+            assertEquals(HANDLED, preHandleKey(ACTION_UP, KeyEvent.KEYCODE_MENU, 0));
+            assertFalse(handleKeyDown(KeyEvent.KEYCODE_MENU, 0));
+        }
+        verify(mCommandDelegate).executeCommand(ChromeCommandIds.SHOW_APP_MENU);
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(BlinkFeatures.ANDROID_KEYBOARD_CONTEXT_MENU)
+    public void testMenuKey_ContextMenuEnabled() {
+        assertEquals(NOT_HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_MENU, 0));
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.SHOW_APP_MENU)).thenReturn(true);
+        try (var watcher = expectTriggered(ChromeCommandIds.SHOW_APP_MENU)) {
+            assertTrue(handleKeyDown(KeyEvent.KEYCODE_MENU, 0));
+        }
+        verify(mCommandDelegate).executeCommand(ChromeCommandIds.OPEN_TAB_STRIP_CONTEXT_MENU);
+        verify(mCommandDelegate).executeCommand(ChromeCommandIds.SHOW_APP_MENU);
+    }
+
+    @Test
+    @SmallTest
+    public void testGamepadShortcuts_RespectsEnablementAndGamepadApi() {
+        GamepadList.setGamepadApiActiveForTesting(false);
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.SELECT_NEXT_TAB)).thenReturn(true);
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.CLOSE_TAB)).thenReturn(true);
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.FOCUS_LOCATION)).thenReturn(true);
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.SHOW_APP_MENU)).thenReturn(true);
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.FORWARD)).thenReturn(true);
+        try (var watcher =
+                HistogramWatcher.newBuilder().expectNoRecords(TRIGGERED_HISTOGRAM).build()) {
+            assertEquals(HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_R1, 0));
+            assertEquals(NOT_HANDLED, preHandleKey(ACTION_UP, KeyEvent.KEYCODE_BUTTON_R1, 0));
+            assertEquals(NOT_HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_L1, 0));
+            assertTrue(handleKeyDown(KeyEvent.KEYCODE_BUTTON_B, 0));
+            assertTrue(handleKeyDown(KeyEvent.KEYCODE_BUTTON_X, 0));
+            assertTrue(handleKeyDown(KeyEvent.KEYCODE_BUTTON_Y, 0));
+            assertTrue(handleKeyDown(KeyEvent.KEYCODE_BUTTON_START, 0));
+        }
+        verify(mCommandDelegate).executeCommand(ChromeCommandIds.SELECT_NEXT_TAB);
+        GamepadList.setGamepadApiActiveForTesting(true);
+        assertEquals(NOT_HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_R1, 0));
+        assertFalse(handleKeyDown(KeyEvent.KEYCODE_BUTTON_B, 0));
     }
 }

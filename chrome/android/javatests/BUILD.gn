@@ -2240,6 +2240,7 @@ android_library("chrome_unit_test_java_various") {
     "//chrome/browser/ui/android/pdf:pdf_utils_java",
     "//components/omnibox/browser:scheme_classifier_java",
     "//components/omnibox/common:features_java",
+    "//device/gamepad:java",
     "//ui/accessibility:ax_base_java",
   ]
 }
