@@ -200,8 +200,6 @@ void DedicatedWorker::postMessage(ScriptState* script_state,
   }
   DCHECK(serialized_message);
   transferable_message.message = serialized_message;
-  transferable_message.sender_origin =
-      GetExecutionContext()->GetSecurityOrigin()->IsolatedCopy();
 
   // Disentangle the port in preparation for sending it to the remote context.
   transferable_message.ports = MessagePort::DisentanglePorts(
@@ -210,6 +208,15 @@ void DedicatedWorker::postMessage(ScriptState* script_state,
   if (exception_state.HadException()) {
     return;
   }
+
+  // Serialization can run script that destroys this worker's context. If so,
+  // drop the message, as on entry.
+  if (!GetExecutionContext()) {
+    return;
+  }
+
+  transferable_message.sender_origin =
+      GetExecutionContext()->GetSecurityOrigin()->IsolatedCopy();
   transferable_message.user_activation =
       PostMessageHelper::CreateUserActivationSnapshot(GetExecutionContext(),
                                                       options);

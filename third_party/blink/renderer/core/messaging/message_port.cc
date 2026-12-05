@@ -164,6 +164,13 @@ void MessagePort::postMessage(ScriptState* script_state,
       exception_state);
   if (exception_state.HadException())
     return;
+
+  // Serialization can run script that transfers or closes this port, or
+  // destroys its context. If so, drop the message, as on entry.
+  if (!IsEntangled()) {
+    return;
+  }
+
   msg.user_activation = PostMessageHelper::CreateUserActivationSnapshot(
       GetExecutionContext(), options);
 
