@@ -629,6 +629,9 @@ class WaylandWindow : public PlatformWindow,
   // Initializes the WaylandWindow with supplied properties.
   bool Initialize(PlatformWindowInitProperties properties);
 
+  // Called when the set of outputs the root surface is on changes.
+  void OnEnteredOutputsChanged();
+
   uint32_t DispatchEventToDelegate(const PlatformEvent& native_event);
 
   // Additional initialization of derived classes.
@@ -737,6 +740,10 @@ class WaylandWindow : public PlatformWindow,
 
   // Set when the window enters in shutdown process.
   bool shutting_down_ = false;
+
+  // The last known result of GetPreferredEnteredOutputId(), used to notify the
+  // delegate when the window moves to another output.
+  std::optional<WaylandOutput::Id> last_preferred_entered_output_id_;
 
   // The bounds of the platform window before it went maximized or fullscreen in
   // dip.
