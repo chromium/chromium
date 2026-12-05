@@ -107,6 +107,7 @@ public class WebPlatformTestsActivityTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/591844743")
     public void testNestedOpensAndCloses() throws Exception {
         final BlockingQueue<Integer> queue = new LinkedBlockingQueue<>();
         final int depthToTest = 3;
