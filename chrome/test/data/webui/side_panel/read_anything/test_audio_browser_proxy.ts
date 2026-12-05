@@ -19,7 +19,7 @@ export class TestAudioBrowserProxy extends TestBrowserProxy implements
   updateVoicePackStatus = new FakeChromeEvent();
 
   speechRate: number = 1.0;
-  highlightGranularity: number = HighlightGranularity.kOn;
+  highlightGranularity: HighlightGranularity = HighlightGranularity.kOn;
   isPhraseHighlightingEnabledFlag: boolean = false;
   defaultLanguageForSpeech: string = '';
   baseLanguageForSpeech: string = '';
@@ -75,7 +75,7 @@ export class TestAudioBrowserProxy extends TestBrowserProxy implements
     return this.speechRate;
   }
 
-  getHighlightGranularity(): number {
+  getHighlightGranularity(): HighlightGranularity {
     this.methodCalled('getHighlightGranularity');
     return this.highlightGranularity;
   }
@@ -124,7 +124,7 @@ export class TestAudioBrowserProxy extends TestBrowserProxy implements
     this.speechRate = rate;
   }
 
-  onHighlightGranularityChanged(granularity: number): void {
+  onHighlightGranularityChanged(granularity: HighlightGranularity): void {
     this.methodCalled('onHighlightGranularityChanged', granularity);
     this.highlightGranularity = granularity;
   }

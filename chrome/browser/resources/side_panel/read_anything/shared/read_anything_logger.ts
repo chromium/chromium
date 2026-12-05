@@ -8,6 +8,7 @@ import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
 import {hasEspeakIdentifier, hasNaturalIdentifier} from '../read_aloud/voice_language_conversions.js';
 import {ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
+import type {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
 
 import {isDistilledByReadability} from './common.js';
 import {MetricsBrowserProxyImpl, ReadAnythingMathMlDistillationStatus, ReadAnythingSpeechError, ReadAnythingVoiceType, UmaName} from './metrics_browser_proxy.js';
@@ -141,7 +142,7 @@ export class ReadAnythingLogger {
                    this.metrics.recordNewPage();
   }
 
-  logHighlightGranularity(highlight: number) {
+  logHighlightGranularity(highlight: HighlightGranularity) {
     this.metrics.recordHighlightGranularity(highlight);
   }
 

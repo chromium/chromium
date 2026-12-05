@@ -43,10 +43,10 @@ export class LetterSpacingMenuElement extends LetterSpacingMenuElementBase
     };
   }
 
-  accessor letterSpacing: number = 0;
+  accessor letterSpacing: LetterSpacing = LetterSpacing.kStandard;
   accessor nonModal: boolean = false;
 
-  protected accessor options_: Array<MenuStateItem<number>> = [
+  protected accessor options_: Array<MenuStateItem<LetterSpacing>> = [
     {
       title: loadTimeData.getString('letterSpacingStandardTitle'),
       icon: loadTimeData.getBoolean('webuiRoundedIconsEnabled')?

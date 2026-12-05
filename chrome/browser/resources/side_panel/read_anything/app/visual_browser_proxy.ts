@@ -5,6 +5,7 @@
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 
 import {EventForwarder} from '../content/read_anything_types.js';
+import type {Colors, LetterSpacing, LineFocus, LineSpacing, ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
 
 export interface OriginalPageMetrics {
   hasMathML: boolean;
@@ -16,10 +17,11 @@ export interface OriginalPageMetrics {
 // and presentation states) in Read Anything.
 export interface VisualBrowserProxy {
   onPinStateReceived: ChromeEvent<(pinState: boolean) => void>;
-  onPresentationStateReceived: ChromeEvent<(presentationState: number) => void>;
+  onPresentationStateReceived:
+      ChromeEvent<(presentationState: ReadAnythingPresentationState) => void>;
   restoreSettingsFromPrefs: ChromeEvent<() => void>;
 
-  getActivePresentationState(): number;
+  getActivePresentationState(): ReadAnythingPresentationState;
   isReadAnythingImprovedUiEnabled(): boolean;
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean;
   // TODO(crbug.com/564944081): Move the translation methods (this and
@@ -38,17 +40,17 @@ export interface VisualBrowserProxy {
   getAllFonts(): string[];
   getValidatedFontName(font: string): string;
 
-  getLineSpacing(): number;
-  getLineSpacingValue(lineSpacing: number): number;
+  getLineSpacing(): LineSpacing;
+  getLineSpacingValue(lineSpacing: LineSpacing): number;
   getMinFontSize(): number;
   getMaxFontSize(): number;
   getDefaultFontSize(): number;
   getFontSize(): number;
 
-  getLetterSpacing(): number;
-  getLetterSpacingValue(letterSpacing: number): number;
+  getLetterSpacing(): LetterSpacing;
+  getLetterSpacingValue(letterSpacing: LetterSpacing): number;
 
-  getColorTheme(): number;
+  getColorTheme(): Colors;
 
   getOriginalPageMetrics(): OriginalPageMetrics;
   getKeyPointsRegex(): string;
@@ -56,13 +58,13 @@ export interface VisualBrowserProxy {
   requestImageData(nodeId: number): void;
 
   isLineFocusOn(): boolean;
-  getLastNonDisabledLineFocus(): number;
+  getLastNonDisabledLineFocus(): LineFocus;
 
   onFontChange(font: string): void;
-  onLineSpacingChange(value: number): void;
-  onLetterSpacingChange(value: number): void;
-  onThemeChange(theme: number): void;
-  onLineFocusChanged(value: number, lastNonDisabledValue: number): void;
+  onLineSpacingChange(value: LineSpacing): void;
+  onLetterSpacingChange(value: LetterSpacing): void;
+  onThemeChange(theme: Colors): void;
+  onLineFocusChanged(value: LineFocus, lastNonDisabledValue: LineFocus): void;
   onLinksEnabledToggled(): void;
   onImagesEnabledToggled(): void;
   onFontSizeChanged(increase: boolean): void;
@@ -77,8 +79,8 @@ export interface VisualBrowserProxy {
 
 export class VisualBrowserProxyImpl implements VisualBrowserProxy {
   onPinStateReceived = new EventForwarder<(pinState: boolean) => void>();
-  onPresentationStateReceived =
-      new EventForwarder<(presentationState: number) => void>();
+  onPresentationStateReceived = new EventForwarder<
+      (presentationState: ReadAnythingPresentationState) => void>();
   restoreSettingsFromPrefs = new EventForwarder<() => void>();
 
   constructor() {
@@ -96,7 +98,7 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     };
   }
 
-  getActivePresentationState(): number {
+  getActivePresentationState(): ReadAnythingPresentationState {
     return chrome.readingMode.activePresentationState;
   }
 
@@ -137,11 +139,11 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     return chrome.readingMode.getValidatedFontName(font);
   }
 
-  getLineSpacing(): number {
+  getLineSpacing(): LineSpacing {
     return chrome.readingMode.lineSpacing;
   }
 
-  getLineSpacingValue(lineSpacing: number): number {
+  getLineSpacingValue(lineSpacing: LineSpacing): number {
     return chrome.readingMode.getLineSpacingValue(lineSpacing);
   }
 
@@ -163,15 +165,15 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     return chrome.readingMode.fontSize;
   }
 
-  getLetterSpacing(): number {
+  getLetterSpacing(): LetterSpacing {
     return chrome.readingMode.letterSpacing;
   }
 
-  getLetterSpacingValue(letterSpacing: number): number {
+  getLetterSpacingValue(letterSpacing: LetterSpacing): number {
     return chrome.readingMode.getLetterSpacingValue(letterSpacing);
   }
 
-  getColorTheme(): number {
+  getColorTheme(): Colors {
     return chrome.readingMode.colorTheme;
   }
 
@@ -191,19 +193,19 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     chrome.readingMode.onFontChange(font);
   }
 
-  onLineSpacingChange(value: number): void {
+  onLineSpacingChange(value: LineSpacing): void {
     chrome.readingMode.onLineSpacingChange(value);
   }
 
-  onLetterSpacingChange(value: number): void {
+  onLetterSpacingChange(value: LetterSpacing): void {
     chrome.readingMode.onLetterSpacingChange(value);
   }
 
-  onThemeChange(theme: number): void {
+  onThemeChange(theme: Colors): void {
     chrome.readingMode.onThemeChange(theme);
   }
 
-  onLineFocusChanged(value: number, lastNonDisabledValue: number): void {
+  onLineFocusChanged(value: LineFocus, lastNonDisabledValue: LineFocus): void {
     chrome.readingMode.onLineFocusChanged(value, lastNonDisabledValue);
   }
 
@@ -255,7 +257,7 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     return chrome.readingMode.shouldShowUi();
   }
 
-  getLastNonDisabledLineFocus(): number {
+  getLastNonDisabledLineFocus(): LineFocus {
     return chrome.readingMode.lastNonDisabledLineFocus;
   }
 

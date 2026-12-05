@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert} from '//resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 
 import {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
 
@@ -68,9 +68,10 @@ export class ReadAloudHighlighter {
         this.highlightCurrentWordOrPhrase_(/*highlightPhrases=*/ true);
         return null;
       case HighlightGranularity.kOn:
+        assertNotReached('invalid value for effective highlight');
       default:
-        // This cannot happen, but ensures the switch statement is exhaustive.
-        assert(false, 'invalid value for effective highlight');
+        assertNotReachedCase(
+            highlightGranularity, 'invalid value for effective highlight');
     }
   }
 
@@ -140,7 +141,7 @@ export class ReadAloudHighlighter {
   }
 
   private getEffectiveHighlightingGranularity_(
-      activeVoice: SpeechSynthesisVoice|null): number {
+      activeVoice: SpeechSynthesisVoice|null): HighlightGranularity {
     // Parse all of the conditions that control highlighting and return the
     // effective highlighting granularity.
     const highlight = this.audioBrowserProxy_.getHighlightGranularity();

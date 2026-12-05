@@ -183,7 +183,7 @@ export enum ReadAnythingSpeechError {
 export interface MetricsBrowserProxy {
   incrementMetricCount(action: string): void;
   recordEmptyState(): void;
-  recordHighlightGranularity(highlight: number): void;
+  recordHighlightGranularity(highlight: HighlightGranularity): void;
   recordLanguage(lang: string): void;
   recordLineFocusSession(): void;
   recordLineFocusToggled(enabled: boolean): void;

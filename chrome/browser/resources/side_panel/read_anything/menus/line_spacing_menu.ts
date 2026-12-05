@@ -43,10 +43,10 @@ export class LineSpacingMenuElement extends LineSpacingMenuElementBase
     };
   }
 
-  accessor lineSpacing: number = 0;
+  accessor lineSpacing: LineSpacing = LineSpacing.kLoose;
   accessor nonModal: boolean = false;
 
-  protected accessor options_: Array<MenuStateItem<number>> = [
+  protected accessor options_: Array<MenuStateItem<LineSpacing>> = [
     {
       title: loadTimeData.getString('lineSpacingStandardTitle'),
       icon: 'read-anything:line-spacing-standard-custom',

@@ -42,19 +42,21 @@ export class PresentationMenuElement extends PresentationMenuElementBase
       options_: {type: Array},
     };
   }
-  accessor presentationState: number = 0;
+  accessor presentationState: ReadAnythingPresentationState =
+      ReadAnythingPresentationState.kUndefined;
   accessor nonModal: boolean = true;
 
-  protected accessor options_: Array<MenuStateItem<number>> = [
-    {
-      title: loadTimeData.getString('sidePanelLabel'),
-      data: ReadAnythingPresentationState.kInSidePanel,
-    },
-    {
-      title: loadTimeData.getString('fullPageLabel'),
-      data: ReadAnythingPresentationState.kInImmersiveOverlay,
-    },
-  ];
+  protected accessor options_:
+      Array<MenuStateItem<ReadAnythingPresentationState>> = [
+        {
+          title: loadTimeData.getString('sidePanelLabel'),
+          data: ReadAnythingPresentationState.kInSidePanel,
+        },
+        {
+          title: loadTimeData.getString('fullPageLabel'),
+          data: ReadAnythingPresentationState.kInImmersiveOverlay,
+        },
+      ];
 
   open(anchor: HTMLElement, showAtConfig?: ShowAtConfigPrefs) {
     this.$.menu.open(anchor, showAtConfig);

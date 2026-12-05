@@ -45,13 +45,14 @@ export class HighlightMenuElement extends HighlightMenuElementBase implements
     };
   }
 
-  accessor highlightGranularity: number = 0;
+  accessor highlightGranularity: HighlightGranularity =
+      HighlightGranularity.kOn;
   accessor nonModal: boolean = false;
 
   private audioBrowserProxy_: AudioBrowserProxy =
       AudioBrowserProxyImpl.getInstance();
 
-  protected accessor options_: Array<MenuStateItem<number>> = [
+  protected accessor options_: Array<MenuStateItem<HighlightGranularity>> = [
     {
       title: loadTimeData.getString('autoHighlightTitle'),
       data: HighlightGranularity.kOn,

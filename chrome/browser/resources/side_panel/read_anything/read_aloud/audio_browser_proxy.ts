@@ -5,6 +5,7 @@
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 
 import {EventForwarder} from '../content/read_anything_types.js';
+import type {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
 
 // Browser proxy for C++ ReadAnythingAppController (chrome.readingMode) state,
 // preferences, and actions related to audio and speech synthesis (such as
@@ -30,7 +31,7 @@ export interface AudioBrowserProxy {
   // Outgoing calls (TypeScript -> C++):
 
   getSpeechRate(): number;
-  getHighlightGranularity(): number;
+  getHighlightGranularity(): HighlightGranularity;
   isPhraseHighlightingEnabled(): boolean;
   requestPhraseBoundaries(requestId: number, sentences: string[]): void;
   getDisplayNameForLocale(locale: string, displayLocale: string): string;
@@ -40,7 +41,7 @@ export interface AudioBrowserProxy {
   getLanguagesEnabledInPref(): string[];
   isHighlightOn(): boolean;
   onSpeechRateChange(rate: number): void;
-  onHighlightGranularityChanged(granularity: number): void;
+  onHighlightGranularityChanged(granularity: HighlightGranularity): void;
   onVoiceChange(voice: string, lang: string): void;
   onLanguagePrefChange(lang: string, enabled: boolean): void;
   sendGetVoicePackInfoRequest(lang: string): void;
@@ -113,7 +114,7 @@ export class AudioBrowserProxyImpl implements AudioBrowserProxy {
     return chrome.readingMode.speechRate;
   }
 
-  getHighlightGranularity(): number {
+  getHighlightGranularity(): HighlightGranularity {
     return chrome.readingMode.highlightGranularity;
   }
 
@@ -153,7 +154,7 @@ export class AudioBrowserProxyImpl implements AudioBrowserProxy {
     chrome.readingMode.onSpeechRateChange(rate);
   }
 
-  onHighlightGranularityChanged(granularity: number): void {
+  onHighlightGranularityChanged(granularity: HighlightGranularity): void {
     chrome.readingMode.onHighlightGranularityChanged(granularity);
   }
 

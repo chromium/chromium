@@ -413,7 +413,7 @@ export class SpeechController {
     }
   }
 
-  onHighlightGranularityChange(newGranularity: number) {
+  onHighlightGranularityChange(newGranularity: HighlightGranularity) {
     this.maybePrefetchPhraseBoundaries_();
 
     // Rehighlight the new granularity.

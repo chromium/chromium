@@ -110,7 +110,7 @@ interface LineFocusValue {
   movement: LineFocusMovement;
 }
 
-export const LINE_FOCUS_VALUES: Record<number, LineFocusValue> = {
+export const LINE_FOCUS_VALUES: Partial<Record<LineFocus, LineFocusValue>> = {
   [LineFocus.kSmallCursorWindow]: {
     value: LineFocus.kSmallCursorWindow,
     style: LineFocusStyle.SMALL_WINDOW,

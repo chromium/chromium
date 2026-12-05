@@ -61,7 +61,8 @@ export class AudioMenuElement extends AudioMenuElementBase implements
     };
   }
 
-  accessor highlightGranularity: number = 0;
+  accessor highlightGranularity: HighlightGranularity =
+      HighlightGranularity.kOn;
   accessor nonModal: boolean = false;
   accessor enabledLangs: string[] = [];
   accessor availableVoices: SpeechSynthesisVoice[] = [];
@@ -75,7 +76,7 @@ export class AudioMenuElement extends AudioMenuElementBase implements
   private audioBrowserProxy_: AudioBrowserProxy =
       AudioBrowserProxyImpl.getInstance();
 
-  private highlightOptions_: Array<MenuStateItem<number>> = [
+  private highlightOptions_: Array<MenuStateItem<HighlightGranularity>> = [
     {
       title: loadTimeData.getString('autoHighlightTitle'),
       data: HighlightGranularity.kOn,
@@ -100,7 +101,7 @@ export class AudioMenuElement extends AudioMenuElementBase implements
     },
   ];
 
-  protected accessor groups_: Array<MenuGroup<number|string>> =
+  protected accessor groups_: Array<MenuGroup<HighlightGranularity|string>> =
       this.computeGroups_();
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -112,7 +113,7 @@ export class AudioMenuElement extends AudioMenuElementBase implements
     }
   }
 
-  private computeGroups_(): Array<MenuGroup<number|string>> {
+  private computeGroups_(): Array<MenuGroup<HighlightGranularity|string>> {
     return [
       {
         header: {

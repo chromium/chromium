@@ -43,10 +43,10 @@ export class ColorMenuElement extends ColorMenuElementBase implements
     };
   }
 
-  accessor theme: number = 0;
+  accessor theme: Colors = Colors.kDefault;
   accessor nonModal: boolean = false;
 
-  protected accessor options_: Array<MenuStateItem<number>> = [
+  protected accessor options_: Array<MenuStateItem<Colors>> = [
     {
       title: loadTimeData.getString('defaultColorTitle'),
       icon: 'read-anything-20:default-theme-custom',

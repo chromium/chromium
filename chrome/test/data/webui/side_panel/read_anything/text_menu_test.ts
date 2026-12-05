@@ -113,13 +113,13 @@ suite('TextMenuElement', () => {
 
   test('restores saved line spacing option', async () => {
     assertNotEquals(
-        LineSpacing.kLoose, textMenu.$.menu.menuGroups[1]!.selectedValue);
+        LineSpacing.kVeryLoose, textMenu.$.menu.menuGroups[1]!.selectedValue);
 
-    textMenu.lineSpacing = LineSpacing.kLoose;
+    textMenu.lineSpacing = LineSpacing.kVeryLoose;
     await microtasksFinished();
 
     assertEquals(
-        LineSpacing.kLoose, textMenu.$.menu.menuGroups[1]!.selectedValue);
+        LineSpacing.kVeryLoose, textMenu.$.menu.menuGroups[1]!.selectedValue);
   });
 
   test('open and close methods control menu visibility', () => {

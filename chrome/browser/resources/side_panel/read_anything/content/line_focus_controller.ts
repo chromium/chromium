@@ -127,7 +127,7 @@ export class LineFocusController implements MoveModeDelegate {
   }
 
   restoreFromPrefs(
-      lastEnabledValue: number, isOn: boolean, container: HTMLElement,
+      lastEnabledValue: LineFocus, isOn: boolean, container: HTMLElement,
       height: number) {
     const lastEnabled = LINE_FOCUS_VALUES[lastEnabledValue];
     if (lastEnabled) {

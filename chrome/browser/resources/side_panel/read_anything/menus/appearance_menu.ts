@@ -47,11 +47,12 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
     };
   }
 
-  accessor theme: number = 0;
+  accessor theme: Colors = Colors.kDefault;
   accessor nonModal: boolean = false;
-  accessor presentationState: number = 0;
+  accessor presentationState: ReadAnythingPresentationState =
+      ReadAnythingPresentationState.kUndefined;
 
-  private colorOptions_: Array<MenuStateItem<number>> = [
+  private colorOptions_: Array<MenuStateItem<Colors>> = [
     {
       title: loadTimeData.getString('defaultColorTitle'),
       icon: 'read-anything-20:default-theme-custom',
@@ -94,7 +95,7 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
     },
   ];
 
-  private viewOptions_: Array<MenuStateItem<number>> = [
+  private viewOptions_: Array<MenuStateItem<ReadAnythingPresentationState>> = [
     {
       title: loadTimeData.getString('sidePanelLabel'),
       data: ReadAnythingPresentationState.kInSidePanel,
@@ -105,7 +106,9 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
     },
   ];
 
-  protected accessor groups_: Array<MenuGroup<number>> = this.computeGroups_();
+  protected accessor groups_:
+      Array<MenuGroup<Colors|ReadAnythingPresentationState>> =
+          this.computeGroups_();
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
@@ -118,8 +121,9 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
 
   // The theme options are not shown in high contrast mode because reading mode
   // doesn't override system forced colors.
-  private computeGroups_(): Array<MenuGroup<number>> {
-    const viewGroup: MenuGroup<number> = {
+  private computeGroups_():
+      Array<MenuGroup<Colors|ReadAnythingPresentationState>> {
+    const viewGroup: MenuGroup<ReadAnythingPresentationState> = {
       header: {
         title: loadTimeData.getString('viewLabel'),
         separator: false,
@@ -128,7 +132,7 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
       eventName: ToolbarEvent.PRESENTATION_CHANGE,
       selectedValue: this.presentationState,
     };
-    const themeGroup: MenuGroup<number> = {
+    const themeGroup: MenuGroup<Colors> = {
       header: {
         title: loadTimeData.getString('themeTitle'),
         separator: true,
