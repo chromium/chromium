@@ -7,6 +7,7 @@
 #include <math.h>
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <set>
 #include <tuple>
@@ -3567,30 +3568,66 @@ void RenderWidgetHostImpl::UpdateFullscreenGrantCount() {
 }
 
 void RenderWidgetHostImpl::AutoscrollStart(const gfx::PointF& position) {
-  if (!view_ || !GetInputEventRouter()) {
+  if (!view_ || !GetInputEventRouter() || IsHidden()) {
     return;
   }
+  if (!std::isfinite(position.x()) || !std::isfinite(position.y())) {
+    return;
+  }
+
   input::RenderWidgetTargeter::AutoscrollStatus status =
       GetInputEventRouter()->SetAutoScrollInProgress(GetView(), true);
   if (status == input::RenderWidgetTargeter::AutoscrollStatus::kFailed) {
     return;
   }
 
+  // Prefer the browser-computed middle-click location in this view's
+  // coordinates when available so a clipped or scrolled child frame cannot
+  // steer bubbled scrolls outside its visible region. Otherwise (the
+  // no-middle-click test fallback), clamp the renderer-supplied position to
+  // this view's bounds.
+  gfx::PointF start_position;
+  if (std::optional<gfx::PointF> target_location =
+          GetInputEventRouter()->GetMiddleClickTargetLocation(GetView());
+      target_location && std::isfinite(target_location->x()) &&
+      std::isfinite(target_location->y())) {
+    start_position = *target_location;
+  } else {
+    const gfx::Size view_size = view_->GetViewBounds().size();
+    start_position = gfx::PointF(
+        std::clamp(position.x(), 0.f,
+                   static_cast<float>(std::max(view_size.width() - 1, 0))),
+        std::clamp(position.y(), 0.f,
+                   static_cast<float>(std::max(view_size.height() - 1, 0))));
+  }
+
   if (status == input::RenderWidgetTargeter::AutoscrollStatus::kDeferred) {
     autoscroll_targeting_pending_ = true;
-    autoscroll_start_position_ = position;
+    autoscroll_start_position_ = start_position;
     return;
   }
 
   GetView()->OnAutoscrollStart();
   sent_autoscroll_scroll_begin_ = false;
   autoscroll_in_progress_ = true;
-  autoscroll_start_position_ = position;
+  autoscroll_start_position_ = start_position;
 }
 
 void RenderWidgetHostImpl::AutoscrollFling(const gfx::Vector2dF& velocity) {
+  if (!std::isfinite(velocity.x()) || !std::isfinite(velocity.y())) {
+    return;
+  }
+
+  // Clamp finite velocities so downstream scaling (device_scale_factor_ and
+  // FixedVelocityCurve's 5000x multiplier) cannot overflow to Infinity or NaN.
+  constexpr float kMaxAutoscrollVelocity = 1e4f;
+  const gfx::Vector2dF clamped_velocity(
+      std::clamp(velocity.x(), -kMaxAutoscrollVelocity, kMaxAutoscrollVelocity),
+      std::clamp(velocity.y(), -kMaxAutoscrollVelocity,
+                 kMaxAutoscrollVelocity));
+
   if (autoscroll_targeting_pending_) {
-    pending_autoscroll_fling_velocity_ = velocity;
+    pending_autoscroll_fling_velocity_ = clamped_velocity;
     return;
   }
 
@@ -3602,15 +3639,15 @@ void RenderWidgetHostImpl::AutoscrollFling(const gfx::Vector2dF& velocity) {
     return;
   }
 
-  if (!sent_autoscroll_scroll_begin_ && velocity != gfx::Vector2dF()) {
+  if (!sent_autoscroll_scroll_begin_ && clamped_velocity != gfx::Vector2dF()) {
     // Send a GSB event with valid delta hints.
     WebGestureEvent scroll_begin =
         blink::SyntheticWebGestureEventBuilder::Build(
             WebInputEvent::Type::kGestureScrollBegin,
             blink::WebGestureDevice::kSyntheticAutoscroll);
     scroll_begin.SetPositionInWidget(autoscroll_start_position_);
-    scroll_begin.data.scroll_begin.delta_x_hint = velocity.x();
-    scroll_begin.data.scroll_begin.delta_y_hint = velocity.y();
+    scroll_begin.data.scroll_begin.delta_x_hint = clamped_velocity.x();
+    scroll_begin.data.scroll_begin.delta_y_hint = clamped_velocity.y();
 
     GetRenderInputRouter()->ForwardGestureEventWithLatencyInfo(
         scroll_begin, ui::LatencyInfo());
@@ -3621,8 +3658,8 @@ void RenderWidgetHostImpl::AutoscrollFling(const gfx::Vector2dF& velocity) {
       WebInputEvent::Type::kGestureFlingStart,
       blink::WebGestureDevice::kSyntheticAutoscroll);
   event.SetPositionInWidget(autoscroll_start_position_);
-  event.data.fling_start.velocity_x = velocity.x();
-  event.data.fling_start.velocity_y = velocity.y();
+  event.data.fling_start.velocity_x = clamped_velocity.x();
+  event.data.fling_start.velocity_y = clamped_velocity.y();
 
   GetRenderInputRouter()->ForwardGestureEventWithLatencyInfo(event,
                                                              ui::LatencyInfo());

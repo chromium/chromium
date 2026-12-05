@@ -135,6 +135,9 @@ class RenderWidgetTargeter final {
   AutoscrollStatus SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
                                              bool is_autoscroll_in_progress);
 
+  std::optional<gfx::PointF> GetMiddleClickTargetLocation(
+      RenderWidgetHostViewInput* view) const;
+
   bool is_auto_scroll_in_progress() const { return is_autoscroll_in_progress_; }
 
  private:

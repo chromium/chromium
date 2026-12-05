@@ -4,7 +4,9 @@
 
 #include "components/input/render_widget_host_input_event_router.h"
 
+#include <limits>
 #include <memory>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -48,6 +50,12 @@
 #include "ui/aura/window_tree_host.h"
 #include "ui/gfx/mojom/delegated_ink_point_renderer.mojom.h"
 #endif  // defined(USE_AURA)
+
+#if BUILDFLAG(IS_WIN)
+#include "ui/display/win/test/scoped_screen_win.h"
+#elif BUILDFLAG(IS_CHROMEOS)
+#include "ui/display/test/test_screen.h"
+#endif
 
 namespace content {
 
@@ -116,10 +124,12 @@ class MockFrameConnector : public CrossProcessFrameConnector {
 class StubHitTestQuery : public viz::HitTestQuery {
  public:
   StubHitTestQuery(RenderWidgetHostViewBase* hittest_result,
-                   bool query_renderer)
+                   bool query_renderer,
+                   gfx::PointF location_in_target = gfx::PointF())
       : HitTestQuery(std::nullopt),
         hittest_result_(hittest_result->GetWeakPtr()),
-        query_renderer_(query_renderer) {}
+        query_renderer_(query_renderer),
+        location_in_target_(location_in_target) {}
   ~StubHitTestQuery() override = default;
 
   viz::Target FindTargetForLocationStartingFromImpl(
@@ -129,7 +139,7 @@ class StubHitTestQuery : public viz::HitTestQuery {
       bool is_location_relative_to_parent) const override {
     CHECK(hittest_result_);
 
-    return {hittest_result_->GetFrameSinkId(), gfx::PointF(),
+    return {hittest_result_->GetFrameSinkId(), location_in_target_,
             viz::HitTestRegionFlags::kHitTestMouse |
                 viz::HitTestRegionFlags::kHitTestTouch |
                 viz::HitTestRegionFlags::kHitTestMine |
@@ -139,6 +149,7 @@ class StubHitTestQuery : public viz::HitTestQuery {
  private:
   base::WeakPtr<const RenderWidgetHostViewBase> hittest_result_;
   const bool query_renderer_;
+  const gfx::PointF location_in_target_;
 };
 
 // The RenderWidgetHostInputEventRouter uses the root RWHV for hittesting, so
@@ -269,12 +280,13 @@ class MockRootRenderWidgetHostView : public TestRenderWidgetHostView {
   void set_force_null_rir(bool force) { force_null_rir_ = force; }
 
   void SetHittestResult(RenderWidgetHostViewBase* result_view,
-                        bool query_renderer) {
+                        bool query_renderer,
+                        gfx::PointF location_in_target = gfx::PointF()) {
     DCHECK(GetHostFrameSinkManager());
 
     viz::DisplayHitTestQueryMap hit_test_map;
-    hit_test_map[GetFrameSinkId()] =
-        std::make_unique<StubHitTestQuery>(result_view, query_renderer);
+    hit_test_map[GetFrameSinkId()] = std::make_unique<StubHitTestQuery>(
+        result_view, query_renderer, location_in_target);
 
     viz::HostFrameSinkManagerTestApi(GetHostFrameSinkManager())
         .SetDisplayHitTestQuery(std::move(hit_test_map));
@@ -4988,6 +5000,159 @@ TEST_F(RenderWidgetHostInputEventRouterTest, AutoscrollValidation) {
 
   rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
   rwhier()->OnRenderWidgetHostViewInputDestroyed(other_child.view.get());
+}
+
+namespace {
+
+// Records the gesture events that are sent to a widget.
+class GestureEventRecorder : public RenderWidgetHost::InputEventObserver {
+ public:
+  explicit GestureEventRecorder(RenderWidgetHostImpl* host) : host_(host) {
+    host_->AddInputEventObserver(this);
+  }
+  ~GestureEventRecorder() override { host_->RemoveInputEventObserver(this); }
+
+  void OnInputEvent(const RenderWidgetHost& host,
+                    const blink::WebInputEvent& event,
+                    InputEventSource source) override {
+    if (blink::WebInputEvent::IsGestureEventType(event.GetType())) {
+      events_.push_back(static_cast<const blink::WebGestureEvent&>(event));
+    }
+  }
+
+  const std::vector<blink::WebGestureEvent>& events() const { return events_; }
+
+ private:
+  const raw_ptr<RenderWidgetHostImpl> host_;
+  std::vector<blink::WebGestureEvent> events_;
+};
+
+}  // namespace
+
+// A child frame can only start autoscroll after the browser targeted a middle
+// click to it. A registered, visible root view can also start it without one,
+// which tests that inject their input in the renderer rely on.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AutoscrollWithoutMiddleClickIsRejectedForChildFrame) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+
+  static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get())
+      ->AutoscrollStart(gfx::PointF(10, 10));
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  // A child frame's view that is not attached to an embedder has no parent
+  // either. It is still a child frame.
+  ChildViewState detached_child = MakeChildView(view_root_.get());
+  detached_child.frame_connector.reset();
+  static_cast<blink::mojom::FrameWidgetHost*>(detached_child.widget_host.get())
+      ->AutoscrollStart(gfx::PointF(10, 10));
+  EXPECT_FALSE(detached_child.widget_host->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get())
+      ->AutoscrollStart(gfx::PointF(10, 10));
+  EXPECT_TRUE(widget_host_root_->IsAutoscrollInProgress());
+  widget_host_root_->AutoscrollEnd();
+
+  // An unregistered root view (e.g., speculative or prerendered) cannot use
+  // the no-middle-click fallback.
+  rwhier()->RemoveFrameSinkIdOwner(view_root_->GetFrameSinkId());
+  static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get())
+      ->AutoscrollStart(gfx::PointF(10, 10));
+  EXPECT_FALSE(widget_host_root_->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  // A hidden root view (e.g., BFCached) cannot start autoscroll even if it is
+  // still registered as a frame sink owner.
+  rwhier()->AddFrameSinkIdOwner(view_root_->GetFrameSinkId(), view_root_.get());
+  widget_host_root_->WasHidden();
+  static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get())
+      ->AutoscrollStart(gfx::PointF(10, 10));
+  EXPECT_FALSE(widget_host_root_->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(detached_child.view.get());
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Autoscroll uses the browser-targeted middle-click location when available,
+// clamps renderer-supplied positions in the no-middle-click fallback, and
+// clamps finite fling velocities to prevent downstream float overflow.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AutoscrollStartPositionIsClampedToView) {
+#if BUILDFLAG(IS_WIN)
+  display::win::test::ScopedScreenWin scoped_screen_win;
+#elif BUILDFLAG(IS_CHROMEOS)
+  display::test::TestScreen test_screen{/*create_display=*/true,
+                                        /*register_screen=*/true};
+#endif
+
+  view_root_->SetBounds(gfx::Rect(0, 0, 200, 100));
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get());
+
+  // A position that is not finite does not start an autoscroll.
+  frame_widget_host->AutoscrollStart(
+      gfx::PointF(std::numeric_limits<float>::quiet_NaN(), 10));
+  EXPECT_FALSE(widget_host_root_->IsAutoscrollInProgress());
+
+  // Without a browser-targeted middle click, the root view fallback clamps the
+  // renderer-supplied start position to the view bounds.
+  GestureEventRecorder recorder(widget_host_root_.get());
+  frame_widget_host->AutoscrollStart(gfx::PointF(1000, -50));
+  ASSERT_TRUE(widget_host_root_->IsAutoscrollInProgress());
+
+  // A velocity that is not finite is ignored.
+  frame_widget_host->AutoscrollFling(
+      gfx::Vector2dF(0, std::numeric_limits<float>::infinity()));
+  EXPECT_TRUE(recorder.events().empty());
+
+  // Extreme finite velocities are clamped so downstream fling math cannot
+  // overflow to Infinity or NaN.
+  frame_widget_host->AutoscrollFling(gfx::Vector2dF(1e37f, -1e37f));
+  ASSERT_FALSE(recorder.events().empty());
+  for (const blink::WebGestureEvent& event : recorder.events()) {
+    EXPECT_EQ(gfx::PointF(199, 0), event.PositionInWidget());
+    if (event.GetType() == blink::WebInputEvent::Type::kGestureScrollBegin) {
+      EXPECT_EQ(1e4f, event.data.scroll_begin.delta_x_hint);
+      EXPECT_EQ(-1e4f, event.data.scroll_begin.delta_y_hint);
+    } else if (event.GetType() ==
+               blink::WebInputEvent::Type::kGestureFlingStart) {
+      EXPECT_EQ(1e4f, event.data.fling_start.velocity_x);
+      EXPECT_EQ(-1e4f, event.data.fling_start.velocity_y);
+    }
+  }
+  widget_host_root_->AutoscrollEnd();
+
+  // For a child frame with a browser-targeted middle click, the browser uses
+  // the targeted middle-click location rather than the renderer's position.
+  ChildViewState child = MakeChildView(view_root_.get());
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  middle_down_event.SetPositionInWidget(25, 30);
+  view_root_->SetHittestResult(child.view.get(), false, gfx::PointF(25, 30));
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+
+  GestureEventRecorder child_recorder(child.widget_host.get());
+  auto* child_frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+  child_frame_widget_host->AutoscrollStart(gfx::PointF(1000, -50));
+  ASSERT_TRUE(child.widget_host->IsAutoscrollInProgress());
+  child_frame_widget_host->AutoscrollFling(gfx::Vector2dF(0, 1));
+  ASSERT_FALSE(child_recorder.events().empty());
+  for (const blink::WebGestureEvent& event : child_recorder.events()) {
+    EXPECT_EQ(gfx::PointF(25, 30), event.PositionInWidget());
+  }
+
+  child.widget_host->AutoscrollEnd();
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
 }
 
 #endif  // defined(USE_AURA)

@@ -367,6 +367,9 @@ RenderWidgetTargeter::AutoscrollStatus
 RenderWidgetTargeter::SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
                                                 bool autoscroll_in_progress) {
   if (autoscroll_in_progress && (!view || view != middle_click_result_.view)) {
+    if (!view) {
+      return AutoscrollStatus::kFailed;
+    }
     if (!middle_click_result_.view) {
       if (middle_click_targeting_pending_) {
         if (!IsRegisteredTargetView(view)) {
@@ -384,6 +387,15 @@ RenderWidgetTargeter::SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
       // In order to support these tests we enable autoscroll if we do not
       // have either a found target in `middle_click_result_.view` not a
       // pending targeting in `middle_click_targeting_pending_`.
+      //
+      // This is only allowed for a registered root view. Speculative and
+      // prerendered main-frame views share the router and are not registered
+      // targets; child frames (attached or detached) have GetRootView() != view
+      // and can only autoscroll after the browser targeted a middle click to
+      // them, because their scrolls can bubble to an embedder.
+      if (!IsRegisteredTargetView(view) || view->GetRootView() != view) {
+        return AutoscrollStatus::kFailed;
+      }
       is_autoscroll_in_progress_ = autoscroll_in_progress;
       return AutoscrollStatus::kProcessed;
     }
@@ -397,6 +409,14 @@ RenderWidgetTargeter::SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
     pending_autoscroll_view_ = nullptr;
   }
   return AutoscrollStatus::kProcessed;
+}
+
+std::optional<gfx::PointF> RenderWidgetTargeter::GetMiddleClickTargetLocation(
+    RenderWidgetHostViewInput* view) const {
+  if (!view || view != middle_click_result_.view) {
+    return std::nullopt;
+  }
+  return middle_click_result_.target_location;
 }
 
 void RenderWidgetTargeter::QueryClient(

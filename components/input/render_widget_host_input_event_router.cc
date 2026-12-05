@@ -2390,6 +2390,12 @@ RenderWidgetHostInputEventRouter::SetAutoScrollInProgress(
                                                     is_autoscroll_in_progress);
 }
 
+std::optional<gfx::PointF>
+RenderWidgetHostInputEventRouter::GetMiddleClickTargetLocation(
+    RenderWidgetHostViewInput* view) const {
+  return event_targeter_->GetMiddleClickTargetLocation(view);
+}
+
 void RenderWidgetHostInputEventRouter::CancelAutoscroll(
     RenderWidgetHostViewInput* view) {
   delegate_->CancelAutoscroll(view);

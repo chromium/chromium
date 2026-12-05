@@ -265,6 +265,9 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostInputEventRouter final
       RenderWidgetHostViewInput* view,
       bool is_autoscroll_in_progress);
 
+  std::optional<gfx::PointF> GetMiddleClickTargetLocation(
+      RenderWidgetHostViewInput* view) const;
+
   RenderWidgetHostViewInput* GetLastMouseMoveTargetForTest();
   RenderWidgetHostViewInput* GetLastMouseMoveRootViewForTest();
 
