@@ -34,9 +34,7 @@ BertModelExecutor::Execute(ModelExecutionTask* execution_task,
               GetStringNameForOptimizationTarget(optimization_target_),
               "input_length", input.size());
 
-  auto status_or_result =
-      static_cast<tflite::task::text::BertNLClassifier*>(execution_task)
-          ->ClassifyText(input);
+  auto status_or_result = execution_task->ClassifyText(input);
   if (absl::IsCancelled(status_or_result.status())) {
     *out_status = ExecutionStatus::kErrorCancelled;
     return std::nullopt;

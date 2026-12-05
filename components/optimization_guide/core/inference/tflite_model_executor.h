@@ -5,7 +5,10 @@
 #ifndef COMPONENTS_OPTIMIZATION_GUIDE_CORE_INFERENCE_TFLITE_MODEL_EXECUTOR_H_
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_INFERENCE_TFLITE_MODEL_EXECUTOR_H_
 
+#include <memory>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "base/files/file.h"
 #include "base/functional/bind.h"
@@ -30,7 +33,6 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/machine_learning_tflite_buildflags.h"
 #include "third_party/tflite/src/tensorflow/lite/c/common.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/base_task_api.h"
 
 namespace optimization_guide {
 
@@ -78,14 +80,10 @@ class ScopedExecutionStatusResultRecorder {
 // execution by the time it takes to load the model (about 50ms in practice).
 // See |SetShouldUnloadModelOnComplete| to override this behavior.
 //
-// Note that when built with the MediaPipe backend (non-default), task
-// cancellation is not supported.
-template <class OutputType,
-          class InputType,
-          // TODO(b/283522287): Remove this once all usage of TFLite Task
-          // Support are replaced by MediaPipe.
-          class ModelExecutionTaskType =
-              tflite::task::core::BaseTaskApi<OutputType, InputType>>
+// ModelExecutionTaskType must provide a thread-safe void Cancel() that the
+// watchdog can call from its own sequence on timeout. The MediaPipe backend
+// does not support task cancellation and does not require Cancel().
+template <class OutputType, class InputType, class ModelExecutionTaskType>
 class TFLiteModelExecutor : public ModelExecutor<OutputType, InputType> {
  public:
   TFLiteModelExecutor()

@@ -7,20 +7,18 @@
 
 #include "components/optimization_guide/core/inference/tflite_model_executor.h"
 #include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/category.h"
+#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/text/bert_nl_classifier.h"
 
 namespace optimization_guide {
 
 // A full implementation of a ModelExecutor that executes BERT models.
 class BertModelExecutor
     : public TFLiteModelExecutor<std::vector<tflite::task::core::Category>,
-                                 const std::string&> {
+                                 const std::string&,
+                                 tflite::task::text::BertNLClassifier> {
  public:
   explicit BertModelExecutor(proto::OptimizationTarget optimization_target);
   ~BertModelExecutor() override;
-
-  using ModelExecutionTask =
-      tflite::task::core::BaseTaskApi<std::vector<tflite::task::core::Category>,
-                                      const std::string&>;
 
   // ModelExecutor:
   std::optional<std::vector<tflite::task::core::Category>> Execute(
