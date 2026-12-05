@@ -126,10 +126,13 @@ void SerialPortManagerImpl::OpenPort(
   if (path) {
     scoped_refptr<SerialIoHandler> io_handler =
         enumerator_->CreateIoHandler(*path, ui_task_runner_);
+    // Transfer ownership of `io_handler` to `io_task_runner_` so this sequence
+    // cannot drop the final reference off the I/O sequence after `Open()` binds
+    // `io_handler` there.
     io_task_runner_->PostTask(
         FROM_HERE,
         base::BindOnce(
-            &SerialPortImpl::Open, io_handler, std::move(options),
+            &SerialPortImpl::Open, std::move(io_handler), std::move(options),
             std::move(client), std::move(watcher),
             base::BindOnce(&OnPortOpened, std::move(callback),
                            base::SequencedTaskRunner::GetCurrentDefault())));

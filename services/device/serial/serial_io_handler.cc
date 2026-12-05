@@ -28,6 +28,20 @@
 
 namespace device {
 
+#if !BUILDFLAG(IS_CHROMEOS)
+namespace {
+
+base::File OpenFileOnThreadPool(const base::FilePath& port) {
+  int flags = base::File::FLAG_OPEN | base::File::FLAG_READ |
+              base::File::FLAG_WIN_EXCLUSIVE_READ | base::File::FLAG_WRITE |
+              base::File::FLAG_WIN_EXCLUSIVE_WRITE | base::File::FLAG_ASYNC |
+              base::File::FLAG_TERMINAL_DEVICE;
+  return base::File(port, flags);
+}
+
+}  // namespace
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 SerialIoHandler::SerialIoHandler(
     const base::FilePath& port,
     scoped_refptr<base::SingleThreadTaskRunner> ui_thread_task_runner)
@@ -91,11 +105,16 @@ void SerialIoHandler::OpenImpl() {
                      base::BindRepeating(&SerialIoHandler::OnPathOpenError,
                                          this, task_runner)));
 #else
-  base::ThreadPool::PostTask(
+  DCHECK(open_complete_);
+  DCHECK(!file_.IsValid());
+  // Open the handle on the ThreadPool without holding a `SerialIoHandler`
+  // reference there so the final reference can never be released off the I/O
+  // sequence after `FinishOpen()` runs.
+  base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE,
       {base::MayBlock(), base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
-      base::BindOnce(&SerialIoHandler::StartOpen, this,
-                     base::SingleThreadTaskRunner::GetCurrentDefault()));
+      base::BindOnce(&OpenFileOnThreadPool, port_),
+      base::BindOnce(&SerialIoHandler::FinishOpen, this));
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
@@ -148,20 +167,6 @@ void SerialIoHandler::MergeConnectionOptions(
     DCHECK(options_.has_cts_flow_control);
     options_.cts_flow_control = options.cts_flow_control;
   }
-}
-
-void SerialIoHandler::StartOpen(
-    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
-  DCHECK(open_complete_);
-  DCHECK(!file_.IsValid());
-  int flags = base::File::FLAG_OPEN | base::File::FLAG_READ |
-              base::File::FLAG_WIN_EXCLUSIVE_READ | base::File::FLAG_WRITE |
-              base::File::FLAG_WIN_EXCLUSIVE_WRITE | base::File::FLAG_ASYNC |
-              base::File::FLAG_TERMINAL_DEVICE;
-  base::File file(port_, flags);
-  io_task_runner->PostTask(
-      FROM_HERE,
-      base::BindOnce(&SerialIoHandler::FinishOpen, this, std::move(file)));
 }
 
 void SerialIoHandler::FinishOpen(base::File file) {

@@ -211,10 +211,7 @@ class SerialIoHandler : public base::RefCountedThreadSafe<SerialIoHandler> {
 
   void MergeConnectionOptions(const mojom::SerialConnectionOptions& options);
 
-  // Continues an Open operation on the FILE thread.
-  void StartOpen(scoped_refptr<base::SingleThreadTaskRunner> io_task_runner);
-
-  // Finalizes an Open operation (continued from StartOpen) on the IO thread.
+  // Finalizes an Open operation on the IO thread.
   void FinishOpen(base::File file);
 
   // Continues a Close operation on the FILE thread.

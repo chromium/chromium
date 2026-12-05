@@ -26,8 +26,8 @@ void SerialPortImpl::Open(
     OpenCallback callback) {
   // This SerialPortImpl is owned by |receiver_| and |watcher_| and will
   // self-destruct on close.
-  auto* port =
-      new SerialPortImpl(io_handler, std::move(client), std::move(watcher));
+  auto* port = new SerialPortImpl(std::move(io_handler), std::move(client),
+                                  std::move(watcher));
   port->OpenPort(*options, std::move(callback));
 }
 
