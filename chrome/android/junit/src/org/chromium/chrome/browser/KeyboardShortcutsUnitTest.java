@@ -56,6 +56,7 @@ import org.chromium.content_public.browser.ContentFeatureList;
 import org.chromium.device.gamepad.GamepadList;
 import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.base.UiAndroidFeatures;
+import org.chromium.ui.util.KeyEventUtils;
 
 import java.util.List;
 
@@ -331,11 +332,18 @@ public class KeyboardShortcutsUnitTest {
     @Test
     @EnableFeatures({
         UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS,
+        BlinkFeatures.ANDROID_KEYBOARD_CONTEXT_MENU,
         ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE
     })
-    public void testUnifiedShortcutsEnabled_DefersKeyboardShortcuts() {
+    public void testUnifiedShortcutsEnabled_ShortCircuitsAllKeys() {
+        GamepadList.setGamepadApiActiveForTesting(false);
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(false);
         when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
-        assertNull(dispatchKeyEvent(KeyEvent.KEYCODE_ESCAPE));
+
+        assertNull(dispatchKeyEvent(KeyEvent.KEYCODE_SEARCH));
+        assertNull(dispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_R1));
+        assertNull(dispatchKeyEvent(KeyEvent.KEYCODE_TV));
+        assertNull(dispatchKeyEvent(KeyEvent.KEYCODE_F1));
         assertNull(
                 KeyboardShortcuts.dispatchKeyEvent(
                         createKeyEvent(KeyEvent.KEYCODE_F11, /* metaState= */ 0),
@@ -343,17 +351,10 @@ public class KeyboardShortcutsUnitTest {
                         mFullscreenManager,
                         mController,
                         ApplicationProvider.getApplicationContext()));
-        assertNull(
-                KeyboardShortcuts.dispatchKeyEvent(
-                        createKeyEvent(KeyEvent.KEYCODE_TAB, KeyEvent.META_CTRL_ON),
-                        /* uiInitialized= */ true,
-                        /* fullscreenManager= */ null,
-                        mController,
-                        ApplicationProvider.getApplicationContext()));
         assertFalse(onKeyDown(KeyEvent.KEYCODE_T, KeyEvent.META_CTRL_ON));
-        assertFalse(onKeyDown(KeyEvent.KEYCODE_F5));
-        assertFalse(onKeyDown(KeyEvent.KEYCODE_F6));
         assertFalse(onKeyDown(KeyEvent.KEYCODE_F11));
+        assertFalse(onKeyDown(KeyEvent.KEYCODE_BUTTON_B));
+        assertFalse(onKeyDown(KeyEvent.KEYCODE_MENU));
         verify(mController, never()).onMenuOrKeyboardAction(anyInt(), anyBoolean());
     }
 
@@ -437,27 +438,6 @@ public class KeyboardShortcutsUnitTest {
                         ApplicationProvider.getApplicationContext()));
         assertFalse(onKeyDown(event));
         verify(mController, never()).onMenuOrKeyboardAction(anyInt(), anyBoolean());
-    }
-
-    @Test
-    @EnableFeatures({
-        UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS,
-        BlinkFeatures.ANDROID_KEYBOARD_CONTEXT_MENU
-    })
-    public void testUnifiedShortcutsEnabled_PreservesGamepadAndSystemKeys() {
-        GamepadList.setGamepadApiActiveForTesting(false);
-
-        assertTrue(dispatchKeyEvent(KeyEvent.KEYCODE_SEARCH));
-        verify(mController).onMenuOrKeyboardAction(eq(R.id.focus_url_bar), eq(false));
-
-        assertTrue(dispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_R1));
-        verify(mController).onMenuOrKeyboardAction(eq(R.id.select_next_tab), eq(false));
-
-        assertTrue(onKeyDown(KeyEvent.KEYCODE_BUTTON_B));
-        verify(mController).onMenuOrKeyboardAction(eq(R.id.close_tab), eq(false));
-
-        assertTrue(onKeyDown(KeyEvent.KEYCODE_MENU));
-        verify(mController).onMenuOrKeyboardAction(eq(R.id.show_menu), eq(false));
     }
 
     @Test

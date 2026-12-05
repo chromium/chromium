@@ -2337,8 +2337,15 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
-            if (mBrowserShortcutManager != null
-                    && !(getCurrentFocus() instanceof ContentView)
+            if (BrowserShortcutManager.shouldIgnoreKeyEvent(event)) {
+                return false;
+            }
+            int keyCode = event.getKeyCode();
+            boolean isSystemKey =
+                    keyCode == KeyEvent.KEYCODE_SEARCH || keyCode == KeyEvent.KEYCODE_MENU;
+            if (mBrowserShortcutManager == null) {
+                if (isSystemKey) return true;
+            } else if ((isSystemKey || !(getCurrentFocus() instanceof ContentView))
                     && mBrowserShortcutManager.preHandleKeyEvent(event)
                             == KeyEventPreHandleResult.HANDLED) {
                 return true;
@@ -2388,12 +2395,11 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         // or extensions shortcuts) that may have bypassed dispatchKeyEvent because the soft
         // keyboard (IME) is active and intercepting hardware keys.
         if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
-            @KeyEventPreHandleResult
-            int result = assumeNonNull(mBrowserShortcutManager).preHandleKeyEvent(event);
-            if (result != KeyEventPreHandleResult.NOT_HANDLED) {
-                return result;
-            }
-        } else if (assumeNonNull(mAcceleratorManager).processKeyEvent(event)) {
+            return mBrowserShortcutManager != null
+                    ? mBrowserShortcutManager.preHandleKeyEvent(event)
+                    : KeyEventPreHandleResult.NOT_HANDLED;
+        }
+        if (assumeNonNull(mAcceleratorManager).processKeyEvent(event)) {
             return KeyEventPreHandleResult.HANDLED;
         }
 
@@ -2421,15 +2427,17 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         }
 
         // As a fallback, give dispatch-level shortcuts another chance.
-        Boolean dispatchResult =
-                KeyboardShortcuts.dispatchKeyEvent(
-                        event,
-                        didFinishNativeInitialization(),
-                        getFullscreenManager(),
-                        /* menuOrKeyboardActionController= */ this,
-                        /* context= */ this);
-        if (Boolean.TRUE.equals(dispatchResult)) {
-            return true;
+        if (!UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
+            Boolean dispatchResult =
+                    KeyboardShortcuts.dispatchKeyEvent(
+                            event,
+                            didFinishNativeInitialization(),
+                            getFullscreenManager(),
+                            /* menuOrKeyboardActionController= */ this,
+                            /* context= */ this);
+            if (Boolean.TRUE.equals(dispatchResult)) {
+                return true;
+            }
         }
 
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -4079,6 +4087,12 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     /** Sets {@link #mShowContentRunnable} for testing. */
     public void setShowContentRunnableForTesting(Runnable runnable) {
         mShowContentRunnable = runnable;
+    }
+
+    /** Sets {@link #mBrowserShortcutManager} for testing. */
+    public void setBrowserShortcutManagerForTesting(
+            @Nullable BrowserShortcutManager browserShortcutManager) {
+        mBrowserShortcutManager = browserShortcutManager;
     }
 
     public @Nullable BookmarkModel getBookmarkModelForTesting() {

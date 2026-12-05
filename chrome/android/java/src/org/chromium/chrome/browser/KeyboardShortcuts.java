@@ -37,6 +37,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.shortcuts.BrowserShortcutManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.task_manager.TaskManager;
@@ -48,7 +49,6 @@ import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.base.UiAndroidFeatureList;
-import org.chromium.ui.util.KeyEventUtils;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -876,12 +876,19 @@ public class KeyboardShortcuts {
             FullscreenManager fullscreenManager,
             MenuOrKeyboardActionController menuOrKeyboardActionController,
             Context context) {
+        if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
+            return null;
+        }
         int keyCode = event.getKeyCode();
         if (!uiInitialized) {
             if (keyCode == KeyEvent.KEYCODE_SEARCH || keyCode == KeyEvent.KEYCODE_MENU) {
                 return true;
             }
             return null;
+        }
+
+        if (BrowserShortcutManager.shouldIgnoreKeyEvent(event)) {
+            return false;
         }
 
         if (KeyEvent.isGamepadButton(keyCode)) {
@@ -908,9 +915,6 @@ public class KeyboardShortcuts {
                 }
                 return true;
             case KeyEvent.KEYCODE_ESCAPE:
-                if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
-                    break;
-                }
                 if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) {
                     break;
                 }
@@ -926,10 +930,6 @@ public class KeyboardShortcuts {
             case KeyEvent.KEYCODE_TAB:
             case KeyEvent.KEYCODE_PAGE_DOWN:
             case KeyEvent.KEYCODE_PAGE_UP:
-                if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
-                    break;
-                }
-            // fall through
             case KeyEvent.KEYCODE_BUTTON_R1:
             case KeyEvent.KEYCODE_BUTTON_L1:
                 @KeyboardShortcutsSemanticMeaning int meaning = getKeyboardSemanticMeaning(event);
@@ -952,31 +952,10 @@ public class KeyboardShortcuts {
                 }
 
                 return true;
-            case KeyEvent.KEYCODE_TV:
-            case KeyEvent.KEYCODE_GUIDE:
-            case KeyEvent.KEYCODE_DVR:
-            case KeyEvent.KEYCODE_AVR_INPUT:
-            case KeyEvent.KEYCODE_AVR_POWER:
-            case KeyEvent.KEYCODE_STB_INPUT:
-            case KeyEvent.KEYCODE_STB_POWER:
-            case KeyEvent.KEYCODE_TV_INPUT:
-            case KeyEvent.KEYCODE_TV_POWER:
-            case KeyEvent.KEYCODE_WINDOW:
-                // Do not consume the AV device-related keys so that the system will take
-                // an appropriate action, such as switching to TV mode.
-                return false;
-            case KeyEvent.KEYCODE_F1:
-                // Do not consume F1 from non-alphabetic hardware buttons (e.g. physical side
-                // buttons mapped to KEYCODE_F1) so the system can handle actions like screenshots.
-                if (!KeyEventUtils.isFromAlphabeticKeyboard(event)) {
-                    return false;
-                }
-                break;
             case KeyEvent.KEYCODE_F11:
                 // Instead of immediately consuming F11, let it fall through to the webpage for
                 // these cases.
-                if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()
-                        || !ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
+                if (!ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
                         || fullscreenManager == null
                         || !fullscreenManager.getPersistentFullscreenMode()
                         || KeyboardUtils.getMetaState(event) != NO_MODIFIER) {
@@ -1347,6 +1326,9 @@ public class KeyboardShortcuts {
             boolean tabSwitchingEnabled,
             TabModelSelector tabModelSelector,
             MenuOrKeyboardActionController menuOrKeyboardActionController) {
+        if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
+            return false;
+        }
         int keyCode = event.getKeyCode();
         if (event.getRepeatCount() != 0 || KeyEvent.isModifierKey(keyCode)) {
             return false;
@@ -1386,11 +1368,6 @@ public class KeyboardShortcuts {
         @KeyboardShortcutsSemanticMeaning int semanticMeaning = getKeyboardSemanticMeaning(event);
 
         recordKeyboardShortcutUma(semanticMeaning);
-
-        if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()
-                && !KeyEvent.isGamepadButton(keyCode)) {
-            return false;
-        }
 
         TabModel currentTabModel = tabModelSelector.getCurrentModel();
 
