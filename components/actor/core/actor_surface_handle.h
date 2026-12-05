@@ -9,11 +9,15 @@
 #include <ostream>
 #include <utility>
 
+#include "build/build_config.h"
+
+#if !BUILDFLAG(IS_IOS)
 #include "components/tabs/public/tab_interface.h"
 
 namespace content {
 class WebContents;
 }  // namespace content
+#endif  // !BUILDFLAG(IS_IOS)
 
 namespace actor {
 
@@ -62,6 +66,7 @@ class ActorSurfaceHandle {
   // Returns the surface, or null if it no longer exists (or never did).
   ActorSurface* Get() const;
 
+#if !BUILDFLAG(IS_IOS)
   // Returns the tab currently backing this surface, or TabHandle::Null() if
   // there is none. This is the inverse of From(); callers must not assume the
   // two share a raw value.
@@ -85,6 +90,7 @@ class ActorSurfaceHandle {
   // For a tab's WebContents this is From(tab), so it also returns the handle
   // if the tab's surface was just destroyed.
   static ActorSurfaceHandle From(content::WebContents* web_contents);
+#endif  // !BUILDFLAG(IS_IOS)
 
   // Returns the handle for an actor surface ID received from outside the
   // browser process (e.g. over proto or mojo), which was originally produced by

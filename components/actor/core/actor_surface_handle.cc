@@ -18,6 +18,7 @@
 #include "base/no_destructor.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "build/build_config.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface.h"
 
@@ -25,6 +26,10 @@ namespace actor {
 namespace {
 
 // Lookup table to back ActorSurfaceHandle::Get().
+//
+// The tab bookkeeping below is compiled out on iOS, which doesn't use
+// TabInterface. These ifdefs can go away if TabInterface becomes
+// cross-platform.
 class ActorSurfaceLookup {
  public:
   static ActorSurfaceLookup& GetInstance() {
@@ -66,9 +71,12 @@ class ActorSurfaceLookup {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     auto it = registered_surfaces_.find(actor_surface_handle);
     CHECK(it != registered_surfaces_.end());
+#if !BUILDFLAG(IS_IOS)
     std::optional<tabs::TabHandle> tab = it->second->GetTabHandle();
+#endif  // !BUILDFLAG(IS_IOS)
     registered_surfaces_.erase(it);
 
+#if !BUILDFLAG(IS_IOS)
     // Without a task runner (e.g. very late in shutdown) the entry could never
     // be cleared, so don't record it.
     if (!tab || !base::SequencedTaskRunner::HasCurrentDefault()) {
@@ -80,8 +88,10 @@ class ActorSurfaceLookup {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&ActorSurfaceLookup::ForgetDestroyedTab,
                                   base::Unretained(this), *tab));
+#endif  // !BUILDFLAG(IS_IOS)
   }
 
+#if !BUILDFLAG(IS_IOS)
   // Linear in the number of live surfaces (roughly the number of open tabs),
   // which keeps this lookup consistent with each surface's current backing
   // without a second index to maintain. Falls back to surfaces destroyed
@@ -128,17 +138,21 @@ class ActorSurfaceLookup {
     }
     return tabs::TabHandle::Null();
   }
+#endif  // !BUILDFLAG(IS_IOS)
 
  private:
+#if !BUILDFLAG(IS_IOS)
   void ForgetDestroyedTab(tabs::TabHandle tab) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     recently_destroyed_tabs_.erase(tab);
   }
+#endif  // !BUILDFLAG(IS_IOS)
 
   // Map of all live surfaces across profiles, keyed by handle.
   base::flat_map<ActorSurfaceHandle, raw_ptr<ActorSurface>> registered_surfaces_
       GUARDED_BY_CONTEXT(sequence_checker_);
 
+#if !BUILDFLAG(IS_IOS)
   // Tab-backed surfaces destroyed during the current task, keyed by their tab.
   // A tab's surface is destroyed with its TabFeatures, which happens before
   // TabStripModel notifies observers of the removal while the tab itself is
@@ -148,6 +162,7 @@ class ActorSurfaceLookup {
   // unbounded.
   base::flat_map<tabs::TabHandle, ActorSurfaceHandle> recently_destroyed_tabs_
       GUARDED_BY_CONTEXT(sequence_checker_);
+#endif  // !BUILDFLAG(IS_IOS)
 
   // Monotonically increasing positive handle counter (> 0). Used for all
   // surfaces when kUseTabHandleAsSurfaceHandle is disabled.
@@ -171,6 +186,7 @@ ActorSurface* ActorSurfaceHandle::Get() const {
   return ActorSurfaceLookup::GetInstance().Get(*this);
 }
 
+#if !BUILDFLAG(IS_IOS)
 tabs::TabHandle ActorSurfaceHandle::GetTabHandle() const {
   if (is_null()) {
     return tabs::TabHandle::Null();
@@ -199,6 +215,7 @@ ActorSurfaceHandle ActorSurfaceHandle::From(
   // Not a tab's WebContents, so it may back a headless page.
   return ActorSurfaceLookup::GetInstance().GetForWebContents(web_contents);
 }
+#endif  // !BUILDFLAG(IS_IOS)
 
 // static
 ActorSurfaceHandle ActorSurfaceHandle::CreateForTesting() {
