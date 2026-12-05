@@ -26,6 +26,10 @@ BASE_FEATURE(kCastMirroringNativeNV12, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kCastStreamingGradualBandwidthBackoff,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// If enabled, offers DSCP marking to the receiver and marks RTP and RTCP
+// packets once the receiver accepts it.
+BASE_FEATURE(kCastStreamingDscp, base::FEATURE_DISABLED_BY_DEFAULT);
+
 constexpr auto kCongestionSignalOptions =
     std::to_array<base::FeatureParam<CongestionSignal>::Option>({
         {CongestionSignal::kBeforeOrAfterEncoding, "before_or_after_encoding"},

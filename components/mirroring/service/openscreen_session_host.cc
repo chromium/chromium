@@ -284,7 +284,9 @@ OpenscreenSessionHost::OpenscreenSessionHost(
           .environment = openscreen_environment_.get(),
           .message_port = &message_port_,
           .message_source_id = session_params_.source_id,
-          .message_destination_id = session_params_.destination_id});
+          .message_destination_id = session_params_.destination_id,
+          .enable_dscp =
+              base::FeatureList::IsEnabled(features::kCastStreamingDscp)});
 
   if (session_params_.enable_rtcp_reporting) {
     stats_client_ = std::make_unique<OpenscreenStatsClient>();

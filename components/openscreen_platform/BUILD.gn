@@ -70,6 +70,23 @@ source_set("openscreen_platform_using_net_sockets") {
 
   public = []
 
+  sources = [ "net_udp_socket_factory.cc" ]
+
+  public_deps = [ ":openscreen_platform_without_sockets" ]
+
+  deps = [
+    ":net_udp_socket",
+    "//third_party/openscreen/src/platform:api",
+  ]
+}
+
+source_set("net_udp_socket") {
+  testonly = true
+
+  assert_no_deps = [ "//services/network:network_service" ]
+
+  public = [ "net_udp_socket.h" ]
+
   sources = [
     "net_udp_socket.cc",
     "net_udp_socket.h",
@@ -146,14 +163,18 @@ source_set("unittests") {
 
   sources = [
     "event_trace_logging_platform_unittest.cc",
+    "net_udp_socket_unittest.cc",
     "tls_client_connection_unittest.cc",
     "tls_connection_factory_unittest.cc",
+    "udp_socket_unittest.cc",
   ]
 
   deps = [
+    ":net_udp_socket",
     ":openscreen_platform",
     "//base",
     "//base/test:test_support",
+    "//mojo/public/cpp/bindings",
     "//net",
     "//services/network:test_support",
     "//services/network/public/mojom",

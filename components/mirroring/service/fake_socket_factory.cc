@@ -48,6 +48,13 @@ void MockUdpSocket::Connect(const net::IPEndPoint& remote_addr,
   std::move(callback).Run(net::OK, GetFreeLocalPort());
 }
 
+void MockUdpSocket::SetDiffServCodePoint(
+    uint8_t dscp,
+    SetDiffServCodePointCallback callback) {
+  OnSetDiffServCodePoint(dscp);
+  std::move(callback).Run(set_dscp_result_);
+}
+
 void MockUdpSocket::ReceiveMore(uint32_t num_additional_datagrams) {
   num_ask_for_receive_ += num_additional_datagrams;
 }

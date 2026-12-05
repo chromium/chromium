@@ -8,23 +8,10 @@
 #include <utility>
 
 #include "base/functional/bind.h"
-#include "base/notimplemented.h"
+#include "base/logging.h"
 #include "components/openscreen_platform/network_util.h"
 #include "net/base/net_errors.h"
-
-namespace openscreen {
-
-// static
-ErrorOr<std::unique_ptr<UdpSocket>> UdpSocket::Create(
-    TaskRunner& task_runner,
-    Client* client,
-    const IPEndpoint& local_endpoint) {
-  return ErrorOr<std::unique_ptr<UdpSocket>>(
-      std::make_unique<openscreen_platform::NetUdpSocket>(client,
-                                                          local_endpoint));
-}
-
-}  // namespace openscreen
+#include "net/socket/diff_serv_code_point.h"
 
 namespace openscreen_platform {
 
@@ -200,7 +187,13 @@ void NetUdpSocket::SendMessage(openscreen::ByteView data,
 }
 
 void NetUdpSocket::SetDscp(openscreen::UdpSocket::DscpMode state) {
-  NOTIMPLEMENTED_LOG_ONCE();
+  // DSCP marking is best effort. Some platforms do not support it, so a
+  // failure here must not tear down the session.
+  const int result = udp_socket_.SetDiffServCodePoint(
+      static_cast<net::DiffServCodePoint>(state));
+  if (result != net::OK) {
+    DVLOG(1) << "Failed to set DSCP: " << net::ErrorToString(result);
+  }
 }
 
 }  // namespace openscreen_platform

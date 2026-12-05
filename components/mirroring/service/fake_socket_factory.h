@@ -12,6 +12,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/ip_endpoint.h"
+#include "net/base/net_errors.h"
 #include "services/network/public/mojom/socket_factory.mojom.h"
 #include "services/network/public/mojom/tcp_socket.mojom.h"
 #include "services/network/public/mojom/udp_socket.mojom.h"
@@ -39,6 +40,7 @@ class MockUdpSocket : public network::TestUDPSocket {
 
   MOCK_METHOD0(OnSend, void());
   MOCK_METHOD0(OnSendTo, void());
+  MOCK_METHOD(void, OnSetDiffServCodePoint, (uint8_t dscp));
 
   // network::mojom::UDPSocket implementation.
   void Bind(const net::IPEndPoint& local_addr,
@@ -47,6 +49,8 @@ class MockUdpSocket : public network::TestUDPSocket {
   void Connect(const net::IPEndPoint& remote_addr,
                network::mojom::UDPSocketOptionsPtr options,
                ConnectCallback callback) override;
+  void SetDiffServCodePoint(uint8_t dscp,
+                            SetDiffServCodePointCallback callback) override;
   void ReceiveMore(uint32_t num_additional_datagrams) override;
   void SendTo(const net::IPEndPoint& dest_addr,
               base::span<const uint8_t> data,
@@ -71,11 +75,14 @@ class MockUdpSocket : public network::TestUDPSocket {
     packet_callback_ = std::move(callback);
   }
 
+  void set_dscp_result(int result) { set_dscp_result_ = result; }
+
  private:
   mojo::Receiver<network::mojom::UDPSocket> receiver_;
   mojo::Remote<network::mojom::UDPSocketListener> listener_;
   std::unique_ptr<media::cast::Packet> sending_packet_;
   PacketCallback packet_callback_;
+  int set_dscp_result_ = net::OK;
   int num_ask_for_receive_ = 0;
 };
 

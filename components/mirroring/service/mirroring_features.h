@@ -34,6 +34,13 @@ BASE_DECLARE_FEATURE(kCastMirroringNativeNV12);
 COMPONENT_EXPORT(MIRRORING_SERVICE)
 BASE_DECLARE_FEATURE(kCastStreamingGradualBandwidthBackoff);
 
+// Negotiates Differentiated Services Code Point (DSCP) marking with the
+// receiver, so that routers that honor DSCP can prioritize Cast Streaming
+// packets. Marking is best effort and is skipped where the platform does not
+// support it.
+COMPONENT_EXPORT(MIRRORING_SERVICE)
+BASE_DECLARE_FEATURE(kCastStreamingDscp);
+
 // Which video frame drops count as a congestion signal.
 enum class CongestionSignal {
   // Frames dropped either before or after encoding.

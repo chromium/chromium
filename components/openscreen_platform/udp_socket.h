@@ -55,6 +55,7 @@ class UdpSocket final : public openscreen::UdpSocket,
                     const std::optional<net::IPEndPoint>& address);
   void JoinGroupCallback(int32_t result);
   void SendCallback(int32_t result);
+  void SetDscpCallback(int32_t result);
 
   const raw_ptr<Client> client_ = nullptr;
 
