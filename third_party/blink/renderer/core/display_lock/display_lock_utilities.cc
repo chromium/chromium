@@ -372,31 +372,37 @@ DisplayLockUtilities::ActivatableLockedInclusiveAncestors(
 VectorOf<Element> DisplayLockUtilities::InclusiveAncestorsOfRange(
     const Range& range) {
   VectorOf<Element> elements;
+  Node* first_node = range.FirstNode();
+  if (!first_node) {
+    return elements;
+  }
+  Node* past_last_node = range.PastLastNode();
+  HeapHashSet<Member<Element>> seen;
+  auto add_if_new = [&](Node& node) {
+    if (auto* element = DynamicTo<Element>(node);
+        element && seen.insert(element).is_new_entry) {
+      elements.push_back(element);
+    }
+  };
   // Ranges use NodeTraversal::Next to go in between their start and end nodes,
   // and will access the layout information of each of those nodes. In order to
   // ensure that each of these nodes has unlocked layout information, we have to
   // do a scoped unlock for each of those nodes by unlocking all of their flat
   // tree ancestors.
-  for (Node* node = range.FirstNode(); node != range.PastLastNode();
+  for (Node* node = first_node; node && node != past_last_node;
        node = NodeTraversal::Next(*node)) {
     if (node->IsChildOfShadowHost()) {
       // This node may be slotted into another place in the flat tree, so we
       // have to do a flat tree parent traversal for it.
       for (Node& ancestor : AncestorTraversal(node, true)) {
-        if (Element* element = DynamicTo<Element>(ancestor)) {
-          elements.push_back(element);
-        }
+        add_if_new(ancestor);
       }
     } else {
-      if (Element* element = DynamicTo<Element>(node)) {
-        elements.push_back(element);
-      }
+      add_if_new(*node);
     }
   }
-  for (Node& node : AncestorTraversal(range.FirstNode(), true)) {
-    if (Element* element = DynamicTo<Element>(node)) {
-      elements.push_back(element);
-    }
+  for (Node& node : AncestorTraversal(first_node, true)) {
+    add_if_new(node);
   }
   return elements;
 }
@@ -429,8 +435,7 @@ DisplayLockUtilities::ScopedForcedUpdate::Impl::Impl(
 
   for (Element* element : InclusiveAncestorsOfRange(*range)) {
     if (DisplayLockContext* context = element->GetDisplayLockContext()) {
-      forced_context_set_.insert(context);
-      context->NotifyForcedUpdateScopeStarted(phase_, emit_warnings_);
+      ForceDisplayLockIfNeeded(context);
     }
   }
 }
@@ -519,16 +524,15 @@ void DisplayLockUtilities::ScopedForcedUpdate::Impl::Destroy() {
 
 void DisplayLockUtilities::ScopedForcedUpdate::Impl::
     AddForcedUpdateScopeForContext(DisplayLockContext* context) {
-  if (!forced_context_set_.Contains(context)) {
-    ForceDisplayLockIfNeeded(context);
-  }
+  ForceDisplayLockIfNeeded(context);
 }
 
 void DisplayLockUtilities::ScopedForcedUpdate::Impl::ForceDisplayLockIfNeeded(
     DisplayLockContext* context) {
-  if (!only_cv_auto_ ||
-      context->IsActivatable(DisplayLockActivationReason::kViewport)) {
-    forced_context_set_.insert(context);
+  const bool need_to_force =
+      !only_cv_auto_ ||
+      context->IsActivatable(DisplayLockActivationReason::kViewport);
+  if (need_to_force && forced_context_set_.insert(context).is_new_entry) {
     context->NotifyForcedUpdateScopeStarted(phase_, emit_warnings_);
   }
 }

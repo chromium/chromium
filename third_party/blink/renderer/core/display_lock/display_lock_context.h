@@ -6,8 +6,10 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_DISPLAY_LOCK_DISPLAY_LOCK_CONTEXT_H_
 
 #include <array>
+#include <cstdint>
 #include <utility>
 
+#include "base/numerics/checked_math.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/style_recalc_change.h"
 #include "third_party/blink/renderer/core/dom/node_rare_data_field.h"
@@ -496,13 +498,17 @@ class CORE_EXPORT DisplayLockContext final
         case ForcedPhase::kNone:
           break;
         case ForcedPhase::kStyleAndLayoutTree:
-          ++style_update_forced_;
+          style_update_forced_ =
+              base::CheckAdd(style_update_forced_, 1u).ValueOrDie();
           break;
         case ForcedPhase::kLayout:
-          ++layout_update_forced_;
+          layout_update_forced_ =
+              base::CheckAdd(layout_update_forced_, 1u).ValueOrDie();
           break;
         case ForcedPhase::kPrePaint:
-          ++prepaint_update_forced_;
+          prepaint_update_forced_ =
+              base::CheckAdd(prepaint_update_forced_, 1u).ValueOrDie();
+          break;
       }
     }
 
@@ -511,16 +517,17 @@ class CORE_EXPORT DisplayLockContext final
         case ForcedPhase::kNone:
           break;
         case ForcedPhase::kStyleAndLayoutTree:
-          DCHECK(style_update_forced_);
-          --style_update_forced_;
+          style_update_forced_ =
+              base::CheckSub(style_update_forced_, 1u).ValueOrDie();
           break;
         case ForcedPhase::kLayout:
-          DCHECK(layout_update_forced_);
-          --layout_update_forced_;
+          layout_update_forced_ =
+              base::CheckSub(layout_update_forced_, 1u).ValueOrDie();
           break;
         case ForcedPhase::kPrePaint:
-          DCHECK(prepaint_update_forced_);
-          --prepaint_update_forced_;
+          prepaint_update_forced_ =
+              base::CheckSub(prepaint_update_forced_, 1u).ValueOrDie();
+          break;
       }
     }
 
@@ -528,9 +535,9 @@ class CORE_EXPORT DisplayLockContext final
     // Each of the forced modes includes forcing phases before. For instance,
     // layout_update_forced_ == 1 would also ensure that style and layout tree
     // are up to date.
-    int style_update_forced_ = 0;
-    int layout_update_forced_ = 0;
-    int prepaint_update_forced_ = 0;
+    uint32_t style_update_forced_ = 0;
+    uint32_t layout_update_forced_ = 0;
+    uint32_t prepaint_update_forced_ = 0;
   };
 
   UpdateForcedInfo forced_info_;
