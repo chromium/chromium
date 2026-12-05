@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] [required] sqrt float32 1D tensor near one and min normal
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] sqrt float32 1D constant tensor near one and min normal
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] sqrt float32 0D tensor largest below one
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] sqrt float32 0D tensor smallest above one
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] reduceMean float32 2D tensor axes=[1] over 576 elements
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] reduceMean float32 2D constant tensor axes=[1] over 576 elements
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+Harness: the test ran to completion.
+
