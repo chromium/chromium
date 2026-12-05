@@ -5,9 +5,7 @@
 #include <string>
 
 #include "base/test/metrics/user_action_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -42,17 +40,6 @@
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/widget/any_widget_observer.h"
 
-namespace {
-
-// Helper function to generate test names for IntentChipButton tests.
-std::string GenerateIntentChipTestName(
-    const testing::TestParamInfo<apps::test::LinkCapturingFeatureVersion>&
-        param_info) {
-  return apps::test::ToString(param_info.param);
-}
-
-}  // namespace
-
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/apps/link_capturing/mac_intent_picker_helpers.h"
 #endif  // BUILDFLAG(IS_MAC)
@@ -61,17 +48,8 @@ std::string GenerateIntentChipTestName(
 // Because some tests here rely on browser activation, an
 // interactive_ui_test is preferred over a browser test.
 class DefaultLinkCapturingInteractiveUiTest
-    : public web_app::WebAppNavigationBrowserTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
+    : public web_app::WebAppNavigationBrowserTest {
  public:
-  DefaultLinkCapturingInteractiveUiTest() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
-
-    feature_list_.InitWithFeaturesAndParameters(features_to_enable, {});
-  }
-
   void SetUpOnMainThread() override {
     host_resolver()->AddRule("*", "127.0.0.1");
     ASSERT_TRUE(embedded_test_server()->Start());
@@ -106,12 +84,9 @@ class DefaultLinkCapturingInteractiveUiTest
         web_app::InstallWebAppInNewTabAndClose(browser(), GetOuterUrl());
     return {outer_app_id, inner_app_id};
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest,
+IN_PROC_BROWSER_TEST_F(DefaultLinkCapturingInteractiveUiTest,
                        BubbleAcceptCorrectActions) {
   const auto [outer_app_id, inner_app_id] = InstallOuterAppAndInnerApp();
 
@@ -145,7 +120,7 @@ IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest,
       web_app::AppBrowserController::IsForWebApp(app_browser, outer_app_id));
 }
 
-IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest, BubbleCancel) {
+IN_PROC_BROWSER_TEST_F(DefaultLinkCapturingInteractiveUiTest, BubbleCancel) {
   const auto [outer_app_id, inner_app_id] = InstallOuterAppAndInnerApp();
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetNestedPageUrl()));
@@ -159,7 +134,7 @@ IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest, BubbleCancel) {
   EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
 }
 
-IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest, BubbleIgnored) {
+IN_PROC_BROWSER_TEST_F(DefaultLinkCapturingInteractiveUiTest, BubbleIgnored) {
   const auto [outer_app_id, inner_app_id] = InstallOuterAppAndInnerApp();
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetNestedPageUrl()));
@@ -176,7 +151,7 @@ IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest, BubbleIgnored) {
 #if BUILDFLAG(IS_MAC)
 // Test that if there is a Universal Link for a site, it shows the picker
 // with the app icon.
-IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest,
+IN_PROC_BROWSER_TEST_F(DefaultLinkCapturingInteractiveUiTest,
                        ShowUniversalLinkAppInIntentChip) {
   const GURL url1(embedded_test_server()->GetURL("/title1.html"));
   const GURL url2(embedded_test_server()->GetURL("/title2.html"));
@@ -215,10 +190,3 @@ IN_PROC_BROWSER_TEST_P(DefaultLinkCapturingInteractiveUiTest,
       web_app::AreColorsEqual(SK_ColorRED, final_color, /*threshold=*/50));
 }
 #endif  // BUILDFLAG(IS_MAC)
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    DefaultLinkCapturingInteractiveUiTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    GenerateIntentChipTestName);

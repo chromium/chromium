@@ -7,12 +7,10 @@
 #include <tuple>
 #include <vector>
 
-#include "base/strings/strcat.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/apps/app_service/app_registry_cache_waiter.h"
 #include "chrome/browser/apps/link_capturing/enable_link_capturing_infobar_delegate.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -49,43 +47,23 @@ content::WebContents* GetActiveWebContents(BrowserWindowInterface* browser) {
   return browser->GetTabStripModel()->GetActiveWebContents();
 }
 
-struct TestParams {
-  apps::test::LinkCapturingFeatureVersion feature_version;
-  bool migration_enabled;
-};
-
-std::string TestParamToString(const testing::TestParamInfo<TestParams>& info) {
-  std::string version_str = apps::test::LinkCapturingVersionToString(
-      testing::TestParamInfo<apps::test::LinkCapturingFeatureVersion>(
-          info.param.feature_version, info.index));
-  return base::StrCat({version_str, info.param.migration_enabled
-                                        ? "MigrationEnabled"
-                                        : "MigrationDisabled"});
+std::string TestParamToString(const testing::TestParamInfo<bool>& info) {
+  return info.param ? "MigrationEnabled" : "MigrationDisabled";
 }
 
 class EnableLinkCapturingInfobarBrowserTest
     : public WebAppNavigationBrowserTest,
-      public testing::WithParamInterface<TestParams> {
+      public testing::WithParamInterface<bool> {
  public:
   EnableLinkCapturingInfobarBrowserTest() {
-    std::vector<base::test::FeatureRefAndParams> enabled_features =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            GetParam().feature_version);
-    std::vector<base::test::FeatureRef> disabled_features;
-
-    if (GetParam().migration_enabled) {
-      enabled_features.push_back({infobars::kCentralizedInfoBarFramework,
-                                  {{"MigratedLinkCapturing", "true"}}});
+    if (GetParam()) {
+      feature_list_.InitAndEnableFeatureWithParameters(
+          infobars::kCentralizedInfoBarFramework,
+          {{"MigratedLinkCapturing", "true"}});
     } else {
-      disabled_features.push_back(infobars::kCentralizedInfoBarFramework);
+      feature_list_.InitAndDisableFeature(
+          infobars::kCentralizedInfoBarFramework);
     }
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features);
-  }
-
-  bool LinkCapturingEnabledByDefault() {
-    return GetParam().feature_version ==
-           apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
   }
 
   // Returns [app_id, in_scope_url]
@@ -137,13 +115,6 @@ class EnableLinkCapturingInfobarBrowserTest
     return apps::EnableLinkCapturingInfoBarDelegate::FindInfoBar(web_contents);
   }
 
-  void TurnOnLinkCapturing(webapps::AppId app_id) {
-    base::test::TestFuture<void> preference_set;
-    provider().scheduler().SetAppCapturesSupportedLinksDisableOverlapping(
-        app_id, /*set_to_preferred=*/true, preference_set.GetCallback());
-    ASSERT_TRUE(preference_set.Wait());
-  }
-
   void TurnOffLinkCapturing(webapps::AppId app_id) {
     base::test::TestFuture<void> preference_set;
     provider().scheduler().SetAppCapturesSupportedLinksDisableOverlapping(
@@ -161,10 +132,7 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
   const auto [app_id, in_scope_url] = InstallTestApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(app_id);
-  }
+  TurnOffLinkCapturing(app_id);
 
   NavigateViaLinkClick(browser(), in_scope_url);
 
@@ -182,10 +150,7 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
   const auto [app_id, in_scope_url] = InstallTestApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(app_id);
-  }
+  TurnOffLinkCapturing(app_id);
 
   NavigateViaLinkClick(browser(), in_scope_url);
 
@@ -220,12 +185,6 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
   ASSERT_TRUE(embedded_test_server()->Start());
   const auto [app_id, in_scope_url] = InstallTestApp();
 
-  // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (!LinkCapturingEnabledByDefault()) {
-    TurnOnLinkCapturing(app_id);
-  }
-
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), in_scope_url));
 
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
@@ -246,10 +205,7 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
   const auto [app_id, in_scope_url] = InstallTestApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(app_id);
-  }
+  TurnOffLinkCapturing(app_id);
 
   NavigateViaLinkClick(browser(), in_scope_url);
 
@@ -283,10 +239,7 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
   const auto [app_id, in_scope_url] = InstallTestApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(app_id);
-  }
+  TurnOffLinkCapturing(app_id);
 
   NavigateViaLinkClick(browser(), in_scope_url);
 
@@ -316,10 +269,7 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest, AppLaunched) {
   const auto [app_id, in_scope_url] = InstallTestApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(app_id);
-  }
+  TurnOffLinkCapturing(app_id);
 
   NavigateViaLinkClick(browser(), in_scope_url);
 
@@ -362,10 +312,7 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest, BarRemoved) {
   const auto [app_id, in_scope_url] = InstallTestApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(app_id);
-  }
+  TurnOffLinkCapturing(app_id);
 
   NavigateViaLinkClick(browser(), in_scope_url);
 
@@ -396,10 +343,7 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
   const auto [app_id, in_scope_url] = InstallTestApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(app_id);
-  }
+  TurnOffLinkCapturing(app_id);
 
   // Dismiss the infobar twice.
   for (int i = 0; i < 2; ++i) {
@@ -447,11 +391,8 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
       InstallOuterAppAndInnerApp();
 
   // The infobar shows up only when link capturing is not enabled for an app.
-  // For default-on behavior, switch off link capturing manually.
-  if (LinkCapturingEnabledByDefault()) {
-    TurnOffLinkCapturing(outer_app_id);
-    TurnOffLinkCapturing(inner_app_id);
-  }
+  TurnOffLinkCapturing(outer_app_id);
+  TurnOffLinkCapturing(inner_app_id);
 
   NavigateViaLinkClick(browser(), inner_app_scoped_url);
   EXPECT_TRUE(web_app::ClickIntentPickerAndWaitForBubble(browser()));
@@ -480,19 +421,10 @@ IN_PROC_BROWSER_TEST_P(EnableLinkCapturingInfobarBrowserTest,
   EXPECT_FALSE(GetLinkCapturingInfoBar(app_browser));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    EnableLinkCapturingInfobarBrowserTest,
-    testing::Values(
-        TestParams{apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                   false},
-        TestParams{apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                   true},
-        TestParams{apps::test::LinkCapturingFeatureVersion::kV2DefaultOn,
-                   false},
-        TestParams{apps::test::LinkCapturingFeatureVersion::kV2DefaultOn,
-                   true}),
-    TestParamToString);
+INSTANTIATE_TEST_SUITE_P(,
+                         EnableLinkCapturingInfobarBrowserTest,
+                         testing::Bool(),
+                         TestParamToString);
 
 }  // namespace
 }  // namespace web_app
