@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/feature_list.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_scrim_view.h"
@@ -250,7 +251,9 @@ void ContextualTasksPanelHostDesktop::CreateAndRegisterEntry() {
   }
 
   auto entry = std::make_unique<SidePanelEntry>(
-      SidePanelType::kToolbar,
+      base::FeatureList::IsEnabled(kContextualTasksSidePanelContentHeight)
+          ? SidePanelType::kContent
+          : SidePanelType::kToolbar,
       SidePanelEntry::Key(SidePanelEntry::Id::kContextualTasks),
       base::BindRepeating(
           [](base::WeakPtr<ContextualTasksPanelHostDesktop> host,

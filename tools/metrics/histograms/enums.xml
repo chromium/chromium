@@ -11443,6 +11443,8 @@ from previous Chrome versions.
   <int value="-1072337227" label="FilesArchivemount2:disabled"/>
   <int value="-1071471678" label="enable-finch-seed-delta-compression"/>
   <int value="-1071043945" label="VerticalSnap:enabled"/>
+  <int value="-1069685853"
+      label="ContextualTasksSidePanelContentHeight:disabled"/>
   <int value="-1069628248" label="OmniboxZeroSuggestionsOnSERP:enabled"/>
   <int value="-1069516914" label="ClipboardMaximumAge:enabled"/>
   <int value="-1069453905" label="CCTModuleUseIntentExtras:disabled"/>
@@ -16877,6 +16879,7 @@ from previous Chrome versions.
   <int value="540387402" label="OmniboxNumSrpZpsRelatedSearches:enabled"/>
   <int value="541286319" label="NtpCustomizeChromeAutoOpen:disabled"/>
   <int value="541667888" label="ContentLanguagesInLanguagePicker:disabled"/>
+  <int value="541712608" label="ContextualTasksSidePanelContentHeight:enabled"/>
   <int value="542029435" label="MediaFoundationClearPlayback:enabled"/>
   <int value="542930298" label="WebAppEnableLinkCapturing:disabled"/>
   <int value="542960889" label="HeavyAdIntervention:enabled"/>
