@@ -732,6 +732,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1798726622311813209">Kad kredit &amp; debit</translation>
 <translation id="1802687198411089702">Halaman tidak bertindak balas. Anda boleh menunggu atau keluar.</translation>
 <translation id="1803287124763873748">Log masuk pada telefon?</translation>
+<translation id="1803357771926359311">Sejarah sembang atau tetapan anda mungkin terjejas.</translation>
 <translation id="1803531841600994172">Bahasa sasaran terjemahan</translation>
 <translation id="1803703903842028149">Kad kredit dan debit serta IBAN</translation>
 <translation id="180441032496361123">Klik untuk mengaktifkan <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1714,6 +1715,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2871029453856004998">Apl ini berkemungkinan berbahaya dan telah disekat oleh Google</translation>
 <translation id="2871733351037274014">Halaman pramuat</translation>
 <translation id="2871813825302180988">Akaun ini telah digunakan pada peranti ini.</translation>
+<translation id="2872736500963950098">Organisasi anda telah mengemaskinikan dasar mereka untuk Gemini Enterprise dalam Chrome</translation>
 <translation id="2874939134665556319">Lagu sebelumnya</translation>
 <translation id="2875698561019555027">(Halaman ralat Chrome)</translation>
 <translation id="2876369937070532032">Menghantar URL sesetengah halaman yang anda lawati kepada Google, apabila keselamatan anda terancam</translation>
@@ -3336,6 +3338,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4593021220803146968">&amp;Pergi ke <ph name="URL" /></translation>
 <translation id="4593962599442730215">Ubah pilihan anda</translation>
 <translation id="4595560905247879544">Apl dan sambungan hanya boleh diubah suai oleh pengurus (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Sejarah sembang atau tetapan anda mungkin terjejas</translation>
 <translation id="4598345735110653698">Urus kunci laluan</translation>
 <translation id="4600978165652322776">Ralat rangkaian berlaku. Semak sambungan Internet dan tetapan rangkaian anda.</translation>
 <translation id="4601095002996233687">Imbasan secara mendalam untuk muat turun yang mencurigakan.</translation>
@@ -3454,6 +3457,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4715631922189108923">Edit nama pengguna</translation>
 <translation id="47158868804223727">Klik nama kumpulan untuk mengembangkan atau menguncupkannya</translation>
 <translation id="471759229191973607">Tukar tema</translation>
+<translation id="4721436080211542611">Organisasi anda telah mengemaskinikan dasar mereka untuk Gemini Enterprise dalam Chrome dan menghendaki anda melancarkan semula penyemak imbas anda untuk meneruskan proses.</translation>
 <translation id="4722332387043141878">Biasanya laman menggunakan penderia gerakan dan cahaya peranti anda untuk ciri seperti realiti maya atau penjejakan kecergasan</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Padamkan Kumpulan}other{Padamkan Kumpulan}}</translation>
 <translation id="4722735765955348426">Kata laluan untuk <ph name="USERNAME" /></translation>
@@ -4574,6 +4578,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5990386583461751448">Diterjemahkan</translation>
 <translation id="5991039386730545918">Tema warna halaman pilihan anda hanya digunakan semasa kontras tinggi sistem dihidupkan</translation>
 <translation id="5992652489368666106">Tiada sempadan</translation>
+<translation id="599463189994396731">Fail yang anda buka atau yang dikongsi dengan anda akan dipaparkan di sini</translation>
 <translation id="5996490984199062729">Profil anda belum disediakan</translation>
 <translation id="5997337190805127100">Ketahui Lebih Lanjut Tentang Akses Tapak</translation>
 <translation id="5997562608469198702">Tunjukkan butiran untuk <ph name="MODEL_CATEGORY" /></translation>
@@ -6476,6 +6481,7 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="8053390638574070785">Muatkan Semula Halaman Ini</translation>
 <translation id="8054517699425078995">Jenis fail ini boleh menjejaskan peranti anda. Adakah anda hendak juga menyimpan <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Tersedia untuk laman video tertentu</translation>
+<translation id="8056380829138945153">Tunjukkan Google Lens dan AI Mode</translation>
 <translation id="8058655154417507695">Tahun tamat tempoh</translation>
 <translation id="8058859727260002063">Ditukar kepada <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Tersangkut-sangkut</translation>
@@ -7418,6 +7424,7 @@ Maklumat ini termasuk maklumat tentang perisian yang dipasang, fail, penyemak im
 <translation id="9084064520949870008">Buka sebagai Tetingkap</translation>
 <translation id="9084383457260170045">Apl web terpencil boleh meminta untuk mengawal pembaca kad pintar</translation>
 <translation id="9085256200913095638">Buat Pendua untuk Tab yang Dipilih</translation>
+<translation id="9087278630667466898">Belum ada fail</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> disekat oleh dasar perusahaan</translation>
 <translation id="90885733430013283">SSID Wi-Fi</translation>
 <translation id="9088578317174654338">Helaian Bawah Gemini ditutup.</translation>
