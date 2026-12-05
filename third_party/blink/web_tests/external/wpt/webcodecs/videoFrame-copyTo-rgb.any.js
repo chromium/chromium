@@ -67,7 +67,7 @@ const kColors = {
   black: {r: 0x00, g: 0x00, b: 0x00},
   white: {r: 0xFF, g: 0xFF, b: 0xFF},
 };
-const kI420ColorNames =
+const kYUVColorNames =
     ['yellow', 'red', 'blue', 'green', 'magenta', 'black', 'white', 'pink'];
 const kRGBXColorNames = ['yellow', 'red', 'blue', 'green', 'black', 'white'];
 
@@ -78,13 +78,18 @@ function rgbPixelBytes(color, format, fourthByte = 255) {
                                     [color.r, color.g, color.b, fourthByte];
 }
 
-// Returns an I420 frame of the given size whose pixel at (x, y) has the color
-// colorAt(x, y). With alphaAt, the frame is I420A and the pixel at (x, y) has
-// the alpha alphaAt(x, y).
-function makeI420Frame(size, colorAt, colorSpace, alphaAt) {
+// Returns a 4:2:0 frame of the given size whose pixel at (x, y) has the color
+// colorAt(x, y). The format is 'I420', which stores U and V in two separate
+// planes, or 'NV12', which interleaves them in one plane as U, V pairs. With
+// alphaAt, the frame is I420A and the pixel at (x, y) has the alpha
+// alphaAt(x, y).
+function makeYUV420Frame(format, size, colorAt, colorSpace, alphaAt) {
+  assert_true(
+      format === 'I420' || (format === 'NV12' && !alphaAt),
+      `Unsupported format ${format}`);
   const {width, height} = size;
   const init = {
-    format: alphaAt ? 'I420A' : 'I420',
+    format: alphaAt ? 'I420A' : format,
     timestamp: 0,
     codedWidth: width,
     codedHeight: height,
@@ -111,11 +116,20 @@ function makeI420Frame(size, colorAt, colorSpace, alphaAt) {
   for (let y = 0; y < chromaHeight; y++) {
     for (let x = 0; x < chromaWidth; x++) {
       const yuv = yuvAt(x * 2, y * 2);
-      data[lumaSize + y * chromaWidth + x] = yuv.u;
-      data[lumaSize + chromaSize + y * chromaWidth + x] = yuv.v;
+      if (format === 'NV12') {
+        data[lumaSize + y * width + x * 2] = yuv.u;
+        data[lumaSize + y * width + x * 2 + 1] = yuv.v;
+      } else {
+        data[lumaSize + y * chromaWidth + x] = yuv.u;
+        data[lumaSize + chromaSize + y * chromaWidth + x] = yuv.v;
+      }
     }
   }
   return new VideoFrame(data, init);
+}
+
+function makeI420Frame(size, colorAt, colorSpace, alphaAt) {
+  return makeYUV420Frame('I420', size, colorAt, colorSpace, alphaAt);
 }
 
 // Returns a frame of the given size and RGB pixel format whose pixel at (x, y)
@@ -196,25 +210,58 @@ async function testFrame(frame, colorSpace, pixelFormat) {
   }
 }
 
-function test_4x4_I420_frames() {
+function test_4x4_YUV420_frames(format) {
   for (let colorSpace of ['srgb', 'display-p3']) {
     for (let pixelFormat of ['RGBA', 'RGBX', 'BGRA', 'BGRX']) {
       for (let frameColorSpace of [null, smpte170m, bt709]) {
         const frameColorSpaceName = frameColorSpace? frameColorSpace.primaries : "null";
-        for (const colorName of kI420ColorNames) {
+        for (const colorName of kYUVColorNames) {
           promise_test(async t => {
-            const frame = makeI420Frame(
-                {width: 4, height: 4}, () => kColors[colorName],
+            const frame = makeYUV420Frame(
+                format, {width: 4, height: 4}, () => kColors[colorName],
                 frameColorSpace);
             t.add_cleanup(() => frame.close());
             await testFrame(frame, colorSpace, pixelFormat);
-          }, `Convert 4x4 ${frameColorSpaceName} ${colorName} I420 frame to ${pixelFormat} / ${colorSpace}`);
+          }, `Convert 4x4 ${frameColorSpaceName} ${colorName} ${format} frame to ${pixelFormat} / ${colorSpace}`);
         }
       }
     }
   }
 }
-test_4x4_I420_frames();
+test_4x4_YUV420_frames('I420');
+test_4x4_YUV420_frames('NV12');
+
+function test_NV12_matches_I420() {
+  const size = {width: 16, height: 8};
+  // Red rises and blue falls across the columns, so U falls and V rises from
+  // block to block along a row, and green falls down the rows, so each row of
+  // blocks differs from the next. Every component stays within [0, 255] in a
+  // 16x8 frame.
+  const colorAt = (x, y) =>
+      ({r: 40 + 12 * x, g: 200 - 20 * y, b: 230 - 10 * x});
+  for (const pixelFormat of ['RGBA', 'RGBX', 'BGRA', 'BGRX']) {
+    promise_test(async t => {
+      const i420 = makeYUV420Frame('I420', size, colorAt, bt709);
+      t.add_cleanup(() => i420.close());
+      const nv12 = makeYUV420Frame('NV12', size, colorAt, bt709);
+      t.add_cleanup(() => nv12.close());
+      const options = {format: pixelFormat, colorSpace: 'srgb'};
+      const expected = new Uint8Array(i420.allocationSize(options));
+      await i420.copyTo(expected, options);
+      const actual = new Uint8Array(nv12.allocationSize(options));
+      await nv12.copyTo(actual, options);
+      for (let i = 0; i < actual.length; i += 4) {
+        const pixel = i / 4;
+        compareColors(
+            actual.subarray(i, i + 4), expected.subarray(i, i + 4),
+            /* tolerance */ 1,
+            `Mismatch at (${pixel % size.width}, ` +
+                `${Math.floor(pixel / size.width)})`);
+      }
+    }, `Convert 16x8 bt709 NV12 frame to ${pixelFormat} / srgb like the I420 frame with the same samples`);
+  }
+}
+test_NV12_matches_I420();
 
 function test_4x4_RGB_frames() {
   for (let colorSpace of ['srgb', 'display-p3']) {
