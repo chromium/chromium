@@ -44,7 +44,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.IntentUtils;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
@@ -97,11 +96,7 @@ public class CustomTabActivityRenderTest {
         public static void addMaxTopActionIconToIntent(Intent intent) {
             ArrayList<Bundle> toolbarItems = new ArrayList<>(2);
             PendingIntent pendingIntent =
-                    PendingIntent.getBroadcast(
-                            ApplicationProvider.getApplicationContext(),
-                            0,
-                            new Intent(),
-                            IntentUtils.getPendingIntentMutabilityFlag(true));
+                    CustomTabsIntentTestUtils.createMutableBroadcastPendingIntent(0);
 
             toolbarItems.add(
                     CustomTabsIntentTestUtils.makeToolbarItemBundle(
@@ -219,6 +214,7 @@ public class CustomTabActivityRenderTest {
     @Test
     @MediumTest
     @Feature("RenderTest")
+    // Re-enabling on Android 14+ requires manual Skia Gold triage on SDK 36 (android-x64-rel).
     @DisableIf.Build(
             sdk_is_greater_than = Build.VERSION_CODES.TIRAMISU,
             message = "crbug.com/350394860")
@@ -231,6 +227,7 @@ public class CustomTabActivityRenderTest {
     @Test
     @MediumTest
     @Feature("RenderTest")
+    // Re-enabling on Android 14+ requires manual Skia Gold triage on SDK 36 (android-x64-rel).
     @DisableIf.Build(
             sdk_is_greater_than = Build.VERSION_CODES.TIRAMISU,
             message = "crbug.com/350394860")

@@ -689,22 +689,12 @@ public class CustomTabActivityTest {
         Assert.assertTrue(IntentHandler.wasIntentSenderChrome(intent));
 
         ArrayList<Bundle> toolbarItems = new ArrayList<>(2);
-        final PendingIntent pi1 =
-                PendingIntent.getBroadcast(
-                        ApplicationProvider.getApplicationContext(),
-                        0,
-                        new Intent(),
-                        IntentUtils.getPendingIntentMutabilityFlag(true));
+        final PendingIntent pi1 = CustomTabsIntentTestUtils.createMutableBroadcastPendingIntent(0);
         final OnFinishedForTest onFinished1 = new OnFinishedForTest(pi1);
         toolbarItems.add(
                 CustomTabsIntentTestUtils.makeToolbarItemBundle(
                         expectedIcon1, "Good test", pi1, sIdToIncrement++));
-        final PendingIntent pi2 =
-                PendingIntent.getBroadcast(
-                        ApplicationProvider.getApplicationContext(),
-                        1,
-                        new Intent(),
-                        IntentUtils.getPendingIntentMutabilityFlag(true));
+        final PendingIntent pi2 = CustomTabsIntentTestUtils.createMutableBroadcastPendingIntent(1);
         assertThat(pi2, not(equalTo(pi1)));
         final OnFinishedForTest onFinished2 = new OnFinishedForTest(pi2);
         toolbarItems.add(
@@ -776,9 +766,6 @@ public class CustomTabActivityTest {
      */
     @Test
     @SmallTest
-    @DisableIf.Build(
-            sdk_is_greater_than = Build.VERSION_CODES.TIRAMISU,
-            message = "crbug.com/350394860")
     public void testActionButtonBadRatio() {
         Bitmap expectedIcon = createTestBitmap(60, 20);
         Intent intent = createMinimalCustomTabIntent();
@@ -801,9 +788,6 @@ public class CustomTabActivityTest {
 
     @Test
     @SmallTest
-    @DisableIf.Build(
-            sdk_is_greater_than = Build.VERSION_CODES.TIRAMISU,
-            message = "crbug.com/350394860")
     public void testBottomBar() {
         final int numItems = 3;
         final Bitmap expectedIcon = createTestBitmap(48, 24);
@@ -896,9 +880,6 @@ public class CustomTabActivityTest {
     @Test
     @SmallTest
     @Feature({"UiCatalogue"})
-    @DisableIf.Build(
-            sdk_is_greater_than = Build.VERSION_CODES.TIRAMISU,
-            message = "crbug.com/350394860")
     public void testRemoteViews() {
         Intent intent = createMinimalCustomTabIntent();
 
@@ -918,12 +899,7 @@ public class CustomTabActivityTest {
         remoteViews.setImageViewResource(R.id.icon, R.drawable.ic_email_googblue_36dp);
         intent.putExtra(CustomTabsIntent.EXTRA_REMOTEVIEWS, remoteViews);
         intent.putExtra(CustomTabsIntent.EXTRA_REMOTEVIEWS_VIEW_IDS, new int[] {R.id.icon});
-        PendingIntent pi2 =
-                PendingIntent.getBroadcast(
-                        ApplicationProvider.getApplicationContext(),
-                        0,
-                        new Intent(),
-                        IntentUtils.getPendingIntentMutabilityFlag(true));
+        PendingIntent pi2 = CustomTabsIntentTestUtils.createMutableBroadcastPendingIntent(0);
         intent.putExtra(CustomTabsIntent.EXTRA_REMOTEVIEWS_PENDINGINTENT, pi2);
         mCustomTabActivityTestRule.startCustomTabActivityWithIntent(intent);
         mScreenShooter.shoot("Remote Views");

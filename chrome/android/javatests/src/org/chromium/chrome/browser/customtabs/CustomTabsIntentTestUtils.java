@@ -196,6 +196,22 @@ public class CustomTabsIntentTestUtils {
     }
 
     /**
+     * Creates a mutable broadcast {@link PendingIntent} backed by an explicit package-scoped {@link
+     * Intent} so Android 14+ allows fill-in extras.
+     *
+     * @param requestCode Private request code for the sender.
+     * @return The created {@link PendingIntent}.
+     */
+    public static PendingIntent createMutableBroadcastPendingIntent(int requestCode) {
+        Context context = ApplicationProvider.getApplicationContext();
+        return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                new Intent().setPackage(context.getPackageName()),
+                IntentUtils.getPendingIntentMutabilityFlag(true));
+    }
+
+    /**
      * Adds an action button to the custom tab toolbar.
      *
      * @param intent The intent where the action button would be added.
@@ -206,12 +222,7 @@ public class CustomTabsIntentTestUtils {
      */
     public static PendingIntent addActionButtonToIntent(
             Intent intent, Bitmap icon, String description, int id) {
-        PendingIntent pi =
-                PendingIntent.getBroadcast(
-                        ApplicationProvider.getApplicationContext(),
-                        0,
-                        new Intent(),
-                        IntentUtils.getPendingIntentMutabilityFlag(true));
+        PendingIntent pi = createMutableBroadcastPendingIntent(/* requestCode= */ 0);
         intent.putExtra(
                 CustomTabsIntent.EXTRA_ACTION_BUTTON_BUNDLE,
                 makeToolbarItemBundle(icon, description, pi, id));
