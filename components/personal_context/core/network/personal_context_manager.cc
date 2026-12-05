@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/check.h"
@@ -121,10 +122,16 @@ void RecordFetchContextResultHistogram(proto::ContextMemoryFeature feature,
 
 void RecordFetchContextLatencyHistogram(proto::ContextMemoryFeature feature,
                                         base::TimeDelta latency) {
-  base::UmaHistogramMediumTimes(
+  const std::string name =
       base::StrCat({"PersonalContext.FetchContext.Latency.",
-                    GetStringNameForContextMemoryFeature(feature)}),
-      latency);
+                    GetStringNameForContextMemoryFeature(feature)});
+  // Project Resume requests take minutes, which is more than the 3 minutes
+  // that `UmaHistogramMediumTimes()` covers.
+  if (feature == proto::CONTEXT_MEMORY_FEATURE_PROJECT_RESUME) {
+    base::UmaHistogramLongTimes100(name, latency);
+    return;
+  }
+  base::UmaHistogramMediumTimes(name, latency);
 }
 
 void RecordFetchPiiEntitiesResultHistogram(proto::ContextMemoryFeature feature,

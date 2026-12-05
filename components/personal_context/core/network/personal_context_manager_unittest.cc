@@ -266,6 +266,39 @@ TEST_F(PersonalContextManagerTest, FetchContextWithUserSignIn) {
       /*expected_count=*/1);
 }
 
+// Tests that the latency histogram of Project Resume, whose requests take
+// minutes, tells apart latencies above the 3 minutes that the histograms of
+// the other features cover.
+TEST_F(PersonalContextManagerTest, ProjectResumeLatencyAboveThreeMinutes) {
+  base::HistogramTester histogram_tester;
+  SetAutomaticIssueOfAccessTokens();
+
+  for (proto::ContextMemoryFeature feature :
+       {proto::CONTEXT_MEMORY_FEATURE_PROJECT_RESUME,
+        proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL}) {
+    for (base::TimeDelta latency : {base::Minutes(4), base::Minutes(9)}) {
+      RemoteResponseHolder response_holder;
+      personal_context_manager()->FetchContext(feature, TestMessage(),
+                                               /*timeout=*/std::nullopt,
+                                               response_holder.GetCallback());
+      task_environment_.FastForwardBy(latency);
+      EXPECT_TRUE(SimulateSuccessfulResponse());
+      EXPECT_TRUE(response_holder.GetFinalStatus());
+    }
+  }
+
+  histogram_tester.ExpectTimeBucketCount(
+      "PersonalContext.FetchContext.Latency.ProjectResume", base::Minutes(4),
+      /*expected_count=*/1);
+  histogram_tester.ExpectTimeBucketCount(
+      "PersonalContext.FetchContext.Latency.ProjectResume", base::Minutes(9),
+      /*expected_count=*/1);
+  // A histogram that covers 3 minutes puts both samples in its last bucket.
+  histogram_tester.ExpectTimeBucketCount(
+      "PersonalContext.FetchContext.Latency.AmbientAutofill", base::Minutes(4),
+      /*expected_count=*/2);
+}
+
 // Tests that when a new request is issued and the total number of active
 // requests would exceed the maximum for this feature, the oldest request is
 // cancelled.

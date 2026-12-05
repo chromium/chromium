@@ -109,7 +109,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the duration in milliseconds taken to completely fetch context from
     the Context Memory Service for the {ContextMemoryFeature} capability.
-    Recorded upon request completion or failure.
+    Recorded upon request completion or failure. Covers durations of up to 1
+    hour for Project Resume, whose requests take minutes, and of up to 3 minutes
+    for the other capabilities.
   </summary>
   <token key="ContextMemoryFeature" variants="ContextMemoryFeature"/>
 </histogram>
