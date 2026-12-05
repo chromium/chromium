@@ -100,7 +100,7 @@ class WindowProxyTest : public SimTest {
   static void NavigateChildCrossOriginCallback(
       const v8::FunctionCallbackInfo<v8::Value>& info) {
     auto* self =
-        static_cast<WindowProxyTest*>(info.DataV2().As<v8::External>()->Value(
+        static_cast<WindowProxyTest*>(info.Data().As<v8::External>()->Value(
             v8::kExternalPointerTypeTagDefault));
     auto* child = To<WebLocalFrameImpl>(self->MainFrame().FirstChild());
     ASSERT_TRUE(child);
@@ -117,7 +117,7 @@ class WindowProxyTest : public SimTest {
   static void SwapChildToRemoteCallback(
       const v8::FunctionCallbackInfo<v8::Value>& info) {
     auto* self =
-        static_cast<WindowProxyTest*>(info.DataV2().As<v8::External>()->Value(
+        static_cast<WindowProxyTest*>(info.Data().As<v8::External>()->Value(
             v8::kExternalPointerTypeTagDefault));
     WebFrame* child = self->MainFrame().FirstChild();
     ASSERT_TRUE(child);

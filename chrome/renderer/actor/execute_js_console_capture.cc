@@ -544,7 +544,7 @@ void OnConsoleMethodCalled(const v8::FunctionCallbackInfo<v8::Value>& info) {
   v8::Isolate* isolate = info.GetIsolate();
   v8::HandleScope handle_scope(isolate);
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
-  v8::Local<v8::Array> data = info.DataV2().As<v8::Value>().As<v8::Array>();
+  v8::Local<v8::Array> data = info.Data().As<v8::Value>().As<v8::Array>();
 
   v8::Local<v8::Value> id_val;
   v8::Local<v8::Value> method_val;

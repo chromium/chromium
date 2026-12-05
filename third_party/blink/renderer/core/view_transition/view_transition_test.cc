@@ -3200,7 +3200,7 @@ TEST_P(ViewTransitionTest,
     auto remove_host_lambda =
         [](const v8::FunctionCallbackInfo<v8::Value>& info) {
           auto* doc =
-              static_cast<Document*>(info.DataV2().As<v8::External>()->Value(
+              static_cast<Document*>(info.Data().As<v8::External>()->Value(
                   gin::kViewTransitionTestDocumentTag));
           if (Element* h = doc->getElementById(AtomicString("host"))) {
             h->remove();
