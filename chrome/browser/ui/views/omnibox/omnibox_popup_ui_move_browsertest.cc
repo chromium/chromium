@@ -26,9 +26,12 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/webui/cr_components/composebox/composebox_handler.h"
+#include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -46,6 +49,7 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/range/range.h"
 
 namespace {
@@ -114,17 +118,24 @@ class OmniboxPopupUIMoveBrowserTest : public InProcessBrowserTest {
   }
 
   // Moves `contents` to `target` as the popup's views layer does.
-  void MovePopupContents(content::WebContents* contents,
-                         BrowserWindowInterface* target) {
-    GetPopupUI(contents)->DetachFromWindow();
-    AttachPopupContents(contents, target);
+  // `searchbox_delegate` is the presenter of the popup in `target`.
+  void MovePopupContents(
+      content::WebContents* contents,
+      BrowserWindowInterface* target,
+      SearchboxHandler::Delegate* searchbox_delegate = nullptr) {
+    OmniboxPopupUI::DetachFromWindow(contents);
+    AttachPopupContents(contents, target, searchbox_delegate);
   }
 
   // Attaches detached `contents` to `target`.
-  void AttachPopupContents(content::WebContents* contents,
-                           BrowserWindowInterface* target) {
-    webui::SetBrowserWindowInterface(contents, target);
-    GetPopupUI(contents)->AttachToWindow(GetOmniboxController(target));
+  void AttachPopupContents(
+      content::WebContents* contents,
+      BrowserWindowInterface* target,
+      SearchboxHandler::Delegate* searchbox_delegate = nullptr) {
+    OmniboxPopupUI::AttachToWindow(
+        contents, {.omnibox_controller = GetOmniboxController(target),
+                   .browser_window = target,
+                   .searchbox_delegate = searchbox_delegate});
     moved_contents_ = contents->GetWeakPtr();
   }
 
@@ -221,9 +232,10 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupUIMoveBrowserTest,
       CreateBrowser(browser()->GetProfile());
   MovePopupContents(contents, other_browser);
 
-  popup_ui->DetachFromWindow();
+  OmniboxPopupUI::DetachFromWindow(contents);
   EXPECT_FALSE(OmniboxPopupWebContentsHelper::FromWebContents(contents)
                    ->get_omnibox_controller());
+  EXPECT_FALSE(webui::GetBrowserWindowInterface(contents));
   CloseBrowserSynchronously(other_browser);
   AttachPopupContents(contents, browser());
 
@@ -304,17 +316,67 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupUIAimMoveBrowserTest,
   content::WebContents* contents = CreateLoadedAimPopupContents();
   BrowserWindowInterface* other_browser =
       CreateBrowser(browser()->GetProfile());
-  MovePopupContents(contents, other_browser);
+  OmniboxPopupAimPresenter* other_presenter =
+      GetLocationBar(other_browser)->GetOmniboxPopupAimPresenter();
+  ASSERT_TRUE(other_presenter);
+  MovePopupContents(contents, other_browser, other_presenter);
   EXPECT_EQ(OmniboxPopupWebContentsHelper::FromWebContents(contents)
                 ->get_omnibox_controller(),
             GetOmniboxController(other_browser));
 
-  GetPopupUI(contents)->DetachFromWindow();
+  // The moved page reports its embedded permission prompt to the new window's
+  // presenter.
+  SearchboxHandler* composebox_handler =
+      GetPopupUI(contents)->composebox_handler();
+  composebox_handler->OnPermissionPromptChanged(/*is_showing=*/true,
+                                                gfx::Size(100, 100));
+  EXPECT_FALSE(other_presenter->get_minimum_size().IsEmpty());
+  EXPECT_TRUE(GetLocationBar(browser())
+                  ->GetOmniboxPopupAimPresenter()
+                  ->get_minimum_size()
+                  .IsEmpty());
+  other_presenter->ResetPermissionPromptShowingState();
+
+  OmniboxPopupUI::DetachFromWindow(contents);
+  other_presenter = nullptr;
   CloseBrowserSynchronously(other_browser);
+  // A detached page has no presenter to report to.
+  composebox_handler->OnPermissionPromptChanged(/*is_showing=*/false,
+                                                gfx::Size());
   AttachPopupContents(contents, browser());
 
   EXPECT_TRUE(GetPopupUI(contents)->composebox_handler());
   EXPECT_EQ(OmniboxPopupWebContentsHelper::FromWebContents(contents)
                 ->get_omnibox_controller(),
             GetOmniboxController(browser()));
+}
+
+// A page that is reloaded after its renderer crashed is attached to the window
+// like the first one, so its composebox handler reports embedded permission
+// prompts to the presenter.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupUIAimMoveBrowserTest,
+                       PageReloadedAfterCrashReportsPermissionPrompt) {
+  base::WeakPtr<content::WebContents> crashed_contents =
+      CreateLoadedAimPopupContents()->GetWeakPtr();
+  content::CrashTab(crashed_contents.get());
+  OmniboxPopupAimPresenter* presenter =
+      GetLocationBar(browser())->GetOmniboxPopupAimPresenter();
+
+  // Showing the popup again loads a new page.
+  OmniboxController* controller = GetOmniboxController(browser());
+  controller->popup_state_manager()->SetPopupState(OmniboxPopupState::kAim);
+  presenter->Show();
+  ASSERT_FALSE(crashed_contents);
+  content::WebContents* contents =
+      presenter->GetWebUIContent()->GetWrappedWebContents();
+  ASSERT_TRUE(content::WaitForLoadStop(contents));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupUI(contents)->composebox_handler(); }));
+
+  GetPopupUI(contents)->composebox_handler()->OnPermissionPromptChanged(
+      /*is_showing=*/true, gfx::Size(100, 100));
+
+  EXPECT_FALSE(presenter->get_minimum_size().IsEmpty());
+  presenter->ResetPermissionPromptShowingState();
+  controller->popup_state_manager()->SetPopupState(OmniboxPopupState::kNone);
 }

@@ -13,7 +13,6 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup_aim.mojom.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
@@ -43,10 +42,10 @@ class HelpBubbleHandler;
 
 class ComposeboxHandler;
 class ContextualSearchboxHandler;
-class OmniboxController;
 class OmniboxPopupAimHandler;
 class OmniboxPopupHandler;
 class OmniboxPopupUI;
+struct OmniboxPopupWindowContext;
 
 namespace contextual_search {
 class ContextualSearchSessionHandle;
@@ -184,21 +183,23 @@ class OmniboxPopupUI : public TopChromeWebUIController,
     return !!shared_session_handle_;
   }
 
-  void SetSearchboxHandlerDelegate(SearchboxHandler::Delegate* delegate);
-
-  // Moving the popup's WebContents to another browser window of the same
-  // profile is done in two steps. `DetachFromWindow()` runs while the old
-  // window still embeds the popup: the handlers stop observing that window's
-  // omnibox and tabs, the AI Mode popup's own autocomplete stops, and the
-  // contextual session, which holds context from the old window, is dropped.
-  // Afterwards the WebUI keeps no pointer into the old window, so it may close
-  // before `AttachToWindow()` runs. The caller then points the WebContents at
-  // the new window and calls `AttachToWindow()` with its omnibox controller,
-  // which rebinds the handlers and sends the new window's results and
-  // selection to the page if it has any. Not supported for the full WebUI
-  // omnibox popup.
-  void DetachFromWindow();
-  void AttachToWindow(OmniboxController* omnibox_controller);
+  // Attaches the popup in `web_contents` to the window described by
+  // `context`, on first load and when the popup moves to another browser
+  // window of the same profile. Works before the page has committed, when
+  // `web_contents` has no `OmniboxPopupUI` yet: the handlers the page creates
+  // later read `context` from `OmniboxPopupWebContentsHelper`. If the page
+  // has handlers, they are rebound to the window and send its results and
+  // selection to the page if it has any.
+  static void AttachToWindow(content::WebContents* web_contents,
+                             const OmniboxPopupWindowContext& context);
+  // Detaches the popup in `web_contents` from its current window. Must run
+  // while the old window still embeds the popup: the handlers stop observing
+  // that window's omnibox and tabs, the AI Mode popup's own autocomplete stops,
+  // and the contextual session, which holds context from the old window, is
+  // dropped. Afterwards the WebUI keeps no pointer into the old window, so it
+  // may close before `AttachToWindow()` runs. Not supported for the full WebUI
+  // omnibox popup with `WebuiOmniboxFullHandler`.
+  static void DetachFromWindow(content::WebContents* web_contents);
 
   // Returns whether the handlers hold no work for the current window that a
   // move would lose: AI Mode context kept for this window's next show, or a
@@ -214,6 +215,13 @@ class OmniboxPopupUI : public TopChromeWebUIController,
   // Called when the Lens icon anchor is shown in any WebUI; triggers the AskG
   // Lens icon IPH if `element` belongs to this popup.
   void OnLensIconShown(ui::TrackedElement* element);
+
+  // Rebinds the page's handlers to the window described by `context`. Called
+  // by `AttachToWindow()`.
+  void OnAttachedToWindow(const OmniboxPopupWindowContext& context);
+  // Makes the page's handlers drop the state of the window they are bound to.
+  // Called by `DetachFromWindow()`.
+  void OnDetachedFromWindow();
 
   // The profile of the window showing the popup.
   raw_ptr<Profile> profile_;
@@ -237,8 +245,6 @@ class OmniboxPopupUI : public TopChromeWebUIController,
 
   mojo::Receiver<searchbox::mojom::PageHandlerFactory>
       searchbox_page_factory_receiver_{this};
-
-  raw_ptr<SearchboxHandler::Delegate> searchbox_handler_delegate_ = nullptr;
 
   std::unique_ptr<user_education::HelpBubbleHandler> help_bubble_handler_;
   mojo::Receiver<help_bubble::mojom::HelpBubbleHandlerFactory>

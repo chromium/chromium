@@ -8,6 +8,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 
 OmniboxPopupWebContentsHelper::OmniboxPopupWebContentsHelper(
     content::WebContents* web_contents)
@@ -28,5 +30,19 @@ OmniboxPopupWebContentsHelper::OmniboxPopupWebContentsHelper(
 }
 
 OmniboxPopupWebContentsHelper::~OmniboxPopupWebContentsHelper() = default;
+
+void OmniboxPopupWebContentsHelper::AttachToWindow(
+    const OmniboxPopupWindowContext& context) {
+  CHECK(context.omnibox_controller);
+  omnibox_controller_ = context.omnibox_controller;
+  searchbox_delegate_ = context.searchbox_delegate;
+  webui::SetBrowserWindowInterface(&GetWebContents(), context.browser_window);
+}
+
+void OmniboxPopupWebContentsHelper::DetachFromWindow() {
+  omnibox_controller_ = nullptr;
+  searchbox_delegate_ = nullptr;
+  webui::SetBrowserWindowInterface(&GetWebContents(), nullptr);
+}
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(OmniboxPopupWebContentsHelper);

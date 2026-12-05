@@ -901,20 +901,6 @@ RoundedOmniboxResultsFrame* OmniboxPopupPresenterBase::GetResultsFrame() const {
       widget_->GetContentsView());
 }
 
-// Avoid initialization order 'race conditions' by only interacting with WebUI
-// controller once it is connected (which is when the web contents updates/is
-// created).
-void OmniboxPopupPresenterBase::PrimaryPageChanged(content::Page& page) {
-  if (auto* content = GetWebUIContent()) {
-    auto* wrapper = content->contents_wrapper();
-    auto* webui_controller = wrapper ? wrapper->GetWebUIController() : nullptr;
-
-    if (webui_controller) {
-      webui_controller->SetSearchboxHandlerDelegate(this);
-    }
-  }
-}
-
 void OmniboxPopupPresenterBase::DidStopLoading() {
   if (pool_client_) {
     pool_client_->OnWebUIContentsLoaded();

@@ -377,6 +377,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/location_bar",
     "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/webui:webui_util",
+    "//chrome/browser/ui/webui/cr_components/composebox",
     "//chrome/browser/ui/webui/omnibox_popup",
     "//chrome/common",
     "//chrome/common:chrome_features",
