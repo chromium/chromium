@@ -238,6 +238,42 @@ void WaitForMenuToBeActive(ProfileMenuViewBase* profile_menu_view) {
 #endif
 }
 
+void ShowAndWaitForProfileMenu(BrowserWindowInterface* target_browser,
+                               bool from_avatar_promo) {
+  auto* coordinator = ProfileMenuCoordinator::From(target_browser);
+  ASSERT_TRUE(coordinator);
+
+  AvatarToolbarButtonTestAccessor avatar_accessor(target_browser);
+  views::test::WidgetVisibleWaiter(avatar_accessor.GetWidget()).Wait();
+
+  // Prevent the menu bubble from auto-closing on window-manager deactivation
+  // (e.g., focus competition between parallel browser tests) before the
+  // asynchronous show callback or `RunUntil()` completes.
+  views::AnyWidgetObserver widget_observer(views::test::AnyWidgetTestPasskey{});
+  widget_observer.set_initialized_callback(base::BindLambdaForTesting(
+      [coordinator](views::Widget* widget) {
+        if (auto* menu = coordinator->GetProfileMenuViewBaseForTesting();
+            menu && menu->GetWidget() == widget) {
+          menu->set_close_on_deactivate(false);
+        }
+      }));
+
+  if (from_avatar_promo) {
+    coordinator->Show(/*is_source_accelerator=*/false,
+                      /*from_avatar_promo=*/true);
+  } else {
+    ASSERT_TRUE(avatar_accessor.GetEnabled());
+    avatar_accessor.Click();
+  }
+
+  if (!coordinator->IsShowing()) {
+    ASSERT_TRUE(base::test::RunUntil(
+        [coordinator]() { return coordinator->IsShowing(); }));
+  }
+  ASSERT_NO_FATAL_FAILURE(
+      WaitForMenuToBeActive(coordinator->GetProfileMenuViewBaseForTesting()));
+}
+
 }  // namespace
 
 class ProfileMenuViewTestBase {
@@ -255,23 +291,8 @@ class ProfileMenuViewTestBase {
     if (target_browser == nullptr) {
       target_browser = target_browser_;
     }
-    if (from_avatar_promo) {
-      auto* coordinator = ProfileMenuCoordinator::From(target_browser);
-      ASSERT_TRUE(coordinator);
-      coordinator->Show(/*is_source_accelerator=*/false,
-                        /*from_avatar_promo=*/true);
-      ASSERT_TRUE(base::test::RunUntil(
-          [coordinator]() { return coordinator->IsShowing(); }));
-      ASSERT_NO_FATAL_FAILURE(WaitForMenuToBeActive(profile_menu_view()));
-      profile_menu_view()->GetFocusManager()->ClearFocus();
-      return;
-    }
-    // Click the avatar button to open the menu.
-    AvatarToolbarButtonTestAccessor avatar_accessor(target_browser);
-    views::test::WidgetVisibleWaiter(avatar_accessor.GetWidget()).Wait();
-    ASSERT_TRUE(avatar_accessor.GetEnabled());
-    avatar_accessor.Click();
-    ASSERT_NO_FATAL_FAILURE(WaitForMenuToBeActive(profile_menu_view()));
+    ASSERT_NO_FATAL_FAILURE(
+        ShowAndWaitForProfileMenu(target_browser, from_avatar_promo));
 
     // A HoverButton may have focused itself if the mouse happened to be over it
     // when it became visible. Clear the focus now to ensure that we advance to
@@ -2930,21 +2951,8 @@ class ProfileMenuSigninAccessPointTest : public SigninBrowserTestBase {
             &mock_signin_ui_delegate_)) {}
 
   void OpenProfileMenuFromCoordinator(bool from_avatar_promo = false) {
-    auto* coordinator = ProfileMenuCoordinator::From(browser());
-    ASSERT_TRUE(coordinator);
-    if (from_avatar_promo) {
-      coordinator->Show(/*is_source_accelerator=*/false,
-                        /*from_avatar_promo=*/true);
-    } else {
-      AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-      views::test::WidgetVisibleWaiter(avatar_accessor.GetWidget()).Wait();
-      ASSERT_TRUE(avatar_accessor.GetEnabled());
-      avatar_accessor.Click();
-    }
-    ASSERT_TRUE(base::test::RunUntil(
-        [coordinator]() { return coordinator->IsShowing(); }));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForMenuToBeActive(coordinator->GetProfileMenuViewBaseForTesting()));
+        ShowAndWaitForProfileMenu(browser(), from_avatar_promo));
   }
 
   void ClickSyncButton() {
