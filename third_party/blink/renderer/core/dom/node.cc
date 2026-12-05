@@ -1680,16 +1680,11 @@ Element* Node::FlatTreeParentForChildDirty() const {
     return ParentOrShadowHostElement();
   }
   if (IsChildOfShadowHost()) {
-    if (auto* data = GetFlatTreeNodeData()) {
-      HTMLSlotElement* slot = data->AssignedSlot();
-      if (slot && slot->OwnerShadowHost() == parentElement()) {
-        return slot;
-      }
-    }
-    return nullptr;
+    return AssignedSlotWithoutRecalc();
   }
   Element* parent = ParentOrShadowHostElement();
-  if (HTMLSlotElement* slot = DynamicTo<HTMLSlotElement>(parent)) {
+  if (HTMLSlotElement* slot =
+          ToHTMLSlotElementIfSupportsAssignmentOrNull(parent)) {
     if (slot->HasAssignedNodesNoRecalc()) {
       return nullptr;
     }
@@ -1877,9 +1872,12 @@ void Node::ClearFlatTreeNodeData() {
 
 void Node::ClearFlatTreeNodeDataIfHostChanged(const ContainerNode& parent) {
   if (FlatTreeNodeData* data = GetFlatTreeNodeData()) {
-    if (data->AssignedSlot() &&
-        data->AssignedSlot()->OwnerShadowHost() != &parent) {
-      data->Clear();
+    if (HTMLSlotElement* slot = data->AssignedSlot()) {
+      ShadowRoot* shadow_root = parent.GetShadowRoot();
+      if (!shadow_root || !slot->SupportsAssignment() ||
+          slot->ContainingShadowRoot() != shadow_root) {
+        data->Clear();
+      }
     }
   }
 }
@@ -3875,13 +3873,15 @@ HTMLSlotElement* Node::AssignedSlot() const {
 // Returned assignedSlot is not guaranteed up to date (see "Stale accessors" in
 // slot_assignment.h). It is accurate during pass 2 of slot assignment recalc.
 HTMLSlotElement* Node::AssignedSlotWithoutRecalc() const {
-  if (!GetSlotAssignmentRoot()) {
+  ShadowRoot* root = GetSlotAssignmentRoot();
+  if (!root) {
     return nullptr;
   }
 
   if (FlatTreeNodeData* data = GetFlatTreeNodeData()) {
     HTMLSlotElement* slot = data->AssignedSlot();
-    if (slot && slot->OwnerShadowHost() == parentElement()) {
+    if (slot && slot->SupportsAssignment() &&
+        slot->ContainingShadowRoot() == root) {
       return slot;
     }
   }

@@ -64,7 +64,6 @@ class FlatTreeNodeData final : public GarbageCollected<FlatTreeNodeData>,
   friend void Node::ClearFlatTreeNodeDataIfHostChanged(const ContainerNode&);
   friend void Node::SetManuallyAssignedSlot(HTMLSlotElement* slot);
   friend HTMLSlotElement* Node::ManuallyAssignedSlot();
-  friend Element* Node::FlatTreeParentForChildDirty() const;
 
   WeakMember<HTMLSlotElement> assigned_slot_;
   WeakMember<Node> previous_in_assigned_nodes_;

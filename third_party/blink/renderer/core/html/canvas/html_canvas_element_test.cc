@@ -1143,20 +1143,22 @@ TEST_P(HTMLCanvasElementTest, RemoveAndReinsertSlottedElementToSameHost) {
   EXPECT_TRUE(child2->IsInCanvasSubtree());
 
   // Remove and reinsert into the same shadow host without an intermediate
-  // slot assignment recalc, so both elements retain their previous slotting.
+  // slot assignment recalc. Removal clears FlatTreeNodeData so the element
+  // does not inherit a stale assigned_slot_ on reinsertion; lifecycle slot
+  // recalc re-assigns it and restores IsInCanvasSubtree().
   slotted1->remove();
   EXPECT_FALSE(slotted1->IsInCanvasSubtree());
   EXPECT_FALSE(child1->IsInCanvasSubtree());
   host1->appendChild(slotted1);
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(child1->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
+  EXPECT_FALSE(child1->IsInCanvasSubtree());
 
   slotted2->remove();
   EXPECT_FALSE(slotted2->IsInCanvasSubtree());
   EXPECT_FALSE(child2->IsInCanvasSubtree());
   host2->appendChild(slotted2);
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(child2->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
+  EXPECT_FALSE(child2->IsInCanvasSubtree());
 
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(slotted1->IsInCanvasSubtree());
@@ -1168,17 +1170,191 @@ TEST_P(HTMLCanvasElementTest, RemoveAndReinsertSlottedElementToSameHost) {
   // (`host->appendChild(slotted)`), which internally removes and re-inserts
   // in the same task.
   host1->appendChild(slotted1);
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(child1->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
+  EXPECT_FALSE(child1->IsInCanvasSubtree());
   host2->appendChild(slotted2);
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(child2->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
+  EXPECT_FALSE(child2->IsInCanvasSubtree());
 
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(slotted1->IsInCanvasSubtree());
   EXPECT_TRUE(child1->IsInCanvasSubtree());
   EXPECT_TRUE(slotted2->IsInCanvasSubtree());
   EXPECT_TRUE(child2->IsInCanvasSubtree());
+}
+
+TEST_P(HTMLCanvasElementTest, RemoveSlotInsideCanvasResetsAssignedNodeFlag) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <canvas content="drawable">
+      <div drawable>
+        <div id="host">
+          <template shadowrootmode="open">
+            <slot id="s1"></slot>
+          </template>
+          <div id="slotted">
+            <div id="descendant"></div>
+          </div>
+        </div>
+      </div>
+    </canvas>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetElementById("host");
+  Element* slotted = GetElementById("slotted");
+  Element* descendant = GetElementById("descendant");
+  ShadowRoot* shadow_root = host->OpenShadowRoot();
+  auto* s1 =
+      To<HTMLSlotElement>(shadow_root->getElementById(AtomicString("s1")));
+
+  EXPECT_TRUE(slotted->IsInCanvasSubtree());
+  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+
+  // Removing the slot must clear both the back-pointer and IsInCanvasSubtree()
+  // on its previously assigned elements immediately.
+  s1->remove();
+  EXPECT_EQ(nullptr, slotted->AssignedSlotWithoutRecalc());
+  EXPECT_FALSE(slotted->IsInCanvasSubtree());
+  EXPECT_FALSE(descendant->IsInCanvasSubtree());
+
+  // Inserting a new slot and updating lifecycle transitions false -> true.
+  auto* s2 = MakeGarbageCollected<HTMLSlotElement>(GetDocument());
+  shadow_root->appendChild(s2);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(slotted->IsInCanvasSubtree());
+  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+}
+
+TEST_P(HTMLCanvasElementTest,
+       ReparentRemovedSlotAsFallbackDoesNotBypassCanvasFlag) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <canvas content="drawable">
+      <div drawable>
+        <div id="host1">
+          <template shadowrootmode="open">
+            <slot id="s1"></slot>
+          </template>
+          <div id="victim"></div>
+        </div>
+      </div>
+    </canvas>
+    <div id="host2">
+      <template shadowrootmode="open">
+        <slot id="s2"></slot>
+      </template>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host1 = GetElementById("host1");
+  Element* host2 = GetElementById("host2");
+  Element* victim = GetElementById("victim");
+  auto* s1 = To<HTMLSlotElement>(
+      host1->OpenShadowRoot()->getElementById(AtomicString("s1")));
+  auto* s2 = To<HTMLSlotElement>(
+      host2->OpenShadowRoot()->getElementById(AtomicString("s2")));
+  ASSERT_TRUE(victim->IsInCanvasSubtree());
+
+  // Move victim into host2 and compute host2's slot assignment.
+  host2->appendChild(victim);
+  EXPECT_EQ(s2, victim->AssignedSlot());
+  EXPECT_FALSE(victim->IsInCanvasSubtree());
+
+  // Remove s2 and reparent it as inactive fallback under s1 inside host1, then
+  // move victim back to host1. Both s2->remove() and host2 removal clear
+  // victim's stale assigned_slot_, so pass 2 restores IsInCanvasSubtree().
+  s2->remove();
+  EXPECT_EQ(nullptr, victim->AssignedSlotWithoutRecalc());
+  s1->appendChild(s2);
+  host1->appendChild(victim);
+  EXPECT_EQ(nullptr, victim->AssignedSlotWithoutRecalc());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(s1, victim->AssignedSlot());
+  EXPECT_TRUE(victim->IsInCanvasSubtree());
+}
+
+TEST_P(HTMLCanvasElementTest,
+       RemoveAncestorOfSlotInsideCanvasResetsAssignedNodeFlag) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <canvas content="drawable">
+      <div drawable>
+        <div id="host">
+          <template shadowrootmode="open">
+            <div id="wrapper">
+              <slot id="s1"></slot>
+            </div>
+          </template>
+          <div id="slotted">
+            <div id="descendant"></div>
+          </div>
+        </div>
+      </div>
+    </canvas>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetElementById("host");
+  Element* slotted = GetElementById("slotted");
+  Element* descendant = GetElementById("descendant");
+  ShadowRoot* shadow_root = host->OpenShadowRoot();
+  Element* wrapper = shadow_root->getElementById(AtomicString("wrapper"));
+
+  EXPECT_TRUE(slotted->IsInCanvasSubtree());
+  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+
+  // Removing an ancestor of the slot clears wrapper and slot's canvas flags
+  // before HTMLSlotElement::RemovedFrom runs;
+  // ClearAssignedNodesAndFlatTreeChildren must still reset IsInCanvasSubtree()
+  // on the previously assigned elements.
+  wrapper->remove();
+  EXPECT_EQ(nullptr, slotted->AssignedSlotWithoutRecalc());
+  EXPECT_FALSE(slotted->IsInCanvasSubtree());
+  EXPECT_FALSE(descendant->IsInCanvasSubtree());
+
+  auto* s2 = MakeGarbageCollected<HTMLSlotElement>(GetDocument());
+  shadow_root->appendChild(s2);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(slotted->IsInCanvasSubtree());
+  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+}
+
+TEST_P(HTMLCanvasElementTest,
+       MoveBeforeDirtyHostInCanvasThenRemoveDetachesChild) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <canvas content="drawable">
+      <div drawable id="drawable">
+        <div id="host" style="display:contents">
+          <template shadowrootmode="open">
+            <slot id="s"></slot>
+          </template>
+          <div id="child">hello</div>
+        </div>
+      </div>
+    </canvas>
+    <div id="other"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetElementById("host");
+  Element* child = GetElementById("child");
+  Element* other = GetElementById("other");
+  ASSERT_TRUE(child->IsInCanvasSubtree());
+  ASSERT_NE(nullptr, child->GetLayoutObject());
+
+  host->appendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
+  other->moveBefore(host, nullptr, ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(nullptr, child->AssignedSlotWithoutRecalc());
+  EXPECT_FALSE(child->IsInCanvasSubtree());
+
+  host->remove();
+  EXPECT_EQ(nullptr, child->GetLayoutObject());
+  EXPECT_FALSE(child->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
 }
 
 // Moving an element between a shadow host and its <slot> in either direction

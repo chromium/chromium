@@ -1156,6 +1156,10 @@ void ContainerNode::RemoveBetween(Node* previous_child,
   old_child.SetNextSibling(nullptr);
   old_child.SetParentNode(nullptr);
 
+  if (GetShadowRoot()) {
+    old_child.ClearFlatTreeNodeData();
+  }
+
   GetDocument().AdoptIfNeeded(old_child);
 }
 

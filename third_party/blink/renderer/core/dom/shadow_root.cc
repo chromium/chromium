@@ -291,14 +291,30 @@ void ShadowRoot::RebuildLayoutTree(WhitespaceAttacher& whitespace_attacher) {
 void ShadowRoot::DetachLayoutTree(bool performing_reattach) {
   ContainerNode::DetachLayoutTree(performing_reattach);
 
-  // Shadow host may contain unassigned light dom children that need detaching.
-  // Assigned nodes are detached by the slot element.
+  // Shadow host may contain unassigned light dom children that need detaching,
+  // or children whose assigned slot did not detach them (for example if the
+  // slot's assigned nodes were cleared during an atomic move). Assigned nodes
+  // that were already detached by their slot have no LayoutObject (and no
+  // ComputedStyle when !performing_reattach). A display:contents child has no
+  // LayoutObject of its own, so still detach it even when performing_reattach
+  // is true in case its descendants still own LayoutObjects.
   for (Node& child : NodeTraversal::ChildrenOf(host())) {
-    if (!child.IsSlotable() || child.AssignedSlotWithoutRecalc())
+    if (!child.IsSlotable()) {
       continue;
+    }
+    auto* child_element = DynamicTo<Element>(child);
+    const bool has_computed_style =
+        child_element && child_element->GetComputedStyle();
+    const bool has_display_contents =
+        child_element && child_element->HasDisplayContentsStyle();
+    if (child.AssignedSlotWithoutRecalc() && !child.GetLayoutObject() &&
+        !has_display_contents && (performing_reattach || !has_computed_style)) {
+      continue;
+    }
 
-    if (child.GetDocument() == GetDocument())
+    if (child.GetDocument() == GetDocument()) {
       child.DetachLayoutTree(performing_reattach);
+    }
   }
 }
 
