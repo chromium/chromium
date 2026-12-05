@@ -34,7 +34,7 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 
 import java.util.concurrent.TimeoutException;
 
@@ -56,7 +56,7 @@ public class SelectionPopupBackPressTest {
                         + " initial-scale=1.0'></head><body><p id=\"selection_popup_text\">Test</p>"
                         + "</body></html>");
 
-    private static class SelectionPopupPageFacility extends WebPageFacility {
+    private static class SelectionPopupPage extends WebPage {
         public final HtmlElement selectionPopupText = declareHtmlElement("#selection_popup_text");
     }
 
@@ -125,9 +125,9 @@ public class SelectionPopupBackPressTest {
     }
 
     private void testBackPressClearSelectionInternal() throws TimeoutException {
-        SelectionPopupPageFacility selectionFacility = new SelectionPopupPageFacility();
+        SelectionPopupPage selectionPage = new SelectionPopupPage();
         mActivityTestRule.startOnPage(
-                TEST_PAGE, WebPageStation.newBuilder().withFacility(selectionFacility));
+                TEST_PAGE, WebPageStation.newBuilder().withState(selectionPage));
         SelectionPopupController controller =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
@@ -138,7 +138,7 @@ public class SelectionPopupBackPressTest {
                             return c;
                         });
         Assert.assertNotNull(controller);
-        selectionFacility
+        selectionPage
                 .selectionPopupText
                 .longPressTo()
                 .waitFor(

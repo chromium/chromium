@@ -37,7 +37,7 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.Coordinates;
 import org.chromium.ui.base.DeviceFormFactor;
 
@@ -110,7 +110,7 @@ public class SmartClipProviderTest implements Handler.Callback {
         private Rect mRect;
     }
 
-    private static class SimpleTextPageFacility extends WebPageFacility {
+    private static class SimpleTextPage extends WebPage {
         public final HtmlElement simpleText = declareHtmlElement("#simple_text");
     }
 
@@ -122,14 +122,14 @@ public class SmartClipProviderTest implements Handler.Callback {
     private Method mSetSmartClipResultHandlerMethod;
     private Method mExtractSmartClipDataMethod;
     private WebContents mWebContents;
-    private SimpleTextPageFacility mSimpleTextFacility;
+    private SimpleTextPage mSimpleTextPage;
 
     @Before
     public void setUp() throws Exception {
-        mSimpleTextFacility = new SimpleTextPageFacility();
+        mSimpleTextPage = new SimpleTextPage();
         WebPageStation page =
                 mActivityTestRule.startOnPage(
-                        DATA_URL, WebPageStation.newBuilder().withFacility(mSimpleTextFacility));
+                        DATA_URL, WebPageStation.newBuilder().withState(mSimpleTextPage));
         mActivity = mActivityTestRule.getActivity();
         mWebContents = page.webContentsElement.value();
 
@@ -207,7 +207,7 @@ public class SmartClipProviderTest implements Handler.Callback {
     @DisabledTest(message = "https://crbug.com/41395212")
     public void testSmartClipDataCallback() throws TimeoutException {
         final float dpi = Coordinates.createFor(mWebContents).getDeviceScaleFactor();
-        final Rect bounds = mSimpleTextFacility.simpleText.value();
+        final Rect bounds = mSimpleTextPage.simpleText.value();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     // This emulates what OEM will be doing when they want to call

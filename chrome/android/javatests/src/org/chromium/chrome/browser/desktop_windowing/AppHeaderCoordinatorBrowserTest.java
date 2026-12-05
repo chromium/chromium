@@ -71,7 +71,7 @@ import org.chromium.components.browser_ui.desktop_windowing.AppHeaderState;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.ViewUtils;
@@ -112,7 +112,7 @@ public class AppHeaderCoordinatorBrowserTest {
     private int mTestAppHeaderHeight;
     private WebPageStation mPage;
 
-    private static class EditablePageFacility extends WebPageFacility {
+    private static class EditablePage extends WebPage {
         public final HtmlElement inputElement = declareHtmlElement("#" + TEXTFIELD_DOM_ID);
     }
 
@@ -468,13 +468,13 @@ public class AppHeaderCoordinatorBrowserTest {
     }
 
     private void loadEditablePageAndShowKeyboard() {
-        EditablePageFacility editablePage = new EditablePageFacility();
+        EditablePage editablePage = new EditablePage();
         mPage =
                 mPage.loadPageProgrammatically(
                         mActivityTestRule
                                 .getTestServer()
                                 .getURL("/chrome/test/data/android/page_with_editable.html"),
-                        WebPageStation.newBuilder().withFacility(editablePage));
+                        WebPageStation.newBuilder().withState(editablePage));
         editablePage
                 .inputElement
                 .clickTo()

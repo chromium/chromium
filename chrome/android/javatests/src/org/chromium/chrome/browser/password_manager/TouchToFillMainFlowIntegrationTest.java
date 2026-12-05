@@ -42,7 +42,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.Shee
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.net.test.ServerCertificate;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -73,7 +73,7 @@ public class TouchToFillMainFlowIntegrationTest {
 
     private WebPageStation mStartingPage;
 
-    private static class PasswordFormFacility extends WebPageFacility {
+    private static class PasswordFormPage extends WebPage {
         public final HtmlElement annotatedPasswordField =
                 declareHtmlElement("#" + PASSWORD_NODE_ID + "[" + PASSWORD_ATTRIBUTE_NAME + "]");
     }
@@ -165,15 +165,15 @@ public class TouchToFillMainFlowIntegrationTest {
                 });
 
         // Load the page and wait for autofill to parse the form and label the password field.
-        PasswordFormFacility passwordFormFacility = new PasswordFormFacility();
+        PasswordFormPage passwordFormPage = new PasswordFormPage();
         mStartingPage =
                 mStartingPage.loadPageProgrammatically(
                         mTestServer.getURL(FORM_URL),
-                        WebPageStation.newBuilder().withFacility(passwordFormFacility));
+                        WebPageStation.newBuilder().withState(passwordFormPage));
 
         // Focus the field to bring up the TouchToFillSuggestions and wait for TTF to show the
         // credential.
-        passwordFormFacility
+        passwordFormPage
                 .annotatedPasswordField
                 .clickTo()
                 .enterFacility(

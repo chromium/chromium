@@ -39,7 +39,7 @@ import org.chromium.chrome.test.util.browser.contextmenu.ContextMenuUtils;
 import org.chromium.components.browser_ui.widget.ContextMenuDialog;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuSwitches;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.common.ContentFeatures;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -82,10 +82,10 @@ public class ContextMenuDragTest {
     private ContextMenuCoordinator mContextMenu;
     private String mTestUrl;
     private WebPageStation mPage;
-    private ContextMenuPageFacility mPageFacility;
+    private ContextMenuPage mContextMenuPage;
     private Tab mTab;
 
-    private static class ContextMenuPageFacility extends WebPageFacility {
+    private static class ContextMenuPage extends WebPage {
         public final HtmlElement testImage = declareHtmlElement("#" + TEST_IMAGE_ID);
     }
 
@@ -103,10 +103,10 @@ public class ContextMenuDragTest {
         mTestServer = mActivityTestRule.getTestServer();
         mTestUrl = mTestServer.getURL(TEST_PATH);
 
-        mPageFacility = new ContextMenuPageFacility();
+        mContextMenuPage = new ContextMenuPage();
         mPage =
                 mActivityTestRule.startOnPage(
-                        mTestUrl, WebPageStation.newBuilder().withFacility(mPageFacility));
+                        mTestUrl, WebPageStation.newBuilder().withState(mContextMenuPage));
         mTab = mPage.getTab();
         mActivityTestRule.assertWaitForPageScaleFactorMatch(PAGE_SCALE_FACTOR);
     }
@@ -137,7 +137,7 @@ public class ContextMenuDragTest {
     public void testTriggerContextMenuWithDrag() throws TimeoutException {
         longPressOpenContextMenu(TEST_IMAGE_ID);
 
-        final Rect location = mPageFacility.testImage.value();
+        final Rect location = mContextMenuPage.testImage.value();
         final int jitterRange = 1;
 
         // Clank is not forwarding drag start event to blink; instead, browser only remembers the

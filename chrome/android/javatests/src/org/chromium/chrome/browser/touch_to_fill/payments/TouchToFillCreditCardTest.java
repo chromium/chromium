@@ -48,7 +48,7 @@ import org.chromium.components.payments.ui.InputProtector;
 import org.chromium.content_public.browser.ImeAdapter;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.TestInputMethodManagerWrapper;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 import org.chromium.net.test.EmbeddedTestServerRule;
@@ -98,10 +98,10 @@ public class TouchToFillCreditCardTest {
     private BottomSheetController mBottomSheetController;
     private WebContents mWebContents;
     private WebPageStation mPage;
-    private CreditCardFormFacility mCardFormFacility;
+    private CreditCardFormPage mCardFormPage;
     TestInputMethodManagerWrapper mInputMethodWrapper;
 
-    private static class CreditCardFormFacility extends WebPageFacility {
+    private static class CreditCardFormPage extends WebPage {
         public final HtmlElement cardName = declareHtmlElement("#" + CREDIT_CARD_NAME_FIELD_ID);
         public final HtmlElement cardNumber = declareHtmlElement("#" + CREDIT_CARD_NUMBER_FIELD_ID);
         public final HtmlElement cardExpMonth =
@@ -144,11 +144,11 @@ public class TouchToFillCreditCardTest {
         EmbeddedTestServerRule embeddedTestServerRule =
                 mActivityTestRule.getEmbeddedTestServerRule();
         embeddedTestServerRule.setServerUsesHttps(true);
-        mCardFormFacility = new CreditCardFormFacility();
+        mCardFormPage = new CreditCardFormPage();
         mPage =
                 mActivityTestRule.startOnPage(
                         embeddedTestServerRule.getServer().getURL(FORM_URL),
-                        WebPageStation.newBuilder().withFacility(mCardFormFacility));
+                        WebPageStation.newBuilder().withState(mCardFormPage));
         PasswordManagerTestUtilsBridge.disableServerPredictions();
         new AutofillTestHelper().setCreditCard(VISA);
 
@@ -173,7 +173,7 @@ public class TouchToFillCreditCardTest {
     public void testSelectingLocalCard() {
         // Focus the field to bring up the touch to fill for credit cards.
         TouchToFillCreditCardFacility sheet =
-                mCardFormFacility
+                mCardFormPage
                         .cardNumber
                         .clickTo()
                         .enterFacility(new TouchToFillCreditCardFacility(mBottomSheetController));
@@ -200,10 +200,10 @@ public class TouchToFillCreditCardTest {
         mPage.runOnUiThreadTo(creditCardSuggestionItemLayout::performClick)
                 .exitFacilityAnd(sheet)
                 .waitFor(
-                        mCardFormFacility.cardName.valueIs(CARD_NAME),
-                        mCardFormFacility.cardNumber.valueIs(CARD_NUMBER),
-                        mCardFormFacility.cardExpYear.valueIs(CARD_EXP_YEAR),
-                        mCardFormFacility.cardExpMonth.valueIs(CARD_EXP_MONTH));
+                        mCardFormPage.cardName.valueIs(CARD_NAME),
+                        mCardFormPage.cardNumber.valueIs(CARD_NUMBER),
+                        mCardFormPage.cardExpYear.valueIs(CARD_EXP_YEAR),
+                        mCardFormPage.cardExpMonth.valueIs(CARD_EXP_MONTH));
     }
 
     private RecyclerView getItemsList() {

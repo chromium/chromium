@@ -29,7 +29,7 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.content_public.browser.ContentFeatureList;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.webid.DigitalIdentityUiWarningLevel;
 import org.chromium.net.test.EmbeddedTestServer;
 
@@ -52,7 +52,7 @@ public class DigitalCredentialProviderTest {
     @Mock public IdentityCredentialsDelegate mDelegate;
     private WebPageStation mPage;
 
-    private static class DigitalCredentialsPageFacility extends WebPageFacility {
+    private static class DigitalCredentialsPage extends WebPage {
         public final HtmlElement requestAgeOnlyButton =
                 declareHtmlElement("#request_age_only_button");
         public final HtmlElement requestAgeAndNameButton =
@@ -81,8 +81,8 @@ public class DigitalCredentialProviderTest {
                                                 "protocol",
                                                 "{\"token\": \"" + EXPECTED_MDOC + "\"}")));
 
-        DigitalCredentialsPageFacility dcFacility = loadTestPage();
-        dcFacility.requestAgeOnlyButton.clickTo().waitFor(dcFacility.log.textIs(EXPECTED_MDOC));
+        DigitalCredentialsPage dcPage = loadTestPage();
+        dcPage.requestAgeOnlyButton.clickTo().waitFor(dcPage.log.textIs(EXPECTED_MDOC));
     }
 
     @Test
@@ -97,8 +97,8 @@ public class DigitalCredentialProviderTest {
                                                 "protocol",
                                                 "{\"token\": \"" + EXPECTED_MDOC + "\"}")));
 
-        DigitalCredentialsPageFacility dcFacility = loadTestPage();
-        dcFacility.requestAgeAndNameButton.clickTo().waitFor(dcFacility.log.textIs(EXPECTED_MDOC));
+        DigitalCredentialsPage dcPage = loadTestPage();
+        dcPage.requestAgeAndNameButton.clickTo().waitFor(dcPage.log.textIs(EXPECTED_MDOC));
     }
 
     @Test
@@ -115,19 +115,16 @@ public class DigitalCredentialProviderTest {
                                                         + EXPECTED_CREATION_RESPONSE
                                                         + "\"}"))));
 
-        DigitalCredentialsPageFacility dcFacility = loadTestPage();
-        dcFacility
-                .createButton
-                .clickTo()
-                .waitFor(dcFacility.log.textIs(EXPECTED_CREATION_RESPONSE));
+        DigitalCredentialsPage dcPage = loadTestPage();
+        dcPage.createButton.clickTo().waitFor(dcPage.log.textIs(EXPECTED_CREATION_RESPONSE));
     }
 
-    private DigitalCredentialsPageFacility loadTestPage() {
-        DigitalCredentialsPageFacility dcFacility = new DigitalCredentialsPageFacility();
+    private DigitalCredentialsPage loadTestPage() {
+        DigitalCredentialsPage dcPage = new DigitalCredentialsPage();
         mPage =
                 mPage.loadPageProgrammatically(
                         mTestServer.getURL(TEST_PAGE),
-                        WebPageStation.newBuilder().withFacility(dcFacility));
-        return dcFacility;
+                        WebPageStation.newBuilder().withState(dcPage));
+        return dcPage;
     }
 }
