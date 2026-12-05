@@ -17,12 +17,20 @@ ${this.themeType_ === CustomizeThemeType.CUSTOM_THEME ? html`
       <img class="image" id="customThemeImage" is="cr-auto-img"
           .autoSrc="${this.theme_!.backgroundImage!.snapshotUrl}"
           draggable="false" aria-hidden="true">
+      ${this.customizeChromeRefreshEnabled_ &&
+        this.theme_!.backgroundImage!.title ? html`
+        <div id="customThemeTitle" class="theme-title">
+          ${this.theme_!.backgroundImage!.title}
+        </div>
+      ` : ''}
       <div class="overlay"></div>
       <cr-ripple></cr-ripple>
     </div>
-    <div id="customThemeTitle" class="theme-title">
-      ${this.theme_!.backgroundImage!.title}
-    </div>
+    ${!this.customizeChromeRefreshEnabled_ ? html`
+      <div id="customThemeTitle" class="theme-title">
+        ${this.theme_!.backgroundImage!.title}
+      </div>
+    ` : ''}
   </div>
 ` : ''}
 ${this.themeType_ === CustomizeThemeType.CLASSIC_CHROME ? html`
@@ -34,12 +42,19 @@ ${this.themeType_ === CustomizeThemeType.CLASSIC_CHROME ? html`
           preserveAspectRatio="xMidYMid meet">
         <use href="${this.getMiniNewTabPageSrc_()}"></use>
       </svg>
+      ${this.customizeChromeRefreshEnabled_ ? html`
+        <div id="classicChromeThemeTitle" class="theme-title">
+          $i18n{classicChrome}
+        </div>
+      ` : ''}
       <div class="overlay"></div>
       <cr-ripple></cr-ripple>
     </div>
-    <div id="classicChromeThemeTitle" class="theme-title">
-      $i18n{classicChrome}
-    </div>
+    ${!this.customizeChromeRefreshEnabled_ ? html`
+      <div id="classicChromeThemeTitle" class="theme-title">
+        $i18n{classicChrome}
+      </div>
+    ` : ''}
   </div>
 ` : ''}
 ${this.themeType_ === CustomizeThemeType.UPLOADED_IMAGE ? html`
@@ -49,10 +64,19 @@ ${this.themeType_ === CustomizeThemeType.UPLOADED_IMAGE ? html`
         @click="${this.onThemeSnapshotClick_}">
       <img class="image" id="uploadedThemeImage" src="icons/uploaded_image.svg"
           aria-hidden="true">
+      ${this.customizeChromeRefreshEnabled_ ? html`
+        <div id="uploadedThemeTitle" class="theme-title">
+          $i18n{uploadedImage}
+        </div>
+      ` : ''}
       <div class="overlay"></div>
       <cr-ripple></cr-ripple>
     </div>
-    <div id="uploadedThemeTitle" class="theme-title">$i18n{uploadedImage}</div>
+    ${!this.customizeChromeRefreshEnabled_ ? html`
+      <div id="uploadedThemeTitle" class="theme-title">
+        $i18n{uploadedImage}
+      </div>
+    ` : ''}
   </div>
 ` : ''}
 <!--_html_template_end_-->`;
