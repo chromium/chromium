@@ -23,6 +23,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/media/router/mojo/media_router_mojo_metrics.h"
 #include "chrome/browser/media/router/test/media_router_mojo_test.h"
@@ -1185,5 +1186,75 @@ TEST_F(MediaRouterDesktopTest, OnUserGesture) {
   // Clean up
   SetMockSinkServiceForTest(nullptr);
 }
+
+#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_WIN)
+TEST_F(MediaRouterDesktopTest, RegisterMediaSinksObserverDelaysDialForNonDial) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kDelayBackgroundDialDiscovery);
+
+  auto media_sink_service = std::make_unique<MockDualMediaSinkService>();
+  ON_CALL(*media_sink_service, MdnsDiscoveryStarted)
+      .WillByDefault(Return(false));
+  ON_CALL(*media_sink_service, DialDiscoveryStarted)
+      .WillByDefault(Return(false));
+  SetMockSinkServiceForTest(media_sink_service.get());
+
+  EXPECT_CALL(*media_sink_service, StartMdnsDiscovery()).Times(1);
+  EXPECT_CALL(*media_sink_service, StartDialDiscovery()).Times(0);
+  EXPECT_CALL(*media_sink_service, StartDiscovery()).Times(0);
+
+  auto observer = std::make_unique<NiceMock<MockMediaSinksObserver>>(
+      router(), MediaSource::ForUnchosenDesktop(), url::Origin());
+  EXPECT_TRUE(observer->Init());
+
+  observer.reset();
+  SetMockSinkServiceForTest(nullptr);
+}
+
+TEST_F(MediaRouterDesktopTest,
+       RegisterMediaSinksObserverStartsDialForDialSource) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kDelayBackgroundDialDiscovery);
+
+  auto media_sink_service = std::make_unique<MockDualMediaSinkService>();
+  ON_CALL(*media_sink_service, MdnsDiscoveryStarted)
+      .WillByDefault(Return(false));
+  ON_CALL(*media_sink_service, DialDiscoveryStarted)
+      .WillByDefault(Return(false));
+  SetMockSinkServiceForTest(media_sink_service.get());
+
+  EXPECT_CALL(*media_sink_service, StartMdnsDiscovery()).Times(1);
+  EXPECT_CALL(*media_sink_service, StartDialDiscovery()).Times(1);
+  EXPECT_CALL(*media_sink_service, StartDiscovery()).Times(0);
+
+  auto observer = std::make_unique<NiceMock<MockMediaSinksObserver>>(
+      router(), MediaSource("cast-dial:YouTube"),
+      url::Origin::Create(GURL("https://www.youtube.com")));
+  EXPECT_TRUE(observer->Init());
+
+  observer.reset();
+  SetMockSinkServiceForTest(nullptr);
+}
+
+TEST_F(MediaRouterDesktopTest,
+       RegisterMediaSinksObserverStartsBothWhenFlagOff) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kDelayBackgroundDialDiscovery);
+
+  auto media_sink_service = std::make_unique<MockDualMediaSinkService>();
+  SetMockSinkServiceForTest(media_sink_service.get());
+
+  EXPECT_CALL(*media_sink_service, StartDiscovery()).Times(1);
+  EXPECT_CALL(*media_sink_service, StartMdnsDiscovery()).Times(0);
+  EXPECT_CALL(*media_sink_service, StartDialDiscovery()).Times(0);
+
+  auto observer = std::make_unique<NiceMock<MockMediaSinksObserver>>(
+      router(), MediaSource::ForUnchosenDesktop(), url::Origin());
+  EXPECT_TRUE(observer->Init());
+
+  observer.reset();
+  SetMockSinkServiceForTest(nullptr);
+}
+#endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_WIN)
 
 }  // namespace media_router

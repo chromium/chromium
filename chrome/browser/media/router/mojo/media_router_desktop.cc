@@ -448,21 +448,42 @@ bool MediaRouterDesktop::RegisterMediaSinksObserver(
     MediaSinksObserver* observer) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
+  const MediaSource source = MediaSinksQuery::GetKey(*observer);
+
 #if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_WIN)
   // On Windows and macOS, where discovery might trigger a permission
   // prompt, do not start discovery service.
   if (media_sink_service_) {
-    media_sink_service_->StartDiscovery();
-    GetLogger()->LogInfo(mojom::LogCategory::kDiscovery, kLoggerComponent,
-                         "Starting the DIAL and mDNS discovery because a media "
-                         "sink is registered for the first time.",
-                         "", "", "");
+    if (base::FeatureList::IsEnabled(kDelayBackgroundDialDiscovery)) {
+      if (!media_sink_service_->MdnsDiscoveryStarted()) {
+        media_sink_service_->StartMdnsDiscovery();
+        GetLogger()->LogInfo(
+            mojom::LogCategory::kDiscovery, kLoggerComponent,
+            "Starting mDNS discovery because a media sink observer was "
+            "registered.",
+            "", "", "");
+      }
+      if (source.IsDialSource() &&
+          !media_sink_service_->DialDiscoveryStarted()) {
+        media_sink_service_->StartDialDiscovery();
+        GetLogger()->LogInfo(
+            mojom::LogCategory::kDiscovery, kLoggerComponent,
+            "Starting DIAL discovery because a DIAL media sink observer was "
+            "registered.",
+            "", "", "");
+      }
+    } else {
+      media_sink_service_->StartDiscovery();
+      GetLogger()->LogInfo(mojom::LogCategory::kDiscovery, kLoggerComponent,
+                           "Starting the DIAL and mDNS discovery because a "
+                           "media sink is registered for the first time.",
+                           "", "", "");
+    }
   }
 #endif
 
   // Create an observer list for the media source and add `observer`
   // to it. Fail if `observer` is already registered.
-  const MediaSource source = MediaSinksQuery::GetKey(*observer);
   std::unique_ptr<MediaSinksQuery>& sinks_query = sinks_queries_[source.id()];
   bool is_new_query = false;
   if (!sinks_query) {

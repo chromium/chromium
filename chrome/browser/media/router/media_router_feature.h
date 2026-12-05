@@ -48,6 +48,11 @@ BASE_DECLARE_FEATURE(kAllowAllSitesToInitiateMirroring);
 // until explicit user interaction with the Cast feature.
 BASE_DECLARE_FEATURE(kDelayMediaSinkDiscovery);
 
+// If enabled on ChromeOS and Linux, non-DIAL MediaSinksObserver registrations
+// only start mDNS discovery, deferring DIAL discovery until a DIAL source
+// observer is registered or a user gesture occurs.
+BASE_DECLARE_FEATURE(kDelayBackgroundDialDiscovery);
+
 // If enabled, the Cast or Global Media Controls UI shows error messages when
 // Chrome doesn't have necessary permission for discovery devices connected to
 // the local network.

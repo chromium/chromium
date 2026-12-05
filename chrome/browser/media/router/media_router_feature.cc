@@ -51,6 +51,7 @@ BASE_FEATURE(kCastAllowAllIPsFeature,
 BASE_FEATURE(kAllowAllSitesToInitiateMirroring,
              base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kDelayMediaSinkDiscovery, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kDelayBackgroundDialDiscovery, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kShowCastPermissionRejectedError,
              base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kCastMessageLogging, base::FEATURE_DISABLED_BY_DEFAULT);

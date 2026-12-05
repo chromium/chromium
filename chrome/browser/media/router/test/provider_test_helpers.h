@@ -42,6 +42,8 @@ class MockDualMediaSinkService : public DualMediaSinkService {
   ~MockDualMediaSinkService() override;
 
   MOCK_METHOD(void, StartDiscovery, (), (override));
+  MOCK_METHOD(void, StartMdnsDiscovery, (), (override));
+  MOCK_METHOD(void, StartDialDiscovery, (), (override));
   MOCK_METHOD(void, DiscoverSinksNow, (), (override));
   MOCK_METHOD(bool, DialDiscoveryStarted, (), (override, const));
   MOCK_METHOD(bool, MdnsDiscoveryStarted, (), (override, const));
