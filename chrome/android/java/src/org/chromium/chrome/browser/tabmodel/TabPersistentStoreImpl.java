@@ -417,10 +417,10 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         // Temporarily allowing disk access. TODO: Fix. See http://b/5518024
         StrictMode.ThreadPolicy oldPolicy = StrictMode.allowThreadDiskWrites();
         try {
-            // Clear out any in-flight migration.
+            // Wait for any in-flight migration to finish writing, or cancel before it starts and
+            // re-add the tab to the migration queue.
             if (mMigrateTabTask != null) {
-                if (mMigrateTabTask.cancel(false) && !mMigrateTabTask.mMigrationComplete) {
-                    // The task was successfully cancelled. Re-add Tab to migration queue.
+                if (!mMigrateTabTask.cancelOrWait()) {
                     Tab cancelledTab = mMigrateTabTask.mTab;
                     mTabsToMigrate.addFirst(cancelledTab);
                 }
@@ -1176,11 +1176,14 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         mTabsToMigrate.clear();
         mSeenTabUrlMap = null;
         if (mSaveTabTask != null) {
-            mSaveTabTask.cancel(/* mayInterruptIfRunning= */ false);
+            // Drain any in-flight write to disk so it cannot race with a subsequent synchronous
+            // saveState() on the same tab_<id> file (e.g. after reparenting to another activity).
+            mSaveTabTask.cancelOrWait();
             mSaveTabTask = null;
         }
         if (mMigrateTabTask != null) {
-            mMigrateTabTask.cancel(/* mayInterruptIfRunning= */ false);
+            // Drain any in-flight FlatBuffer migration write for the same reason as mSaveTabTask.
+            mMigrateTabTask.cancelOrWait();
             mMigrateTabTask = null;
         }
         // Same reason as mTabBatchLoader: SaveListTask writes via FileChannel.
@@ -1550,9 +1553,12 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         final int mId;
         final boolean mEncrypted;
         final int mNumMigration;
+        private final Object mMigrateLock = new Object();
 
         @Nullable TabState mState;
-        boolean mMigrationComplete;
+
+        @GuardedBy("mMigrateLock")
+        private boolean mMigrationComplete;
 
         MigrateTabTask(Tab tab, int numMigration) {
             mTab = tab;
@@ -1574,24 +1580,38 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
 
         @Override
         protected Void doInBackground() {
-            try {
-                mMigrationComplete =
-                        TabStateFileManager.migrateTabState(
-                                getStateDirectory(),
-                                assumeNonNull(mState),
-                                mId,
-                                mEncrypted,
-                                mCipherFactory);
-            } catch (Exception e) {
-                Log.d(TAG_MIGRATION, "Error MigrateTabTask#doInBackground", e);
-                throw e;
+            synchronized (mMigrateLock) {
+                if (isCancelled()) return null;
+                try {
+                    mMigrationComplete =
+                            TabStateFileManager.migrateTabState(
+                                    getStateDirectory(),
+                                    assumeNonNull(mState),
+                                    mId,
+                                    mEncrypted,
+                                    mCipherFactory);
+                } catch (Exception e) {
+                    Log.d(TAG_MIGRATION, "Error MigrateTabTask#doInBackground", e);
+                    throw e;
+                }
             }
             return null;
         }
 
+        /**
+         * Cancels the task if it has not started migrating, or blocks until an in-progress
+         * migration completes. Returns whether the tab's state was migrated to disk.
+         */
+        boolean cancelOrWait() {
+            synchronized (mMigrateLock) {
+                cancel(/* mayInterruptIfRunning= */ false);
+                return mMigrationComplete;
+            }
+        }
+
         @Override
         protected void onPostExecute(Void v) {
-            if (mDestroyed || isCancelled()) return;
+            if (mDestroyed || isCancelled() || mMigrateTabTask != this) return;
             mMigrateTabTask = null;
             migrateNextTabIfApplicable(mNumMigration + 1);
         }

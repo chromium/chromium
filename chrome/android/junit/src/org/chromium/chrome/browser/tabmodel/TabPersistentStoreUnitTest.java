@@ -2728,32 +2728,91 @@ public class TabPersistentStoreUnitTest {
         setupFrozenDirtyTab(mTab, 11);
         setupFrozenDirtyTab(tab2, 12);
 
-        File stateDir = mTemporaryFolder.getRoot();
         File tab1File = mPersistentStore.getTabStateFileForTesting(11, /* encrypted= */ false);
-        CountDownLatch enteredSave = new CountDownLatch(1);
-        CountDownLatch allowSaveFinish = new CountDownLatch(1);
+        runActionWhileBackgroundTaskBlockedInStateDir(
+                tab1File,
+                () -> mPersistentStore.addTabToSaveQueue(mTab),
+                () -> mPersistentStore.saveState());
+        assertFalse(mPersistentStore.isTabPendingSave(mTab));
+
+        // Queue tab2 so mSaveTabTask becomes task2, then idle only the UI looper so task1's
+        // cancelled completion callback runs before task2's background work executes.
+        mPersistentStore.addTabToSaveQueue(tab2);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(mPersistentStore.isTabPendingSave(tab2));
+
+        RobolectricUtil.runAllBackgroundAndUi();
+        File tab2File = mPersistentStore.getTabStateFileForTesting(12, /* encrypted= */ false);
+        assertTrue(tab2File.exists());
+        assertFalse(mPersistentStore.isTabPendingSave(tab2));
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testDestroy_awaitsRunningSaveTabTask() throws Exception {
+        mPersistentStore = createArchivedPersistentStore();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        setupFrozenDirtyTab(mTab, 11);
+
+        File tab1File = mPersistentStore.getTabStateFileForTesting(11, /* encrypted= */ false);
+        runActionWhileBackgroundTaskBlockedInStateDir(
+                tab1File,
+                () -> mPersistentStore.addTabToSaveQueue(mTab),
+                () -> mPersistentStore.destroy());
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testDestroy_awaitsRunningMigrateTabTask() throws Exception {
+        mPersistentStore = createArchivedPersistentStore();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        setupFrozenDirtyTab(mTab, 11);
+
+        File migratedFile =
+                TabStateFileManager.getTabStateFile(
+                        mTemporaryFolder.getRoot(),
+                        11,
+                        /* encrypted= */ false,
+                        /* isFlatbuffer= */ true);
+        runActionWhileBackgroundTaskBlockedInStateDir(
+                migratedFile,
+                () -> {
+                    TabPersistentStoreImpl.MigrateTabTask task =
+                            mPersistentStore.new MigrateTabTask(mTab, /* numMigration= */ 1);
+                    mPersistentStore.setMigrateTabTaskForTesting(task);
+                    task.executeOnTaskRunner(mPersistentStore.getTaskRunnerForTesting());
+                },
+                () -> mPersistentStore.destroy());
+    }
+
+    private void runActionWhileBackgroundTaskBlockedInStateDir(
+            File expectedOutputFile, Runnable startTask, Runnable mainThreadAction)
+            throws Exception {
+        File stateDir = mTemporaryFolder.getRoot();
+        CountDownLatch enteredTask = new CountDownLatch(1);
+        CountDownLatch allowTaskFinish = new CountDownLatch(1);
         AtomicBoolean pausedOnce = new AtomicBoolean();
         when(mPersistencePolicy.getOrCreateStateDirectory())
                 .thenAnswer(
                         _ -> {
                             if (pausedOnce.compareAndSet(false, true)) {
-                                enteredSave.countDown();
-                                assertTrue(allowSaveFinish.await(5, TimeUnit.SECONDS));
+                                enteredTask.countDown();
+                                assertTrue(allowTaskFinish.await(5, TimeUnit.SECONDS));
                             }
                             return stateDir;
                         });
 
-        // Start task1.doInBackground() on a background thread and pause it mid-flight inside
-        // saveTabState().
-        mPersistentStore.addTabToSaveQueue(mTab);
+        startTask.run();
         Thread bgThread = new Thread(RobolectricUtil::runOneBackgroundTask);
         bgThread.start();
         AtomicBoolean sawMainBlockedBeforeWrite = new AtomicBoolean();
         try {
-            assertTrue(enteredSave.await(5, TimeUnit.SECONDS));
-            assertFalse(tab1File.exists());
+            assertTrue(enteredTask.await(5, TimeUnit.SECONDS));
+            assertFalse(expectedOutputFile.exists());
 
-            // Release task1 once the main thread blocks inside saveState() -> cancelOrWait().
+            // Release the background task once the main thread blocks inside cancelOrWait().
             Thread mainThread = Thread.currentThread();
             Thread releaser =
                     new Thread(
@@ -2768,7 +2827,7 @@ public class TabPersistentStoreUnitTest {
                                                                             .equals(
                                                                                     e
                                                                                             .getMethodName()))) {
-                                        sawMainBlockedBeforeWrite.set(!tab1File.exists());
+                                        sawMainBlockedBeforeWrite.set(!expectedOutputFile.exists());
                                         break;
                                     }
                                     try {
@@ -2778,32 +2837,20 @@ public class TabPersistentStoreUnitTest {
                                         break;
                                     }
                                 }
-                                allowSaveFinish.countDown();
+                                allowTaskFinish.countDown();
                             });
             releaser.start();
 
-            mPersistentStore.saveState();
+            mainThreadAction.run();
             releaser.join(5000);
             assertFalse(releaser.isAlive());
         } finally {
-            allowSaveFinish.countDown();
+            allowTaskFinish.countDown();
             bgThread.join(5000);
             assertFalse(bgThread.isAlive());
         }
         assertTrue(sawMainBlockedBeforeWrite.get());
-        assertTrue(tab1File.exists());
-        assertFalse(mPersistentStore.isTabPendingSave(mTab));
-
-        // Queue tab2 so mSaveTabTask becomes task2, then idle only the UI looper so task1's
-        // cancelled completion callback runs before task2's background work executes.
-        mPersistentStore.addTabToSaveQueue(tab2);
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertTrue(mPersistentStore.isTabPendingSave(tab2));
-
-        RobolectricUtil.runAllBackgroundAndUi();
-        File tab2File = mPersistentStore.getTabStateFileForTesting(12, /* encrypted= */ false);
-        assertTrue(tab2File.exists());
-        assertFalse(mPersistentStore.isTabPendingSave(tab2));
+        assertTrue(expectedOutputFile.exists());
     }
 
     private TabPersistentStoreImpl createArchivedPersistentStore() {

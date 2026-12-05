@@ -150,4 +150,35 @@ public class CustomTabObserverUnitTest {
 
         histogramWatcher.assertExpected();
     }
+
+    @Test
+    public void testDestroy_CancelsPendingNavigationInfoCaptureAndClearsTwaCallbacks() {
+        FeatureOverrides.overrideFlag(ChromeFeatureList.CCT_NAVIGATION_INFO_SCREENSHOT, false);
+        createObserver();
+        Intent intent = new Intent();
+        BrowserIntentUtils.addLauncherTimestampsToIntent(intent);
+        mObserver.trackNextPageLoadForHiddenTab(
+                mWebContents, /* usedSpeculation= */ true, /* hasCommitted= */ true, intent);
+
+        // Schedule a delayed capture via hide, then destroy before the timer fires.
+        mObserver.onHidden(mTab, 0);
+        mObserver.destroy();
+        mObserver.destroy();
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+
+        verify(mCustomTabsConnection, never())
+                .sendNavigationInfo(any(), anyString(), anyString(), any());
+
+        // Queued TWA startup callbacks from recordFirstCommitNavigation() must have been cleared.
+        var twaHistogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(
+                                "TrustedWebActivity.Startup.TimeToFirstCommitNavigation2.Warm")
+                        .expectNoRecords(
+                                "TrustedWebActivity.Startup.TimeToFirstCommitNavigation2.Cold")
+                        .build();
+        mObserver.setTwaStartupMetadata(
+                /* browserHelperVersion= */ 1, /* startupUptimeMillis= */ 1);
+        twaHistogramWatcher.assertExpected();
+    }
 }

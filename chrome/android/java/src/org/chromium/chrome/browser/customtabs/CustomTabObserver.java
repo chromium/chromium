@@ -467,6 +467,15 @@ public class CustomTabObserver implements TabObserver {
     public void onDestroyed(Tab tab) {
         TabInteractionRecorder observer = TabInteractionRecorder.getFromTab(tab);
         if (observer != null) observer.onTabClosing();
+        destroy();
+    }
+
+    /**
+     * Releases the global {@link PageLoadMetrics.Observer} registration, cancels any pending
+     * navigation-info capture callbacks, and clears queued TWA startup callbacks. Idempotent; safe
+     * to call when tabs are detached for move as well as on tab destruction.
+     */
+    public void destroy() {
         if (mPageLoadMetricsObserver != null) {
             PageLoadMetrics.removeObserver(mPageLoadMetricsObserver);
             mPageLoadMetricsObserver = null;
@@ -474,6 +483,7 @@ public class CustomTabObserver implements TabObserver {
         // Cancel any pending capture Runnables so they don't keep the Tab (and transitively the
         // owning Activity) alive in the main Looper's MessageQueue after destruction.
         mNavigationInfoCaptureTrigger.destroy();
+        mTwaStartupTimeAvailableCallbacks.clear();
     }
 
     @Override

@@ -63,9 +63,12 @@ import org.chromium.chrome.browser.tab.RedirectHandlerTabHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabAssociatedApp;
 import org.chromium.chrome.browser.tab.TabCreationState;
+import org.chromium.chrome.browser.tab.TabHidingType;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.chrome.browser.tab.TabStateAttributes;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -75,9 +78,12 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.translate.TranslateBridge;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ActivityWindowAndroid;
+import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /** Creates a new Tab or retrieves an existing Tab for the CustomTabActivity, and initializes it. */
@@ -105,6 +111,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     private final Intent mIntent;
     @Nullable private final CustomTabResumeManager mResumeManager;
     @MonotonicNonNull private CookiesFetcher mCookiesFetcher;
+    private @Nullable TabObserver mClientDataHeaderObserver;
     private final CallbackController mCallbackController = new CallbackController();
 
     public CustomTabActivityTabController(
@@ -293,6 +300,103 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
 
     public @Nullable TabModelSelector getTabModelSelectorIfInitialized() {
         return mTabFactory.getTabModelSelectorIfInitialized();
+    }
+
+    /**
+     * Switches {@code tab} to the foreground within this activity's regular {@link TabModel}.
+     *
+     * @param tab A live tab already owned by this activity's regular {@link TabModel}.
+     */
+    public void selectTab(Tab tab) {
+        TabModel regularModel = mTabFactory.getTabModelSelector().getModel(/* incognito= */ false);
+        int index = regularModel.indexOf(tab);
+        if (index != TabModel.INVALID_TAB_INDEX && regularModel.index() != index) {
+            regularModel.setIndex(index, TabSelectionType.FROM_USER);
+            saveState();
+        }
+    }
+
+    /**
+     * Detaches {@code tabs} from this activity without destroying them so they can be moved to
+     * another Custom Tab activity.
+     *
+     * <p>Callers must mark this activity as finishing with {@link
+     * CustomTabActivityNavigationController.FinishReason#REPARENTING} before invoking this method
+     * so clearing the active tab does not trigger a non-reparenting finish.
+     */
+    public void detachTabsForMove(List<Tab> tabs) {
+        if (tabs.isEmpty()) return;
+        TabModelSelector selector = mTabFactory.getTabModelSelector();
+        selector.enterReparentingMode();
+        for (Tab tab : tabs) {
+            if (mClientDataHeaderObserver != null) {
+                tab.removeObserver(mClientDataHeaderObserver);
+            }
+            mTabObserverRegistrar.removeObserversForTab(tab);
+            if (!tab.isHidden()) {
+                tab.hide(TabHidingType.CHANGED_TABS);
+            }
+            ReparentingTask.from(tab).detach();
+            selector.detachTabForReparenting(tab);
+            if (mTabProvider.getTab() == tab) {
+                mTabProvider.removeTab();
+            }
+        }
+        mCustomTabObserver.destroy();
+    }
+
+    /**
+     * Attaches detached {@link Tab}s moved from another Custom Tab activity, adds them to this
+     * activity's regular {@link TabModel} in order, brings {@code selectedTab} to the foreground,
+     * and saves state.
+     *
+     * @param tabs The detached tabs from the source activity, in their original model order.
+     * @param selectedTab The tab within {@code tabs} to select and show in the foreground.
+     */
+    public void adoptReparentedTabs(List<Tab> tabs, Tab selectedTab) {
+        assert tabs.contains(selectedTab);
+        Set<@TabId Integer> movedTabIds = new HashSet<>(tabs.size());
+        for (Tab tab : tabs) {
+            movedTabIds.add(tab.getId());
+        }
+
+        mTabObserverRegistrar.registerTabObserver(mCustomTabObserver);
+        mTabObserverRegistrar.registerTabObserver(mTabNavigationEventObserver);
+        TabModel regularModel = mTabFactory.getTabModelSelector().getModel(/* incognito= */ false);
+
+        for (Tab tab : tabs) {
+            ReparentingTask.from(tab)
+                    .finish(
+                            mCompositorViewHolder.get(),
+                            mWindowAndroid,
+                            mCustomTabDelegateFactory,
+                            /* finalizeCallback= */ null);
+            // Preserve opener relationships between tabs moved together so back navigation from a
+            // child tab (e.g. an auth popup) returns to its opener, while clearing any stale
+            // parentId pointing outside the moved set.
+            @TabId int parentId = tab.getParentId();
+            if (parentId != Tab.INVALID_TAB_ID
+                    && (parentId == tab.getId() || !movedTabIds.contains(parentId))) {
+                tab.setParentId(Tab.INVALID_TAB_ID);
+            }
+            registerClientDataHeaderObserver(tab);
+            mCustomTabObserver.setLongPressLinkSelectText(tab, mIntentDataProvider.isAuthTab());
+            regularModel.addTab(
+                    tab,
+                    regularModel.getCount(),
+                    TabLaunchType.FROM_REPARENTING_BACKGROUND,
+                    TabCreationState.LIVE_IN_BACKGROUND);
+            TabStateAttributes.setDirty(tab);
+        }
+
+        int selectedIndex = regularModel.indexOf(selectedTab);
+        if (selectedIndex != TabModel.INVALID_TAB_INDEX && regularModel.index() != selectedIndex) {
+            regularModel.setIndex(selectedIndex, TabSelectionType.FROM_USER);
+        }
+        if (!mIntentDataProvider.isWebappOrWebApkActivity()) {
+            requestFocus(selectedTab);
+        }
+        saveState();
     }
 
     public void setUpInitialTab(@Nullable Tab hiddenTab) {
@@ -675,21 +779,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
                     clientPackageName);
         }
 
-        if (!tab.isOffTheRecord() && mSession != null) {
-            TabObserver observer =
-                    new TabObserver() {
-                        @Override
-                        public void onContentChanged(Tab tab) {
-                            if (tab.getWebContents() != null) {
-                                CustomTabsConnection.getInstance()
-                                        .setClientDataHeaderForNewTab(
-                                                mSession, tab.getWebContents());
-                            }
-                        }
-                    };
-            tab.addObserver(observer);
-            observer.onContentChanged(tab);
-        }
+        registerClientDataHeaderObserver(tab);
 
         if (isHiddenTab) {
             AsyncTabParams params =
@@ -711,6 +801,25 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
 
         prepareTabBackground(tab);
         mCustomTabObserver.setLongPressLinkSelectText(tab, mIntentDataProvider.isAuthTab());
+    }
+
+    private void registerClientDataHeaderObserver(Tab tab) {
+        if (tab.isOffTheRecord() || mSession == null) return;
+        if (mClientDataHeaderObserver == null) {
+            mClientDataHeaderObserver =
+                    new TabObserver() {
+                        @Override
+                        public void onContentChanged(Tab observedTab) {
+                            if (observedTab.getWebContents() != null) {
+                                CustomTabsConnection.getInstance()
+                                        .setClientDataHeaderForNewTab(
+                                                mSession, observedTab.getWebContents());
+                            }
+                        }
+                    };
+        }
+        tab.addObserver(mClientDataHeaderObserver);
+        mClientDataHeaderObserver.onContentChanged(tab);
     }
 
     public static void addTabNavigationObservers(
@@ -755,9 +864,20 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         // Unset the background when the page has rendered.
         TabObserver mediaObserver =
                 new TabObserver() {
+                    private boolean mCleared;
+                    private boolean mRedrawRequested;
+
+                    private void clearBackground(Tab observedTab) {
+                        if (mCleared) return;
+                        mCleared = true;
+                        observedTab.removeObserver(this);
+                        tabView.setBackgroundResource(0);
+                    }
+
                     @Override
                     public void didFirstVisuallyNonEmptyPaint(final Tab tab) {
-                        tab.removeObserver(this);
+                        if (mCleared || mRedrawRequested) return;
+                        mRedrawRequested = true;
 
                         Runnable finishedCallback =
                                 () ->
@@ -767,14 +887,37 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
                                                             && !ActivityUtils
                                                                     .isActivityFinishingOrDestroyed(
                                                                             mActivity)) {
-                                                        tabView.setBackgroundResource(0);
+                                                        clearBackground(tab);
+                                                    } else if (!mCleared) {
+                                                        mCleared = true;
+                                                        tab.removeObserver(this);
                                                     }
                                                 });
                         // Blink has rendered the page by this point, but we need to wait for the
                         // compositor frame swap to avoid flash of white content.
-                        assumeNonNull(mCompositorViewHolder.get())
+                        CompositorViewHolder compositorViewHolder = mCompositorViewHolder.get();
+                        if (compositorViewHolder == null) {
+                            finishedCallback.run();
+                            return;
+                        }
+                        compositorViewHolder
                                 .getCompositorView()
                                 .surfaceRedrawNeededAsync(finishedCallback);
+                    }
+
+                    @Override
+                    public void onActivityAttachmentChanged(
+                            Tab tab, @Nullable WindowAndroid window) {
+                        if (window == null) {
+                            clearBackground(tab);
+                        }
+                    }
+
+                    @Override
+                    public void onDestroyed(Tab tab) {
+                        if (mCleared) return;
+                        mCleared = true;
+                        tab.removeObserver(this);
                     }
                 };
 
@@ -850,7 +993,8 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     /**
      * Runs {@code action} with the tab's view immediately if it exists, otherwise once the content
      * is (re)created. The view is null while the tab's NativePage is frozen (e.g. a restored PDF
-     * CCT). The action is dropped if the tab is destroyed first. See crbug.com/568278676.
+     * CCT). The action is dropped if the tab is detached (via {@link
+     * TabObserver#onActivityAttachmentChanged}) or destroyed first. See crbug.com/568278676.
      */
     private static void runWhenTabViewAvailable(Tab tab, Callback<View> action) {
         View tabView = tab.getView();

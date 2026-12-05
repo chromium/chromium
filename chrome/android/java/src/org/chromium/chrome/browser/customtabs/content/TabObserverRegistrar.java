@@ -149,6 +149,14 @@ public class TabObserverRegistrar implements TabModelObserver {
 
     @Override
     public void tabRemoved(Tab tab) {
+        removeObserversForTab(tab);
+    }
+
+    /**
+     * Removes all currently registered {@link PageLoadMetrics.Observer}s and {@link TabObserver}s
+     * from the global {@link PageLoadMetrics} object and the given {@link Tab} respectively.
+     */
+    public void removeObserversForTab(Tab tab) {
         removePageLoadMetricsObservers();
         removeTabObservers(tab, mTabObservers.iterator());
     }

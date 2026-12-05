@@ -1214,7 +1214,7 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
      * to call multiple times (e.g. when retiring tabs on finish in {@code onStopWithNative()} and
      * later during {@link #destroyTabModels()}).
      */
-    private void releaseAppTabModelOrchestrator() {
+    public void releaseAppTabModelOrchestrator() {
         if (mAppTabModelOrchestrator != null) {
             mAppTabModelOrchestrator.releaseActivity(this);
             mAppTabModelOrchestrator = null;
@@ -1918,7 +1918,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         return mTabFactory;
     }
 
-    private CustomTabActivityTabController getCustomTabActivityTabController() {
+    /** Returns the {@link CustomTabActivityTabController} for this activity. */
+    public CustomTabActivityTabController getCustomTabActivityTabController() {
         return assertNonNull(mTabController);
     }
 
