@@ -32,6 +32,13 @@ mojom::FormattedStringPtr CreateMojoFormattedString(
   std::vector<mojom::FormattedStringFragmentPtr> fragments;
   fragments.reserve(proto.fragments_size());
   for (const auto& fragment : proto.fragments()) {
+    // Enforce the Mojom contract that fragments have strictly increasing
+    // `start_index` values (mirroring `ClassifyFormattedString()`).
+    if (!fragment.has_start_index() ||
+        (!fragments.empty() &&
+         fragment.start_index() <= fragments.back()->start_index)) {
+      continue;
+    }
     mojom::ColorType color = mojom::ColorType::kUnknown;
     if (fragment.has_color() &&
         omnibox::FormattedString::ColorType_IsValid(fragment.color())) {
@@ -145,7 +152,9 @@ fusebox_action::mojom::FuseboxActionPtr GetFuseboxAction(
   return fusebox_action::SyncFuseboxActionProtoToMojo(proto.fusebox_action());
 }
 
-mojom::SuggestTemplateInfoPtr CreateSuggestTemplateInfoFromProto(
+}  // namespace
+
+mojom::SuggestTemplateInfoPtr CreateSuggestTemplateInfo(
     const omnibox::SuggestTemplateInfo& proto) {
   auto suggest_template = mojom::SuggestTemplateInfo::New();
   if (proto.has_primary_text()) {
@@ -155,7 +164,10 @@ mojom::SuggestTemplateInfoPtr CreateSuggestTemplateInfoFromProto(
     // primary_text is non-nullable in mojom; provide an empty fallback.
     suggest_template->primary_text = mojom::FormattedString::New();
   }
-  if (proto.has_secondary_text() && !proto.secondary_text().text().empty()) {
+  // A secondary text with no text and no a11y text stays null.
+  if (proto.has_secondary_text() &&
+      (!proto.secondary_text().text().empty() ||
+       !proto.secondary_text().a11y_text().empty())) {
     suggest_template->secondary_text =
         CreateMojoFormattedString(proto.secondary_text());
   }
@@ -169,11 +181,9 @@ mojom::SuggestTemplateInfoPtr CreateSuggestTemplateInfoFromProto(
   return suggest_template;
 }
 
-}  // namespace
-
 mojom::SuggestTemplateInfoPtr CreateSuggestTemplateInfo(
     const AutocompleteMatch& match) {
-  return CreateSuggestTemplateInfoFromProto(CreatePresentationTemplate(match));
+  return CreateSuggestTemplateInfo(CreatePresentationTemplate(match));
 }
 
 }  // namespace suggest_template_info
