@@ -10,15 +10,17 @@
 #include "content/public/browser/navigation_ui_data.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/android/chrome_jni_headers/ChromeNavigationUiData_jni.h"
+#include "chrome/browser/renderer_host/android/chrome_navigation_ui_data_jni/ChromeNavigationUiData_jni.h"
 
 static int64_t JNI_ChromeNavigationUiData_Create(
     JNIEnv* env,
     std::optional<int64_t> bookmark_id,
-    std::optional<int64_t> twa_launch_token) {
+    std::optional<int64_t> twa_launch_token,
+    bool force_no_https_upgrade) {
   ChromeNavigationUIData* ui_data = new ChromeNavigationUIData();
   ui_data->set_bookmark_id(bookmark_id);
   ui_data->set_twa_launch_token(twa_launch_token);
+  ui_data->set_force_no_https_upgrade(force_no_https_upgrade);
   return reinterpret_cast<intptr_t>(
       static_cast<content::NavigationUIData*>(ui_data));
 }

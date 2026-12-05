@@ -18,6 +18,7 @@ import java.util.function.LongSupplier;
 public class ChromeNavigationUiData implements LongSupplier {
     private @Nullable Long mBookmarkId;
     private @Nullable Long mTwaLaunchToken;
+    private boolean mForceNoHttpsUpgrade;
 
     private ChromeNavigationUiData() {}
 
@@ -48,15 +49,30 @@ public class ChromeNavigationUiData implements LongSupplier {
         return this;
     }
 
+    /**
+     * Set whether HTTPS upgrades should be skipped on this navigation in non-strict modes (e.g.
+     * explicit http://).
+     */
+    public ChromeNavigationUiData setForceNoHttpsUpgrade(boolean forceNoHttpsUpgrade) {
+        mForceNoHttpsUpgrade = forceNoHttpsUpgrade;
+        return this;
+    }
+
+    public boolean getForceNoHttpsUpgradeForTesting() {
+        return mForceNoHttpsUpgrade;
+    }
+
     @Override
     public long getAsLong() {
-        return ChromeNavigationUiDataJni.get().create(mBookmarkId, mTwaLaunchToken);
+        return ChromeNavigationUiDataJni.get()
+                .create(mBookmarkId, mTwaLaunchToken, mForceNoHttpsUpgrade);
     }
 
     @NativeMethods
     interface Natives {
         long create(
                 @JniType("std::optional<int64_t>") @Nullable Long bookmarkId,
-                @JniType("std::optional<int64_t>") @Nullable Long twaLaunchToken);
+                @JniType("std::optional<int64_t>") @Nullable Long twaLaunchToken,
+                boolean forceNoHttpsUpgrade);
     }
 }

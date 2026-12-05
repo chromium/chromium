@@ -1027,7 +1027,6 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/recent_tabs/RecentlyClosedEntriesManagerTrackerImpl.java",
   "java/src/org/chromium/chrome/browser/recent_tabs/RecentlyClosedWindowMetadata.java",
   "java/src/org/chromium/chrome/browser/reengagement/ReengagementNotificationController.java",
-  "java/src/org/chromium/chrome/browser/renderer_host/ChromeNavigationUiData.java",
   "java/src/org/chromium/chrome/browser/resources/ResourceMapper.java",
   "java/src/org/chromium/chrome/browser/rlz/RevenueStats.java",
   "java/src/org/chromium/chrome/browser/rlz/RlzPingHandler.java",

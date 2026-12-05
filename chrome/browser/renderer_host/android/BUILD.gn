@@ -5,6 +5,20 @@
 import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
+android_library("java") {
+  srcjar_deps = [ ":chrome_navigation_ui_data_jni" ]
+  sources = [ "java/src/org/chromium/chrome/browser/renderer_host/ChromeNavigationUiData.java" ]
+  deps = [
+    "//build/android:build_java",
+    "//content/public/android:content_java",
+    "//third_party/jni_zero:jni_zero_java",
+  ]
+}
+
+generate_jni("chrome_navigation_ui_data_jni") {
+  sources = [ "java/src/org/chromium/chrome/browser/renderer_host/ChromeNavigationUiData.java" ]
+}
+
 android_library("javatests") {
   testonly = true
   sources = [ "java/src/org/chromium/chrome/browser/renderer_host/JavascriptOptimizerFeatureTest.java" ]
