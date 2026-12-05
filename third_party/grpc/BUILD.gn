@@ -4,6 +4,8 @@
 # Please look at the templates directory instead.
 # See //third_party/grpc/README.chromium for more information.
 
+import("//build/config/cast.gni")
+
 declare_args() {
   # TODO(169395837): Somehow gRPC symbols cannot be found on Android.
   # Keep using static linking for now.
@@ -11,8 +13,11 @@ declare_args() {
   # Use static linking on Chrome OS as a workaround for the symbol lookup
   # error(crbug/1241330) due to a gRPC version mismatch between what Chrome
   # uses and what CrOS provides.
+  # Official Linux Cast builds enable CFI without cross-DSO CFI, so static
+  # linking avoids traps across libgrpc++.so (crbug.com/589943660).
   grpc_use_static_linking =
-      is_android || is_win || is_chromeos || is_mac || is_ios
+      is_android || is_win || is_chromeos || is_mac || is_ios ||
+      (enable_cast_receiver && is_linux && !is_component_build)
 }
 
 if (is_android) {
