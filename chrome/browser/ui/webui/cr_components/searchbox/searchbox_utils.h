@@ -30,8 +30,11 @@ omnibox::ChromeAimEntryPoint GetAimEntryPoint(
         nullptr);
 
 // Opens `params` in `web_contents` from a new task instead of on the caller's
-// stack. Does nothing if `web_contents` is null or destroyed before that task
-// runs. `navigation_handle_callback` is passed on to `WebContents::OpenURL()`.
+// stack. Queued requests are owned by `web_contents`, so `params` and
+// `navigation_handle_callback` are destroyed with `web_contents` if it is torn
+// down before the task runs (and never outlive its `BrowserContext`). Does
+// nothing if `web_contents` is null or being destroyed.
+// `navigation_handle_callback` is passed on to `WebContents::OpenURL()`.
 //
 // A WebUI searchbox must navigate the tab that hosts it this way. The
 // navigation can destroy the hosting WebUI before `WebContents::OpenURL()`
