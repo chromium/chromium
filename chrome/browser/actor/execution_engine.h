@@ -276,6 +276,7 @@ class ExecutionEngine : public ToolDelegate,
       const std::string& verification_code,
       const std::string& sender_address,
       GmailOtpConfirmationCallback callback) override;
+  bool CanInterruptForFocus() const override;
   void InterruptFromTool() override;
   void InterruptFromTool(bool retain_user_control) override;
   void UninterruptFromTool() override;

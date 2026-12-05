@@ -70,6 +70,8 @@ source_set("unit_tests") {
   deps = [
     ":client",
     "//base/test:test_support",
+    "//chrome/browser/actor",
+    "//chrome/browser/actor:test_support",
     "//chrome/browser/glic",
     "//chrome/browser/glic/test_support",
     "//chrome/browser/profiles:profile",
@@ -79,6 +81,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
+    "//components/actor/core",
     "//components/password_manager/core/browser/features:password_features",
     "//components/tabs:public",
     "//components/tabs:test_support",
@@ -93,5 +96,7 @@ source_set("unit_tests") {
 
   if (is_android) {
     deps += [ "//chrome/browser/ui/android/tab_model:test_support" ]
+  } else {
+    deps += [ "//chrome/browser/tab_list:test_support" ]
   }
 }

@@ -2338,6 +2338,10 @@ void ExecutionEngine::RequestToShowGmailOtpConfirmationDialog(
       task_->id(), verification_code, sender_address, std::move(callback));
 }
 
+bool ExecutionEngine::CanInterruptForFocus() const {
+  return task_->can_interrupt_for_focus();
+}
+
 void ExecutionEngine::InterruptFromTool() {
   InterruptFromTool(/*retain_user_control=*/false);
 }

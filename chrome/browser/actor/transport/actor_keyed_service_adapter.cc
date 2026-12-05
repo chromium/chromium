@@ -329,6 +329,8 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   }
 
   options.delegate = weak_ptr_factory_.GetWeakPtr();
+  // Transport tasks currently have no UI to prompt the user to focus a tab.
+  options.can_interrupt_for_focus = false;
   if (request.has_agent_container_config()) {
     options.agent_container_config = request.agent_container_config();
   }

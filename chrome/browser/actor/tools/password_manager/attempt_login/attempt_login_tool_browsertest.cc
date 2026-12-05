@@ -4,11 +4,15 @@
 
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool.h"
 
+#include "base/callback_list.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool_request.h"
@@ -27,6 +31,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface.h"
+#include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/affiliations/core/browser/mock_affiliation_service.h"
 #include "components/autofill/core/common/autofill_test_util.h"
@@ -893,6 +898,58 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolTest,
   actor_task().Act(ToRequestList(action), result.GetCallback());
   ExpectErrorResult(result,
                     mojom::ActionResultCode::kLoginDeviceReauthRequired);
+}
+
+// Verifies that when `AttemptLoginTool` receives `kErrorDeviceReauthRequired`
+// on a headed tab controlled by a task whose `can_interrupt_for_focus` option
+// is false, the tool fails immediately instead of interrupting to wait for
+// focus. (`MockActorLoginService` forces the reauth status directly.)
+IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolTest,
+                       DeviceReauthRequiredWhenCannotInterruptForFocusFails) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  ActorTaskOptions options;
+  options.can_interrupt_for_focus = false;
+  TaskId non_interruptible_task_id =
+      actor_keyed_service().CreateTaskWithOptionsForTesting(
+          TestTaskSourceInfo(), NoEnterprisePolicyChecker(),
+          std::move(options));
+  ActorTask* non_interruptible_task =
+      actor_keyed_service().GetTask(non_interruptible_task_id);
+  ASSERT_TRUE(non_interruptible_task);
+
+  auto& non_interruptible_engine = static_cast<MockExecutionEngine&>(
+      non_interruptible_task->GetExecutionEngine());
+  ON_CALL(non_interruptible_engine, GetActorLoginService())
+      .WillByDefault(ReturnRef(mock_login_service()));
+  ON_CALL(non_interruptible_engine, GetFaviconService())
+      .WillByDefault(Return(nullptr));
+
+  bool entered_waiting_on_user = false;
+  base::CallbackListSubscription state_subscription =
+      actor_keyed_service().AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& task) {
+            if (task.id() == non_interruptible_task_id &&
+                task.GetState() == ActorTask::State::kWaitingOnUser) {
+              entered_waiting_on_user = true;
+            }
+          }));
+
+  actor_login::Credential persisted_cred = MakeTestCredential(
+      u"username", url, /*immediately_available_to_login=*/true);
+  persisted_cred.has_persistent_permission = true;
+  mock_login_service().SetCredentials(std::vector{persisted_cred});
+  mock_login_service().SetLoginStatus(
+      actor_login::LoginStatusResult::kErrorDeviceReauthRequired);
+
+  std::unique_ptr<ToolRequest> action = MakeAttemptLoginRequest(*active_tab());
+  ActResultFuture result;
+  non_interruptible_task->Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kLoginDeviceReauthRequired);
+  EXPECT_FALSE(entered_waiting_on_user);
 }
 
 #if BUILDFLAG(IS_ANDROID)

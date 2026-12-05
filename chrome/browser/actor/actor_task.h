@@ -128,6 +128,10 @@ class ActorTask : public base::SupportsUserData {
   // Which browser UI this task shows.
   const ActorTaskUiOptions& ui_options() const { return ui_options_; }
 
+  // Returns whether tools may interrupt the task to prompt the user to focus a
+  // tab.
+  bool can_interrupt_for_focus() const { return can_interrupt_for_focus_; }
+
   std::optional<glic::mojom::InvocationSource> glic_initial_invocation_source()
       const {
     return glic_initial_invocation_source_;
@@ -576,6 +580,9 @@ class ActorTask : public base::SupportsUserData {
   // `controlled_tabs_`, `to_observe_tabs_` and `additional_tab_observations_`
   // are cleared each time Act() completes.
   const bool retain_tabs_after_act_;
+
+  // Whether tools may interrupt the task to prompt the user to focus a tab.
+  const bool can_interrupt_for_focus_ = true;
 
   // The callback to notify the client of the result of calling Act().
   ActCallback callback_for_act_;

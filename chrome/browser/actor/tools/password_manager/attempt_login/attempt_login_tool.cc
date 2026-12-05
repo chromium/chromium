@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool.h"
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
@@ -39,6 +40,7 @@
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -491,16 +493,27 @@ void AttemptLoginTool::OnAttemptLogin(
 
   if (login_status.value() ==
       actor_login::LoginStatusResult::kErrorDeviceReauthRequired) {
-    if (!actor_surface_handle_.Get()) {
+    ActorSurface* actor_surface = actor_surface_handle_.Get();
+    if (!actor_surface) {
       PostResponseTask(
           std::move(invoke_callback_),
           ToolResult(ToolError(mojom::ActionResultCode::kTabWentAway)));
       return;
     }
 
-    if (!actor_surface_handle_.Get()->IsTab()) {
-      // If the page is headless, the user can't focus it, so waiting for focus
-      // would never end. Report that reauth is required instead.
+    bool can_await_focus =
+        actor_surface->IsTab() && tool_delegate().CanInterruptForFocus();
+#if !BUILDFLAG(IS_ANDROID)
+    if (can_await_focus) {
+      tabs::TabInterface* tab = actor_surface_handle_.GetTabHandle().Get();
+      CHECK(tab);
+      can_await_focus = tab->GetBrowserWindowInterface() != nullptr;
+    }
+#endif
+    if (!can_await_focus) {
+      // If the page is headless, the task cannot interrupt to prompt the user
+      // to focus the tab, or the tab has no browser window to observe, waiting
+      // for focus would never end. Report that reauth is required instead.
       PostResponseTask(
           std::move(invoke_callback_),
           ToolResult(
@@ -690,7 +703,7 @@ void AttemptLoginTool::MaybeRetryCredentialNeedingFocus() {
   }
 #else
   BrowserWindowInterface* browser_window = tab->GetBrowserWindowInterface();
-  if (!browser_window->IsActive()) {
+  if (!browser_window || !browser_window->IsActive()) {
     return;
   }
 #endif  // BUILDFLAG(IS_ANDROID)

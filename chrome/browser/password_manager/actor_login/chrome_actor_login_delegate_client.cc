@@ -5,6 +5,9 @@
 #include "chrome/browser/password_manager/actor_login/chrome_actor_login_delegate_client.h"
 
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_util.h"
+#include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/password_manager/actor_login/actor_login_permission_cleaning_service_factory.h"
@@ -189,7 +192,7 @@ bool ChromeActorLoginDelegateClient::IsTaskInFocus() {
 #else
   BrowserWindowInterface* browser_window =
       tab_interface->GetBrowserWindowInterface();
-  if (!browser_window->IsActive()) {
+  if (!browser_window || !browser_window->IsActive()) {
     return false;
   }
   if (tab_interface->IsActivated()) {
@@ -199,18 +202,33 @@ bool ChromeActorLoginDelegateClient::IsTaskInFocus() {
 
   glic::GlicKeyedService* glic_service =
       glic::GlicKeyedService::Get(GetWebContents().GetBrowserContext());
-  CHECK(glic_service);
-
-  glic::GlicInstance* current_tab_instance =
-      glic_service->GetInstanceForTab(tab_interface);
-  glic::GlicInstance* active_tab_instance =
-      glic_service->GetInstanceForActiveTab(
-          tab_interface->GetBrowserWindowInterface());
-  if (current_tab_instance != active_tab_instance) {
+  if (!glic_service) {
     return false;
   }
 
-  return current_tab_instance->IsShowing();
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedService::Get(GetWebContents().GetBrowserContext());
+  const actor::ActorTask* acting_task =
+      actor_service
+          ? actor_service->GetActingActorTaskForWebContents(&GetWebContents())
+          : nullptr;
+  if (!acting_task) {
+    return false;
+  }
+
+  glic::GlicInstance* acting_task_glic_instance =
+      actor::GetGlicInstanceForTask(*acting_task);
+  if (!acting_task_glic_instance) {
+    return false;
+  }
+
+  glic::GlicInstance* active_tab_glic_instance =
+      glic_service->GetInstanceForActiveTab(browser_window);
+  if (acting_task_glic_instance != active_tab_glic_instance) {
+    return false;
+  }
+
+  return acting_task_glic_instance->IsShowing();
 }
 
 bool ChromeActorLoginDelegateClient::SupportsFedCmEmbedderInitiatedLogin() {

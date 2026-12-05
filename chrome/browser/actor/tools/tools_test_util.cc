@@ -50,7 +50,9 @@
 
 namespace actor {
 
-MockToolDelegate::MockToolDelegate() = default;
+MockToolDelegate::MockToolDelegate() {
+  ON_CALL(*this, CanInterruptForFocus()).WillByDefault(testing::Return(true));
+}
 MockToolDelegate::~MockToolDelegate() = default;
 
 actor_login::Credential MakeTestCredential(

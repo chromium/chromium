@@ -210,6 +210,7 @@ class FakeToolDelegate : public ToolDelegate {
       std::vector<autofill::ActorFormFillingRequest> requests,
       base::WeakPtr<AutofillSelectionDialogEventHandler> event_handler,
       AutofillSuggestionSelectedCallback callback) override {}
+  bool CanInterruptForFocus() const override { return true; }
   void InterruptFromTool() override {}
   void InterruptFromTool(bool retain_user_control) override {}
   void UninterruptFromTool() override {}

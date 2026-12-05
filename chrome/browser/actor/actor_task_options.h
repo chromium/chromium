@@ -66,6 +66,12 @@ struct ActorTaskOptions {
   // cancels the call. A surface added outside Act() stays until then. Only for
   // clients that do not read tab observations after acting.
   bool retain_tabs_after_act = true;
+
+  // Whether tools may interrupt the task to prompt the user to focus a tab
+  // (for example, to satisfy a device reauth prompt). Tasks without a UI
+  // capable of prompting for focus should set this to false so tools fail
+  // immediately instead of waiting indefinitely.
+  bool can_interrupt_for_focus = true;
 };
 
 }  // namespace actor

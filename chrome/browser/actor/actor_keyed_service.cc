@@ -751,6 +751,15 @@ TaskId ActorKeyedService::CreateTaskForTesting(
                         std::move(options));
 }
 
+TaskId ActorKeyedService::CreateTaskWithOptionsForTesting(
+    const TaskSourceInfo& source_info,
+    const EnterprisePolicyChecker* policy_checker,
+    ActorTaskOptions options) {
+  return CreateTaskWithOptions(source_info, policy_checker,
+                               actor_ui_state_manager_.get(),
+                               std::move(options));
+}
+
 TaskId ActorKeyedService::CreateTaskImpl(
     std::unique_ptr<actor::ui::UiEventDispatcher> ui_event_dispatcher,
     const TaskSourceInfo& source_info,

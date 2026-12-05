@@ -165,6 +165,12 @@ class ActorKeyedService : public KeyedService,
       const TaskSourceInfo& source_info,
       const EnterprisePolicyChecker* policy_checker,
       ActorTaskOptions options = {});
+  // Creates a task using the service's `ActorUiStateManager` with custom
+  // options.
+  TaskId CreateTaskWithOptionsForTesting(
+      const TaskSourceInfo& source_info,
+      const EnterprisePolicyChecker* policy_checker,
+      ActorTaskOptions options);
 
   // Executes the given ToolRequest actions using the execution engine for the
   // given task id.

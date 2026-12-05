@@ -139,8 +139,8 @@ class ToolDelegate {
       base::WeakPtr<AutofillSelectionDialogEventHandler> event_handler,
       AutofillSuggestionSelectedCallback callback) = 0;
 
-  using GmailOtpOptInCallback = base::OnceCallback<void(
-      webui::mojom::GmailOtpOptInResultPtr)>;
+  using GmailOtpOptInCallback =
+      base::OnceCallback<void(webui::mojom::GmailOtpOptInResultPtr)>;
   virtual void RequestToShowGmailOtpOptInDialog(
       GmailOtpOptInCallback callback) = 0;
 
@@ -150,6 +150,11 @@ class ToolDelegate {
       const std::string& verification_code,
       const std::string& sender_address,
       GmailOtpConfirmationCallback callback) = 0;
+
+  // Returns whether the task has a UI capable of prompting the user to focus a
+  // tab after `InterruptFromTool()`. When this returns false, tools should fail
+  // immediately instead of waiting indefinitely for focus.
+  virtual bool CanInterruptForFocus() const = 0;
 
   // During tool execution, the tool becomes blocked on the user's attention.
   // The task still has control of the tab.
