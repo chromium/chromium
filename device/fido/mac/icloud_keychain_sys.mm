@@ -270,6 +270,9 @@ class API_AVAILABLE(macos(13.3)) NativeSystemInterface
 
   API_AVAILABLE(macos(26.2))
   bool IsConfiguredForPasskeys() const override {
+    if (!IsAvailable()) {
+      return false;
+    }
     return [ASAuthorizationWebBrowserPublicKeyCredentialManager
         isDeviceConfiguredForPasskeys];
   }

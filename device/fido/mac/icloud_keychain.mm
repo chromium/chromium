@@ -835,6 +835,9 @@ std::optional<bool> HasPermission() {
 
 API_AVAILABLE(macos(26.2))
 bool IsConfiguredForPasskeys() {
+  if (!IsSupported()) {
+    return false;
+  }
   return GetSystemInterface()->IsConfiguredForPasskeys();
 }
 

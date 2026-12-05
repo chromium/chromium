@@ -47,8 +47,8 @@ std::optional<bool> HasPermission();
 // feature flag both support large blob extension for iCloud Keychain.
 COMPONENT_EXPORT(DEVICE_FIDO) bool SupportsLargeBlob();
 
-// Returns true if iCloud Keychain is configured for passkeys according to the
-// macOS AuthenticationServices API.
+// Returns true if iCloud Keychain is supported and configured for passkeys
+// according to the macOS AuthenticationServices API.
 COMPONENT_EXPORT(DEVICE_FIDO)
 API_AVAILABLE(macos(26.2))
 bool IsConfiguredForPasskeys();

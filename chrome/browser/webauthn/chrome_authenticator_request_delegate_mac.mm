@@ -9,7 +9,9 @@
 #include <memory>
 
 #include "base/check.h"
+#include "base/command_line.h"
 #include "base/feature_list.h"
+#include "components/os_crypt/common/os_crypt_switches.h"
 #include "device/fido/mac/icloud_keychain.h"
 #include "device/fido/public/features.h"
 
@@ -19,6 +21,10 @@ static bool g_override_value = false;
 bool IsICloudKeychainConfiguredForPasskeys() {
   if (g_override) {
     return g_override_value;
+  }
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          os_crypt::switches::kUseMockKeychain)) {
+    return false;
   }
   if (base::FeatureList::IsEnabled(
           device::kWebAuthnICloudKeychainUseDeviceConfiguredForPasskeys)) {

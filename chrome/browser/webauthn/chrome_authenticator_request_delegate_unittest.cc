@@ -21,6 +21,7 @@
 #include "base/strings/string_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
@@ -80,6 +81,13 @@
 #include "third_party/blink/public/mojom/credentialmanagement/credential_type_flags.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/webauthn/chrome_authenticator_request_delegate_mac.h"
+#include "components/os_crypt/common/os_crypt_switches.h"
+#include "device/fido/mac/fake_icloud_keychain.h"
+#include "device/fido/mac/icloud_keychain.h"
+#endif
 
 namespace {
 
@@ -2028,6 +2036,49 @@ TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest,
 
     // Otherwise the default is controlled by several feature flags. Testing
     // them would just be a change detector.
+  }
+}
+
+TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest,
+       IsICloudKeychainConfiguredForPasskeys) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      device::kWebAuthnICloudKeychainUseDeviceConfiguredForPasskeys);
+
+  if (__builtin_available(macOS 26.2, *)) {
+    // Test binaries lack the passkey entitlement, so `IsSupported()` is false
+    // and the system API is not queried.
+    ASSERT_FALSE(device::fido::icloud_keychain::IsSupported());
+    EXPECT_FALSE(IsICloudKeychainConfiguredForPasskeys());
+
+    {
+      auto fake = device::fido::icloud_keychain::NewFake();
+      EXPECT_TRUE(IsICloudKeychainConfiguredForPasskeys());
+
+      // `--use-mock-keychain` short-circuits to false even when the fake
+      // system interface reports passkeys are configured.
+      base::test::ScopedCommandLine command_line;
+      command_line.GetProcessCommandLine()->AppendSwitch(
+          os_crypt::switches::kUseMockKeychain);
+      EXPECT_FALSE(IsICloudKeychainConfiguredForPasskeys());
+
+      // Explicit test override still takes precedence over mock keychain.
+      auto override = OverrideICloudKeychainConfiguredForPasskeys(true);
+      EXPECT_TRUE(IsICloudKeychainConfiguredForPasskeys());
+    }
+
+    {
+      auto fake = device::fido::icloud_keychain::
+          NewFakeWithDeviceNotConfiguredForPasskeys();
+      EXPECT_FALSE(IsICloudKeychainConfiguredForPasskeys());
+    }
+  } else {
+    base::test::ScopedCommandLine command_line;
+    command_line.GetProcessCommandLine()->AppendSwitch(
+        os_crypt::switches::kUseMockKeychain);
+    EXPECT_FALSE(IsICloudKeychainConfiguredForPasskeys());
+
+    auto override = OverrideICloudKeychainConfiguredForPasskeys(true);
+    EXPECT_TRUE(IsICloudKeychainConfiguredForPasskeys());
   }
 }
 

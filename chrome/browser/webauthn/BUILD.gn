@@ -227,6 +227,7 @@ source_set("impl") {
       "chrome_authenticator_request_delegate_mac.mm",
       "icloud_recovery.cc",
     ]
+    deps += [ "//components/os_crypt/common:switches" ]
   }
 
   if (is_win) {
@@ -534,6 +535,7 @@ source_set("unit_tests") {
       "//components/content_settings/core/browser",
       "//components/content_settings/core/common",
       "//components/device_reauth:test_support",
+      "//components/os_crypt/common:switches",
       "//components/permissions",
       "//components/signin/public/identity_manager",
       "//components/signin/public/identity_manager:test_support",
@@ -557,6 +559,7 @@ source_set("unit_tests") {
         "local_credential_management_mac_unittest.mm",
         "unexportable_key_utils_mac_unittest.mm",
       ]
+      deps += [ "//device/fido:icloud_keychain_test_support" ]
     }
 
     if (is_win) {
