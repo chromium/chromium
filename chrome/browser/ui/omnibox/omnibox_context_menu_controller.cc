@@ -417,10 +417,6 @@ void OmniboxContextMenuController::BuildMenu() {
   }
 }
 
-void OmniboxContextMenuController::AddItem(int id, const std::u16string str) {
-  menu_model_->AddItem(id, str);
-}
-
 void OmniboxContextMenuController::AddItemWithStringIdAndIcon(
     int id,
     int localization_id,

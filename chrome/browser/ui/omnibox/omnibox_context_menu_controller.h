@@ -230,8 +230,6 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   void InitializeMenuItemInfo();
   // Constructs the context menu UI using the imperative SimpleMenuModel API.
   void BuildMenu();
-  // Adds a IDC_* style command to the menu with a string16.
-  void AddItem(int id, const std::u16string str);
   // Adds a IDC_* style command to the menu with a localized string and icon.
   void AddItemWithStringIdAndIcon(int id,
                                   int localization_id,
