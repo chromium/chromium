@@ -68,6 +68,7 @@ build_webui("build_overlay") {
     "find_words_in_region.ts",
     "help_bubble_mixin.ts",
     "hit.ts",
+    "i18n_mixin.ts",
     "language_browser_proxy.ts",
     "metrics_utils.ts",
     "overlay_border_glow.html.ts",

@@ -273,4 +273,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayWebUIBrowserTest, HelpBubbleMixin) {
   RunTest("lens/overlay/help_bubble_mixin_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(LensOverlayWebUIBrowserTest, I18nMixin) {
+  RunTest("lens/overlay/i18n_mixin_test.js", "mocha.run()");
+}
+
 }  // namespace

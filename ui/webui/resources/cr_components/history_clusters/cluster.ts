@@ -91,7 +91,6 @@ export class ClusterElement extends ClusterElementBase {
 
       /**
        * The cluster's image URL in a form easily passed to cr-auto-img.
-       * Also notifies the outer iron-list of a resize.
        */
       imageUrl_: {type: String},
     };
@@ -167,20 +166,6 @@ export class ClusterElement extends ClusterElementBase {
         this.cluster) {
       insertHighlightedTextWithMatchesIntoElement(
           this.$.label, this.cluster.label, this.cluster.labelMatchPositions);
-    }
-    if (changedPrivateProperties.has('imageUrl_')) {
-      // iron-list can't handle our size changing because of loading an image
-      // without an explicit event. But we also can't send this until we have
-      // updated the image property, so send it on the next idle.
-      requestIdleCallback(() => {
-        this.fire('iron-resize');
-      });
-    } else if (changedProperties.has('cluster')) {
-      // Iron-list re-assigns the `cluster` property to reuse existing elements
-      // as the user scrolls. Since this property can change the height of this
-      // element, we need to notify iron-list that this element's height may
-      // need to be re-calculated.
-      this.fire('iron-resize');
     }
   }
 
@@ -312,10 +297,6 @@ export class ClusterElement extends ClusterElementBase {
       this.cluster.visits = remainingVisits;
       this.requestUpdate();
     }
-
-    this.updateComplete.then(() => {
-      this.fire('iron-resize');
-    });
   }
 
   /**

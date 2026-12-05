@@ -134,6 +134,8 @@ def CheckWebUI(input_api, output_api):
       polymer_excluded_paths=[
         'chrome/browser/resources/ash/',
         'chrome/browser/resources/chromeos/',
+        # TODO(crbug.com/40943652): Remove in follow-up CL.
+        'chrome/browser/resources/lens/overlay/i18n_mixin.ts',
       ],
     )
   finally:

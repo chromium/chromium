@@ -1,4 +1,4 @@
-<style include="cr-icons searchbox-shared-style">
+<style include="searchbox-shared-style">
   :host {
     --cr-searchbox-height: 52px;
     --cr-searchbox-min-width: min(calc(100%), 1100px);
@@ -241,9 +241,14 @@
 
   cr-icon-button.icon-arrow-back {
     --cr-icon-button-fill-color: #80868b;
+    --cr-icon-image: url(//resources/images/icon_arrow_back_old.svg);
     margin-block-start: 26px;
     margin-inline-start: 8px;
     margin-inline-end: 8px;
+  }
+
+  :host-context([webui-rounded-icons]) cr-icon-button.icon-arrow-back {
+    --cr-icon-image: url(//resources/images/icon_arrow_back.svg);
   }
 
   :host([dark-mode]) cr-icon-button.icon-arrow-back {

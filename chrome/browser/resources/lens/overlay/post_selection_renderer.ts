@@ -4,7 +4,6 @@
 
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
-import {I18nMixin} from '//resources/cr_elements/i18n_mixin.js';
 import {assert, assertInstanceof, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -14,6 +13,7 @@ import {flush, PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bu
 import {GLIF_HEX_COLORS} from './color_utils.js';
 import {CenterRotatedBox_CoordinateType} from './geometry.mojom-webui.js';
 import type {CenterRotatedBox} from './geometry.mojom-webui.js';
+import {I18nMixin} from './i18n_mixin.js';
 import {getTemplate} from './post_selection_renderer.html.js';
 import {ScreenshotBitmapBrowserProxyImpl} from './screenshot_bitmap_browser_proxy.js';
 import {renderScreenshot} from './screenshot_utils.js';

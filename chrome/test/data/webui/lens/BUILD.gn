@@ -20,6 +20,7 @@ build_webui_tests("build") {
     "overlay/help_bubble_mixin_test.ts",
     "overlay/help_bubble_mixin_test_container.ts",
     "overlay/help_bubble_mixin_test_element.ts",
+    "overlay/i18n_mixin_test.ts",
     "overlay/object_selection_test.ts",
     "overlay/overlay_background_scrim_test.ts",
     "overlay/overlay_close_button_test.ts",

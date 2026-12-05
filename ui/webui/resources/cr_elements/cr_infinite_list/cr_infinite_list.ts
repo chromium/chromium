@@ -4,7 +4,7 @@
 
 /**
  * @fileoverview 'cr-infinite-list' is a thin wrapper around 'cr-lazy-list' that
- * emulates some of the behavior of 'iron-list'.
+ * manages keyboard focus and navigation across list items.
  * In particular, 'cr-infinite-list':
  *   - Tracks a `focusedIndex`, and uses this to pass a `tabindex` to the
  *     template method.
@@ -14,8 +14,7 @@
  *     Clients using FocusRowMixinLit should reset listBlurred = false when
  *     this event is fired so the mixin correctly handles the following focus()
  *     call.
- *   - Implements the arrow key up/down navigation behavior that was provided
- *     by 'iron-list'.
+ *   - Implements arrow key up/down navigation behavior across list items.
  */
 
 import '../cr_lazy_list/cr_lazy_list.js';
@@ -79,9 +78,8 @@ export class CrInfiniteListElement<T> extends CrLitElement {
   accessor items: T[] = [];
   accessor itemSize: number|undefined = undefined;
   // Unlike cr-lazy-list, cr-infinite-list provides a tabindex parameter for
-  // clients as is provided by iron-list. Like iron-list, cr-infinite-list will
-  // pass 0 for this parameter if the list item should be keyboard focusable,
-  // and -1 otherwise.
+  // clients. cr-infinite-list will pass 0 for this parameter if the list item
+  // should be keyboard focusable, and -1 otherwise.
   accessor template:
       (item: T, index: number,
        tabindex: number) => TemplateResult = () => html``;

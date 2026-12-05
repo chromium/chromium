@@ -11,7 +11,6 @@ import '/lens/shared/searchbox_shared_style.css.js';
 import '//resources/cr_components/composebox/composebox.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/cr_icons.css.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
 import '/lens/shared/searchbox/lens_searchbox.js';
 
@@ -20,7 +19,6 @@ import type {ComposeboxElement} from '//resources/cr_components/composebox/compo
 import {GlowAnimationState} from '//resources/cr_components/search/constants.js';
 import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
-import {I18nMixin} from '//resources/cr_elements/i18n_mixin.js';
 import {assert} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -30,6 +28,7 @@ import type {LensSearchboxElement} from '/lens/shared/searchbox/lens_searchbox.j
 import type {SearchboxGhostLoaderElement} from '/lens/shared/searchbox_ghost_loader.js';
 
 import {HelpBubbleMixin} from '../help_bubble_mixin.js';
+import {I18nMixin} from '../i18n_mixin.js';
 import {browserProxyFactory, SidePanelResultStatus} from '../lens_side_panel.mojom-webui.js';
 import type {BrowserProxy as SidePanelBrowserProxy, LensSidePanelPageHandlerInterface} from '../lens_side_panel.mojom-webui.js';
 import {PageContentType} from '../page_content_type.mojom-webui.js';

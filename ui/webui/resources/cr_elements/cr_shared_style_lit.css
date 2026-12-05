@@ -39,7 +39,6 @@
   border-bottom-color: var(--cr-scrollable-border-color);
 }
 
-[scrollable] iron-list > :not(.no-outline):focus-visible,
 [selectable]:focus-visible,
 [selectable] > :focus-visible {
   outline: solid 2px var(--cr-focus-outline-color);

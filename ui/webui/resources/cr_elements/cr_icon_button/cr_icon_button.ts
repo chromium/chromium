@@ -8,15 +8,16 @@
  * space and enter to effectively click the button and fire a 'click' event.
  *
  * There are two sources to icons:
- * Option 1: CSS classes defined in cr_icons.css.
- * Option 2: SVG icons defined in a cr-iconset or iron-iconset-svg,
+ * Option 1: CSS classes defined in cr_icons_lit.css.
+ * Option 2: SVG icons defined in a cr-iconset,
  *     with the name passed to cr-icon-button via the |ironIcon| property.
  *
  * Example of using CSS classes:
- * In the .html.ts template file (if using a .html template file instead, the
- * import should be in the corresponding .ts file):
- * import 'chrome://resources/cr_elements/cr_icons.css.js';
+ * In the .css file:
+ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+ * #include=cr-icons-lit
  *
+ * In the .html.ts file:
  * export function getHtml() {
  *   return html`
  *     <cr-icon-button class="icon-class-name"></cr-icon-button>`;

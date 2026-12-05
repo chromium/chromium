@@ -36,7 +36,7 @@ export class FocusRowMixinDelegate implements FocusRowDelegate {
    * @return Whether the event was handled.
    */
   onKeydown(_row: FocusRow, e: KeyboardEvent): boolean {
-    // Prevent iron-list from changing the focus on enter.
+    // Prevent parent list elements from changing the focus on enter.
     if (e.key === 'Enter') {
       e.stopPropagation();
     }

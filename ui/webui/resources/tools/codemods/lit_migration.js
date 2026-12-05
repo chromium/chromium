@@ -22,7 +22,11 @@ const replacements = new Map([
     '//resources/cr_components/help_bubble/help_bubble_mixin_lit.js',
   ],
   [
-    '//resources/cr_elements/i18n_mixin.js',
+    '../i18n_mixin.js',
+    '//resources/cr_elements/i18n_mixin_lit.js',
+  ],
+  [
+    './i18n_mixin.js',
     '//resources/cr_elements/i18n_mixin_lit.js',
   ],
   [

@@ -167,17 +167,6 @@ build_webui("build") {
     ]
   }
 
-  if (!is_android && !is_ios) {
-    ts_files += [ "i18n_mixin.ts" ]
-
-    # Polymer style modules.
-    css_files += [
-      "cr_hidden_style.css",
-      "cr_icons.css",
-      "cr_shared_style.css",
-    ]
-  }
-
   if ((!is_android && !is_ios) || is_desktop_android) {
     ts_files += [
       "async_map_directive.ts",
@@ -236,20 +225,14 @@ build_webui("build") {
     css_files += [ "cr_toolbar/cr_toolbar_selection_overlay.css" ]
   }
 
-  html_to_wrapper_template = "detect"
+  html_to_wrapper_template = "native"
 
-  # Manually setting to Lit instead of "mixed" config, even though this folder
-  # has a Polymer dependency for mixins.
-  ts_tsconfig_base = "//tools/typescript/tsconfig_base_lit.json"
   ts_out_dir = "$root_gen_dir/ui/webui/resources/tsc/cr_elements"
   ts_composite = true
   ts_deps = [
     "../js:build_ts",
     "//third_party/lit/v3_0:build_ts",
   ]
-  if (!is_android && !is_ios) {
-    ts_deps += [ "//third_party/polymer/v3_0:library" ]
-  }
 
   ts_definitions = [
     "//tools/typescript/definitions/chrome_event.d.ts",

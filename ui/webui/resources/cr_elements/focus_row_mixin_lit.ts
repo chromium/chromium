@@ -12,7 +12,7 @@ import {FocusRowMixinDelegate} from './focus_row_mixin_delegate.js';
 // clang-format on
 
 /**
- * Any element that is being used as an iron-list or infinite-list row item can
+ * Any element that is being used as a cr-infinite-list row item can
  * extend this mixin, which encapsulates focus controls of mouse and keyboards.
  * To use this mixin:
  *    - The parent element should pass a "last-focused" attribute double-bound
@@ -63,8 +63,7 @@ export const FocusRowMixinLit = <T extends Constructor<CrLitElement>>(
     // For notifying when the row is in focus.
     accessor isFocused: boolean = false;
 
-    // Should be bound to the index of the item from the iron-list or
-    // infinite-list.
+    // Should be bound to the index of the item from the cr-infinite-list.
     accessor focusRowIndex: number|undefined;
 
     accessor lastFocused: HTMLElement|null = null;
@@ -297,7 +296,7 @@ export const FocusRowMixinLit = <T extends Constructor<CrLitElement>>(
       }
 
       // If a new row is being focused, reset listBlurred. This means an
-      // item has been removed and iron-list is about to focus the next
+      // item has been removed and cr-infinite-list is about to focus the next
       // item.
       if (this.listTabIndex === 0) {
         this.listBlurred = false;
