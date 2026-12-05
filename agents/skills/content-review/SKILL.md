@@ -174,6 +174,45 @@ When this skill is active:
        WebUIs (`GetWebUI()`, `chrome://`, `chrome-untrusted://`), GuestViews
        (`GuestPageHolder`), and error pages (`IsErrorDocument()`,
        `IsErrorPage()`) from regular web pages.
+     - **Per-Document State:** Browser-side per-document state
+       (`DocumentUserData`, `DocumentService`, or labels about a document's
+       provenance or trust) doesn't always reset when Blink creates a new
+       `Document`. `javascript:` URL and XSLT document replacements create a new
+       Blink `Document` in the same `RenderFrameHost`, with the same
+       `DocumentToken` and no `DidCommitProvisionalLoad`. Blink reports these
+       replacements (and frame discards) with
+       `blink.mojom.LocalFrameHost::DidCommitDocumentReplacement()`, which calls
+       `RenderFrameHostImpl::ResetStateForReplacedRendererDocument()`;
+       browser-side state that's tied to the renderer's `Document` should be
+       reset there (today it only resets some state, see crbug.com/576419973).
+       The synchronous `about:blank` commit that replaces the initial empty
+       document also keeps the same `RenderFrameHost`, `DocumentToken`, and
+       `DocumentUserData`. `document.open()`/`write()`, DOM mutations, and
+       same-document navigations change a document in place, and BFCache
+       restores bring it back. For each of these paths, ask who can trigger it
+       and what they gain beyond what they could already do.
+     - **Rebinding Per-Document Interfaces:** When Blink creates a new
+       `Document` as described above, its per-document objects may request their
+       Mojo interfaces again from the same `RenderFrameHost`. A browser-side
+       binder that treats the second request as a bad message would then kill a
+       well-behaved renderer, so the binder should replace the old receiver
+       instead. Also, interfaces requested through `BrowserInterfaceBroker` use
+       their own message pipes, so their messages aren't ordered relative to
+       navigation messages such as `DidCommitProvisionalLoad` or
+       `DidCommitDocumentReplacement()`. A binder can't assume the browser has
+       already processed the commit or replacement of the document that sent the
+       request; if it needs that ordering, it should use a navigation-associated
+       interface (see `//docs/mojo_and_services.md`).
+     - **RenderDocument Exceptions:** With RenderDocument (enabled for all
+       frames by default, including Android WebView), cross-document navigations
+       normally commit in a new `RenderFrameHost`. The main exception is a
+       same-`SiteInstance` navigation away from a frame that hasn't committed a
+       navigation yet (its initial empty document): it still reuses the current
+       `RenderFrameHost`, even when it's cross-origin (e.g., a popup's initial
+       `about:blank` in its opener's `SiteInstance` navigating to another
+       subdomain). So `RenderFrameHost`-level state set while on the initial
+       empty document can carry into the first real document. See
+       `ShouldChangeRenderFrameHostOnSameSiteNavigation()`.
    - **Safety Argument & Kill Switch:** For process-model, navigation, or
      security changes, the CL description should say why the change can't weaken
      Site Isolation or give a compromised renderer a new capability (e.g., "the
