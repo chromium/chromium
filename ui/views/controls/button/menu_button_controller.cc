@@ -4,6 +4,7 @@
 
 #include "ui/views/controls/button/menu_button_controller.h"
 
+#include <optional>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -245,11 +246,11 @@ bool MenuButtonController::Activate(const ui::Event* event) {
     static_cast<internal::RootView*>(button()->GetWidget()->GetRootView())
         ->SetMouseAndGestureHandler(nullptr);
 
-    CHECK(increment_pressed_lock_called_ == nullptr, base::NotFatalUntil::M163);
+    CHECK(!increment_pressed_lock_called_.has_value(),
+          base::NotFatalUntil::M163);
     // Observe if IncrementPressedLocked() was called so we can trigger the
     // correct ink drop animations.
-    bool increment_pressed_lock_called = false;
-    increment_pressed_lock_called_ = &increment_pressed_lock_called;
+    increment_pressed_lock_called_ = false;
 
     // Since regular Button logic isn't used, we need to instead notify that the
     // menu button was activated here.
@@ -293,7 +294,9 @@ bool MenuButtonController::Activate(const ui::Event* event) {
       return false;
     }
 
-    increment_pressed_lock_called_ = nullptr;
+    const bool increment_pressed_lock_called =
+        std::exchange(increment_pressed_lock_called_, std::nullopt)
+            .value_or(false);
 
     if (!increment_pressed_lock_called && pressed_lock_count_ == 0) {
       InkDrop::Get(button())->AnimateToState(
@@ -343,8 +346,8 @@ void MenuButtonController::IncrementPressedLocked(
     bool snap_ink_drop_to_activated,
     const ui::LocatedEvent* event) {
   ++pressed_lock_count_;
-  if (increment_pressed_lock_called_) {
-    *increment_pressed_lock_called_ = true;
+  if (increment_pressed_lock_called_.has_value()) {
+    increment_pressed_lock_called_ = true;
   }
   if (!state_changed_subscription_) {
     state_changed_subscription_ =

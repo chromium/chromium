@@ -6,9 +6,9 @@
 #define UI_VIEWS_CONTROLS_BUTTON_MENU_BUTTON_CONTROLLER_H_
 
 #include <memory>
+#include <optional>
 #include <utility>
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "ui/views/controls/button/button_controller.h"
@@ -117,8 +117,9 @@ class VIEWS_EXPORT MenuButtonController : public ButtonController {
   // The current number of "pressed" locks this button has.
   int pressed_lock_count_ = 0;
 
-  // Used to let Activate() know if IncrementPressedLocked() was called.
-  raw_ptr<bool> increment_pressed_lock_called_ = nullptr;
+  // Set while Activate() is running to record whether IncrementPressedLocked()
+  // was called.
+  std::optional<bool> increment_pressed_lock_called_;
 
   // True if the button was in a disabled state when a menu was run, and
   // should return to it once the press is complete. This can happen if, e.g.,
