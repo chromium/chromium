@@ -655,6 +655,9 @@ tflite_static_library("litert_core") {
     "//third_party/ruy",
     "//third_party/safeint",
   ]
+  if (use_litert_tflite) {
+    deps += [ ":tflite_kernel_internals" ]
+  }
   configs_to_remove = [ "//build/config/compiler:chromium_code" ]
   configs_to_add = [
     "//build/config/compiler:no_chromium_code",
@@ -1212,6 +1215,7 @@ if (use_litert_tflite) {
       "src/tflite/core/signature_runner.h",
       "src/tflite/core/subgraph.h",
       "src/tflite/delegates/utils/simple_opaque_delegate.h",
+      "src/tflite/delegates/xnnpack/file_util.h",
       "src/tflite/delegates/xnnpack/xnnpack_delegate.h",
       "src/tflite/error_reporter.h",
       "src/tflite/graph_info.h",
@@ -2109,7 +2113,6 @@ if (use_litert_tflite) {
     if (build_tflite_with_xnnpack) {
       sources += [
         "src/tflite/delegates/xnnpack/file_util.cc",
-        "src/tflite/delegates/xnnpack/file_util.h",
         "src/tflite/delegates/xnnpack/mmap_handle.cc",
         "src/tflite/delegates/xnnpack/mmap_handle.h",
         "src/tflite/delegates/xnnpack/moe_delegate_kernel.cc",
