@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/test/test_future.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
@@ -17,23 +16,14 @@
 namespace web_app {
 namespace {
 
-class LinkCapturingJobTest : public WebAppTest,
-                             public testing::WithParamInterface<
-                                 apps::test::LinkCapturingFeatureVersion> {
+class LinkCapturingJobTest : public WebAppTest {
  public:
   const GURL kTestAppUrl = GURL("https://example.com/index.html");
   const GURL kTestOverlappingAppUrl = GURL("https://example.com/index2.html");
   const GURL kTestAppCapturablePage = GURL("https://example.com/page.html");
 
-  LinkCapturingJobTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()), {});
-  }
+  LinkCapturingJobTest() = default;
   ~LinkCapturingJobTest() override = default;
-
-  bool LinkCapturingEnabledByDefault() const {
-    return GetParam() == apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
-  }
 
   void SetUp() override {
     WebAppTest::SetUp();
@@ -41,25 +31,19 @@ class LinkCapturingJobTest : public WebAppTest,
   }
 
   WebAppProvider* provider() { return WebAppProvider::GetForTest(profile()); }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-TEST_P(LinkCapturingJobTest, SingleAppEnabled) {
+TEST_F(LinkCapturingJobTest, SingleAppEnabled) {
   webapps::AppId app_id = test::InstallWebApp(
       profile(), WebAppInstallInfo::CreateWithStartUrlForTesting(kTestAppUrl));
 
-  // For LinkCapturingEnabledByDefault(), simply test the default & that
-  // enabling it doesn't change anything.
+  // Test the default & that enabling it doesn't change anything.
   EXPECT_TRUE(provider()->registrar_unsafe().IsLinkCapturableByApp(
       app_id, kTestAppCapturablePage));
-  EXPECT_EQ(LinkCapturingEnabledByDefault(),
-            provider()->registrar_unsafe().CapturesLinksInScope(app_id));
-  EXPECT_EQ(
-      LinkCapturingEnabledByDefault() ? std::optional(app_id) : std::nullopt,
-      provider()->registrar_unsafe().FindAppThatCapturesLinksInScope(
-          kTestAppCapturablePage));
+  EXPECT_TRUE(provider()->registrar_unsafe().CapturesLinksInScope(app_id));
+  EXPECT_EQ(std::optional(app_id),
+            provider()->registrar_unsafe().FindAppThatCapturesLinksInScope(
+                kTestAppCapturablePage));
 
   base::test::TestFuture<void> preference_set;
   provider()->scheduler().SetAppCapturesSupportedLinksDisableOverlapping(
@@ -80,7 +64,7 @@ TEST_P(LinkCapturingJobTest, SingleAppEnabled) {
                 kTestAppCapturablePage));
 }
 
-TEST_P(LinkCapturingJobTest, SingleAppDisabled) {
+TEST_F(LinkCapturingJobTest, SingleAppDisabled) {
   webapps::AppId app_id = test::InstallWebApp(
       profile(), WebAppInstallInfo::CreateWithStartUrlForTesting(kTestAppUrl));
 
@@ -102,7 +86,7 @@ TEST_P(LinkCapturingJobTest, SingleAppDisabled) {
                 kTestAppCapturablePage));
 }
 
-TEST_P(LinkCapturingJobTest, DisablesOtherApps) {
+TEST_F(LinkCapturingJobTest, DisablesOtherApps) {
   webapps::AppId app1_id = test::InstallWebApp(
       profile(), WebAppInstallInfo::CreateWithStartUrlForTesting(kTestAppUrl));
   webapps::AppId app2_id = test::InstallWebApp(
@@ -137,10 +121,7 @@ TEST_P(LinkCapturingJobTest, DisablesOtherApps) {
                 kTestAppCapturablePage));
 }
 
-TEST_P(LinkCapturingJobTest, DefaultOnChoosesFirstApp) {
-  if (!LinkCapturingEnabledByDefault()) {
-    GTEST_SKIP();
-  }
+TEST_F(LinkCapturingJobTest, DefaultOnChoosesFirstApp) {
   webapps::AppId app1_id = test::InstallWebApp(
       profile(), WebAppInstallInfo::CreateWithStartUrlForTesting(kTestAppUrl));
   webapps::AppId app2_id = test::InstallWebApp(
@@ -151,7 +132,7 @@ TEST_P(LinkCapturingJobTest, DefaultOnChoosesFirstApp) {
   EXPECT_FALSE(provider()->registrar_unsafe().CapturesLinksInScope(app2_id));
 }
 
-TEST_P(LinkCapturingJobTest, ExplicitDisablingOverrideDefaultBehavior) {
+TEST_F(LinkCapturingJobTest, ExplicitDisablingOverrideDefaultBehavior) {
   webapps::AppId app1_id = test::InstallWebApp(
       profile(), WebAppInstallInfo::CreateWithStartUrlForTesting(kTestAppUrl));
   webapps::AppId app2_id = test::InstallWebApp(
@@ -175,7 +156,7 @@ TEST_P(LinkCapturingJobTest, ExplicitDisablingOverrideDefaultBehavior) {
   EXPECT_FALSE(provider()->registrar_unsafe().CapturesLinksInScope(app2_id));
 }
 
-TEST_P(LinkCapturingJobTest, UninstallOverlappingRevertsToDefault) {
+TEST_F(LinkCapturingJobTest, UninstallOverlappingRevertsToDefault) {
   webapps::AppId app1_id = test::InstallWebApp(
       profile(), WebAppInstallInfo::CreateWithStartUrlForTesting(kTestAppUrl));
   webapps::AppId app2_id = test::InstallWebApp(
@@ -196,16 +177,8 @@ TEST_P(LinkCapturingJobTest, UninstallOverlappingRevertsToDefault) {
   // Uninstalling the first should make the second app revert to the default.
   test::UninstallWebApp(profile(), app1_id);
 
-  EXPECT_EQ(LinkCapturingEnabledByDefault(),
-            provider()->registrar_unsafe().CapturesLinksInScope(app2_id));
+  EXPECT_TRUE(provider()->registrar_unsafe().CapturesLinksInScope(app2_id));
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    LinkCapturingJobTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
 
 }  // namespace
 }  // namespace web_app

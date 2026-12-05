@@ -82,17 +82,10 @@ class NavigationCapturingBrowserNavigatorBrowserTest
     : public WebAppBrowserTestBase {
  public:
   NavigationCapturingBrowserNavigatorBrowserTest() {
-    enabled_features = apps::test::GetFeaturesToEnableLinkCapturingUX(
-        apps::test::LinkCapturingFeatureVersion::kV2DefaultOn);
-
-    enabled_features.emplace_back(blink::features::kDesktopPWAsTabStrip,
-                                  base::FieldTrialParams());
-    enabled_features.emplace_back(
-        blink::features::kDesktopPWAsTabStripCustomizations,
-        base::FieldTrialParams());
-
-    feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/enabled_features,
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/
+        {blink::features::kDesktopPWAsTabStrip,
+         blink::features::kDesktopPWAsTabStripCustomizations},
         /*disabled_features=*/{});
   }
 
@@ -196,7 +189,6 @@ class NavigationCapturingBrowserNavigatorBrowserTest
   }
 
   base::test::ScopedFeatureList feature_list_;
-  std::vector<base::test::FeatureRefAndParams> enabled_features;
 };
 
 IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,

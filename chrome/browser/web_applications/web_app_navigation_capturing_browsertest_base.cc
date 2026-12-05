@@ -18,7 +18,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test_utils.h"
 #include "url/gurl.h"
 
@@ -27,12 +26,7 @@ using blink::mojom::ManifestLaunchHandler_ClientMode;
 namespace web_app {
 
 WebAppNavigationCapturingBrowserTestBase::
-    WebAppNavigationCapturingBrowserTestBase() {
-  std::map<std::string, std::string> parameters;
-  parameters["link_capturing_state"] = "reimpl_default_on";
-  scoped_feature_list_.InitAndEnableFeatureWithParameters(
-      features::kPwaNavigationCapturing, parameters);
-}
+    WebAppNavigationCapturingBrowserTestBase() = default;
 
 WebAppNavigationCapturingBrowserTestBase::
     ~WebAppNavigationCapturingBrowserTestBase() = default;

@@ -7,10 +7,8 @@
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -46,22 +44,14 @@
 
 namespace web_app {
 
-class WebAppScopeExtensionsBrowserTest
-    : public WebAppNavigationBrowserTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
+class WebAppScopeExtensionsBrowserTest : public WebAppNavigationBrowserTest {
  public:
   WebAppScopeExtensionsBrowserTest()
       : WebAppScopeExtensionsBrowserTest(/*enabled=*/true) {}
 
   explicit WebAppScopeExtensionsBrowserTest(bool enabled)
       : primary_server_(net::EmbeddedTestServer::TYPE_HTTPS),
-        secondary_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
-    std::vector<base::test::FeatureRefAndParams> enabled_features =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
-
-    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
-  }
+        secondary_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
   ~WebAppScopeExtensionsBrowserTest() override = default;
 
   void SetUpOnMainThread() override {
@@ -110,10 +100,6 @@ class WebAppScopeExtensionsBrowserTest
     return *WebAppProvider::GetForTest(browser()->GetProfile());
   }
 
-  bool LinkCapturingEnabledByDefault() const {
-    return GetParam() == apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
-  }
-
   webapps::AppId InstallScopeExtendedWebApp(std::string manifest_file,
                                             std::string association_file) {
     GURL manifest_url = primary_server_.GetURL("/web_apps/manifest.json");
@@ -129,15 +115,9 @@ class WebAppScopeExtensionsBrowserTest
 
     app_ = provider().registrar_unsafe().GetAppById(app_id);
 
-    // Turn on link capturing if needed.
 #if BUILDFLAG(IS_CHROMEOS)
     apps::AppReadinessWaiter(browser()->GetProfile(), app_id).Await();
 #endif
-    if (!LinkCapturingEnabledByDefault()) {
-      EXPECT_THAT(apps::test::EnableLinkCapturingByUser(browser()->GetProfile(),
-                                                        app_id),
-                  base::test::HasValue());
-    }
     return app_id;
   }
 
@@ -198,11 +178,10 @@ class WebAppScopeExtensionsBrowserTest
 
   raw_ptr<const WebApp> app_ = nullptr;
 
-  base::test::ScopedFeatureList feature_list_;
   content::ContentMockCertVerifier cert_verifier_;
 };
 
-IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebAppScopeExtensionsBrowserTest,
                        ExtendedLinkCapturingProperlyLimitsScope) {
   InstallScopeExtendedWebApp(
       /*manifest_file=*/base::ReplaceStringPlaceholders(
@@ -247,7 +226,7 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
   EXPECT_FALSE(WebAppCapturesUrl(secondary_server_launch_url));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebAppScopeExtensionsBrowserTest,
                        ExtendedLinkCapturingBasic) {
   InstallScopeExtendedWebApp(
       /*manifest_file=*/base::ReplaceStringPlaceholders(
@@ -282,7 +261,7 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
       WebAppCapturesUrl(secondary_server_.GetURL("/web_apps/basic.html")));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebAppScopeExtensionsBrowserTest,
                        ExtendedLinkCapturingFocusExisting) {
   InstallScopeExtendedWebApp(
       /*manifest_file=*/base::ReplaceStringPlaceholders(
@@ -348,7 +327,7 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
   EXPECT_EQ(app_web_contents->GetVisibleURL(), app_->start_url().spec());
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebAppScopeExtensionsBrowserTest,
                        ExtendedLinkCapturingBadAssociationFile) {
   InstallScopeExtendedWebApp(
       /*manifest_file=*/base::ReplaceStringPlaceholders(
@@ -370,7 +349,7 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
       WebAppCapturesUrl(secondary_server_.GetURL("/web_apps/basic.html")));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebAppScopeExtensionsBrowserTest,
                        PrimaryScopeTakesPriorityOverExtendedScope) {
   // Install App A (regular scope on secondary_server_, no extended scope).
   GURL app_a_manifest_url =
@@ -386,11 +365,6 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
   webapps::AppId app_a_id = InstallWebAppFromPage(
       browser(), secondary_server_.GetURL(
                      "/web_apps/get_manifest.html?app_a.webmanifest"));
-  if (!LinkCapturingEnabledByDefault()) {
-    ASSERT_EQ(apps::test::EnableLinkCapturingByUser(browser()->GetProfile(),
-                                                    app_a_id),
-              base::ok());
-  }
 
   // Install App B (regular scope on primary_server_, extended scope on
   // secondary_server_).
@@ -408,45 +382,19 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
           R"({ "$1": { "scope": "/web_apps/longer/" } })",
           {app_b_page_url.spec()}, nullptr));
 
-  bool allow_overlapping_scopes = true;
-  // Overlapping scopes are only allowed if navigation capturing
-  // is on-by-default.
-#if BUILDFLAG(IS_CHROMEOS)
-  allow_overlapping_scopes = LinkCapturingEnabledByDefault();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  if (allow_overlapping_scopes) {
-    EXPECT_EQ(app_a_id, GetCapturingAppId(app_a_page_url));
-    EXPECT_EQ(app_b_id, GetCapturingAppId(app_b_page_url));
-  } else {
-    // On Chrome OS enabling link capturing for an app whose scope overlaps in
-    // any way with another apps scope disables capturing for the other app. As
-    // such the scope extensions for app B will have disabled the link capturing
-    // for app A.
-    EXPECT_EQ(std::nullopt, GetCapturingAppId(app_a_page_url));
-    EXPECT_EQ(app_b_id, GetCapturingAppId(app_b_page_url));
-
-    // Re-enable link capturing for app A, which (on Chrome OS) disables
-    // capturing for app B.
-    ASSERT_THAT(apps::test::EnableLinkCapturingByUser(browser()->GetProfile(),
-                                                      app_a_id),
-                base::test::HasValue());
-    EXPECT_EQ(app_a_id, GetCapturingAppId(app_a_page_url));
-    EXPECT_EQ(std::nullopt, GetCapturingAppId(app_b_page_url));
-  }
+  EXPECT_EQ(app_a_id, GetCapturingAppId(app_a_page_url));
+  EXPECT_EQ(app_b_id, GetCapturingAppId(app_b_page_url));
 
   GURL target_url = secondary_server_.GetURL("/web_apps/longer/page.html");
   url_overrides_[target_url] = R"(<html></html>)";
   EXPECT_EQ(app_a_id, GetCapturingAppId(target_url));
 
-  if (allow_overlapping_scopes) {
-    // After uninstalling app A, links should be captured by app B.
-    UninstallWebApp(app_a_id);
-    EXPECT_EQ(app_b_id, GetCapturingAppId(target_url));
-  }
+  // After uninstalling app A, links should be captured by app B.
+  UninstallWebApp(app_a_id);
+  EXPECT_EQ(app_b_id, GetCapturingAppId(target_url));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebAppScopeExtensionsBrowserTest,
                        CrossOriginCrossPathCoexistence) {
   // Install App A (regular scope on secondary_server_, no extended scope).
   GURL app_a_manifest_url =
@@ -462,11 +410,6 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
   webapps::AppId app_a_id = InstallWebAppFromPage(
       browser(), secondary_server_.GetURL(
                      "/web_apps/get_manifest.html?app_a.webmanifest"));
-  if (!LinkCapturingEnabledByDefault()) {
-    ASSERT_EQ(apps::test::EnableLinkCapturingByUser(browser()->GetProfile(),
-                                                    app_a_id),
-              base::ok());
-  }
 
   // Install App B (regular scope on primary_server_, extended scope on
   // secondary_server_).
@@ -497,13 +440,6 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsBrowserTest,
   EXPECT_EQ(app_b_id, GetCapturingAppId(app_b_extended_url));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    WebAppScopeExtensionsBrowserTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
-
 class WebAppScopeExtensionsDisabledBrowserTest
     : public WebAppScopeExtensionsBrowserTest {
  public:
@@ -511,7 +447,7 @@ class WebAppScopeExtensionsDisabledBrowserTest
       : WebAppScopeExtensionsBrowserTest(/*enabled=*/false) {}
 };
 
-IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsDisabledBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebAppScopeExtensionsDisabledBrowserTest,
                        ExtendedLinkCapturing) {
   InstallScopeExtendedWebApp(
       /*manifest_file=*/base::ReplaceStringPlaceholders(
@@ -540,12 +476,5 @@ IN_PROC_BROWSER_TEST_P(WebAppScopeExtensionsDisabledBrowserTest,
   EXPECT_TRUE(
       WebAppCapturesUrl(secondary_server_.GetURL("/web_apps/basic.html")));
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    WebAppScopeExtensionsDisabledBrowserTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
 
 }  // namespace web_app

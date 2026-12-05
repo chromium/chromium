@@ -36,32 +36,17 @@ const char kAudioFocusTestPageURL[] =
 
 // WebAppAudioFocusBrowserTest test that PWAs have separate audio
 // focus from the rest of the browser.
-class WebAppAudioFocusBrowserTest
-    : public WebAppBrowserTestBase,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
+class WebAppAudioFocusBrowserTest : public WebAppBrowserTestBase {
  public:
   WebAppAudioFocusBrowserTest() = default;
   ~WebAppAudioFocusBrowserTest() override = default;
 
-  apps::test::LinkCapturingFeatureVersion GetLinkCapturingVersion() const {
-    return GetParam();
-  }
-
   void SetUp() override {
-    std::vector<base::test::FeatureRefAndParams> features =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            GetLinkCapturingVersion());
-
-    features.emplace_back(media_session::features::kMediaSessionService,
-                          base::FieldTrialParams());
-    features.emplace_back(media_session::features::kAudioFocusEnforcement,
-                          base::FieldTrialParams());
-    features.emplace_back(media_session::features::kAudioFocusSessionGrouping,
-                          base::FieldTrialParams());
-
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        features, /*disabled_features=*/{});
+    scoped_feature_list_.InitWithFeatures(
+        {media_session::features::kMediaSessionService,
+         media_session::features::kAudioFocusEnforcement,
+         media_session::features::kAudioFocusSessionGrouping},
+        /*disabled_features=*/{});
 
     WebAppBrowserTestBase::SetUp();
   }
@@ -122,7 +107,7 @@ class WebAppAudioFocusBrowserTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(WebAppAudioFocusBrowserTest, AppHasDifferentAudioFocus) {
+IN_PROC_BROWSER_TEST_F(WebAppAudioFocusBrowserTest, AppHasDifferentAudioFocus) {
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL app_url = embedded_test_server()->GetURL(kAudioFocusTestPageURL);
 
@@ -160,18 +145,11 @@ IN_PROC_BROWSER_TEST_P(WebAppAudioFocusBrowserTest, AppHasDifferentAudioFocus) {
   EXPECT_TRUE(WaitForPause(tab1));
   EXPECT_TRUE(WaitForPause(tab2));
 
-  // Open captured window, which should share the same group id if capturing
-  // is enabled.
+  // Open captured window, which should share the same group id.
   {
     content::WebContents* new_contents =
         OpenWindow(web_contents, /*aux=*/false, app_url);
-    if (GetLinkCapturingVersion() ==
-        apps::test::LinkCapturingFeatureVersion::kV2DefaultOn) {
-      EXPECT_EQ(group_id, GetAudioFocusGroupId(new_contents));
-    } else {
-      EXPECT_EQ(base::UnguessableToken::Null(),
-                GetAudioFocusGroupId(new_contents));
-    }
+    EXPECT_EQ(group_id, GetAudioFocusGroupId(new_contents));
   }
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -228,7 +206,7 @@ IN_PROC_BROWSER_TEST_P(WebAppAudioFocusBrowserTest, AppHasDifferentAudioFocus) {
   EXPECT_EQ(group_id, GetAudioFocusGroupId(web_contents));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppAudioFocusBrowserTest, WebAppHasSameAudioFocus) {
+IN_PROC_BROWSER_TEST_F(WebAppAudioFocusBrowserTest, WebAppHasSameAudioFocus) {
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL app_url = embedded_test_server()->GetURL(kAudioFocusTestPageURL);
 
@@ -241,11 +219,5 @@ IN_PROC_BROWSER_TEST_P(WebAppAudioFocusBrowserTest, WebAppHasSameAudioFocus) {
 
   EXPECT_EQ(base::UnguessableToken::Null(), GetAudioFocusGroupId(web_contents));
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    WebAppAudioFocusBrowserTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn));
 
 }  // namespace web_app

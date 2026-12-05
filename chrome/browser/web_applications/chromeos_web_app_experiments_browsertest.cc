@@ -10,14 +10,12 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/app_registry_cache_waiter.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/intent_helper/preferred_apps_test_util.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -30,7 +28,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -115,12 +112,7 @@ class ActiveBrowserWindowNavigationObserver
 class ChromeOsWebAppExperimentsBrowserTest
     : public WebAppNavigationBrowserTest {
  public:
-  ChromeOsWebAppExperimentsBrowserTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-        {});
-  }
+  ChromeOsWebAppExperimentsBrowserTest() = default;
   ~ChromeOsWebAppExperimentsBrowserTest() override = default;
 
   // WebAppNavigationBrowserTest:
@@ -155,7 +147,6 @@ class ChromeOsWebAppExperimentsBrowserTest
   webapps::AppId app_id_;
   GURL extended_scope_;
   GURL extended_scope_page_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(ChromeOsWebAppExperimentsBrowserTest,

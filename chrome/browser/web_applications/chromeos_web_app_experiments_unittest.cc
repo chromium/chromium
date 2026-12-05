@@ -8,8 +8,6 @@
 
 #include "ash/constants/web_app_id_constants.h"
 #include "base/containers/fixed_flat_set.h"
-#include "base/test/scoped_feature_list.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/web_applications/scope_extension_info.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -45,26 +43,16 @@ void ExpectDefaultScopeExtensions(const ScopeExtensions& scope_extensions) {
 }
 }  // namespace
 
-class ChromeOsWebAppExperimentsTest
-    : public testing::Test,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
+class ChromeOsWebAppExperimentsTest : public testing::Test {
  protected:
   ChromeOsWebAppExperimentsTest() = default;
   ChromeOsWebAppExperimentsTest(const ChromeOsWebAppExperimentsTest&) = delete;
   ChromeOsWebAppExperimentsTest& operator=(
       const ChromeOsWebAppExperimentsTest&) = delete;
   ~ChromeOsWebAppExperimentsTest() override = default;
-
-  void TearDown() override { scoped_feature_list_.Reset(); }
-
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-TEST_P(ChromeOsWebAppExperimentsTest, GetScopeExtensions_NotM365) {
-  scoped_feature_list_.InitWithFeaturesAndParameters(
-      apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()), {});
-
+TEST_F(ChromeOsWebAppExperimentsTest, GetScopeExtensions_NotM365) {
   const std::string web_app_id = "test_id";
   ScopeExtensions scope_extensions =
       ChromeOsWebAppExperiments::GetScopeExtensions(web_app_id);
@@ -72,21 +60,11 @@ TEST_P(ChromeOsWebAppExperimentsTest, GetScopeExtensions_NotM365) {
   EXPECT_TRUE(scope_extensions.empty());
 }
 
-TEST_P(ChromeOsWebAppExperimentsTest, GetScopeExtensions_M365) {
-  scoped_feature_list_.InitWithFeaturesAndParameters(
-      apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()), {});
-
+TEST_F(ChromeOsWebAppExperimentsTest, GetScopeExtensions_M365) {
   ScopeExtensions scope_extensions =
       ChromeOsWebAppExperiments::GetScopeExtensions(ash::kMicrosoft365AppId);
 
   ExpectDefaultScopeExtensions(scope_extensions);
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ChromeOsWebAppExperimentsTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
 
 }  // namespace web_app

@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_WEB_APPLICATIONS_WEB_APP_NAVIGATION_CAPTURING_BROWSERTEST_BASE_H_
 #define CHROME_BROWSER_WEB_APPLICATIONS_WEB_APP_NAVIGATION_CAPTURING_BROWSERTEST_BASE_H_
 
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
 #include "components/webapps/common/web_app_id.h"
 
@@ -43,8 +42,6 @@ class WebAppNavigationCapturingBrowserTestBase : public WebAppBrowserTestBase {
   void CallWindowOpen(content::WebContents* contents,
                       const GURL& url,
                       bool with_opener);
-
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 }  // namespace web_app
