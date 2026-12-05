@@ -37,7 +37,7 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.TestTouchUtils;
 import org.chromium.media.MediaSwitches;
@@ -59,7 +59,7 @@ public class FullscreenVideoTest {
     private ChromeActivity mActivity;
     private WebPageStation mPage;
 
-    private static class VideoPlayerPageFacility extends WebPageFacility {
+    private static class VideoPlayerPage extends WebPage {
         public final HtmlElement fullscreenButton = declareHtmlElement("#fullscreen");
     }
 
@@ -123,10 +123,10 @@ public class FullscreenVideoTest {
         String video = "video";
         Rect expectedSize = new Rect(0, 0, 320, 180);
 
-        VideoPlayerPageFacility videoPage = new VideoPlayerPageFacility();
+        VideoPlayerPage videoPage = new VideoPlayerPage();
         mPage =
                 mPage.loadPageProgrammatically(
-                        url, WebPageStation.newBuilder().withFacility(videoPage));
+                        url, WebPageStation.newBuilder().withState(videoPage));
 
         // Start playback to guarantee it's properly loaded.
         WebContents webContents = mPage.webContentsElement.value();

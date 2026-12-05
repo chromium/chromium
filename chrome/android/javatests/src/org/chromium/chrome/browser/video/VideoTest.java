@@ -22,7 +22,7 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.PageTitleCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.common.ContentFeatures;
 
 /** Simple tests of html5 video. */
@@ -38,7 +38,7 @@ public class VideoTest {
 
     private WebPageStation mPage;
 
-    private static class VideoPlayPageFacility extends WebPageFacility {
+    private static class VideoPlayPage extends WebPage {
         public final HtmlElement playButton = declareHtmlElement("#button1");
     }
 
@@ -54,7 +54,7 @@ public class VideoTest {
             sdk_equals = Build.VERSION_CODES.Q,
             message = "crbug.com/447426928, crashing emulator with --disable-field-trial-config")
     public void testLoadMediaUrl() {
-        VideoPlayPageFacility videoPlayFacility = new VideoPlayPageFacility();
+        VideoPlayPage videoPlayPage = new VideoPlayPage();
         mPage =
                 mPage.loadPageProgrammatically(
                         mActivityTestRule
@@ -62,10 +62,10 @@ public class VideoTest {
                                 .getURL("/chrome/test/data/android/media/video-play.html"),
                         WebPageStation.newBuilder()
                                 .withExpectedTitle("ready_to_play")
-                                .withFacility(videoPlayFacility));
+                                .withState(videoPlayPage));
         // Now the video will play for 5 secs.
         // Makes sure that the video ends and title was changed.
-        videoPlayFacility
+        videoPlayPage
                 .playButton
                 .clickTo()
                 .waitFor(

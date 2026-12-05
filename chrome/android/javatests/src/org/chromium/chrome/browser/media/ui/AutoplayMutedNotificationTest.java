@@ -33,7 +33,7 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.media.MediaNotificationManager;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 
@@ -109,9 +109,9 @@ public class AutoplayMutedNotificationTest {
 
     private MockAudioFocusChangeListener mAudioFocusChangeListener;
     private HistogramWatcher mMutedHistogramWatcher;
-    private AutoplayMutedPageFacility mAutoplayMutedFacility;
+    private AutoplayMutedPage mAutoplayMutedPage;
 
-    private static class AutoplayMutedPageFacility extends WebPageFacility {
+    private static class AutoplayMutedPage extends WebPage {
         public final HtmlElement playButton = declareHtmlElement("#" + PLAY_BUTTON_ID);
         public final HtmlElement unmuteButton = declareHtmlElement("#" + UNMUTE_BUTTON_ID);
     }
@@ -123,10 +123,10 @@ public class AutoplayMutedNotificationTest {
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(AUDIO_FOCUS_REQUEST_RESULT_HISTOGRAM)
                         .build();
-        mAutoplayMutedFacility = new AutoplayMutedPageFacility();
+        mAutoplayMutedPage = new AutoplayMutedPage();
         mActivityTestRule.startOnPage(
                 mActivityTestRule.getTestServer().getURL(TEST_PATH),
-                WebPageStation.newBuilder().withFacility(mAutoplayMutedFacility));
+                WebPageStation.newBuilder().withState(mAutoplayMutedPage));
     }
 
     @After
@@ -250,7 +250,7 @@ public class AutoplayMutedNotificationTest {
         DOMUtils.pauseMedia(tab.getWebContents(), VIDEO_ID);
 
         // Restart the video with a gesture: no longer "muted autoplay".
-        mAutoplayMutedFacility.playButton.jsClickTo().executeTriggerWithoutTransition();
+        mAutoplayMutedPage.playButton.jsClickTo().executeTriggerWithoutTransition();
         DOMUtils.waitForMediaPlay(tab.getWebContents(), VIDEO_ID);
 
         // Audio focus notification is OS-driven.
@@ -295,7 +295,7 @@ public class AutoplayMutedNotificationTest {
                         : Matchers.not(AudioManager.AUDIOFOCUS_GAIN);
         // Unmute with a gesture: no longer "muted autoplay". Audio focus is requested by Chrome
         // and a notification is visible.
-        mAutoplayMutedFacility
+        mAutoplayMutedPage
                 .unmuteButton
                 .jsClickTo()
                 .waitFor(

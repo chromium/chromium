@@ -34,7 +34,7 @@ import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 import org.chromium.chrome.test.util.browser.LocationSettingsTestUtil;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.device.geolocation.LocationProviderOverrider;
 import org.chromium.device.geolocation.MockLocationProvider;
@@ -69,7 +69,7 @@ public class LocationPrecisionChooserRenderTest {
             ChromeTransitTestRules.autoResetCtaActivityRule();
     public PermissionTestRule mPermissionRule = new PermissionTestRule(mActivityTestRule);
 
-    private static class GeolocationElementPageFacility extends WebPageFacility {
+    private static class GeolocationElementPage extends WebPage {
         public final HtmlElement geolocation = declareHtmlElement("#geolocation");
     }
 
@@ -146,15 +146,15 @@ public class LocationPrecisionChooserRenderTest {
     public void testGeolocationElementPrompt() throws Exception {
         LocationSettingsTestUtil.setSystemLocationSettingEnabled(true);
         LocationProviderOverrider.setLocationProviderImpl(new MockLocationProvider());
-        GeolocationElementPageFacility pageFacility = new GeolocationElementPageFacility();
+        GeolocationElementPage geolocationPage = new GeolocationElementPage();
         mPage =
                 mPage.loadPageProgrammatically(
                         mPermissionRule.getURL(TEST_FILE_GEOLOCATION_ELEMENT),
-                        WebPageStation.newBuilder().withFacility(pageFacility));
+                        WebPageStation.newBuilder().withState(geolocationPage));
         CountDownLatch latch = new CountDownLatch(1);
         latch.await(2, TimeUnit.SECONDS);
         ModalDialogFacility dialog =
-                pageFacility.geolocation.clickTo().enterFacility(new ModalDialogFacility());
+                geolocationPage.geolocation.clickTo().enterFacility(new ModalDialogFacility());
 
         View modalDialogView = dialog.dialogElement.value();
         RenderTestRule.sanitize(modalDialogView);

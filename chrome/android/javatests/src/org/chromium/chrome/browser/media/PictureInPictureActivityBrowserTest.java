@@ -35,7 +35,7 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.common.ContentSwitches;
@@ -62,7 +62,7 @@ public class PictureInPictureActivityBrowserTest {
 
     private ChromeTabbedActivity mActivity;
     private WebPageStation mPage;
-    private PipVideoPageFacility mPipFacility;
+    private PipVideoPage mPipPage;
 
     private static final String VIDEO_ID = "video";
     private static final String PIP_BUTTON_ID = "pip";
@@ -71,7 +71,7 @@ public class PictureInPictureActivityBrowserTest {
     private static final String VIDEO_CONFERENCING_PAGE =
             "/chrome/test/data/media/picture-in-picture/video-conferencing-usermedia.html";
 
-    private static class PipVideoPageFacility extends WebPageFacility {
+    private static class PipVideoPage extends WebPage {
         public final HtmlElement pipButton = declareHtmlElement("#" + PIP_BUTTON_ID);
     }
 
@@ -184,8 +184,7 @@ public class PictureInPictureActivityBrowserTest {
                             return Condition.notFulfilled("PictureInPictureActivity not running")
                                     .withoutResult();
                         });
-        mPipFacility
-                .pipButton
+        mPipPage.pipButton
                 .jsClickTo()
                 .waitFor(
                         SimpleConditions.instrumentationThreadCondition(
@@ -225,10 +224,10 @@ public class PictureInPictureActivityBrowserTest {
 
     private WebContents loadUrlAndInitializeForTest(String pageUrl) {
         String url = mActivityTestRule.getTestServer().getURL(pageUrl);
-        mPipFacility = new PipVideoPageFacility();
+        mPipPage = new PipVideoPage();
         mPage =
                 mPage.loadPageProgrammatically(
-                        url, WebPageStation.newBuilder().withFacility(mPipFacility));
+                        url, WebPageStation.newBuilder().withState(mPipPage));
 
         return mPage.webContentsElement.value();
     }

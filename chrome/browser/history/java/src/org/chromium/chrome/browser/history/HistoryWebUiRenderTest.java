@@ -51,7 +51,7 @@ import org.chromium.content_public.browser.RenderWidgetHostView;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
 import org.chromium.content_public.browser.test.transit.HtmlElementSpec;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.NightModeTestUtils;
 import org.chromium.ui.test.util.RenderTestRule;
@@ -104,7 +104,7 @@ public class HistoryWebUiRenderTest {
      * chrome://history/ after its first history query finished and its toolbar search field, three
      * shadow roots deep, has rendered, so the screenshot includes the toolbar.
      */
-    private static class HistoryWebUiPageFacility extends WebPageFacility {
+    private static class HistoryWebUiPage extends WebPage {
         public final HtmlElement loadedBody = declareHtmlElement("body:not(.loading)");
         public final HtmlElement searchField =
                 declareHtmlElement(
@@ -182,7 +182,7 @@ public class HistoryWebUiRenderTest {
         WebPageStation historyPage =
                 page.loadPageProgrammatically(
                         UrlConstants.HISTORY_URL,
-                        WebPageStation.newBuilder().withFacility(new HistoryWebUiPageFacility()));
+                        WebPageStation.newBuilder().withState(new HistoryWebUiPage()));
 
         WebContents webContents = historyPage.webContentsElement.value();
         ThreadUtils.runOnUiThreadBlocking(

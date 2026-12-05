@@ -59,7 +59,7 @@ import org.chromium.components.permissions.PermissionDialogController;
 import org.chromium.components.permissions.PermissionDialogDelegate;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
@@ -86,7 +86,7 @@ public class EmbeddedPermissionPromptTest {
     private static final String TEST_PAGE = "/content/test/data/android/permission_element.html";
     private static final String LOOPBACK_ADDRESS = "http://127.0.0.1:12345";
 
-    private static class PermissionElementPageFacility extends WebPageFacility {
+    private static class PermissionElementPage extends WebPage {
         public final HtmlElement geolocation = declareHtmlElement("#geolocation");
         public final HtmlElement usermedia = declareHtmlElement("#usermedia");
         public final HtmlElement camera = declareHtmlElement("#camera");
@@ -117,7 +117,7 @@ public class EmbeddedPermissionPromptTest {
 
     private TestAndroidPermissionDelegate mTestAndroidPermissionDelegate;
     private WebPageStation mPage;
-    private PermissionElementPageFacility mPageFacility;
+    private PermissionElementPage mPermissionElementPage;
 
     @Before
     public void setUp() throws Exception {
@@ -330,18 +330,21 @@ public class EmbeddedPermissionPromptTest {
                 });
         activity.getWindowAndroid().setAndroidPermissionDelegate(mTestAndroidPermissionDelegate);
 
-        mPageFacility = new PermissionElementPageFacility();
+        mPermissionElementPage = new PermissionElementPage();
         mPage =
                 mPage.loadPageProgrammatically(
                         mPermissionRule.getURL(TEST_PAGE),
-                        WebPageStation.newBuilder().withFacility(mPageFacility));
+                        WebPageStation.newBuilder().withState(mPermissionElementPage));
         waitOnLatch(2);
 
         return activity;
     }
 
     private ModalDialogFacility triggerPrompt(String nodeId) {
-        return mPageFacility.getElement(nodeId).clickTo().enterFacility(new ModalDialogFacility());
+        return mPermissionElementPage
+                .getElement(nodeId)
+                .clickTo()
+                .enterFacility(new ModalDialogFacility());
     }
 
     @Test
@@ -639,7 +642,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.ALLOW);
         prepareActivity();
 
-        mPageFacility.geolocation.clickTo().executeTriggerWithoutTransition();
+        mPermissionElementPage.geolocation.clickTo().executeTriggerWithoutTransition();
         assertEquals(
                 "\"location:lat=0,lng=0,hasAcc=true,err=false\"", waitForGeolocationResultFromJS());
         ThreadUtils.runOnUiThreadBlocking(
@@ -959,7 +962,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.ALLOW, ContentSetting.ALLOW);
         prepareActivity();
 
-        mPageFacility.usermedia.clickTo().executeTriggerWithoutTransition();
+        mPermissionElementPage.usermedia.clickTo().executeTriggerWithoutTransition();
         assertEquals(
                 "\"stream:active=true,video=1,audio=1\"",
                 waitForMediaCaptureResultFromJS("usermedia"));

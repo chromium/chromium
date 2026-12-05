@@ -50,7 +50,7 @@ import org.chromium.content_public.browser.ScreenOrientationDelegate;
 import org.chromium.content_public.browser.ScreenOrientationProvider;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
@@ -101,19 +101,19 @@ public class FullscreenVideoPictureInPictureControllerTest {
 
     private ChromeTabbedActivity mActivity;
     private WebPageStation mPage;
-    private BigBuckPlayerPageFacility mPlayerFacility;
+    private BigBuckPlayerPage mPlayerPage;
 
-    private static class BigBuckPlayerPageFacility extends WebPageFacility {
+    private static class BigBuckPlayerPage extends WebPage {
         public final HtmlElement fullscreenButton = declareHtmlElement("#fullscreen");
     }
 
     @Before
     public void setUp() {
-        mPlayerFacility = new BigBuckPlayerPageFacility();
+        mPlayerPage = new BigBuckPlayerPage();
         mPage =
                 mActivityTestRule.startOnPage(
                         mActivityTestRule.getTestServer().getURL(TEST_PATH),
-                        WebPageStation.newBuilder().withFacility(mPlayerFacility));
+                        WebPageStation.newBuilder().withState(mPlayerPage));
         mActivity = mPage.getActivity();
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
@@ -299,11 +299,11 @@ public class FullscreenVideoPictureInPictureControllerTest {
     }
 
     private void openTestPageInNewTab() {
-        mPlayerFacility = new BigBuckPlayerPageFacility();
+        mPlayerPage = new BigBuckPlayerPage();
         mPage =
                 mPage.openFakeLink(
                         mActivityTestRule.getTestServer().getURL(TEST_PATH),
-                        WebPageStation.newBuilder().withFacility(mPlayerFacility));
+                        WebPageStation.newBuilder().withState(mPlayerPage));
     }
 
     private void exitPipAndFullscreenAndWait() throws Throwable {
@@ -371,7 +371,7 @@ public class FullscreenVideoPictureInPictureControllerTest {
         DOMUtils.waitForMediaPlay(getWebContents(), VIDEO_ID);
 
         // Trigger requestFullscreen() via a click on a button.
-        mPlayerFacility
+        mPlayerPage
                 .fullscreenButton
                 .clickTo()
                 .withTimeout(PIP_TIMEOUT_MS)

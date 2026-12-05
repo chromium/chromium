@@ -42,7 +42,7 @@ import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -71,7 +71,7 @@ public class ApproximateGeolocationTest {
     // counted from the middle of the 200 ms enter fade, which doesn't move the dialog's rect.
     private static final int DIALOG_SETTLE_TIME_MS = 1000;
 
-    private static class ApproximateGeolocationPageFacility extends WebPageFacility {
+    private static class ApproximateGeolocationPage extends WebPage {
         public final HtmlElement getLocationButton = declareHtmlElement("#get-location-button");
         public final HtmlElement preciseGeolocationElement =
                 declareHtmlElement("#geolocation-element-precise");
@@ -81,7 +81,7 @@ public class ApproximateGeolocationTest {
 
     private TestAndroidPermissionDelegate mTestAndroidPermissionDelegate;
     private EmbeddedTestServer mTestServer;
-    private ApproximateGeolocationPageFacility mPageFacility;
+    private ApproximateGeolocationPage mGeolocationPage;
 
     public static class LocationPrecisionParams implements ParameterProvider {
         @Override
@@ -99,11 +99,11 @@ public class ApproximateGeolocationTest {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         setNativeContentSetting();
         setPermissionDelegate();
-        mPageFacility = new ApproximateGeolocationPageFacility();
+        mGeolocationPage = new ApproximateGeolocationPage();
         page =
                 page.loadPageProgrammatically(
                         mTestServer.getURL(TEST_FILE),
-                        WebPageStation.newBuilder().withFacility(mPageFacility));
+                        WebPageStation.newBuilder().withState(mGeolocationPage));
     }
 
     /** Sets native ContentSetting value to ASK for geolocation. */
@@ -169,14 +169,14 @@ public class ApproximateGeolocationTest {
     }
 
     private ModalDialogFacility clickGetLocationButton() {
-        return clickAndWaitForPermissionDialog(mPageFacility.getLocationButton);
+        return clickAndWaitForPermissionDialog(mGeolocationPage.getLocationButton);
     }
 
     private ModalDialogFacility clickGeolocationElement(boolean requestPrecise) {
         return clickAndWaitForPermissionDialog(
                 requestPrecise
-                        ? mPageFacility.preciseGeolocationElement
-                        : mPageFacility.approximateGeolocationElement);
+                        ? mGeolocationPage.preciseGeolocationElement
+                        : mGeolocationPage.approximateGeolocationElement);
     }
 
     /**
