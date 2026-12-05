@@ -6,6 +6,7 @@
 
 #include "base/base_switches.h"
 #include "base/check_deref.h"
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -44,6 +45,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/common/switches.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
 #include "third_party/blink/public/mojom/smart_card/smart_card.mojom.h"
 #include "url/gurl.h"
@@ -355,6 +357,95 @@ class SmartCardTest : public ContentBrowserTest {
  protected:
   base::HistogramTester histogram_tester_;
 };
+
+// Exposes gc() to scripts.
+class SmartCardGcTest : public SmartCardTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    SmartCardTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII(blink::switches::kJavaScriptFlags,
+                                    "--expose-gc");
+  }
+};
+
+// Connections to "Fake reader" and "Another reader" whose transactions are
+// still active when release() disconnects them.
+class ConnectionsWithActiveTransactions {
+ public:
+  // Expects, in sequence, both connections to be made and to begin a
+  // transaction, and then to be disconnected with RESET.
+  void ExpectCalls(FakeSmartCardDelegate& delegate) {
+    MockSmartCardContextFactory& mock_context_factory =
+        delegate.mock_context_factory;
+    delegate.ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver1_);
+    delegate.ExpectHasReaderPermission("Another reader");
+    mock_context_factory.ExpectConnectSharedT1("Another reader",
+                                               connection_receiver2_);
+    mock_connection1_.ExpectBeginTransaction(transaction_receiver1_);
+    mock_connection2_.ExpectBeginTransaction(transaction_receiver2_);
+    for (auto* mock_connection : {&mock_connection1_, &mock_connection2_}) {
+      EXPECT_CALL(*mock_connection, Disconnect(SmartCardDisposition::kReset, _))
+          .WillOnce(RunOnceCallback<1>(
+              SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+    }
+  }
+
+ private:
+  StrictMock<MockSmartCardConnection> mock_connection1_;
+  StrictMock<MockSmartCardConnection> mock_connection2_;
+  mojo::Receiver<SmartCardConnection> connection_receiver1_{&mock_connection1_};
+  mojo::Receiver<SmartCardConnection> connection_receiver2_{&mock_connection2_};
+  StrictMock<MockSmartCardTransaction> mock_transaction1_;
+  StrictMock<MockSmartCardTransaction> mock_transaction2_;
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver1_{
+      &mock_transaction1_};
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver2_{
+      &mock_transaction2_};
+};
+
+// Establishes `window.scContext`, connects it to "Fake reader" and "Another
+// reader", and starts a transaction on each connection. The first transaction
+// callback resolves when the page calls `window.resolveCb1()`, the second one
+// rejects when it calls `window.rejectCb2()`. `window.tx1State` and
+// `window.tx2State` track the startTransaction() promises `window.txPromise1`
+// and `window.txPromise2`.
+constexpr char kStartTwoTransactionsScript[] = R"js(
+  (async () => {
+    window.scContext = await navigator.smartCard.establishContext();
+    const c1 = (await window.scContext.connect(
+        'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+    const c2 = (await window.scContext.connect(
+        'Another reader', 'shared', {preferredProtocols: ['t1']})).connection;
+
+    let entered1;
+    let entered2;
+    const enteredPromise1 = new Promise(r => { entered1 = r; });
+    const enteredPromise2 = new Promise(r => { entered2 = r; });
+
+    window.tx1State = 'pending';
+    window.tx2State = 'pending';
+
+    window.txPromise1 = c1.startTransaction(() => {
+      entered1();
+      return new Promise(r => { window.resolveCb1 = r; });
+    });
+    window.txPromise1.then(
+        () => { window.tx1State = 'resolved'; },
+        e => { window.tx1State = `rejected:${e.name}`; });
+    await enteredPromise1;
+
+    window.txPromise2 = c2.startTransaction(() => {
+      entered2();
+      return new Promise((_, reject) => { window.rejectCb2 = reject; });
+    });
+    window.txPromise2.then(
+        () => { window.tx2State = 'resolved'; },
+        e => { window.tx2State = `rejected:${e.name}`; });
+    await enteredPromise2;
+
+    return 'started';
+  })())js";
 }  // namespace
 
 SmartCardTestContentBrowserClient::SmartCardTestContentBrowserClient() =
@@ -2596,6 +2687,281 @@ class TestReleaseObserver
 };
 }  // namespace
 
+IN_PROC_BROWSER_TEST_F(SmartCardTest, ReleaseWhileContextBusy) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  MockSmartCardConnection mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+
+  TestFuture<SmartCardContext::ListReadersCallback> list_readers_future;
+  TestFuture<SmartCardConnection::StatusCallback> status_future;
+
+  {
+    InSequence s;
+
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+
+    EXPECT_CALL(mock_context_factory, ListReaders(_))
+        .WillOnce([&list_readers_future](
+                      SmartCardContext::ListReadersCallback callback) {
+          list_readers_future.SetValue(std::move(callback));
+        });
+
+    EXPECT_CALL(mock_connection, Status(_))
+        .WillOnce(
+            [&status_future](SmartCardConnection::StatusCallback callback) {
+              status_future.SetValue(std::move(callback));
+            });
+
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+
+    mock_context_factory.ExpectRelease();
+  }
+
+  EXPECT_EQ("busy_during_list", EvalJs(shell(), R"js(
+    (async () => {
+      window.busyMessage =
+          'An operation is already in progress in this smart card context.';
+      window.scContext = await navigator.smartCard.establishContext();
+      window.scConnection = (await window.scContext.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+
+      window.listPromise = window.scContext.listReaders();
+      try {
+        await window.scContext.release();
+        return 'release during listReaders should have rejected';
+      } catch (e) {
+        if (e.name !== 'InvalidStateError' ||
+            !e.message.endsWith(window.busyMessage)) {
+          return `${e.name}: ${e.message}`;
+        }
+      }
+      return 'busy_during_list';
+    })())js"));
+
+  list_readers_future.Take().Run(
+      SmartCardListReadersResult::NewReaders({kFakeReader}));
+
+  EXPECT_EQ("busy_during_status", EvalJs(shell(), R"js(
+    (async () => {
+      const readers = await window.listPromise;
+      if (readers.length !== 1 || readers[0] !== 'Fake reader') {
+        return `unexpected readers: ${readers}`;
+      }
+
+      window.statusPromise = window.scConnection.status();
+      try {
+        await window.scContext.release();
+        return 'release during status should have rejected';
+      } catch (e) {
+        if (e.name !== 'InvalidStateError' ||
+            !e.message.endsWith(window.busyMessage)) {
+          return `${e.name}: ${e.message}`;
+        }
+      }
+      return 'busy_during_status';
+    })())js"));
+
+  status_future.Take().Run(
+      device::mojom::SmartCardStatusResult::NewStatus(SmartCardStatus::New(
+          kFakeReader, SmartCardConnectionState::kSpecific,
+          SmartCardProtocol::kT1, std::vector<uint8_t>({1u, 2u}))));
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      await window.statusPromise;
+      await window.scContext.release();
+      return 'ok';
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, OperationsWhileReleaseInProgress) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  MockSmartCardConnection mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+
+  TestFuture<SmartCardConnection::DisconnectCallback> disconnect_future;
+  TestFuture<
+      mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>>
+      release_future;
+
+  {
+    InSequence s;
+
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce([&disconnect_future](
+                      SmartCardDisposition disposition,
+                      SmartCardConnection::DisconnectCallback callback) {
+          disconnect_future.SetValue(std::move(callback));
+        });
+
+    mock_context_factory.ExpectReleaseAndSaveObserver(release_future);
+  }
+
+  EXPECT_EQ("phase1_ok", EvalJs(shell(), R"js(
+    (async () => {
+      window.scContext = await navigator.smartCard.establishContext();
+      window.scConnection = (await window.scContext.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+
+      window.checkAllBusy = async () => {
+        const busyMsg =
+            'An operation is already in progress in this smart card context.';
+        const ops = [
+          [() => window.scContext.listReaders(), 'listReaders'],
+          [
+            () => window.scContext.getStatusChange(
+                [{readerName: 'Fake reader', currentState: {}}]),
+            'getStatusChange'
+          ],
+          [
+            () => window.scContext.connect(
+                'Fake reader', 'shared', {preferredProtocols: ['t1']}),
+            'connect'
+          ],
+          [() => window.scContext.release(), 'release'],
+          [() => window.scConnection.status(), 'connection.status'],
+        ];
+        for (const [op, label] of ops) {
+          try {
+            await op();
+            return `${label} should have rejected`;
+          } catch (e) {
+            if (e.name !== 'InvalidStateError' ||
+                !e.message.endsWith(busyMsg)) {
+              return `${label}: ${e.name}, ${e.message}`;
+            }
+          }
+        }
+        return null;
+      };
+
+      window.releasePromise = window.scContext.release();
+      const err = await window.checkAllBusy();
+      return err ?? 'phase1_ok';
+    })())js"));
+
+  ASSERT_TRUE(disconnect_future.Wait());
+  disconnect_future.Take().Run(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+  ASSERT_TRUE(release_future.Wait());
+
+  EXPECT_EQ("phase2_ok", EvalJs(shell(), R"js(
+    (async () => {
+      const err = await window.checkAllBusy();
+      return err ?? 'phase2_ok';
+    })())js"));
+
+  mojo::Remote<device::mojom::SmartCardContextReleaseObserver> release_observer(
+      release_future.Take());
+  release_observer->DidRelease(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+
+  EXPECT_EQ("phase3_ok", EvalJs(shell(), R"js(
+    (async () => {
+      await window.releasePromise;
+
+      try {
+        await window.scContext.listReaders();
+        return 'listReaders should have rejected';
+      } catch (e) {
+        if (e.name !== 'InvalidStateError' ||
+            !e.message.endsWith('Context unavailable.')) {
+          return `post-release listReaders: ${e.name}, ${e.message}`;
+        }
+      }
+
+      try {
+        await window.scConnection.status();
+        return 'status should have rejected';
+      } catch (e) {
+        if (e.name !== 'InvalidStateError' ||
+            !e.message.endsWith('Is disconnected.')) {
+          return `post-release status: ${e.name}, ${e.message}`;
+        }
+      }
+
+      return 'phase3_ok';
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, PermissionRevokedDuringRelease) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  StrictMock<MockSmartCardConnection> mock_connection1;
+  StrictMock<MockSmartCardConnection> mock_connection2;
+  mojo::Receiver<SmartCardConnection> connection_receiver1(&mock_connection1);
+  mojo::Receiver<SmartCardConnection> connection_receiver2(&mock_connection2);
+  raw_ptr<content::SmartCardDelegate::PermissionObserver> observer_store =
+      nullptr;
+
+  TestFuture<SmartCardConnection::DisconnectCallback> disconnect_future;
+
+  auto& delegate = GetFakeSmartCardDelegate();
+  EXPECT_CALL(delegate, NotifyLastConnectionLost).Times(1);
+
+  {
+    InSequence s;
+
+    EXPECT_CALL(delegate, AddObserver).WillOnce(SaveArg<1>(&observer_store));
+    delegate.ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver1);
+    delegate.ExpectHasReaderPermission("Another reader");
+    mock_context_factory.ExpectConnectSharedT1("Another reader",
+                                               connection_receiver2);
+
+    EXPECT_CALL(mock_connection1, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(
+            WithArg<1>([&disconnect_future](
+                           SmartCardConnection::DisconnectCallback callback) {
+              disconnect_future.SetValue(std::move(callback));
+            }));
+    EXPECT_CALL(mock_connection2, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+    mock_context_factory.ExpectRelease();
+  }
+
+  EXPECT_EQ("releasing", EvalJs(shell(), R"js(
+    (async () => {
+      window.scContext = await navigator.smartCard.establishContext();
+      window.c1 = (await window.scContext.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+      window.c2 = (await window.scContext.connect(
+          'Another reader', 'shared', {preferredProtocols: ['t1']})).connection;
+      window.releasePromise = window.scContext.release();
+      return 'releasing';
+    })())js"));
+  ASSERT_TRUE(disconnect_future.Wait());
+
+  // The releasing context disconnects its connections itself, so revoking the
+  // permission while the first Disconnect() is in flight doesn't touch them.
+  ASSERT_TRUE(observer_store);
+  CHECK_DEREF(observer_store.get())
+      .OnPermissionRevoked(url::Origin::Create(GetIsolatedContextUrl()));
+
+  disconnect_future.Take().Run(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+  EXPECT_TRUE(ExecJs(shell(), "window.releasePromise"));
+
+  histogram_tester_.ExpectUniqueSample(
+      "SmartCard.ConnectionClosedReason",
+      SmartCardConnectionClosedReason::kSmartCardConnectionClosedDisconnect, 2);
+}
+
 IN_PROC_BROWSER_TEST_F(SmartCardTest, ReleaseDisconnectsOpenConnections) {
   ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
 
@@ -2691,6 +3057,323 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, ReleaseDisconnectsOpenConnections) {
       } catch (e) {
         if (e.name !== 'InvalidStateError') {
           return `txPromise: ${e.name}, ${e.message}`;
+        }
+      }
+
+      return 'ok';
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest,
+                       ReleaseWithActiveTransactionSettlingDuringRelease) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  ConnectionsWithActiveTransactions connections;
+  TestFuture<
+      mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>>
+      release_future;
+
+  {
+    InSequence s;
+
+    connections.ExpectCalls(GetFakeSmartCardDelegate());
+    GetFakeSmartCardDelegate()
+        .mock_context_factory.ExpectReleaseAndSaveObserver(release_future);
+  }
+
+  EXPECT_EQ("started", EvalJs(shell(), kStartTwoTransactionsScript));
+  EXPECT_EQ("releasing", EvalJs(shell(), R"js(
+    window.releasePromise = window.scContext.release();
+    'releasing';
+  )js"));
+
+  ASSERT_TRUE(release_future.Wait());
+
+  EXPECT_EQ("pending,pending", EvalJs(shell(), R"js(
+    (async () => {
+      window.resolveCb1('leave');
+      window.rejectCb2(new Error('boom'));
+      await new Promise(r => setTimeout(r, 0));
+      return `${window.tx1State},${window.tx2State}`;
+    })())js"));
+
+  mojo::Remote<device::mojom::SmartCardContextReleaseObserver> release_observer(
+      release_future.Take());
+  release_observer->DidRelease(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+
+  EXPECT_EQ("rejected:InvalidStateError,rejected:InvalidStateError",
+            EvalJs(shell(), R"js(
+    (async () => {
+      await window.releasePromise;
+      await Promise.allSettled([window.txPromise1, window.txPromise2]);
+      return `${window.tx1State},${window.tx2State}`;
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest,
+                       ReleaseWithActiveTransactionSettlingAfterRelease) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  ConnectionsWithActiveTransactions connections;
+
+  {
+    InSequence s;
+
+    connections.ExpectCalls(GetFakeSmartCardDelegate());
+    GetFakeSmartCardDelegate().mock_context_factory.ExpectRelease();
+  }
+
+  EXPECT_EQ("started", EvalJs(shell(), kStartTwoTransactionsScript));
+
+  // Neither startTransaction() promise may settle before its callback does.
+  EXPECT_EQ("pending,pending", EvalJs(shell(), R"js(
+    (async () => {
+      await window.scContext.release();
+      await new Promise(r => setTimeout(r, 0));
+      return `${window.tx1State},${window.tx2State}`;
+    })())js"));
+
+  EXPECT_EQ("rejected:InvalidStateError,rejected:InvalidStateError",
+            EvalJs(shell(), R"js(
+    (async () => {
+      window.resolveCb1('leave');
+      window.rejectCb2(new Error('boom'));
+      await Promise.allSettled([window.txPromise1, window.txPromise2]);
+      return `${window.tx1State},${window.tx2State}`;
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, ReleaseInsideTransactionCallback) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  StrictMock<MockSmartCardConnection> mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+  StrictMock<MockSmartCardTransaction> mock_transaction;
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver(
+      &mock_transaction);
+
+  {
+    InSequence s;
+
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+    mock_connection.ExpectBeginTransaction(transaction_receiver);
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kReset, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+    mock_context_factory.ExpectRelease();
+  }
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      const context = await navigator.smartCard.establishContext();
+      const connection = (await context.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+
+      let releasePromise;
+      try {
+        await connection.startTransaction(() => {
+          releasePromise = context.release();
+          return releasePromise.then(() => 'leave');
+        });
+        return 'startTransaction() should have rejected';
+      } catch (e) {
+        if (e.name !== 'InvalidStateError') {
+          return `startTransaction(): ${e.name}, ${e.message}`;
+        }
+      }
+
+      await releasePromise;
+      return 'ok';
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardGcTest,
+                       ReleaseWithNeverSettlingTransactionCallback) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  StrictMock<MockSmartCardConnection> mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+  StrictMock<MockSmartCardTransaction> mock_transaction;
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver(
+      &mock_transaction);
+
+  {
+    InSequence s;
+
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+    mock_connection.ExpectBeginTransaction(transaction_receiver);
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kReset, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+    mock_context_factory.ExpectRelease();
+  }
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      window.scContext = await navigator.smartCard.establishContext();
+      const conn = (await window.scContext.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+
+      let entered;
+      const enteredPromise = new Promise(r => { entered = r; });
+      conn.startTransaction(() => {
+        entered();
+        return new Promise(() => {});
+      });
+      await enteredPromise;
+
+      await window.scContext.release();
+      window.connectionRef = new WeakRef(conn);
+      return 'ok';
+    })())js"));
+
+  // The released context, still referenced by `window.scContext`, doesn't keep
+  // the connection alive. Collecting the connection also collects its
+  // startTransaction() promise resolver, which never settles.
+  EXPECT_EQ(true, EvalJs(shell(), R"js(
+    (async () => {
+      await gc({type: 'major', execution: 'async'});
+      return window.connectionRef.deref() === undefined;
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardGcTest, ReleaseKeepsQueuedConnectionsAlive) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  StrictMock<MockSmartCardConnection> mock_connection1;
+  StrictMock<MockSmartCardConnection> mock_connection2;
+  mojo::Receiver<SmartCardConnection> connection_receiver1(&mock_connection1);
+  mojo::Receiver<SmartCardConnection> connection_receiver2(&mock_connection2);
+  StrictMock<MockSmartCardTransaction> mock_transaction2;
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver2(
+      &mock_transaction2);
+
+  TestFuture<SmartCardConnection::DisconnectCallback> disconnect_future;
+
+  {
+    InSequence s;
+
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver1);
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission("Another reader");
+    mock_context_factory.ExpectConnectSharedT1("Another reader",
+                                               connection_receiver2);
+    mock_connection2.ExpectBeginTransaction(transaction_receiver2);
+    EXPECT_CALL(mock_connection1, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(
+            WithArg<1>([&disconnect_future](
+                           SmartCardConnection::DisconnectCallback callback) {
+              disconnect_future.SetValue(std::move(callback));
+            }));
+    EXPECT_CALL(mock_connection2, Disconnect(SmartCardDisposition::kReset, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+    mock_context_factory.ExpectRelease();
+  }
+
+  // The page drops its references to both connections while release() waits
+  // for the first of them to disconnect.
+  EXPECT_EQ("releasing", EvalJs(shell(), R"js(
+    (async () => {
+      window.scContext = await navigator.smartCard.establishContext();
+      const c1 = (await window.scContext.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+      const c2 = (await window.scContext.connect(
+          'Another reader', 'shared', {preferredProtocols: ['t1']})).connection;
+
+      let entered;
+      const enteredPromise = new Promise(r => { entered = r; });
+      c2.startTransaction(() => {
+        entered();
+        return new Promise(() => {});
+      });
+      await enteredPromise;
+
+      window.connectionRef = new WeakRef(c2);
+      window.releasePromise = window.scContext.release();
+      return 'releasing';
+    })())js"));
+  ASSERT_TRUE(disconnect_future.Wait());
+
+  // The release keeps the second connection alive while release() is in
+  // progress, even though the page no longer references it.
+  EXPECT_EQ(true, EvalJs(shell(), R"js(
+    (async () => {
+      await gc({type: 'major', execution: 'async'});
+      return window.connectionRef.deref() !== undefined;
+    })())js"));
+
+  disconnect_future.Take().Run(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+  EXPECT_TRUE(ExecJs(shell(), "window.releasePromise"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, ReleaseWhileConnectionPipesClose) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  StrictMock<MockSmartCardConnection> mock_connection1;
+  StrictMock<MockSmartCardConnection> mock_connection2;
+  StrictMock<MockSmartCardConnection> mock_connection3;
+  mojo::Receiver<SmartCardConnection> connection_receiver1(&mock_connection1);
+  mojo::Receiver<SmartCardConnection> connection_receiver2(&mock_connection2);
+  mojo::Receiver<SmartCardConnection> connection_receiver3(&mock_connection3);
+
+  {
+    InSequence s;
+
+    for (auto* connection_receiver :
+         {&connection_receiver1, &connection_receiver2,
+          &connection_receiver3}) {
+      GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+      mock_context_factory.ExpectConnectFakeReaderSharedT1(
+          *connection_receiver);
+    }
+
+    // Instead of replying, the first connection's pipe closes, and so does the
+    // second connection's before its turn. release() still disconnects the
+    // third connection and releases the context.
+    EXPECT_CALL(mock_connection1, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(WithoutArgs([&connection_receiver1, &connection_receiver2]() {
+          connection_receiver2.reset();
+          connection_receiver1.reset();
+        }));
+    EXPECT_CALL(mock_connection3, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+    mock_context_factory.ExpectRelease();
+  }
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      const context = await navigator.smartCard.establishContext();
+      const connections = [];
+      for (let i = 0; i < 3; ++i) {
+        connections.push((await context.connect(
+            'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection);
+      }
+
+      await context.release();
+
+      for (const [i, connection] of connections.entries()) {
+        try {
+          await connection.status();
+          return `connection ${i}: status() should have rejected`;
+        } catch (e) {
+          if (e.name !== 'InvalidStateError' ||
+              !e.message.endsWith('Is disconnected.')) {
+            return `connection ${i}: ${e.name}, ${e.message}`;
+          }
         }
       }
 
