@@ -14,6 +14,7 @@
 #include <iterator>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
@@ -414,17 +415,74 @@ TEST_P(ReadRegistryStringValueTest, EmptyStringValue) {
   ASSERT_TRUE(string_value.empty());
 }
 
-TEST_P(ReadRegistryStringValueTest, NoWideStringValueTest) {
-  constexpr std::array<char, 3> kNoWideStringValue = {'a', 'b', 'c'};
-  const auto value_size = base::as_byte_span(kNoWideStringValue).size();
-
-  ASSERT_EQ(ERROR_SUCCESS,
-            key_.WriteValue(kValueName, kNoWideStringValue.data(), value_size,
-                            GetValueType()));
+// Tests that an unterminated string followed by a single zero byte (half a
+// terminator) is accepted with the trailing byte ignored.
+TEST_P(ReadRegistryStringValueTest, OddLengthStringWithTrailingZeroByte) {
+  constexpr std::array<uint8_t, 3> kValue = {'a', 0x00, 0x00};
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, kValue.data(),
+                                           kValue.size(), GetValueType()));
 
   std::wstring string_value;
-  ASSERT_EQ(ERROR_INVALID_DATA, key_.ReadValue(kValueName, &string_value));
-  ASSERT_TRUE(string_value.empty());
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValue(kValueName, &string_value));
+  EXPECT_EQ(string_value, L"a");
+}
+
+// Tests that an unterminated string followed by a single non-zero byte is
+// accepted with the trailing byte ignored.
+TEST_P(ReadRegistryStringValueTest, OddLengthStringWithTrailingNonZeroByte) {
+  constexpr std::array<uint8_t, 3> kValue = {'a', 0x00, 0xAC};
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, kValue.data(),
+                                           kValue.size(), GetValueType()));
+
+  std::wstring string_value;
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValue(kValueName, &string_value));
+  EXPECT_EQ(string_value, L"a");
+}
+
+// Tests that a 1-byte value containing a zero byte yields an empty string.
+TEST_P(ReadRegistryStringValueTest, SingleZeroByteValue) {
+  constexpr uint8_t kValue = 0x00;
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, &kValue, sizeof(kValue),
+                                           GetValueType()));
+
+  std::wstring string_value = L"unchanged";
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValue(kValueName, &string_value));
+  EXPECT_TRUE(string_value.empty());
+}
+
+// Tests that a 1-byte value containing a non-zero byte yields an empty string.
+TEST_P(ReadRegistryStringValueTest, SingleNonZeroByteValue) {
+  constexpr uint8_t kValue = 0x61;
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, &kValue, sizeof(kValue),
+                                           GetValueType()));
+
+  std::wstring string_value = L"unchanged";
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValue(kValueName, &string_value));
+  EXPECT_TRUE(string_value.empty());
+}
+
+// Tests that a NUL-terminated empty string followed by a single zero byte
+// yields an empty string.
+TEST_P(ReadRegistryStringValueTest, EmptyStringWithTrailingZeroByte) {
+  constexpr std::array<uint8_t, 3> kValue = {0x00, 0x00, 0x00};
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, kValue.data(),
+                                           kValue.size(), GetValueType()));
+
+  std::wstring string_value = L"unchanged";
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValue(kValueName, &string_value));
+  EXPECT_TRUE(string_value.empty());
+}
+
+// Tests that a NUL-terminated empty string followed by a single non-zero byte
+// yields an empty string.
+TEST_P(ReadRegistryStringValueTest, EmptyStringWithTrailingNonZeroByte) {
+  constexpr std::array<uint8_t, 3> kValue = {0x00, 0x00, 0xAC};
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, kValue.data(),
+                                           kValue.size(), GetValueType()));
+
+  std::wstring string_value = L"unchanged";
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValue(kValueName, &string_value));
+  EXPECT_TRUE(string_value.empty());
 }
 
 TEST_P(ReadRegistryStringValueTest, StringValueWithoutTerminatorTest) {
@@ -498,6 +556,56 @@ INSTANTIATE_TEST_SUITE_P(,  // Empty to simplify gtest output
                            }
                            return "REG_EXPAND_SZ";
                          });
+
+// Tests that an odd-length REG_MULTI_SZ value ending in a single zero byte is
+// accepted with the trailing byte ignored.
+TEST_F(ReadRegistryExtendedStringValueTest, ReadValuesWithTrailingZeroByte) {
+  constexpr std::array<uint8_t, 17> kData = {
+      'f', 0, 'o', 0, 'o', 0, 0, 0, 'b', 0, 'a', 0, 'r', 0, 0, 0, 0x00};
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, kData.data(),
+                                           kData.size(), REG_MULTI_SZ));
+
+  std::vector<std::wstring> values;
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValues(kValueName, &values));
+  EXPECT_THAT(values, ::testing::ElementsAre(L"foo", L"bar"));
+}
+
+// Tests that an odd-length REG_MULTI_SZ value ending in a single non-zero byte
+// is accepted with the trailing byte ignored.
+TEST_F(ReadRegistryExtendedStringValueTest, ReadValuesWithTrailingNonZeroByte) {
+  constexpr std::array<uint8_t, 17> kData = {
+      'f', 0, 'o', 0, 'o', 0, 0, 0, 'b', 0, 'a', 0, 'r', 0, 0, 0, 0xAC};
+  ASSERT_EQ(ERROR_SUCCESS, key_.WriteValue(kValueName, kData.data(),
+                                           kData.size(), REG_MULTI_SZ));
+
+  std::vector<std::wstring> values;
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValues(kValueName, &values));
+  EXPECT_THAT(values, ::testing::ElementsAre(L"foo", L"bar"));
+}
+
+// Tests that a 1-byte REG_MULTI_SZ value containing a zero byte yields an empty
+// vector.
+TEST_F(ReadRegistryExtendedStringValueTest, ReadValuesSingleZeroByte) {
+  constexpr uint8_t kData = 0x00;
+  ASSERT_EQ(ERROR_SUCCESS,
+            key_.WriteValue(kValueName, &kData, sizeof(kData), REG_MULTI_SZ));
+
+  std::vector<std::wstring> values = {L"unchanged"};
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValues(kValueName, &values));
+  EXPECT_TRUE(values.empty());
+}
+
+// Tests that a 1-byte REG_MULTI_SZ value containing a non-zero byte yields an
+// empty vector.
+TEST_F(ReadRegistryExtendedStringValueTest, ReadValuesSingleNonZeroByte) {
+  constexpr uint8_t kData = 0x61;
+  ASSERT_EQ(ERROR_SUCCESS,
+            key_.WriteValue(kValueName, &kData, sizeof(kData), REG_MULTI_SZ));
+
+  std::vector<std::wstring> values = {L"unchanged"};
+  EXPECT_EQ(ERROR_SUCCESS, key_.ReadValues(kValueName, &values));
+  EXPECT_TRUE(values.empty());
+}
 
 namespace {
 

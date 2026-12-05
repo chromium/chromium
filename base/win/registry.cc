@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -369,7 +370,7 @@ LONG RegKey::ReadValue(const wchar_t* name, std::wstring* out_value) const {
   DCHECK(out_value);
   constexpr size_t kMaxStringLength = 1024;
   // Use the one of the other forms of ReadValue if 1024 is too small for you.
-  std::array<wchar_t, kMaxStringLength> raw_value;
+  STACK_UNINITIALIZED std::array<wchar_t, kMaxStringLength> raw_value;
   DWORD type = REG_SZ;
   DWORD size = base::as_byte_span(raw_value).size();
 
@@ -380,10 +381,8 @@ LONG RegKey::ReadValue(const wchar_t* name, std::wstring* out_value) const {
   if (type != REG_EXPAND_SZ && type != REG_SZ) {
     return ERROR_INVALID_DATA;
   }
-  if (size % sizeof(wchar_t) != 0) {
-    // Read bytes are not valid wide characters
-    return ERROR_INVALID_DATA;
-  }
+  // Ignore any trailing partial wchar_t byte, consistent with Windows'
+  // RegQueryValueExW.
   const auto length = size / sizeof(wchar_t);
   if (length == 0) {
     out_value->clear();
@@ -404,7 +403,7 @@ LONG RegKey::ReadValue(const wchar_t* name, std::wstring* out_value) const {
     out_value->assign(raw_value.data(), length_without_terminator);
     return ERROR_SUCCESS;
   }
-  std::array<wchar_t, kMaxStringLength> expanded;
+  STACK_UNINITIALIZED std::array<wchar_t, kMaxStringLength> expanded;
   const auto expanded_length = ExpandEnvironmentStrings(
       raw_value.data(), expanded.data(), expanded.size());
   if (expanded_length == 0) {
@@ -442,7 +441,8 @@ LONG RegKey::ReadValues(const wchar_t* name,
     return ERROR_CANTREAD;
   }
 
-  std::vector<wchar_t> buffer(size / sizeof(wchar_t));
+  // Round up so `buffer` is large enough to hold a trailing partial wchar_t.
+  std::vector<wchar_t> buffer(to_wchar_size(size));
   result = ReadValue(name, buffer.data(), &size, nullptr);
   if (result != ERROR_SUCCESS || size == 0) {
     return result;
@@ -452,7 +452,9 @@ LONG RegKey::ReadValues(const wchar_t* name,
   // Note: This code is paranoid to not read outside of |buf|, in the case where
   // it may not be properly terminated.
   auto entry = buffer.cbegin();
-  auto buffer_end = buffer.cend();
+  // Round down to ignore any trailing partial wchar_t byte, consistent with
+  // Windows' RegQueryValueExW.
+  auto buffer_end = buffer.cbegin() + (size / sizeof(wchar_t));
   while (entry < buffer_end && *entry != '\0') {
     auto entry_end = std::find(entry, buffer_end, '\0');
     values->emplace_back(entry, entry_end);
