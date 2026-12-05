@@ -16,6 +16,10 @@
 
 class GURL;
 
+namespace omnibox {
+class AimEligibilityResponse;
+}  // namespace omnibox
+
 // Routes a composebox query to AI Mode (AIM) or the Search results page (SRP)
 // when `omnibox::kDynamicAimFulfillment` is enabled.
 namespace contextual_search {
@@ -67,6 +71,11 @@ std::optional<SrpInputMode> ParseSrpInputMode(std::string_view name);
 // Returns the `srp_input_mode` param, or `kSingleImage` if missing or
 // invalid.
 SrpInputMode SrpInputModeFromFeatureParams();
+
+// Returns the SRP input mode in `response`, `kAnyCombinationAllTypes` if this
+// client doesn't know it, or `std::nullopt` if the response has none.
+std::optional<SrpInputMode> ServerSrpInputModeFromResponse(
+    const omnibox::AimEligibilityResponse& response);
 
 // Attachment counts by kind.
 struct AttachmentCounts {

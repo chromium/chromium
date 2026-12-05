@@ -5,6 +5,7 @@
 #include "components/contextual_search/input_state_model_routing.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/input_state.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/model_config.pb.h"
 #include "third_party/omnibox_proto/tool_config.pb.h"
 #include "url/gurl.h"
@@ -99,6 +101,23 @@ TEST(InputStateModelRoutingTest, SrpInputModeFromFeatureParams) {
     EXPECT_EQ(SrpInputModeFromFeatureParams(),
               SrpInputMode::kAnyCombinationImagesFiles);
   }
+}
+
+// Tests that the server's SRP input mode is read from the response, a mode
+// unknown to this client allows everything, and a missing mode is unset.
+TEST(InputStateModelRoutingTest, ServerSrpInputModeFromResponse) {
+  omnibox::AimEligibilityResponse response;
+  EXPECT_EQ(ServerSrpInputModeFromResponse(response), std::nullopt);
+
+  response.set_srp_input_mode(
+      omnibox::AimEligibilityResponse::SRP_INPUT_MODE_MULTI_IMAGE);
+  EXPECT_EQ(ServerSrpInputModeFromResponse(response),
+            SrpInputMode::kMultiImage);
+
+  response.set_srp_input_mode(
+      static_cast<omnibox::AimEligibilityResponse::SrpInputMode>(100));
+  EXPECT_EQ(ServerSrpInputModeFromResponse(response),
+            SrpInputMode::kAnyCombinationAllTypes);
 }
 
 // Which attachments can go to SRP in each mode. A mix goes to SRP only if the

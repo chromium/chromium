@@ -20,6 +20,7 @@
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/input_state.h"
 #include "net/base/url_util.h"
+#include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/tool_config.pb.h"
 #include "third_party/omnibox_proto/url_param.pb.h"
 #include "url/gurl.h"
@@ -143,6 +144,18 @@ std::optional<SrpInputMode> ParseSrpInputMode(std::string_view name) {
 SrpInputMode SrpInputModeFromFeatureParams() {
   return ParseSrpInputMode(omnibox::kDynamicAimFulfillmentSrpInputMode.Get())
       .value_or(SrpInputMode::kSingleImage);
+}
+
+std::optional<SrpInputMode> ServerSrpInputModeFromResponse(
+    const omnibox::AimEligibilityResponse& response) {
+  if (!response.has_srp_input_mode()) {
+    return std::nullopt;
+  }
+  if (!omnibox::AimEligibilityResponse::SrpInputMode_IsValid(
+          response.srp_input_mode())) {
+    return SrpInputMode::kAnyCombinationAllTypes;
+  }
+  return static_cast<SrpInputMode>(response.srp_input_mode());
 }
 
 AttachmentCounts CountAttachments(const std::vector<FileInfo>& file_infos,

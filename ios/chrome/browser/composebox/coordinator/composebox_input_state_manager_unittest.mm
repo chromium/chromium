@@ -33,6 +33,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 
 @interface ComposeboxInputStateManager (Testing)
 - (void)didUpdateInputState:(const contextual_search::InputState&)inputState;
@@ -1862,6 +1863,8 @@ class ComposeboxInputStateManagerDynamicAimFulfillmentTest
     ON_CALL(*session_handle_, GetUploadedContextFileInfos())
         .WillByDefault(
             testing::Return(std::vector<contextual_search::FileInfo>()));
+    ON_CALL(*mock_aim_service_, GetMostRecentResponse())
+        .WillByDefault(testing::ReturnRef(aim_eligibility_response_));
 
     omnibox::ModelConfig* model_config = config_.add_model_configs();
     model_config->set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
@@ -1924,6 +1927,7 @@ class ComposeboxInputStateManagerDynamicAimFulfillmentTest
   }
 
   omnibox::SearchboxConfig config_;
+  omnibox::AimEligibilityResponse aim_eligibility_response_;
   ComposeboxInputItemCollection* items_;
 };
 
@@ -1939,6 +1943,32 @@ TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
   EXPECT_FALSE([manager_ willFulfillInAIM]);
   EXPECT_EQ(UIState().activeTool, ComposeboxMode::kRegularSearch);
   EXPECT_EQ(manager_.activeModel, omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
+}
+
+// Tests that the server's SRP input mode is used: with `multi_image`, two
+// images stay in regular search instead of switching to AI Mode.
+TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
+       ServerSrpInputModeKeepsTwoImagesInRegularSearch) {
+  aim_eligibility_response_.set_srp_input_mode(
+      omnibox::AimEligibilityResponse::SRP_INPUT_MODE_MULTI_IMAGE);
+  LoadServerConfig();
+
+  Attach(/*image_count=*/2, /*pdf_count=*/0);
+
+  EXPECT_EQ(manager_.activeToolMode, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_FALSE([manager_ willFulfillInAIM]);
+}
+
+// Tests that without a server SRP input mode, the `single_image` default
+// sends two images to AI Mode.
+TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
+       DefaultSrpInputModeSwitchesTwoImagesToAIMode) {
+  LoadServerConfig();
+
+  Attach(/*image_count=*/2, /*pdf_count=*/0);
+
+  EXPECT_EQ(manager_.activeToolMode, omnibox::ToolMode::TOOL_MODE_AIM);
+  EXPECT_TRUE([manager_ willFulfillInAIM]);
 }
 
 // Tests that attaching a PDF switches to AI Mode with the default model, and
