@@ -29,6 +29,7 @@
 #include "chrome/browser/glic/host/guest_util_internal.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
@@ -658,6 +659,12 @@ void GlicWebClientManager::SetPendingWebClientReceiver(
 void GlicWebClientManager::CreateWebClient(
     mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver) {
   CHECK(host_);
+  if (host_->pending_provider_change() != GlicProviderChange::kNone) {
+    // A pending provider change is fixed for the Host's lifetime and the
+    // relaunch overlay cannot clear in place; do not bind a stale-provider web
+    // client behind it.
+    return;
+  }
   consecutive_guest_canonicalizations_ = 0;
   metrics_->OnWebClientCreated();
   if (delegate_) {

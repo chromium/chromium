@@ -546,14 +546,20 @@ void GlicInvokeHandler::Invoke() {
   // responsive. Unlike a bare connection wait, this fails the invocation if the
   // client never loads instead of hanging until the invocation times out.
   //
-  // A client stopped on the sign-in panel or the provider switch notice is the
+  // A client stopped on a visible user action panel (sign-in panel or provider
+  // switch notice) or relaunch-required panel (pending provider change) is the
   // exception: an invocation that only shows the panel is done at that point,
-  // while one that needs the client waits for the user to act while the panel
-  // is visible (see SignInBehavior and OnTimeout()).
+  // while one that needs the client waits for the user to act on a user action
+  // panel and fails fast on a pending provider change (see
+  // ClientReadyRequirement and OnTimeout()). An invocation that reports the
+  // client connection or waits for the FRE after this also needs the client.
+  const bool needs_ready_client = requires_client_invoke_ ||
+                                  !options_.on_client_connected.is_null() ||
+                                  NeedsFreCompletion();
   tasks.push_back(std::make_unique<WaitForClientReadyTask>(
       instance_->host(),
-      requires_client_invoke_ ? SignInBehavior::kWaits
-                              : SignInBehavior::kCompletes,
+      needs_ready_client ? ClientReadyRequirement::kClientRequired
+                         : ClientReadyRequirement::kShowOnly,
       base::BindOnce(&GlicInvokeHandler::OnError,
                      weak_ptr_factory_.GetWeakPtr())));
   if (options_.on_client_connected) {
@@ -692,9 +698,10 @@ void GlicInvokeHandler::OnSuccess() {
     main_task_->NotifySequenceCompleted(/*success=*/true);
   }
 
-  // A show-only invocation completes when the host stops on the sign-in panel
-  // or the provider switch notice (`SignInBehavior::kCompletes`), leaving the
-  // host in `kError` (`kSignIn` or `kProviderSwitchNotice`).
+  // A show-only invocation completes when the host stops on the sign-in panel,
+  // provider switch notice, or relaunch-required panel
+  // (`ClientReadyRequirement::kShowOnly`), leaving the host in `kError`
+  // (`kSignIn`, `kProviderSwitchNotice`, or `kPendingProviderChange`).
   if (instance_->host().client_load_state() == ClientLoadState::kError &&
       instance_->host().client_load_error_reason().has_value()) {
     metrics_->SetClientLoadErrorReason(
@@ -715,10 +722,10 @@ void GlicInvokeHandler::OnSuccess() {
 
 void GlicInvokeHandler::OnTimeout() {
   // An invocation that needed the client and spent its time on a visible
-  // sign-in panel (SignInBehavior::kWaits) did not run out of time for anything
-  // the product did; the user did not sign in. Report that rather than a
-  // timeout. (Time spent on the provider switch notice is still a kTimeout:
-  // there is no dedicated error for it.)
+  // sign-in panel (`ClientReadyRequirement::kClientRequired`) did not run out
+  // of time for anything the product did; the user did not sign in. Report
+  // that rather than a timeout. (Time spent on the provider switch notice is
+  // still a kTimeout: there is no dedicated error for it.)
   const Host& host = instance_->host();
   OnError(instance_->IsShowing() &&
                   host.client_load_state() == ClientLoadState::kError &&

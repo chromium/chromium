@@ -7,10 +7,10 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
-#include "base/callback_list.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
@@ -28,7 +28,6 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
-#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/glic_enums.h"
@@ -42,8 +41,6 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/glic_provider.h"
-#include "chrome/browser/glic/public/glic_provider_latch_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/glic/test_support/mock_glic_instance.h"
@@ -54,7 +51,6 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/input/native_web_keyboard_event.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/skills/public/skill.h"
 #include "content/public/browser/browser_context.h"
@@ -195,16 +191,17 @@ class GlicWebClientManagerGeicNavigationTest
     : public GlicWebClientManagerHostTest {
  public:
   void SetUp() override {
+    // Configure GEiC through `features::kGeic` rather than overriding only the
+    // latch so the live resolved provider matches the latched provider and
+    // `GlicEnabling::GetPendingProviderChange()` stays `kNone`.
     scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGlicCSPConfig,
+        {{features::kGeic,
+          {{features::kGeicGuestURL.name,
+            std::string(ConfiguredGuestUrlSpec())}}},
+         {features::kGlicCSPConfig,
           {{features::kGlicAllowedOriginsOverride.name, ""},
            {features::kGlicApiAllowedOrigins.name, ""}}}},
         {});
-    create_services_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &GlicWebClientManagerGeicNavigationTest::OnCreateServices,
-                base::Unretained(this)));
     GlicWebClientManagerHostTest::SetUp();
   }
 
@@ -214,18 +211,7 @@ class GlicWebClientManagerGeicNavigationTest
   }
 
  private:
-  void OnCreateServices(content::BrowserContext* context) {
-    base::expected<geic::GeicGuestUrl, geic::GuestUrlError> guest_url =
-        geic::GeicGuestUrl::FromSwitch(ConfiguredGuestUrlSpec(),
-                                       /*allow_any_http_url=*/true);
-    CHECK(guest_url.has_value()) << ConfiguredGuestUrlSpec();
-    GlicProviderLatchFactory::SetProviderForTesting(
-        context, GlicProvider::kGeminiEnterprise,
-        {.guest_url = *std::move(guest_url)});
-  }
-
   base::test::ScopedFeatureList scoped_feature_list_;
-  base::CallbackListSubscription create_services_subscription_;
 };
 
 class GlicWebClientManagerGeicGeminiAgentNavigationTest

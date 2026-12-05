@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -49,6 +50,7 @@
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
+#include "chrome/browser/glic/test_support/structured_metrics_test_util.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -126,56 +128,20 @@ mojom::AdditionalContextPtr CreateMockAdditionalContext(
 }
 
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
-// Returns the value of `metric` on the single structured event named
-// `event_name` recorded so far, or nullopt if there is not exactly one such
-// event or it lacks the metric.
-std::optional<int> GetSingleStructuredMetric(
-    metrics::structured::TestStructuredMetricsRecorder& recorder,
-    std::string_view event_name,
-    std::string_view metric) {
-  const metrics::structured::Event* found = nullptr;
-  for (const auto& event : recorder.GetEvents()) {
-    if (event.event_name() != event_name) {
-      continue;
-    }
-    if (found) {
-      return std::nullopt;
-    }
-    found = &event;
-  }
-  if (!found) {
-    return std::nullopt;
-  }
-  auto it = found->metric_values().find(std::string(metric));
-  if (it == found->metric_values().end()) {
-    return std::nullopt;
-  }
-  // int metrics are stored as strings; enum metrics as ints.
-  const base::Value& value = it->second.value;
-  if (value.is_int()) {
-    return value.GetInt();
-  }
-  int result = 0;
-  if (value.is_string() && base::StringToInt(value.GetString(), &result)) {
-    return result;
-  }
-  return std::nullopt;
-}
-
-std::optional<int> GetInvokeStartedMetric(
+std::optional<int64_t> GetInvokeStartedMetric(
     metrics::structured::TestStructuredMetricsRecorder& recorder,
     std::string_view metric) {
-  return GetSingleStructuredMetric(
-      recorder,
+  return GetSingleEventIntMetric(
+      recorder.GetEvents(),
       metrics::structured::events::v2::glic::InvokeStarted().event_name(),
       metric);
 }
 
-std::optional<int> GetInvokeTerminatedMetric(
+std::optional<int64_t> GetInvokeTerminatedMetric(
     metrics::structured::TestStructuredMetricsRecorder& recorder,
     std::string_view metric) {
-  return GetSingleStructuredMetric(
-      recorder,
+  return GetSingleEventIntMetric(
+      recorder.GetEvents(),
       metrics::structured::events::v2::glic::InvokeTerminated().event_name(),
       metric);
 }
@@ -4118,7 +4084,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
 // When the panel is hidden (`!instance->IsShowing()`), no sign-in UI is shown
 // to the user, so `ClientLoadErrorReason::kSignIn` must fail immediately with
 // `GlicInvokeError::kClientLoadError` instead of stalling for `timeout` via
-// `SignInBehavior::kWaits`.
+// `ClientReadyRequirement::kClientRequired`.
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
                        HiddenInvokeFailsImmediatelyWhenClientNeedsSignIn) {
   InvalidateAccount(GetProfile());
@@ -4153,11 +4119,11 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
                                       GlicInvokeError::kClientLoadError, 1);
 }
 
-// Show-only invocations (`SignInBehavior::kCompletes`) targeting an inactive
-// background tab leave the side panel hidden (`!instance->IsShowing()`), so
-// `ClientLoadErrorReason::kSignIn` must fail with `kClientLoadError` rather
-// than falsely completing without either a loaded client or a visible sign-in
-// panel.
+// Show-only invocations (`ClientReadyRequirement::kShowOnly`) targeting an
+// inactive background tab leave the side panel hidden
+// (`!instance->IsShowing()`), so `ClientLoadErrorReason::kSignIn` must fail
+// with `kClientLoadError` rather than falsely completing without either a
+// loaded client or a visible sign-in panel.
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
                        InactiveTabShowOnlyInvokeFailsWhenClientNeedsSignIn) {
   InvalidateAccount(GetProfile());

@@ -4,31 +4,45 @@
 
 #include "chrome/browser/glic/public/glic_provider_change.h"
 
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/scoped_observation.h"
 #include "base/test/gmock_expected_support.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/values.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
+#include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
+#include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
+#include "chrome/browser/glic/service/metrics/glic_invoke_metrics.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
+#include "chrome/browser/glic/test_support/structured_metrics_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "components/metrics/structured/buildflags/buildflags.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -42,6 +56,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+#include "components/metrics/structured/structured_events.h"
+#include "components/metrics/structured/test/test_structured_metrics_recorder.h"
+#endif
 
 namespace glic {
 namespace {
@@ -400,5 +419,248 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeicBrowserTest,
       mojom::ErrorPanelType::kPendingProviderChangeGeicToOtherGeic, instance));
 }
 
+// A pending provider change is not a failed client load: a show-only
+// invocation is done once the visible relaunch-required panel is up, with
+// kPendingProviderChange recorded as the client load error reason.
+IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
+                       ShowOnlyInvokeSucceedsOnRelaunchPanel) {
+  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
+
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::HistogramTester histogram_tester;
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+  metrics::structured::TestStructuredMetricsRecorder recorder;
+  recorder.Initialize();
+#endif
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_TRUE(instance->IsShowing());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kPendingProviderChange);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2",
+                                      GlicInvokeResult::kSuccess, 1);
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+  const std::string event_name =
+      metrics::structured::events::v2::glic::InvokeTerminated().event_name();
+  EXPECT_EQ(GetSingleEventIntMetric(recorder.GetEvents(), event_name,
+                                    "ClientLoadState"),
+            static_cast<int64_t>(metrics::structured::events::v2::glic::
+                                     GlicClientLoadState::LOAD_ERROR));
+  EXPECT_EQ(GetSingleEventIntMetric(recorder.GetEvents(), event_name,
+                                    "ClientLoadErrorReason"),
+            static_cast<int64_t>(
+                metrics::structured::events::v2::glic::
+                    GlicClientLoadErrorReason::PENDING_PROVIDER_CHANGE));
+#endif
+}
+
+// Unlike the sign-in panel, a pending provider change cannot clear without a
+// relaunch, so an invocation that needs the client fails fast instead of
+// waiting until timeout.
+IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
+                       InvokeWithPromptFailsFastOnRelaunchPanel) {
+  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
+
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.prompts = {"a prompt"};
+  options.timeout = base::Minutes(5);
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kClientLoadError);
+  EXPECT_FALSE(success_future.IsReady());
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kPendingProviderChange);
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2",
+                                      GlicInvokeError::kClientLoadError, 1);
+}
+
+// An invocation that asks to be notified when the client connects must not
+// complete on the relaunch panel and falsely report a client connection.
+IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
+                       InvokeWaitingForClientConnectedFailsOnRelaunchPanel) {
+  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
+
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::test::TestFuture<base::WeakPtr<GlicInstance>> connected_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.timeout = base::Minutes(5);
+  options.on_client_connected = connected_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kClientLoadError);
+  EXPECT_FALSE(connected_future.IsReady());
+}
+
+// An invocation that waits for FRE completion cannot complete on a relaunch
+// panel, so it fails fast instead of hanging in WaitForFreCompletionTask until
+// timeout.
+IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
+                       InvokeWaitingForFreCompletionFailsFastOnRelaunchPanel) {
+  SetFRECompletion(profile(), prefs::FreStatus::kNotStarted);
+  ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
+  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
+
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.fre_completion_wait_mode = FreCompletionWaitMode::kAlways;
+  options.timeout = base::Minutes(5);
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kClientLoadError);
+  EXPECT_FALSE(success_future.IsReady());
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kPendingProviderChange);
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2",
+                                      GlicInvokeError::kClientLoadError, 1);
+}
+
+// When the panel is hidden (e.g. targeting an inactive background tab), no
+// relaunch UI is visible to the user, so even a show-only invocation fails.
+IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
+                       HiddenShowOnlyInvokeFailsOnRelaunchPanel) {
+  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
+
+  tabs::TabInterface* inactive_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(CreateUserInitiatedTab(GURL(url::kAboutBlankURL)));
+  ASSERT_NE(GetTabListInterface()->GetActiveTab(), inactive_tab);
+
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*inactive_tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kClientLoadError);
+  EXPECT_FALSE(success_future.IsReady());
+}
+
+// Adopting a warmed container whose stale-provider web client is ready to bind
+// must not connect that client when the host has a pending provider change:
+// the host stays in kError (kPendingProviderChange), a show-only invocation
+// succeeds with ClientLoadState=LOAD_ERROR and PENDING_PROVIDER_CHANGE, and a
+// subsequent prompt invocation fails fast with kClientLoadError.
+IN_PROC_BROWSER_TEST_F(
+    GlicProviderChangeFromGeminiBrowserTest,
+    WarmedContainerDoesNotConnectStaleClientOnRelaunchPanel) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * first_instance,
+                       OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(first_instance));
+
+  GlicWebContentsWarmingPool& pool =
+      coordinator().GetWebContentsWarmingPoolForTesting();
+  ASSERT_TRUE(pool.MaybeStartWarming(GlicWarmingTrigger::kStartup));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    GlicWebContentsManager* container = pool.GetWarmedContainerForTesting();
+    return container && container->web_client_manager()
+                            .has_pending_web_client_receiver_for_testing();
+  }));
+  GlicWebContentsManager* warmed = pool.GetWarmedContainerForTesting();
+  ASSERT_TRUE(warmed);
+
+  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
+
+  ASSERT_TRUE(CreateUserInitiatedTab(GURL(url::kAboutBlankURL)));
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+
+  base::HistogramTester histogram_tester;
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+  metrics::structured::TestStructuredMetricsRecorder recorder;
+  recorder.Initialize();
+#endif
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(warmed, instance->host().contents_manager());
+  EXPECT_FALSE(instance->host().IsWebClientConnected());
+  EXPECT_FALSE(warmed->web_client_manager().HasActiveOrPendingWebClient());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kPendingProviderChange);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2",
+                                      GlicInvokeResult::kSuccess, 1);
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+  const std::string event_name =
+      metrics::structured::events::v2::glic::InvokeTerminated().event_name();
+  EXPECT_EQ(GetSingleEventIntMetric(recorder.GetEvents(), event_name,
+                                    "ClientLoadState"),
+            static_cast<int64_t>(metrics::structured::events::v2::glic::
+                                     GlicClientLoadState::LOAD_ERROR));
+  EXPECT_EQ(GetSingleEventIntMetric(recorder.GetEvents(), event_name,
+                                    "ClientLoadErrorReason"),
+            static_cast<int64_t>(
+                metrics::structured::events::v2::glic::
+                    GlicClientLoadErrorReason::PENDING_PROVIDER_CHANGE));
+#endif
+
+  // An invocation that needs the client still fails fast rather than using the
+  // stale warmed container.
+  base::test::TestFuture<void> prompt_success_future;
+  base::test::TestFuture<GlicInvokeError> prompt_error_future;
+  GlicInvokeOptions prompt_options(Target(*tab),
+                                   mojom::InvocationSource::kTopChromeButton);
+  prompt_options.prompts = {"a prompt"};
+  prompt_options.timeout = base::Minutes(5);
+  prompt_options.on_success = prompt_success_future.GetCallback();
+  prompt_options.on_error = prompt_error_future.GetCallback();
+  coordinator().Invoke(std::move(prompt_options));
+
+  EXPECT_EQ(prompt_error_future.Get(), GlicInvokeError::kClientLoadError);
+  EXPECT_FALSE(prompt_success_future.IsReady());
+}
 }  // namespace
 }  // namespace glic

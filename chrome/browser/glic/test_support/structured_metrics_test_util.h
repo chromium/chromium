@@ -13,6 +13,7 @@
 #include "components/metrics/structured/buildflags/buildflags.h"
 
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+#include "base/containers/span.h"
 #include "components/metrics/structured/event.h"
 #include "components/metrics/structured/structured_metrics_client.h"
 
@@ -42,6 +43,14 @@ class ScopedStructuredEventCapture
 // encoded as kLong, i.e. a stringified int64, and enums as int.
 std::optional<int64_t> GetIntMetric(const metrics::structured::Event& event,
                                     std::string_view metric_name);
+
+// Returns the value of `metric_name` on the single event named `event_name` in
+// `events`, or nullopt if there is not exactly one matching event or it lacks
+// the metric.
+std::optional<int64_t> GetSingleEventIntMetric(
+    base::span<const metrics::structured::Event> events,
+    std::string_view event_name,
+    std::string_view metric_name);
 
 }  // namespace glic
 

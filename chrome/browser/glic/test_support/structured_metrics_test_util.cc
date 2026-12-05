@@ -58,6 +58,26 @@ std::optional<int64_t> GetIntMetric(const metrics::structured::Event& event,
   return std::nullopt;
 }
 
+std::optional<int64_t> GetSingleEventIntMetric(
+    base::span<const metrics::structured::Event> events,
+    std::string_view event_name,
+    std::string_view metric_name) {
+  const metrics::structured::Event* found = nullptr;
+  for (const auto& event : events) {
+    if (event.event_name() != event_name) {
+      continue;
+    }
+    if (found) {
+      return std::nullopt;
+    }
+    found = &event;
+  }
+  if (!found) {
+    return std::nullopt;
+  }
+  return GetIntMetric(*found, metric_name);
+}
+
 }  // namespace glic
 
 #endif  // BUILDFLAG(STRUCTURED_METRICS_ENABLED)
