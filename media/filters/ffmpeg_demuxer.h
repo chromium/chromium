@@ -336,8 +336,8 @@ class MEDIA_EXPORT FFmpegDemuxer : public Demuxer {
   void SeekInternal(base::TimeDelta time,
                     base::OnceCallback<void(int)> seek_cb);
 
-  // If `packet` is for a timed metadata track, cache it in `metadata_tracks_`
-  // and return true. Otherwise return false.
+  // If `packet` is for a timed metadata track and has a valid time range, cache
+  // it in `metadata_tracks_` and return true. Otherwise return false.
   bool CacheMetadataPacket(const AVPacket& packet);
 
   // Tells the streams that reference the timed metadata track carried by the
