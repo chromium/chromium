@@ -116,6 +116,12 @@ class ToolController {
   void ResetSkippedWaitsCount();
   size_t TakeSkippedWaitsCount();
 
+  // Total time spent waiting for page stability (every
+  // `SettlePendingObservation()` wait, including a bundle's single shared wait)
+  // since the last reset. A wait still in progress is not included.
+  void ResetTotalStabilizationWait();
+  base::TimeDelta TakeTotalStabilizationWait();
+
   static std::string StateToString(State state);
 
  private:
@@ -131,6 +137,8 @@ class ToolController {
   void PostValidate(mojom::ActionResultPtr result);
   void PostUpdateTask(mojom::ActionResultPtr result);
   void PostInvokeTool(ToolResult tool_result);
+  void StartStabilizationWaitTimer();
+  void StopStabilizationWaitTimer();
   void OnPendingObservationSettled(
       ActorSurfaceHandle actor_surface,
       base::OnceClosure callback,
@@ -206,6 +214,12 @@ class ToolController {
   size_t skipped_waits_count_ = 0;
   // See `DidRecordBundleBoundaryReason()`. Reset when the next tool is created.
   bool recorded_bundle_boundary_reason_ = false;
+
+  // Start of the stabilization wait in progress (null if none), and the total
+  // of finished waits since the last reset. A wait restarted after a
+  // navigation keeps its original start time.
+  base::TimeTicks stabilization_wait_start_time_;
+  base::TimeDelta total_stabilization_wait_;
 
   // ActorTask indirectly owns `this`.
   raw_ptr<ActorTask> task_;

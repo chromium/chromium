@@ -189,6 +189,12 @@ class FakePageStabilityMonitor
     on_next_wait_held_ = std::move(on_held);
   }
 
+  // Reports the page as stable for a wait held by HoldNextWait().
+  void ReleaseHeldWait() {
+    CHECK(held_callback_);
+    std::move(held_callback_).Run();
+  }
+
   const std::vector<base::TimeDelta>& observation_delays() const {
     return observation_delays_;
   }
@@ -2594,6 +2600,42 @@ class ExecutionEngineStabilizeOncePerBundleTest : public ExecutionEngineTest {
  private:
   base::test::ScopedFeatureList bundle_feature_list_;
 };
+
+TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
+       TotalStabilizationWaitIsRecordedPerTurn) {
+  constexpr char kTotalWaitHistogram[] =
+      "Actor.ExecutionEngine.Act.TotalStabilizationWait";
+
+  // A turn whose actions don't wait for page stabilization records 0.
+  {
+    std::unique_ptr<ToolRequest> non_page = std::make_unique<FakeToolRequest>(
+        base::BindOnce([](DeprecatedToolCallback callback) {
+          std::move(callback).Run(MakeOkResult());
+        }),
+        base::OnceClosure());
+    ActResultFuture result;
+    task_->Act(ToRequestList(std::move(non_page)), result.GetCallback());
+    ExpectOkResult(result);
+    histograms_.ExpectUniqueTimeSample(kTotalWaitHistogram, base::TimeDelta(),
+                                       1);
+  }
+
+  // A bundle's single combined wait is counted for the whole time it is held.
+  base::RunLoop held_loop;
+  fake_chrome_render_frame_.page_stability_monitor().HoldNextWait(
+      held_loop.QuitClosure());
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                           MakeBundleClickRequest(base::Seconds(2))),
+             result.GetCallback());
+  held_loop.Run();
+  task_environment()->FastForwardBy(base::Seconds(3));
+  fake_chrome_render_frame_.page_stability_monitor().ReleaseHeldWait();
+  ExpectOkResult(result);
+  histograms_.ExpectTotalCount(kTotalWaitHistogram, 2);
+  EXPECT_GE(histograms_.GetTotalSum(kTotalWaitHistogram),
+            base::Seconds(3).InMilliseconds());
+}
 
 TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
        WaitsOnceAtEndOfPageActionBundle) {

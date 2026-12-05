@@ -122,6 +122,11 @@ void RecordActionResultCodePerAction(
                            std::to_underlying(action_result_code));
 }
 
+void RecordActTotalStabilizationWait(base::TimeDelta total_wait) {
+  base::UmaHistogramMediumTimes(
+      "Actor.ExecutionEngine.Act.TotalStabilizationWait", total_wait);
+}
+
 void RecordActionResultCodeAfterSkippedWait(
     actor::mojom::ActionResultCode action_result_code) {
   base::UmaHistogramSparse(

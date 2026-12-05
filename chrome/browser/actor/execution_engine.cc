@@ -1545,6 +1545,7 @@ void ExecutionEngine::Act(std::vector<std::unique_ptr<ToolRequest>>&& requests,
   observation_strategy_ = TabObservationStrategy();
   act_action_count_ = requests.size();
   tool_controller_->ResetSkippedWaitsCount();
+  tool_controller_->ResetTotalStabilizationWait();
 
   dispatchers_.push(std::make_unique<BaseDispatcher>(std::move(requests)));
   ProcessNextFromDispatcher();
@@ -2125,6 +2126,8 @@ void ExecutionEngine::CompleteActCall(
   if (base::FeatureList::IsEnabled(kActorStabilizeOncePerBundle)) {
     RecordActorBundleSkippedWaits(skipped_waits);
   }
+  RecordActTotalStabilizationWait(
+      tool_controller_->TakeTotalStabilizationWait());
   observation_strategy_.Lock();
   PostTaskForActCallback(std::move(act_callback_),
                          std::move(*completed_results_),

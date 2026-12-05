@@ -329,6 +329,7 @@ void ToolController::Pause() {
 }
 
 void ToolController::Cancel() {
+  StopStabilizationWaitTimer();
   pending_observation_.reset();
   if (settling_delayer_) {
     settling_delayer_.reset();
@@ -341,6 +342,7 @@ void ToolController::ResetActiveTool() {
   // Only cancel callbacks and states if the tool has been created.
   if (state_ != State::kInit && state_ != State::kReady) {
     weak_ptr_factory_.InvalidateWeakPtrs();
+    StopStabilizationWaitTimer();
     settling_delayer_.reset();
     deferred_observation_.reset();
     if (active_state_) {
@@ -512,6 +514,7 @@ void ToolController::SettlePendingObservation(base::OnceClosure callback) {
                 task_->id(), "ToolController Settling Observation", {});
   settling_delayer_ = std::move(pending.delayer);
   settling_delayer_->SetStartDelay(pending.start_delay);
+  StartStabilizationWaitTimer();
   settling_delayer_->Wait(
       *actor_surface,
       base::BindOnce(&ToolController::OnPendingObservationSettled,
@@ -545,8 +548,31 @@ void ToolController::OnPendingObservationSettled(
     return;
   }
 
+  StopStabilizationWaitTimer();
   settling_delayer_.reset();
   std::move(callback).Run();
+}
+
+void ToolController::ResetTotalStabilizationWait() {
+  total_stabilization_wait_ = base::TimeDelta();
+}
+
+base::TimeDelta ToolController::TakeTotalStabilizationWait() {
+  return std::exchange(total_stabilization_wait_, base::TimeDelta());
+}
+
+void ToolController::StartStabilizationWaitTimer() {
+  CHECK(stabilization_wait_start_time_.is_null());
+  stabilization_wait_start_time_ = base::TimeTicks::Now();
+}
+
+void ToolController::StopStabilizationWaitTimer() {
+  if (stabilization_wait_start_time_.is_null()) {
+    return;
+  }
+  total_stabilization_wait_ +=
+      base::TimeTicks::Now() -
+      std::exchange(stabilization_wait_start_time_, base::TimeTicks());
 }
 
 mojom::ActionResultPtr ToolController::ValidateTarget(const Tool& tool) const {

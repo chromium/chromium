@@ -81,6 +81,9 @@ enum class ActorBundleBoundaryReason {
 
 void RecordActorBundleBoundaryReason(ActorBundleBoundaryReason reason);
 
+// Records the total stabilization wait time of one Act() turn.
+void RecordActTotalStabilizationWait(base::TimeDelta total_wait);
+
 // Records histograms tracking the total visible and non-visible durations of an
 // ActorTask while in an actor-controlled state upon completion or cancellation.
 //

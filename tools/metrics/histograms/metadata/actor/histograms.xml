@@ -331,6 +331,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Actor.ExecutionEngine.Act.TotalStabilizationWait" units="ms"
+    expires_after="2027-06-01">
+  <owner>ndestin@google.com</owner>
+  <owner>weiguo@google.com</owner>
+  <owner>yuhengh@google.com</owner>
+  <owner>chrome-synapse-team@google.com</owner>
+  <summary>
+    Total time spent waiting for the page to stabilize
+    (ObservationDelayController waits) during one ExecutionEngine::Act() turn, a
+    set of actions. Includes per-action waits and the single combined wait of
+    each page-action bundle (ActorStabilizeOncePerBundle). A wait restarted
+    after a navigation counts as one continuous wait; a wait cut short by cancel
+    or pause counts up to the cancel. Recorded once when Act() completes, in
+    both experiment arms; turns with no waits record 0.
+  </summary>
+</histogram>
+
 <histogram name="Actor.ExecutionEngine.Action.ResultCode"
     enum="ActionResultCode" expires_after="2027-04-18">
   <owner>kmg@google.com</owner>
