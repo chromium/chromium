@@ -14,7 +14,6 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/types/expected.h"
@@ -22,7 +21,6 @@
 #include "chrome/browser/apps/app_service/app_registry_cache_waiter.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -64,31 +62,12 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #endif
 
-class IntentChipButtonBrowserTest
-    : public web_app::WebAppNavigationBrowserTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion>,
-      public IntentChipButtonTestBase {
+class IntentChipButtonBrowserTest : public web_app::WebAppNavigationBrowserTest,
+                                    public IntentChipButtonTestBase {
  public:
-  IntentChipButtonBrowserTest() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
-
-    scoped_feature_list_.InitWithFeaturesAndParameters(features_to_enable, {});
-  }
-
-  bool LinkCapturingEnabledByDefault() const {
-    return GetParam() == apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
-  }
-
   void SetUpOnMainThread() override {
     web_app::WebAppNavigationBrowserTest::SetUpOnMainThread();
     InstallTestWebApp();
-    if (!LinkCapturingEnabledByDefault()) {
-      CHECK_EQ(
-          apps::test::EnableLinkCapturingByUser(profile(), test_web_app_id()),
-          base::ok());
-    }
   }
 
   void TearDownOnMainThread() override {
@@ -168,21 +147,13 @@ class IntentChipButtonBrowserTest
         web_app::test::InstallWebApp(profile(), std::move(web_app_info));
     DCHECK(!overlapping_app_id_.empty());
     apps::AppReadinessWaiter(profile(), overlapping_app_id_).Await();
-    if (!LinkCapturingEnabledByDefault()) {
-      CHECK_EQ(
-          apps::test::EnableLinkCapturingByUser(profile(), overlapping_app_id_),
-          base::ok());
-    }
   }
 
  protected:
   webapps::AppId overlapping_app_id_;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentChipButtonBrowserTest,
                        NavigationToInScopeLinkShowsIntentChipAndLaunchesApp) {
   const GURL in_scope_url =
       embedded_https_test_server().GetURL(GetAppUrlHost(), GetInScopeUrlPath());
@@ -203,7 +174,7 @@ IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest,
   ASSERT_EQ(app_browser->GetType(), BrowserWindowInterface::Type::TYPE_APP);
 }
 
-IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentChipButtonBrowserTest,
                        NavigationToOutOfScopeLinkDoesNotShowsIntentChip) {
   const GURL out_of_scope_url = embedded_https_test_server().GetURL(
       GetAppUrlHost(), GetOutOfScopeUrlPath());
@@ -211,7 +182,7 @@ IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest,
   EXPECT_FALSE(GetIntentChip(browser()).GetVisible());
 }
 
-IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentChipButtonBrowserTest,
                        ShowsIntentChipExpandedForPreferredApp) {
   const GURL in_scope_url =
       embedded_https_test_server().GetURL(GetAppUrlHost(), GetInScopeUrlPath());
@@ -250,7 +221,7 @@ IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest,
 #if BUILDFLAG(IS_CHROMEOS)
 // Using the Intent Chip for an app which is set as preferred should launch
 // directly into the app. Preferred apps are only available on ChromeOS.
-IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest, OpensAppForPreferredApp) {
+IN_PROC_BROWSER_TEST_F(IntentChipButtonBrowserTest, OpensAppForPreferredApp) {
   apps_util::SetSupportedLinksPreferenceAndWait(profile(), test_web_app_id());
 
   const GURL in_scope_url =
@@ -267,27 +238,9 @@ IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserTest, OpensAppForPreferredApp) {
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    IntentChipButtonBrowserTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    [](const auto& param_info) {
-      return IntentChipButtonTestBase::GenerateIntentChipTestName(param_info);
-    });
-
-class IntentChipButtonBrowserUiTest
-    : public UiBrowserTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion>,
-      public IntentChipButtonTestBase {
+class IntentChipButtonBrowserUiTest : public UiBrowserTest,
+                                      public IntentChipButtonTestBase {
  public:
-  IntentChipButtonBrowserUiTest() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
-
-    scoped_feature_list_.InitWithFeaturesAndParameters(features_to_enable, {});
-  }
 
   // UiBrowserTest:
   void ShowUi(const std::string& name) override {
@@ -338,23 +291,10 @@ class IntentChipButtonBrowserUiTest
   }
 
   void WaitForUserDismissal() override {}
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(IntentChipButtonBrowserUiTest, InvokeUi_default) {
-  ShowAndVerifyUi();
-}
-
-// Only run this test once with the parameterization that should be the
-// "default" release for navigation capturing per OS.
 // TODO(crbug.com/502643915): Edit the test to only consider the relevant
 // region.
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    IntentChipButtonBrowserUiTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    [](const auto& param_info) {
-      return IntentChipButtonTestBase::GenerateIntentChipTestName(param_info);
-    });
+IN_PROC_BROWSER_TEST_F(IntentChipButtonBrowserUiTest, InvokeUi_default) {
+  ShowAndVerifyUi();
+}

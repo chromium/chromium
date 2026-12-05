@@ -5,12 +5,13 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_LOCATION_BAR_INTENT_CHIP_BUTTON_TEST_BASE_H_
 #define CHROME_BROWSER_UI_VIEWS_LOCATION_BAR_INTENT_CHIP_BUTTON_TEST_BASE_H_
 
-#include <string>
-
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 
 class BrowserWindowInterface;
+
+namespace testing {
+class AssertionResult;
+}
 
 class IntentChipButtonTestBase {
  public:
@@ -27,10 +28,6 @@ class IntentChipButtonTestBase {
   testing::AssertionResult WaitForPageActionButtonVisible(
       BrowserWindowInterface* browser) const;
 
-  // Function to generate test names for IntentChipButton tests.
-  static std::string GenerateIntentChipTestName(
-      const testing::TestParamInfo<apps::test::LinkCapturingFeatureVersion>&
-          param_info);
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_LOCATION_BAR_INTENT_CHIP_BUTTON_TEST_BASE_H_

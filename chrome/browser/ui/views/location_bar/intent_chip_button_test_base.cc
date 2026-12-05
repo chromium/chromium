@@ -32,9 +32,3 @@ IntentChipButtonTestBase::WaitForPageActionButtonVisible(
   return is_view_visible ? testing::AssertionSuccess()
                          : testing::AssertionFailure();
 }
-
-std::string IntentChipButtonTestBase::GenerateIntentChipTestName(
-    const testing::TestParamInfo<apps::test::LinkCapturingFeatureVersion>&
-        param_info) {
-  return apps::test::ToString(param_info.param) + "_page_action_on";
-}

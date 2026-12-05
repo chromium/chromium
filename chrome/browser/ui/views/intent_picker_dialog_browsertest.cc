@@ -7,9 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
@@ -20,7 +18,6 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/intent_picker_bubble_view.h"
-#include "chrome/browser/ui/views/location_bar/intent_chip_button_test_base.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/base/models/image_model.h"
@@ -82,19 +79,8 @@ IN_PROC_BROWSER_TEST_F(IntentPickerDialogTest, MAYBE_InvokeUi_default) {
   ShowAndVerifyUi();
 }
 
-class IntentPickerDialogGridViewTest
-    : public IntentPickerDialogTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion>,
-      public IntentChipButtonTestBase {
+class IntentPickerDialogGridViewTest : public IntentPickerDialogTest {
  public:
-  IntentPickerDialogGridViewTest() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
-
-    feature_list_.InitWithFeaturesAndParameters(features_to_enable, {});
-  }
-
   void ShowUi(const std::string& name) override {
     IntentPickerDialogTest::ShowUi(name);
 
@@ -109,21 +95,9 @@ class IntentPickerDialogGridViewTest
     event_generator.MoveMouseTo(button->GetBoundsInScreen().CenterPoint());
     event_generator.ClickLeftButton();
   }
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(IntentPickerDialogGridViewTest, InvokeUi_default) {
+IN_PROC_BROWSER_TEST_F(IntentPickerDialogGridViewTest, InvokeUi_default) {
   set_baseline("5428271");
   ShowAndVerifyUi();
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    IntentPickerDialogGridViewTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    [](const testing::TestParamInfo<apps::test::LinkCapturingFeatureVersion>&
-           info) {
-      return IntentChipButtonTestBase::GenerateIntentChipTestName(info);
-    });
