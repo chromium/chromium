@@ -8,7 +8,6 @@
 #include <gbm.h>
 #include <xf86drmMode.h>
 
-#include <algorithm>
 #include <memory>
 
 #include "base/containers/flat_set.h"
@@ -91,15 +90,13 @@ bool GbmPixmapWayland::InitializeBuffer(
     // creation without modifiers, and leave the choices to driver.
     if (!gbm_bo_ && buffer_manager_->AllowsImplicitModifierForFormat(format)) {
       gbm_bo_ = gbm_device->CreateBuffer(fourcc_format, size, gbm_flags);
-      // The driver may report a modifier for the implicitly allocated buffer
-      // (e.g. `DRM_FORMAT_MOD_LINEAR`) that the compositor did not advertise.
-      // Such a buffer must be submitted with `DRM_FORMAT_MOD_INVALID`, which
-      // the compositor advertised, or it may reject the buffer.
-      if (gbm_bo_ &&
-          !std::ranges::contains(buffer_manager_->GetModifiersForFormat(format),
-                                 gbm_bo_->GetFormatModifier())) {
-        use_implicit_modifier_for_wl_buffer_ = true;
-      }
+      // The modifier the driver reports for the implicitly allocated buffer
+      // can't be trusted: drivers without modifier support may report
+      // `DRM_FORMAT_MOD_LINEAR` for a tiled buffer, and allocation with the
+      // advertised modifiers just failed anyway. Submit the buffer with
+      // `DRM_FORMAT_MOD_INVALID`, which the compositor advertised, so it
+      // imports the buffer with the driver-chosen layout.
+      use_implicit_modifier_for_wl_buffer_ = !!gbm_bo_;
     }
   }
 

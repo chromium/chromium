@@ -1610,10 +1610,11 @@ TEST_P(WaylandSurfaceFactoryTest, ConcurrentBufferIDAllocation) {
 
 // When the compositor advertises `DRM_FORMAT_MOD_INVALID` and allocation with
 // the advertised explicit modifiers fails, the buffer is allocated without
-// modifiers. If the driver then reports a modifier the compositor did not
-// advertise (e.g. `DRM_FORMAT_MOD_LINEAR` on virgl), the buffer must be
-// submitted with `DRM_FORMAT_MOD_INVALID` instead. Otherwise, the compositor
-// may reject the buffer.
+// modifiers. The modifier the driver then reports can't be trusted (e.g.
+// `DRM_FORMAT_MOD_LINEAR` on virgl, or for a tiled buffer on drivers without
+// modifier support), so the buffer must be submitted with
+// `DRM_FORMAT_MOD_INVALID` instead. Otherwise, the compositor may reject the
+// buffer or import it with the wrong layout.
 TEST_P(WaylandSurfaceFactoryTest, ImplicitModifierFallbackWlBufferModifier) {
   gl::SetGLImplementation(gl::kGLImplementationEGLGLES2);
 
@@ -1638,8 +1639,9 @@ TEST_P(WaylandSurfaceFactoryTest, ImplicitModifierFallbackWlBufferModifier) {
       // Only implicit modifiers are advertised (e.g. Mir on virgl): the
       // driver-reported `DRM_FORMAT_MOD_LINEAR` is not advertised.
       {{DRM_FORMAT_MOD_INVALID}, DRM_FORMAT_MOD_INVALID},
-      // The driver-reported modifier is advertised, so it is sent as is.
-      {{DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_MOD_INVALID}, DRM_FORMAT_MOD_LINEAR},
+      // The driver-reported modifier is advertised, but allocation with it
+      // failed (e.g. wlroots on drivers without modifier support).
+      {{DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_MOD_INVALID}, DRM_FORMAT_MOD_INVALID},
   };
 
   for (const auto& test_case : kTestCases) {
