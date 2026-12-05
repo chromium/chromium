@@ -134,6 +134,10 @@ MockRenderWidgetHostDelegate::GetDelegatedInkRenderer(
   return delegated_ink_point_renderer_.get();
 }
 
+std::optional<int> MockRenderWidgetHostDelegate::GetPopupLineOfDeath() {
+  return popup_line_of_death_;
+}
+
 input::TouchEmulator* MockRenderWidgetHostDelegate::GetTouchEmulator(
     bool create_if_necessary) {
   NOTIMPLEMENTED();

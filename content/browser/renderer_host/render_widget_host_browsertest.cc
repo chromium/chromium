@@ -64,6 +64,12 @@
 #include "third_party/blink/public/mojom/frame/frame.mojom-test-utils.h"
 #endif
 
+#if defined(USE_AURA)
+#include "ui/aura/client/aura_constants.h"
+#include "ui/aura/window.h"
+#include "ui/base/owned_window_anchor.h"
+#endif
+
 namespace content {
 
 namespace {
@@ -1452,6 +1458,95 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
   EXPECT_TRUE(
       RenderWidgetHost::FromID(root_frame_host->GetProcess()->GetDeprecatedID(),
                                show_popup_interceptor.last_routing_id()));
+}
+
+// A zero-width anchor is sent to the compositor as 1x1, so the popup is placed
+// right below the anchor's top rather than below its height.
+IN_PROC_BROWSER_TEST_F(
+    RenderWidgetHostSitePerProcessTest,
+    BrowserDoesNotShowPopup_ZeroWidthAnchorIntersectsPermissionPrompt) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/site_isolation/page-with-select.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  FrameTreeNode* root = web_contents_impl->GetPrimaryFrameTree().root();
+  RenderFrameHostImpl* root_frame_host = root->current_frame_host();
+
+  gfx::Rect permission_exclusion_area_bounds(100, 100, 100, 100);
+  static_cast<PermissionControllerImpl*>(
+      root_frame_host->GetBrowserContext()->GetPermissionController())
+      ->set_exclusion_area_bounds_for_tests(permission_exclusion_area_bounds);
+
+  // Placed below a 0x10000 anchor rect, or above it, the popup would not
+  // intersect the exclusion area. Placed below the 1x1 anchor rect that is
+  // sent instead, it does.
+  gfx::Rect safe_initial_bounds(900, 600, 200, 50);
+  gfx::Rect zero_width_anchor(50, 90, 0, 10000);
+  ShowPopupInterceptor show_popup_interceptor(
+      web_contents_impl, root_frame_host, safe_initial_bounds,
+      zero_width_anchor);
+
+  input::NativeWebKeyboardEvent event(
+      blink::WebKeyboardEvent::Type::kChar, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  event.text[0] = ' ';
+  EXPECT_TRUE(ExecJs(root_frame_host, "focusSelectMenu();"));
+  root_frame_host->GetRenderWidgetHost()->ForwardKeyboardEvent(event);
+
+  show_popup_interceptor.Wait();
+  EXPECT_FALSE(
+      RenderWidgetHost::FromID(root_frame_host->GetProcess()->GetDeprecatedID(),
+                               show_popup_interceptor.last_routing_id()));
+}
+
+// The anchor rect that places a popup on some platforms (Wayland) is moved
+// below the line of death, and the popup may not be flipped above it.
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
+                       PopupAnchorConstrainedToLineOfDeath) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/site_isolation/page-with-select.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  FrameTreeNode* root = web_contents_impl->GetPrimaryFrameTree().root();
+  RenderFrameHostImpl* root_frame_host = root->current_frame_host();
+
+  const gfx::Rect view_bounds =
+      web_contents_impl->GetRenderWidgetHostView()->GetViewBounds();
+  const int line_of_death = view_bounds.y();
+  gfx::Rect initial_bounds(view_bounds.x() + 10, line_of_death + 100, 200, 100);
+  gfx::Rect anchor_above_line_of_death(view_bounds.x() + 10, line_of_death - 50,
+                                       20, 20);
+  ShowPopupInterceptor show_popup_interceptor(web_contents_impl,
+                                              root_frame_host, initial_bounds,
+                                              anchor_above_line_of_death);
+
+  input::NativeWebKeyboardEvent event(
+      blink::WebKeyboardEvent::Type::kChar, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  event.text[0] = ' ';
+  EXPECT_TRUE(ExecJs(root_frame_host, "focusSelectMenu();"));
+  root_frame_host->GetRenderWidgetHost()->ForwardKeyboardEvent(event);
+
+  show_popup_interceptor.Wait();
+  RenderWidgetHost* popup =
+      RenderWidgetHost::FromID(root_frame_host->GetProcess()->GetDeprecatedID(),
+                               show_popup_interceptor.last_routing_id());
+  ASSERT_TRUE(popup);
+  // A popup window that gets its own platform window hands the anchor to it.
+  aura::Window* window = popup->GetView()->GetNativeView();
+  const ui::OwnedWindowAnchor* anchor =
+      window->GetProperty(aura::client::kOwnedWindowAnchor);
+  if (!anchor && window->parent()) {
+    anchor = window->parent()->GetProperty(aura::client::kOwnedWindowAnchor);
+  }
+  ASSERT_TRUE(anchor);
+  EXPECT_EQ(line_of_death, anchor->anchor_rect.y());
+  EXPECT_EQ(ui::OwnedWindowConstraintAdjustment::kAdjustmentNone,
+            anchor->constraint_adjustment);
 }
 #endif  // defined(USE_AURA)
 

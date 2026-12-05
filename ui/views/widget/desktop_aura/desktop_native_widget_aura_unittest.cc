@@ -30,6 +30,7 @@
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/base/owned_window_anchor.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/display/screen.h"
 #include "ui/events/event_processor.h"
@@ -994,6 +995,39 @@ TEST_F(DesktopNativeWidgetAuraTest,
   EXPECT_TRUE(
       content_window->GetProperty(aura::client::kAnimationsDisabledKey));
   EXPECT_TRUE(wm::WindowAnimationsDisabled(content_window));
+
+  RunPendingMessages();
+  ASSERT_NO_FATAL_FAILURE(popup_window.DestroyOwnedWindow());
+  RunPendingMessages();
+}
+
+// Verifies that an anchor set on a menu popup after it is shown is forwarded
+// to the top-level wrapper widget's content window, which the platform window
+// is placed from.
+TEST_F(DesktopNativeWidgetAuraTest, TopLevelOwnedPopupForwardsAnchorUpdates) {
+  DesktopAuraTopLevelWindowTest popup_window;
+  ASSERT_NO_FATAL_FAILURE(popup_window.CreateTopLevelWindow(
+      gfx::Rect(0, 0, 200, 200), /*fullscreen=*/false));
+
+  aura::Window* content_window =
+      popup_window.top_level_widget()->GetNativeView();
+  EXPECT_FALSE(content_window->GetProperty(aura::client::kOwnedWindowAnchor));
+
+  const ui::OwnedWindowAnchor anchor{
+      gfx::Rect(10, 20, 30, 40), ui::OwnedWindowAnchorPosition::kBottomLeft,
+      ui::OwnedWindowAnchorGravity::kBottomRight,
+      ui::OwnedWindowConstraintAdjustment::kAdjustmentNone};
+  popup_window.owned_window()->SetProperty(aura::client::kOwnedWindowAnchor,
+                                           anchor);
+  const ui::OwnedWindowAnchor* forwarded_anchor =
+      content_window->GetProperty(aura::client::kOwnedWindowAnchor);
+  // Not ASSERT_TRUE(): the owned window must be destroyed below either way.
+  EXPECT_TRUE(forwarded_anchor);
+  if (forwarded_anchor) {
+    EXPECT_EQ(anchor.anchor_rect, forwarded_anchor->anchor_rect);
+    EXPECT_EQ(anchor.constraint_adjustment,
+              forwarded_anchor->constraint_adjustment);
+  }
 
   RunPendingMessages();
   ASSERT_NO_FATAL_FAILURE(popup_window.DestroyOwnedWindow());

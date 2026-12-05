@@ -46,6 +46,7 @@
 #include "ui/aura/window_delegate.h"
 #include "ui/aura/window_tree_host_observer.h"
 #include "ui/base/ime/text_input_client.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/display/display_observer.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
@@ -737,6 +738,13 @@ class CONTENT_EXPORT RenderWidgetHostViewAura
   // and to notify the |event_handler_|.
   void SetPopupChild(RenderWidgetHostViewAura* popup_child_host_view);
 
+  // For popups: platforms that place the popup relative to
+  // `popup_anchor_rect_` (Wayland) put it below the anchor rect, or flip it
+  // above when it doesn't fit below. Updates `kOwnedWindowAnchor` so that the
+  // flipped placement is only allowed when a popup of `popup_size` stays at or
+  // below the line of death.
+  void UpdatePopupAnchor(const gfx::Size& popup_size);
+
   // Called when the window title is changed.
   void WindowTitleChanged();
 
@@ -835,6 +843,11 @@ class CONTENT_EXPORT RenderWidgetHostViewAura
   // ~RenderWidgetHostViewAura(), which unlink whichever side is set and CHECK
   // that the pair agrees.
   raw_ptr<RenderWidgetHostViewAura> popup_parent_host_view_;
+
+  // For popups, the anchor rect in screen coordinates passed to InitAsPopup()
+  // and the constraint adjustment last set in `kOwnedWindowAnchor`.
+  std::optional<gfx::Rect> popup_anchor_rect_;
+  std::optional<ui::OwnedWindowConstraintAdjustment> popup_anchor_adjustment_;
 
   // The mouse buttons that were held when this popup took mouse capture from
   // its parent and have not been released yet. Drags and the releases of these

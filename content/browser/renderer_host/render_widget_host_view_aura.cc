@@ -4,6 +4,7 @@
 
 #include "content/browser/renderer_host/render_widget_host_view_aura.h"
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <set>
@@ -20,6 +21,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
 #include "base/notimplemented.h"
+#include "base/numerics/clamped_math.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -548,11 +550,10 @@ void RenderWidgetHostViewAura::InitAsPopup(
         popup_parent_host_view_->window_, window_);
   }
 
-  ui::OwnedWindowAnchor owned_window_anchor = {
-      anchor_rect, ui::OwnedWindowAnchorPosition::kBottomLeft,
-      ui::OwnedWindowAnchorGravity::kBottomRight,
-      ui::OwnedWindowConstraintAdjustment::kAdjustmentFlipY};
-  window_->SetProperty(aura::client::kOwnedWindowAnchor, owned_window_anchor);
+  // Set the anchor before ParentWindowWithContext(), which may create the
+  // platform window that is placed from it.
+  popup_anchor_rect_ = anchor_rect;
+  UpdatePopupAnchor(bounds_in_screen.size());
 
   if (aura::Window* root = popup_parent_host_view_->window_->GetRootWindow()) {
     aura::client::ParentWindowWithContext(window_, root, bounds_in_screen,
@@ -3644,6 +3645,9 @@ void RenderWidgetHostViewAura::InternalSetBounds(const gfx::Rect& rect) {
   // Don't recursively call SetBounds if this bounds update is the result of
   // a Window::SetBoundsInternal call.
   if (!is_setting_bounds_) {
+    if (popup_anchor_rect_ && !destroy_pending()) {
+      UpdatePopupAnchor(rect.size());
+    }
     if (base::FeatureList::IsEnabled(kPreventReentrantInternalSetBounds)) {
       // `aura::Window::NotifyBoundsChanged()` already instantiates a
       // `ScopedDeleteBlocker` on `window_`; instantiate one at the outer scope
@@ -4147,6 +4151,31 @@ void RenderWidgetHostViewAura::SetPopupChild(
   event_handler_->SetPopupChild(
       popup_child_host_view,
       popup_child_host_view ? popup_child_host_view->event_handler() : nullptr);
+}
+
+void RenderWidgetHostViewAura::UpdatePopupAnchor(const gfx::Size& popup_size) {
+  CHECK_EQ(widget_type_, WidgetType::kPopup);
+  CHECK(popup_anchor_rect_);
+  ui::OwnedWindowConstraintAdjustment adjustment =
+      ui::OwnedWindowConstraintAdjustment::kAdjustmentFlipY;
+  RenderWidgetHostDelegate* delegate = host()->delegate();
+  if (std::optional<int> line_of_death =
+          delegate ? delegate->GetPopupLineOfDeath() : std::nullopt) {
+    // The top of the popup when it is flipped above `*popup_anchor_rect_`.
+    const int flipped_top = base::ClampSub(popup_anchor_rect_->y(),
+                                           std::max(1, popup_size.height()));
+    if (flipped_top < *line_of_death) {
+      adjustment = ui::OwnedWindowConstraintAdjustment::kAdjustmentNone;
+    }
+  }
+  if (popup_anchor_adjustment_ != adjustment) {
+    popup_anchor_adjustment_ = adjustment;
+    window_->SetProperty(
+        aura::client::kOwnedWindowAnchor,
+        ui::OwnedWindowAnchor{
+            *popup_anchor_rect_, ui::OwnedWindowAnchorPosition::kBottomLeft,
+            ui::OwnedWindowAnchorGravity::kBottomRight, adjustment});
+  }
 }
 
 void RenderWidgetHostViewAura::ScrollFocusedEditableNodeIntoView() {

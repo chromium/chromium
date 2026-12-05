@@ -121,6 +121,7 @@
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
 #include "ui/base/ime/virtual_keyboard_controller.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/base/owned_window_anchor.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/ui_base_switches.h"
 #include "ui/compositor/compositor.h"
@@ -1748,6 +1749,68 @@ TEST_F(RenderWidgetHostViewAuraTest, PopupBeforeInitAsPopupHandlesNullWindow) {
   InitViewForPopup(parent_view_, gfx::Rect(50, 60, 120, 80));
   EXPECT_TRUE(view_->IsHTMLFormPopup());
   EXPECT_EQ(gfx::Rect(50, 60, 120, 80), view_->GetViewBounds());
+}
+
+// On platforms that place popups relative to their anchor rect (Wayland), a
+// popup below its anchor may be flipped above it. The flip is only allowed
+// while the flipped popup stays at or below the line of death, including after
+// the popup is resized.
+TEST_F(RenderWidgetHostViewAuraTest, PopupAnchorFlipStaysBelowLineOfDeath) {
+  parent_view_->SetBounds(gfx::Rect(0, 0, 800, 600));
+  render_widget_host_delegate()->set_popup_line_of_death(100);
+  view_->SetWidgetType(WidgetType::kPopup);
+  const gfx::Rect anchor_rect(50, 300, 200, 20);
+  view_->InitAsPopup(parent_view_, gfx::Rect(50, 320, 200, 150), anchor_rect);
+  widget_host_->RendererWidgetCreated(/*for_frame_widget=*/false);
+
+  auto adjustment =
+      [&]() -> std::optional<ui::OwnedWindowConstraintAdjustment> {
+    const ui::OwnedWindowAnchor* anchor =
+        view_->GetNativeView()->GetProperty(aura::client::kOwnedWindowAnchor);
+    if (!anchor) {
+      return std::nullopt;
+    }
+    EXPECT_EQ(anchor_rect, anchor->anchor_rect);
+    return anchor->constraint_adjustment;
+  };
+
+  // Flipped above the anchor rect, the popup's top is at 150.
+  EXPECT_EQ(gfx::Rect(50, 320, 200, 150), view_->GetViewBounds());
+  EXPECT_EQ(ui::OwnedWindowConstraintAdjustment::kAdjustmentFlipY,
+            adjustment());
+
+  // Flipped above the anchor rect, the popup's top would be at 50.
+  view_->SetBounds(gfx::Rect(50, 320, 200, 250));
+  EXPECT_EQ(gfx::Rect(50, 320, 200, 250), view_->GetViewBounds());
+  EXPECT_EQ(ui::OwnedWindowConstraintAdjustment::kAdjustmentNone, adjustment());
+
+  view_->SetBounds(gfx::Rect(50, 320, 200, 200));
+  EXPECT_EQ(ui::OwnedWindowConstraintAdjustment::kAdjustmentFlipY,
+            adjustment());
+
+  view_->SetSize(gfx::Size(200, 250));
+  EXPECT_EQ(ui::OwnedWindowConstraintAdjustment::kAdjustmentNone, adjustment());
+}
+
+// A popup whose top is above its anchor rect's top but whose bottom extends
+// past the anchor (e.g. a color picker placed beside its anchor when space is
+// tight) keeps its requested bounds and disables the upward flip.
+TEST_F(RenderWidgetHostViewAuraTest, PopupOverlappingAnchorKeepsBounds) {
+  parent_view_->SetBounds(gfx::Rect(0, 0, 800, 600));
+  render_widget_host_delegate()->set_popup_line_of_death(67);
+  view_->SetWidgetType(WidgetType::kPopup);
+  const gfx::Rect anchor_rect(15, 75, 50, 27);
+  const gfx::Rect popup_bounds(65, 67, 234, 252);
+  view_->InitAsPopup(parent_view_, popup_bounds, anchor_rect);
+  widget_host_->RendererWidgetCreated(/*for_frame_widget=*/false);
+
+  EXPECT_EQ(popup_bounds, view_->GetViewBounds());
+  const ui::OwnedWindowAnchor* anchor =
+      view_->GetNativeView()->GetProperty(aura::client::kOwnedWindowAnchor);
+  ASSERT_TRUE(anchor);
+  EXPECT_EQ(anchor_rect, anchor->anchor_rect);
+  EXPECT_EQ(ui::OwnedWindowConstraintAdjustment::kAdjustmentNone,
+            anchor->constraint_adjustment);
 }
 
 // Verify that Shutdown() on a view whose destruction is already deferred is a

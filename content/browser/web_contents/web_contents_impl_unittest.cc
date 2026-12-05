@@ -4906,6 +4906,52 @@ TEST_F(WebContentsImplTest, ConstrainPopupBounds) {
             above_line_of_death);
 }
 
+TEST_F(WebContentsImplTest, ConstrainPopupBoundsWithAnchor) {
+  TestRenderWidgetHostView* view = static_cast<TestRenderWidgetHostView*>(
+      contents()->GetRenderWidgetHostView());
+  const int kLineOfDeath = 150;
+  view->SetBounds(gfx::Rect(50, kLineOfDeath, 800, 600));
+
+  const gfx::Rect work_area =
+      display::Screen::Get()->GetPrimaryDisplay().work_area();
+  ASSERT_GT(work_area.bottom(), kLineOfDeath + 200);
+
+  // A popup placed above an anchor near the bottom of the work area has its
+  // top clipped to the line of death while keeping its bottom at the anchor.
+  const gfx::Rect bottom_anchor(100, work_area.bottom() - 40, 200, 20);
+  const gfx::Rect above_bottom_anchor(100, 50, 200, bottom_anchor.y() - 50);
+  EXPECT_EQ(
+      contents()->ConstrainPopupBoundsInternal(above_bottom_anchor,
+                                               bottom_anchor),
+      gfx::Rect(100, kLineOfDeath, 200, bottom_anchor.y() - kLineOfDeath));
+
+  // A popup that extends past its anchor (e.g. placed beside the anchor when
+  // space is tight) is not clipped to the gap between the line of death and
+  // the anchor.
+  const gfx::Rect top_anchor(15, kLineOfDeath + 8, 50, 27);
+  const gfx::Rect beside_anchor(65, kLineOfDeath, 234, 252);
+  EXPECT_EQ(contents()->ConstrainPopupBoundsInternal(beside_anchor, top_anchor),
+            beside_anchor);
+  const gfx::Rect beside_anchor_above_lod(65, kLineOfDeath - 20, 234, 252);
+  EXPECT_EQ(contents()->ConstrainPopupBoundsInternal(beside_anchor_above_lod,
+                                                     top_anchor),
+            gfx::Rect(65, kLineOfDeath, 234, 252));
+
+  // When more space is available below the anchor than above it, an
+  // above-anchor popup is shifted down rather than clipped to the small gap.
+  const gfx::Rect above_top_anchor(100, 50, 200, top_anchor.y() - 50);
+  EXPECT_EQ(
+      contents()->ConstrainPopupBoundsInternal(above_top_anchor, top_anchor),
+      gfx::Rect(100, kLineOfDeath, 200, top_anchor.y() - 50));
+
+  // A popup whose bottom is at or above the line of death is shifted down
+  // instead of being clipped to empty.
+  const gfx::Rect completely_above(100, 20, 200, 50);
+  EXPECT_EQ(
+      contents()->ConstrainPopupBoundsInternal(completely_above, bottom_anchor),
+      gfx::Rect(100, kLineOfDeath, 200, 50));
+}
+
 TEST_F(WebContentsImplTest, DestroyWebContentsWithFrameSinkIdOwnerView) {
   std::unique_ptr<WebContents> web_contents = CreateTestWebContents();
   auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents.get());

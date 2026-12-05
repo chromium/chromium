@@ -416,6 +416,10 @@ class CONTENT_EXPORT RenderWidgetHostDelegate {
   // crbug.com/424995036.
   virtual gfx::Rect ConstrainPopupBounds(const gfx::Rect& bounds);
 
+  // Returns the line of death in screen coordinates, or std::nullopt if popups
+  // are not constrained to it. See ConstrainPopupBounds().
+  virtual std::optional<int> GetPopupLineOfDeath();
+
   // Returns the amount that this view has been resized by a showing virtual
   // keyboard or 0 if the virtual keyboard is hidden or in a mode that doesn't
   // resize the view.

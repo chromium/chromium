@@ -1031,6 +1031,7 @@ class CONTENT_EXPORT WebContentsImpl
                          const gfx::Rect& initial_rect,
                          const gfx::Rect& initial_anchor_rect) override;
   gfx::Rect ConstrainPopupBounds(const gfx::Rect& bounds) override;
+  std::optional<int> GetPopupLineOfDeath() override;
   void CreateMediaPlayerHostForRenderFrameHost(
       RenderFrameHostImpl* frame_host,
       mojo::PendingAssociatedReceiver<media::mojom::MediaPlayerHost> receiver)
@@ -1770,6 +1771,7 @@ class CONTENT_EXPORT WebContentsImpl
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest, FaviconURLsSet);
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest, FaviconURLsResetWithNavigation);
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest, FaviconURLsUpdateDelay);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest, ConstrainPopupBoundsWithAnchor);
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplBrowserTest,
                            NotifyFullscreenAcquired);
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplBrowserTest,
@@ -2129,6 +2131,13 @@ class CONTENT_EXPORT WebContentsImpl
   // called once as this call also removes it from the internal map.
   RenderWidgetHostView* GetCreatedWidget(ChildProcessId process_id,
                                          int route_id);
+
+  // Constrains popup bounds so that the top stays at or below the line of
+  // death. When `anchor_rect` is given and `bounds` is placed above it with at
+  // least as much space above as below, clips the top edge to the line of death
+  // instead of shifting the popup down over the anchor.
+  gfx::Rect ConstrainPopupBoundsInternal(const gfx::Rect& bounds,
+                                         std::optional<gfx::Rect> anchor_rect);
 
   // Closes and destroys any pending or shown popup widgets created by
   // `render_frame_host`.

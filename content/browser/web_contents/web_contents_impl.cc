@@ -1377,8 +1377,8 @@ PopupExclusionAreaIntersection CheckPopupPermissionExclusionAreaIntersection(
 #if defined(USE_AURA)
   gfx::Rect normalized_anchor = anchor_rect;
   if (normalized_anchor.IsEmpty()) {
-    normalized_anchor.set_size({std::max(1, normalized_anchor.width()),
-                                std::max(1, normalized_anchor.height())});
+    // Match how Ozone/Wayland sends an empty anchor rect to the compositor.
+    normalized_anchor.set_size({1, 1});
   }
 
   int popup_width = std::max(1, popup_rect.width());
@@ -1409,6 +1409,26 @@ PopupExclusionAreaIntersection CheckPopupPermissionExclusionAreaIntersection(
 #endif  // defined(USE_AURA)
 
   return PopupExclusionAreaIntersection::kIntersectsNone;
+}
+
+// Returns `anchor_rect` with an empty size replaced by 1x1, as Ozone/Wayland
+// sends it to the compositor, and with its top moved down to `line_of_death`.
+// On Wayland the compositor places popups below `anchor_rect` (see
+// `RenderWidgetHostViewAura::InitAsPopup()`), so that placement then stays at
+// or below the line of death.
+gfx::Rect ConstrainPopupAnchorRect(const gfx::Rect& anchor_rect,
+                                   std::optional<int> line_of_death) {
+  gfx::Rect constrained_anchor = anchor_rect;
+  if (constrained_anchor.IsEmpty()) {
+    constrained_anchor.set_size({1, 1});
+  }
+  if (line_of_death && constrained_anchor.y() < *line_of_death) {
+    constrained_anchor.SetByBounds(
+        constrained_anchor.x(), *line_of_death, constrained_anchor.right(),
+        std::max<int>(constrained_anchor.bottom(),
+                      base::ClampAdd(*line_of_death, 1)));
+  }
+  return constrained_anchor;
 }
 
 // Returns the focused frame in `rfh`'s frame tree. If no frame in the tree is
@@ -6253,33 +6273,64 @@ WebContents* WebContentsImpl::ShowCreatedWindow(
 }
 
 gfx::Rect WebContentsImpl::ConstrainPopupBounds(const gfx::Rect& bounds) {
-  if (!base::FeatureList::IsEnabled(
-          blink::features::kLimitPopupWidgetHostPosition)) {
-    return bounds;
-  }
+  return ConstrainPopupBoundsInternal(bounds, std::nullopt);
+}
+
+gfx::Rect WebContentsImpl::ConstrainPopupBoundsInternal(
+    const gfx::Rect& bounds,
+    std::optional<gfx::Rect> anchor_rect) {
   // Constrain popup bounds so that the top of the popup is at or below the line
   // of death (the top of the top-level main frame). See crbug.com/424995036.
-  RenderWidgetHostView* view = GetTopLevelRenderWidgetHostView();
-  if (!view) {
+  std::optional<int> line_of_death = GetPopupLineOfDeath();
+  if (!line_of_death) {
     return bounds;
   }
   gfx::Rect constrained_bounds = bounds;
-  int line_of_death = view->GetViewBounds().y();
-  if (constrained_bounds.y() < line_of_death) {
-    constrained_bounds.set_y(line_of_death);
+  if (constrained_bounds.y() < *line_of_death) {
+    gfx::Rect work_area;
     if (display::Screen* screen = display::Screen::Get();
         screen && !screen->IsHeadless()) {
-      const display::Display display =
-          screen->GetDisplayNearestView(view->GetNativeView());
-      const gfx::Rect work_area = display.work_area();
-      if (!work_area.IsEmpty() &&
-          constrained_bounds.bottom() > work_area.bottom()) {
-        constrained_bounds.set_height(
-            std::max(0, work_area.bottom() - constrained_bounds.y()));
-      }
+      const display::Display display = screen->GetDisplayNearestView(
+          GetTopLevelRenderWidgetHostView()->GetNativeView());
+      work_area = display.work_area();
+    }
+    // When a popup is placed above its anchor rect (e.g. a <select> near the
+    // bottom of the screen), clip its top to the line of death instead of
+    // shifting it down over the anchor, as long as there is at least as much
+    // space above the anchor as below it. Keeping the bottom at or above
+    // `anchor_rect->y()` also allows anchor-placed platforms (Wayland) to keep
+    // flipping the popup above the anchor.
+    if (anchor_rect && constrained_bounds.bottom() > *line_of_death &&
+        constrained_bounds.bottom() <= anchor_rect->y() &&
+        (work_area.IsEmpty() ||
+         base::ClampSub(anchor_rect->y(), *line_of_death) >=
+             base::ClampSub(work_area.bottom(), anchor_rect->bottom()))) {
+      const int new_height =
+          base::ClampSub(constrained_bounds.bottom(), *line_of_death);
+      constrained_bounds.set_y(*line_of_death);
+      constrained_bounds.set_height(new_height);
+    } else {
+      constrained_bounds.set_y(*line_of_death);
+    }
+    if (!work_area.IsEmpty() &&
+        constrained_bounds.bottom() > work_area.bottom()) {
+      constrained_bounds.set_height(
+          std::max(0, work_area.bottom() - constrained_bounds.y()));
     }
   }
   return constrained_bounds;
+}
+
+std::optional<int> WebContentsImpl::GetPopupLineOfDeath() {
+  if (!base::FeatureList::IsEnabled(
+          blink::features::kLimitPopupWidgetHostPosition)) {
+    return std::nullopt;
+  }
+  RenderWidgetHostView* view = GetTopLevelRenderWidgetHostView();
+  if (!view) {
+    return std::nullopt;
+  }
+  return view->GetViewBounds().y();
 }
 
 void WebContentsImpl::ShowCreatedWidget(ChildProcessId process_id,
@@ -6376,7 +6427,10 @@ void WebContentsImpl::ShowCreatedWidget(ChildProcessId process_id,
                   bottom_right.y() - origin.y());
   }
 
-  transformed_rect = ConstrainPopupBounds(transformed_rect);
+  transformed_anchor_rect =
+      ConstrainPopupAnchorRect(transformed_anchor_rect, GetPopupLineOfDeath());
+  transformed_rect =
+      ConstrainPopupBoundsInternal(transformed_rect, transformed_anchor_rect);
 
   // A background tab cannot show a popup over the active tab.
   if (GetVisibility() != Visibility::VISIBLE) {

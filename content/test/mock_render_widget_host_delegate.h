@@ -66,6 +66,9 @@ class MockRenderWidgetHostDelegate
   void set_pre_handle_gesture_event_result(bool result) {
     pre_handle_gesture_event_result_ = result;
   }
+  void set_popup_line_of_death(std::optional<int> line_of_death) {
+    popup_line_of_death_ = line_of_death;
+  }
 
   void CreateInputEventRouter();
   void ResetInputEventRouter() { rwh_input_event_router_.reset(); }
@@ -103,6 +106,7 @@ class MockRenderWidgetHostDelegate
   VisibleTimeRequestTrigger& GetVisibleTimeRequestTrigger() override;
   gfx::mojom::DelegatedInkPointRenderer* GetDelegatedInkRenderer(
       ui::Compositor* compositor) override;
+  std::optional<int> GetPopupLineOfDeath() override;
 
   //  RenderWidgetHostInputEventRouter::Delegate
   input::TouchEmulator* GetTouchEmulator(bool create_if_necessary) override;
@@ -128,6 +132,7 @@ class MockRenderWidgetHostDelegate
       KeyboardEventProcessingResult::NOT_HANDLED;
   bool pre_handle_mouse_event_result_ = false;
   bool pre_handle_gesture_event_result_ = false;
+  std::optional<int> popup_line_of_death_;
   StubRenderViewHostDelegateView rvh_delegate_view_;
   VisibleTimeRequestTrigger visible_time_request_trigger_;
 };

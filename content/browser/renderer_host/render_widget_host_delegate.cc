@@ -206,6 +206,10 @@ gfx::Rect RenderWidgetHostDelegate::ConstrainPopupBounds(
   return bounds;
 }
 
+std::optional<int> RenderWidgetHostDelegate::GetPopupLineOfDeath() {
+  return std::nullopt;
+}
+
 int RenderWidgetHostDelegate::GetVirtualKeyboardResizeHeight() {
   return 0;
 }
