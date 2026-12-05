@@ -9,7 +9,6 @@
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "chrome/browser/ash/input_method/assistive_window_properties.h"
-#include "chrome/browser/ui/ash/input_method/border_factory.h"
 #include "chrome/browser/ui/ash/input_method/colors.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/vector_icons/vector_icons.h"
@@ -20,7 +19,6 @@
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/bubble/bubble_border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/wm/core/window_animations.h"
@@ -53,6 +51,12 @@ UndoWindow::UndoWindow(gfx::NativeView parent, AssistiveDelegate* delegate)
   CHECK(parent, base::NotFatalUntil::M162);
   set_parent_window(parent);
   set_margins(gfx::Insets(kPadding));
+  auto* const layout_provider = views::LayoutProvider::Get();
+  set_shadow_config({.shadow_type = views::BubbleBorder::STANDARD_SHADOW,
+                     .elevation = layout_provider->GetShadowElevationMetric(
+                         views::Emphasis::kMedium)});
+  set_corner_radius(
+      layout_provider->GetCornerRadiusMetric(views::Emphasis::kMedium));
   SetArrow(views::BubbleBorder::Arrow::BOTTOM_LEFT);
   SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kHorizontal));
@@ -121,10 +125,6 @@ views::Widget* UndoWindow::InitWidget() {
 
   wm::SetWindowVisibilityAnimationTransition(widget->GetNativeView(),
                                              wm::ANIMATE_NONE);
-
-  GetBubbleFrameView()->SetBubbleBorder(
-      GetBorderForWindow(WindowBorderType::Undo));
-  GetBubbleFrameView()->OnThemeChanged();
   return widget;
 }
 

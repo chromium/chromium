@@ -13,7 +13,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/ash/input_method/assistive_window_properties.h"
 #include "chrome/browser/ui/ash/input_method/assistive_delegate.h"
-#include "chrome/browser/ui/ash/input_method/border_factory.h"
 #include "chrome/browser/ui/ash/input_method/colors.h"
 #include "chrome/browser/ui/ash/input_method/completion_suggestion_view.h"
 #include "chrome/browser/ui/ash/input_method/suggestion_details.h"
@@ -35,7 +34,6 @@
 #include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/bubble/bubble_border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/link.h"
@@ -78,15 +76,6 @@ SuggestionWindowView* SuggestionWindowView::Create(gfx::NativeView parent,
   wm::SetWindowVisibilityAnimationTransition(widget->GetNativeView(),
                                              wm::ANIMATE_NONE);
   return view;
-}
-
-std::unique_ptr<views::FrameView> SuggestionWindowView::CreateFrameView(
-    views::Widget* widget) {
-  std::unique_ptr<views::FrameView> frame =
-      views::BubbleDialogDelegateView::CreateFrameView(widget);
-  static_cast<views::BubbleFrameView*>(frame.get())
-      ->SetBubbleBorder(GetBorderForWindow(WindowBorderType::Suggestion));
-  return frame;
 }
 
 void SuggestionWindowView::Show(const SuggestionDetails& details) {
@@ -201,6 +190,12 @@ SuggestionWindowView::SuggestionWindowView(gfx::NativeView parent,
   SetCanActivate(false);
   set_parent_window(parent);
   set_margins(gfx::Insets());
+  auto* const layout_provider = views::LayoutProvider::Get();
+  set_shadow_config({.shadow_type = views::BubbleBorder::STANDARD_SHADOW,
+                     .elevation = layout_provider->GetShadowElevationMetric(
+                         views::Emphasis::kMedium)});
+  set_corner_radius(
+      layout_provider->GetCornerRadiusMetric(views::Emphasis::kMedium));
 
   completion_view_ = AddChildView(
       std::make_unique<CompletionSuggestionView>(base::BindRepeating(

@@ -29,8 +29,6 @@ static_library("announcement_view") {
 static_library("input_method") {
   sources = [
     "assistive_delegate.h",
-    "border_factory.cc",
-    "border_factory.h",
     "candidate_view.cc",
     "candidate_view.h",
     "candidate_window_constants.h",
