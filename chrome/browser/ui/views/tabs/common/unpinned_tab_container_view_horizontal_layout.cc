@@ -137,10 +137,11 @@ UnpinnedTabContainerViewHorizontalLayout::CalculateProposedLayout(
     if (!detached_range.is_empty()) {
       collection.leading_padding = detached_range.start();
       if (size_bounds.width().is_bounded()) {
-        collection.leading_padding = std::min(
-            collection.leading_padding,
-            std::max(0, size_bounds.width().value() -
-                            static_cast<int>(detached_range.length())));
+        collection.leading_padding =
+            std::min(collection.leading_padding,
+                     std::max(0, size_bounds.width().value() -
+                                     static_cast<int>(detached_range.length()) -
+                                     collection.trailing_padding));
       }
     }
 

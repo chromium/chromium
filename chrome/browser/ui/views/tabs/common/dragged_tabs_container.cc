@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
+#include "chrome/browser/ui/views/tabs/common/tab_strip_layout_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/drag_session_data.h"
@@ -393,6 +394,7 @@ void DraggedTabsContainer::BuildDragLayout(
   const auto& target_layout = GetLayoutForDrag();
   const std::vector<views::View*> attached_views =
       session_data.attached_views();
+  const views::View* prev_dragging_view = nullptr;
 
   auto add_view_to_layout = [&](views::View* attached_view) {
     auto* dragging_view =
@@ -420,8 +422,9 @@ void DraggedTabsContainer::BuildDragLayout(
                             is_source_view);
         break;
       case DragLayout::kHorizontal:
-        AddViewToHorizontalDragLayout(
-            dragging_view, dragging_view_layout->bounds, is_source_view);
+        AddViewToHorizontalDragLayout(dragging_view, prev_dragging_view,
+                                      dragging_view_layout->bounds,
+                                      is_source_view);
         break;
       case DragLayout::kSquash:
         AddViewToSquashedDragLayout(dragging_view, dragging_view_layout->bounds,
@@ -430,6 +433,7 @@ void DraggedTabsContainer::BuildDragLayout(
       default:
         NOTREACHED();
     }
+    prev_dragging_view = dragging_view;
   };
 
   if (drag_layout_ == DragLayout::kHorizontal && base::i18n::IsRTL()) {
@@ -475,19 +479,31 @@ void DraggedTabsContainer::AddViewToDragLayout(views::View* dragging_view,
 
 void DraggedTabsContainer::AddViewToHorizontalDragLayout(
     views::View* dragging_view,
+    const views::View* prev_dragging_view,
     const gfx::Rect& view_bounds,
     bool is_source_dragged_view) {
   gfx::Rect bounds = view_bounds;
-  const int tab_overlap = TabStyle::Get()->GetTabOverlap();
-  const int x = dragging_views_.empty()
-                    ? 0
-                    : dragging_views_bounds_.width() - tab_overlap;
+  const bool is_rtl = base::i18n::IsRTL();
+  const int left_padding = is_rtl ? GetTrailingChildPadding(dragging_view)
+                                  : GetLeadingChildPadding(dragging_view);
+  const int right_padding = is_rtl ? GetLeadingChildPadding(dragging_view)
+                                   : GetTrailingChildPadding(dragging_view);
+  int x = left_padding;
+  if (prev_dragging_view) {
+    const int prev_right_padding =
+        is_rtl ? GetLeadingChildPadding(prev_dragging_view)
+               : GetTrailingChildPadding(prev_dragging_view);
+    const int overlap =
+        GetChildOverlap(is_rtl ? dragging_view : prev_dragging_view,
+                        is_rtl ? prev_dragging_view : dragging_view);
+    x = dragging_views_bounds_.width() - prev_right_padding - overlap;
+  }
   bounds.set_x(x);
   dragging_views_.insert(
       {dragging_view, {.offset = bounds.OffsetFromOrigin()}});
   dragged_view_observations_.AddObservation(dragging_view);
 
-  dragging_views_bounds_.set_width(bounds.right());
+  dragging_views_bounds_.set_width(bounds.right() + right_padding);
   dragging_views_bounds_.set_height(
       std::max(dragging_views_bounds_.height(), bounds.height()));
 

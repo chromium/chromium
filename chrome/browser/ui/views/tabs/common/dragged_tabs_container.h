@@ -170,6 +170,7 @@ class DraggedTabsContainer : public TabDragTarget,
                            const gfx::Rect& view_bounds,
                            bool is_source_dragged_view);
   void AddViewToHorizontalDragLayout(views::View* dragging_view,
+                                     const views::View* prev_dragging_view,
                                      const gfx::Rect& view_bounds,
                                      bool is_source_dragged_view);
   void AddViewToSquashedDragLayout(views::View* dragging_view,

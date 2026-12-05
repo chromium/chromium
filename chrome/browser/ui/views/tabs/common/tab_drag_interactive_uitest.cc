@@ -31,6 +31,7 @@
 #include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
@@ -2763,7 +2764,13 @@ IN_PROC_BROWSER_TEST_P(HorizontalTabDragTest, GroupHeaderDragHidesLine) {
       WaitForState(kDragStatePoller, true), RunScheduledLayout(), Do([this]() {
         TabGroupView* const group_view = GetTabGroupViewAt(0);
         ASSERT_NE(group_view, nullptr);
+        const int expected_width =
+            group_view->group_header()->width() +
+            TabGroupStyle::GetLeadingGroupHeaderPadding() +
+            TabGroupStyle::GetTrailingGroupHeaderPadding();
         EXPECT_FALSE(group_view->group_line()->GetVisible());
+        EXPECT_EQ(GetUnpinnedContainer()->GetDraggingViewsBounds().width(),
+                  expected_width);
       }),
       ReleaseMouseAsync(), WaitForState(kDragStatePoller, false),
       RunScheduledLayout(), Do([this]() {
