@@ -55,17 +55,37 @@ public class TrustedWebActivityTestUtil {
 
         private CurrentPageVerifier mVerifier;
 
-        public void start(CurrentPageVerifier verifier) throws TimeoutException {
-            mVerifier = verifier;
-            if (mVerifier.getState().status != CurrentPageVerifier.VerificationStatus.PENDING) {
+        public void start(CustomTabActivity activity) throws TimeoutException {
+            boolean alreadyDone =
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> {
+                                mVerifier = activity.getCurrentPageVerifier();
+                                CurrentPageVerifier.VerificationState state = mVerifier.getState();
+                                if (state != null
+                                        && state.status
+                                                != CurrentPageVerifier.VerificationStatus.PENDING) {
+                                    return true;
+                                }
+                                mVerifier.addVerificationObserver(mVerificationObserver);
+                                return false;
+                            });
+            if (alreadyDone) {
                 return;
             }
 
-            mVerifier.addVerificationObserver(mVerificationObserver);
-            waitForOnly();
+            try {
+                waitForOnly();
+            } finally {
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mVerifier.removeVerificationObserver(mVerificationObserver));
+            }
         }
 
         public void onVerificationUpdate() {
+            CurrentPageVerifier.VerificationState state = mVerifier.getState();
+            if (state == null || state.status == CurrentPageVerifier.VerificationStatus.PENDING) {
+                return;
+            }
             mVerifier.removeVerificationObserver(mVerificationObserver);
             notifyCalled();
         }
@@ -126,7 +146,6 @@ public class TrustedWebActivityTestUtil {
     /** Waits till {@link CurrentPageVerifier} verification either succeeds or fails. */
     public static void waitForCurrentPageVerifierToFinish(CustomTabActivity activity)
             throws TimeoutException {
-        CurrentPageVerifier verifier = activity.getCurrentPageVerifier();
-        new CurrentPageVerifierWaiter().start(verifier);
+        new CurrentPageVerifierWaiter().start(activity);
     }
 }
