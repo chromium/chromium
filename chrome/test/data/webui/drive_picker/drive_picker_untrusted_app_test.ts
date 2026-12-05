@@ -212,6 +212,7 @@ suite('DrivePickerHostUntrustedAppTest', function() {
       resourceKey: null,
       iconUrl: null,
       thumbnailUrl: null,
+      videoDurationSec: null,
     };
     apiProxy.pickerResolver.resolve([sampleFile]);
     const selectedFiles = await glicResultHandler.whenCalled('onSelection');
@@ -378,6 +379,7 @@ suite('DrivePickerHostUntrustedAppTest', function() {
             NAME: 'name',
             TYPE: 'type',
             ICON_URL: 'iconUrl',
+            DURATION: 'duration',
           },
           Type: {
             DOCUMENT: 'document',
@@ -425,6 +427,7 @@ suite('DrivePickerHostUntrustedAppTest', function() {
               name: 'valid.pdf',
               type: 'document',
               sizeBytes: 100,
+              duration: 3660.5,
             },
             {
               id: 'invalid id with spaces',
@@ -439,6 +442,7 @@ suite('DrivePickerHostUntrustedAppTest', function() {
         assertTrue(Array.isArray(glicResult));
         assertEquals(1, glicResult.length);
         assertEquals('valid-file-1', glicResult[0]!.id);
+        assertEquals(3660.5, glicResult[0]!.videoDurationSec);
 
         // Late `LOADED` after settlement does not invoke `onLoaded` again.
         capturedCallback({action: 'loaded'});

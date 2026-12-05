@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/drive_picker_host/drive_picker_sanitizer.h"
 
+#include <cmath>
 #include <string_view>
 
 #include "base/containers/fixed_flat_set.h"
@@ -81,6 +82,11 @@ std::optional<SanitizedDriveFileData> DrivePickerSanitizer::Sanitize(
     if (sanitized.icon_url->is_empty()) {
       sanitized.icon_url = std::nullopt;
     }
+  }
+
+  if (file->video_duration_sec && std::isfinite(*file->video_duration_sec) &&
+      *file->video_duration_sec >= 0.0) {
+    sanitized.video_duration_sec = file->video_duration_sec;
   }
 
   return sanitized;

@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/drive_picker_host/drive_picker_sanitizer.h"
 
+#include <limits>
+#include <optional>
+
 #include "chrome/browser/ui/views/drive_picker_host/drive_picker_result_handler.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -293,5 +296,33 @@ TEST_F(DrivePickerSanitizerTest, ThrowsOnInvalidMetadata) {
                                       // type/subtype tokens
     auto sanitized = DrivePickerSanitizer::Sanitize(file);
     EXPECT_FALSE(sanitized.has_value());
+  }
+}
+
+TEST_F(DrivePickerSanitizerTest, SanitizesVideoDurationSec) {
+  {
+    auto file = CreateValidFile();
+    file->type = "video";
+    file->mime_type = "video/mp4";
+    file->video_duration_sec = 3660.5;
+    auto sanitized = DrivePickerSanitizer::Sanitize(file);
+    ASSERT_TRUE(sanitized.has_value());
+    EXPECT_EQ(sanitized->video_duration_sec, 3660.5);
+  }
+  {
+    auto file = CreateValidFile();
+    file->video_duration_sec = 0.0;
+    auto sanitized = DrivePickerSanitizer::Sanitize(file);
+    ASSERT_TRUE(sanitized.has_value());
+    EXPECT_EQ(sanitized->video_duration_sec, 0.0);
+  }
+  for (double invalid : {-1.0, std::numeric_limits<double>::quiet_NaN(),
+                         std::numeric_limits<double>::infinity(),
+                         -std::numeric_limits<double>::infinity()}) {
+    auto file = CreateValidFile();
+    file->video_duration_sec = invalid;
+    auto sanitized = DrivePickerSanitizer::Sanitize(file);
+    ASSERT_TRUE(sanitized.has_value());
+    EXPECT_EQ(sanitized->video_duration_sec, std::nullopt);
   }
 }

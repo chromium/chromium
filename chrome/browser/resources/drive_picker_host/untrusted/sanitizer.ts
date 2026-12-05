@@ -43,6 +43,7 @@ export interface SanitizedDriveFile {
   resourceKey: string|null;
   thumbnailUrl: Url|null;
   iconUrl: Url|null;
+  videoDurationSec: number|null;
 }
 
 /**
@@ -73,6 +74,7 @@ export class DrivePickerSanitizer {
         SIZE_BYTES: string,
         RESOURCE_KEY: string,
         ICON_URL: string,
+        DURATION: string,
       },
       thumbnailUrl: string|null,
       allowedTypes: Set<string>): SanitizedDriveFile {
@@ -83,6 +85,7 @@ export class DrivePickerSanitizer {
     const sizeBytes = doc[pickerKeys.SIZE_BYTES];
     const resourceKey = doc[pickerKeys.RESOURCE_KEY];
     const iconUrl = doc[pickerKeys.ICON_URL];
+    const rawDuration = doc[pickerKeys.DURATION];
 
     if (!this.isValidId(id)) {
       throw new Error(String(SanitizationError.INVALID_FILE_ID));
@@ -120,6 +123,10 @@ export class DrivePickerSanitizer {
           this.sanitizeThumbnailUrl(thumbnailUrl) :
           null,
       iconUrl: this.sanitizeIconUrl(iconUrl),
+      videoDurationSec: typeof rawDuration === 'number' &&
+              Number.isFinite(rawDuration) && rawDuration >= 0 ?
+          rawDuration :
+          null,
     };
   }
 

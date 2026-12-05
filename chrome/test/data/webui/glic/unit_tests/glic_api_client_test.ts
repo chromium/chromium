@@ -594,6 +594,7 @@ suite('DrivePickerApiClient', () => {
               mimeType: 'application/pdf',
               sizeBytes: 4096n,
               resourceKey: 'rk-123',
+              videoDurationSec: 3660.5,
             }),
             {
               id: 'file-1',
@@ -601,6 +602,7 @@ suite('DrivePickerApiClient', () => {
               mimeType: 'application/pdf',
               sizeBytes: 4096,
               resourceKey: 'rk-123',
+              videoDurationSec: 3660.5,
             });
 
         assertDeepEquals(
@@ -610,6 +612,7 @@ suite('DrivePickerApiClient', () => {
               mimeType: 'application/vnd.google-apps.document',
               sizeBytes: 0n,
               resourceKey: null,
+              videoDurationSec: null,
             }),
             {
               id: 'doc-1',
@@ -617,6 +620,7 @@ suite('DrivePickerApiClient', () => {
               mimeType: 'application/vnd.google-apps.document',
               sizeBytes: 0,
               resourceKey: undefined,
+              videoDurationSec: undefined,
             });
       });
 
@@ -629,6 +633,7 @@ suite('DrivePickerApiClient', () => {
             mimeType: 'application/pdf',
             sizeBytes: 2048n,
             resourceKey: 'rk',
+            videoDurationSec: null,
           }],
         }),
         {
@@ -638,6 +643,7 @@ suite('DrivePickerApiClient', () => {
             mimeType: 'application/pdf',
             sizeBytes: 2048,
             resourceKey: 'rk',
+            videoDurationSec: undefined,
           }],
         });
     assertDeepEquals(drivePickerResultToClient({files: []}), {files: []});
@@ -674,6 +680,7 @@ suite('DrivePickerApiClient', () => {
                   mimeType: 'application/pdf',
                   sizeBytes: 2048n,
                   resourceKey: 'rk',
+                  videoDurationSec: 120.5,
                 },
               ],
             },
@@ -692,6 +699,7 @@ suite('DrivePickerApiClient', () => {
           mimeType: 'application/pdf',
           sizeBytes: 2048,
           resourceKey: 'rk',
+          videoDurationSec: 120.5,
         },
       ],
     });

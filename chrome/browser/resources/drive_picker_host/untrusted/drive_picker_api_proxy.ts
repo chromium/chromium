@@ -39,6 +39,7 @@ export interface GooglePicker {
     NAME: string,
     TYPE: string,
     ICON_URL: string,
+    DURATION: string,
   };
   Type: {
     DOCUMENT: string,
@@ -251,6 +252,7 @@ export class DrivePickerApiProxyImpl implements DrivePickerApiProxy {
       SIZE_BYTES: 'sizeBytes',
       RESOURCE_KEY: 'resourceKey',
       ICON_URL: google.picker.Document.ICON_URL,
+      DURATION: google.picker.Document.DURATION,
     };
     // Note: 'file' is used as a string literal instead of
     // google.picker.Type.FILE, because FILE is not defined on

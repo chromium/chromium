@@ -885,6 +885,7 @@ export function driveFileSelectionToClient(selection: DriveFileSelectionMojo):
     mimeType: selection.mimeType,
     sizeBytes: numberToClient(selection.sizeBytes),
     resourceKey: optionalToClient(selection.resourceKey),
+    videoDurationSec: optionalToClient(selection.videoDurationSec),
   };
 }
 

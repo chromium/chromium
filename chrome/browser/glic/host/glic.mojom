@@ -2724,6 +2724,8 @@ struct DriveFileSelection {
   // Optional resource key required alongside `id` to access link-shared Drive
   // files.
   string? resource_key;
+  // Optional duration of a video file in seconds, when reported by Drive.
+  double? video_duration_sec;
 };
 
 // @generate glic_api
@@ -2801,6 +2803,7 @@ enum AssistantTarget {
   // Gemini Enterprise in Chrome (GEiC).
   kGeminiEnterprise = 2,
 };
+
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/histograms.xml:GlicAssistantTarget, //chrome/browser/glic/host/glic_assistant_switcher.cc:GlicAssistantTargetSuffix)
 
 // These values are persisted to logs. Entries should not be renumbered and
@@ -2821,6 +2824,7 @@ enum SwitchAssistantResult {
   // The requested assistant target is unknown or unsupported.
   kErrorInvalidTarget = 3,
 };
+
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicSwitchAssistantResult)
 
 // @generate glic_api

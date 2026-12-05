@@ -1729,6 +1729,8 @@ export declare interface DriveFileSelection {
   // Optional resource key required alongside `id` to access link-shared Drive
   // files.
   resourceKey?: string;
+  // Optional duration of a video file in seconds, when reported by Drive.
+  videoDurationSec?: number;
 }
 
 // Options for showing the Drive picker.
