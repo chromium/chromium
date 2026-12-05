@@ -7,6 +7,7 @@ package org.chromium.chrome.test.transit.page;
 import org.chromium.base.test.transit.Element;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.test.transit.FrameInfoUpdatedCondition;
 import org.chromium.content_public.browser.test.transit.WebContentsElementProvider;
 
 /** The screen that shows a web or native page within a Custom Tab. */

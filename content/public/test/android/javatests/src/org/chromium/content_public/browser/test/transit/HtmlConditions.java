@@ -20,12 +20,18 @@ import org.chromium.content_public.browser.Visibility;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /** {@link Condition}s related to HTML DOM Elements. */
 @NullMarked
 public class HtmlConditions {
+    // Keep each JS poll well below ConditionWaiter.MAX_TIME_TO_POLL (5 s, also scaled by
+    // ScalableTimeout) so an eval dropped or stalled in BFCache mid-navigation retries on the new
+    // primary main frame instead of consuming the entire Trip budget.
+    private static final long JS_EVAL_TIMEOUT_SECONDS = 1L;
+
     /**
      * Fulfilled when the first DOM Element matching the given {@link HtmlElementSpec} exists and
      * has non-zero bounds in a WebContents that isn't hidden or destroyed.
@@ -54,7 +60,12 @@ public class HtmlConditions {
                 return notFulfilled("WebContents destroyed or hidden").withoutResult();
             }
 
-            Rect bounds = DOMUtils.getNodeBoundsByJsOrNull(webContents, mSpec.getSelectorJs());
+            Rect bounds =
+                    DOMUtils.getNodeBoundsByJsOrNull(
+                            webContents,
+                            mSpec.getSelectorJs(),
+                            JS_EVAL_TIMEOUT_SECONDS,
+                            TimeUnit.SECONDS);
             if (bounds == null) {
                 return notFulfilled("Element not found").withoutResult();
             }
@@ -68,14 +79,20 @@ public class HtmlConditions {
             }
 
             Rect nodeClientRect =
-                    DOMUtils.getNodeClientRectByJsOrNull(webContents, mSpec.getSelectorJs());
+                    DOMUtils.getNodeClientRectByJsOrNull(
+                            webContents,
+                            mSpec.getSelectorJs(),
+                            JS_EVAL_TIMEOUT_SECONDS,
+                            TimeUnit.SECONDS);
             if (nodeClientRect == null) {
                 return notFulfilled("Element not found").withoutResult();
             }
 
             Rect viewport;
             try {
-                viewport = DOMUtils.getDocumentViewport(webContents);
+                viewport =
+                        DOMUtils.getDocumentViewport(
+                                webContents, JS_EVAL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             } catch (AssertionError e) {
                 return error("getDocumentViewport() threw: " + e).withoutResult();
             }
@@ -145,7 +162,12 @@ public class HtmlConditions {
                 return fulfilled("WebContents destroyed or hidden");
             }
 
-            Rect bounds = DOMUtils.getNodeBoundsByJsOrNull(webContents, mSpec.getSelectorJs());
+            Rect bounds =
+                    DOMUtils.getNodeBoundsByJsOrNull(
+                            webContents,
+                            mSpec.getSelectorJs(),
+                            JS_EVAL_TIMEOUT_SECONDS,
+                            TimeUnit.SECONDS);
             if (bounds == null) {
                 return fulfilled("Element not found");
             }
@@ -159,14 +181,20 @@ public class HtmlConditions {
             }
 
             Rect nodeClientRect =
-                    DOMUtils.getNodeClientRectByJsOrNull(webContents, mSpec.getSelectorJs());
+                    DOMUtils.getNodeClientRectByJsOrNull(
+                            webContents,
+                            mSpec.getSelectorJs(),
+                            JS_EVAL_TIMEOUT_SECONDS,
+                            TimeUnit.SECONDS);
             if (nodeClientRect == null) {
                 return fulfilled("Element not found");
             }
 
             Rect viewport;
             try {
-                viewport = DOMUtils.getDocumentViewport(webContents);
+                viewport =
+                        DOMUtils.getDocumentViewport(
+                                webContents, JS_EVAL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             } catch (AssertionError e) {
                 return fulfilled("getDocumentViewport() threw assertion, object likely gone");
             }

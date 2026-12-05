@@ -16,11 +16,13 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
@@ -45,6 +47,10 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.Shee
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.test.transit.FrameInfoUpdatedCondition;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebContentsHitTestDataCondition;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.common.ContentSwitches;
@@ -72,7 +78,26 @@ public class PreviewTabTest {
             "/chrome/test/data/android/previewtab/preview_tab.html";
     private static final String PREVIEW_TAB_DOM_ID = "previewTab";
     private static final String NEAR_BOTTOM_DOM_ID = "nearBottom";
-    private static final String ANOTHER_PAGE_DOM_ID = "anotherPage";
+
+    private static class PreviewTabPage extends WebPage {
+        public final HtmlElement anotherPageLink = declareHtmlElement("#anotherPage");
+
+        PreviewTabPage(Supplier<@Nullable WebContents> webContentsSupplier) {
+            super(webContentsSupplier);
+            // Unlike a WebPage hosted in WebPageStation, a standalone WebPage has no host Station
+            // waiting for frame info or hit-test data before clickTo() dispatches input.
+            declareEnterCondition(new FrameInfoUpdatedCondition(this::getWebContents));
+            declareEnterCondition(new WebContentsHitTestDataCondition(this::getWebContents));
+        }
+    }
+
+    private static class AnotherPreviewTabPage extends WebPage {
+        public final HtmlElement lipsum = declareHtmlElement("#lipsum");
+
+        AnotherPreviewTabPage(Supplier<@Nullable WebContents> webContentsSupplier) {
+            super(webContentsSupplier);
+        }
+    }
 
     private EphemeralTabCoordinator mEphemeralTabCoordinator;
     private BottomSheetTestSupport mSheetTestSupport;
@@ -138,6 +163,18 @@ public class PreviewTabTest {
         Assert.assertFalse(
                 "The Preview Tab should have closed but did not indicate closed",
                 mEphemeralTabCoordinator.isOpened());
+    }
+
+    private void closePreviewTab(WebPage page) {
+        page.runOnUiThreadTo(
+                        () -> {
+                            mEphemeralTabCoordinator.close();
+                            mSheetTestSupport.endAllAnimations();
+                        })
+                .exitState();
+        Assert.assertFalse(
+                "The Preview Tab should have closed but did not indicate closed",
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
     }
 
     private void openUrlInPreviewTab(String url) throws Exception {
@@ -283,44 +320,67 @@ public class PreviewTabTest {
         Assert.assertFalse("Contextual Search should be active", csManager.isSuppressed());
     }
 
+    private @Nullable WebContents getCommittedPreviewTabWebContents() {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    WebContents wc = mEphemeralTabCoordinator.getWebContentsForTesting();
+                    // Wait for the initial navigation to commit so DisplayedCondition does not
+                    // initialize a renderer or run JS on the initial empty document.
+                    if (wc == null || wc.isDestroyed() || wc.getLastCommittedUrl().isEmpty()) {
+                        return null;
+                    }
+                    return wc;
+                });
+    }
+
     /** Test that the observer methods are being notified on events. */
     @Test
     @MediumTest
     @Feature({"PreviewTab"})
-    @DisabledTest(message = "https://crbug.com/40890672")
     public void testObserverMethods() throws TimeoutException {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> mEphemeralTabCoordinator.addObserver(mEphemeralTabObserver));
 
         // Open Preview Tab.
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mEphemeralTabCoordinator.requestOpenSheet(
-                                new GURL(mActivityTestRule.getTestServer().getURL(PREVIEW_TAB)),
-                                null,
-                                "PreviewTab",
-                                mActivityTestRule.getProfile(false),
-                                /* canPromoteToNewTab= */ true,
-                                /* shouldHaveContextMenu= */ true,
-                                /* initiatorOrigin= */ null,
-                                /* additionalNavigationParams= */ null,
-                                () -> {}));
-        endAnimations();
+        PreviewTabPage previewPage =
+                Triggers.runOnUiThreadTo(
+                                () -> {
+                                    mEphemeralTabCoordinator.requestOpenSheet(
+                                            new GURL(
+                                                    mActivityTestRule
+                                                            .getTestServer()
+                                                            .getURL(PREVIEW_TAB)),
+                                            null,
+                                            "PreviewTab",
+                                            mActivityTestRule.getProfile(false),
+                                            /* canPromoteToNewTab= */ true,
+                                            /* shouldHaveContextMenu= */ true,
+                                            /* initiatorOrigin= */ null,
+                                            /* additionalNavigationParams= */ null,
+                                            () -> {});
+                                    mSheetTestSupport.endAllAnimations();
+                                })
+                        .enterState(new PreviewTabPage(this::getCommittedPreviewTabWebContents));
 
         mEphemeralTabObserver.onToolbarCreatedCallback.waitForCallback(0, 1);
         mEphemeralTabObserver.onNavigationStartedCallback.waitForCallback(0, 1);
         mEphemeralTabObserver.onTitleSetCallback.waitForCallback(0, 1);
 
         // Navigate to another page in preview tab.
-        DOMUtils.clickNode(
-                mEphemeralTabCoordinator.getWebContentsForTesting(), ANOTHER_PAGE_DOM_ID);
+        AnotherPreviewTabPage anotherPage =
+                previewPage
+                        .anotherPageLink
+                        .clickTo()
+                        .exitStateAnd()
+                        .enterState(
+                                new AnotherPreviewTabPage(this::getCommittedPreviewTabWebContents));
         endAnimations();
 
         mEphemeralTabObserver.onNavigationStartedCallback.waitForCallback(1, 1);
         mEphemeralTabObserver.onTitleSetCallback.waitForCallback(1, 1);
         Assert.assertEquals(1, mEphemeralTabObserver.onToolbarCreatedCallback.getCallCount());
 
-        closePreviewTab();
+        closePreviewTab(anotherPage);
     }
 
     /**

@@ -11,6 +11,7 @@ import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.webapps.WebappActivity;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.test.transit.FrameInfoUpdatedCondition;
 import org.chromium.content_public.browser.test.transit.WebContentsElementProvider;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 

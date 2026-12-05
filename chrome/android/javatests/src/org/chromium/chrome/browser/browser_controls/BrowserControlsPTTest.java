@@ -45,12 +45,12 @@ import org.chromium.chrome.test.transit.browser_controls.BrowserControlsFacility
 import org.chromium.chrome.test.transit.browser_controls.BrowserControlsOffsetCondition;
 import org.chromium.chrome.test.transit.browser_controls.BrowserControlsPositionCondition;
 import org.chromium.chrome.test.transit.page.BasePageStation;
-import org.chromium.chrome.test.transit.page.FrameInfoUpdatedCondition;
 import org.chromium.chrome.test.transit.page.PageLoadCallbackCondition;
 import org.chromium.chrome.test.transit.page.WebContentsPresentCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.testhtmls.TopBottomLinksPageStation;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.test.transit.FrameInfoUpdatedCondition;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.third_party.android.swiperefresh.SwipeRefreshLayout;

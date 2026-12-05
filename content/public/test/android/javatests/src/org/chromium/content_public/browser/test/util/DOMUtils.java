@@ -223,15 +223,34 @@ public class DOMUtils {
      * @return The rect for the viewport, which always has a [0,0] top left.
      */
     public static Rect getDocumentViewport(final WebContents webContents) throws TimeoutException {
+        return parseDocumentViewport(
+                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                        webContents, buildGetDocumentViewportJs()));
+    }
+
+    /**
+     * Same as {@link #getDocumentViewport(WebContents)}, with an explicit JS evaluation timeout
+     * (scaled by {@code ScalableTimeout}).
+     */
+    public static Rect getDocumentViewport(
+            final WebContents webContents, long timeout, TimeUnit timeoutUnits)
+            throws TimeoutException {
+        return parseDocumentViewport(
+                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                        webContents, buildGetDocumentViewportJs(), timeout, timeoutUnits));
+    }
+
+    private static String buildGetDocumentViewportJs() {
         StringBuilder sb = new StringBuilder();
         sb.append("(function() {");
         sb.append(
                 "  return [Math.round(window.visualViewport.width),"
                         + " Math.round(window.visualViewport.height)];");
         sb.append("})();");
+        return sb.toString();
+    }
 
-        String jsonText =
-                JavaScriptUtils.executeJavaScriptAndWaitForResult(webContents, sb.toString());
+    private static Rect parseDocumentViewport(String jsonText) {
         Assert.assertFalse(
                 "Failed to retrieve document viewport", jsonText.trim().equalsIgnoreCase("null"));
         int[] wh = readJsonIntArray(jsonText, 2);
@@ -264,6 +283,24 @@ public class DOMUtils {
      */
     public static @Nullable Rect getNodeClientRectByJsOrNull(
             final WebContents webContents, String jsCode) throws TimeoutException {
+        return parseClientRectOrNull(
+                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                        webContents, buildGetNodeClientRectJs(jsCode)));
+    }
+
+    /**
+     * Same as {@link #getNodeClientRectByJsOrNull(WebContents, String)}, with an explicit JS
+     * evaluation timeout (scaled by {@code ScalableTimeout}).
+     */
+    public static @Nullable Rect getNodeClientRectByJsOrNull(
+            final WebContents webContents, String jsCode, long timeout, TimeUnit timeoutUnits)
+            throws TimeoutException {
+        return parseClientRectOrNull(
+                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                        webContents, buildGetNodeClientRectJs(jsCode), timeout, timeoutUnits));
+    }
+
+    private static String buildGetNodeClientRectJs(String jsCode) {
         StringBuilder sb = new StringBuilder();
         sb.append("(function() {");
         sb.append("  var node = " + jsCode + ";");
@@ -273,14 +310,14 @@ public class DOMUtils {
                 "  return [Math.round(r.left), Math.round(r.top), Math.round(r.right),"
                         + " Math.round(r.bottom)];");
         sb.append("})();");
+        return sb.toString();
+    }
 
-        String jsonText =
-                JavaScriptUtils.executeJavaScriptAndWaitForResult(webContents, sb.toString());
+    private static @Nullable Rect parseClientRectOrNull(String jsonText) {
         if (jsonText.trim().equalsIgnoreCase("null")) {
             return null;
         }
         int[] r = readJsonIntArray(jsonText, 4);
-
         return new Rect(r[0], r[1], r[2], r[3]);
     }
 
@@ -944,6 +981,24 @@ public class DOMUtils {
      */
     public static @Nullable Rect getNodeBoundsByJsOrNull(
             final WebContents webContents, String jsCode) throws TimeoutException {
+        return parseNodeBoundsOrNull(
+                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                        webContents, buildGetNodeBoundsJs(jsCode)));
+    }
+
+    /**
+     * Same as {@link #getNodeBoundsByJsOrNull(WebContents, String)}, with an explicit JS evaluation
+     * timeout (scaled by {@code ScalableTimeout}).
+     */
+    public static @Nullable Rect getNodeBoundsByJsOrNull(
+            final WebContents webContents, String jsCode, long timeout, TimeUnit timeoutUnits)
+            throws TimeoutException {
+        return parseNodeBoundsOrNull(
+                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                        webContents, buildGetNodeBoundsJs(jsCode), timeout, timeoutUnits));
+    }
+
+    private static String buildGetNodeBoundsJs(String jsCode) {
         StringBuilder sb = new StringBuilder();
         sb.append("(function() {");
         sb.append("  var node = " + jsCode + ";");
@@ -958,13 +1013,13 @@ public class DOMUtils {
         sb.append("  } while (node = node.offsetParent);");
         sb.append("  return [ Math.round(x), Math.round(y), width, height ];");
         sb.append("})();");
+        return sb.toString();
+    }
 
-        String jsonText =
-                JavaScriptUtils.executeJavaScriptAndWaitForResult(webContents, sb.toString());
+    private static @Nullable Rect parseNodeBoundsOrNull(String jsonText) {
         if (jsonText.trim().equalsIgnoreCase("null")) {
             return null;
         }
-
         int[] bounds = readJsonIntArray(jsonText, 4);
         return new Rect(bounds[0], bounds[1], bounds[0] + bounds[2], bounds[1] + bounds[3]);
     }
