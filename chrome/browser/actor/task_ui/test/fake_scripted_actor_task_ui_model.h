@@ -67,6 +67,8 @@ class FakeScriptedActorTaskUiModel : public ActorTaskUiModel {
     static Step SetLifecycle(Lifecycle lifecycle,
                              base::TimeDelta delay = base::TimeDelta(),
                              std::optional<std::string> phase = std::nullopt);
+    // Ends the task in a terminal `lifecycle` (`kSucceeded`, `kFailed`, or
+    // `kCancelled`) with `outcome_code`. `CHECK`s that `lifecycle` is terminal.
     static Step Finish(Lifecycle lifecycle,
                        std::string outcome_code,
                        base::TimeDelta delay = base::TimeDelta());

@@ -22,6 +22,23 @@
 namespace actor {
 
 // static
+bool FakeActorTaskUiModel::IsTerminalLifecycle(Lifecycle lifecycle) {
+  switch (lifecycle) {
+    case Lifecycle::kSucceeded:
+    case Lifecycle::kFailed:
+    case Lifecycle::kCancelled:
+      return true;
+    case Lifecycle::kStarting:
+    case Lifecycle::kRunning:
+    case Lifecycle::kPaused:
+    case Lifecycle::kNeedsUser:
+    case Lifecycle::kUserInControl:
+      return false;
+  }
+  NOTREACHED();
+}
+
+// static
 ActorTaskUiModel::Controls FakeActorTaskUiModel::DefaultControlsForLifecycle(
     Lifecycle lifecycle) {
   switch (lifecycle) {
@@ -30,6 +47,7 @@ ActorTaskUiModel::Controls FakeActorTaskUiModel::DefaultControlsForLifecycle(
     case Lifecycle::kRunning:
       return {Control::kStop, Control::kPause, Control::kTakeOver};
     case Lifecycle::kPaused:
+      return {Control::kStop, Control::kTakeOver, Control::kResume};
     case Lifecycle::kUserInControl:
       return {Control::kStop, Control::kResume};
     case Lifecycle::kNeedsUser:
@@ -151,6 +169,9 @@ void FakeActorTaskUiModel::AppendWorklog(TaskUiId id,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = tasks_.find(id);
   CHECK(it != tasks_.end());
+  if (IsTerminalLifecycle(it->second.lifecycle) || text.empty()) {
+    return;
+  }
   it->second.worklog.push_back(
       {time.value_or(base::Time::Now()), std::move(text)});
   NotifyTaskUpdated(it->second);

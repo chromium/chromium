@@ -37,6 +37,10 @@ namespace actor {
 // non-reentrant iteration).
 class FakeActorTaskUiModel : public ActorTaskUiModel {
  public:
+  // Returns true for terminal lifecycles (`kSucceeded`, `kFailed`,
+  // `kCancelled`).
+  static bool IsTerminalLifecycle(Lifecycle lifecycle);
+
   // Returns the default allowed UI controls for `lifecycle`. Used by
   // `SetLifecycle()` and async control transitions; `AddTask()` does not fill
   // `allowed_controls` automatically.
@@ -67,7 +71,7 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   // Replaces the stored `TaskView` for `task.id`.
   void UpdateTask(const TaskView& task);
   // Appends a worklog entry, defaulting `std::nullopt` `time` to
-  // `base::Time::Now()`.
+  // `base::Time::Now()`. Ignores empty `text` and terminal tasks.
   void AppendWorklog(TaskUiId id,
                      std::string text,
                      std::optional<base::Time> time = std::nullopt);
@@ -120,7 +124,10 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   std::map<TaskUiId, TaskView> tasks_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::map<TaskUiId, ControlCounts> control_counts_
       GUARDED_BY_CONTEXT(sequence_checker_);
-  base::ObserverList<Observer> observers_ GUARDED_BY_CONTEXT(sequence_checker_);
+  // Observers must stop observing before this model is destroyed, matching
+  // `ActorTaskUiModelImpl`.
+  base::ObserverList<Observer, /*check_empty=*/true> observers_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   base::WeakPtrFactory<FakeActorTaskUiModel> weak_factory_{this};
 };

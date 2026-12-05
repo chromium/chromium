@@ -11,10 +11,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_deref.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -41,13 +43,16 @@ class RecordingObserver : public ActorTaskUiModel::Observer {
 
 class DestroyOnUpdateObserver : public ActorTaskUiModel::Observer {
  public:
-  explicit DestroyOnUpdateObserver(
-      std::unique_ptr<FakeScriptedActorTaskUiModel>& model)
-      : model_(model) {}
+  // `model` and `other_observer` must be non-null and outlive this observer.
+  DestroyOnUpdateObserver(std::unique_ptr<FakeScriptedActorTaskUiModel>* model,
+                          ActorTaskUiModel::Observer* other_observer)
+      : model_(CHECK_DEREF(model)),
+        other_observer_(CHECK_DEREF(other_observer)) {}
 
   void OnTaskUpdated(const TaskView& task) override {
     ++update_count;
     (*model_)->RemoveObserver(this);
+    (*model_)->RemoveObserver(&other_observer_.get());
     model_->reset();
   }
 
@@ -55,6 +60,7 @@ class DestroyOnUpdateObserver : public ActorTaskUiModel::Observer {
 
  private:
   const raw_ref<std::unique_ptr<FakeScriptedActorTaskUiModel>> model_;
+  const raw_ref<ActorTaskUiModel::Observer> other_observer_;
 };
 
 class FakeScriptedActorTaskUiModelTest : public testing::Test {
@@ -183,6 +189,39 @@ TEST_F(FakeScriptedActorTaskUiModelTest, ScriptedPauseStepWaitsForResume) {
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
 }
 
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       TakeOverWhilePausedKeepsScriptSuspended) {
+  TaskScript script;
+  script.initial_task.lifecycle = Lifecycle::kRunning;
+  script.initial_task.allowed_controls =
+      FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
+  script.steps = {
+      Step::AppendWorklog("After resume", base::Seconds(1)),
+      Step::SetLifecycle(Lifecycle::kSucceeded, base::Seconds(1)),
+  };
+
+  FakeScriptedActorTaskUiModel model({std::move(script)});
+  TaskUiId id = model.GetTasks()[0].id;
+
+  model.Pause(id);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kPaused);
+
+  model.TakeOver(id);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kUserInControl);
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kUserInControl);
+  EXPECT_TRUE(model.GetTask(id)->worklog.empty());
+
+  model.Resume(id);
+  task_environment_.FastForwardBy(base::Seconds(3));
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
+  ASSERT_EQ(model.GetTask(id)->worklog.size(), 1u);
+  EXPECT_EQ(model.GetTask(id)->worklog[0].text, "After resume");
+}
+
 TEST_F(FakeScriptedActorTaskUiModelTest, ScriptStepTiming) {
   TaskScript script;
   script.initial_task.caller_id = "timed";
@@ -300,8 +339,8 @@ TEST_F(FakeScriptedActorTaskUiModelTest,
   };
 
   auto model = std::make_unique<FakeScriptedActorTaskUiModel>();
-  DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
+  DestroyOnUpdateObserver destroying_observer(&model, &second_observer);
   model->StartScenario({std::move(script)});
   // Observe after the task is added, so the first update comes from the
   // scenario.
@@ -325,8 +364,8 @@ TEST_F(FakeScriptedActorTaskUiModelTest,
   };
 
   auto model = std::make_unique<FakeScriptedActorTaskUiModel>();
-  DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
+  DestroyOnUpdateObserver destroying_observer(&model, &second_observer);
   model->StartScenario({std::move(script)});
   // Observe after the task is added, so the first update comes from `Resume()`.
   model->AddObserver(&destroying_observer);
