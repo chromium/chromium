@@ -110,25 +110,29 @@ bool File::Init(const base::FilePath& name) {
 
   DWORD sharing = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
   DWORD access = GENERIC_READ | GENERIC_WRITE | DELETE;
-  base_file_ =
-      base::File(CreateFile(name.value().c_str(), access, sharing, nullptr,
-                            OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
-
-  if (!base_file_.IsValid())
-    return false;
-
-  if (!base::CurrentIOThread::Get()->RegisterIOHandler(
-          base_file_.GetPlatformFile(), CompletionHandler::Get())) {
+  // Open both handles and register the async handle before mutating members so
+  // a failure partway through never leaves `File` half-initialized.
+  base::File base_file(CreateFile(name.value().c_str(), access, sharing,
+                                  nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED,
+                                  nullptr));
+  if (!base_file.IsValid()) {
     return false;
   }
 
-  init_ = true;
-  sync_base_file_ = base::File(CreateFile(name.value().c_str(), access, sharing,
-                                          nullptr, OPEN_EXISTING, 0, nullptr));
-
-  if (!sync_base_file_.IsValid())
+  base::File sync_base_file(CreateFile(name.value().c_str(), access, sharing,
+                                       nullptr, OPEN_EXISTING, 0, nullptr));
+  if (!sync_base_file.IsValid()) {
     return false;
+  }
 
+  if (!base::CurrentIOThread::Get()->RegisterIOHandler(
+          base_file.GetPlatformFile(), CompletionHandler::Get())) {
+    return false;
+  }
+
+  base_file_ = std::move(base_file);
+  sync_base_file_ = std::move(sync_base_file);
+  init_ = true;
   return true;
 }
 
