@@ -25,10 +25,10 @@
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/label.h"
-#include "ui/views/highlight_border.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/widget/widget.h"
+#include "ui/wm/core/shadow_types.h"
 
 namespace chromeos {
 
@@ -67,21 +67,12 @@ base::Time GetTime() {
 }
 
 std::unique_ptr<views::Widget> CreateWidget(aura::Window* window) {
-  views::Widget::InitParams params(
-      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
-      views::Widget::InitParams::TYPE_POPUP);
-  params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
-  params.name = "MultitaskNudgeWidget";
-  params.accept_events = false;
-  params.parent = window->parent();
-
-  auto widget = std::make_unique<views::Widget>(std::move(params));
   const int message_id = display::Screen::Get()->InTabletMode()
                              ? IDS_TABLET_MULTITASK_MENU_NUDGE_TEXT
                              : IDS_MULTITASK_MENU_NUDGE_TEXT;
 
-  // The contents are a label with a background that has padding, background
-  // color and highlight border.
+  // The contents are a label with a background that has padding and background
+  // color.
   auto contents_view =
       views::Builder<views::BoxLayoutView>()
           .SetInsideBorderInsets(kLabelInsets)
@@ -102,9 +93,19 @@ std::unique_ptr<views::Widget> CreateWidget(aura::Window* window) {
       contents_view->GetPreferredSize({}).height() / 2.0f;
   contents_view->SetBackground(
       views::CreateRoundedRectBackground(ui::kColorSysSurface3, corner_radius));
-  contents_view->SetBorder(std::make_unique<views::HighlightBorder>(
-      corner_radius, views::HighlightBorder::Type::kHighlightBorderOnShadow));
 
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_POPUP);
+  params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+  params.name = "MultitaskNudgeWidget";
+  params.accept_events = false;
+  params.parent = window->parent();
+  params.rounded_corners = gfx::RoundedCornersF(corner_radius);
+  params.init_properties_container.SetProperty(
+      wm::kWindowHighlightBorderKey, wm::HighlightBorderType::kInside);
+
+  auto widget = std::make_unique<views::Widget>(std::move(params));
   widget->SetContentsView(std::move(contents_view));
   return widget;
 }

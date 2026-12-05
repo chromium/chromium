@@ -14,6 +14,7 @@ include_rules = [
   "+ui/menus",
   "+ui/strings/grit/ui_strings.h",
   "+ui/views",
+  "+ui/wm/core/shadow_types.h",
   "+ui/wm/public",
 ]
 

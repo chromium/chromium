@@ -40,7 +40,6 @@
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/controls/menu/menu_types.h"
-#include "ui/views/highlight_border.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/fill_layout.h"
@@ -48,6 +47,7 @@
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
+#include "ui/wm/core/shadow_types.h"
 #include "ui/wm/core/window_animations.h"
 
 namespace ash {
@@ -105,12 +105,6 @@ InformedRestoreContentsView::InformedRestoreContentsView() :
 
   CreateChildViews();
   views::InstallCircleHighlightPathGenerator(settings_button_);
-
-  // Add a highlight border to match the Quick Settings menu, i.e.,
-  // `TrayBubbleView`.
-  SetBorder(std::make_unique<views::HighlightBorder>(
-      kContentsRounding,
-      views::HighlightBorder::Type::kHighlightBorderOnShadow));
 }
 
 InformedRestoreContentsView::~InformedRestoreContentsView() {
@@ -137,6 +131,9 @@ std::unique_ptr<views::Widget> InformedRestoreContentsView::Create(
   params.bounds = contents_bounds;
   params.init_properties_container.SetProperty(kHideInDeskMiniViewKey, true);
   params.init_properties_container.SetProperty(kOverviewUiKey, true);
+  params.init_properties_container.SetProperty(
+      wm::kWindowHighlightBorderKey, wm::HighlightBorderType::kInside);
+  params.rounded_corners = gfx::RoundedCornersF(kContentsRounding);
   params.name = "InformedRestoreWidget";
   params.parent = desks_util::GetActiveDeskContainerForRoot(root);
 

@@ -61,6 +61,7 @@
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view_utils.h"
+#include "ui/wm/core/decoration_controller.h"
 
 namespace ash {
 
@@ -973,6 +974,17 @@ TEST_F(InformedRestoreAppIconTest, UpdateAfterSessionStarted) {
                                         gfx::Image(test_icon),
                                         /*max_deviation=*/0));
   EXPECT_EQ(u"UPDATED_TITLE", item_view->title_label_view()->GetText());
+}
+
+TEST_F(InformedRestoreTest, HighlightBorderVisible) {
+  StartOverviewSession(MakeTestAppIds(1));
+  OverviewGrid* grid = GetOverviewGridForRoot(Shell::GetPrimaryRootWindow());
+  ASSERT_TRUE(grid);
+  views::Widget* widget = OverviewGridTestApi(grid).informed_restore_widget();
+  ASSERT_TRUE(widget);
+  EXPECT_TRUE(
+      Shell::Get()->decoration_controller()->IsHighlightBorderVisibleForWindow(
+          widget->GetNativeWindow()));
 }
 
 }  // namespace ash

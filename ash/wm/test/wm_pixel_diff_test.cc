@@ -218,7 +218,7 @@ TEST_P(WmPixelDiffTest, InformedRestoreNoScreenshotDialog) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("informed_restore_no_screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 0,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 1,
       widget));
 }
 

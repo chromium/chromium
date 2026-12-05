@@ -81,6 +81,7 @@ source_set("frame") {
     "//ui/strings:ui_strings_grit",
     "//ui/views",
     "//ui/views/window/vector_icons",
+    "//ui/wm",
     "//ui/wm/public",
   ]
 }
