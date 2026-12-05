@@ -644,5 +644,70 @@ IN_PROC_BROWSER_TEST_F(
             GlicActivityNudgeState::Text::kDefault);
 }
 
+IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
+                       HibernateClearsInProgressAndPreservesUnseenCompletion) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_TRUE(
+      RegisterConversationInClient(instance, "conv_hibernate", "Hibernated"));
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_hibernate"};
+
+  // Hibernating while a response is in progress clears kInProgress back to
+  // kIdle so Activity Hub is not stuck on "Working...".
+  ASSERT_TRUE(UpdateConversationStatusInClient(instance, "{responding: {}}"));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        auto it = activity_manager().activities().find(key);
+        return it != activity_manager().activities().end() &&
+               it->second.state == GlicActivityState::kInProgress;
+      },
+      true));
+
+  instance->Hibernate();
+  ASSERT_TRUE(instance->IsHibernated());
+  ASSERT_TRUE(activity_manager().activities().contains(key));
+  EXPECT_EQ(activity_manager().activities().at(key).state,
+            GlicActivityState::kIdle);
+  EXPECT_FALSE(activity_manager().HasUnseenOrInProgressActivities());
+
+  // Re-opening wakes the hibernated instance so a reloaded web client can
+  // report live state again.
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClient(instance));
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  // Hibernating after a background response has already finished preserves the
+  // unseen "Response ready" state until the user opens the conversation again.
+  ASSERT_TRUE(
+      UpdateConversationStatusInClient(instance, "{responseReady: {}}"));
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return activity_manager().GetNumUnseenActivities(); }, 1u));
+  EXPECT_EQ(activity_manager().activities().at(key).state,
+            GlicActivityState::kCompleted);
+
+  instance->Hibernate();
+  ASSERT_TRUE(instance->IsHibernated());
+  EXPECT_EQ(activity_manager().activities().at(key).state,
+            GlicActivityState::kCompleted);
+  EXPECT_EQ(activity_manager().GetNumUnseenActivities(), 1u);
+
+  // Re-opening wakes the instance and marks the preserved completion as seen,
+  // and the reloaded client's IDLE status settles it back to kIdle.
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_EQ(activity_manager().GetNumUnseenActivities(), 0u);
+  EXPECT_TRUE(activity_manager().activities().at(key).has_been_seen);
+
+  ASSERT_TRUE(UpdateConversationStatusInClient(instance, "{idle: {}}"));
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return activity_manager().activities().at(key).state; },
+      GlicActivityState::kIdle));
+}
+
 }  // namespace
 }  // namespace glic

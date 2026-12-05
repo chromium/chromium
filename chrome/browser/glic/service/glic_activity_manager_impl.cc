@@ -310,7 +310,17 @@ void GlicActivityManagerImpl::OnInstanceResponseStopped(
 void GlicActivityManagerImpl::OnInstanceWebClientCleared(
     const GlicInstance& instance) {
   instances_with_explicit_status_.erase(instance.id());
-  ResetInstanceActivityToIdle(instance);
+  instance_activity_states_.erase(instance.id());
+  std::optional<std::string> conv_id = instance.conversation_id();
+  if (!conv_id) {
+    return;
+  }
+  const GlicActivityKey key{GlicActivityType::kConversationResponse, *conv_id};
+  if (auto it = activities_.find(key);
+      it != activities_.end() &&
+      it->second.state == GlicActivityState::kInProgress) {
+    ResetInstanceActivityToIdle(instance);
+  }
 }
 
 void GlicActivityManagerImpl::OnInstanceTabAddedToTask(

@@ -2281,8 +2281,12 @@ void GlicInstanceImpl::Hibernate() {
     coordinator_delegate_->CancelInvoke(this,
                                         GlicInvokeError::kInstanceHibernated);
   }
+  const bool was_awake = host_.IsAwake();
   host_.Hibernate();
-  instance_metrics_.OnWebClientCleared();
+  if (was_awake) {
+    instance_metrics_.OnWebClientCleared();
+    observers_.Notify(&GlicInstanceObserver::OnInstanceWebClientCleared, *this);
+  }
 }
 
 void GlicInstanceImpl::Shutdown() {

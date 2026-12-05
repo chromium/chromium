@@ -1356,17 +1356,40 @@ TEST_F(GlicUnifiedActivityManagerTest,
   EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kIdle);
   EXPECT_FALSE(manager()->HasUnseenOrInProgressActivities());
 
-  // Clearing the web client while an instance remains alive resets its tracked
-  // conversation back to kIdle; ClearInstanceActivity (on destruction) removes
-  // it completely.
+  // Clearing the web client while an instance is streaming resets kInProgress
+  // back to kIdle, since the torn-down client can no longer report completion.
+  manager()->OnInstanceActivityStateChanged(
+      instance, GlicActivityState::kInProgress, "Streaming");
+  EXPECT_TRUE(manager()->HasUnseenOrInProgressActivities());
+
+  manager()->OnInstanceWebClientCleared(instance);
+  ASSERT_TRUE(manager()->activities().contains(key));
+  EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kIdle);
+  EXPECT_FALSE(manager()->HasUnseenOrInProgressActivities());
+
+  // Clearing the web client (e.g. during background hibernation) preserves
+  // already-recorded unseen terminal or attention states until the user views
+  // the conversation; ClearInstanceActivity (on destruction) removes it.
   manager()->OnInstanceActivityStateChanged(
       instance, GlicActivityState::kCompleted, "Done");
   EXPECT_EQ(manager()->GetNumUnseenActivities(), 1u);
 
   manager()->OnInstanceWebClientCleared(instance);
   ASSERT_TRUE(manager()->activities().contains(key));
-  EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kIdle);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kCompleted);
+  EXPECT_EQ(manager()->GetNumUnseenActivities(), 1u);
+
+  // Showing the reloaded instance marks the preserved completion as seen, and
+  // an explicit kIdle status from the reloaded client settles it back to kIdle.
+  ON_CALL(instance, IsShowing()).WillByDefault(testing::Return(true));
+  manager()->OnInstanceVisibilityChanged(instance);
   EXPECT_EQ(manager()->GetNumUnseenActivities(), 0u);
+  EXPECT_TRUE(manager()->activities().at(key).has_been_seen);
+
+  manager()->OnInstanceConversationStatusChanged(
+      instance, *mojom::ConversationStatus::NewIdle({}));
+  EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kIdle);
 
   manager()->ClearInstanceActivity(instance);
   EXPECT_TRUE(manager()->activities().empty());
