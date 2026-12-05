@@ -121,8 +121,16 @@ cr-ripple {
 
   .image-background .theme-title {
     color: var(--color-sys-on-surface);
+<if expr="is_android">
+    /* Clank's TextMediumThick. */
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+</if>
+<if expr="not is_android">
     font-size: 12px;
     line-height: 18px;
+</if>
     margin-top: 12px;
     /* Full width so that long words wrap instead of overflowing the card. */
     overflow-wrap: break-word;
