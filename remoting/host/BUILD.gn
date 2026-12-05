@@ -1097,6 +1097,7 @@ source_set("unit_tests") {
   if (is_mac) {
     sources += [
       "input_injector_mac_unittest.cc",
+      "input_monitor/local_hotkey_input_monitor_mac_unittest.cc",
       "input_monitor/local_keyboard_input_monitor_mac_unittest.cc",
       "privacy_overlay_mac_unittest.mm",
     ]
