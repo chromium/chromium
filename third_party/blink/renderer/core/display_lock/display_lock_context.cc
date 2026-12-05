@@ -807,8 +807,7 @@ bool DisplayLockContext::MarkForPrePaintIfNeeded() {
 
   if (IsElementDirtyForPrePaint()) {
     auto* layout_object = element_->GetLayoutObject();
-    if (auto* parent = layout_object->Parent())
-      parent->SetSubtreeShouldCheckForPaintInvalidation();
+    layout_object->SetSubtreeShouldCheckForPaintInvalidation();
 
     // Note that if either we or our descendants are marked as needing this
     // update, then ensure to mark self as needing the update. This sets up the

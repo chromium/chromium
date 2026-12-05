@@ -2312,6 +2312,64 @@ TEST_F(DisplayLockContextTest, DescendantNeedsPaintPropertyUpdateBlocked) {
   EXPECT_FALSE(handler_object->DescendantNeedsPaintPropertyUpdate());
 }
 
+TEST_F(DisplayLockContextTest, PrePaintDirtyStatePropagatedAcrossOuterLock) {
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #outer, #inner { contain: strict; width: 100px; height: 100px; }
+    </style>
+    <div id="outer">
+      <div id="inner"></div>
+    </div>
+  )HTML");
+
+  auto* outer = GetDocument().getElementById(AtomicString("outer"));
+  auto* inner = GetDocument().getElementById(AtomicString("inner"));
+
+  // Lock #inner (activatable) and clear its compositing-flag re-arm, then
+  // trigger a piercing subtree paint property update that stops at #inner.
+  LockElement(*inner, true);
+  {
+    auto forced_scope = GetDocument()
+                            .GetDisplayLockDocumentState()
+                            .GetScopedForceActivatableLocks();
+    UpdateAllLifecyclePhasesForTest();
+  }
+  GetDocument().body()->setAttribute(
+      html_names::kStyleAttr, AtomicString("transform-style: preserve-3d"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(inner->GetLayoutObject()->SubtreePaintPropertyUpdateReasons(),
+            static_cast<unsigned>(
+                SubtreePaintPropertyUpdateReason::kPreviouslySkipped));
+
+  // Lock #outer (non-activatable) and clear its compositing-flag re-arm, then
+  // force activatable locks so #inner propagates its pre-paint dirty state
+  // while #outer remains blocked.
+  LockElement(*outer, false);
+  {
+    auto force_outer = GetScopedForcedUpdate(
+        outer, DisplayLockContext::ForcedPhase::kPrePaint, true);
+    UpdateAllLifecyclePhasesForTest();
+  }
+  {
+    auto forced_scope = GetDocument()
+                            .GetDisplayLockDocumentState()
+                            .GetScopedForceActivatableLocks();
+    UpdateAllLifecyclePhasesForTest();
+  }
+
+  // #outer must retain DescendantShouldCheckLayoutForPaintInvalidation() across
+  // the blocked walk so that forcing #outer open during a context-less PrePaint
+  // walk does not trip CheckTreeBuilderContextState DCHECKs on #inner.
+  EXPECT_TRUE(outer->GetLayoutObject()
+                  ->DescendantShouldCheckLayoutForPaintInvalidation());
+  {
+    auto force_outer = GetScopedForcedUpdate(
+        outer, DisplayLockContext::ForcedPhase::kPrePaint, true);
+    GetDocument().GetLayoutView()->MarkBlockingWheelEventHandlerChanged();
+    UpdateAllLifecyclePhasesForTest();
+  }
+}
+
 class DisplayLockContextRenderingTest : public RenderingTest {
  public:
   DisplayLockContextRenderingTest()
