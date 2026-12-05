@@ -25,6 +25,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
@@ -61,6 +62,7 @@
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom.h"
+#include "third_party/lens_server_proto/search_communication.pb.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
@@ -1541,6 +1543,202 @@ TEST_F(ContextualTasksWebViewFocusTest,
 
   web_view->SetWebContents(nullptr);
   widget.reset();
+}
+
+void SendUpdateThreadTitle(
+    content::WebContents* wc,
+    const std::string& title,
+    std::optional<std::string> thread_id = std::nullopt) {
+  lens::SearchToClientMessage message;
+  auto* update = message.mutable_update_thread_title();
+  update->set_title(title);
+  if (thread_id.has_value()) {
+    update->set_thread_id(*thread_id);
+  }
+  std::vector<uint8_t> bytes(message.ByteSizeLong());
+  message.SerializeToArray(bytes.data(), bytes.size());
+  ASSERT_TRUE(ContextualTasksWebContentsUserData::GetOrCreateForWebContents(wc)
+                  ->OnSearchMessageReceived(bytes));
+}
+
+void SendPageChanged(content::WebContents* wc, bool is_zero_state) {
+  lens::SearchToClientMessage message;
+  message.mutable_on_page_changed()->set_is_zero_state(is_zero_state);
+  std::vector<uint8_t> bytes(message.ByteSizeLong());
+  message.SerializeToArray(bytes.data(), bytes.size());
+  ASSERT_TRUE(ContextualTasksWebContentsUserData::GetOrCreateForWebContents(wc)
+                  ->OnSearchMessageReceived(bytes));
+}
+
+TEST_F(
+    ContextualTasksWebViewTest,
+    UpdateThreadTitle_DisplaysSyncedTitleAndSurvivesSameDocumentNavigations) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  auto* toolbar_ui = ContextualTasksUIBase::FromWebContents(
+      web_view_->toolbar_web_view()->GetWebContents());
+  ASSERT_NE(toolbar_ui, nullptr);
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  web_view_->SetWebContents(web_contents.get());
+
+  // Visual/Lens SRP2AIM starts with empty `q` and follow-up text in `mq`.
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://ai.google.com/search?q=&mq=what+shoe+is+this&vsrid=abc"),
+      web_contents->GetPrimaryMainFrame());
+  EXPECT_TRUE(toolbar_ui->IsAiPage());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  // Search Web pushes the untagged query fallback, then strips `mq` from URL.
+  SendUpdateThreadTitle(web_contents.get(), "what shoe is this");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "what shoe is this");
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=&vsrid=abc"),
+      web_contents->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "what shoe is this");
+
+  // First turn assigns `mtid` and `mstk` via same-document navigation: untagged
+  // title survives until the generated title arrives.
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=&vsrid=abc&mtid=t1&mstk=m1"),
+      web_contents->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "what shoe is this");
+
+  // Generated title for matching `mtid` updates the toolbar immediately.
+  SendUpdateThreadTitle(web_contents.get(), "Red Running Shoes", "t1");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Red Running Shoes");
+
+  // Follow-up same-document `mstk` update and `atvm=1` drawer toggle preserve
+  // the synced title even when `q` is empty.
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=&vsrid=abc&mtid=t1&mstk=m2&atvm=1"),
+      web_contents->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Red Running Shoes");
+
+  // Background thread rename in the history drawer does not overwrite the
+  // active toolbar title.
+  SendUpdateThreadTitle(web_contents.get(), "Other Thread", "t2");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Red Running Shoes");
+
+  // Renaming the active thread updates the toolbar title.
+  SendUpdateThreadTitle(web_contents.get(), "My Sneakers", "t1");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "My Sneakers");
+
+  // Navigating to zero state via `OnPageChanged(true)` clears the title cleanly
+  // even before the URL drops thread params.
+  SendPageChanged(web_contents.get(), /*is_zero_state=*/true);
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  // Committing the zero-state URL keeps the title cleared, and a background
+  // rename in zero state does not populate the toolbar.
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search"), web_contents->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  SendUpdateThreadTitle(web_contents.get(), "Background In Zero State", "t3");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       UpdateThreadTitle_PreMtidArrivalAndThreadSwitchAndTabSwitches) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  auto* toolbar_ui = ContextualTasksUIBase::FromWebContents(
+      web_view_->toolbar_web_view()->GetWebContents());
+  ASSERT_NE(toolbar_ui, nullptr);
+
+  std::unique_ptr<content::WebContents> wc1 =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  std::unique_ptr<content::WebContents> wc2 =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+
+  web_view_->SetWebContents(wc1.get());
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://ai.google.com/search?vsrid=img1"),
+      wc1->GetPrimaryMainFrame());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  // `UpdateThreadTitle` with `mtid=t1` arrives before `history.replaceState`
+  // adds `mtid=t1` to the URL: the toolbar updates immediately and retains the
+  // title once `mtid=t1` commits.
+  SendUpdateThreadTitle(wc1.get(), "Visual Thread Title", "t1");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Visual Thread Title");
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?vsrid=img1&mtid=t1&mstk=m1"),
+      wc1->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Visual Thread Title");
+
+  // Switching to `wc2` shows `wc2`'s title; background title updates on `wc1`
+  // do not overwrite `wc2`'s toolbar, and are reflected upon switching back.
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://ai.google.com/search?q=second+tab&mtid=t2"),
+      wc2->GetPrimaryMainFrame());
+  web_view_->SetWebContents(wc2.get());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "second tab");
+
+  SendUpdateThreadTitle(wc1.get(), "Renamed While Backgrounded", "t1");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "second tab");
+
+  web_view_->SetWebContents(wc1.get());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Renamed While Backgrounded");
+
+  // Restoring another thread via `pushState` + `OnPageChanged(false)` clears
+  // the previous thread's synced title and falls back to URL `q` for older
+  // Search Web pages (ignoring whitespace-only `q=%20`).
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=%20&mtid=t3&mstk=m3"),
+      wc1->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  SendPageChanged(wc1.get(), /*is_zero_state=*/false);
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=legacy+restored&mtid=t4&mstk=m4"),
+      wc1->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  SendPageChanged(wc1.get(), /*is_zero_state=*/false);
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "legacy restored");
+
+  // Non-AI navigations and error pages clear the toolbar title.
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://www.google.com/search?q=srp"), wc1->GetPrimaryMainFrame());
+  EXPECT_FALSE(toolbar_ui->IsAiPage());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://ai.google.com/search?q=before+error&mtid=t5"),
+      wc1->GetPrimaryMainFrame());
+  SendUpdateThreadTitle(wc1.get(), "Before Error", "t5");
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "Before Error");
+
+  auto error_sim = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=failed&mtid=t5"),
+      wc1->GetPrimaryMainFrame());
+  error_sim->Fail(net::ERR_FAILED);
+  error_sim->CommitErrorPage();
+  EXPECT_FALSE(toolbar_ui->IsAiPage());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  // Switching away and back to an AI error document keeps toolbar state
+  // cleared.
+  web_view_->SetWebContents(wc2.get());
+  EXPECT_TRUE(toolbar_ui->IsAiPage());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), "second tab");
+  web_view_->SetWebContents(wc1.get());
+  EXPECT_FALSE(toolbar_ui->IsAiPage());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+
+  // An aborted navigation while on an AI error document also keeps toolbar
+  // state cleared.
+  auto aborted_sim = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=aborted&mtid=t5"),
+      wc1->GetPrimaryMainFrame());
+  aborted_sim->Start();
+  aborted_sim->AbortCommit();
+  EXPECT_FALSE(toolbar_ui->IsAiPage());
+  EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
 }
 
 }  // namespace

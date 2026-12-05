@@ -8,8 +8,11 @@
 #include <string>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
@@ -20,6 +23,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
@@ -83,20 +87,44 @@ namespace {
 
 constexpr SkColor kDarkModeBackgroundColor = SkColorSetRGB(34, 36, 43);
 
-void UpdateToolbarStateForUrl(const GURL& url,
+std::optional<std::string> ResolveToolbarThreadTitle(content::WebContents* wc,
+                                                     const GURL& url,
+                                                     bool is_ai_url) {
+  if (!is_ai_url || !wc) {
+    return std::nullopt;
+  }
+  if (url == wc->GetLastCommittedURL()) {
+    if (auto* user_data =
+            ContextualTasksWebContentsUserData::FromWebContents(wc)) {
+      if (std::optional<std::string> synced_title =
+              user_data->GetSyncedThreadTitle()) {
+        return synced_title;
+      }
+      if (user_data->GetPageState() ==
+          ContextualTasksWebContentsUserData::PageState::kZeroState) {
+        return std::nullopt;
+      }
+    }
+  }
+  std::string query_value;
+  if (net::GetValueForKeyInQuery(url, "q", &query_value)) {
+    std::string trimmed = base::UTF16ToUTF8(
+        base::TrimWhitespace(base::UTF8ToUTF16(query_value), base::TRIM_ALL));
+    if (!trimmed.empty()) {
+      return trimmed;
+    }
+  }
+  return std::nullopt;
+}
+
+void UpdateToolbarStateForUrl(content::WebContents* wc,
+                              const GURL& url,
                               ContextualTasksUiService* ui_service,
                               ContextualTasksUIBase* toolbar_ui) {
   const bool is_ai_url = ui_service && ui_service->IsAiUrl(url);
   toolbar_ui->SetIsAiPage(is_ai_url);
   toolbar_ui->UpdateProfileIndicator(url);
-
-  std::string query_value;
-  if (is_ai_url && net::GetValueForKeyInQuery(url, "q", &query_value) &&
-      !query_value.empty()) {
-    toolbar_ui->SetThreadTitle(query_value);
-  } else {
-    toolbar_ui->SetThreadTitle(std::nullopt);
-  }
+  toolbar_ui->SetThreadTitle(ResolveToolbarThreadTitle(wc, url, is_ai_url));
 }
 
 // Returns the zoom change that the browser's accelerator table binds to
@@ -351,6 +379,7 @@ ContextualTasksWebView::ContextualTasksWebView(
 }
 
 ContextualTasksWebView::~ContextualTasksWebView() {
+  thread_title_changed_subscription_ = {};
   Observe(nullptr);
   if (toolbar_web_view_ && toolbar_web_view_->web_contents()) {
     if (owns_toolbar_web_contents_) {
@@ -410,6 +439,14 @@ void ContextualTasksWebView::SetWebContents(content::WebContents* wc) {
           wc ? infobars::ContentInfoBarManager::FromWebContents(wc) : nullptr);
     }
     ignore_next_stop_loading_for_about_blank_ = false;
+    thread_title_changed_subscription_ = {};
+    if (wc) {
+      thread_title_changed_subscription_ =
+          ContextualTasksWebContentsUserData::GetOrCreateForWebContents(wc)
+              ->RegisterThreadTitleChangedCallback(base::BindRepeating(
+                  &ContextualTasksWebView::OnThreadTitleChanged,
+                  base::Unretained(this)));
+    }
     Observe(wc);
     UpdateToolbarStateFromWebContents(wc);
     if (wc) {
@@ -656,7 +693,8 @@ void ContextualTasksWebView::DidFinishNavigation(
         browser_window_->GetProfile());
   }
 
-  UpdateToolbarStateForUrl(navigation_handle->GetURL(), ui_service, toolbar_ui);
+  UpdateToolbarStateForUrl(web_contents(), navigation_handle->GetURL(),
+                           ui_service, toolbar_ui);
   toolbar_ui->MaybeTriggerPinningPromo();
 
   if (ui_service) {
@@ -1035,11 +1073,38 @@ void ContextualTasksWebView::UpdateToolbarStateFromWebContents(
     return;
   }
 
-  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
-      browser_window_->GetProfile());
   const GURL& url =
       use_last_committed_url ? wc->GetLastCommittedURL() : wc->GetVisibleURL();
-  UpdateToolbarStateForUrl(url, ui_service, toolbar_ui);
+  if (url == wc->GetLastCommittedURL() && wc->GetPrimaryMainFrame() &&
+      wc->GetPrimaryMainFrame()->IsErrorDocument()) {
+    toolbar_ui->SetIsAiPage(false);
+    toolbar_ui->SetThreadTitle(std::nullopt);
+    toolbar_ui->UpdateProfileIndicator(GURL());
+    return;
+  }
+
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      browser_window_->GetProfile());
+  UpdateToolbarStateForUrl(wc, url, ui_service, toolbar_ui);
+}
+
+void ContextualTasksWebView::OnThreadTitleChanged() {
+  ContextualTasksUIBase* toolbar_ui = GetToolbarUI();
+  content::WebContents* wc = web_contents();
+  if (!toolbar_ui || !wc || !browser_window_ ||
+      !browser_window_->GetProfile()) {
+    return;
+  }
+  if (wc->GetPrimaryMainFrame() &&
+      wc->GetPrimaryMainFrame()->IsErrorDocument()) {
+    toolbar_ui->SetThreadTitle(std::nullopt);
+    return;
+  }
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      browser_window_->GetProfile());
+  const GURL& url = wc->GetLastCommittedURL();
+  const bool is_ai_url = ui_service && ui_service->IsAiUrl(url);
+  toolbar_ui->SetThreadTitle(ResolveToolbarThreadTitle(wc, url, is_ai_url));
 }
 
 void ContextualTasksWebView::UpdateScrimVisibility() {
