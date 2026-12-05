@@ -304,9 +304,6 @@ missing_new_fields,third_party/blink/renderer/modules/peerconnection/peer_connec
 missing_new_fields,third_party/blink/renderer/platform/loader/fetch/fetch_utils.cc
 missing_new_fields,third_party/libaddressinput/chromium/chrome_metadata_source.cc
 missing_new_fields,ash/quick_pair/repository/fast_pair/footprints_fetcher_impl.cc
-missing_new_fields,chrome/browser/ash/printing/oauth2/authorization_server_data.cc
-missing_new_fields,chrome/browser/ash/printing/oauth2/authorization_server_session.cc
-missing_new_fields,chrome/browser/ash/printing/oauth2/ipp_endpoint_token_fetcher.cc
 missing_new_fields,chrome/browser/nearby_sharing/client/nearby_share_client_impl.cc
 missing_new_fields,components/browsing_data/core/counters/history_counter.cc
 missing_new_fields,components/browsing_data/core/history_notice_utils.cc

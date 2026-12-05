@@ -80,11 +80,6 @@ after discussions on the right group.
       <annotation id="cros_recovery_image_download"/>
     </sender>
     <sender name="ChromeOS Printers Manager">
-      <annotation id="printing_oauth2_first_token_request"/>
-      <annotation id="printing_oauth2_metadata_request"/>
-      <annotation id="printing_oauth2_next_token_request"/>
-      <annotation id="printing_oauth2_registration_request"/>
-      <annotation id="printing_oauth2_token_exchange_request"/>
       <annotation id="printing_server_printers_query"/>
     </sender>
     <sender name="Report using PSM">
