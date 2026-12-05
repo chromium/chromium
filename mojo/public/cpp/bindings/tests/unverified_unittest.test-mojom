@@ -1,0 +1,146 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module mojo.test.unverified.mojom;
+
+import "mojo/public/cpp/bindings/tests/unverified_unittest_imported.test-mojom";
+
+struct MoveOnlyItem {
+  int32 id;
+  string label;
+};
+
+struct CopyableItem {
+  int32 code;
+  int32 tag;
+};
+
+struct MoveOnlyMappedItem {
+  int32 token;
+};
+
+struct NonDefaultConstructibleItem {
+  int32 id;
+};
+
+struct NonConstRefItem {
+  int32 value;
+};
+
+union LocalInlineUnion {
+  int32 number;
+  bool flag;
+};
+
+interface PingTarget {
+  Ping(int32 nonce) => (int32 echoed);
+};
+
+struct PingTargetHolder {
+  pending_remote<PingTarget> target;
+};
+
+interface AssociatedChild {
+  SendChildValue([Unverified] int32 value) => (int32 doubled);
+};
+
+[GenerateDirectReturnStub]
+interface DirectReturnUnverifiedService {
+  ValidatePositive([Unverified] int32 value) => result<int32, string>;
+  [UseCbReturn]
+  ValidatePositiveAsync([Unverified] int32 value, int32 offset)
+      => result<int32, string>;
+};
+
+interface UnverifiedTestService {
+  enum Mode {
+    kAllow,
+    kDeny,
+  };
+
+  const int32 kTestIntConstant = 42;
+  const string kTestStringConstant = "unverified_const";
+
+  // Matches the proposal's MyMethod example.
+  MyMethod(string safe_string, [Unverified] string risky_string)
+      => (string combined);
+
+  // One-way method with an [Unverified] primitive parameter.
+  SendPrimitive([Unverified] int32 value);
+
+  // Nested enum [Unverified] parameter.
+  SendNestedEnum([Unverified] Mode mode) => (bool allowed);
+
+  // Nullable primitive and string [Unverified] parameters.
+  SendNullables([Unverified] int32? maybe_num, [Unverified] string? maybe_text)
+      => (int32 result);
+
+  // Copyable typemapped parameter.
+  SendCopyableTypemap([Unverified] CopyableItem item) => (int32 sum);
+
+  // Move-only Mojom StructPtr parameter.
+  SendMoveOnlyStruct([Unverified] MoveOnlyItem item)
+      => (int32 id, string label);
+
+  // Move-only typemapped parameter.
+  SendMoveOnlyTypemap([Unverified] MoveOnlyMappedItem item) => (int32 token);
+
+  // Non-default-constructible typemapped parameter.
+  SendNonDefaultConstructible([Unverified] NonDefaultConstructibleItem item)
+      => (int32 id);
+
+  // Struct holding a PendingRemote wrapped in [Unverified].
+  SendStructWithPendingRemote(
+      [Unverified] PingTargetHolder holder, int32 nonce)
+      => (int32 echoed);
+
+  // Imported structs (plain and forward-declared typemap).
+  SendImported([Unverified] mojo.test.unverified_imported.mojom.ImportedPayload payload)
+      => (int32 id);
+  SendImportedForwardDeclared(
+      [Unverified] mojo.test.unverified_imported.mojom.ImportedForwardDeclared item)
+      => (int32 value);
+
+  // Containers (array, map, hash_map) holding imported types.
+  SendImportedArray(
+      [Unverified] array<mojo.test.unverified_imported.mojom.ImportedPayload> payloads)
+      => (int32 total);
+  SendImportedMap(
+      [Unverified] map<string, mojo.test.unverified_imported.mojom.ImportedForwardDeclared> items)
+      => (int32 total);
+  SendImportedHashMap(
+      [Unverified] hash_map<mojo.test.unverified_imported.mojom.ImportedEnum, mojo.test.unverified_imported.mojom.ImportedPayload> entries)
+      => (int32 total);
+
+  // Union parameters (local inlined and nullable imported non-inlined).
+  SendUnion([Unverified] LocalInlineUnion value) => (int32 result);
+  SendImportedUnion(
+      [Unverified] mojo.test.unverified_imported.mojom.ImportedUnion? value)
+      => (int32 result);
+
+  // Nullable imported structs (plain and forward-declared typemap) and enum.
+  SendNullableImported(
+      [Unverified] mojo.test.unverified_imported.mojom.ImportedPayload? payload,
+      [Unverified] mojo.test.unverified_imported.mojom.ImportedForwardDeclared? item,
+      [Unverified] mojo.test.unverified_imported.mojom.ImportedEnum? kind)
+      => (int32 total);
+
+  // Typemapped non_const_ref parameter wrapped in [Unverified], plus a mixed
+  // method with a local inlined [Unverified] struct and an unwrapped
+  // non_const_ref parameter.
+  SendNonConstRef([Unverified] NonConstRefItem item) => (int32 mutated_value);
+  SendMixedNonConstRef(
+      [Unverified] MoveOnlyItem item, NonConstRefItem mutable_item)
+      => (int32 sum);
+
+  // Multiple [Unverified] parameters in one method.
+  SendMultipleUnverified(
+      [Unverified] int32 first, [Unverified] string second) => (bool ok);
+
+  // Synchronous method with an [Unverified] request parameter.
+  [Sync]
+  SyncCheck([Unverified] int32 input) => (int32 output);
+
+  BindAssociatedChild(pending_associated_receiver<AssociatedChild> receiver);
+};

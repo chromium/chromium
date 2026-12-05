@@ -4,19 +4,38 @@
 
 {{ kythe_annotation(interface_prefix) }}
 class {{export_attribute}} {{interface.name}}Proxy
+{%- if not interface.has_unverified_parameters %}
     : public {{interface.name}} {
+{%- else %} {
+{%- endif %}
  public:
   using InterfaceType = {{interface.name}};
+{%- if interface.has_unverified_parameters %}
+  using MethodMinVersions = {{interface.name}}::MethodMinVersions;
+  using enum {{interface.name}}::MethodMinVersions;
+{%-   for enum in interface.enums %}
+  using {{enum.name}} = {{interface.name}}::{{enum.name}};
+{%-   endfor %}
+{%-   for constant in interface.constants %}
+  static {{constant|format_constant_declaration(nested=True)}};
+{%-   endfor %}
+{%- endif %}
 
   explicit {{interface.name}}Proxy(mojo::MessageReceiverWithResponder* receiver);
 
 {%- for method in interface.methods %}
+{%-   if interface.has_unverified_parameters and method.response_parameters != None %}
+  using {{method.name}}Callback = {{interface.name}}::{{method.name}}Callback;
+{%-     if method.result_response != None %}
+  using {{method.name}}Result = {{interface.name}}::{{method.name}}Result;
+{%-     endif %}
+{%-   endif %}
 {%-   if method.sync %}
   {{ kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
-  bool {{method.name}}({{interface_macros.declare_sync_method_params("", method)}}) final;
+  bool {{method.name}}({{interface_macros.declare_sync_method_params("", method)}}){{' final' if not interface.has_unverified_parameters else ''}};
 {%-   endif %}
   {{ kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
-  void {{method.name}}({{interface_macros.declare_request_params("", method)}}) final;
+  void {{method.name}}({{interface_macros.declare_request_params("", method)}}){{' final' if not interface.has_unverified_parameters else ''}};
 {%- endfor %}
 
  private:

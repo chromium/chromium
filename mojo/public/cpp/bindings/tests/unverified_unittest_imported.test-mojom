@@ -1,0 +1,23 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module mojo.test.unverified_imported.mojom;
+
+struct ImportedPayload {
+  int32 id;
+};
+
+struct ImportedForwardDeclared {
+  int32 value;
+};
+
+enum ImportedEnum {
+  kFirst,
+  kSecond,
+};
+
+union ImportedUnion {
+  int32 number;
+  string text;
+};

@@ -4,6 +4,8 @@
 
 // This is a "no compile" test. It's not supposed to build.
 
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/bindings/tests/unverified_unittest.test-mojom.h"
 #include "mojo/public/cpp/bindings/unverified.h"
 
 #include <stdint.h>
@@ -94,6 +96,17 @@ void InvalidTemplateArguments() {
   (void)sizeof(mojo::Unverified<void()>);            // expected-error@*:* {{mojo::Unverified<T> requires a non-cv-qualified, move-constructible, non-array object type.}}
   (void)sizeof(mojo::Unverified<int32_t[4]>);        // expected-error@*:* {{mojo::Unverified<T> requires a non-cv-qualified, move-constructible, non-array object type.}}
   (void)std::is_move_constructible_v<mojo::Unverified<NonMovable>>;  // expected-error@*:* {{mojo::Unverified<T> requires a non-cv-qualified, move-constructible, non-array object type.}}
+}
+
+void CannotConvertUnverifiedRemoteGetToInterface(
+    mojo::Remote<mojo::test::unverified::mojom::UnverifiedTestService>& remote) {
+  mojo::test::unverified::mojom::UnverifiedTestService* iface = remote.get();  // expected-error {{cannot initialize a variable of type 'mojo::test::unverified::mojom::UnverifiedTestService *' with an rvalue of type 'typename mojo::test::unverified::mojom::UnverifiedTestService::Proxy_ *' (aka 'UnverifiedTestServiceProxy *')}}
+  (void)iface;
+}
+
+void CannotPassUnverifiedWrapperToRemote(
+    mojo::Remote<mojo::test::unverified::mojom::UnverifiedTestService>& remote) {
+  remote->MyMethod("safe", mojo::Unverified<std::string>("risky"), {});  // expected-error {{no viable conversion from 'mojo::Unverified<std::string>' (aka 'mojo::Unverified<basic_string<char>>') to 'const std::string' (aka 'const basic_string<char>')}}
 }
 
 }  // namespace mojo::test::unverified_nocompile

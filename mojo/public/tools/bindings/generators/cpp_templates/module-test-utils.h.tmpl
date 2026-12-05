@@ -27,14 +27,15 @@ class {{export_attribute}} {{interface.name}}InterceptorForTesting : public {{in
   virtual {{interface.name}}* GetForwardingInterface() = 0;
 
 {%- for method in interface.methods %}
-  void {{method.name}}({{interface_macros.declare_request_params("", method)}}) override;
+  void {{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) override;
 {%- endfor %}
 };
 
 {#--- Async wait helper for testing #}
+{%- set async_waiter_proxy_type = (interface.name ~ "Proxy") if interface.has_unverified_parameters else interface.name %}
 class {{export_attribute}} {{interface.name}}AsyncWaiter {
  public:
-  explicit {{interface.name}}AsyncWaiter({{interface.name}}* proxy);
+  explicit {{interface.name}}AsyncWaiter({{async_waiter_proxy_type}}* proxy);
 
   {{interface.name}}AsyncWaiter(const {{interface.name}}AsyncWaiter&) = delete;
   {{interface.name}}AsyncWaiter& operator=(const {{interface.name}}AsyncWaiter&) = delete;
@@ -52,7 +53,7 @@ class {{export_attribute}} {{interface.name}}AsyncWaiter {
 {%- endfor %}
 
  private:
-  {{interface.name}}* const proxy_;
+  {{async_waiter_proxy_type}}* const proxy_;
 };
 
 {%  endfor %}

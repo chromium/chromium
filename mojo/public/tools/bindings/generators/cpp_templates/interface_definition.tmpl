@@ -33,9 +33,11 @@ return false;
 {%-   endif %}
 {%- endmacro %}
 
-{%- macro pass_params(parameters) %}
+{%- macro pass_params(parameters, wrap_unverified=False) %}
 {%-   for param in parameters %}
-{%- if param.kind|is_non_const_ref_kind %}
+{%- if wrap_unverified and param.unverified %}
+::mojo::Unverified<{{param.kind|cpp_wrapper_type}}>(std::move(p_{{param.name}}))
+{%- elif param.kind|is_non_const_ref_kind %}
 p_{{param.name}}
 {%- else %}
 std::move(p_{{param.name}})
@@ -168,6 +170,24 @@ uint32_t {{interface.name}}::{{method.name}}_Sym::IPCStableHash() {
 {%-   if method.sync %}
 bool {{class_name}}::{{method.name}}({{interface_macros.declare_sync_method_params("", method)}}) {
   NOTREACHED();
+}
+{%-   endif %}
+{%-   if method.has_unverified_parameters and method|has_non_const_ref_param %}
+void {{class_name}}::{{method.name}}({{interface_macros.declare_request_params("", method, allow_non_const_ref=True, wrap_unverified=True)}}) {
+  {{method.name}}(
+{%-     for param in method.parameters -%}
+{%-       if param.unverified -%}
+            std::move({{param.name}})
+{%-       elif param.kind|is_non_const_ref_kind -%}
+            const_cast<{{param.kind|cpp_wrapper_param_type}}>({{param.name}})
+{%-       else -%}
+            std::move({{param.name}})
+{%-       endif %}{%- if not loop.last -%}, {% endif -%}
+{%-     endfor -%}
+{%-     if method.response_parameters != None -%}
+{%-       if method.parameters %}, {% endif -%}
+          std::move(callback)
+{%-     endif -%});
 }
 {%-   endif %}
 {%- endfor %}
@@ -516,7 +536,7 @@ bool {{class_name}}StubDispatch::Accept(
           indent(4)}}
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->{{method.name}}({{pass_params(method.parameters)|indent(8, True)}});
+      impl->{{method.name}}({{pass_params(method.parameters, wrap_unverified=True)|indent(8, True)}});
       return true;
 {%-     else %}
       break;
@@ -549,7 +569,7 @@ bool {{class_name}}StubDispatch::AcceptWithResponder(
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
       impl->{{method.name}}(
-{%- if method.parameters -%}{{pass_params(method.parameters)|indent(8,True)}}, {% endif -%}std::move(callback));
+{%- if method.parameters -%}{{pass_params(method.parameters, wrap_unverified=True)|indent(8,True)}}, {% endif -%}std::move(callback));
       return true;
 {%-     else %}
       break;

@@ -11,9 +11,9 @@ class {{interface.name}}DirectReturnStub {
    using {{method.name}}Result = {{interface.name}}::{{method.name}}Result;
 {%-   if method | should_use_cb_pattern %}
    using {{method.name}}Callback = {{interface.name}}::{{method.name}}Callback;
-   virtual void {{method.name}}({{interface_macros.declare_request_params("", method)}}) = 0;
+   virtual void {{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) = 0;
 {%   else %}
-   virtual {{interface.name}}::{{method.name}}Result {{method.name}}({{interface_macros.declare_params("", method.parameters)}}) = 0;
+   virtual {{interface.name}}::{{method.name}}Result {{method.name}}({{interface_macros.declare_params("", method.parameters, wrap_unverified=True)}}) = 0;
 {%   endif %}
 {%-endfor %}
 };
@@ -28,7 +28,7 @@ class {{interface.name}}Bridge : public {{interface.name}} {
    ~{{interface.name}}Bridge() override;
 
 {% for method in interface.methods %}
-   void {{method.name}}({{interface_macros.declare_request_params("", method)}}) override;
+   void {{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) override;
 {%-endfor %}
 
  private:

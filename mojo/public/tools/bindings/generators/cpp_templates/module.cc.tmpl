@@ -124,10 +124,12 @@ namespace mojo {
 
 {#--- Testing interceptor #}
 {%- for method in interface.methods %}
-void {{interface.name}}InterceptorForTesting::{{method.name}}({{interface_macros.declare_request_params("", method)}}) {
+void {{interface.name}}InterceptorForTesting::{{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) {
   GetForwardingInterface()->{{method.name}}(
     {%- for param in method.parameters -%}
-    {%- if param.kind|is_non_const_ref_kind %}
+    {%- if param.unverified %}
+    std::move({{param.name}})
+    {%- elif param.kind|is_non_const_ref_kind %}
     {{param.name}}
     {%- else %}
     std::move({{param.name}})
@@ -143,8 +145,9 @@ void {{interface.name}}InterceptorForTesting::{{method.name}}({{interface_macros
 {%- endfor %}
 
 {#--- Async wait helper for testing #}
+{%- set async_waiter_proxy_type = (interface.name ~ "Proxy") if interface.has_unverified_parameters else interface.name %}
 {{interface.name}}AsyncWaiter::{{interface.name}}AsyncWaiter(
-    {{interface.name}}* proxy) : proxy_(proxy) {}
+    {{async_waiter_proxy_type}}* proxy) : proxy_(proxy) {}
 
 {{interface.name}}AsyncWaiter::~{{interface.name}}AsyncWaiter() = default;
 

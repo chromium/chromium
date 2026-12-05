@@ -72,6 +72,7 @@ source_set("tests") {
     "testable_multiplex_router.h",
     "type_conversion_unittest.cc",
     "union_unittest.cc",
+    "unverified_bindings_unittest.cc",
     "unverified_unittest.cc",
     "validation_context_unittest.cc",
     "validation_unittest.cc",
@@ -84,6 +85,7 @@ source_set("tests") {
     ":test_mojom",
     ":test_mojom__generate_message_ids",
     ":test_types",
+    ":test_unverified_mojom",
     "//base/test:test_support",
     "//build:blink_buildflags",
     "//mojo/core/test:test_support",
@@ -98,6 +100,7 @@ source_set("tests") {
     "//mojo/public/interfaces/bindings/tests:test_interfaces",
     "//mojo/public/interfaces/bindings/tests:test_interfaces_for_containers_of_optionals",
     "//mojo/public/interfaces/bindings/tests:test_struct_traits_interfaces",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/ipcz/src:ipcz_test_support",
   ]
@@ -147,6 +150,7 @@ if (enable_nocompile_tests) {
     ]
     deps = [
       ":test_mojom",
+      ":test_unverified_mojom",
       "//mojo/public/cpp/bindings",
     ]
   }
@@ -164,6 +168,7 @@ if (use_blink) {
     sources = [
       "container_test_util.cc",
       "container_test_util.h",
+      "unverified_blink_unittest.cc",
       "variant_test_util.h",
       "wtf_hash_unittest.cc",
       "wtf_map_unittest.cc",
@@ -173,9 +178,12 @@ if (use_blink) {
     defines = [ "BLINK_MOJO_IMPL=1" ]
 
     deps = [
+      ":test_unverified_mojom",
+      ":test_unverified_mojom_blink",
       "//base/test:test_support",
       "//mojo/public/cpp/bindings",
       "//mojo/public/cpp/system",
+      "//mojo/public/cpp/test_support:test_utils",
       "//mojo/public/interfaces/bindings/tests:test_export_blink_component",
       "//mojo/public/interfaces/bindings/tests:test_exported_import_blink",
       "//mojo/public/interfaces/bindings/tests:test_interfaces",
@@ -205,6 +213,65 @@ mojom("test_extra_cpp_template_mojom") {
 
   extra_cpp_template_paths = [ "extra_cpp_template_unittest.h.tmpl" ]
   public_deps = [ "//mojo/public/mojom/base" ]
+}
+
+mojom("test_unverified_imported_mojom") {
+  testonly = true
+  generate_blink = use_blink
+  sources = [ "unverified_unittest_imported.test-mojom" ]
+
+  shared_cpp_typemaps = [
+    {
+      types = [
+        {
+          mojom = "mojo.test.unverified_imported.mojom.ImportedForwardDeclared"
+          cpp = "::mojo::test::unverified::ImportedForwardDeclared"
+          forward_declaration = "namespace mojo::test::unverified { struct ImportedForwardDeclared; }"
+        },
+      ]
+      traits_headers = [ "unverified_unittest_imported_mojom_traits.h" ]
+    },
+  ]
+
+  cpp_typemaps = shared_cpp_typemaps
+  blink_cpp_typemaps = shared_cpp_typemaps
+}
+
+mojom("test_unverified_mojom") {
+  testonly = true
+  generate_blink = use_blink
+  sources = [ "unverified_unittest.test-mojom" ]
+  public_deps = [ ":test_unverified_imported_mojom" ]
+
+  shared_cpp_typemaps = [
+    {
+      types = [
+        {
+          mojom = "mojo.test.unverified.mojom.CopyableItem"
+          cpp = "::mojo::test::unverified::CopyableItem"
+        },
+        {
+          mojom = "mojo.test.unverified.mojom.MoveOnlyMappedItem"
+          cpp = "::mojo::test::unverified::MoveOnlyMappedItem"
+          move_only = true
+        },
+        {
+          mojom = "mojo.test.unverified.mojom.NonDefaultConstructibleItem"
+          cpp = "::mojo::test::unverified::NonDefaultConstructibleItem"
+          default_constructible = false
+        },
+        {
+          mojom = "mojo.test.unverified.mojom.NonConstRefItem"
+          cpp = "::mojo::test::unverified::NonConstRefItem"
+          non_const_ref = true
+        },
+      ]
+      traits_headers = [ "unverified_unittest_mojom_traits.h" ]
+    },
+  ]
+
+  cpp_typemaps = shared_cpp_typemaps
+  blink_cpp_typemaps = shared_cpp_typemaps
 }
 
 mojom("test_mojom") {

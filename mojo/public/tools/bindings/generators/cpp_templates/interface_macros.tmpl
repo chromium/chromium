@@ -1,8 +1,12 @@
 {%- import "struct_macros.tmpl" as struct_macros %}
 
-{%- macro declare_params(prefix, parameters, allow_non_const_ref=False) %}
+{%- macro declare_params(prefix, parameters, allow_non_const_ref=False, wrap_unverified=False) %}
 {%-   for param in parameters -%}
+{%-     if wrap_unverified and param.unverified -%}
+::mojo::Unverified<{{param.kind|cpp_wrapper_type}}> {{prefix}}{{param.name}}
+{%-     else -%}
 {{param.kind|cpp_wrapper_param_type(allow_non_const_ref=allow_non_const_ref)}} {{prefix}}{{param.name}}
+{%-     endif -%}
 {%- if not loop.last %}, {% endif %}
 {%-   endfor %}
 {%- endmacro %}
@@ -26,8 +30,8 @@ base::expected<
   {{result_response.failure_kind|cpp_wrapper_type}}>
 {%- endmacro -%}
 
-{%- macro declare_request_params(prefix, method, allow_non_const_ref=False) -%}
-{{declare_params(prefix, method.parameters, allow_non_const_ref=allow_non_const_ref)}}
+{%- macro declare_request_params(prefix, method, allow_non_const_ref=False, wrap_unverified=False) -%}
+{{declare_params(prefix, method.parameters, allow_non_const_ref=allow_non_const_ref, wrap_unverified=wrap_unverified)}}
 {%-   if method.response_parameters != None -%}
 {%-     if method.parameters %}, {% endif -%}
 {{method.name}}Callback callback

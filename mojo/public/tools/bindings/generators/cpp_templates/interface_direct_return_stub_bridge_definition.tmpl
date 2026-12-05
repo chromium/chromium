@@ -10,13 +10,15 @@
 {{class_scope}}::~{{interface.name}}Bridge() = default;
 
 {% for method in interface.methods %}
-void {{class_scope}}::{{method.name}}({{interface_macros.declare_request_params("", method)}}) {
+void {{class_scope}}::{{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) {
 {%-  if method | should_use_cb_pattern %}
 
   stub_->{{method.name}}(
 {%-    for param in method.parameters -%}
-{%-      if param.kind|is_non_const_ref_kind -%}
-           const_cast<{{param.kind|cpp_wrapper_param_type}}>({{param.name}})
+{%-      if param.unverified -%}
+           std::move({{param.name}})
+{%-      elif param.kind|is_non_const_ref_kind -%}
+           {{param.name}}
 {%-      else -%}
            std::move({{param.name}})
 {%-      endif %}{%- if not loop.last -%}, {% endif -%}
@@ -31,7 +33,9 @@ void {{class_scope}}::{{method.name}}({{interface_macros.declare_request_params(
 
   std::move(callback).Run(stub_->{{method.name}}(
 {%-    for param in method.parameters -%}
-{%-      if param.kind|is_non_const_ref_kind %}
+{%-      if param.unverified %}
+      std::move({{param.name}})
+{%-      elif param.kind|is_non_const_ref_kind %}
       {{param.name}}
 {%-      else %}
       std::move({{param.name}})

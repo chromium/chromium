@@ -153,14 +153,11 @@ class RemoteSetImpl {
   // Indicates whether a remote with the given ID is present in the set.
   bool Contains(RemoteSetElementId id) { return storage_.contains(id); }
 
-  // Returns an `Interface*` for the given ID, that can be used to issue
+  // Returns an `Interface::Proxy_*` for the given ID, that can be used to issue
   // interface calls.
-  Interface* Get(RemoteSetElementId id) {
+  auto* Get(RemoteSetElementId id) {
     auto it = storage_.find(id);
-    if (it == storage_.end()) {
-      return nullptr;
-    }
-    return it->second.get();
+    return it == storage_.end() ? nullptr : it->second.get();
   }
 
   // Sets a callback to invoke any time a remote in the set is disconnected.

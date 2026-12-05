@@ -80,9 +80,9 @@ class SharedRemoteBase
   SharedRemoteBase(const SharedRemoteBase&) = delete;
   SharedRemoteBase& operator=(const SharedRemoteBase&) = delete;
 
-  InterfaceType* get() { return &forwarder_->proxy(); }
-  InterfaceType* operator->() { return get(); }
-  InterfaceType& operator*() { return *get(); }
+  typename InterfaceType::Proxy_* get() { return &forwarder_->proxy(); }
+  typename InterfaceType::Proxy_* operator->() { return get(); }
+  typename InterfaceType::Proxy_& operator*() { return *get(); }
 
   void set_disconnect_handler(
       base::OnceClosure handler,
@@ -279,9 +279,9 @@ class SharedRemote {
   bool is_bound() const { return remote_ != nullptr; }
   explicit operator bool() const { return is_bound(); }
 
-  Interface* get() const { return remote_->get(); }
-  Interface* operator->() const { return get(); }
-  Interface& operator*() const { return *get(); }
+  auto* get() const { return remote_->get(); }
+  auto* operator->() const { return get(); }
+  auto& operator*() const { return *get(); }
 
   void set_disconnect_handler(
       base::OnceClosure handler,

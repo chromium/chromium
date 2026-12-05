@@ -109,10 +109,13 @@ class {{export_attribute|append_space_if_nonempty}}{{interface.name}}
   using {{method.name}}MojoCallback = {{interface_macros.declare_callback(method, for_blink)}};
 {%   endif -%}
   {{ kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
-  virtual void {{method.name}}({{interface_macros.declare_request_params("", method)}}) = 0;
+  virtual void {{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) = 0;
 {%-   if method|has_non_const_ref_param %}
   // Default implementation for non-const ref params. This method can be
   // implemented as a performance optimization for non-const ref types.
+{%-     if method.has_unverified_parameters %}
+  virtual void {{method.name}}({{interface_macros.declare_request_params("", method, allow_non_const_ref=True, wrap_unverified=True)}});
+{%-     else %}
   virtual void {{method.name}}({{interface_macros.declare_request_params("", method, allow_non_const_ref=True)}}) {
     {{method.name}}(
 {%-     for param in method.parameters -%}
@@ -127,6 +130,7 @@ class {{export_attribute|append_space_if_nonempty}}{{interface.name}}
           std::move(callback)
 {%-     endif -%});
   }
+{%-     endif %}
 {%-   endif %}
 {%- endfor %}
 };
