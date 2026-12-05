@@ -208,7 +208,6 @@ suite('TabPickerTest', () => {
 
     loadTimeData.overrideValues({
       shareTabs: 'Add tabs',
-      recentTabsSuffix: 'Recent',
       stsMegaplusShareRelevantOpenTabs: 'Share relevant tabs',
       contextualTasksUnboundedMenuEnabled: true,
       contextualTasksSingleTabMenuItemEnabled: false,
@@ -775,9 +774,8 @@ suite('TabPickerTest', () => {
     assert(item0);
     assert(item1);
 
-    // Verify recent tab suffix on the first tab.
-    const recentSuffix = item0.querySelector('.recent-tabs-suffix');
-    assertTrue(isVisible(recentSuffix));
+    // Verify no recent tab suffix is rendered in the flyout.
+    assertEquals(null, item0.querySelector('.recent-tabs-suffix'));
 
     // Select first tab.
     const selectPromise1 =
@@ -1251,7 +1249,7 @@ suite('TabPickerTest', () => {
     }
   });
 
-  test('Flyout items and recent suffix use Arial', async () => {
+  test('Flyout items use Arial', async () => {
     app.$.shareTabsTrigger.click();
     await microtasksFinished();
     assertTrue(app.$.tabMenu.open);
@@ -1259,14 +1257,9 @@ suite('TabPickerTest', () => {
     const [item0] =
         app.$.tabMenu.querySelectorAll<HTMLButtonElement>('.dropdown-item');
     assert(item0);
-    const recentSuffix =
-        item0.querySelector<HTMLElement>('.recent-tabs-suffix');
-    assert(recentSuffix);
 
     assertEquals(
         'Arial, sans-serif', window.getComputedStyle(item0).fontFamily);
-    assertEquals(
-        'Arial, sans-serif', window.getComputedStyle(recentSuffix).fontFamily);
   });
 
   test(
@@ -1665,8 +1658,6 @@ suite('TabPickerTest', () => {
         assertEquals(
             'Tab Four',
             items[0]!.querySelector('.tab-title')!.textContent.trim());
-        assertTrue(isVisible(items[0]!.querySelector('.recent-tabs-suffix')));
-        assertFalse(isVisible(items[1]!.querySelector('.recent-tabs-suffix')));
 
         // While the menu remains open, another tab is opened and the pointer
         // enters the menu.
@@ -1692,7 +1683,6 @@ suite('TabPickerTest', () => {
         assertEquals(
             'Tab Five',
             items[0]!.querySelector('.tab-title')!.textContent.trim());
-        assertTrue(isVisible(items[0]!.querySelector('.recent-tabs-suffix')));
 
         // If all eligible tabs are closed before hovering the menu, the menu
         // closes and clears recentTabId.
@@ -1769,8 +1759,8 @@ suite('TabPickerTest', () => {
         const items =
             app.$.tabMenu.querySelectorAll<HTMLButtonElement>('.dropdown-item');
         assertEquals(2, items.length);
-        assertFalse(isVisible(items[0]!.querySelector('.recent-tabs-suffix')));
-        assertTrue(isVisible(items[1]!.querySelector('.recent-tabs-suffix')));
+        assertEquals(null, items[0]!.querySelector('.recent-tabs-suffix'));
+        assertEquals(null, items[1]!.querySelector('.recent-tabs-suffix'));
       });
 
   test(

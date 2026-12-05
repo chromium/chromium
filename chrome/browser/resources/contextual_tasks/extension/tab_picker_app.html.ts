@@ -114,14 +114,7 @@ ${this.shouldShowSingleTabItem_() ? html`
         <cr-composebox-tab-favicon .url="${item.url}" .tabId="${item.tabId}"
             .isSubmitted="${this.isTabSelected_(item)}">
         </cr-composebox-tab-favicon>
-        <span class="tab-title-group">
-          <span class="tab-title">${item.title}</span>
-          ${this.isRecentTab_(item.tabId) ? html`
-            <span class="recent-tabs-suffix">
-              · ${this.getRecentTabsSuffix_()}
-            </span>
-          ` : ''}
-        </span>
+        <span class="tab-title">${item.title}</span>
         ${this.isTabSelected_(item) ? html`
           <cr-icon class="share-tabs-check" icon="cr:check"></cr-icon>
         ` : ''}
