@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <array>
 #include <cstdint>
 
 #include "base/functional/bind.h"
@@ -9,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -27,6 +29,7 @@
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -71,6 +74,28 @@ constexpr std::string_view kBetaPublicKey =
     "uEitRk4EhXv9zCjXIv8L5smZHyMJk0q6PQfFni22HODAUHpcu701F3CP3pCO7+gp0iPDqlH7G7"
     "7xnEiIckOOKvfSoDcycDWY7dgNgVHH5E+JVXs9XPQsvfqDqG6ZGrHhjcXeTmZ0FUgts/ed6GHM"
     "tzD0rPlFvYZvPKJwIDAQAB";
+
+class TestReleaseObserver
+    : public device::mojom::SmartCardContextReleaseObserver {
+ public:
+  mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void DidRelease(SmartCardResultPtr result) override {
+    result_future_.SetValue(std::move(result));
+  }
+
+  bool IsReady() const { return result_future_.IsReady(); }
+
+  SmartCardResultPtr Take() { return result_future_.Take(); }
+
+ private:
+  mojo::Receiver<device::mojom::SmartCardContextReleaseObserver> receiver_{
+      this};
+  base::test::TestFuture<SmartCardResultPtr> result_future_;
+};
 }  // namespace
 
 class SmartCardProviderPrivateApiTest : public ExtensionApiTest {
@@ -638,6 +663,294 @@ IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
             0u);
 
   event_router->RemoveObserverForTesting(&event_observer);
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest, Release) {
+  LoadFakeProviderExtension({kEstablishContextJs, R"(
+      let letReleaseProceed;
+      let releaseCanProceed = new Promise(function(resolve) {
+        letReleaseProceed = resolve;
+      });
+
+      chrome.smartCardProviderPrivate.onReleaseContextRequested.addListener(
+          async function(requestId, scardContext) {
+        if (scardContext !== 123) {
+          chrome.smartCardProviderPrivate.reportReleaseContextResult(
+              requestId, "INVALID_PARAMETER");
+          return;
+        }
+        await releaseCanProceed;
+        chrome.smartCardProviderPrivate.reportReleaseContextResult(
+            requestId, "SUCCESS");
+      });
+    )"});
+
+  EventObserver event_observer;
+  EventRouter* event_router =
+      EventRouterFactory::GetForBrowserContext(profile());
+  event_router->AddObserverForTesting(&event_observer);
+
+  auto context_result = CreateContext();
+  ASSERT_TRUE(context_result->is_context());
+  mojo::Remote<device::mojom::SmartCardContext> context(
+      std::move(context_result->get_context()));
+
+  TestReleaseObserver release_observer;
+  context->Release(release_observer.BindNewPipeAndPassRemote());
+
+  event_observer.WaitForEventCount(
+      scard_api::OnReleaseContextRequested::kEventName, 1u);
+  EXPECT_FALSE(release_observer.IsReady());
+  // The provider closes the context's pipe immediately on Release(), without
+  // dispatching a second onReleaseContextRequested event.
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !context.is_connected(); }));
+
+  base::Value script_result = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension()->id(),
+      "letReleaseProceed(); chrome.test.sendScriptResult('ok');",
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  ASSERT_EQ(script_result, "ok");
+
+  SmartCardResultPtr result = release_observer.Take();
+  EXPECT_TRUE(result->is_success());
+
+  EXPECT_EQ(event_observer.GetEventCount(
+                scard_api::OnReleaseContextRequested::kEventName),
+            1u);
+
+  event_router->RemoveObserverForTesting(&event_observer);
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest, ReleaseError) {
+  LoadFakeProviderExtension({kEstablishContextJs, R"(
+      chrome.smartCardProviderPrivate.onReleaseContextRequested.addListener(
+          function(requestId, scardContext) {
+        chrome.smartCardProviderPrivate.reportReleaseContextResult(
+            requestId, "INTERNAL_ERROR");
+      });
+    )"});
+
+  EventObserver event_observer;
+  EventRouter* event_router =
+      EventRouterFactory::GetForBrowserContext(profile());
+  event_router->AddObserverForTesting(&event_observer);
+
+  auto context_result = CreateContext();
+  ASSERT_TRUE(context_result->is_context());
+  mojo::Remote<device::mojom::SmartCardContext> context(
+      std::move(context_result->get_context()));
+
+  TestReleaseObserver release_observer;
+  context->Release(release_observer.BindNewPipeAndPassRemote());
+
+  EXPECT_THAT(release_observer.Take(), IsError(SmartCardError::kInternalError));
+
+  // The provider closes the context's pipe even though releasing failed.
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !context.is_connected(); }));
+  EXPECT_EQ(event_observer.GetEventCount(
+                scard_api::OnReleaseContextRequested::kEventName),
+            1u);
+
+  event_router->RemoveObserverForTesting(&event_observer);
+}
+
+// Release() closes the context pipe immediately, so any pipelined calls
+// afterwards are dropped while the release carries on.
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest, CallAfterRelease) {
+  LoadFakeProviderExtension({kEstablishContextJs, R"(
+      let letReleaseProceed;
+      let releaseCanProceed = new Promise(function(resolve) {
+        letReleaseProceed = resolve;
+      });
+
+      chrome.smartCardProviderPrivate.onListReadersRequested.addListener(
+          function(requestId, scardContext) {
+        chrome.smartCardProviderPrivate.reportListReadersResult(
+            requestId, [], "SUCCESS");
+      });
+
+      chrome.smartCardProviderPrivate.onReleaseContextRequested.addListener(
+          async function(requestId, scardContext) {
+        await releaseCanProceed;
+        chrome.smartCardProviderPrivate.reportReleaseContextResult(
+            requestId, "SUCCESS");
+        chrome.test.notifyPass();
+      });
+    )"});
+
+  EventObserver event_observer;
+  EventRouter* event_router =
+      EventRouterFactory::GetForBrowserContext(profile());
+  event_router->AddObserverForTesting(&event_observer);
+
+  auto context_result = CreateContext();
+  ASSERT_TRUE(context_result->is_context());
+  mojo::Remote<device::mojom::SmartCardContext> context(
+      std::move(context_result->get_context()));
+
+  TestReleaseObserver release_observer;
+  context->Release(release_observer.BindNewPipeAndPassRemote());
+  context->ListReaders(base::DoNothing());
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !context.is_connected(); }));
+  EXPECT_EQ(event_observer.GetEventCount(
+                scard_api::OnListReadersRequested::kEventName),
+            0u);
+
+  ResultCatcher result_catcher;
+  BackgroundScriptExecutor::ExecuteScriptAsync(profile(), extension()->id(),
+                                               "letReleaseProceed();");
+  ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+  EXPECT_TRUE(release_observer.Take()->is_success());
+
+  // The context is forgotten, so the provider can hand out the same
+  // scard_context again.
+  EXPECT_TRUE(CreateContext()->is_context());
+
+  event_router->RemoveObserverForTesting(&event_observer);
+}
+
+// If a queued request fails with kNoService because the provider unloaded
+// while an earlier request was in flight, the queue continues draining so a
+// queued Release() is not stranded.
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
+                       QueuedReleaseCompletesWhenProviderUnloads) {
+  LoadFakeProviderExtension({kEstablishContextJs, R"(
+      let pendingListReadersRequestId = null;
+
+      function listReaders(requestId, scardContext) {
+        pendingListReadersRequestId = requestId;
+        chrome.test.notifyPass();
+      }
+
+      function releaseContext(requestId, scardContext) {
+        chrome.smartCardProviderPrivate.reportReleaseContextResult(
+            requestId, "SUCCESS");
+      }
+
+      chrome.smartCardProviderPrivate.onListReadersRequested.addListener(
+          listReaders);
+      chrome.smartCardProviderPrivate.onReleaseContextRequested.addListener(
+          releaseContext);
+
+      function removeListeners() {
+        chrome.smartCardProviderPrivate.onListReadersRequested.removeListener(
+            listReaders);
+        chrome.smartCardProviderPrivate.onReleaseContextRequested
+            .removeListener(releaseContext);
+      }
+
+      function finishFirstListReaders() {
+        chrome.smartCardProviderPrivate.reportListReadersResult(
+            pendingListReadersRequestId, ["foo"], "SUCCESS");
+      }
+    )"});
+
+  auto context_result = CreateContext();
+  ASSERT_TRUE(context_result->is_context());
+  mojo::Remote<device::mojom::SmartCardContext> context(
+      std::move(context_result->get_context()));
+
+  {
+    ResultCatcher result_catcher;
+    context->ListReaders(base::DoNothing());
+    ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+  }
+
+  // Queue a second ListReaders() and a Release() behind the in-flight request.
+  context->ListReaders(base::DoNothing());
+
+  TestReleaseObserver release_observer;
+  context->Release(release_observer.BindNewPipeAndPassRemote());
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !context.is_connected(); }));
+
+  // Remove the provider listeners before completing the first request.
+  BackgroundScriptExecutor::ExecuteScriptAsync(profile(), extension()->id(),
+                                               "removeListeners();");
+  EventRouter* event_router =
+      EventRouterFactory::GetForBrowserContext(profile());
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return event_router->listeners()
+               .GetEventListenersByName(
+                   scard_api::OnListReadersRequested::kEventName)
+               .empty() &&
+           event_router->listeners()
+               .GetEventListenersByName(
+                   scard_api::OnReleaseContextRequested::kEventName)
+               .empty();
+  }));
+
+  BackgroundScriptExecutor::ExecuteScriptAsync(profile(), extension()->id(),
+                                               "finishFirstListReaders();");
+
+  EXPECT_THAT(release_observer.Take(), IsError(SmartCardError::kNoService));
+
+  // The context is forgotten, so the provider can hand out the same
+  // scard_context again.
+  EXPECT_TRUE(CreateContext()->is_context());
+}
+
+// If queued requests fail with kNoService because no listener handles that
+// event, their callbacks receive kNoService and subsequent queued requests on
+// the same context still run.
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
+                       QueuedRequestAfterNoServiceStillRuns) {
+  LoadFakeProviderExtension({kEstablishContextJs, kConnectJs, R"(
+      let pendingListReadersRequestId = null;
+
+      chrome.smartCardProviderPrivate.onListReadersRequested.addListener(
+          function(requestId, scardContext) {
+            if (pendingListReadersRequestId === null) {
+              pendingListReadersRequestId = requestId;
+              chrome.test.notifyPass();
+              return;
+            }
+            chrome.smartCardProviderPrivate.reportListReadersResult(
+                requestId, ["bar"], "SUCCESS");
+          });
+
+      function finishFirstListReaders() {
+        chrome.smartCardProviderPrivate.reportListReadersResult(
+            pendingListReadersRequestId, ["foo"], "SUCCESS");
+      }
+    )"});
+
+  auto [context, connection] = CreateContextAndConnection();
+  ASSERT_TRUE(connection.is_bound());
+
+  base::test::TestFuture<device::mojom::SmartCardListReadersResultPtr>
+      first_list_future;
+  {
+    ResultCatcher result_catcher;
+    context->ListReaders(first_list_future.GetCallback());
+    ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+  }
+
+  // Queue several Status() calls (which have no provider listener) followed by
+  // a second ListReaders() behind the in-flight request.
+  std::array<base::test::TestFuture<device::mojom::SmartCardStatusResultPtr>, 3>
+      status_futures;
+  for (auto& status_future : status_futures) {
+    connection->Status(status_future.GetCallback());
+  }
+  connection.FlushForTesting();
+
+  base::test::TestFuture<device::mojom::SmartCardListReadersResultPtr>
+      second_list_future;
+  context->ListReaders(second_list_future.GetCallback());
+  context.FlushForTesting();
+
+  BackgroundScriptExecutor::ExecuteScriptAsync(profile(), extension()->id(),
+                                               "finishFirstListReaders();");
+
+  auto first_result = first_list_future.Take();
+  ASSERT_TRUE(first_result->is_readers());
+  EXPECT_THAT(first_result->get_readers(), ElementsAre("foo"));
+  for (auto& status_future : status_futures) {
+    EXPECT_THAT(status_future.Take(), IsError(SmartCardError::kNoService));
+  }
+  auto second_result = second_list_future.Take();
+  ASSERT_TRUE(second_result->is_readers());
+  EXPECT_THAT(second_result->get_readers(), ElementsAre("bar"));
 }
 
 // If we receive an scard_context from an unknown request, we should release it

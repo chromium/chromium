@@ -18,6 +18,9 @@
 #include "third_party/blink/renderer/modules/smart_card/smart_card_error.h"
 #include "third_party/blink/renderer/modules/smart_card/smart_card_util.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/mojo/heap_mojo_receiver.h"
 
 namespace blink {
 namespace {
@@ -93,6 +96,73 @@ HeapVector<Member<SmartCardReaderStateOut>> ToV8ReaderStatesOut(
 }
 
 }  // anonymous namespace
+
+// Receives the result of an in-progress SmartCardContext::Release() call and
+// keeps open connections alive until the release settles so their Mojo pipes
+// aren't dropped by GC before SmartCardService handles Release().
+class SmartCardContext::ReleaseOperation final
+    : public GarbageCollected<ReleaseOperation>,
+      public device::mojom::blink::SmartCardContextReleaseObserver {
+ public:
+  ReleaseOperation(
+      SmartCardContext* context,
+      ScriptPromiseResolver<IDLUndefined>* resolver,
+      HeapVector<Member<SmartCardConnection>> releasing_connections,
+      ExecutionContext* execution_context)
+      : context_(context),
+        resolver_(resolver),
+        releasing_connections_(std::move(releasing_connections)),
+        observer_(this, execution_context) {}
+
+  mojo::PendingRemote<device::mojom::blink::SmartCardContextReleaseObserver>
+  BindNewPipeAndPassRemote(
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner) {
+    auto remote = observer_.BindNewPipeAndPassRemote(std::move(task_runner));
+    // SmartCardService is a browser-process DocumentService and always calls
+    // DidRelease() (even on backend errors), so a disconnect only happens on
+    // document teardown (e.g. navigation) or browser crash. WrapPersistent
+    // keeps this operation alive until DidRelease(), disconnect, or
+    // ExecutionContext teardown (which resets `observer_`).
+    observer_.set_disconnect_handler(
+        BindOnce(&ReleaseOperation::OnDisconnected, WrapPersistent(this)));
+    return remote;
+  }
+
+  // device::mojom::blink::SmartCardContextReleaseObserver overrides:
+  void DidRelease(device::mojom::blink::SmartCardResultPtr result) override {
+    FinishConnections();
+    observer_.reset();
+    context_->OnReleaseDone(resolver_.Get(), std::move(result));
+  }
+
+  void Trace(Visitor* visitor) const {
+    visitor->Trace(context_);
+    visitor->Trace(resolver_);
+    visitor->Trace(releasing_connections_);
+    visitor->Trace(observer_);
+  }
+
+ private:
+  void FinishConnections() {
+    for (const auto& connection : releasing_connections_) {
+      connection->FinishContextRelease();
+    }
+    releasing_connections_.clear();
+  }
+
+  void OnDisconnected() {
+    FinishConnections();
+    observer_.reset();
+    context_->OnReleaseObserverDisconnected(resolver_.Get());
+  }
+
+  Member<SmartCardContext> context_;
+  Member<ScriptPromiseResolver<IDLUndefined>> resolver_;
+  HeapVector<Member<SmartCardConnection>> releasing_connections_;
+  HeapMojoReceiver<device::mojom::blink::SmartCardContextReleaseObserver,
+                   ReleaseOperation>
+      observer_;
+};
 
 SmartCardContext::SmartCardContext(
     mojo::PendingRemote<device::mojom::blink::SmartCardContext> pending_context,
@@ -221,25 +291,36 @@ ScriptPromise<IDLUndefined> SmartCardContext::release(
     return EmptyPromise();
   }
 
-  // 3-4. Set this.[[resourceManager]] to null. Closing the pipe makes the
-  //      browser release the PC/SC context without reporting the outcome.
-  scard_context_.reset();
-
-  // 5-6. Set connection.[[comm]] to null for each open connection.
+  // 5-6. Mark open connections disconnected. Keep their Mojo pipes bound until
+  //      SmartCardService handles Release() so a pipe close can't race ahead of
+  //      Release() and skip disconnecting them with their disposition.
+  HeapVector<Member<SmartCardConnection>> releasing_connections;
   for (const auto& connection : connections_) {
     if (!connection->IsConnected()) {
       continue;
     }
     connection->MarkDisconnectedForContextRelease();
-    connection->FinishContextRelease();
+    releasing_connections.push_back(connection.Get());
   }
 
   // 7. Clear this.[[activeReaderTransactions]].
   active_reader_transactions_.clear();
 
+  // 8-9. Set this.[[operationInProgress]] to true and create promise.
   auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
       script_state, exception_state.GetContext());
-  resolver->Resolve();
+  SetOperationInProgress(resolver);
+
+  // 3-4, 10. Ask the browser to disconnect open connections and release the
+  //          context, then drop the context pipe (setting [[resourceManager]]
+  //          to null).
+  auto* release_operation = MakeGarbageCollected<ReleaseOperation>(
+      this, resolver, std::move(releasing_connections), GetExecutionContext());
+  scard_context_->Release(release_operation->BindNewPipeAndPassRemote(
+      GetExecutionContext()->GetTaskRunner(TaskType::kMiscPlatformAPI)));
+  scard_context_.reset();
+
+  // 11. Return promise.
   return resolver->Promise();
 }
 
@@ -495,6 +576,40 @@ void SmartCardContext::OnConnectDone(
   }
 
   resolver->Resolve(blink_result);
+}
+
+// https://wicg.github.io/web-smart-card/#smartcardcontext-release
+// Step 10.5.
+void SmartCardContext::OnReleaseDone(
+    ScriptPromiseResolver<IDLUndefined>* resolver,
+    device::mojom::blink::SmartCardResultPtr result) {
+  // 10.5.1. Clear the operationInProgress of this.
+  ClearOperationInProgress(resolver);
+
+  // 10.5.2. If responseCode is not SCARD_S_SUCCESS, reject promise with an
+  //         exception corresponding to responseCode and abort these steps.
+  if (result->is_error()) {
+    SmartCardError::MaybeReject(resolver, result->get_error());
+    return;
+  }
+
+  // 10.5.3. Resolve promise.
+  resolver->Resolve();
+}
+
+void SmartCardContext::OnReleaseObserverDisconnected(
+    ScriptPromiseResolver<IDLUndefined>* resolver) {
+  ScriptState* script_state = resolver->GetScriptState();
+  if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                     script_state)) {
+    return;
+  }
+
+  ScriptState::Scope script_state_scope(script_state);
+  ClearOperationInProgress(resolver);
+
+  resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
+                                   kContextUnavailable);
 }
 
 }  // namespace blink

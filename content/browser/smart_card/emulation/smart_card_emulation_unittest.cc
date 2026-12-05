@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "content/browser/smart_card/emulation/emulated_smart_card_connection.h"
@@ -15,7 +17,8 @@
 #include "content/browser/smart_card/emulation/emulated_smart_card_context_factory.h"
 #include "content/browser/smart_card/emulation/emulated_smart_card_transaction.h"
 #include "content/browser/smart_card/emulation/smart_card_emulation_manager.h"
-#include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/public/mojom/smart_card.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -445,6 +448,115 @@ TEST_F(EmulatedSmartCardContextTest, Connect_NoService) {
   ASSERT_TRUE(result);
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kNoService);
+}
+
+class TestReleaseObserver
+    : public device::mojom::SmartCardContextReleaseObserver {
+ public:
+  mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void DidRelease(device::mojom::SmartCardResultPtr result) override {
+    result_future_.SetValue(std::move(result));
+  }
+
+  bool IsReady() const { return result_future_.IsReady(); }
+
+  device::mojom::SmartCardResultPtr Take() { return result_future_.Take(); }
+
+ private:
+  mojo::Receiver<device::mojom::SmartCardContextReleaseObserver> receiver_{
+      this};
+  base::test::TestFuture<device::mojom::SmartCardResultPtr> result_future_;
+};
+
+TEST_F(EmulatedSmartCardContextTest, Release_Success) {
+  const uint32_t kContextId = 123;
+
+  EXPECT_CALL(*manager(), OnReleaseContext(kContextId, _))
+      .WillOnce([](uint32_t, auto callback) {
+        std::move(callback).Run(device::mojom::SmartCardResult::NewSuccess(
+            device::mojom::SmartCardSuccess::kOk));
+      });
+
+  TestReleaseObserver observer;
+  context_->Release(observer.BindNewPipeAndPassRemote());
+
+  // Destroying `context_` in TearDown() must not call OnReleaseContext a second
+  // time.
+  auto result = observer.Take();
+  ASSERT_TRUE(result);
+  EXPECT_TRUE(result->is_success());
+}
+
+TEST_F(EmulatedSmartCardContextTest, Release_Failure) {
+  const uint32_t kContextId = 123;
+
+  EXPECT_CALL(*manager(), OnReleaseContext(kContextId, _))
+      .WillOnce([](uint32_t, auto callback) {
+        std::move(callback).Run(device::mojom::SmartCardResult::NewError(
+            device::mojom::SmartCardError::kInternalError));
+      });
+
+  TestReleaseObserver observer;
+  context_->Release(observer.BindNewPipeAndPassRemote());
+
+  auto result = observer.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error());
+  EXPECT_EQ(result->get_error(), device::mojom::SmartCardError::kInternalError);
+}
+
+TEST_F(EmulatedSmartCardContextTest, Create_ClosesPipeOnRelease) {
+  ExpectContextRelease();
+
+  {
+    const uint32_t kContextId = 456;
+    mojo::Remote<device::mojom::SmartCardContext> remote(
+        EmulatedSmartCardContext::Create(manager()->GetWeakPtr(), kContextId));
+
+    base::OnceCallback<void(device::mojom::SmartCardResultPtr)> release_cb;
+    EXPECT_CALL(*manager(), OnReleaseContext(kContextId, _))
+        .WillOnce([&release_cb](uint32_t, auto callback) {
+          release_cb = std::move(callback);
+        });
+
+    TestReleaseObserver observer;
+    remote->Release(observer.BindNewPipeAndPassRemote());
+    // Pipelined calls after Release() are dropped because the pipe closes
+    // immediately.
+    remote->ListReaders(base::DoNothing());
+    EXPECT_TRUE(base::test::RunUntil([&]() { return !remote.is_connected(); }));
+    ASSERT_TRUE(release_cb);
+    EXPECT_FALSE(observer.IsReady());
+
+    std::move(release_cb)
+        .Run(device::mojom::SmartCardResult::NewSuccess(
+            device::mojom::SmartCardSuccess::kOk));
+    EXPECT_TRUE(observer.Take()->is_success());
+  }
+
+  {
+    const uint32_t kContextId = 789;
+    mojo::Remote<device::mojom::SmartCardContext> remote(
+        EmulatedSmartCardContext::Create(manager()->GetWeakPtr(), kContextId));
+
+    EXPECT_CALL(*manager(), OnReleaseContext(kContextId, _))
+        .WillOnce([](uint32_t, auto callback) {
+          std::move(callback).Run(device::mojom::SmartCardResult::NewError(
+              device::mojom::SmartCardError::kInternalError));
+        });
+
+    TestReleaseObserver observer;
+    remote->Release(observer.BindNewPipeAndPassRemote());
+    auto result = observer.Take();
+    ASSERT_TRUE(result->is_error());
+    EXPECT_EQ(result->get_error(),
+              device::mojom::SmartCardError::kInternalError);
+    EXPECT_TRUE(base::test::RunUntil([&]() { return !remote.is_connected(); }));
+  }
 }
 
 class EmulatedSmartCardConnectionTest

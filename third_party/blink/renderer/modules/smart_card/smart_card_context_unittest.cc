@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/smart_card/smart_card_context.h"
 
 #include <array>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -12,12 +13,14 @@
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/public/mojom/smart_card.mojom-blink.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_smart_card_access_mode.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_smart_card_connect_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_smart_card_connect_result.h"
@@ -26,6 +29,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_smart_card_reader_state_in.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_smart_card_transaction_callback.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_smart_card_transaction_options.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/modules/smart_card/smart_card_connection.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -83,6 +87,11 @@ class MockSmartCardContext : public device::mojom::blink::SmartCardContext {
                SmartCardShareMode,
                SmartCardProtocolsPtr,
                ConnectCallback),
+              (override));
+  MOCK_METHOD(void,
+              Release,
+              (mojo::PendingRemote<
+                  device::mojom::blink::SmartCardContextReleaseObserver>),
               (override));
 
  private:
@@ -198,6 +207,15 @@ class SmartCardContextTest : public testing::Test {
     tester.WaitUntilSettled();
     EXPECT_TRUE(tester.IsFulfilled());
     return resolved->connection();
+  }
+
+  void ExpectRejectedWithInvalidStateError(V8TestingScope& scope,
+                                           ScriptPromiseTester& tester) {
+    ASSERT_TRUE(tester.IsRejected());
+    DOMException* exception = V8DOMException::ToWrappable(
+        scope.GetIsolate(), tester.Value().V8Value());
+    ASSERT_TRUE(exception);
+    EXPECT_EQ(exception->name(), "InvalidStateError");
   }
 
  private:
@@ -435,6 +453,73 @@ TEST_F(SmartCardContextTest,
 
   ThreadState::Current()->CollectAllGarbageForTesting();
   EXPECT_FALSE(weak_connection);
+}
+
+TEST_F(SmartCardContextTest, ReleaseObserverPipeClosesWhileReleaseInFlight) {
+  V8TestingScope scope;
+  StrictMock<MockSmartCardContext> mock_context;
+  auto* context = MakeGarbageCollected<SmartCardContext>(
+      mock_context.BindNewPipeAndPassRemote(), scope.GetExecutionContext());
+
+  mojo::Remote<device::mojom::blink::SmartCardContextReleaseObserver> observer;
+  EXPECT_CALL(mock_context, Release(_))
+      .WillOnce(
+          [&observer](mojo::PendingRemote<
+                      device::mojom::blink::SmartCardContextReleaseObserver>
+                          pending_observer) {
+            observer.Bind(std::move(pending_observer));
+          });
+
+  ScriptPromiseTester release_tester(
+      scope.GetScriptState(),
+      context->release(scope.GetScriptState(), ASSERT_NO_EXCEPTION));
+  test::RunPendingTasks();
+  ASSERT_TRUE(observer.is_bound());
+
+  observer.reset();
+  release_tester.WaitUntilSettled();
+  ExpectRejectedWithInvalidStateError(scope, release_tester);
+  EXPECT_FALSE(context->IsOperationInProgress());
+}
+
+TEST_F(SmartCardContextTest, ReleaseKeepsContextAliveUntilSettled) {
+  V8TestingScope scope;
+  StrictMock<MockSmartCardContext> mock_context;
+
+  mojo::Remote<device::mojom::blink::SmartCardContextReleaseObserver> observer;
+  EXPECT_CALL(mock_context, Release(_))
+      .WillOnce(
+          [&observer](mojo::PendingRemote<
+                      device::mojom::blink::SmartCardContextReleaseObserver>
+                          pending_observer) {
+            observer.Bind(std::move(pending_observer));
+          });
+
+  WeakPersistent<SmartCardContext> weak_context;
+  std::optional<ScriptPromiseTester> release_tester;
+  {
+    v8::HandleScope handle_scope(scope.GetIsolate());
+    auto* context = MakeGarbageCollected<SmartCardContext>(
+        mock_context.BindNewPipeAndPassRemote(), scope.GetExecutionContext());
+    weak_context = context;
+
+    release_tester.emplace(
+        scope.GetScriptState(),
+        context->release(scope.GetScriptState(), ASSERT_NO_EXCEPTION));
+    test::RunPendingTasks();
+    ASSERT_TRUE(observer.is_bound());
+  }
+
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_TRUE(weak_context);
+
+  observer->DidRelease(SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+  release_tester->WaitUntilSettled();
+  EXPECT_TRUE(release_tester->IsFulfilled());
+  release_tester.reset();
+
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(weak_context);
 }
 
 }  // namespace

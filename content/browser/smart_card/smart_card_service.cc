@@ -6,12 +6,14 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/smart_card/smart_card_histograms.h"
@@ -20,6 +22,7 @@
 #include "content/public/browser/smart_card_delegate.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/public/mojom/smart_card.mojom.h"
@@ -52,9 +55,16 @@ class SmartCardService::TransactionWrapper
   TransactionWrapper& operator=(const TransactionWrapper&) = delete;
   ~TransactionWrapper() override = default;
 
+  // Closes only the renderer-facing endpoint, leaving the backend transaction
+  // intact until the parent connection disconnects it.
+  void CloseReceiver() { receiver_.reset(); }
+
+  bool is_active() const { return active_; }
+
   // device::mojom::SmartCardTransaction overrides:
   void EndTransaction(device::mojom::SmartCardDisposition disposition,
                       EndTransactionCallback callback) override {
+    active_ = false;
     remote_->EndTransaction(disposition, std::move(callback));
   }
 
@@ -63,6 +73,7 @@ class SmartCardService::TransactionWrapper
 
   // Outlives `this`, which is owned by `connection_->transactions_`.
   const raw_ref<ConnectionWrapper> connection_;
+  bool active_ = true;
   mojo::AssociatedRemote<device::mojom::SmartCardTransaction> remote_;
   // Destroyed before `remote_` so closing the receiver endpoint precedes
   // dropping any pending response callbacks.
@@ -92,11 +103,41 @@ class SmartCardService::ConnectionWrapper
     transactions_.erase(transaction);
   }
 
+  // Closes the renderer-facing connection and transaction receivers while
+  // keeping the backend pipes alive for DisconnectForContextRelease().
+  void CloseReceiverForContextRelease() {
+    const bool has_active_transaction = std::ranges::any_of(
+        transactions_,
+        [](const auto& transaction) { return transaction->is_active(); });
+    release_disposition_ = has_active_transaction
+                               ? device::mojom::SmartCardDisposition::kReset
+                               : device::mojom::SmartCardDisposition::kLeave;
+    for (const auto& transaction : transactions_) {
+      transaction->CloseReceiver();
+    }
+    receiver_.reset();
+  }
+
+  void DisconnectForContextRelease(base::OnceClosure on_done) {
+    CHECK(release_disposition_.has_value());
+    // Disconnects while Disconnect() is in flight are handled by the
+    // default-invoke callback below rather than OnDisconnected().
+    remote_.set_disconnect_handler(base::DoNothing());
+    remote_->Disconnect(*release_disposition_,
+                        mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                            base::IgnoreArgs<device::mojom::SmartCardResultPtr>(
+                                std::move(on_done)),
+                            device::mojom::SmartCardResultPtr{}));
+  }
+
   // device::mojom::SmartCardConnection overrides:
   void Disconnect(device::mojom::SmartCardDisposition disposition,
                   DisconnectCallback callback) override {
     NotifyConnectionUsed();
-    remote_->Disconnect(disposition, std::move(callback));
+    remote_->Disconnect(
+        disposition,
+        base::BindOnce(&ConnectionWrapper::OnDisconnectResult,
+                       weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
   }
 
   void Transmit(device::mojom::SmartCardProtocol protocol,
@@ -140,9 +181,18 @@ class SmartCardService::ConnectionWrapper
  private:
   void NotifyConnectionUsed();
   void OnDisconnected();
+  void OnDisconnectResult(DisconnectCallback callback,
+                          device::mojom::SmartCardResultPtr result);
   void OnBeginTransactionResult(
       BeginTransactionCallback callback,
       device::mojom::SmartCardTransactionResultPtr result) {
+    if (!receiver_.is_bound()) {
+      std::move(callback).Run(
+          device::mojom::SmartCardTransactionResult::NewError(
+              SmartCardError::kInvalidHandle));
+      return;
+    }
+
     if (result->is_error()) {
       std::move(callback).Run(std::move(result));
       return;
@@ -161,6 +211,7 @@ class SmartCardService::ConnectionWrapper
   // Outlives `this`, which is owned by `context_->connections_`.
   const raw_ref<ContextWrapper> context_;
   const std::string reader_name_;
+  std::optional<device::mojom::SmartCardDisposition> release_disposition_;
   mojo::Remote<device::mojom::SmartCardConnection> remote_;
   // Destroyed before `remote_` so closing the receiver endpoint precedes
   // dropping any pending response callbacks.
@@ -178,7 +229,8 @@ class SmartCardService::ConnectionWrapper
 // Wraps a platform SmartCardContext pipe to enforce reader permissions before
 // forwarding calls from Blink and own its wrapped connections.
 class SmartCardService::ContextWrapper
-    : public device::mojom::SmartCardContext {
+    : public device::mojom::SmartCardContext,
+      public device::mojom::SmartCardContextReleaseObserver {
  public:
   ContextWrapper(
       SmartCardService& service,
@@ -214,6 +266,11 @@ class SmartCardService::ContextWrapper
   void RevokeConnectionsWithoutPermission(
       SmartCardDelegate& delegate,
       base::flat_map<std::string, bool>& reader_permissions) {
+    // `receiver_` is unbound only while releasing, and a releasing context
+    // disconnects its connections itself in ReleaseNextConnectionOrContext().
+    if (!receiver_.is_bound()) {
+      return;
+    }
     std::vector<ConnectionWrapper*> connections_to_remove;
     for (const auto& connection : connections_) {
       auto [it, inserted] =
@@ -286,6 +343,27 @@ class SmartCardService::ContextWrapper
                        std::move(preferred_protocols), std::move(callback)));
   }
 
+  void Release(
+      mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>
+          observer) override {
+    // Close the context pipe immediately so no further methods can arrive.
+    receiver_.reset();
+    release_observer_.Bind(std::move(observer));
+
+    for (auto& connection : connections_) {
+      connection->CloseReceiverForContextRelease();
+    }
+
+    ReleaseNextConnectionOrContext();
+  }
+
+  // device::mojom::SmartCardContextReleaseObserver overrides:
+  void DidRelease(device::mojom::SmartCardResultPtr result) override {
+    backend_release_observer_.reset();
+    release_observer_->DidRelease(std::move(result));
+    service_->RemoveContextWrapper(this);
+  }
+
  private:
   void ForwardConnect(const std::string& reader,
                       device::mojom::SmartCardShareMode share_mode,
@@ -320,6 +398,12 @@ class SmartCardService::ContextWrapper
       device::mojom::SmartCardProtocolsPtr preferred_protocols,
       ConnectCallback callback,
       bool granted) {
+    if (!receiver_.is_bound()) {
+      std::move(callback).Run(
+          SmartCardConnectResult::NewError(SmartCardError::kInvalidHandle));
+      return;
+    }
+
     if (!granted) {
       std::move(callback).Run(
           SmartCardConnectResult::NewError(SmartCardError::kPermissionDenied));
@@ -334,6 +418,12 @@ class SmartCardService::ContextWrapper
                        uint64_t permission_revocation_generation,
                        ConnectCallback callback,
                        device::mojom::SmartCardConnectResultPtr result) {
+    if (!receiver_.is_bound()) {
+      std::move(callback).Run(
+          SmartCardConnectResult::NewError(SmartCardError::kInvalidHandle));
+      return;
+    }
+
     if (result->is_error()) {
       std::move(callback).Run(std::move(result));
       return;
@@ -358,6 +448,36 @@ class SmartCardService::ContextWrapper
     std::move(callback).Run(std::move(result));
   }
 
+  void ReleaseNextConnectionOrContext() {
+    if (!connections_.empty()) {
+      ConnectionWrapper* connection = connections_.front().get();
+      connection->DisconnectForContextRelease(
+          base::BindOnce(&ContextWrapper::OnConnectionDisconnectedForRelease,
+                         weak_ptr_factory_.GetWeakPtr(), connection));
+      return;
+    }
+
+    auto observer_remote = backend_release_observer_.BindNewPipeAndPassRemote();
+    // base::Unretained is safe because `backend_release_observer_` is owned by
+    // `this`.
+    backend_release_observer_.set_disconnect_handler(
+        base::BindOnce(&ContextWrapper::OnBackendReleaseObserverDisconnected,
+                       base::Unretained(this)));
+    remote_->Release(std::move(observer_remote));
+  }
+
+  void OnConnectionDisconnectedForRelease(ConnectionWrapper* connection) {
+    RemoveConnection(
+        connection,
+        SmartCardConnectionClosedReason::kSmartCardConnectionClosedDisconnect);
+    ReleaseNextConnectionOrContext();
+  }
+
+  void OnBackendReleaseObserverDisconnected() {
+    DidRelease(
+        device::mojom::SmartCardResult::NewError(SmartCardError::kNoService));
+  }
+
   void OnReceiverDisconnected() {
     while (!connections_.empty()) {
       RemoveConnection(connections_.back().get(),
@@ -375,6 +495,10 @@ class SmartCardService::ContextWrapper
   // Destroyed before `remote_` so closing the receiver endpoint precedes
   // dropping any pending response callbacks.
   mojo::Receiver<device::mojom::SmartCardContext> receiver_;
+  mojo::Remote<device::mojom::SmartCardContextReleaseObserver>
+      release_observer_;
+  mojo::Receiver<device::mojom::SmartCardContextReleaseObserver>
+      backend_release_observer_{this};
   std::vector<std::unique_ptr<ConnectionWrapper>> connections_;
   base::WeakPtrFactory<ContextWrapper> weak_ptr_factory_{this};
 };
@@ -426,6 +550,20 @@ void SmartCardService::ConnectionWrapper::OnDisconnected() {
   context_->RemoveConnection(
       this,
       SmartCardConnectionClosedReason::kSmartCardConnectionClosedDisconnect);
+}
+
+void SmartCardService::ConnectionWrapper::OnDisconnectResult(
+    DisconnectCallback callback,
+    device::mojom::SmartCardResultPtr result) {
+  const bool succeeded = result->is_success();
+  std::move(callback).Run(std::move(result));
+  // Only remove while bound; an unbound receiver means Context::Release()
+  // owns teardown via DisconnectForContextRelease().
+  if (succeeded && receiver_.is_bound()) {
+    context_->RemoveConnection(
+        this,
+        SmartCardConnectionClosedReason::kSmartCardConnectionClosedDisconnect);
+  }
 }
 
 SmartCardService::SmartCardService(

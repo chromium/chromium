@@ -7,13 +7,16 @@
 #include "base/base_switches.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "content/browser/smart_card/mock_smart_card_context_factory.h"
 #include "content/browser/smart_card/smart_card_histograms.h"
+#include "content/browser/smart_card/smart_card_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/render_frame_host.h"
@@ -28,6 +31,8 @@
 #include "content/public/test/test_utils.h"
 #include "content/shell/browser/shell.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "net/dns/mock_host_resolver.h"
@@ -2477,11 +2482,8 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, Release) {
   MockSmartCardContextFactory& mock_context_factory =
       GetFakeSmartCardDelegate().mock_context_factory;
 
-  // The PC/SC context is released by closing its pipe. The page keeps the
-  // SmartCardContext alive, so garbage collection can't be what closes it.
-  TestFuture<void> context_disconnected;
-  EXPECT_CALL(mock_context_factory, ContextDisconnected())
-      .WillOnce(base::test::InvokeFuture(context_disconnected));
+  EXPECT_CALL(mock_context_factory, ContextDisconnected()).Times(0);
+  mock_context_factory.ExpectRelease();
 
   EXPECT_EQ("ok", EvalJs(shell(), R"js(
     (async () => {
@@ -2529,8 +2531,393 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, Release) {
 
       return 'ok';
     })())js"));
+}
 
-  EXPECT_TRUE(context_disconnected.Wait());
+IN_PROC_BROWSER_TEST_F(SmartCardTest, ReleaseError) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+
+  EXPECT_CALL(mock_context_factory, ContextDisconnected()).Times(0);
+  mock_context_factory.ExpectRelease(
+      SmartCardResult::NewError(SmartCardError::kNoService));
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      const context = await navigator.smartCard.establishContext();
+      try {
+        await context.release();
+        return 'release() should have rejected';
+      } catch (e) {
+        if (e.name !== 'SmartCardError' || e.responseCode !== 'no-service') {
+          return `release: ${e.name}, ${e.responseCode}, ${e.message}`;
+        }
+      }
+
+      for (const [op, label] of [
+        [() => context.listReaders(), 'listReaders'],
+        [() => context.release(), 'second release'],
+      ]) {
+        try {
+          await op();
+          return `${label} should have rejected`;
+        } catch (e) {
+          if (e.name !== 'InvalidStateError' ||
+              !e.message.endsWith('Context unavailable.')) {
+            return `${label}: ${e.name}, ${e.message}`;
+          }
+        }
+      }
+
+      return 'ok';
+    })())js"));
+}
+
+namespace {
+class TestReleaseObserver
+    : public device::mojom::SmartCardContextReleaseObserver {
+ public:
+  mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void DidRelease(device::mojom::SmartCardResultPtr result) override {
+    result_future_.SetValue(std::move(result));
+  }
+
+  device::mojom::SmartCardResultPtr Take() { return result_future_.Take(); }
+
+ private:
+  mojo::Receiver<device::mojom::SmartCardContextReleaseObserver> receiver_{
+      this};
+  TestFuture<device::mojom::SmartCardResultPtr> result_future_;
+};
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, ReleaseDisconnectsOpenConnections) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+
+  StrictMock<MockSmartCardConnection> mock_connection0;
+  StrictMock<MockSmartCardConnection> mock_connection1;
+  StrictMock<MockSmartCardConnection> mock_connection2;
+  mojo::Receiver<SmartCardConnection> connection_receiver0(&mock_connection0);
+  mojo::Receiver<SmartCardConnection> connection_receiver1(&mock_connection1);
+  mojo::Receiver<SmartCardConnection> connection_receiver2(&mock_connection2);
+
+  StrictMock<MockSmartCardTransaction> mock_transaction1;
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver1(
+      &mock_transaction1);
+
+  auto& delegate = GetFakeSmartCardDelegate();
+  EXPECT_CALL(delegate, NotifyLastConnectionLost).Times(1);
+
+  {
+    InSequence s;
+
+    delegate.ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectSharedT1(kFakeReader,
+                                               connection_receiver0);
+
+    delegate.ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectSharedT1(kFakeReader,
+                                               connection_receiver1);
+
+    delegate.ExpectHasReaderPermission("Another reader");
+    mock_context_factory.ExpectConnectSharedT1("Another reader",
+                                               connection_receiver2);
+
+    EXPECT_CALL(mock_connection0, Disconnect(SmartCardDisposition::kEject, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+
+    mock_connection1.ExpectBeginTransaction(transaction_receiver1);
+
+    // Disconnect errors on individual connections are ignored during release().
+    EXPECT_CALL(mock_connection1, Disconnect(SmartCardDisposition::kReset, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewError(SmartCardError::kNoSmartcard)));
+
+    EXPECT_CALL(mock_connection2, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+
+    mock_context_factory.ExpectRelease();
+  }
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      const context = await navigator.smartCard.establishContext();
+
+      const c0 = (await context.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+      const c1 = (await context.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+      const c2 = (await context.connect(
+          'Another reader', 'shared', {preferredProtocols: ['t1']})).connection;
+      await c0.disconnect('eject');
+
+      let resolveTxCallback;
+      let txEntered;
+      const txEnteredPromise = new Promise(r => { txEntered = r; });
+      const txPromise = c1.startTransaction(() => {
+        txEntered();
+        return new Promise(r => { resolveTxCallback = r; });
+      });
+      await txEnteredPromise;
+
+      await context.release();
+
+      for (const [conn, label] of [[c1, 'c1'], [c2, 'c2']]) {
+        try {
+          await conn.status();
+          return `${label}.status() should have rejected`;
+        } catch (e) {
+          if (e.name !== 'InvalidStateError' ||
+              !e.message.endsWith('Is disconnected.')) {
+            return `${label}.status(): ${e.name}, ${e.message}`;
+          }
+        }
+      }
+
+      resolveTxCallback('leave');
+      try {
+        await txPromise;
+        return 'txPromise should have rejected';
+      } catch (e) {
+        if (e.name !== 'InvalidStateError') {
+          return `txPromise: ${e.name}, ${e.message}`;
+        }
+      }
+
+      return 'ok';
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest,
+                       BackendContextPipeClosesDuringReleaseConnections) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  StrictMock<MockSmartCardConnection> mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+
+  TestFuture<SmartCardConnection::DisconnectCallback> disconnect_future;
+
+  EXPECT_CALL(mock_context_factory, Release(_)).Times(0);
+
+  {
+    InSequence s;
+
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce([&disconnect_future](
+                      SmartCardDisposition disposition,
+                      SmartCardConnection::DisconnectCallback callback) {
+          disconnect_future.SetValue(std::move(callback));
+        });
+  }
+
+  EXPECT_EQ("disconnecting", EvalJs(shell(), R"js(
+    (async () => {
+      window.scContext = await navigator.smartCard.establishContext();
+      window.scConnection = (await window.scContext.connect(
+          'Fake reader', 'shared', {preferredProtocols: ['t1']})).connection;
+
+      window.releaseState = 'pending';
+      window.releasePromise = window.scContext.release();
+      window.releasePromise.then(
+          () => { window.releaseState = 'resolved'; },
+          e => { window.releaseState = `rejected:${e.name}:${e.message}`; });
+      return 'disconnecting';
+    })())js"));
+
+  ASSERT_TRUE(disconnect_future.Wait());
+  mock_context_factory.ClearContextReceivers();
+
+  EXPECT_EQ("pending", EvalJs(shell(), R"js(
+    (async () => {
+      await new Promise(r => setTimeout(r, 0));
+      return window.releaseState;
+    })())js"));
+
+  disconnect_future.Take().Run(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+
+  EXPECT_EQ("ok", EvalJs(shell(), R"js(
+    (async () => {
+      try {
+        await window.releasePromise;
+        return 'release() should have rejected';
+      } catch (e) {
+        if (e.name !== 'SmartCardError' || e.responseCode !== 'no-service') {
+          return `${e.name}, ${e.responseCode}: ${e.message}`;
+        }
+      }
+
+      try {
+        await window.scContext.listReaders();
+        return 'listReaders() should have rejected';
+      } catch (e) {
+        if (e.name !== 'InvalidStateError' ||
+            !e.message.endsWith('Context unavailable.')) {
+          return `listReaders: ${e.name}: ${e.message}`;
+        }
+      }
+
+      return 'ok';
+    })())js"));
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest,
+                       ServiceReleaseAfterEndedTransactionUsesLeave) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  StrictMock<MockSmartCardConnection> mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+  StrictMock<MockSmartCardTransaction> mock_transaction;
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver(
+      &mock_transaction);
+
+  {
+    InSequence s;
+
+    GetFakeSmartCardDelegate().ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+    mock_connection.ExpectBeginTransaction(transaction_receiver);
+    mock_transaction.ExpectEndTransaction(SmartCardDisposition::kLeave);
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+    mock_context_factory.ExpectRelease();
+  }
+
+  mojo::Remote<blink::mojom::SmartCardService> service_remote;
+  SmartCardService::Create(shell()->web_contents()->GetPrimaryMainFrame(),
+                           service_remote.BindNewPipeAndPassReceiver());
+
+  TestFuture<device::mojom::SmartCardCreateContextResultPtr> create_future;
+  service_remote->CreateContext(create_future.GetCallback());
+  auto create_result = create_future.Take();
+  ASSERT_TRUE(create_result->is_context());
+  mojo::Remote<SmartCardContext> context_remote(
+      std::move(create_result->get_context()));
+
+  auto preferred_protocols = device::mojom::SmartCardProtocols::New();
+  preferred_protocols->t1 = true;
+  TestFuture<device::mojom::SmartCardConnectResultPtr> connect_future;
+  context_remote->Connect(kFakeReader, SmartCardShareMode::kShared,
+                          std::move(preferred_protocols),
+                          connect_future.GetCallback());
+  auto connect_result = connect_future.Take();
+  ASSERT_TRUE(connect_result->is_success());
+  mojo::Remote<SmartCardConnection> connection_remote(
+      std::move(connect_result->get_success()->connection));
+
+  TestFuture<device::mojom::SmartCardTransactionResultPtr> begin_future;
+  connection_remote->BeginTransaction(begin_future.GetCallback());
+  auto begin_result = begin_future.Take();
+  ASSERT_TRUE(begin_result->is_transaction());
+  mojo::AssociatedRemote<SmartCardTransaction> transaction_remote(
+      std::move(begin_result->get_transaction()));
+
+  // End the transaction, then release the context while the ended transaction's
+  // pipe is still open. SmartCardService must disconnect with LEAVE, not RESET.
+  TestFuture<device::mojom::SmartCardResultPtr> end_future;
+  transaction_remote->EndTransaction(SmartCardDisposition::kLeave,
+                                     end_future.GetCallback());
+  EXPECT_TRUE(end_future.Take()->is_success());
+
+  TestReleaseObserver observer;
+  context_remote->Release(observer.BindNewPipeAndPassRemote());
+  EXPECT_TRUE(observer.Take()->is_success());
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, ServiceClosesContextPipeOnRelease) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  mojo::Remote<blink::mojom::SmartCardService> service_remote;
+  SmartCardService::Create(shell()->web_contents()->GetPrimaryMainFrame(),
+                           service_remote.BindNewPipeAndPassReceiver());
+
+  // The service closes the wrapper pipe immediately on Release(), so pipelined
+  // calls afterwards are dropped and never forwarded to the backend.
+  {
+    TestFuture<device::mojom::SmartCardCreateContextResultPtr> create_future;
+    service_remote->CreateContext(create_future.GetCallback());
+    auto create_result = create_future.Take();
+    ASSERT_TRUE(create_result->is_context());
+    mojo::Remote<SmartCardContext> context_remote(
+        std::move(create_result->get_context()));
+
+    TestFuture<
+        mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>>
+        backend_observer_future;
+    TestFuture<void> context_disconnected;
+    EXPECT_CALL(mock_context_factory, ListReaders(_)).Times(0);
+    mock_context_factory.ExpectReleaseAndSaveObserver(backend_observer_future);
+    // The mock's Release() doesn't close the backend context pipe, so the
+    // service closes it after DidRelease().
+    EXPECT_CALL(mock_context_factory, ContextDisconnected())
+        .WillOnce([&context_disconnected] { context_disconnected.SetValue(); });
+
+    TestReleaseObserver observer;
+    TestReleaseObserver second_observer;
+    context_remote->Release(observer.BindNewPipeAndPassRemote());
+    context_remote->ListReaders(base::DoNothing());
+    context_remote->Release(second_observer.BindNewPipeAndPassRemote());
+
+    EXPECT_TRUE(base::test::RunUntil(
+        [&context_remote]() { return !context_remote.is_connected(); }));
+
+    mojo::Remote<device::mojom::SmartCardContextReleaseObserver>
+        backend_observer(backend_observer_future.Take());
+    backend_observer->DidRelease(
+        SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+    EXPECT_TRUE(observer.Take()->is_success());
+    EXPECT_TRUE(context_disconnected.Wait());
+  }
+
+  // Even if the backend returns an error without closing its own receiver,
+  // SmartCardService drops the backend remote and forwards the error.
+  {
+    TestFuture<device::mojom::SmartCardCreateContextResultPtr> create_future;
+    service_remote->CreateContext(create_future.GetCallback());
+    auto create_result = create_future.Take();
+    ASSERT_TRUE(create_result->is_context());
+    mojo::Remote<SmartCardContext> context_remote(
+        std::move(create_result->get_context()));
+
+    EXPECT_CALL(mock_context_factory, Release(_))
+        .WillOnce(
+            [](mojo::PendingRemote<
+                device::mojom::SmartCardContextReleaseObserver> observer) {
+              mojo::Remote<device::mojom::SmartCardContextReleaseObserver>
+                  observer_remote(std::move(observer));
+              observer_remote->DidRelease(
+                  SmartCardResult::NewError(SmartCardError::kInternalError));
+            });
+    EXPECT_CALL(mock_context_factory, ContextDisconnected()).Times(1);
+
+    TestReleaseObserver observer;
+    context_remote->Release(observer.BindNewPipeAndPassRemote());
+    device::mojom::SmartCardResultPtr release_result = observer.Take();
+    ASSERT_TRUE(release_result->is_error());
+    EXPECT_EQ(release_result->get_error(), SmartCardError::kInternalError);
+    EXPECT_TRUE(base::test::RunUntil(
+        [&context_remote]() { return !context_remote.is_connected(); }));
+  }
 }
 
 }  // namespace content

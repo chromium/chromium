@@ -9,9 +9,13 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/self_deleting.h"
 #include "base/observer_list.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "content/browser/smart_card/mock_smart_card_context_factory.h"
@@ -42,6 +46,7 @@ using device::mojom::SmartCardConnectResult;
 using device::mojom::SmartCardConnectResultPtr;
 using device::mojom::SmartCardConnectSuccess;
 using device::mojom::SmartCardContext;
+using device::mojom::SmartCardContextReleaseObserver;
 using device::mojom::SmartCardCreateContextResultPtr;
 using device::mojom::SmartCardDisposition;
 using device::mojom::SmartCardError;
@@ -54,12 +59,14 @@ using device::mojom::SmartCardShareMode;
 using device::mojom::SmartCardStatus;
 using device::mojom::SmartCardStatusResult;
 using device::mojom::SmartCardStatusResultPtr;
+using device::mojom::SmartCardSuccess;
 using device::mojom::SmartCardTransaction;
 using device::mojom::SmartCardTransactionResult;
 using device::mojom::SmartCardTransactionResultPtr;
 using testing::_;
 using testing::NiceMock;
 using testing::Return;
+using testing::StrictMock;
 
 constexpr char kTestUrl[] = "https://example.com/";
 constexpr char kReaderA[] = "Reader A";
@@ -746,6 +753,140 @@ TEST_F(SmartCardServiceTest,
   service_.reset();
 
   EXPECT_TRUE(observer_removed.Wait());
+}
+
+class TestReleaseObserver : public SmartCardContextReleaseObserver {
+ public:
+  mojo::PendingRemote<SmartCardContextReleaseObserver>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void DidRelease(SmartCardResultPtr result) override {
+    result_future_.SetValue(std::move(result));
+  }
+
+  bool IsReady() const { return result_future_.IsReady(); }
+  SmartCardResultPtr Take() { return result_future_.Take(); }
+
+ private:
+  mojo::Receiver<SmartCardContextReleaseObserver> receiver_{this};
+  TestFuture<SmartCardResultPtr> result_future_;
+};
+
+TEST_F(SmartCardServiceTest, DisconnectThenReleaseDoesNotDuplicateDisconnect) {
+  mojo::Remote<SmartCardContext> context = CreateContext();
+  StrictMock<MockSmartCardConnection> mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+  mojo::Remote<SmartCardConnection> connection =
+      ConnectReader(*context, kReaderA, connection_receiver);
+
+  MockSmartCardTransaction mock_transaction;
+  mojo::AssociatedReceiver<SmartCardTransaction> transaction_receiver(
+      &mock_transaction);
+  mojo::AssociatedRemote<SmartCardTransaction> transaction =
+      BeginTransaction(*connection, mock_connection, transaction_receiver);
+
+  TestFuture<void> renderer_connection_disconnected;
+  connection.set_disconnect_handler(
+      renderer_connection_disconnected.GetCallback());
+  TestFuture<void> renderer_transaction_disconnected;
+  transaction.set_disconnect_handler(
+      renderer_transaction_disconnected.GetCallback());
+
+  {
+    testing::InSequence s;
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kEject, _))
+        .WillOnce([](SmartCardDisposition,
+                     SmartCardConnection::DisconnectCallback callback) {
+          std::move(callback).Run(
+              SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+        });
+    EXPECT_CALL(delegate_, NotifyLastConnectionLost).Times(1);
+    mock_context_factory_.ExpectRelease();
+  }
+
+  TestFuture<SmartCardResultPtr> disconnect_future;
+  connection->Disconnect(SmartCardDisposition::kEject,
+                         disconnect_future.GetCallback());
+  ASSERT_TRUE(disconnect_future.Take()->is_success());
+
+  // Immediately release without closing the renderer connection or transaction
+  // pipes. The connection is already torn down on Disconnect() success, so
+  // Release() must not issue a second Disconnect().
+  TestReleaseObserver release_observer;
+  context->Release(release_observer.BindNewPipeAndPassRemote());
+  EXPECT_TRUE(release_observer.Take()->is_success());
+  EXPECT_TRUE(renderer_connection_disconnected.Wait());
+  EXPECT_TRUE(renderer_transaction_disconnected.Wait());
+  histogram_tester_.ExpectUniqueSample(
+      "SmartCard.ConnectionClosedReason",
+      SmartCardConnectionClosedReason::kSmartCardConnectionClosedDisconnect, 1);
+}
+
+TEST_F(SmartCardServiceTest, PipelinedDisconnectAndReleaseDoesNotCrash) {
+  mojo::Remote<SmartCardContext> context = CreateContext();
+  StrictMock<MockSmartCardConnection> mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+  mojo::Remote<SmartCardConnection> connection =
+      ConnectReader(*context, kReaderA, connection_receiver);
+
+  TestFuture<void> backend_disconnected;
+  connection_receiver.set_disconnect_handler(
+      backend_disconnected.GetCallback());
+
+  TestFuture<SmartCardConnection::DisconnectCallback> first_disconnect_cb;
+  TestFuture<SmartCardConnection::DisconnectCallback> release_disconnect_cb;
+  testing::MockFunction<void()> before_release_disconnect_reply;
+
+  {
+    testing::InSequence s;
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kEject, _))
+        .WillOnce([&first_disconnect_cb](
+                      SmartCardDisposition,
+                      SmartCardConnection::DisconnectCallback callback) {
+          first_disconnect_cb.SetValue(std::move(callback));
+        });
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kLeave, _))
+        .WillOnce([&release_disconnect_cb](
+                      SmartCardDisposition,
+                      SmartCardConnection::DisconnectCallback callback) {
+          release_disconnect_cb.SetValue(std::move(callback));
+        });
+    EXPECT_CALL(before_release_disconnect_reply, Call());
+    EXPECT_CALL(delegate_, NotifyLastConnectionLost).Times(1);
+    mock_context_factory_.ExpectRelease();
+  }
+
+  connection->Disconnect(SmartCardDisposition::kEject, base::DoNothing());
+  ASSERT_TRUE(first_disconnect_cb.Wait());
+
+  TestReleaseObserver release_observer;
+  context->Release(release_observer.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(release_disconnect_cb.Wait());
+
+  // Complete the pipelined Disconnect() while DisconnectForContextRelease() is
+  // in flight. Because the renderer receiver is already unbound, this must not
+  // destroy the wrapper or trigger Release() early.
+  first_disconnect_cb.Take().Run(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_FALSE(release_observer.IsReady());
+  EXPECT_FALSE(backend_disconnected.IsReady());
+
+  before_release_disconnect_reply.Call();
+  release_disconnect_cb.Take().Run(
+      SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
+
+  EXPECT_TRUE(release_observer.Take()->is_success());
+  EXPECT_TRUE(backend_disconnected.Wait());
+  histogram_tester_.ExpectUniqueSample(
+      "SmartCard.ConnectionClosedReason",
+      SmartCardConnectionClosedReason::kSmartCardConnectionClosedDisconnect, 1);
 }
 
 }  // namespace

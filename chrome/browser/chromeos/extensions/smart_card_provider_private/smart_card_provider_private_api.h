@@ -64,7 +64,7 @@ class SmartCardProviderPrivateAPI
   using DataCallback =
       base::OnceCallback<void(device::mojom::SmartCardDataResultPtr)>;
 
-  // Common to Cancel, Disconnect, SetAttrib, BeginTransaction and
+  // Common to Cancel, Disconnect, Release, SetAttrib, BeginTransaction and
   // EndTransaction
   using PlainCallback =
       base::OnceCallback<void(device::mojom::SmartCardResultPtr)>;
@@ -109,6 +109,9 @@ class SmartCardProviderPrivateAPI
                device::mojom::SmartCardShareMode share_mode,
                device::mojom::SmartCardProtocolsPtr preferred_protocols,
                ConnectCallback callback) override;
+  void Release(
+      mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>
+          observer) override;
 
   // device::mojom::SmartCardConnection overrides:
   void Disconnect(device::mojom::SmartCardDisposition disposition,

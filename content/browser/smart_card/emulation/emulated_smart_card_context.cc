@@ -7,9 +7,11 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "content/browser/smart_card/emulation/smart_card_emulation_manager.h"
-#include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "mojo/public/cpp/bindings/remote.h"
 
 namespace content {
 
@@ -31,9 +33,10 @@ EmulatedSmartCardContext::Create(
     uint32_t id) {
   auto context_impl =
       std::make_unique<EmulatedSmartCardContext>(std::move(manager), id);
+  EmulatedSmartCardContext* context_ptr = context_impl.get();
   mojo::PendingRemote<device::mojom::SmartCardContext> remote;
-  mojo::MakeSelfOwnedReceiver(std::move(context_impl),
-                              remote.InitWithNewPipeAndPassReceiver());
+  context_ptr->receiver_ref_ = mojo::MakeSelfOwnedReceiver(
+      std::move(context_impl), remote.InitWithNewPipeAndPassReceiver());
   return remote;
 }
 
@@ -43,7 +46,7 @@ EmulatedSmartCardContext::EmulatedSmartCardContext(
     : manager_(std::move(manager)), id_(id) {}
 
 EmulatedSmartCardContext::~EmulatedSmartCardContext() {
-  if (manager_) {
+  if (!released_ && manager_) {
     manager_->OnReleaseContext(id_, base::DoNothing());
   }
 }
@@ -91,6 +94,34 @@ void EmulatedSmartCardContext::Cancel(CancelCallback callback) {
     return;
   }
   manager_->OnCancel(id_, std::move(callback));
+}
+
+void EmulatedSmartCardContext::Release(
+    mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>
+        observer) {
+  released_ = true;
+  auto notify_observer = base::BindOnce(
+      [](mojo::Remote<device::mojom::SmartCardContextReleaseObserver>
+             observer_remote,
+         device::mojom::SmartCardResultPtr result) {
+        observer_remote->DidRelease(std::move(result));
+      },
+      mojo::Remote<device::mojom::SmartCardContextReleaseObserver>(
+          std::move(observer)));
+
+  if (!manager_) {
+    std::move(notify_observer)
+        .Run(SmartCardResult::NewError(SmartCardError::kNoService));
+  } else {
+    manager_->OnReleaseContext(
+        id_, mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                 std::move(notify_observer),
+                 SmartCardResult::NewError(SmartCardError::kNoService)));
+  }
+
+  if (receiver_ref_) {
+    receiver_ref_->Close();
+  }
 }
 
 }  // namespace content

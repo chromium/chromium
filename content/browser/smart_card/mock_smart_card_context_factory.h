@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_SMART_CARD_MOCK_SMART_CARD_CONTEXT_FACTORY_H_
 #define CONTENT_BROWSER_SMART_CARD_MOCK_SMART_CARD_CONTEXT_FACTORY_H_
 
+#include "base/test/test_future.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "services/device/public/mojom/smart_card.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -40,8 +42,20 @@ class MockSmartCardContextFactory
                device::mojom::SmartCardProtocolsPtr preferred_protocols,
                ConnectCallback callback),
               (override));
+  MOCK_METHOD(void,
+              Release,
+              (mojo::PendingRemote<
+                  device::mojom::SmartCardContextReleaseObserver> observer),
+              (override));
 
   MOCK_METHOD(void, ContextDisconnected, ());
+
+  // Expect a Connect(`reader`, kShared, kT1) call.
+  // A pending remote for the given `connection_receiver` will be passed to
+  // the call result on success.
+  void ExpectConnectSharedT1(
+      const std::string& reader,
+      mojo::Receiver<device::mojom::SmartCardConnection>& connection_receiver);
 
   // Expect a Connect("Fake reader", kShared, kT1) call.
   // A pending remote for the given `connection_receiver` will be passed to
@@ -54,6 +68,19 @@ class MockSmartCardContextFactory
   void ExpectListReadersError(device::mojom::SmartCardError error);
 
   void ExpectCreateContextError(device::mojom::SmartCardError error);
+
+  // Expect a Release() call. Closes the context's pipe immediately and notifies
+  // the observer with `result`.
+  void ExpectRelease(device::mojom::SmartCardResultPtr result =
+                         device::mojom::SmartCardResult::NewSuccess(
+                             device::mojom::SmartCardSuccess::kOk));
+
+  // Expect a Release() call. Saves its observer in `observer_future` and keeps
+  // the context's pipe open.
+  void ExpectReleaseAndSaveObserver(
+      base::test::TestFuture<
+          mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>>&
+          observer_future);
 
   void ClearContextReceivers();
 

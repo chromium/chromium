@@ -5,6 +5,7 @@
 #include "chrome/browser/chromeos/extensions/smart_card_provider_private/smart_card_provider_private_api.h"
 
 #include "base/containers/circular_deque.h"
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
@@ -22,6 +23,7 @@
 #include "extensions/common/event_args.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/public/mojom/smart_card.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -539,6 +541,13 @@ void SmartCardProviderPrivateAPI::RunOrQueueRequest(ContextId scard_context,
 
 void SmartCardProviderPrivateAPI::SendReleaseContext(ContextId scard_context,
                                                      PlainCallback callback) {
+  // Connect() requests that were ahead of the release in the queue may have
+  // added connections.
+  if (ContextData* context_data =
+          base::FindOrNull(context_data_map_, scard_context)) {
+    CloseContextConnections(*context_data);
+  }
+
   RequestId request_id = request_id_generator_.GenerateNextId();
 
   auto event_args = base::MakeRefCounted<extensions::EventArgs>(
@@ -972,22 +981,24 @@ void SmartCardProviderPrivateAPI::ProcessConnectResult(
 
 void SmartCardProviderPrivateAPI::RunNextRequestForContext(
     ContextId scard_context) {
-  auto it = context_data_map_.find(scard_context);
-  CHECK(it != context_data_map_.end());
-
-  ContextData& context_data = it->second;
+  ContextData* context_data =
+      base::FindOrNull(context_data_map_, scard_context);
+  CHECK(context_data);
 
   // Context must be free, since this method is called after a pending request
   // finishes processing the received result.
   CHECK(!IsContextBusy(scard_context));
 
-  if (context_data.task_queue.empty()) {
-    return;
+  // Loop because a request that fails synchronously (e.g. no provider
+  // listening) leaves the context free for the next queued task.
+  while (context_data && !context_data->task_queue.empty() &&
+         !IsContextBusy(scard_context)) {
+    auto task = std::move(context_data->task_queue.front());
+    context_data->task_queue.pop_front();
+    std::move(task).Run();
+    // Re-lookup in case `task` erased the context.
+    context_data = base::FindOrNull(context_data_map_, scard_context);
   }
-
-  auto task = std::move(context_data.task_queue.front());
-  context_data.task_queue.pop_front();
-  std::move(task).Run();
 }
 
 void SmartCardProviderPrivateAPI::ProcessDataResult(
@@ -1298,6 +1309,36 @@ void SmartCardProviderPrivateAPI::Connect(
                      weak_ptr_factory_.GetWeakPtr(), scard_context, reader,
                      share_mode, std::move(preferred_protocols),
                      std::move(callback)));
+}
+
+void SmartCardProviderPrivateAPI::Release(
+    mojo::PendingRemote<device::mojom::SmartCardContextReleaseObserver>
+        observer) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  const ContextId scard_context = context_receivers_.current_context();
+  CHECK(!scard_context.is_null());
+
+  // Close the context's pipe immediately so no further methods can be invoked
+  // on it. Removing the receiver doesn't trigger OnMojoContextDisconnected().
+  context_receivers_.Remove(context_receivers_.current_receiver());
+
+  CloseContextConnections(GetContextData(scard_context));
+
+  auto notify_observer = base::BindOnce(
+      [](mojo::Remote<device::mojom::SmartCardContextReleaseObserver>
+             observer_remote,
+         SmartCardResultPtr result) {
+        observer_remote->DidRelease(std::move(result));
+      },
+      mojo::Remote<device::mojom::SmartCardContextReleaseObserver>(
+          std::move(observer)));
+
+  RunOrQueueRequest(
+      scard_context,
+      base::BindOnce(&SmartCardProviderPrivateAPI::SendReleaseContext,
+                     weak_ptr_factory_.GetWeakPtr(), scard_context,
+                     std::move(notify_observer)));
 }
 
 void SmartCardProviderPrivateAPI::SendConnect(

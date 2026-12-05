@@ -492,9 +492,10 @@ void SmartCardConnection::MarkDisconnectedForContextRelease() {
   disconnected_for_context_release_ = true;
 }
 
-// Closes the connection's Mojo pipes for SmartCardContext.release(), while
-// keeping `transaction_state_` non-null so `EndTransaction()` rejects
-// `startTransaction()` with "InvalidStateError" once its callback settles:
+// Closes the connection's Mojo pipes once the browser has taken over tearing
+// them down for SmartCardContext.release(), while keeping `transaction_state_`
+// non-null so `EndTransaction()` rejects `startTransaction()` with
+// "InvalidStateError" once its callback settles:
 // https://wicg.github.io/web-smart-card/#smartcardconnection-end-the-transaction
 void SmartCardConnection::FinishContextRelease() {
   CHECK(disconnected_for_context_release_);
@@ -735,6 +736,11 @@ void SmartCardConnection::OnEndTransactionDone(
 }
 
 void SmartCardConnection::CloseMojoConnection() {
+  if (disconnected_for_context_release_) {
+    FinishContextRelease();
+    return;
+  }
+
   connection_.reset();
 
   if (transaction_state_) {
