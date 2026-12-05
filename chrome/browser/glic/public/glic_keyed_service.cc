@@ -541,12 +541,27 @@ void GlicKeyedService::SetContextAccessIndicator(bool show) {
   context_access_indicator_callback_list_.Notify(show);
 }
 
+void GlicKeyedService::OnInstanceInvoked(mojom::InvocationSource source,
+                                         ukm::SourceId source_id) {
+  metrics_->OnInvoke(source, source_id);
+}
+
+void GlicKeyedService::OnFreOptInShown(ukm::SourceId source_id) {
+  metrics_->OnFreOptInShown(source_id);
+}
+
 void GlicKeyedService::OnFreAccepted() {
   metrics_->OnFreAccepted();
 }
 
-void GlicKeyedService::OnUserInputSubmitted(glic::mojom::WebClientMode mode) {
+void GlicKeyedService::OnUserInputSubmitted(glic::mojom::WebClientMode mode,
+                                            ukm::SourceId source_id) {
+  metrics_->OnUserInputSubmitted(source_id);
   user_input_submitted_callback_list_.Notify();
+}
+
+void GlicKeyedService::OnResponseStopped(mojom::ResponseStopCause cause) {
+  metrics_->OnResponseStopped(cause);
 }
 
 base::CallbackListSubscription GlicKeyedService::AddUserInputSubmittedCallback(

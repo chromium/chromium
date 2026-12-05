@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/host/context/glic_focused_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -22,6 +23,8 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/selection/inline_cue_blocklist_utils.h"
+#include "chrome/browser/glic/service/glic_onboarding_status.h"
+#include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/global_features.h"
@@ -45,7 +48,9 @@
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
+#include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -341,8 +346,8 @@ TEST_F(GlicMetricsTest, RecordGlicProfilePreferences) {
 }
 
 TEST_F(GlicMetricsTest, FreUserInputEntrypointRecorded) {
-  metrics()->OnGlicWindowStartedOpening(/*attached=*/true,
-                                        mojom::InvocationSource::kOsButton);
+  metrics()->OnInvoke(mojom::InvocationSource::kOsButton,
+                      ukm::kInvalidSourceId);
   metrics()->OnFreAccepted();
 
   metrics()->OnUserInputSubmitted();
@@ -352,6 +357,63 @@ TEST_F(GlicMetricsTest, FreUserInputEntrypointRecorded) {
   histogram_tester().ExpectBucketCount("Glic.Fre.UserInput.InvocationSource",
                                        mojom::InvocationSource::kOsButton, 1);
   histogram_tester().ExpectTotalCount("Glic.Fre.UserInput.InvocationSource", 1);
+}
+
+TEST_F(GlicMetricsTest, OnInvokeUpdatesOnboarding) {
+  const ukm::SourceId source_id =
+      ukm::ConvertToSourceId(1234, ukm::SourceIdType::NAVIGATION_ID);
+
+  metrics()->OnInvoke(mojom::InvocationSource::kOsButton, source_id);
+
+  EXPECT_FALSE(
+      profile()->GetPrefs()->GetTime(prefs::kGlicLastInvokedTime).is_null());
+  histogram_tester().ExpectUniqueSample("Glic.Onboarding.Invoked.Status",
+                                        OnboardingStatus::kNoInteraction, 1);
+  auto entries =
+      ukm_tester().GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_tester().ExpectEntryMetric(
+      entries[0], ukm::builders::Glic_Onboarding::kFunnelStepName,
+      static_cast<int64_t>(OnboardingFunnelStep::kNewUserOpen));
+  ukm_tester().ExpectEntryMetric(
+      entries[0], ukm::builders::Glic_Onboarding::kInvocationSourceName,
+      static_cast<int64_t>(mojom::InvocationSource::kOsButton));
+}
+
+TEST_F(GlicMetricsTest, OnFreOptInShownRecordsOnboardingFunnelStep) {
+  const ukm::SourceId source_id =
+      ukm::ConvertToSourceId(1234, ukm::SourceIdType::NAVIGATION_ID);
+
+  metrics()->OnFreOptInShown(source_id);
+
+  auto entries =
+      ukm_tester().GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_tester().ExpectEntryMetric(
+      entries[0], ukm::builders::Glic_Onboarding::kFunnelStepName,
+      static_cast<int64_t>(OnboardingFunnelStep::kFreOptInShown));
+}
+
+TEST_F(GlicMetricsTest, OnUserInputSubmittedUpdatesOnboarding) {
+  const ukm::SourceId source_id =
+      ukm::ConvertToSourceId(1234, ukm::SourceIdType::NAVIGATION_ID);
+
+  metrics()->OnUserInputSubmitted(source_id);
+
+  EXPECT_FALSE(
+      profile()->GetPrefs()->GetTime(prefs::kGlicLastPromptTime).is_null());
+  histogram_tester().ExpectUniqueSample(
+      "Glic.Onboarding.PromptSubmitted.Status",
+      OnboardingStatus::kNoInteraction, 1);
+  auto entries =
+      ukm_tester().GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  ukm_tester().ExpectEntryMetric(
+      entries[0], ukm::builders::Glic_Onboarding::kFunnelStepName,
+      static_cast<int64_t>(OnboardingFunnelStep::kFirstPromptSubmitted));
 }
 
 TEST_F(GlicMetricsTest, WindowOpenUkm) {
@@ -671,8 +733,8 @@ TEST_F(GlicMetricsTest, FreToFirstQueryElapsedTimeReportedOnlyOnce) {
 }
 
 TEST_F(GlicMetricsTest, FreToFirstQueryTimeRecorded) {
-  metrics()->OnGlicWindowStartedOpening(/*attached=*/true,
-                                        mojom::InvocationSource::kOsButton);
+  metrics()->OnInvoke(mojom::InvocationSource::kOsButton,
+                      ukm::kInvalidSourceId);
   metrics()->OnFreAccepted();
 
   task_environment().FastForwardBy(base::Seconds(1));

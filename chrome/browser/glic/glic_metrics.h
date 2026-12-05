@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_GLIC_GLIC_METRICS_H_
 #define CHROME_BROWSER_GLIC_GLIC_METRICS_H_
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -18,11 +19,13 @@
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 
 class Profile;
 
 namespace glic {
 class GlicEnabling;
+class GlicOnboardingTracker;
 
 // LINT.IfChange(EntryPointStatus)
 enum class EntryPointStatus {
@@ -55,10 +58,17 @@ class GlicMetrics {
   // `pref_registrar_` during service shutdown.
   void Shutdown();
 
-  // Called when the web client reports submitted user input. Records the
-  // FRE-to-first-query metrics once if the FRE was accepted earlier in this
-  // browser session.
-  void OnUserInputSubmitted();
+  // Called when the web client reports submitted user input. Updates onboarding
+  // progression and records the FRE-to-first-query metrics once if the FRE was
+  // accepted earlier in this browser session.
+  void OnUserInputSubmitted(ukm::SourceId source_id = ukm::kInvalidSourceId);
+
+  // Called when an instance is invoked. Updates `invocation_source_` and
+  // forwards to `onboarding_tracker_`.
+  void OnInvoke(mojom::InvocationSource source, ukm::SourceId source_id);
+
+  // Called when the FRE opt-in flow actually renders to the user.
+  void OnFreOptInShown(ukm::SourceId source_id);
 
   // Called when the web client reports a response stopped, with its cause.
   // Records the Glic.Fre.FirstResponse* histograms for the first response
@@ -72,9 +82,8 @@ class GlicMetrics {
   void OnFreAccepted();
   // Called by GlicInstanceImpl::Show() on every initial show of an embedder
   // (side panel or floating window) of any glic instance: the first time it
-  // is shown, and again each time it is shown after being closed. Overwrites
-  // `invocation_source_` for OnFreAccepted(), and records the Glic.WindowOpen
-  // UKM and Glic.PanelWebUi.ElapsedTimeBetweenSessions.
+  // is shown, and again each time it is shown after being closed. Records the
+  // Glic.WindowOpen UKM and Glic.PanelWebUi.ElapsedTimeBetweenSessions.
   void OnGlicWindowStartedOpening(bool attached,
                                   mojom::InvocationSource source);
 
@@ -106,8 +115,8 @@ class GlicMetrics {
   // OnResponseStopped(); null otherwise.
   base::TimeTicks first_query_after_fre_time_;
 
-  // Invocation source passed to the most recent OnGlicWindowStartedOpening()
-  // call. Snapshotted into `onboarding_invocation_source_` by OnFreAccepted().
+  // Invocation source passed to the most recent OnInvoke() call. Snapshotted
+  // into `onboarding_invocation_source_` by OnFreAccepted().
   mojom::InvocationSource invocation_source_ =
       mojom::InvocationSource::kUnsupported;
 
@@ -126,6 +135,7 @@ class GlicMetrics {
 
   raw_ptr<Profile> profile_;
   raw_ptr<GlicEnabling> enabling_;
+  std::unique_ptr<GlicOnboardingTracker> onboarding_tracker_;
 
   // Whether Glic is enabled and FRE has been completed. Tracked to trigger
   // metric(s) on change.

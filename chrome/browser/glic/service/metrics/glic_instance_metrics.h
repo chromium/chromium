@@ -170,9 +170,8 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
                                    bool is_new_tab_page,
                                    ZeroStateSuggestionsSource source);
 
-  // TODO(crbug.com/545714879): Remove OptInShownCallback once
-  // OnFreOptInShown is logged directly or via direct profile helpers instead of
-  // bubbling up to GlicOnboardingTracker.
+  // Callback invoked when the opt-in dialog/FRE content actually renders so
+  // profile onboarding metrics can record the shown funnel step.
   using OptInShownCallback = base::RepeatingCallback<void(ukm::SourceId)>;
   void SetOptInShownCallback(OptInShownCallback callback) {
     opt_in_shown_callback_ = std::move(callback);

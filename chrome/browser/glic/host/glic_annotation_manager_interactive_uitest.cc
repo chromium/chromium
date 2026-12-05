@@ -15,7 +15,6 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/host/context/glic_focused_browser_manager_impl.h"
 #include "chrome/browser/glic/host/context/glic_page_context_fetcher.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
@@ -728,13 +727,10 @@ class MAYBE_GlicAnnotationManagerUiTest
   }
   ~MAYBE_GlicAnnotationManagerUiTest() override = default;
 
-  // Mirrors the metrics calls made by GlicWebClientHandler.
+  // Reports submitted user input to the instance metrics.
   void OnUserInputSubmitted(
       mojom::WebClientMode mode,
       mojom::PromptType prompt_type = mojom::PromptType::kUnspecified) {
-    GlicKeyedServiceFactory::GetGlicKeyedService(browser()->GetProfile())
-        ->metrics()
-        ->OnUserInputSubmitted();
     GetGlicInstanceImpl()->instance_metrics().OnUserInputSubmitted(mode,
                                                                    prompt_type);
   }

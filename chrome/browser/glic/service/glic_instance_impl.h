@@ -137,13 +137,7 @@ class GlicInstanceImpl : public GlicInstance,
     virtual void CancelInvokesOnPanelClose(GlicInstanceImpl* instance,
                                            GlicInvokeError error) = 0;
 
-    // TODO(crbug.com/545714879): Remove OnInvoked, OnUserInputSubmitted,
-    // and OnFreOptInShown from InstanceCoordinatorDelegate when onboarding
-    // tracking is refactored into direct profile helpers.
-    virtual void OnInvoked(mojom::InvocationSource source,
-                           ukm::SourceId source_id) = 0;
-    virtual void OnUserInputSubmitted(ukm::SourceId source_id) = 0;
-    virtual void OnFreOptInShown(ukm::SourceId source_id) = 0;
+    virtual void OnInvoked(mojom::InvocationSource source) = 0;
     // Called when the user left one of this instance's panels. See
     // `GlicUiEmbedder::Delegate::OnUserLeftPanel()`.
     virtual void OnUserLeftPanel(BrowserWindowInterface& window) = 0;

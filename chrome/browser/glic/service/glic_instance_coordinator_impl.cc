@@ -153,8 +153,6 @@ GlicInstanceCoordinatorImpl::GlicInstanceCoordinatorImpl(
                                     weak_ptr_factory_.GetWeakPtr()));
   hotkey_manager_ = std::make_unique<InstanceIndependentHotkeyManager>(
       this, profile_, enabling);
-  onboarding_tracker_ =
-      std::make_unique<GlicOnboardingTracker>(profile_, enabling);
   // Wayfinding is desktop only.
 #if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(features::kGlicAskGeminiWayfinding)) {
@@ -288,26 +286,9 @@ GlicInstanceCoordinatorImpl::TakeInvokeHandlers(GlicInstance* instance) {
   return handlers;
 }
 
-void GlicInstanceCoordinatorImpl::OnInvoked(mojom::InvocationSource source,
-                                            ukm::SourceId source_id) {
+void GlicInstanceCoordinatorImpl::OnInvoked(mojom::InvocationSource source) {
   if (wayfinding_controller_) {
     wayfinding_controller_->OnInvoke(source);
-  }
-  if (onboarding_tracker_) {
-    onboarding_tracker_->OnInvoke(source, source_id);
-  }
-}
-
-void GlicInstanceCoordinatorImpl::OnUserInputSubmitted(
-    ukm::SourceId source_id) {
-  if (onboarding_tracker_) {
-    onboarding_tracker_->OnPrompt(source_id);
-  }
-}
-
-void GlicInstanceCoordinatorImpl::OnFreOptInShown(ukm::SourceId source_id) {
-  if (onboarding_tracker_) {
-    onboarding_tracker_->OnFreOptInShown(source_id);
   }
 }
 

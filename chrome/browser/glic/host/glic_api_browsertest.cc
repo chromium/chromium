@@ -5661,6 +5661,16 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testMetrics) {
                                        true);
   ASSERT_OK(OpenGlicForActiveTab());
 
+  // Profile-level metrics are reached through GlicKeyedService. Accepting the
+  // FRE arms the first-response-after-FRE metrics.
+  auto* service =
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(GetProfile());
+  int user_input_submitted_count = 0;
+  base::CallbackListSubscription subscription =
+      service->AddUserInputSubmittedCallback(
+          base::BindLambdaForTesting([&]() { ++user_input_submitted_count; }));
+  service->OnFreAccepted();
+
   ExecuteJsTest();
 
   ASSERT_OK(WaitForUserActionCount(user_action_tester,
@@ -5684,6 +5694,15 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testMetrics) {
       "Glic.Api.RequestCounts.OnTooltipImpression", 1));
   ASSERT_OK(histogram_tester.WaitForTotalCount(
       "Glic.Api.RequestCounts.OnTooltipHidden", 1));
+  // Invoke, user input and response stopped reach the profile metrics.
+  ASSERT_OK(
+      histogram_tester.WaitForTotalCount("Glic.Onboarding.Invoked.Status", 1));
+  ASSERT_OK(histogram_tester.WaitForTotalCount(
+      "Glic.Onboarding.PromptSubmitted.Status", 1));
+  ASSERT_OK(histogram_tester.WaitForBucketCount(
+      "Glic.Fre.FirstResponse.StopCause", mojom::ResponseStopCause::kUser,
+      /*expected_bucket_count=*/1));
+  EXPECT_EQ(user_input_submitted_count, 1);
   ASSERT_OK(CloseGlicForTabAndWait(GetTabListInterface()->GetActiveTab()));
   histogram_tester.ExpectUniqueSample("Glic.Tooltip.MultiTab.ClosedWhileShown",
                                       false, 1);

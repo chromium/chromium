@@ -364,10 +364,8 @@ GlicInstanceImpl::GlicInstanceImpl(
   base::trace_event::EmitNamedTrigger("glic-instance-created");
   TRACE_EVENT_INSTANT("glic", "GlicInstanceImpl::GlicInstanceImpl",
                       perfetto::Flow::FromPointer(this));
-  if (coordinator_delegate_) {
-    instance_metrics_.SetOptInShownCallback(base::BindRepeating(
-        &InstanceCoordinatorDelegate::OnFreOptInShown, coordinator_delegate_));
-  }
+  instance_metrics_.SetOptInShownCallback(base::BindRepeating(
+      &GlicKeyedService::OnFreOptInShown, service_->GetWeakPtr()));
   auto* auth_controller = service_->GetAuthController();
   if (auth_controller) {
     auth_controller->OnInstanceCreated();
@@ -647,13 +645,14 @@ void GlicInstanceImpl::Show(ShowOptions options) {
     instance_metrics().OnOpen(options.invocation_source, options);
     service_->metrics()->OnGlicWindowStartedOpening(/*attached=*/false,
                                                     options.invocation_source);
+    tabs::TabInterface* tab = GetTabFromEmbedderKey(new_key);
+    if (!tab) {
+      tab = GetSharingManagerInternal().GetFocusedTabData().focus();
+    }
+    service_->OnInstanceInvoked(options.invocation_source,
+                                GetUkmSourceIdForTab(tab));
     if (coordinator_delegate_) {
-      tabs::TabInterface* tab = GetTabFromEmbedderKey(new_key);
-      if (!tab) {
-        tab = GetSharingManagerInternal().GetFocusedTabData().focus();
-      }
-      coordinator_delegate_->OnInvoked(options.invocation_source,
-                                       GetUkmSourceIdForTab(tab));
+      coordinator_delegate_->OnInvoked(options.invocation_source);
     }
   }
 
@@ -939,15 +938,12 @@ void GlicInstanceImpl::OnUserInputSubmitted(mojom::WebClientMode mode,
                                             mojom::PromptType /*prompt_type*/) {
   last_prompt_submission_time_ = base::TimeTicks::Now();
   daisy_chaining_suppression_state_ = DaisyChainingSuppressionState::kUnlocked;
-  if (coordinator_delegate_) {
-    tabs::TabInterface* tab =
-        GetSharingManagerInternal().GetFocusedTabData().focus();
-    coordinator_delegate_->OnUserInputSubmitted(GetUkmSourceIdForTab(tab));
-  }
+  tabs::TabInterface* tab =
+      GetSharingManagerInternal().GetFocusedTabData().focus();
   // TODO(harringtond): The only subscriber to this event is the tab underline
   // controller and I think it makes more sense for it to get that signal from
   // sharing manager instead of going through the keyed service.
-  service_->OnUserInputSubmitted(mode);
+  service_->OnUserInputSubmitted(mode, GetUkmSourceIdForTab(tab));
 }
 
 void GlicInstanceImpl::OnConversationStatusChanged(
@@ -964,6 +960,7 @@ void GlicInstanceImpl::OnResponseStarted() {
 }
 
 void GlicInstanceImpl::OnResponseStopped(mojom::ResponseStopCause cause) {
+  service_->OnResponseStopped(cause);
   observers_.Notify(&GlicInstanceObserver::OnInstanceResponseStopped, *this,
                     cause);
 }
