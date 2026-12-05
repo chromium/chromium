@@ -30,6 +30,7 @@
 #include "build/build_config.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_action_data.h"
+#include "ui/accessibility/ax_enum_localization_util.h"
 #include "ui/accessibility/ax_enum_util.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
@@ -636,7 +637,12 @@ const gchar* GetLocalizedName(AtkAction* atk_action, gint index) {
   g_return_val_if_fail(
       index < static_cast<gint>(actions.size() + aria_actions.size()), nullptr);
 
-  // Localized name is only specified for aria-actions, not for Blink actions.
+  if (index == 0 && obj->GetDelegate()->HasDefaultActionVerb()) {
+    // If there is a default action, it will always be at index 0.
+    return obj->GetLocalizedDefaultActionName();
+  }
+
+  // Only the default action has a localized name.
   if (index < static_cast<gint>(actions.size())) {
     return nullptr;
   }
@@ -4609,10 +4615,9 @@ bool AXPlatformNodeAuraLinux::
   NOTREACHED();
 }
 
-const gchar* AXPlatformNodeAuraLinux::GetDefaultActionName() {
-  int action;
-  if (!GetIntAttribute(ax::mojom::IntAttribute::kDefaultActionVerb, &action))
-    return nullptr;
+ax::mojom::DefaultActionVerb
+AXPlatformNodeAuraLinux::GetDefaultActionVerbForAtk() {
+  ax::mojom::DefaultActionVerb verb = GetData().GetDefaultActionVerb();
 
   // If this object cannot receive focus and has a button role, use click as
   // the default action. On the AuraLinux platform, the press action is a
@@ -4621,15 +4626,19 @@ const gchar* AXPlatformNodeAuraLinux::GetDefaultActionName() {
   // click. If this object cannot receive focus, it's impossible to trigger it
   // with a key press.
   if (GetRole() == ax::mojom::Role::kButton &&
-      action == static_cast<int>(ax::mojom::DefaultActionVerb::kPress) &&
-      !IsFocusable()) {
-    action = static_cast<int>(ax::mojom::DefaultActionVerb::kClick);
+      verb == ax::mojom::DefaultActionVerb::kPress && !IsFocusable()) {
+    return ax::mojom::DefaultActionVerb::kClick;
   }
 
-  std::string action_verb =
-      ui::ToString(static_cast<ax::mojom::DefaultActionVerb>(action));
+  return verb;
+}
 
-  ATK_AURALINUX_RETURN_STRING(action_verb);
+const gchar* AXPlatformNodeAuraLinux::GetDefaultActionName() {
+  ATK_AURALINUX_RETURN_STRING(ui::ToString(GetDefaultActionVerbForAtk()));
+}
+
+const gchar* AXPlatformNodeAuraLinux::GetLocalizedDefaultActionName() {
+  ATK_AURALINUX_RETURN_STRING(ToLocalizedString(GetDefaultActionVerbForAtk()));
 }
 
 AtkAttributeSet* AXPlatformNodeAuraLinux::GetAtkAttributes() {

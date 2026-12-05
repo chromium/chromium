@@ -164,6 +164,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeAuraLinux
   bool GrabFocusOrSetSequentialFocusNavigationStartingPoint();
   bool SetSequentialFocusNavigationStartingPoint();
   const gchar* GetDefaultActionName();
+  const gchar* GetLocalizedDefaultActionName();
   AtkAttributeSet* GetAtkAttributes();
 
   gfx::Vector2d GetParentOriginInScreenCoordinates() const;
@@ -348,6 +349,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeAuraLinux
                         AtkRelationType,
                         AXPlatformNode* target);
   bool IsInLiveRegion();
+  ax::mojom::DefaultActionVerb GetDefaultActionVerbForAtk();
   std::optional<std::pair<int, int>> GetEmbeddedObjectIndicesForId(int id);
 
   void ComputeStylesIfNeeded();

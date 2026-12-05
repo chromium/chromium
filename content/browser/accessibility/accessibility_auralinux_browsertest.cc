@@ -4,6 +4,7 @@
 
 #include <atk/atk.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -2643,6 +2644,40 @@ IN_PROC_BROWSER_TEST_F(AccessibilityAuraLinuxBrowserTest,
   EXPECT_EQ(out_caret_position, 2);
 
   g_object_unref(input_text);
+}
+
+IN_PROC_BROWSER_TEST_F(AccessibilityAuraLinuxBrowserTest,
+                       TestAtkActionLocalizedNames) {
+  LoadInitialAccessibilityTreeFromHtml(R"HTML(
+      <input type="range" aria-label="volume">
+      <button>focusable</button>
+      <div role="button" onclick="void(0)">not focusable</div>
+      <div style="overflow: scroll; height: 50px; width: 50px" tabindex="0">
+        <div style="height: 200px; width: 200px"></div>
+      </div>
+      )HTML");
+
+  AtkObject* document = GetRendererAccessible();
+  ASSERT_EQ(4, atk_object_get_n_accessible_children(document));
+
+  auto get_localized_names = [document](int child_index) {
+    auto child =
+        TakeGObject(atk_object_ref_accessible_child(document, child_index));
+    AtkAction* action = ATK_ACTION(child.get());
+    std::vector<std::optional<std::string>> names;
+    for (int i = 0; i < atk_action_get_n_actions(action); i++) {
+      const gchar* name = atk_action_get_localized_name(action, i);
+      names.push_back(name ? std::optional<std::string>(name) : std::nullopt);
+    }
+    return names;
+  };
+
+  using Names = std::vector<std::optional<std::string>>;
+  EXPECT_EQ(get_localized_names(0),
+            (Names{std::nullopt, std::nullopt, std::nullopt, std::nullopt}));
+  EXPECT_EQ(get_localized_names(1), (Names{"press", std::nullopt}));
+  EXPECT_EQ(get_localized_names(2), (Names{"click", std::nullopt}));
+  EXPECT_EQ(get_localized_names(3), Names(8, std::nullopt));
 }
 
 }  // namespace content
