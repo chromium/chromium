@@ -1595,6 +1595,8 @@ shared_library("cronet_tests") {
 android_resources("cronet_test_apk_resources") {
   testonly = true
   sources = [
+    "test/res/raw/quic_root_additional.pem",
+
     # TODO(crbug.com/40283951): Modify quicroot.pem to become a build time copy
     # of
     # net/data/ssl/certificates/cronet-quic-chain.pem.
@@ -1838,7 +1840,9 @@ android_library("cronet_javatests") {
     "test/javatests/src/org/chromium/net/impl/CronetLoggerTest.java",
     "test/javatests/src/org/chromium/net/impl/CronetManifestTest.java",
     "test/javatests/src/org/chromium/net/impl/CronetPccAuditLoggerTest.java",
+    "test/javatests/src/org/chromium/net/impl/DebugFlagsTest.java",
     "test/javatests/src/org/chromium/net/impl/NativeCronetProviderTest.java",
+    "test/javatests/src/org/chromium/net/impl/QuicLocalTrustAnchorsTest.java",
     "test/javatests/src/org/chromium/net/impl/UserAgentIntegrationTest.java",
     "test/javatests/src/org/chromium/net/impl/UserAgentTest.java",
     "test/javatests/src/org/chromium/net/impl/UserAgentTestUtil.java",

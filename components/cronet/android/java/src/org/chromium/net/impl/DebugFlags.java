@@ -28,9 +28,16 @@ class DebugFlags {
 
     // LINT.ThenChange(//components/cronet/android/test/javatests/src/org/chromium/net/CronetUrlRequestContextTest.java:trace_netlog_property)
 
-    // These fields are not thread-safe.
-    private static @NetLogCaptureMode Integer sTraceNetLogCaptureMode;
-    private static Boolean sIsDebuggableBuild;
+    // Kept within the 31-character SystemProperties key length limit on Android < O (API 26).
+    @VisibleForTesting
+    static final String ALLOW_QUIC_FOR_LOCAL_TRUST_ANCHORS_SYSTEM_PROPERTY_KEY =
+            "debug.cronet.quic_local_anchors";
+
+    // Read across the init thread and engine-creation caller threads. Boxed Integer/Boolean are
+    // immutable, so benign duplicate lazy initialization is safe.
+    private static volatile @NetLogCaptureMode Integer sTraceNetLogCaptureMode;
+    private static volatile Boolean sAllowQuicForLocalTrustAnchors;
+    private static volatile Boolean sIsDebuggableBuild;
 
     private DebugFlags() {}
 
@@ -45,6 +52,26 @@ class DebugFlags {
                                     != 0;
         }
         return sIsDebuggableBuild;
+    }
+
+    static boolean getAllowQuicForLocalTrustAnchors() {
+        if (sAllowQuicForLocalTrustAnchors == null) {
+            var requested =
+                    AndroidOsSystemProperties.get(
+                            ALLOW_QUIC_FOR_LOCAL_TRUST_ANCHORS_SYSTEM_PROPERTY_KEY, "false");
+            boolean allow = requested.equals("true") || requested.equals("1");
+            if (allow && !isDebuggable()) {
+                Log.w(
+                        TAG,
+                        "Ignoring requested allowing QUIC for local trust anchors (%s=%s) because"
+                                + " neither the device nor app are debuggable",
+                        ALLOW_QUIC_FOR_LOCAL_TRUST_ANCHORS_SYSTEM_PROPERTY_KEY,
+                        requested);
+                allow = false;
+            }
+            sAllowQuicForLocalTrustAnchors = allow;
+        }
+        return sAllowQuicForLocalTrustAnchors;
     }
 
     static @NetLogCaptureMode int getTraceNetLogCaptureMode() {
@@ -86,6 +113,7 @@ class DebugFlags {
     }
 
     static void resetForTesting() {
+        sAllowQuicForLocalTrustAnchors = null;
         sTraceNetLogCaptureMode = null;
         sIsDebuggableBuild = null;
     }

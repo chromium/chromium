@@ -263,6 +263,9 @@ static int64_t JNI_CronetUrlRequestContext_CreateRequestContextConfig(
     return 0;
   }
 
+  bool debug_allow_quic_for_local_trust_anchors =
+      configOptions.debug_allow_quic_for_local_trust_anchors();
+
   std::unique_ptr<URLRequestContextConfig> url_request_context_config =
       URLRequestContextConfig::CreateURLRequestContextConfig(
           configOptions.quic_enabled(), configOptions.http2_enabled(),
@@ -283,7 +286,8 @@ static int64_t JNI_CronetUrlRequestContext_CreateRequestContextConfig(
               : std::optional<int>(),
           configOptions.has_proxy_options()
               ? configOptions.proxy_options()
-              : std::optional<cronet::proto::ProxyOptions>());
+              : std::optional<cronet::proto::ProxyOptions>(),
+          debug_allow_quic_for_local_trust_anchors);
   return reinterpret_cast<int64_t>(url_request_context_config.release());
 }
 

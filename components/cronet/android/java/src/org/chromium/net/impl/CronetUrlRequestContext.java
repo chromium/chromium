@@ -500,6 +500,8 @@ public class CronetUrlRequestContext extends CronetEngineBase {
             resultBuilder.setProxyOptions(
                     engineBuilder.getProxyOptions().createProxyOptionsProto());
         }
+        boolean allowQuicForLocalTrustAnchors = DebugFlags.getAllowQuicForLocalTrustAnchors();
+        resultBuilder.setDebugAllowQuicForLocalTrustAnchors(allowQuicForLocalTrustAnchors);
 
         if (engineBuilder.getUserAgent() != null) {
             resultBuilder.setUserAgent(engineBuilder.getUserAgent());

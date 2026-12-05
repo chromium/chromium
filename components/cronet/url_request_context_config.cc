@@ -348,7 +348,8 @@ URLRequestContextConfig::URLRequestContextConfig(
     bool enable_network_quality_estimator,
     bool bypass_public_key_pinning_for_local_trust_anchors,
     std::optional<int> network_thread_priority,
-    std::optional<cronet::proto::ProxyOptions> proxy_options)
+    std::optional<cronet::proto::ProxyOptions> proxy_options,
+    bool debug_allow_quic_for_local_trust_anchors)
     : enable_quic(enable_quic),
       enable_spdy(enable_spdy),
       enable_brotli(enable_brotli),
@@ -367,7 +368,9 @@ URLRequestContextConfig::URLRequestContextConfig(
       network_thread_priority(network_thread_priority),
       bidi_stream_detect_broken_connection(false),
       heartbeat_interval(base::Seconds(0)),
-      proxy_options(std::move(proxy_options)) {
+      proxy_options(std::move(proxy_options)),
+      debug_allow_quic_for_local_trust_anchors(
+          debug_allow_quic_for_local_trust_anchors) {
   SetContextConfigExperimentalOptions();
 }
 
@@ -390,7 +393,8 @@ URLRequestContextConfig::CreateURLRequestContextConfig(
     bool enable_network_quality_estimator,
     bool bypass_public_key_pinning_for_local_trust_anchors,
     std::optional<int> network_thread_priority,
-    std::optional<cronet::proto::ProxyOptions> proxy_options) {
+    std::optional<cronet::proto::ProxyOptions> proxy_options,
+    bool debug_allow_quic_for_local_trust_anchors) {
   std::optional<base::DictValue> experimental_options =
       ParseExperimentalOptions(unparsed_experimental_options);
   if (!experimental_options) {
@@ -407,7 +411,8 @@ URLRequestContextConfig::CreateURLRequestContextConfig(
       std::move(experimental_options).value(), std::move(mock_cert_verifier),
       enable_network_quality_estimator,
       bypass_public_key_pinning_for_local_trust_anchors,
-      network_thread_priority, std::move(proxy_options)));
+      network_thread_priority, std::move(proxy_options),
+      debug_allow_quic_for_local_trust_anchors));
 }
 
 // static
@@ -477,6 +482,9 @@ void URLRequestContextConfig::SetContextBuilderExperimentalOptions(
   stale_dns_options.max_stale_uses = 0;
   stale_dns_options.use_stale_on_name_not_resolved = false;
   stale_dns_options.max_expired_time = base::Milliseconds(0);
+
+  quic_params->debug_allow_quic_for_local_trust_anchors =
+      debug_allow_quic_for_local_trust_anchors;
 
   // This is done outside the experimental options loop so that the feature flag
   // can be applied even if the "QUIC" experimental options are not explicitly

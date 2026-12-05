@@ -181,6 +181,11 @@ struct URLRequestContextConfig {
 
   const std::optional<cronet::proto::ProxyOptions> proxy_options;
 
+  // Allow QUIC connections for certificates chained to local trust anchors
+  // (trusted roots not in the known-root set). Standard certificate
+  // verification still runs; only `ERR_QUIC_CERT_ROOT_NOT_KNOWN` is skipped.
+  const bool debug_allow_quic_for_local_trust_anchors;
+
   static bool ExperimentalOptionsParsingIsAllowedToFail() {
     return DCHECK_IS_ON();
   }
@@ -217,7 +222,10 @@ struct URLRequestContextConfig {
       // On Android, corresponds to android.os.Process.setThreadPriority()
       // values. Do not specify for other targets.
       std::optional<int> network_thread_priority,
-      std::optional<cronet::proto::ProxyOptions> proxy_options);
+      std::optional<cronet::proto::ProxyOptions> proxy_options,
+      // Allow QUIC connections for certificates chained to local trust anchors
+      // (skipping only `ERR_QUIC_CERT_ROOT_NOT_KNOWN`).
+      bool debug_allow_quic_for_local_trust_anchors = false);
 
  private:
   URLRequestContextConfig(
@@ -252,7 +260,10 @@ struct URLRequestContextConfig {
       // On Android, corresponds to android.os.Process.setThreadPriority()
       // values. Do not specify for other targets.
       std::optional<int> network_thread_priority,
-      std::optional<cronet::proto::ProxyOptions> proxy_options);
+      std::optional<cronet::proto::ProxyOptions> proxy_options,
+      // Allow QUIC connections for certificates chained to local trust anchors
+      // (skipping only `ERR_QUIC_CERT_ROOT_NOT_KNOWN`).
+      bool debug_allow_quic_for_local_trust_anchors);
 
   // Parses experimental options from their JSON format to the format used
   // internally.

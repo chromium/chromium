@@ -27,6 +27,7 @@ found in the LICENSE file.
         Java/fallback implementation will sadly not trust the test certificates.
       -->
       <certificates src="@raw/quicroot" />
+      <certificates src="@raw/quic_root_additional" />
       <certificates src="@raw/root_ca_cert"/>
       <certificates src="system"/>
     </trust-anchors>

@@ -135,6 +135,11 @@ struct NET_EXPORT QuicParams {
   // connections are anchored to a system certificate root, but only for
   // WebTransport connections.
   bool webtransport_developer_mode = false;
+  // Allows QUIC connections using certificates chained to local trust anchors
+  // (trusted roots not in the known-root set). Standard certificate
+  // verification still runs; only the `ERR_QUIC_CERT_ROOT_NOT_KNOWN` check in
+  // `ProofVerifierChromium` is skipped.
+  bool debug_allow_quic_for_local_trust_anchors = false;
   // Set of QUIC tags to send in the handshake's connection options.
   quic::QuicTagVector connection_options;
   // Set of QUIC tags to send in the handshake's connection options that only

@@ -3168,7 +3168,11 @@ QuicSessionPool::CreateCryptoConfigHandle(QuicCryptoClientConfigKey key) {
 
   std::set<std::string> hostnames_to_allow_unknown_roots =
       HostsFromSchemeHostPorts(params_.origins_to_force_quic_on);
-  if (params_.force_quic_everywhere) {
+  if (params_.force_quic_everywhere ||
+      params_.debug_allow_quic_for_local_trust_anchors) {
+    // In `ProofVerifierChromium::Job::ShouldAllowUnknownRootForHost()`, an
+    // empty string allows local trust anchors for all hosts (skipping only
+    // `ERR_QUIC_CERT_ROOT_NOT_KNOWN`; standard cert verification still runs).
     hostnames_to_allow_unknown_roots.insert("");
   }
 

@@ -22,6 +22,7 @@ message RequestContextConfigOptions {
   optional bool bypass_public_key_pinning_for_local_trust_anchors = 13;
   optional int32 network_thread_priority = 14;
   optional ProxyOptions proxy_options = 15;
+  optional bool debug_allow_quic_for_local_trust_anchors = 16;
 }
 
 // Maps to org.chromium.net.ProxyOptions.
