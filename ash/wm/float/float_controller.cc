@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 #include "ash/constants/ash_features.h"
@@ -35,6 +36,7 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
@@ -346,9 +348,18 @@ class FloatController::FloatedWindowInfo : public aura::WindowObserver,
     // while in the constructor and also before `AnimateUntuck()` gets the
     // tucked window bounds.
     is_tucked_for_tablet_ = true;
-    scoped_window_tucker_ = std::make_unique<ScopedWindowTucker>(
+    // Constructing `ScopedWindowTucker` activates the next MRU window, which
+    // may unfloat `floated_window_` and destroy `this`.
+    // TODO(crbug.com/593334029): Avoid changing the orientation-controlling
+    // window on tuck and auto-unfloating on display rotation.
+    base::WeakPtr<FloatedWindowInfo> weak_this = weak_ptr_factory_.GetWeakPtr();
+    auto scoped_window_tucker = std::make_unique<ScopedWindowTucker>(
         std::make_unique<FloatScopedWindowTuckerDelegate>(), floated_window_,
         left);
+    if (!weak_this) {
+      return;
+    }
+    scoped_window_tucker_ = std::move(scoped_window_tucker);
     scoped_window_tucker_->AnimateTuck();
 
     // Education doesn't need to happen after the user has successfully tucked
@@ -357,7 +368,13 @@ class FloatController::FloatedWindowInfo : public aura::WindowObserver,
   }
 
   void OnUntuckAnimationEnded() {
+    // Destroying `scoped_window_tucker_` activates `floated_window_`, which may
+    // snap and unfloat it, destroying `this`.
+    base::WeakPtr<FloatedWindowInfo> weak_this = weak_ptr_factory_.GetWeakPtr();
     scoped_window_tucker_.reset();
+    if (!weak_this) {
+      return;
+    }
 
     // No-op for non-client-controlled windows. For the client-controlled
     // windows, this ensures the bounds is sync between Chrome and the client.
@@ -374,7 +391,12 @@ class FloatController::FloatedWindowInfo : public aura::WindowObserver,
     is_tucked_for_tablet_ = false;
 
     if (!animate) {
+      base::WeakPtr<FloatedWindowInfo> weak_this =
+          weak_ptr_factory_.GetWeakPtr();
       scoped_window_tucker_.reset();
+      if (!weak_this) {
+        return;
+      }
       UpdateWindowBoundsForTablet(
           floated_window_, WindowState::BoundsChangeAnimationType::kNone);
       return;

@@ -5,6 +5,7 @@
 #include "ash/wm/float/float_controller.h"
 
 #include <algorithm>
+#include <memory>
 
 #include "ash/accelerators/accelerator_controller_impl.h"
 #include "ash/accessibility/magnifier/docked_magnifier_controller.h"
@@ -42,8 +43,10 @@
 #include "ash/wm/window_positioning_utils.h"
 #include "ash/wm/window_state.h"
 #include "ash/wm/window_util.h"
+#include "ash/wm/wm_event.h"
 #include "ash/wm/work_area_insets.h"
 #include "base/command_line.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -75,6 +78,8 @@
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/wm/core/window_util.h"
+#include "ui/wm/public/activation_change_observer.h"
+#include "ui/wm/public/activation_client.h"
 
 namespace ash {
 
@@ -1985,6 +1990,56 @@ TEST_F(TabletWindowFloatDeathTest, DestroyWindowWhileUntucking) {
       float_controller->MaybeUntuckFloatedWindowForTablet(window.get()), "");
 }
 
+// Tests that unfloating a tucked window when it becomes visible during
+// untucking leaves the window unfloated and visible.
+TEST_F(TabletWindowFloatTest, UnfloatWhileUntucking) {
+  class UnfloatOnShowObserver : public aura::WindowObserver {
+   public:
+    explicit UnfloatOnShowObserver(aura::Window* window) {
+      window_observation_.Observe(window);
+    }
+    UnfloatOnShowObserver(const UnfloatOnShowObserver&) = delete;
+    UnfloatOnShowObserver& operator=(const UnfloatOnShowObserver&) = delete;
+    ~UnfloatOnShowObserver() override = default;
+
+    // aura::WindowObserver:
+    void OnWindowVisibilityChanged(aura::Window* window,
+                                   bool visible) override {
+      if (visible && window_observation_.IsObservingSource(window)) {
+        window_observation_.Reset();
+        const WMEvent restore_event(WM_EVENT_RESTORE);
+        WindowState::Get(window)->OnWMEvent(&restore_event);
+      }
+    }
+    void OnWindowDestroying(aura::Window* window) override {
+      window_observation_.Reset();
+    }
+
+   private:
+    base::ScopedObservation<aura::Window, aura::WindowObserver>
+        window_observation_{this};
+  };
+
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+  std::unique_ptr<aura::Window> window = CreateFloatedWindow();
+
+  auto* float_controller = Shell::Get()->float_controller();
+  FlingWindow(window.get(), /*left=*/false, /*up=*/false);
+  ASSERT_TRUE(float_controller->IsFloatedWindowTuckedForTablet(window.get()));
+  ASSERT_FALSE(window->IsVisible());
+
+  UnfloatOnShowObserver observer(window.get());
+  views::Widget* tuck_handle_widget =
+      float_controller->GetTuckHandleWidget(window.get());
+  ASSERT_TRUE(tuck_handle_widget);
+  GestureTapOn(tuck_handle_widget->GetContentsView());
+
+  EXPECT_FALSE(WindowState::Get(window.get())->IsFloated());
+  EXPECT_FALSE(float_controller->IsFloatedWindowTuckedForTablet(window.get()));
+  EXPECT_TRUE(WindowState::Get(window.get())->IsMaximized());
+  EXPECT_TRUE(window->IsVisible());
+}
+
 // Tests that the expected window gets activation after tucking a floated
 // window, and that on untucking the floated window, it gains activation.
 TEST_F(TabletWindowFloatTest, WindowActivationAfterTuckingUntucking) {
@@ -2036,6 +2091,55 @@ TEST_F(TabletWindowFloatTest, WindowActivationAfterTuckingUntucking) {
       float_controller->IsFloatedWindowTuckedForTablet(float_window.get()));
   EXPECT_EQ(Shell::Get()->app_list_controller()->GetWindow(),
             window_util::GetActiveWindow());
+}
+
+// Tests that unfloating a window when another window gains activation during a
+// tuck gesture leaves the window unfloated and visible.
+TEST_F(TabletWindowFloatTest, UnfloatWhileTucking) {
+  class UnfloatOnActivationObserver : public wm::ActivationChangeObserver {
+   public:
+    UnfloatOnActivationObserver(aura::Window* trigger_window,
+                                aura::Window* floated_window)
+        : trigger_window_(trigger_window), floated_window_(floated_window) {
+      activation_observation_.Observe(Shell::Get()->activation_client());
+    }
+    UnfloatOnActivationObserver(const UnfloatOnActivationObserver&) = delete;
+    UnfloatOnActivationObserver& operator=(const UnfloatOnActivationObserver&) =
+        delete;
+    ~UnfloatOnActivationObserver() override = default;
+
+    // wm::ActivationChangeObserver:
+    void OnWindowActivated(ActivationReason reason,
+                           aura::Window* gained_active,
+                           aura::Window* lost_active) override {
+      if (gained_active == trigger_window_) {
+        activation_observation_.Reset();
+        const WMEvent restore_event(WM_EVENT_RESTORE);
+        WindowState::Get(floated_window_)->OnWMEvent(&restore_event);
+      }
+    }
+
+   private:
+    raw_ptr<aura::Window> trigger_window_;
+    raw_ptr<aura::Window> floated_window_;
+    base::ScopedObservation<wm::ActivationClient, wm::ActivationChangeObserver>
+        activation_observation_{this};
+  };
+
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+  std::unique_ptr<aura::Window> other_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  std::unique_ptr<aura::Window> float_window = CreateFloatedWindow();
+
+  UnfloatOnActivationObserver observer(other_window.get(), float_window.get());
+  FlingWindow(float_window.get(), /*left=*/false, /*up=*/false);
+
+  auto* float_controller = Shell::Get()->float_controller();
+  EXPECT_FALSE(WindowState::Get(float_window.get())->IsFloated());
+  EXPECT_FALSE(
+      float_controller->IsFloatedWindowTuckedForTablet(float_window.get()));
+  EXPECT_TRUE(WindowState::Get(float_window.get())->IsMaximized());
+  EXPECT_TRUE(float_window->IsVisible());
 }
 
 // Tests the functionality of tucking a window in tablet mode.
@@ -2463,6 +2567,37 @@ TEST_F(TabletWindowFloatSplitviewTest, FloatToSnapped) {
   EXPECT_NEAR(chromeos::kTwoThirdSnapRatio,
               WindowState::Get(other_window.get())->snap_ratio().value(),
               /*abs_error=*/0.1);
+}
+
+// Tests that untucking a floated window while another window is snapped in
+// split view snaps the untucked window to the opposite side.
+TEST_F(TabletWindowFloatSplitviewTest, UntuckToSnapped) {
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+
+  std::unique_ptr<aura::Window> snapped_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  std::unique_ptr<aura::Window> floated_window = CreateFloatedWindow();
+
+  auto* float_controller = Shell::Get()->float_controller();
+  FlingWindow(floated_window.get(), /*left=*/false, /*up=*/false);
+  ASSERT_TRUE(
+      float_controller->IsFloatedWindowTuckedForTablet(floated_window.get()));
+
+  auto* split_view_controller =
+      SplitViewController::Get(Shell::GetPrimaryRootWindow());
+  split_view_controller->SnapWindow(snapped_window.get(),
+                                    SnapPosition::kPrimary);
+  ASSERT_EQ(split_view_controller->state(),
+            SplitViewController::State::kPrimarySnapped);
+  ASSERT_TRUE(OverviewController::Get()->InOverviewSession());
+
+  float_controller->MaybeUntuckFloatedWindowForTablet(floated_window.get());
+  EXPECT_FALSE(WindowState::Get(floated_window.get())->IsFloated());
+  EXPECT_FALSE(
+      float_controller->IsFloatedWindowTuckedForTablet(floated_window.get()));
+  EXPECT_EQ(split_view_controller->state(),
+            SplitViewController::State::kBothSnapped);
+  EXPECT_EQ(split_view_controller->secondary_window(), floated_window.get());
 }
 
 // When reset a floated window that's previously snapped, maximize instead of

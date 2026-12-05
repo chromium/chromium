@@ -8,6 +8,7 @@
 #include "ash/public/cpp/window_properties.h"
 #include "ash/shell.h"
 #include "ash/wm/tablet_mode/tablet_mode_window_state.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
@@ -175,7 +176,13 @@ void ScopedWindowTucker::AnimateTuck() {
 void ScopedWindowTucker::AnimateUntuck(base::OnceClosure callback) {
   aura::Window::ScopedDeleteBlocker blocker(window_);
   wm::ScopedAnimationDisabler disable(window_);
+  // Showing `window_` notifies visibility observers, which may unfloat
+  // `window_` and destroy `this`.
+  base::WeakPtr<ScopedWindowTucker> weak_this = weak_factory_.GetWeakPtr();
   window_->Show();
+  if (!weak_this) {
+    return;
+  }
 
   const gfx::RectF initial_bounds(window_->bounds());
 
