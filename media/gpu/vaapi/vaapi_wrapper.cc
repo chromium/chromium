@@ -1380,6 +1380,16 @@ bool VASupportedProfiles::FillProfileInfo_Locked(
                << (is_encoding ? " encoding" : " decoding") << " to "
                << profile_info->min_resolution.ToString();
     }
+
+    // Chrome Vaapi VP9 encoder (VP9VaapiVideoEncoderDelegate) only supports
+    // a single tile. The max width/height is 4096 in VP9 for a single tile
+    // because a tile can contain up to 64 superblocks and the width/height of
+    // a superblock is 64.
+    if (is_encoding && (va_profile >= VAProfileVP9Profile0 &&
+                        va_profile <= VAProfileVP9Profile3)) {
+      constexpr gfx::Size kMaxVP9EncodeResolution(4096, 4096);
+      profile_info->max_resolution.SetToMin(kMaxVP9EncodeResolution);
+    }
   }
 
   // Create a new configuration to find the supported RT formats. We don't pass

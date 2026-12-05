@@ -901,4 +901,28 @@ INSTANTIATE_TEST_SUITE_P(
     ,
     VP9VaapiVideoEncoderDelegateTest,
     ::testing::ValuesIn(kTestCasesForVP9VaapiVideoEncoderDelegateTest));
+
+TEST(VP9VaapiVideoEncoderDelegateInitializeTest, MaxResolutionLimit) {
+  auto mock_vaapi_wrapper = base::MakeRefCounted<MockVaapiWrapper>();
+  ASSERT_TRUE(mock_vaapi_wrapper);
+
+  for (const gfx::Size& invalid_size :
+       {gfx::Size(4097, 720), gfx::Size(4112, 720), gfx::Size(1280, 4097),
+        gfx::Size(8192, 8192)}) {
+    VP9VaapiVideoEncoderDelegate encoder(mock_vaapi_wrapper, base::DoNothing());
+    auto config = DefaultVideoEncodeAcceleratorConfig();
+    config.input_visible_size = invalid_size;
+    EXPECT_FALSE(
+        encoder.Initialize(config, kDefaultVaapiVideoEncoderDelegateConfig))
+        << "Expected Initialize() to fail for " << invalid_size.ToString();
+  }
+
+  {
+    VP9VaapiVideoEncoderDelegate encoder(mock_vaapi_wrapper, base::DoNothing());
+    auto config = DefaultVideoEncodeAcceleratorConfig();
+    config.input_visible_size = gfx::Size(4096, 4096);
+    EXPECT_TRUE(
+        encoder.Initialize(config, kDefaultVaapiVideoEncoderDelegateConfig));
+  }
+}
 }  // namespace media

@@ -30,6 +30,10 @@ namespace {
 // Keyframe period.
 constexpr size_t kKFPeriod = 3000;
 
+// VP9VaapiVideoEncoderDelegate supports a single tile, whose max width/height
+// is 4096 (up to 64 superblock and the width/height of a superblock is 64).
+constexpr gfx::Size kMaxFrameSize(4096, 4096);
+
 // Quantization parameter. They are vp9 ac/dc indices and their ranges are
 // 0-255. These are based on WebRTC's defaults.
 constexpr uint8_t kMinQP = 8;
@@ -210,6 +214,14 @@ bool VP9VaapiVideoEncoderDelegate::Initialize(
 
   if (config.input_visible_size.IsEmpty()) {
     DVLOGF(1) << "Input visible size could not be empty";
+    return false;
+  }
+
+  if (config.input_visible_size.width() > kMaxFrameSize.width() ||
+      config.input_visible_size.height() > kMaxFrameSize.height()) {
+    LOG(ERROR) << "Input visible size is too large: "
+               << config.input_visible_size.ToString()
+               << ", max supported size: " << kMaxFrameSize.ToString();
     return false;
   }
 
@@ -645,11 +657,20 @@ bool VP9VaapiVideoEncoderDelegate::SubmitFrameParameters(
   // TODO(crbug.com/41370458): Double check whether the
   // max_frame_width or max_frame_height affects any of the memory
   // allocation and tighten these values based on that.
-  constexpr gfx::Size kMaxFrameSize(4096, 4096);
-  seq_param.max_frame_width = kMaxFrameSize.height();
-  seq_param.max_frame_height = kMaxFrameSize.width();
+  seq_param.max_frame_width = kMaxFrameSize.width();
+  seq_param.max_frame_height = kMaxFrameSize.height();
   seq_param.bits_per_second = encode_params.bitrate_allocation.GetSumBps();
   seq_param.intra_period = encode_params.kf_period_frames;
+
+  if (frame_header->frame_width >
+          base::checked_cast<uint32_t>(kMaxFrameSize.width()) ||
+      frame_header->frame_height >
+          base::checked_cast<uint32_t>(kMaxFrameSize.height())) {
+    LOG(ERROR) << "Picture frame width/height is too large: "
+               << frame_header->frame_width << "x" << frame_header->frame_height
+               << ", max size: " << kMaxFrameSize.ToString();
+    return false;
+  }
 
   VAEncPictureParameterBufferVP9 pic_param = {};
 
