@@ -99,10 +99,10 @@ PointerTracker::Config PointerTrackerConfigFromFeatureParams() {
 
 PointerSnapshotCache::Config PointerSnapshotCacheConfigFromFeatureParams() {
   PointerSnapshotCache::Config config;
-  // The most snapshots that are kept for one get_pointer result.
-  constexpr int kMaxSnapshotsPerResult = 5;
-  config.max_snapshots = std::clamp(
-      actor::kActorGetPointerToolMaxSnapshots.Get(), 1, kMaxSnapshotsPerResult);
+  // A get_pointer result cannot show more snapshots than the actor's limit.
+  config.max_snapshots =
+      std::clamp(actor::kActorGetPointerToolMaxSnapshots.Get(), 1,
+                 base::checked_cast<int>(actor::kMaxPointerSnapshotsPerResult));
   config.capture_timeout = actor::kActorGetPointerToolCaptureTimeout.Get();
   return config;
 }

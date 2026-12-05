@@ -39,6 +39,10 @@ struct PointerContext;
 class PointerContextCapturer;
 struct ToolError;
 
+// The most snapshots that one get_pointer result can show. With more than one,
+// their images are stacked into a single image.
+inline constexpr size_t kMaxPointerSnapshotsPerResult = 5;
+
 // One spot to snapshot out of a captured page.
 struct PointerSnapshotTarget {
   // The deictic word spoken when the user pointed (e.g. "this").

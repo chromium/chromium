@@ -638,6 +638,8 @@ TEST(ToolRegistryTest, GetPointerToolDescriptionFollowsParams) {
     ASSERT_TRUE(by_default.has_value());
     EXPECT_THAT(by_default->description,
                 testing::Not(testing::HasSubstr("selection")));
+    EXPECT_THAT(by_default->description,
+                testing::Not(testing::HasSubstr("numbered word headers")));
   }
   {
     base::test::ScopedFeatureList feature_list;
@@ -647,6 +649,16 @@ TEST(ToolRegistryTest, GetPointerToolDescriptionFollowsParams) {
         GetPointerToolRequest::GetToolDefinition();
     ASSERT_TRUE(with_selection.has_value());
     EXPECT_THAT(with_selection->description, testing::HasSubstr("selection"));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kActorGetPointerTool, {{"speech_capture", "true"}});
+    const std::optional<ToolDefinition> with_speech_capture =
+        GetPointerToolRequest::GetToolDefinition();
+    ASSERT_TRUE(with_speech_capture.has_value());
+    EXPECT_THAT(with_speech_capture->description,
+                testing::HasSubstr("numbered word headers"));
   }
 }
 

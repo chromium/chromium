@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/get_pointer/pointer_image_annotator.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <cmath>
@@ -16,6 +17,7 @@
 #include "base/task/thread_pool.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -174,6 +176,91 @@ TEST(PointerImageAnnotatorTest, BadScaleGivesNothing) {
                                       base::span_from_ref(point), scale_factor))
         << scale_factor;
   }
+}
+
+TEST(PointerImageAnnotatorTest, StackLabeledPointerImagesStacksVertically) {
+  auto encode_solid = [](int width, int height, SkColor color) {
+    SkBitmap bmp;
+    bmp.allocN32Pixels(width, height, /*isOpaque=*/true);
+    bmp.eraseColor(color);
+    return *gfx::JPEGCodec::Encode(bmp, 90);
+  };
+  const std::vector<uint8_t> blue_jpeg = encode_solid(400, 200, kPageColor);
+  const SkColor kGreen = SkColorSetRGB(0x20, 0xC0, 0x40);
+  const std::vector<uint8_t> green_jpeg = encode_solid(300, 160, kGreen);
+
+  const std::vector<LabeledPointerImage> inputs = {
+      {.label = "1. this", .jpeg = blue_jpeg, .scale_factor = kScaleFactor},
+      {.label = "2. that", .jpeg = green_jpeg, .scale_factor = kScaleFactor},
+  };
+  std::optional<std::vector<uint8_t>> stacked_jpeg =
+      StackLabeledPointerImages(inputs);
+  ASSERT_TRUE(stacked_jpeg);
+  const SkBitmap image = Decode(*stacked_jpeg);
+
+  // At 2x scale: header is 52 px, separator is 4 px.
+  constexpr int kHeaderPx = 52;
+  constexpr int kSeparatorPx = 4;
+  EXPECT_EQ(image.width(), 400);
+  EXPECT_EQ(image.height(), kHeaderPx + 200 + kSeparatorPx + kHeaderPx + 160);
+
+  // First header is white with red label text; first crop is blue.
+  EXPECT_TRUE(IsWhitish(image.getColor(380, 10)));
+  EXPECT_GT(CountReddish(image, gfx::Rect(0, 0, 200, kHeaderPx)), 0);
+  EXPECT_TRUE(IsPageColor(image.getColor(200, kHeaderPx + 100)));
+
+  // Second header is white with red label text; second crop is green.
+  const int second_header_y = kHeaderPx + 200 + kSeparatorPx;
+  EXPECT_TRUE(IsWhitish(image.getColor(380, second_header_y + 10)));
+  EXPECT_GT(CountReddish(image, gfx::Rect(0, second_header_y, 200, kHeaderPx)),
+            0);
+  const SkColor second_crop_pixel =
+      image.getColor(150, second_header_y + kHeaderPx + 80);
+  EXPECT_GT(SkColorGetG(second_crop_pixel), 150);
+  EXPECT_LT(SkColorGetR(second_crop_pixel), 80);
+}
+
+TEST(PointerImageAnnotatorTest, StackLabeledPointerImagesRejectsInvalidInput) {
+  EXPECT_FALSE(StackLabeledPointerImages({}));
+
+  const std::vector<uint8_t> garbage = {1, 2, 3};
+  const LabeledPointerImage bad_jpeg = {
+      .label = "1. this", .jpeg = garbage, .scale_factor = 1.0f};
+  EXPECT_FALSE(StackLabeledPointerImages(base::span_from_ref(bad_jpeg)));
+
+  SkBitmap bmp;
+  bmp.allocN32Pixels(20, 20, /*isOpaque=*/true);
+  bmp.eraseColor(kPageColor);
+  const std::vector<uint8_t> valid_jpeg = *gfx::JPEGCodec::Encode(bmp, 90);
+  for (float bad_scale : {0.0f, -1.0f, 101.0f, std::nanf(""),
+                          std::numeric_limits<float>::infinity()}) {
+    const LabeledPointerImage bad = {
+        .label = "1. this", .jpeg = valid_jpeg, .scale_factor = bad_scale};
+    EXPECT_FALSE(StackLabeledPointerImages(base::span_from_ref(bad)))
+        << bad_scale;
+  }
+
+  // More than `kMaxPointerSnapshotsPerResult` images exceeds the stack count
+  // bound.
+  std::vector<LabeledPointerImage> too_many;
+  for (size_t i = 0; i <= kMaxPointerSnapshotsPerResult; ++i) {
+    too_many.push_back(
+        {.label = "1. this", .jpeg = valid_jpeg, .scale_factor = 1.0f});
+  }
+  EXPECT_FALSE(StackLabeledPointerImages(too_many));
+
+  // Total stacked height above 8192 px exceeds the pixel-height bound.
+  SkBitmap tall_bmp;
+  tall_bmp.allocN32Pixels(20, 2100, /*isOpaque=*/true);
+  tall_bmp.eraseColor(kPageColor);
+  const std::vector<uint8_t> tall_jpeg = *gfx::JPEGCodec::Encode(tall_bmp, 90);
+  const std::vector<LabeledPointerImage> too_tall = {
+      {.label = "1. this", .jpeg = tall_jpeg, .scale_factor = 1.0f},
+      {.label = "2. that", .jpeg = tall_jpeg, .scale_factor = 1.0f},
+      {.label = "3. here", .jpeg = tall_jpeg, .scale_factor = 1.0f},
+      {.label = "4. there", .jpeg = tall_jpeg, .scale_factor = 1.0f},
+  };
+  EXPECT_FALSE(StackLabeledPointerImages(too_tall));
 }
 
 }  // namespace

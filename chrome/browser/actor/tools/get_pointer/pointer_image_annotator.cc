@@ -8,12 +8,15 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/numerics/checked_math.h"
 #include "base/strings/string_number_conversions.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
@@ -43,14 +46,21 @@ constexpr float kBadgeHeight = 22;
 constexpr float kBadgePadding = 12;
 constexpr float kBadgeOffsetY = 18;
 constexpr float kBadgeBaseline = 16;
+constexpr float kHeaderHeight = 26;
+constexpr float kHeaderPaddingX = 8;
+constexpr float kHeaderBaseline = 18;
+constexpr float kSeparatorHeight = 2;
 constexpr SkColor kMarkColor = SK_ColorRED;
 constexpr SkColor kHaloColor = SK_ColorWHITE;
+constexpr SkColor kSeparatorColor = SkColorSetRGB(0xCC, 0xCC, 0xCC);
 
 constexpr int kJpegQuality = 85;
 
 // Device scale factors are small. Anything else is a bug in the caller, and
 // would make the sizes above overflow.
 constexpr float kMaxScaleFactor = 100;
+
+constexpr int kMaxStackedHeightPx = 8192;
 
 SkPaint Stroke(SkColor color, float width) {
   SkPaint paint;
@@ -158,6 +168,87 @@ std::optional<std::vector<uint8_t>> AnnotatePointerImage(
   }
 
   return gfx::JPEGCodec::Encode(image, kJpegQuality);
+}
+
+std::optional<std::vector<uint8_t>> StackLabeledPointerImages(
+    base::span<const LabeledPointerImage> images) {
+  if (images.empty() || images.size() > kMaxPointerSnapshotsPerResult) {
+    return std::nullopt;
+  }
+
+  struct Panel {
+    SkBitmap bitmap;
+    int header_px = 0;
+    int separator_px = 0;
+  };
+  std::vector<Panel> panels;
+  panels.reserve(images.size());
+
+  int total_width = 0;
+  base::CheckedNumeric<int> total_height = 0;
+  for (size_t i = 0; i < images.size(); ++i) {
+    const LabeledPointerImage& input = images[i];
+    if (!(input.scale_factor > 0 && input.scale_factor <= kMaxScaleFactor)) {
+      return std::nullopt;
+    }
+    SkBitmap bitmap = gfx::JPEGCodec::Decode(input.jpeg);
+    if (bitmap.drawsNothing()) {
+      return std::nullopt;
+    }
+    const int header_px = std::max(
+        1, static_cast<int>(std::lround(kHeaderHeight * input.scale_factor)));
+    const int separator_px =
+        i > 0 ? std::max(1, static_cast<int>(std::lround(kSeparatorHeight *
+                                                         input.scale_factor)))
+              : 0;
+    total_width = std::max(total_width, bitmap.width());
+    total_height += separator_px;
+    total_height += header_px;
+    total_height += bitmap.height();
+    panels.push_back({.bitmap = std::move(bitmap),
+                      .header_px = header_px,
+                      .separator_px = separator_px});
+  }
+
+  int height = 0;
+  if (total_width <= 0 || !total_height.AssignIfValid(&height) || height <= 0 ||
+      height > kMaxStackedHeightPx) {
+    return std::nullopt;
+  }
+
+  SkBitmap stacked;
+  if (!stacked.tryAllocN32Pixels(total_width, height, /*isOpaque=*/true)) {
+    return std::nullopt;
+  }
+  SkCanvas canvas(stacked);
+  canvas.clear(kHaloColor);
+
+  SkFont font = skia::DefaultFont();
+  font.setEmbolden(true);
+  const SkPaint text_paint = Fill(kMarkColor);
+  const SkPaint separator_paint = Fill(kSeparatorColor);
+
+  int y = 0;
+  for (size_t i = 0; i < panels.size(); ++i) {
+    const LabeledPointerImage& input = images[i];
+    const Panel& panel = panels[i];
+    if (panel.separator_px > 0) {
+      canvas.drawRect(SkRect::MakeXYWH(0, y, total_width, panel.separator_px),
+                      separator_paint);
+      y += panel.separator_px;
+    }
+    font.setSize(kBadgeFontSize * input.scale_factor);
+    canvas.drawString(input.label.c_str(), kHeaderPaddingX * input.scale_factor,
+                      y + kHeaderBaseline * input.scale_factor, font,
+                      text_paint);
+    y += panel.header_px;
+    if (!canvas.writePixels(panel.bitmap, 0, y)) {
+      return std::nullopt;
+    }
+    y += panel.bitmap.height();
+  }
+
+  return gfx::JPEGCodec::Encode(stacked, kJpegQuality);
 }
 
 }  // namespace actor

@@ -8,9 +8,11 @@
 #include <stdint.h>
 
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/memory/raw_span.h"
 
 class SkBitmap;
 
@@ -37,6 +39,23 @@ std::optional<std::vector<uint8_t>> AnnotatePointerImage(
     const gfx::Rect& crop_dip,
     base::span<const gfx::PointF> points,
     float scale_factor);
+
+// One pre-encoded crop JPEG and the header label to draw above it when
+// stacking multiple pointer snapshots into a single image.
+struct LabeledPointerImage {
+  std::string label;
+  base::raw_span<const uint8_t> jpeg;
+  float scale_factor = 1.0f;
+};
+
+// Decodes each JPEG in `images`, draws a header bar above each with its
+// `label` (e.g. "1. this"), stacks them top-to-bottom into one image, and
+// encodes it as a JPEG. Returns nullopt if `images` is empty, has more than
+// `kMaxPointerSnapshotsPerResult` images, exceeds the pixel-height limit, any
+// JPEG cannot be decoded, any `scale_factor` is invalid, or
+// compositing/encoding fails. Safe to run on a worker thread.
+std::optional<std::vector<uint8_t>> StackLabeledPointerImages(
+    base::span<const LabeledPointerImage> images);
 
 }  // namespace actor
 

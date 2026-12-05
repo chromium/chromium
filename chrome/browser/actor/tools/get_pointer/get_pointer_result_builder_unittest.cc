@@ -609,5 +609,49 @@ TEST(GetPointerResultBuilderTest, BuildGetPointerResultFromEmptySnapshots) {
   EXPECT_TRUE(ImageData(result).empty());
 }
 
+TEST(GetPointerResultBuilderTest, BuildGetPointerResultFromMultipleSnapshots) {
+  std::vector<std::optional<PointerSnapshot>> built = BuildPointerSnapshots(
+      MakeContext(), {{.word = "this", .point = gfx::PointF(200, 150)},
+                      {.word = "that", .point = gfx::PointF(500, 300)}});
+  ASSERT_EQ(built.size(), 2u);
+  ASSERT_TRUE(built[0].has_value());
+  ASSERT_TRUE(built[1].has_value());
+
+  std::vector<PointerSnapshot> snapshots = {*built[0], *built[1]};
+  const ToolResult result = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_TRUE(result.Ok());
+
+  const base::DictValue& dict = Dict(result);
+  EXPECT_EQ(dict.FindStr("status"), "ok");
+  EXPECT_FALSE(dict.contains("crop_region"));
+  EXPECT_THAT(*dict.FindDict("viewport"),
+              IsJson(R"({"width": 1000, "height": 600})"));
+
+  const base::ListValue* points = dict.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 2u);
+  EXPECT_EQ((*points)[0].GetDict().FindInt("index"), 1);
+  EXPECT_EQ((*points)[0].GetDict().FindStr("word"), "this");
+  EXPECT_EQ((*points)[0].GetDict().FindStr("kind"), "word");
+  EXPECT_EQ((*points)[0].GetDict().FindInt("x"), 200);
+  EXPECT_EQ((*points)[1].GetDict().FindInt("index"), 2);
+  EXPECT_EQ((*points)[1].GetDict().FindStr("word"), "that");
+  EXPECT_EQ((*points)[1].GetDict().FindStr("kind"), "word");
+  EXPECT_EQ((*points)[1].GetDict().FindInt("x"), 500);
+
+  const SkBitmap first = gfx::JPEGCodec::Decode(snapshots[0].crop_jpeg);
+  const SkBitmap second = gfx::JPEGCodec::Decode(snapshots[1].crop_jpeg);
+  const SkBitmap stacked = gfx::JPEGCodec::Decode(ImageData(result));
+  ASSERT_FALSE(stacked.drawsNothing());
+  EXPECT_GT(stacked.height(), first.height() + second.height());
+
+  // Corrupt JPEG in a multi-snapshot batch fails with kScreenshotCaptureFailed.
+  snapshots[1].crop_jpeg = {1, 2, 3};
+  const ToolResult failed = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_FALSE(failed.Ok());
+  EXPECT_EQ(failed.error()->code,
+            actor::mojom::ActionResultCode::kScreenshotCaptureFailed);
+}
+
 }  // namespace
 }  // namespace actor

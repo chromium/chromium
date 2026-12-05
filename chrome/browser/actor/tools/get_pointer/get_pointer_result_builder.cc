@@ -14,6 +14,8 @@
 #include "base/containers/adapters.h"
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
@@ -410,9 +412,24 @@ ToolResult BuildGetPointerResultFromSnapshots(
                                .Set("width", viewport.width())
                                .Set("height", viewport.height()));
 
-  std::vector<uint8_t> image = snapshots.back().crop_jpeg;
+  std::vector<uint8_t> image;
   if (snapshots.size() == 1u) {
     dict.Set("crop_region", RectToDict(snapshots[0].crop_region));
+    image = snapshots[0].crop_jpeg;
+  } else {
+    std::vector<LabeledPointerImage> labeled;
+    labeled.reserve(snapshots.size());
+    for (size_t i = 0; i < snapshots.size(); ++i) {
+      labeled.push_back({.label = base::StrCat({base::NumberToString(i + 1),
+                                                ". ", snapshots[i].word}),
+                         .jpeg = snapshots[i].crop_jpeg,
+                         .scale_factor = snapshots[i].scale_factor});
+    }
+    std::optional<std::vector<uint8_t>> stacked =
+        StackLabeledPointerImages(labeled);
+    if (stacked) {
+      image = std::move(*stacked);
+    }
   }
   if (image.empty()) {
     return ToolResult(
