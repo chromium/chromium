@@ -694,8 +694,12 @@ bool TabCollectionAnimatingLayoutManager::RecalculateTarget() {
   const bool started_in_current_turn =
       is_animating_ && animation_coordinator_->current_offset() ==
                            animation_coordinator_->starting_offset();
+  // Snap immediately if this host view itself is being dragged. This is only
+  // for dragged tab groups, which collapse on drag start under
+  // `features::kCollapseTabGroupDuringDrag` while `ShouldAnimateLayout()`
+  // remains true for non-dragged sibling views.
   if ((!controller_->ShouldAnimateLayout() && !started_in_current_turn) ||
-      cross_axis_changed) {
+      controller_->IsViewDragging(*host_view()) || cross_axis_changed) {
     current_layout_ = new_target;
     SetStartingLayout(new_target);
     SetTargetLayout(new_target);

@@ -30,6 +30,7 @@
 #include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
@@ -2746,6 +2747,30 @@ IN_PROC_BROWSER_TEST_P(TabbedWebAppTabDragTest, IsHomeTabNotDetachable) {
   EXPECT_TRUE(drag_context->IsTabDetachable(GetTabViewAt(1)));
   views::View non_tab_view;
   EXPECT_TRUE(drag_context->IsTabDetachable(&non_tab_view));
+}
+
+IN_PROC_BROWSER_TEST_P(HorizontalTabDragTest, GroupHeaderDragHidesLine) {
+  RunTestSequence(
+      AddInstrumentedTab(kSecondTab, GURL(chrome::kChromeUIBookmarksURL), 1),
+      AddInstrumentedTab(kThirdTab, GURL(chrome::kChromeUISettingsURL), 2),
+      AddTabsToNewGroup({1, 2}), Do([this]() {
+        TabGroupView* const group_view = GetTabGroupViewAt(0);
+        ASSERT_NE(group_view, nullptr);
+        EXPECT_TRUE(group_view->group_line()->GetVisible());
+      }),
+      StartDragFromGroupToTab(0, 0),
+      PollState(kDragStatePoller, GetDragActive()),
+      WaitForState(kDragStatePoller, true), RunScheduledLayout(), Do([this]() {
+        TabGroupView* const group_view = GetTabGroupViewAt(0);
+        ASSERT_NE(group_view, nullptr);
+        EXPECT_FALSE(group_view->group_line()->GetVisible());
+      }),
+      ReleaseMouseAsync(), WaitForState(kDragStatePoller, false),
+      RunScheduledLayout(), Do([this]() {
+        TabGroupView* const group_view = GetTabGroupViewAt(0);
+        ASSERT_NE(group_view, nullptr);
+        EXPECT_TRUE(group_view->group_line()->GetVisible());
+      }));
 }
 
 // Detachable tabs are not supported for PWAs on Mac.
