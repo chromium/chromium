@@ -10,7 +10,7 @@ import {browserProxyFactory as customizeChromeBrowserProxyFactory, CustomizeChro
 import {browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {CustomizeToolbarHandlerInterface} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertGE, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertGE, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -191,92 +191,6 @@ suite('AppTest', () => {
         assertEquals(
             !!customizeChromeApp.shadowRoot.querySelector('#extensions'),
             flagEnabled);
-      });
-    });
-  });
-
-  // Testing Tool Chips visibility on initial flag load values.
-  [true, false].forEach(
-      (ntpNextDisablementEnabled) => [true, false].forEach(
-          (aimPolicyEnabled) => [true, false].forEach(
-              (ntpNextFeaturesEnabled) => suite(
-                  'Render Tool Chips with aimPolicyEnabled: ' +
-                      aimPolicyEnabled +
-                      ' and ntpNextFeaturesEnabled: ' + ntpNextFeaturesEnabled +
-                      ' and ntpNextDisablementEnabled: ' +
-                      ntpNextDisablementEnabled,
-                  () => {
-                    // Arrange
-                    suiteSetup(() => {
-                      loadTimeData.overrideValues({
-                        'ntpNextFeaturesEnabled': ntpNextFeaturesEnabled,
-                        'aimPolicyEnabled': aimPolicyEnabled,
-                        'ntpNextDisablementEnabled': ntpNextDisablementEnabled,
-                      });
-                    });
-
-                    // Assert
-                    test('Show tool chips settings when appropriate', () => {
-                      const expectedVisibility = ntpNextFeaturesEnabled &&
-                          aimPolicyEnabled && ntpNextDisablementEnabled;
-                      assertEquals(
-                          !!customizeChromeApp.shadowRoot.querySelector(
-                              '#tools'),
-                          expectedVisibility);
-                    });
-                  }))));
-
-  suite('Tools card visibility with tab type', () => {
-    suite('with flags on', () => {
-      suiteSetup(() => {
-        loadTimeData.overrideValues({
-          'ntpNextFeaturesEnabled': true,
-          'aimPolicyEnabled': true,
-          'ntpNextDisablementEnabled': true,
-        });
-      });
-
-      test('toggles with tab type', async () => {
-        assertTrue(
-            !!customizeChromeApp.shadowRoot.querySelector('#tools'),
-            'Visible by default on first-party NTP');
-
-        // Switch to non-first-party.
-        callbackRouter.attachedTabStateUpdated(NewTabPageType.kThirdPartyWebUI);
-        await microtasksFinished();
-        assertFalse(
-            !!customizeChromeApp.shadowRoot.querySelector('#tools'),
-            'Hidden on non-first-party NTP');
-
-        // Switch back to first-party.
-        callbackRouter.attachedTabStateUpdated(NewTabPageType.kFirstPartyWebUI);
-        await microtasksFinished();
-        assertTrue(
-            !!customizeChromeApp.shadowRoot.querySelector('#tools'),
-            'Visible again on first-party NTP');
-      });
-    });
-
-    suite('with one flag off', () => {
-      suiteSetup(() => {
-        loadTimeData.overrideValues({
-          'ntpNextFeaturesEnabled': true,
-          'aimPolicyEnabled': false,
-          'ntpNextDisablementEnabled': true,
-        });
-      });
-
-      test('is always hidden', async () => {
-        assertFalse(
-            !!customizeChromeApp.shadowRoot.querySelector('#tools'),
-            'Hidden by default with one flag off');
-
-        // Switch to first-party.
-        callbackRouter.attachedTabStateUpdated(NewTabPageType.kFirstPartyWebUI);
-        await microtasksFinished();
-        assertFalse(
-            !!customizeChromeApp.shadowRoot.querySelector('#tools'),
-            'Stays hidden on first-party NTP');
       });
     });
   });

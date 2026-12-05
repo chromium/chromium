@@ -27,9 +27,6 @@ void AddDataSources(Profile* profile);
 // chrome-untrusted://new-tab-page. No-op on ChromeOS (b/314326552).
 void AddThirdPartyCookieGrants(Profile* profile);
 
-// Returns whether the action chips are shown on the NTP.
-bool AreActionChipsEnabled(Profile* profile);
-
 // Builds the static New Tab Page `loadTimeData` dictionary for `profile`
 // (localized strings, feature flags, and searchbox/composebox parameters).
 // Navigation-dependent and theme-dependent entries are built separately by

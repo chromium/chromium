@@ -19,6 +19,7 @@
 #include "chrome/browser/search/background/ntp_custom_background_service.h"
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_eligibility.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_metrics.h"
 #include "chrome/browser/ui/webui/new_tab_page/core/new_tab_page_mojo_handlers.h"
 #include "chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.h"
@@ -76,7 +77,7 @@ content::WebUIDataSource* CreateAndAddNewTabPageUiHtmlSource(
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, chrome::kChromeUINewTabPageHost);
 
-  if (!ntp::AreActionChipsEnabled(profile)) {
+  if (!action_chips::AreActionChipsEligible(profile)) {
     action_chips::RecordActionChipsAnyShown(false);
   }
   source->AddLocalizedStrings(
