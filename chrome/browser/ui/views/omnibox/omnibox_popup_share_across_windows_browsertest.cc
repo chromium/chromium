@@ -555,9 +555,11 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupShareAcrossWindowsBrowserTest,
   FlushPostedTasks();
   ASSERT_TRUE(GetPresenter(other_browser)->CanReleaseWebUIContents());
 
-  OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile())
-      ->DropIdleWebUIContents();
+  const size_t dropped =
+      OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile())
+          ->DropIdleWebUIContents();
 
+  EXPECT_EQ(dropped, 1u);
   EXPECT_FALSE(GetPopupHost(other_browser)->GetWebUIContent());
   EXPECT_EQ(GetPopupContents(browser()), contents);
 }
@@ -602,8 +604,9 @@ IN_PROC_BROWSER_TEST_P(OmniboxPopupShareAcrossWindowsIdleTimeoutBrowserTest,
   ASSERT_EQ(GetPopupContents(browser()), contents);
   ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
 
-  OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile())
-      ->DropIdleWebUIContents();
+  EXPECT_EQ(OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile())
+                ->DropIdleWebUIContents(),
+            KeepsActiveWindowPopup() ? 0u : 1u);
 
   EXPECT_EQ(GetPopupContents(browser()),
             KeepsActiveWindowPopup() ? contents : nullptr);

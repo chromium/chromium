@@ -15,6 +15,7 @@
 #include "base/location.h"
 #include "base/memory_coordinator/memory_limit.h"
 #include "base/memory_coordinator/traits.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
@@ -181,8 +182,9 @@ void OmniboxPopupWebUIPool::OnBrowserWindowActivated(
   last_active_browser_widget_ = browser_widget->GetWeakPtr();
 }
 
-void OmniboxPopupWebUIPool::DropIdleWebUIContents() {
+size_t OmniboxPopupWebUIPool::DropIdleWebUIContents() {
   views::Widget* last_active_browser_widget = last_active_browser_widget_.get();
+  size_t dropped = 0;
   for (OmniboxPopupWebUIPoolHost* host : hosts_) {
     if (host->GetSharedPopupKind() != OmniboxPopupState::kAim &&
         last_active_browser_widget &&
@@ -193,8 +195,10 @@ void OmniboxPopupWebUIPool::DropIdleWebUIContents() {
     if (host->CanReleaseWebUIContents()) {
       // Destroys the released WebContents.
       host->ReleaseWebUIContents();
+      ++dropped;
     }
   }
+  return dropped;
 }
 
 // static
@@ -208,7 +212,9 @@ bool OmniboxPopupWebUIPool::ShouldDropIdleWebUIContents(
 
 void OmniboxPopupWebUIPool::OnReleaseMemory() {
   if (ShouldDropIdleWebUIContents(memory_limit())) {
-    DropIdleWebUIContents();
+    base::UmaHistogramExactLinear(
+        "Omnibox.Popup.Shared.IdlePopupsDroppedOnMemoryPressure",
+        DropIdleWebUIContents(), 10);
   }
 }
 
