@@ -68,8 +68,8 @@ void DeleteOldWindowsTempFiles(const base::FilePath& dir) {
        path = file_iter.Next()) {
     if (base::ToUpperASCII(path.FinalExtension()) !=
             FILE_PATH_LITERAL(".TMP") ||
-        base::ToUpperASCII(path.BaseName().value())
-                .find(FILE_PATH_LITERAL(".PMA~RF")) < 0) {
+        !base::ToUpperASCII(path.BaseName().value())
+             .contains(FILE_PATH_LITERAL(".PMA~RF"))) {
       continue;
     }
 
