@@ -783,6 +783,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="1854180393107901205">Utzi igortzeari</translation>
 <translation id="1854463785401910334">Bilatu irekitako fitxetan</translation>
 <translation id="1857044401921988155">"Gorde" sakatzen duzunean, fitxa talde hau laster-marken karpeta bihurtuko da, eta gailu guztietako taldeetatik kenduko da</translation>
+<translation id="1858652634014471688">Une honetan, luzapen honek ikonoa sakatzen duzunean soilik atzi ditzake webgune honetan dituzun datuak</translation>
 <translation id="1859294693760125695">Ez zait interesatzen jada</translation>
 <translation id="1859339856433307593">Dagoeneko gordeta dago <ph name="BRAND" /> zerbitzuan kontu honetarako pasahitz bat (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Hutsik dago karpeta</translation>
@@ -1005,6 +1006,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="2114326799768592691">&amp;Kargatu markoa berriro</translation>
 <translation id="2115808389282428160">Ez eman gailuko beste aplikazio eta zerbitzu batzuk erabiltzeko baimena webguneei</translation>
 <translation id="2116619964159595185">Webguneak Bluetooth bidezko gailuetara konektatu ohi dira kontsumo txikiko kokapen-adierazle bat, osasunaren edo fitnessaren jarraipen-tresna bat, edo bonbilla adimendun bat konfiguratzeko edo sinkronizatzeko, eta antzeko eginbideak eskaintzeko</translation>
+<translation id="2117418736479959999">Sakatu luzapenen ikonoa luzapenak kudeatzeko</translation>
 <translation id="2118594521750010466">Konpondu</translation>
 <translation id="2119602978828978573">Istanteko azpitituluetarako onartzen diren hizkuntzak</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> blokeatu da</translation>
@@ -3625,6 +3627,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="490375751687810070">Bertikala</translation>
 <translation id="4906679076183257864">Berrezarri balio lehenetsira</translation>
 <translation id="4907129260985716018">Aukeratu noiz irakurri eta alda ditzakeen webguneko datuak luzapen honek</translation>
+<translation id="4908893273698037926">Sakatu "Luzapena sakatzen duzunean soilik" baimen-aukera guztiak ikusteko</translation>
 <translation id="4912643508233590958">Jarduerarik gabeko egoeratik ateratzea</translation>
 <translation id="4913209098186576320">Baliteke fitxategi hau arriskutsua izatea<ph name="LINE_BREAK" />Egiaztapena ohi baino gehiago luzatzen ari da…</translation>
 <translation id="4915961947098019832">Irudiak erakuts ditzakete</translation>
@@ -4236,6 +4239,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="5616571005307953937">Zaharrenak</translation>
 <translation id="561698261642843490">Itxi Firefox</translation>
 <translation id="5616991717083739666">Ainguratu taldea laster-marken barran</translation>
+<translation id="5617102698820048861">Baliteke luzapen batzuek sarbide iraunkorra behar izatea behar bezala funtzionatzeko. Edonoiz alda dezakezu aukera hori.</translation>
 <translation id="561748693926762192">Sinkronizatu fitxa taldeak</translation>
 <translation id="5620163320393916465">Ez dago pasahitzik gordeta</translation>
 <translation id="5620540760831960151"><ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" />, eta <ph name="BEGIN_LINK3" />{BrowserSwitcherUseIeSitelist}<ph name="END_LINK3" /> gidalerroek dute eragina zerrenda honetan</translation>
@@ -4889,6 +4893,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="6379228010899751161">Pasahitzak zure kontuan (<ph name="ACCOUNT_EMAIL" />) beti erabil ditzakezula ziurtatzeko, egiaztatu zeu zarela</translation>
 <translation id="6379827283296619736">Ez, jarraitu lan egiten profil honetan</translation>
 <translation id="6380618366311601172">Gemini-k ezingo du osatu <ph name="DOMAIN" /> domeinuan saioa hastea eskatzen duen zereginik.</translation>
+<translation id="6382325494528333354">Kudeatu luzapen honek datuetarako duen sarbidea</translation>
 <translation id="6383382161803538830">Irakurtzeko modua ez dago erabilgarri orri honetan</translation>
 <translation id="638418309848716977">Onartzen diren estekak</translation>
 <translation id="6384275966486438344">Bilaketa-ezarpen hau ezarri: <ph name="SEARCH_HOST" />.</translation>
@@ -6382,6 +6387,8 @@ Gorde gakoen fitxategia leku seguru batean. Zure luzapenaren bertsio berriak sor
 <translation id="8000020256436988724">Tresna-barra</translation>
 <translation id="800117767980299235">Ahozko ohar garrantzitsua</translation>
 <translation id="8001561107130904792">Orriko edukia partekatzea</translation>
+<translation id="8001891211663742263">Ireki luzapenen menua</translation>
+<translation id="8001985815636144092">Aukeratu zure datuak nola atzituko dituen</translation>
 <translation id="8002597610026749658">Hemen agertzen diren hizkuntzetarako sor ditzake Chrome-k azpitituluak</translation>
 <translation id="8004092996156083991">Pasahitzak arriskuan badaude, horren berri emango dizugu.</translation>
 <translation id="8004582292198964060">Arakatzailea</translation>
@@ -7174,6 +7181,7 @@ Besteak beste, instalatutako softwareari, fitxategiei, arakatzaileari, sistema e
 <translation id="8845001906332463065">Lortu laguntza</translation>
 <translation id="8846132060409673887">Ordenagailuaren fabrikatzaileari eta modeloari buruzko informazioa irakurri.</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Kontrolatu <ph name="EXTENSION_NAME" /> luzapenak noiz atzi ditzakeen zure datuak</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" />/<ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API funtzioaren argumentuak</translation>
 <translation id="8853586775156634952">Gailu honetan soilik gordeko da txartela</translation>

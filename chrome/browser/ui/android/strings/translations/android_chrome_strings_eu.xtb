@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Google-ko kontuko pasahitzak beti erabili ahal izango dituzula ziurtatzeko, egiaztatu zeu zarela</translation>
 <translation id="1187810343066461819">Ezabatu laster-markak, historia eta beste datu batzuk ere autotik</translation>
 <translation id="1191987227666124897">Ez erabiltzeko eskaera</translation>
+<translation id="119220636935771414">Fitxa inaktiboak, beste gailu batzuetako taldeak</translation>
 <translation id="1193729455103054076">Pasahitz konplexu bat erabili nahi duzu?</translation>
 <translation id="11947597112837849">helbide elektronikoa</translation>
 <translation id="1197267115302279827">Mugitu laster-markak</translation>
@@ -115,6 +116,7 @@
 Chrome-ren erabilera hobetzeko datuak erabiltzen dituzten ezarpen gehiago ikusteko, joan <ph name="BEGIN_LINK2" />Google-ren zerbitzuak<ph name="END_LINK2" /> atalera.</translation>
 <translation id="1407069428457324124">Gai iluna</translation>
 <translation id="1407135791313364759">Ireki guztiak</translation>
+<translation id="1408135466133328510">Zoom lehenetsia, azpitituluak</translation>
 <translation id="1409879593029778104">Ezin izan da deskargatu <ph name="FILE_NAME" />, fitxategia lehendik baitago.</translation>
 <translation id="1413446866325418126">Gorde datuak Google-ko kontuan</translation>
 <translation id="1414919006379339073">Itxi leiho hau</translation>
@@ -178,6 +180,7 @@ Zure pasaesaldia dakitenek soilik irakur ditzakete zure datu enkriptatuak. Googl
 <translation id="1672586136351118594">Ez erakutsi berriro</translation>
 <translation id="1683774088349393383">,\u0020eta <ph name="MONTHS_ARCHIVED" /> hilabeteren buruan ixten</translation>
 <translation id="1689333818294560261">Goitizena</translation>
+<translation id="1692712537475336402">Arakatze-datuak, segurtasun-egiaztapena</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" /> webgunean aurrera egiteko beste modu batzuk proba ditzakezu.</translation>
 <translation id="1702543251015153180">Gai ilunaren ezarpenak aldatu nahi dituzu?</translation>
 <translation id="1702907158640575240">Kudeatutako arakatzailea</translation>
@@ -1403,6 +1406,7 @@ Esaterako, bisitatu dituzun webguneetan oinarritzen ez diren iragarkiak bidalita
 <translation id="6411219469806822692">Ezin zara gehiago igo. Hasi gorago orrian.</translation>
 <translation id="6412215853589222273"><ph name="TAB_TITLE" />, fitxa bat baino gehiago hautatuta</translation>
 <translation id="641643625718530986">Inprimatu…</translation>
+<translation id="6421842534761702437">Webgune batek datuak atzitzeko duen modua aldatzeko, hautatu "Klik egiten duzunean soilik" menu honetako <ph name="EXTENSION_NAME" /> atalean.</translation>
 <translation id="6433501201775827830">Aukeratu bilatzailea</translation>
 <translation id="6434309073475700221">Baztertu</translation>
 <translation id="6435307030888827407">Ez hasi saioa</translation>
@@ -2087,6 +2091,7 @@ Ezarpen hori aldatzeko, <ph name="BEGIN_LINK" />ezabatu kontuko Chrome-ko datuak
 <translation id="8863714995118816041">Eman zaizkio baimenak berriro <ph name="SITE_NAME" /> webguneari</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> fitxa <ph name="APP_NAME" /> aplikazioarekin dago partekatuta</translation>
 <translation id="8865415417596392024">Kontuan gordeta dauzkazun Chrome-ko datuak</translation>
+<translation id="8866771569205959287">Hizkuntza hobetsiak, itzulpenak</translation>
 <translation id="886968456388055613">Iragazi arakatu duenaren arabera</translation>
 <translation id="8872506776304248286">Ireki aplikazioan</translation>
 <translation id="8876112961028111440">Hasi saioa zure laster-markak, pasahitzak, betetze automatikoko informazioa eta bestelako datuak gailu guztietan eskuratzeko.</translation>
@@ -2161,6 +2166,7 @@ Ezarpen hori aldatzeko, <ph name="BEGIN_LINK" />ezabatu kontuko Chrome-ko datuak
 <translation id="9106148373857059373">Laster-marka gordetzeko fluxua itxita dago</translation>
 <translation id="9108808586816295166">Baliteke DNS segurua beti erabilgarri ez egotea</translation>
 <translation id="9112483451228487295">Ezabatu bizkor arakatze-datuak</translation>
+<translation id="9114157328827328761">Gaia, orri nagusia, tresna-barrako lasterbidea</translation>
 <translation id="9124978074365039456">Erosi, itzuli eta identifikatu ikusten duzuna kameraren eta argazki-galeriaren bidez</translation>
 <translation id="9130135798965366513">Aurrera egiteko, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> hornitzaileak zure <ph name="FIELDS_STRING" /> partekatuko ditu webgune honekin. Ikusi webgunearen <ph name="BEGIN_LINK1" />pribatutasun-gidalerroak<ph name="END_LINK1" /> eta <ph name="BEGIN_LINK2" />zerbitzu-baldintzak<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">Arakatu konexiorik gabeko edukia</translation>
