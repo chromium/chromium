@@ -27,6 +27,7 @@
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "chromeos/ash/components/login/auth/auth_events_recorder.h"
+#include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"

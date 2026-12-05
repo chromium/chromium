@@ -114,6 +114,7 @@ source_set("unit_tests") {
     "//ash/quick_pair/common",
     "//ash/quick_pair/common:test_support",
     "//base/test:test_support",
+    "//chromeos/dbus/power:power_manager_proto",
     "//device/bluetooth",
     "//device/bluetooth:mocks",
     "//skia",

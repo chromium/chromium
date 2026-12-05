@@ -20,6 +20,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/dbus/power/power_manager_client.h"
 #include "chromeos/dbus/power_manager/battery_saver.pb.h"
+#include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/l10n/time_format.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
@@ -149,6 +150,11 @@ PowerStatus* PowerStatus::Get() {
   return g_power_status_;
 }
 
+power_manager::PowerSupplyProperties_ExternalPower PowerStatus::external_power()
+    const {
+  return proto_->external_power();
+}
+
 void PowerStatus::AddObserver(Observer* observer) {
   DCHECK(observer);
   observers_.AddObserver(observer);
@@ -164,12 +170,12 @@ void PowerStatus::RequestStatusUpdate() {
 }
 
 bool PowerStatus::IsBatteryPresent() const {
-  return proto_.battery_state() !=
+  return proto_->battery_state() !=
          power_manager::PowerSupplyProperties_BatteryState_NOT_PRESENT;
 }
 
 bool PowerStatus::IsBatteryChargeLimited() const {
-  return proto_.charge_limited();
+  return proto_->charge_limited();
 }
 
 bool PowerStatus::IsBatteryFull() const {
@@ -178,24 +184,24 @@ bool PowerStatus::IsBatteryFull() const {
   // 100% (i.e., FULL = 80%). Therefore, a battery should only be considered
   // "full" in the UI if the battery percentage is close to total battery
   // capacity (percent >= 99).
-  return proto_.battery_state() ==
+  return proto_->battery_state() ==
              power_manager::PowerSupplyProperties_BatteryState_FULL &&
          GetRoundedBatteryPercent() >= 99;
 }
 
 bool PowerStatus::IsBatteryCharging() const {
-  return proto_.battery_state() ==
+  return proto_->battery_state() ==
          power_manager::PowerSupplyProperties_BatteryState_CHARGING;
 }
 
 bool PowerStatus::IsBatteryDischargingOnLinePower() const {
   return IsLinePowerConnected() &&
-         proto_.battery_state() ==
+         proto_->battery_state() ==
              power_manager::PowerSupplyProperties_BatteryState_DISCHARGING;
 }
 
 double PowerStatus::GetBatteryPercent() const {
-  return proto_.battery_percent();
+  return proto_->battery_percent();
 }
 
 int PowerStatus::GetRoundedBatteryPercent() const {
@@ -203,53 +209,53 @@ int PowerStatus::GetRoundedBatteryPercent() const {
 }
 
 bool PowerStatus::IsBatteryTimeBeingCalculated() const {
-  return proto_.is_calculating_battery_time();
+  return proto_->is_calculating_battery_time();
 }
 
 std::optional<base::TimeDelta> PowerStatus::GetBatteryTimeToEmpty() const {
   // powerd omits the field if no battery is present and sends -1 if it couldn't
   // compute a reasonable estimate.
-  if (!proto_.has_battery_time_to_empty_sec() ||
-      proto_.battery_time_to_empty_sec() < 0) {
+  if (!proto_->has_battery_time_to_empty_sec() ||
+      proto_->battery_time_to_empty_sec() < 0) {
     return std::nullopt;
   }
-  return base::Seconds(proto_.battery_time_to_empty_sec());
+  return base::Seconds(proto_->battery_time_to_empty_sec());
 }
 
 std::optional<base::TimeDelta> PowerStatus::GetBatteryTimeToFull() const {
   // powerd omits the field if no battery is present and sends -1 if it couldn't
   // compute a reasonable estimate.
-  if (!proto_.has_battery_time_to_full_sec() ||
-      proto_.battery_time_to_full_sec() < 0) {
+  if (!proto_->has_battery_time_to_full_sec() ||
+      proto_->battery_time_to_full_sec() < 0) {
     return std::nullopt;
   }
-  return base::Seconds(proto_.battery_time_to_full_sec());
+  return base::Seconds(proto_->battery_time_to_full_sec());
 }
 
 bool PowerStatus::IsLinePowerConnected() const {
-  return proto_.external_power() !=
+  return proto_->external_power() !=
              power_manager::PowerSupplyProperties_ExternalPower_DISCONNECTED &&
          !IsIncompatibleChargerConnected();
 }
 
 bool PowerStatus::IsIncompatibleChargerConnected() const {
-  return proto_.external_power() ==
+  return proto_->external_power() ==
          power_manager::
              PowerSupplyProperties_ExternalPower_LOW_VOLTAGE_NO_CHARGE;
 }
 
 bool PowerStatus::IsMainsChargerConnected() const {
-  return proto_.external_power() ==
+  return proto_->external_power() ==
          power_manager::PowerSupplyProperties_ExternalPower_AC;
 }
 
 bool PowerStatus::IsUsbChargerConnected() const {
-  return proto_.external_power() ==
+  return proto_->external_power() ==
          power_manager::PowerSupplyProperties_ExternalPower_USB;
 }
 
 bool PowerStatus::SupportsDualRoleDevices() const {
-  return proto_.supports_dual_role_devices();
+  return proto_->supports_dual_role_devices();
 }
 
 bool PowerStatus::HasDualRoleDevices() const {
@@ -257,8 +263,8 @@ bool PowerStatus::HasDualRoleDevices() const {
     return false;
   }
 
-  for (int i = 0; i < proto_.available_external_power_source_size(); i++) {
-    if (!proto_.available_external_power_source(i).active_by_default()) {
+  for (int i = 0; i < proto_->available_external_power_source_size(); i++) {
+    if (!proto_->available_external_power_source(i).active_by_default()) {
       return true;
     }
   }
@@ -267,8 +273,8 @@ bool PowerStatus::HasDualRoleDevices() const {
 
 std::vector<PowerStatus::PowerSource> PowerStatus::GetPowerSources() const {
   std::vector<PowerSource> sources;
-  for (int i = 0; i < proto_.available_external_power_source_size(); i++) {
-    const auto& source = proto_.available_external_power_source(i);
+  for (int i = 0; i < proto_->available_external_power_source_size(); i++) {
+    const auto& source = proto_->available_external_power_source(i);
     sources.push_back(
         {source.id(),
          source.active_by_default() ? DEDICATED_CHARGER : DUAL_ROLE_USB,
@@ -278,7 +284,7 @@ std::vector<PowerStatus::PowerSource> PowerStatus::GetPowerSources() const {
 }
 
 std::string PowerStatus::GetCurrentPowerSourceID() const {
-  return proto_.external_power_source_id();
+  return proto_->external_power_source_id();
 }
 
 PowerStatus::BatteryImageInfo PowerStatus::GenerateBatteryImageInfo(
@@ -484,7 +490,7 @@ std::u16string PowerStatus::GetInlinedStatusString() const {
 }
 
 double PowerStatus::GetPreferredMinimumPower() const {
-  return proto_.preferred_minimum_external_power();
+  return proto_->preferred_minimum_external_power();
 }
 
 bool PowerStatus::IsBatterySaverActive() const {
@@ -495,7 +501,8 @@ base::WeakPtr<PowerStatus> PowerStatus::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 
-PowerStatus::PowerStatus() {
+PowerStatus::PowerStatus()
+    : proto_(std::make_unique<power_manager::PowerSupplyProperties>()) {
   chromeos::PowerManagerClient::Get()->AddObserver(this);
   chromeos::PowerManagerClient::Get()->RequestStatusUpdate();
   chromeos::PowerManagerClient::Get()->GetBatterySaverModeState(base::BindOnce(
@@ -508,7 +515,7 @@ PowerStatus::~PowerStatus() {
 
 void PowerStatus::SetProtoForTesting(
     const power_manager::PowerSupplyProperties& proto) {
-  proto_ = proto;
+  *proto_ = proto;
   proto_initialized_ = true;
 }
 
@@ -518,7 +525,7 @@ void PowerStatus::SetBatterySaverStateForTesting(bool active) {
 
 void PowerStatus::PowerChanged(
     const power_manager::PowerSupplyProperties& proto) {
-  proto_ = proto;
+  *proto_ = proto;
   proto_initialized_ = true;
   for (auto& observer : observers_) {
     observer.OnPowerStatusChanged();

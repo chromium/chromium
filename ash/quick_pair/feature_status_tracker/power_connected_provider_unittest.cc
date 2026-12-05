@@ -9,6 +9,7 @@
 #include "ash/system/power/battery_saver_controller.h"
 #include "ash/system/power/power_status.h"
 #include "ash/test/ash_test_base.h"
+#include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
 
 namespace ash {
 namespace quick_pair {

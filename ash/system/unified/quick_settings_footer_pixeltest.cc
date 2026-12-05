@@ -9,6 +9,7 @@
 #include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
 #include "components/user_manager/user_type.h"
 
 namespace ash {

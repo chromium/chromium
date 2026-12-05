@@ -5,8 +5,10 @@
 #ifndef ASH_SYSTEM_POWER_POWER_STATUS_H_
 #define ASH_SYSTEM_POWER_POWER_STATUS_H_
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ash/ash_export.h"
@@ -14,7 +16,6 @@
 #include "base/observer_list.h"
 #include "base/time/time.h"
 #include "chromeos/dbus/power/power_manager_client.h"
-#include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/models/image_model.h"
 #include "ui/gfx/image/image_skia.h"
@@ -22,6 +23,11 @@
 namespace gfx {
 struct VectorIcon;
 }
+
+namespace power_manager {
+class PowerSupplyProperties;
+enum PowerSupplyProperties_ExternalPower : int;
+}  // namespace power_manager
 
 namespace ui {
 class ColorProvider;
@@ -151,9 +157,7 @@ class ASH_EXPORT PowerStatus : public chromeos::PowerManagerClient::Observer {
   // Gets the global instance. Initialize must be called first.
   static PowerStatus* Get();
 
-  power_manager::PowerSupplyProperties_ExternalPower external_power() const {
-    return proto_.external_power();
-  }
+  power_manager::PowerSupplyProperties_ExternalPower external_power() const;
 
   // Adds or removes an observer.
   void AddObserver(Observer* observer);
@@ -311,7 +315,7 @@ class ASH_EXPORT PowerStatus : public chromeos::PowerManagerClient::Observer {
   base::ObserverList<Observer>::Unchecked observers_;
 
   // Current state.
-  power_manager::PowerSupplyProperties proto_;
+  std::unique_ptr<power_manager::PowerSupplyProperties> proto_;
 
   // Has proto_ been set with a value from Power Manager yet?
   bool proto_initialized_{false};
