@@ -180,6 +180,7 @@
 #include "third_party/blink/renderer/platform/graphics/color_space_gamut.h"
 #include "third_party/blink/renderer/platform/graphics/compositor_mutator_client.h"
 #include "third_party/blink/renderer/platform/graphics/paint_worklet_paint_dispatcher.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -3753,7 +3754,7 @@ bool WebFrameWidgetImpl::HandlingInputEvent() {
 }
 
 void WebFrameWidgetImpl::SetHandlingInputEvent(bool handling) {
-  widget_base_->input_handler().set_handling_input_event(handling);
+  widget_base_->input_handler().SetHandlingInputEvent(handling);
 }
 
 void WebFrameWidgetImpl::ProcessInputEventSynchronouslyForTesting(
@@ -4992,6 +4993,24 @@ void WebFrameWidgetImpl::SetPanAction(mojom::blink::PanAction pan_action) {
   host->SetPanAction(pan_action);
 }
 
+void WebFrameWidgetImpl::DidFinishHandlingInputEvent() {
+  if (!local_root_ || !local_root_->GetFrame()) {
+    return;
+  }
+  // Snapshot frames before notifying clients, since flushing selection updates
+  // can run layout/script and detach frames mid-iteration.
+  HeapVector<Member<WebLocalFrameImpl>> frames;
+  ForEachLocalFrameControlledByWidget(
+      local_root_->GetFrame(), [&frames](WebLocalFrameImpl* local_frame) {
+        frames.push_back(local_frame);
+      });
+  for (WebLocalFrameImpl* local_frame : frames) {
+    if (local_frame->Client()) {
+      local_frame->Client()->DidFinishHandlingInputEvent();
+    }
+  }
+}
+
 void WebFrameWidgetImpl::DidHandleGestureEvent(const WebGestureEvent& event) {
 #if BUILDFLAG(IS_ANDROID) || defined(USE_AURA) || BUILDFLAG(IS_IOS)
   if (event.GetType() == WebInputEvent::Type::kGestureTap) {
@@ -5710,12 +5729,12 @@ void WebFrameWidgetImpl::SelectAroundCaret(
   int word_start_adjust = 0;
   int word_end_adjust = 0;
   blink::WebRange initial_range = focused_frame->SelectionRange();
-  SetHandlingInputEvent(true);
-
   if (initial_range.IsNull()) {
     std::move(callback).Run(std::move(nullptr));
     return;
   }
+
+  SetHandlingInputEvent(true);
 
   // If the requested granularity is not word, still calculate the hypothetical
   // word selection offsets. This is needed for contextual search to support
@@ -5728,6 +5747,9 @@ void WebFrameWidgetImpl::SelectAroundCaret(
   // Select around the caret at the specified |granularity|.
   if (!focused_frame->SelectAroundCaret(granularity, should_show_handle,
                                         should_show_context_menu)) {
+    SetHandlingInputEvent(false);
+    // `SetHandlingInputEvent(false)` may detach frames; only touch stack
+    // locals afterward.
     std::move(callback).Run(std::move(nullptr));
     return;
   }
@@ -5751,6 +5773,8 @@ void WebFrameWidgetImpl::SelectAroundCaret(
   }
 
   SetHandlingInputEvent(false);
+  // `SetHandlingInputEvent(false)` may detach frames; only touch stack locals
+  // afterward.
   auto result = mojom::blink::SelectAroundCaretResult::New();
   result->extended_start_adjust = extended_start_adjust;
   result->extended_end_adjust = extended_end_adjust;

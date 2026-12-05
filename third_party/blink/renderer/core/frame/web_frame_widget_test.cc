@@ -34,6 +34,10 @@
 #include "third_party/blink/renderer/core/dom/events/add_event_listener_options_resolved.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
+#include "third_party/blink/renderer/core/editing/frame_selection.h"
+#include "third_party/blink/renderer/core/editing/position.h"
+#include "third_party/blink/renderer/core/editing/selection_template.h"
+#include "third_party/blink/renderer/core/editing/set_selection_options.h"
 #include "third_party/blink/renderer/core/events/web_input_event_conversion.h"
 #include "third_party/blink/renderer/core/events/wheel_event.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
@@ -961,6 +965,41 @@ TEST_P(WebFrameWidgetWheelPageScaleTest, PageDeltasKeepExistingNormalization) {
 INSTANTIATE_TEST_SUITE_P(All,
                          WebFrameWidgetWheelPageScaleTest,
                          testing::Bool());
+
+// SelectAroundCaret() must stop handling the input event even when there is
+// nothing to select. Otherwise later selection changes are never sent to the
+// browser.
+TEST_F(WebFrameWidgetSimTest, SelectAroundCaretWithNothingToSelect) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete("<div id='target' contenteditable>Hi.</div>");
+  Compositor().BeginFrame();
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  target->Focus();
+  FrameSelection& selection = GetDocument().GetFrame()->Selection();
+  WebFrameWidgetImpl* widget = WebView().MainFrameViewWidget();
+  mojom::blink::FrameWidgetInputHandler* input_handler = widget;
+
+  // No selection.
+  selection.Clear();
+  input_handler->SelectAroundCaret(mojom::blink::SelectionGranularity::kWord,
+                                   /*should_show_handle=*/false,
+                                   /*should_show_context_menu=*/false,
+                                   base::DoNothing());
+  EXPECT_FALSE(widget->HandlingInputEvent());
+
+  // A caret with no word around it: "Hi.|".
+  selection.SetSelection(SelectionInDomTree::Builder()
+                             .Collapse(Position(target->firstChild(), 3))
+                             .Build(),
+                         SetSelectionOptions());
+  input_handler->SelectAroundCaret(mojom::blink::SelectionGranularity::kWord,
+                                   /*should_show_handle=*/false,
+                                   /*should_show_context_menu=*/false,
+                                   base::DoNothing());
+  EXPECT_FALSE(widget->HandlingInputEvent());
+}
 
 TEST_F(WebFrameWidgetSimTest, WheelDeltasDoNotApplyTopLevelPageScaleTwice) {
   ScopedWheelEventDeltaExternalPageScaleForTest feature(true);
