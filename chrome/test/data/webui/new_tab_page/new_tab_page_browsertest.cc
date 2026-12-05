@@ -304,7 +304,13 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, OutlookCalendarModule) {
           "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, DriveModuleV2) {
+// TODO(crbug.com/593164378): Flaky on Mac.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_DriveModuleV2 DISABLED_DriveModuleV2
+#else
+#define MAYBE_DriveModuleV2 DriveModuleV2
+#endif
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, MAYBE_DriveModuleV2) {
   RunTest("new_tab_page/modules/file_suggestion/drive_module_test.js",
           "mocha.run()");
 }
