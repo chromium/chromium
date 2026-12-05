@@ -3,3 +3,4 @@ per-file OmniboxTestUtils.java=file://components/omnibox/browser/android/OWNERS
 per-file BookmarkTestRule.java=file://chrome/android/java/src/org/chromium/chrome/browser/bookmarks/OWNERS
 per-file BookmarkTestUtil.java=file://chrome/android/java/src/org/chromium/chrome/browser/bookmarks/OWNERS
 per-file FullscreenTestUtils.java=file://chrome/browser/fullscreen/android/OWNERS
+per-file EdgeToEdgeTestUtils.java=file://chrome/browser/ui/android/edge_to_edge/OWNERS
