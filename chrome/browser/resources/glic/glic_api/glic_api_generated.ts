@@ -685,6 +685,18 @@ export enum SwitchAssistantResult {
   ERROR_INVALID_TARGET = 3,
 }
 
+// Reason why a conversation requires user attention.
+export enum ConversationAttentionReason {
+  // Unspecified or unknown attention reason.
+  UNKNOWN = 0,
+  // Waiting for user confirmation or plan approval (e.g., Start task card).
+  CONFIRMATION = 1,
+  // Waiting for user clarification or structured elicitation input.
+  CLARIFICATION = 2,
+  // Waiting for user authorization or sign-in.
+  AUTHORIZATION = 3,
+}
+
 // Describes the duration of the actions in the task.  This is used by the actor
 // to customize the task UI.
 export enum TaskDuration {
@@ -1790,6 +1802,11 @@ export declare interface SwitchAssistantResponse {
   result: SwitchAssistantResult;
 }
 
+// Details for a conversation that requires user attention.
+export declare interface ConversationNeedsAttention {
+  reason?: ConversationAttentionReason;
+}
+
 // Contains information about the task.
 export declare interface TaskOptions {
   // A user-facing string that describes the task.
@@ -2001,4 +2018,22 @@ export declare interface DrivePickerResult {
   files?: DriveFileSelection[];
   // The reason the picker could not be shown or failed.
   errorReason?: DrivePickerErrorReason;
+}
+
+// Live status of a Glic conversation.
+//
+// This is a union, only one arm is active. More arms may be added in future
+// versions.
+export declare interface ConversationStatus {
+  // No active turn or pending user action (initial, history-loaded, cancelled,
+  // or locally dismissed).
+  idle?: {};
+  // Model is actively working / streaming a response.
+  responding?: {};
+  // Conversation is blocked awaiting user input or confirmation.
+  needsAttention?: ConversationNeedsAttention;
+  // Turn completed with a response ready for the user.
+  responseReady?: {};
+  // Turn failed with an error.
+  error?: {};
 }

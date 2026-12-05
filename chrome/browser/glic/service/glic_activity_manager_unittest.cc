@@ -6,6 +6,8 @@
 #include "chrome/browser/glic/service/glic_activity_manager_impl.h"
 
 // clang-format on
+#include <variant>
+
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
@@ -15,6 +17,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -1900,5 +1903,71 @@ TEST_F(GlicUnifiedActivityManagerTest,
   EXPECT_EQ(nudge_notifications, 1);
   EXPECT_EQ(last_nudge_state.text, GlicActivityNudgeState::Text::kDefault);
   EXPECT_THAT(alerts, testing::ElementsAre(ActivityInterruptionLevel::kSilent));
+}
+
+TEST_F(GlicUnifiedActivityManagerTest,
+       ConversationStatusTransitionsAndSupersedesMetricsHooks) {
+  testing::NiceMock<MockGlicInstance> instance;
+  const InstanceId instance_id("inst_status");
+  ON_CALL(instance, id()).WillByDefault(testing::ReturnRef(instance_id));
+  ON_CALL(instance, conversation_id())
+      .WillByDefault(testing::Return("conv_status"));
+  ON_CALL(instance, conversation_title())
+      .WillByDefault(testing::Return("Plan Review"));
+  ON_CALL(instance, IsShowing()).WillByDefault(testing::Return(false));
+
+  manager()->OnInstanceConversationRegistered(instance);
+
+  // Explicit `kResponding` transitions to kInProgress.
+  auto responding = mojom::ConversationStatus::NewResponding(std::monostate{});
+  manager()->OnInstanceConversationStatusChanged(instance, *responding);
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_status"};
+  ASSERT_TRUE(manager()->activities().contains(key));
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kInProgress);
+
+  // Explicit `kNeedsAttention` (e.g., pre-task plan confirmation card) sets
+  // kNeedsAttention and triggers the Needs Attention nudge.
+  auto needs_attention = mojom::ConversationStatus::NewNeedsAttention(
+      mojom::ConversationNeedsAttention::New(
+          mojom::ConversationAttentionReason::kConfirmation));
+  manager()->OnInstanceConversationStatusChanged(instance, *needs_attention);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kNeedsAttention);
+  EXPECT_EQ(manager()->GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kNeedsAttention);
+  EXPECT_EQ(manager()->GetNumUnseenActivities(), 1u);
+
+  // Subsequent legacy metrics `OnInstanceResponseStopped` is ignored once the
+  // instance uses explicit `ConversationStatus`, so it never flashes or
+  // overwrites `kNeedsAttention` with `kCompleted`.
+  manager()->OnInstanceResponseStopped(instance,
+                                       mojom::ResponseStopCause::kUnknown);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kNeedsAttention);
+  EXPECT_EQ(manager()->GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kNeedsAttention);
+
+  // Local dismissal (e.g., "Make changes") sends `kIdle`, clearing attention.
+  auto idle = mojom::ConversationStatus::NewIdle(std::monostate{});
+  manager()->OnInstanceConversationStatusChanged(instance, *idle);
+  EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kIdle);
+  EXPECT_TRUE(manager()->activities().at(key).has_been_seen);
+  EXPECT_EQ(manager()->GetNumUnseenActivities(), 0u);
+  EXPECT_EQ(manager()->GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kDefault);
+
+  // `kResponseReady` and `kError` map cleanly to `kCompleted` and `kFailed`.
+  auto ready = mojom::ConversationStatus::NewResponseReady(std::monostate{});
+  manager()->OnInstanceConversationStatusChanged(instance, *ready);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kCompleted);
+  EXPECT_EQ(manager()->GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kResponseReady);
+
+  auto error = mojom::ConversationStatus::NewError(std::monostate{});
+  manager()->OnInstanceConversationStatusChanged(instance, *error);
+  EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kFailed);
 }
 }  // namespace glic

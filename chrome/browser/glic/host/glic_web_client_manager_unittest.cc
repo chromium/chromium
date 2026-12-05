@@ -340,6 +340,8 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
       glic::mojom::ConversationInfoPtr info,
       mojom::WebClientHandler::RegisterConversationCallback callback) override {
   }
+  void OnConversationStatusChanged(
+      mojom::ConversationStatusPtr status) override {}
   void OnWebClientCleared() override {}
   void PrepareForOpen() override {}
   void OnUserInputSubmitted(mojom::WebClientMode mode,

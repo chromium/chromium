@@ -29,6 +29,7 @@ import type {                                                      //
              AnnotatedPageData as AnnotatedPageDataMojo,           //
              CaptureRegionResult as CaptureRegionResultMojo,       //
              ConversationInfo as ConversationInfoMojo,             //
+             ConversationStatus as ConversationStatusMojo,         //
              CounterAbuseVerdict as CounterAbuseVerdictMojo,       //
              CreateTabOptions as CreateTabOptionsMojo,             //
              DataTransferActionsBlockedNotice as DataTransferActionsBlockedNoticeMojo, //
@@ -80,6 +81,7 @@ import type {                                                   //
              AnnotatedPageData,                                 //
              CaptureRegionResult,                               //
              ConversationInfo,                                  //
+             ConversationStatus,                                //
              CounterAbuseVerdict,                               //
              CreateTabOptions,                                  //
              DataTransferActionsBlockedNotice,                  //
@@ -119,6 +121,7 @@ import type {                                                   //
 } from '../glic_api/glic_api.js';
 import {                           //
   ActuationLocality,               //
+  ConversationAttentionReason,     //
   DEFAULT_INNER_TEXT_BYTES_LIMIT,  //
   DEFAULT_PDF_SIZE_LIMIT,          //
   MicrophoneStatus,                //
@@ -1007,4 +1010,30 @@ export function scriptToolRejectionsFromClient(
     });
   }
   return result;
+}
+
+export function conversationStatusToMojo(status: ConversationStatus):
+    ConversationStatusMojo {
+  if (status.responding !== undefined) {
+    return {responding: {}};
+  }
+  if (status.needsAttention !== undefined) {
+    return {
+      needsAttention: {
+        reason: enumFromClient(
+            status.needsAttention.reason ??
+            ConversationAttentionReason.UNKNOWN),
+      },
+    };
+  }
+  if (status.responseReady !== undefined) {
+    return {responseReady: {}};
+  }
+  if (status.error !== undefined) {
+    return {error: {}};
+  }
+  if (status.idle === undefined) {
+    console.error('Invalid ConversationStatus', status);
+  }
+  return {idle: {}};
 }

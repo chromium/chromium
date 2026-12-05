@@ -16,6 +16,7 @@
 #include "base/scoped_multi_source_observation.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/glic/common/glic_instance_observer.h"
+#include "chrome/browser/glic/host/glic.mojom-forward.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/public/glic_instance_id.h"
 #include "chrome/browser/glic/public/service/glic_activity_manager.h"
@@ -69,6 +70,9 @@ class GlicActivityManagerImpl : public GlicActivityManager,
       std::optional<std::string> preview_snippet);
   void OnInstanceVisibilityChanged(const GlicInstance& instance) override;
   void OnInstanceConversationRegistered(const GlicInstance& instance) override;
+  void OnInstanceConversationStatusChanged(
+      const GlicInstance& instance,
+      const mojom::ConversationStatus& status) override;
   void OnInstanceResponseStarted(const GlicInstance& instance) override;
   void OnInstanceResponseStopped(const GlicInstance& instance,
                                  mojom::ResponseStopCause cause) override;
@@ -137,6 +141,7 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   std::optional<std::string> GetTaskConversationId(actor::TaskId task_id) const;
   void CleanupActorTaskTracking(actor::TaskId task_id);
   bool DetachOrEraseActorTask(actor::TaskId task_id);
+  void DetachTerminalActorTaskForConversation(const GlicInstance& instance);
   bool MigrateStandaloneTasksToConversations();
   void SyncActiveActorTaskForConversation(const GlicInstance& instance);
 
@@ -150,6 +155,12 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   // Per-instance conversation activity state (including state buffered before
   // RegisterConversation assigns a conversation_id).
   base::flat_map<InstanceId, InstanceActivityState> instance_activity_states_;
+
+  // Instances whose web client reports explicit `ConversationStatus` updates.
+  // For these instances, legacy metrics hooks (`OnInstanceResponseStarted` /
+  // `OnInstanceResponseStopped`) are ignored so they cannot race with or
+  // overwrite explicit conversation status transitions.
+  absl::flat_hash_set<InstanceId> instances_with_explicit_status_;
 
   // Last known title per conversation, preserved across attached actor tasks
   // so task fallback titles and post-task idle states stay populated.

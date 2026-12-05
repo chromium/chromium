@@ -42,6 +42,7 @@
 #include "chrome/browser/glic/host/context/glic_sharing_manager_impl.h"
 #include "chrome/browser/glic/host/context/glic_sharing_utils.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_skills_manager_impl.h"
 #include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
@@ -947,6 +948,15 @@ void GlicInstanceImpl::OnUserInputSubmitted(mojom::WebClientMode mode,
   // controller and I think it makes more sense for it to get that signal from
   // sharing manager instead of going through the keyed service.
   service_->OnUserInputSubmitted(mode);
+}
+
+void GlicInstanceImpl::OnConversationStatusChanged(
+    mojom::ConversationStatusPtr status) {
+  if (!status) {
+    return;
+  }
+  observers_.Notify(&GlicInstanceObserver::OnInstanceConversationStatusChanged,
+                    *this, *status);
 }
 
 void GlicInstanceImpl::OnResponseStarted() {

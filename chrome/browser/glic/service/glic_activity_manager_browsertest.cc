@@ -8,6 +8,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -105,6 +106,15 @@ class GlicActivityManagerBrowserTest : public GlicBrowserTest {
               window.client.browser.getMetrics().onTurnCompleted(0, 100);
             )js",
                                client_stop_cause));
+  }
+
+  [[nodiscard]] testing::AssertionResult UpdateConversationStatusInClient(
+      GlicInstanceImpl* instance,
+      std::string_view status_js) {
+    return content::ExecJs(
+        instance->host().web_client_contents(),
+        base::StrCat({"window.client.browser.updateConversationStatus(",
+                      status_js, ");"}));
   }
 
  private:
@@ -565,6 +575,74 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
   EXPECT_EQ(unbound_items[0]->key.id, "conv_floaty");
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+IN_PROC_BROWSER_TEST_F(
+    GlicActivityManagerBrowserTest,
+    UpdateConversationStatusDrivesNeedsAttentionAndIdleFromWebClient) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_TRUE(
+      RegisterConversationInClient(instance, "conv_plan", "Book Tickets"));
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_plan"};
+
+  // Start responding, then transition to needsAttention (CONFIRMATION = 1).
+  ASSERT_TRUE(UpdateConversationStatusInClient(instance, "{responding: {}}"));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        auto it = activity_manager().activities().find(key);
+        return it != activity_manager().activities().end() &&
+               it->second.state == GlicActivityState::kInProgress;
+      },
+      true));
+
+  ASSERT_TRUE(UpdateConversationStatusInClient(
+      instance, "{needsAttention: {reason: 1}}"));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        auto it = activity_manager().activities().find(key);
+        return it != activity_manager().activities().end() &&
+               it->second.state == GlicActivityState::kNeedsAttention;
+      },
+      true));
+  EXPECT_EQ(activity_manager().GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kNeedsAttention);
+
+  // Legacy onResponseStopped() from metrics must not clobber needsAttention.
+  // Flush the Mojo pipe via onTurnCompleted() so OnInstanceResponseStopped()
+  // has been processed on the UI thread before asserting.
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(NotifyUserInputSubmittedInClient(instance));
+  ASSERT_TRUE(NotifyResponseStoppedInClient(instance));
+  ASSERT_TRUE(content::ExecJs(
+      instance->host().web_client_contents(),
+      "window.client.browser.getMetrics().onTurnCompleted(0, 100);"));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return histogram_tester.GetBucketCount("Glic.Turn.Duration.Default",
+                                               100);
+      },
+      1));
+  EXPECT_EQ(activity_manager().activities().at(key).state,
+            GlicActivityState::kNeedsAttention);
+  EXPECT_EQ(activity_manager().GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kNeedsAttention);
+
+  // Transitioning to idle (e.g., local card dismissal) clears attention.
+  ASSERT_TRUE(UpdateConversationStatusInClient(instance, "{idle: {}}"));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        auto it = activity_manager().activities().find(key);
+        return it != activity_manager().activities().end() &&
+               it->second.state == GlicActivityState::kIdle;
+      },
+      true));
+  EXPECT_EQ(activity_manager().GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kDefault);
+}
 
 }  // namespace
 }  // namespace glic

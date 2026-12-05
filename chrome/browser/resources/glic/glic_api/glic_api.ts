@@ -44,6 +44,8 @@ export import CloseAuthTabOptions = generated.CloseAuthTabOptions;
 export import CloseAuthTabResponse = generated.CloseAuthTabResponse;
 export import CloseSignInTabOptions = generated.CloseSignInTabOptions;
 export import ConversationInfo = generated.ConversationInfo;
+export import ConversationNeedsAttention = generated.ConversationNeedsAttention;
+export import ConversationStatus = generated.ConversationStatus;
 export import CounterAbuseVerdict = generated.CounterAbuseVerdict;
 export import CreateActorTabOptions = generated.CreateActorTabOptions;
 export import CreateSkillRequest = generated.CreateSkillRequest;
@@ -148,6 +150,8 @@ export import ClientCapabilities = generated.ClientCapabilities;
 export import ClientErrorDialogType = generated.ClientErrorDialogType;
 export import CloseAuthTabResult = generated.CloseAuthTabResult;
 export import CloseSignInTabResult = generated.CloseSignInTabResult;
+export import ConversationAttentionReason =
+    generated.ConversationAttentionReason;
 export import CreateTaskErrorReason = generated.CreateTaskErrorReason;
 export import CredentialType = generated.CredentialType;
 export import DataTransferAction = generated.DataTransferAction;
@@ -1401,6 +1405,12 @@ export declare interface GlicBrowserHost {
    *  - `UNKNOWN`: An unknown error occurred.
    */
   registerConversation?(info: ConversationInfo): Promise<void>;
+
+  /**
+   * Updates the live status of the active conversation in this instance (e.g.
+   * idle, responding, needing user attention, response ready, or error).
+   */
+  updateConversationStatus?(status: ConversationStatus): void;
 
   /**
    * Returns an observable that emits when additional context is available.

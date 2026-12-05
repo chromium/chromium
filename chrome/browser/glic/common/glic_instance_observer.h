@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_GLIC_COMMON_GLIC_INSTANCE_OBSERVER_H_
 
 #include "base/observer_list_types.h"
+#include "chrome/browser/glic/host/glic.mojom-forward.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "components/actor/core/task_id.h"
 
@@ -21,6 +22,9 @@ class GlicInstanceObserver : public base::CheckedObserver {
  public:
   virtual void OnInstanceVisibilityChanged(const GlicInstance& instance) {}
   virtual void OnInstanceConversationRegistered(const GlicInstance& instance) {}
+  virtual void OnInstanceConversationStatusChanged(
+      const GlicInstance& instance,
+      const mojom::ConversationStatus& status) {}
   virtual void OnInstanceResponseStarted(const GlicInstance& instance) {}
   virtual void OnInstanceResponseStopped(const GlicInstance& instance,
                                          mojom::ResponseStopCause cause) {}

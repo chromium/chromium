@@ -732,6 +732,7 @@ chromium-metrics-reviews@google.com.
   <int value="117" label="SubscribeToActionFirstSuggestions"/>
   <int value="118" label="SendTabToSelf"/>
   <int value="119" label="ReportScriptToolRejections"/>
+  <int value="120" label="UpdateConversationStatus"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/public/glic_api_metrics.h:GlicHostApiRequestId) -->

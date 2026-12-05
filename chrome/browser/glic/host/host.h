@@ -127,6 +127,9 @@ class Host : public GlicSharingManagerProvider {
         glic::mojom::ConversationInfoPtr info,
         mojom::WebClientHandler::RegisterConversationCallback callback) = 0;
 
+    virtual void OnConversationStatusChanged(
+        mojom::ConversationStatusPtr status) = 0;
+
     virtual void OnWebClientCleared() = 0;
     virtual void PrepareForOpen() = 0;
     virtual void OnUserInputSubmitted(mojom::WebClientMode mode,

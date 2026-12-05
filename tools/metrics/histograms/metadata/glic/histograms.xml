@@ -133,6 +133,7 @@ chromium-metrics-reviews@google.com.
   <variant name="UnpinTabs"/>
   <variant name="UnsubscribeFromZoomLevel"/>
   <variant name="UpdateActorTaskStepProgress"/>
+  <variant name="UpdateConversationStatus"/>
   <variant name="UpdateSkill"/>
   <variant name="WebClientCreated"/>
   <variant name="WebClientInitialized"/>

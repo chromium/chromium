@@ -1626,6 +1626,10 @@ interface WebClientHandler {
   RegisterConversation(ConversationInfo info)
       => (RegisterConversationErrorReason? error_reason);
 
+  // Updates the live status of the active conversation in this instance
+  // (e.g., idle, responding, needing user attention, response ready, or error).
+  UpdateConversationStatus(ConversationStatus status);
+
   // Called when the user has completed the onboarding flow.
   SetOnboardingCompleted();
 
@@ -2911,4 +2915,44 @@ union ActuationLocalityState {
   mojo_base.mojom.Empty not_local;
   // An active local actuation task is running on a live tab in this profile.
   LocalActuationTab local_tab;
+};
+
+// @generate glic_api
+// Reason why a conversation requires user attention.
+[Stable, Extensible]
+enum ConversationAttentionReason {
+  // Unspecified or unknown attention reason.
+  [Default] kUnknown = 0,
+  // Waiting for user confirmation or plan approval (e.g., Start task card).
+  kConfirmation = 1,
+  // Waiting for user clarification or structured elicitation input.
+  kClarification = 2,
+  // Waiting for user authorization or sign-in.
+  kAuthorization = 3,
+};
+
+// @generate glic_api
+// Details for a conversation that requires user attention.
+struct ConversationNeedsAttention {
+  // @glic_optional
+  ConversationAttentionReason reason;
+};
+
+// @generate glic_api
+// Live status of a Glic conversation.
+//
+// This is a union, only one arm is active. More arms may be added in future
+// versions.
+union ConversationStatus {
+  // No active turn or pending user action (initial, history-loaded, cancelled,
+  // or locally dismissed).
+  mojo_base.mojom.Empty idle;
+  // Model is actively working / streaming a response.
+  mojo_base.mojom.Empty responding;
+  // Conversation is blocked awaiting user input or confirmation.
+  ConversationNeedsAttention needs_attention;
+  // Turn completed with a response ready for the user.
+  mojo_base.mojom.Empty response_ready;
+  // Turn failed with an error.
+  mojo_base.mojom.Empty error;
 };

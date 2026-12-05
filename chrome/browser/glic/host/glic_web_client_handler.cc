@@ -493,6 +493,11 @@ class GlicWebClientHandler
                                                     std::move(callback));
   }
 
+  void UpdateConversationStatus(mojom::ConversationStatusPtr status) override {
+    LogApiRequest(GlicHostApiRequestId::kUpdateConversationStatus);
+    host().instance_delegate().OnConversationStatusChanged(std::move(status));
+  }
+
   void OpenLinkInPopup(const ::GURL& url,
                        int32_t popup_width,
                        int32_t popup_height) override {

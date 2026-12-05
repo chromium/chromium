@@ -367,6 +367,8 @@ class GlicInstanceImpl : public GlicInstance,
   void RegisterConversation(
       glic::mojom::ConversationInfoPtr info,
       mojom::WebClientHandler::RegisterConversationCallback callback) override;
+  void OnConversationStatusChanged(
+      mojom::ConversationStatusPtr status) override;
 
   void OnWebClientCleared() override;
   void PrepareForOpen() override;

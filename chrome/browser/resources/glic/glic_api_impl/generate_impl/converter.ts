@@ -48,6 +48,7 @@ export const TYPE_MAPPINGS: Record<string, string> = {
   'gfx.mojom.Rect': 'Rect',
   'gfx.mojom.Point': 'Point',
   'mojo_base.mojom.Time': 'Date',
+  'mojo_base.mojom.Empty': '{}',
 };
 
 export const STRINGLIKE_ID_RE = /(tab|window)(_i|I)d$/;
@@ -294,6 +295,9 @@ export class MojomModel {
     let mappedType = typeStr;
     if (typeStr in typeMappings) {
       mappedType = typeMappings[typeStr]!;
+      if (mappedType === '{}') {
+        return mappedType;
+      }
     } else {
       const parts = typeStr.split('.');
       mappedType = parts[parts.length - 1]!;

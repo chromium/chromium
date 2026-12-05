@@ -222,7 +222,7 @@ void GlicActivityManagerImpl::OnInstanceConversationRegistered(
                                       .is_currently_visible = true});
 }
 
-void GlicActivityManagerImpl::OnInstanceResponseStarted(
+void GlicActivityManagerImpl::DetachTerminalActorTaskForConversation(
     const GlicInstance& instance) {
   if (auto conv_id = instance.conversation_id(); conv_id && !conv_id->empty()) {
     GlicActivityKey key{GlicActivityType::kConversationResponse, *conv_id};
@@ -237,6 +237,45 @@ void GlicActivityManagerImpl::OnInstanceResponseStarted(
       it->second.task_id.reset();
     }
   }
+}
+
+void GlicActivityManagerImpl::OnInstanceConversationStatusChanged(
+    const GlicInstance& instance,
+    const mojom::ConversationStatus& status) {
+  instances_with_explicit_status_.insert(instance.id());
+  switch (status.which()) {
+    case mojom::ConversationStatus::Tag::kIdle:
+      ResetInstanceActivityToIdle(instance);
+      break;
+    case mojom::ConversationStatus::Tag::kResponding:
+      DetachTerminalActorTaskForConversation(instance);
+      OnInstanceActivityStateChanged(instance, GlicActivityState::kInProgress,
+                                     std::nullopt);
+      break;
+    case mojom::ConversationStatus::Tag::kNeedsAttention:
+      SyncActiveActorTaskForConversation(instance);
+      OnInstanceActivityStateChanged(
+          instance, GlicActivityState::kNeedsAttention, std::nullopt);
+      break;
+    case mojom::ConversationStatus::Tag::kResponseReady:
+      SyncActiveActorTaskForConversation(instance);
+      OnInstanceActivityStateChanged(instance, GlicActivityState::kCompleted,
+                                     std::nullopt);
+      break;
+    case mojom::ConversationStatus::Tag::kError:
+      SyncActiveActorTaskForConversation(instance);
+      OnInstanceActivityStateChanged(instance, GlicActivityState::kFailed,
+                                     std::nullopt);
+      break;
+  }
+}
+
+void GlicActivityManagerImpl::OnInstanceResponseStarted(
+    const GlicInstance& instance) {
+  if (instances_with_explicit_status_.contains(instance.id())) {
+    return;
+  }
+  DetachTerminalActorTaskForConversation(instance);
   OnInstanceActivityStateChanged(instance, GlicActivityState::kInProgress,
                                  std::nullopt);
 }
@@ -244,6 +283,9 @@ void GlicActivityManagerImpl::OnInstanceResponseStarted(
 void GlicActivityManagerImpl::OnInstanceResponseStopped(
     const GlicInstance& instance,
     mojom::ResponseStopCause cause) {
+  if (instances_with_explicit_status_.contains(instance.id())) {
+    return;
+  }
   // Sync any active actor task for this conversation before recording the
   // response stop. ActorUiStateManager debounces state changes (e.g., an
   // elicitation moving a task into kWaitingOnUser) by 500ms, so without this
@@ -267,6 +309,7 @@ void GlicActivityManagerImpl::OnInstanceResponseStopped(
 
 void GlicActivityManagerImpl::OnInstanceWebClientCleared(
     const GlicInstance& instance) {
+  instances_with_explicit_status_.erase(instance.id());
   ResetInstanceActivityToIdle(instance);
 }
 
@@ -291,6 +334,7 @@ void GlicActivityManagerImpl::ResetInstanceActivityToIdle(
 
 void GlicActivityManagerImpl::ClearInstanceActivity(
     const GlicInstance& instance) {
+  instances_with_explicit_status_.erase(instance.id());
   instance_activity_states_.erase(instance.id());
   if (auto conv_id = instance.conversation_id()) {
     OnConversationDestroyed(*conv_id);
@@ -726,6 +770,7 @@ void GlicActivityManagerImpl::Shutdown() {
   instance_created_subscription_ = {};
   instance_observations_.RemoveAllObservations();
   actor_subscriptions_.clear();
+  instances_with_explicit_status_.clear();
   instance_activity_states_.clear();
   conversation_titles_.clear();
   tasks_notified_of_start_.clear();

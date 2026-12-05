@@ -54,6 +54,7 @@ import type {                                  //
              ChromeVersion,                    //
              ClientErrorDialogType,            //
              ConversationInfo,                 //
+             ConversationStatus,               //
              CounterAbuseVerdict,              //
              CreateTabOptions,                 //
              DataTransferActionsBlockedNotice, //
@@ -111,6 +112,7 @@ import {                                     //
   bitmapN32ToRGBAImage,                      //
   captureRegionResultToClient,               //
   conversationInfoFromClient,                //
+  conversationStatusToMojo,                  //
   conversionSettings,                        //
   counterAbuseVerdictFromClient,             //
   createTabOptionsFromClient,                //
@@ -853,6 +855,10 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
       throw new ErrorWithReasonImpl(
           'registerConversation', errorReason.valueOf());
     }
+  }
+
+  updateConversationStatus(status: ConversationStatus): void {
+    this.handler.updateConversationStatus(conversationStatusToMojo(status));
   }
 
   async getContextFromFocusedTab(options: TabContextOptions):
