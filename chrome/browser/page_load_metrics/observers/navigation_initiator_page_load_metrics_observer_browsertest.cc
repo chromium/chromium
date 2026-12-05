@@ -313,6 +313,11 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 2);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
@@ -355,6 +360,12 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 2);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP",
       0 /* kNoInstantLoad */, 1);
 }
 

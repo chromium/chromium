@@ -135,6 +135,11 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 2);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 0);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
@@ -186,6 +191,16 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
       4 /* kNoInstantLoadDiskCache */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll", 2);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      4 /* kNoInstantLoadDiskCache */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 0);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
@@ -249,6 +264,16 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
       1 /* kPrefetch */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll", 2);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      1 /* kPrefetch */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 0);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
@@ -298,6 +323,16 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
       2 /* kPrerender */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll", 2);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      2 /* kPrerender */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 0);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
@@ -370,6 +405,16 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
       3 /* kBFCache */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToSRP", 0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll", 3);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 2);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      3 /* kBFCache */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 0);
 
   // FCP and LCP are not recorded for the BFCache restore.
   histogram_tester.ExpectTotalCount(
@@ -429,6 +474,16 @@ IN_PROC_BROWSER_TEST_F(
       2 /* kPrerender */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll", 2);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      2 /* kPrerender */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 0);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."

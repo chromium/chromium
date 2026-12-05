@@ -123,6 +123,9 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
                                       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
                         0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
@@ -170,6 +173,9 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
                                       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
                         0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
@@ -194,6 +200,8 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectBucketCount("PreloadServingMetrics.Backward.All",
                                      3 /* kBFCache */, 1);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 3 /* kBFCache */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Backward", "ToAll",
                         3 /* kBFCache */);
   ExpectUsedInstantLoad(histogram_tester, "Backward", "ToSRP", std::nullopt);
@@ -259,6 +267,10 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest, NavigationWithSRP) {
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.SRP",
                                       0 /* kNoInstantLoad */, 1);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP",
+                        0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
                         0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP",
@@ -307,6 +319,8 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.SRP",
                                       1 /* kPrefetch */, 1);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 1 /* kPrefetch */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", 1 /* kPrefetch */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 1 /* kPrefetch */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", 1 /* kPrefetch */);
 }
@@ -385,6 +399,8 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest, NavigationWithPrefetch) {
                                       1 /* kPrefetch */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 1 /* kPrefetch */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 1 /* kPrefetch */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
@@ -464,6 +480,8 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
                                       1 /* kPrefetch */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 1 /* kPrefetch */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 1 /* kPrefetch */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
@@ -493,6 +511,10 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   histogram_tester.ExpectUniqueSample("PreloadServingMetrics.TestInitiator.SRP",
                                       0 /* kNoInstantLoad */, 1);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP",
+                        0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "TestInitiator", "ToAll",
                         0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "TestInitiator", "ToSRP",
@@ -585,6 +607,8 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
                                       2 /* kPrerender */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 2 /* kPrerender */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 2 /* kPrerender */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
 }
@@ -652,9 +676,63 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
                                       4 /* kNoInstantLoadDiskCache */, 1);
   histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
+                        4 /* kNoInstantLoadDiskCache */);
+  ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll",
                         4 /* kNoInstantLoadDiskCache */);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToSRP", std::nullopt);
+}
+
+// Verifies that `InitiatedByAll.{ToAll,ToSRP}` aggregates samples across
+// multiple navigation initiators.
+TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
+     RecordUsedInstantLoadAggregatesInitiatedByAll) {
+  base::HistogramTester histogram_tester;
+
+  page_load_metrics_internal::RecordPreloadServingMetricsByNavigationInitiator(
+      content::UsedInstantLoad::kNoInstantLoad,
+      /*is_served_by_disk_cache=*/false, "LinkClick", /*is_url_srp=*/false);
+  page_load_metrics_internal::RecordPreloadServingMetricsByNavigationInitiator(
+      content::UsedInstantLoad::kPrerender,
+      /*is_served_by_disk_cache=*/false, "OmniboxDefaultSearchEngine",
+      /*is_url_srp=*/true);
+  page_load_metrics_internal::RecordPreloadServingMetricsByNavigationInitiator(
+      content::UsedInstantLoad::kBFCache,
+      /*is_served_by_disk_cache=*/false, "Backward", /*is_url_srp=*/true);
+
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll", 3);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      2 /* kPrerender */, 1);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToAll",
+      3 /* kBFCache */, 1);
+
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP", 2);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP",
+      2 /* kPrerender */, 1);
+  histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByAll.ToSRP",
+      3 /* kBFCache */, 1);
+
+  ExpectUsedInstantLoad(histogram_tester, "LinkClick", "ToAll",
+                        0 /* kNoInstantLoad */);
+  ExpectUsedInstantLoad(histogram_tester, "LinkClick", "ToSRP", std::nullopt);
+  ExpectUsedInstantLoad(histogram_tester, "OmniboxDefaultSearchEngine", "ToAll",
+                        2 /* kPrerender */);
+  ExpectUsedInstantLoad(histogram_tester, "OmniboxDefaultSearchEngine", "ToSRP",
+                        2 /* kPrerender */);
+  ExpectUsedInstantLoad(histogram_tester, "Backward", "ToAll",
+                        3 /* kBFCache */);
+  ExpectUsedInstantLoad(histogram_tester, "Backward", "ToSRP",
+                        3 /* kBFCache */);
 }
 
 }  // namespace
