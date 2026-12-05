@@ -790,6 +790,7 @@ robolectric_binary("content_junit_tests") {
     "junit/src/org/chromium/content_public/browser/ViewFocusChangeSuppressionTest.java",
     "junit/src/org/chromium/content_public/browser/media/capture/ImageHandlerTest.java",
     "junit/src/org/chromium/content_public/browser/media/capture/ScreenCaptureTest.java",
+    "junit/src/org/chromium/content_public/browser/test/transit/WebPageUnitTest.java",
   ]
 
   deps = [
@@ -800,10 +801,12 @@ robolectric_binary("content_junit_tests") {
     "//base:base_junit_test_support",
     "//base:flagged_apis_java",
     "//base:tristate_java",
+    "//base/test:public_transit_java",
     "//cc/mojom:android_mojo_bindings_java",
     "//content/common:common_java",
     "//content/public/common:common_java",
     "//content/public/test/android:content_java_test_support",
+    "//content/public/test/android:content_transit_java",
     "//media/mojo/mojom:mojom_java",
     "//media/mojo/mojom:web_speech_recognition_java",
     "//mojo/public/java:base_java",

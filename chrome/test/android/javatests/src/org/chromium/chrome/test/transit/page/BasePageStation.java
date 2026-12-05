@@ -16,10 +16,12 @@ import org.chromium.base.TriStateUtils;
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.ConditionStatusWithResult;
 import org.chromium.base.test.transit.ConditionWithResult;
+import org.chromium.base.test.transit.ConditionalState;
 import org.chromium.base.test.transit.Element;
 import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.SimpleConditions;
+import org.chromium.base.test.transit.State;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.build.annotations.Nullable;
@@ -133,7 +135,7 @@ public class BasePageStation<HostActivity extends ChromeActivity>
     public static class Builder<PageT extends BasePageStation<? extends ChromeActivity>> {
         protected final Function<Config, PageT> mFactoryMethod;
         protected final Config mConfig;
-        private final List<Facility<? super PageT>> mFacilities = new ArrayList<>();
+        private final List<ConditionalState> mDefaultChildren = new ArrayList<>();
 
         public Builder(Function<Config, PageT> factoryMethod) {
             mFactoryMethod = factoryMethod;
@@ -282,7 +284,16 @@ public class BasePageStation<HostActivity extends ChromeActivity>
 
         /** Enter |facility| together with the Station, in the same Trip. */
         public Builder<PageT> withFacility(Facility<? super PageT> facility) {
-            mFacilities.add(facility);
+            mDefaultChildren.add(facility);
+            return this;
+        }
+
+        /**
+         * Enter |state| together with the Station in the same Trip, with the Station as its parent
+         * if it has none.
+         */
+        public Builder<PageT> withState(State state) {
+            mDefaultChildren.add(state);
             return this;
         }
 
@@ -294,8 +305,8 @@ public class BasePageStation<HostActivity extends ChromeActivity>
         @Deprecated
         public PageT build() {
             PageT page = mFactoryMethod.apply(mConfig);
-            for (Facility<? super PageT> facility : mFacilities) {
-                page.declareDefaultChild(facility);
+            for (ConditionalState child : mDefaultChildren) {
+                page.declareDefaultChild(child);
             }
             return page;
         }

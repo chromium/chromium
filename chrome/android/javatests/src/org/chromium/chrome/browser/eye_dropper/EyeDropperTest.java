@@ -35,7 +35,7 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPageFacility;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 
 import java.util.concurrent.TimeoutException;
@@ -51,20 +51,20 @@ public class EyeDropperTest {
 
     private static final String TEST_FILE = "/chrome/test/data/android/eyedropper.html";
 
-    private static class EyeDropperPageFacility extends WebPageFacility {
+    private static class EyeDropperPage extends WebPage {
         public final HtmlElement openEyeDropperButton = declareHtmlElement("#open_eyedropper");
     }
 
     private WebContents mWebContents;
-    private EyeDropperPageFacility mEyeDropperFacility;
+    private EyeDropperPage mEyeDropperPage;
 
     @Before
     public void setUp() {
         String url = mActivityTestRule.getTestServer().getURL(TEST_FILE);
-        mEyeDropperFacility = new EyeDropperPageFacility();
+        mEyeDropperPage = new EyeDropperPage();
         WebPageStation pageStation =
                 mActivityTestRule.startOnPage(
-                        url, WebPageStation.newBuilder().withFacility(mEyeDropperFacility));
+                        url, WebPageStation.newBuilder().withState(mEyeDropperPage));
         mWebContents = pageStation.webContentsElement.value();
     }
 
@@ -112,7 +112,7 @@ public class EyeDropperTest {
                                 activityResult,
                                 /* block= */ true);
         try {
-            mEyeDropperFacility
+            mEyeDropperPage
                     .openEyeDropperButton
                     .clickTo()
                     .waitFor(lastResultMatches(Matchers.is("\"selected: #ff0000\"")));
