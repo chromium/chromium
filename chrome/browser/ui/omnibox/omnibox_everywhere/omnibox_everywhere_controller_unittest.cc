@@ -17,6 +17,7 @@
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/background/omnibox_everywhere/omnibox_everywhere_background_mode_manager.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -25,6 +26,8 @@
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
+#include "chrome/browser/status_icons/status_icon.h"
+#include "chrome/browser/status_icons/status_tray.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
@@ -1636,4 +1639,54 @@ TEST_F(OmniboxEverywhereControllerTest,
       omnibox_everywhere::prefs::kOmniboxEverywhereBackgroundMode));
   EXPECT_FALSE(local_state->GetBoolean(
       omnibox_everywhere::prefs::kOmniboxEverywhereLaunchOnStartup));
+}
+
+TEST_F(OmniboxEverywhereControllerTest,
+       StatusIconUpdatesOnDefaultSearchEngineChange) {
+  class FakeStatusIcon : public StatusIcon {
+   public:
+    void SetImage(const gfx::ImageSkia& image) override { ++set_image_count_; }
+    void SetToolTip(const std::u16string& tool_tip) override {}
+    void DisplayBalloon(
+        const gfx::ImageSkia& icon,
+        const std::u16string& title,
+        const std::u16string& contents,
+        const message_center::NotifierId& notifier_id) override {}
+    void UpdatePlatformContextMenu(StatusIconMenuModel* menu) override {}
+
+    int set_image_count() const { return set_image_count_; }
+
+   private:
+    int set_image_count_ = 0;
+  };
+
+  class FakeStatusTray : public StatusTray {
+   public:
+    std::unique_ptr<StatusIcon> CreatePlatformStatusIcon(
+        StatusIconType type,
+        const gfx::ImageSkia& image,
+        const std::u16string& tool_tip) override {
+      return std::make_unique<FakeStatusIcon>();
+    }
+  };
+
+  TestingBrowserProcess::GetGlobal()->SetStatusTray(
+      std::make_unique<FakeStatusTray>());
+  {
+    omnibox_everywhere::OmniboxEverywhereController controller;
+    controller.SetTargetProfile(profile_.get());
+
+    auto* status_icon = static_cast<FakeStatusIcon*>(
+        controller.background_mode_manager()->status_icon_for_testing());
+    ASSERT_NE(status_icon, nullptr);
+
+    const int count_before = status_icon->set_image_count();
+    SetDefaultSearchProvider(false);
+    const int count_after_other = status_icon->set_image_count();
+    EXPECT_GT(count_after_other, count_before);
+
+    SetDefaultSearchProvider(true);
+    EXPECT_GT(status_icon->set_image_count(), count_after_other);
+  }
+  TestingBrowserProcess::GetGlobal()->SetStatusTray(nullptr);
 }

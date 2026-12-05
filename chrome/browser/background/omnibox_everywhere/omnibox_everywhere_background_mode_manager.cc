@@ -109,15 +109,14 @@ void OmniboxEverywhereBackgroundModeManager::SetProfile(Profile* profile) {
     return;
   }
   profile_ = profile;
-  template_url_service_observation_.Reset();
   if (profile_) {
-    if (TemplateURLService* template_url_service =
-            TemplateURLServiceFactory::GetForProfile(profile_)) {
-      template_url_service_observation_.Observe(template_url_service);
-    }
-    OnTemplateURLServiceChanged();
+    UpdateStatusIconImage();
   }
   OnPrefChanged();
+}
+
+void OmniboxEverywhereBackgroundModeManager::OnDefaultSearchEngineChanged() {
+  UpdateStatusIconImage();
 }
 
 void OmniboxEverywhereBackgroundModeManager::Reset() {
@@ -303,8 +302,9 @@ gfx::ImageSkia OmniboxEverywhereBackgroundModeManager::GetStatusIconImage()
 #if BUILDFLAG(IS_WIN)
   for_dark_background = taskbar_theme_watcher_.in_dark_mode();
 #endif
-  return GetOmniboxEverywhereIcon(template_url_service_observation_.GetSource(),
-                                  for_dark_background);
+  const TemplateURLService* template_url_service =
+      profile_ ? TemplateURLServiceFactory::GetForProfile(profile_) : nullptr;
+  return GetOmniboxEverywhereIcon(template_url_service, for_dark_background);
 }
 
 void OmniboxEverywhereBackgroundModeManager::UpdateStatusIconImage() {
@@ -323,19 +323,12 @@ void OmniboxEverywhereBackgroundModeManager::UpdateStatusIconImage() {
 void OmniboxEverywhereBackgroundModeManager::UpdateStatusIconImageTemplate() {
   // Let macOS draw the monochrome loupe in the menu bar's color, e.g. white on
   // a dark menu bar.
-  status_icon_->SetImageTemplate(IsOmniboxEverywhereIconMonochrome(
-      template_url_service_observation_.GetSource()));
+  const TemplateURLService* template_url_service =
+      profile_ ? TemplateURLServiceFactory::GetForProfile(profile_) : nullptr;
+  status_icon_->SetImageTemplate(
+      IsOmniboxEverywhereIconMonochrome(template_url_service));
 }
 #endif
-
-void OmniboxEverywhereBackgroundModeManager::OnTemplateURLServiceChanged() {
-  UpdateStatusIconImage();
-}
-
-void OmniboxEverywhereBackgroundModeManager::
-    OnTemplateURLServiceShuttingDown() {
-  template_url_service_observation_.Reset();
-}
 
 void OmniboxEverywhereBackgroundModeManager::
     UpdateVisibilityOfExitInContextMenu() {
