@@ -27,6 +27,7 @@
 class Profile;
 
 namespace actor {
+struct PointerSnapshot;
 class ToolRequest;
 }  // namespace actor
 
@@ -96,6 +97,12 @@ class ToolController {
                         ToolResponseCallback callback);
   // Only called if the get_pointer tool is enabled.
   void GetPointer(ToolResponseCallback callback);
+  // Answers a get_pointer call from `snapshots`, the ones made as the user
+  // spoke, or if there are none, from where the pointer is. `timer` was started
+  // when the call was.
+  void OnPointerSnapshotsReady(base::ElapsedTimer timer,
+                               ToolResponseCallback callback,
+                               std::vector<actor::PointerSnapshot> snapshots);
   // Answers a get_pointer call with `response`. `timer` was started when the
   // call was.
   void OnGetPointerDone(base::ElapsedTimer timer,

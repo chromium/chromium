@@ -1134,7 +1134,8 @@ TEST_F(TtcSessionControllerImplSpeakerVolumeTest,
   controller.RemoveObserver(&observer);
 }
 
-TEST_F(TtcSessionControllerImplTest, SpeechCaptureStartsSpeechMonitor) {
+TEST_F(TtcSessionControllerImplTest,
+       SpeechCaptureCreatesCacheAndStartsSpeechMonitor) {
   base::ScopedClosureRunner restore_locale(base::BindOnce(
       [](std::string locale) {
         TestingBrowserProcess::GetGlobal()->SetApplicationLocale(locale);
@@ -1151,9 +1152,10 @@ TEST_F(TtcSessionControllerImplTest, SpeechCaptureStartsSpeechMonitor) {
         });
   };
 
-  // Feature disabled: does not start speech monitoring.
+  // Feature disabled: does not create cache or start speech monitoring.
   {
     SessionControllerImpl controller(*service_);
+    EXPECT_FALSE(controller.pointer_snapshot_cache());
     raw_ptr<FakeSpeechSource> source = nullptr;
     controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
     controller.SetSessionLifecycle(SessionLifecycle::kLive);
@@ -1161,24 +1163,26 @@ TEST_F(TtcSessionControllerImplTest, SpeechCaptureStartsSpeechMonitor) {
   }
 
   // Feature enabled with speech_capture left at its default (false): does not
-  // start speech monitoring.
+  // create cache or start speech monitoring.
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeature(actor::kActorGetPointerTool);
     SessionControllerImpl controller(*service_);
+    EXPECT_FALSE(controller.pointer_snapshot_cache());
     raw_ptr<FakeSpeechSource> source = nullptr;
     controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
     controller.SetSessionLifecycle(SessionLifecycle::kLive);
     EXPECT_FALSE(source);
   }
 
-  // Feature enabled with speech_capture=true: starts on kLive and stops on
-  // kFinished.
+  // Feature enabled with speech_capture=true: creates cache, starts on kLive,
+  // and stops on kFinished.
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeatureWithParameters(
         actor::kActorGetPointerTool, {{"speech_capture", "true"}});
     SessionControllerImpl controller(*service_);
+    EXPECT_TRUE(controller.pointer_snapshot_cache());
     raw_ptr<FakeSpeechSource> source = nullptr;
     controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
     controller.SetSessionLifecycle(SessionLifecycle::kLive);

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ttc/core/tool_controller.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -33,6 +34,7 @@
 #include "chrome/browser/actor/tools/find_and_highlight_tool_request.h"
 #include "chrome/browser/actor/tools/gemini_panel_tool_request.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
 #include "chrome/browser/actor/tools/history_tool_request.h"
 #include "chrome/browser/actor/tools/media_control_tool_request.h"
@@ -61,6 +63,7 @@
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/get_pointer_tool.h"
 #include "chrome/browser/ttc/core/open_url_policy.h"
+#include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -753,24 +756,58 @@ void ToolController::GetPointer(ToolResponseCallback callback) {
   callback = base::BindOnce(&ToolController::OnGetPointerDone,
                             weak_factory_.GetWeakPtr(), base::ElapsedTimer(),
                             std::move(callback));
-  std::vector<actor::PointerLocation> locations =
-      ResolvePointerLocations(*session_controller_);
+  if (PointerSnapshotCache* cache =
+          session_controller_->pointer_snapshot_cache()) {
+    // This waits for the captures of words just spoken, if any are under way.
+    cache->TakeSnapshots(base::BindOnce(
+        &ToolController::OnPointerSnapshotsReady, weak_factory_.GetWeakPtr(),
+        base::ElapsedTimer(), std::move(callback)));
+    return;
+  }
+  OnPointerSnapshotsReady(base::ElapsedTimer(), std::move(callback),
+                          /*snapshots=*/{});
+}
+
+void ToolController::OnPointerSnapshotsReady(
+    base::ElapsedTimer timer,
+    ToolResponseCallback callback,
+    std::vector<actor::PointerSnapshot> snapshots) {
+  // Ending the session clears the snapshot cache, which answers a call that
+  // was waiting on it with no snapshots. Nothing is captured for a session
+  // that has ended.
+  if (session_controller_->GetSessionLifecycle() ==
+      SessionLifecycle::kFinished) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kActionsCancelled));
+    return;
+  }
   // The tool's description follows the same param.
   const actor::GetPointerResultOptions options{
       .use_selection = actor::kActorGetPointerToolUseSelection.Get()};
-  // Whether the user has selected something is only known once the page is
-  // captured.
-  if (locations.empty() && !options.use_selection) {
-    std::move(callback).Run(ToolResponse::Success(
-        base::DictValue().Set("status", "no_active_pointer")));
-    return;
+  std::vector<actor::PointerLocation> locations;
+  if (snapshots.empty()) {
+    locations = ResolvePointerLocations(*session_controller_);
+    // Whether the user has selected something is only known once the page is
+    // captured.
+    if (locations.empty() && !options.use_selection) {
+      std::move(callback).Run(ToolResponse::Success(
+          base::DictValue().Set("status", "no_active_pointer")));
+      return;
+    }
   }
+  // The wait for the snapshots and the capture of the page, which is made if
+  // there are none, share one timeout: the call takes no longer for having
+  // waited.
+  const base::TimeDelta capture_timeout = std::max(
+      base::TimeDelta(),
+      actor::kActorGetPointerToolCaptureTimeout.Get() - timer.Elapsed());
   PerformActionOnTrackedContents(
-      [&locations, &options](actor::ActorSurfaceHandle actor_surface_handle)
+      [&locations, &options, &snapshots,
+       capture_timeout](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::GetPointerToolRequest>(
             actor_surface_handle, std::move(locations), options,
-            actor::kActorGetPointerToolCaptureTimeout.Get());
+            capture_timeout, std::move(snapshots));
       },
       std::move(callback));
 }

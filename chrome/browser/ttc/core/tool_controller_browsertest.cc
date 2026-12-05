@@ -64,9 +64,12 @@
 #include "chrome/browser/translate/translate_test_utils.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/get_pointer_tool.h"
+#include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
 #include "chrome/browser/ttc/core/pointer_tracker.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
+#include "chrome/browser/ttc/core/speech/fake_speech_source.h"
+#include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_core_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
@@ -3208,12 +3211,9 @@ class ToolControllerGetPointerBrowserTest : public ToolControllerBrowserTest {
     return embedded_https_test_server().GetURL("example.com", "/title1.html");
   }
 
-  // Presses the mouse on the middle of the element that `selector` selects,
-  // calls get_pointer, and returns the text of the node that it found there.
-  // If any of that fails, or no node with text is found, fails the test with
-  // the reason and returns nothing.
-  std::string PointAtAndGetNodeText(SessionControllerImpl& controller,
-                                    std::string_view selector) {
+  // Returns the center of the element matching `selector` in visual viewport
+  // DIPs, or nullopt if evaluation fails.
+  std::optional<gfx::Point> ElementCenterDip(std::string_view selector) {
     // From the layout viewport's CSS pixels to the visual viewport's DIPs,
     // however the page is zoomed, scaled and panned.
     const content::EvalJsResult center = content::EvalJs(
@@ -3232,13 +3232,26 @@ class ToolControllerGetPointerBrowserTest : public ToolControllerBrowserTest {
         !center.ExtractList()[0].is_int() ||
         !center.ExtractList()[1].is_int()) {
       ADD_FAILURE() << "No position for " << selector << ": " << center;
+      return std::nullopt;
+    }
+    return gfx::Point(center.ExtractList()[0].GetInt(),
+                      center.ExtractList()[1].GetInt());
+  }
+
+  // Presses the mouse on the middle of the element that `selector` selects,
+  // calls get_pointer, and returns the text of the node that it found there.
+  // If any of that fails, or no node with text is found, fails the test with
+  // the reason and returns nothing.
+  std::string PointAtAndGetNodeText(SessionControllerImpl& controller,
+                                    std::string_view selector) {
+    const std::optional<gfx::Point> center = ElementCenterDip(selector);
+    if (!center) {
       return std::string();
     }
     // So that the press is the only place the session has seen the pointer:
     // the machine's own pointer may be over the window.
     controller.pointer_tracker()->Clear();
-    PressAt(gfx::Point(center.ExtractList()[0].GetInt(),
-                       center.ExtractList()[1].GetInt()));
+    PressAt(*center);
     base::test::TestFuture<ToolResponse> future;
     CallGetPointer(controller, future);
     ToolResponse response = future.Take();
@@ -3542,6 +3555,301 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
       response, actor::mojom::ActionResultCode::kScreenshotCapturePageChanged);
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kPageChanged, 1);
+}
+
+class ToolControllerGetPointerSpeechCaptureBrowserTest
+    : public ToolControllerGetPointerBrowserTest {
+ public:
+  ToolControllerGetPointerSpeechCaptureBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        actor::kActorGetPointerTool,
+        {{"speech_capture", "true"}, {"speech_lag", "0ms"}});
+  }
+
+ protected:
+  // Starts a live session with a FakeSpeechSource and loads a page split into
+  // #left ("Left") and #right ("Right") buttons.
+  SessionControllerImpl* StartSpeechSession(
+      raw_ptr<FakeSpeechSource>* out_source) {
+    SessionControllerImpl* controller = StartSessionAt(PageWithText());
+    if (!controller) {
+      return nullptr;
+    }
+    controller->SetSpeechSourceFactoryForTesting(base::BindLambdaForTesting(
+        [out_source]() -> std::unique_ptr<SpeechSource> {
+          auto source = std::make_unique<FakeSpeechSource>();
+          *out_source = source.get();
+          return source;
+        }));
+    controller->SetSessionLifecycle(SessionLifecycle::kLive);
+    if (!content::ExecJs(
+            web_contents(),
+            "document.head.insertAdjacentHTML('beforeend',"
+            "    `<meta name='viewport' content='width=device-width,"
+            "         initial-scale=1, minimum-scale=1'>`);"
+            "document.body.innerHTML = "
+            "\"<button id='left' style='position:fixed;left:0;top:0;"
+            "width:50%;height:100%'>Left</button>"
+            "<button id='right' style='position:fixed;left:50%;top:0;"
+            "width:50%;height:100%'>Right</button>\";")) {
+      return nullptr;
+    }
+    if (!base::test::RunUntil([&]() {
+          return content::EvalJs(web_contents(), "visualViewport.scale")
+                     .ExtractDouble() == 1.0;
+        })) {
+      return nullptr;
+    }
+    controller->pointer_tracker()->Clear();
+    return controller;
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Saying "this" captures where the pointer was at that word, so moving the
+// pointer elsewhere before get_pointer runs still reports the first spot.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       CapturesWordSnapshotBeforePointerMovesAway) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+  ASSERT_TRUE(source->is_started());
+  ASSERT_TRUE(controller->pointer_snapshot_cache());
+
+  const std::optional<gfx::Point> left = ElementCenterDip("#left");
+  const std::optional<gfx::Point> right = ElementCenterDip("#right");
+  ASSERT_TRUE(left);
+  ASSERT_TRUE(right);
+
+  PressAt(*left);
+  source->EmitHypothesis("what is this");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
+           1u;
+  }));
+
+  // Move and press elsewhere before the tool call arrives.
+  PressAt(*right);
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+
+  const base::DictValue& result = response.GetResult();
+  EXPECT_EQ(result.FindStr("status"), "ok");
+  EXPECT_TRUE(result.FindDict("crop_region"));
+  const base::ListValue* points = result.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindStr("word"), "this");
+  EXPECT_EQ(point.FindStr("kind"), "word");
+  EXPECT_EQ(point.FindStrByDottedPath("node.text"), "Left");
+  ASSERT_TRUE(response.visual_content());
+  EXPECT_FALSE(
+      gfx::JPEGCodec::Decode(response.visual_content()->image_data).isNull());
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
+}
+
+// Multiple deictic words in one turn are returned in spoken order with a
+// stacked image and no single crop_region.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       StacksMultipleWordSnapshotsInSpokenOrder) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+
+  const std::optional<gfx::Point> left = ElementCenterDip("#left");
+  const std::optional<gfx::Point> right = ElementCenterDip("#right");
+  ASSERT_TRUE(left);
+  ASSERT_TRUE(right);
+
+  PressAt(*left);
+  source->EmitHypothesis("compare this");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
+           1u;
+  }));
+
+  PressAt(*right);
+  source->EmitHypothesis("compare this with that");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
+           2u;
+  }));
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+
+  const base::DictValue& result = response.GetResult();
+  EXPECT_FALSE(result.contains("crop_region"));
+  const base::ListValue* points = result.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 2u);
+  EXPECT_EQ((*points)[0].GetDict().FindStr("word"), "this");
+  EXPECT_EQ((*points)[0].GetDict().FindStrByDottedPath("node.text"), "Left");
+  EXPECT_EQ((*points)[1].GetDict().FindStr("word"), "that");
+  EXPECT_EQ((*points)[1].GetDict().FindStrByDottedPath("node.text"), "Right");
+  ASSERT_TRUE(response.visual_content());
+  EXPECT_FALSE(
+      gfx::JPEGCodec::Decode(response.visual_content()->image_data).isNull());
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
+}
+
+// If a partial deictic word is retracted by a later hypothesis, get_pointer
+// falls back to the dwell/press answer.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       RetractedWordFallsBackToDwell) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+
+  const std::optional<gfx::Point> left = ElementCenterDip("#left");
+  const std::optional<gfx::Point> right = ElementCenterDip("#right");
+  ASSERT_TRUE(left);
+  ASSERT_TRUE(right);
+
+  PressAt(*left);
+  source->EmitHypothesis("what is this");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
+           1u;
+  }));
+
+  source->EmitHypothesis("what is the");
+  EXPECT_EQ(controller->pointer_snapshot_cache()->snapshot_count_for_testing(),
+            0u);
+
+  PressAt(*right);
+  base::HistogramTester histograms;
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+
+  const base::ListValue* points = response.GetResult().FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindStr("kind"), "press");
+  EXPECT_EQ(point.FindStrByDottedPath("node.text"), "Right");
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 1);
+}
+
+// The snapshots of a request are dropped once the model has finished a turn,
+// so that they are not used for the next request. They are kept when the user
+// interrupts the model, which continues the request.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       ModelFinishingTurnClearsSnapshots) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+  PointerSnapshotCache* cache = controller->pointer_snapshot_cache();
+  ASSERT_TRUE(cache);
+
+  const std::optional<gfx::Point> left = ElementCenterDip("#left");
+  ASSERT_TRUE(left);
+  PressAt(*left);
+  source->EmitHypothesis("what is this", /*is_final=*/true);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return cache->snapshot_count_for_testing() == 1u; }));
+
+  // The user interrupts the model. The model's reports that it was interrupted
+  // and that its turn is complete arrive once the user is already speaking,
+  // and must not drop what the user has pointed at since.
+  controller->OnSpeakerChanged(Speaker::kModel);
+  controller->OnSpeakerChanged(Speaker::kUser);
+  source->EmitHypothesis("and that", /*is_final=*/true);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return cache->snapshot_count_for_testing() == 2u; }));
+  controller->OnModelInterrupted();
+  controller->OnModelTurnComplete();
+  EXPECT_EQ(cache->snapshot_count_for_testing(), 2u);
+
+  // The model answers and finishes its turn, which ends the request.
+  controller->OnSpeakerChanged(Speaker::kModel);
+  controller->OnSpeakerChanged(Speaker::kIdle);
+  EXPECT_EQ(cache->snapshot_count_for_testing(), 0u);
+}
+
+// A get_pointer call that arrives while the capture for a word is still under
+// way waits for it, rather than answering from where the pointer is by then.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       WaitsForCaptureUnderWay) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+  PointerSnapshotCache* cache = controller->pointer_snapshot_cache();
+  ASSERT_TRUE(cache);
+
+  const std::optional<gfx::Point> left = ElementCenterDip("#left");
+  ASSERT_TRUE(left);
+  PressAt(*left);
+
+  base::HistogramTester histograms;
+  source->EmitHypothesis("what is this");
+  ASSERT_EQ(cache->pending_count_for_testing(), 1u);
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+
+  const base::ListValue* points = response.GetResult().FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindStr("word"), "this");
+  EXPECT_EQ(point.FindStr("kind"), "word");
+  EXPECT_EQ(point.FindStrByDottedPath("node.text"), "Left");
+  // The call made no capture of its own.
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
+}
+
+// Ending the session while a get_pointer call waits for a capture cancels the
+// call. It does not go on to capture the page for a session that has ended.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       EndingSessionCancelsWaitingCall) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+  PointerSnapshotCache* cache = controller->pointer_snapshot_cache();
+  ASSERT_TRUE(cache);
+
+  const std::optional<gfx::Point> left = ElementCenterDip("#left");
+  ASSERT_TRUE(left);
+  PressAt(*left);
+
+  base::HistogramTester histograms;
+  source->EmitHypothesis("what is this");
+  ASSERT_EQ(cache->pending_count_for_testing(), 1u);
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return cache->waiting_take_count_for_testing() == 1u; }));
+
+  // The session is destroyed soon after it ends, and the source with it.
+  source = nullptr;
+  cache = nullptr;
+  controller->EndSessionAsync();
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kActionsCancelled);
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !ttc_service().is_session_active(); }));
 }
 
 // The session's actor task is started with the session and stopped when it

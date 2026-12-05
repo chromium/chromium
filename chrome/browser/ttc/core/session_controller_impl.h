@@ -47,6 +47,7 @@ class Point;
 namespace ttc {
 
 class PointerInputObserver;
+class PointerSnapshotCache;
 class PointerTracker;
 class SessionInactivityDetector;
 class SessionSpeechMonitor;
@@ -138,6 +139,13 @@ class SessionControllerImpl : public SessionController,
   // get_pointer tool. Null unless actor::kActorGetPointerTool is enabled.
   PointerTracker* pointer_tracker() { return pointer_tracker_.get(); }
 
+  // Snapshots of where the user pointed as they spoke, for their current
+  // request: like `user_turn_start()`, they carry over when the user interrupts
+  // the model, and are dropped once the model has finished a turn. Null unless
+  // actor::kActorGetPointerTool and its speech_capture param are enabled.
+  PointerSnapshotCache* pointer_snapshot_cache() {
+    return pointer_snapshot_cache_.get();
+  }
   using SpeechSourceFactory =
       base::RepeatingCallback<std::unique_ptr<SpeechSource>()>;
   void SetSpeechSourceFactoryForTesting(SpeechSourceFactory factory);
@@ -198,10 +206,11 @@ class SessionControllerImpl : public SessionController,
   ToolController tool_controller_;
 
   // Both null unless actor::kActorGetPointerTool is enabled; the observer also
-  // while there are no voice-focused contents. The observer refers to the
-  // tracker, so it is declared after it.
+  // while there are no voice-focused contents. The observer and cache refer to
+  // the tracker, so they are declared after it.
   std::unique_ptr<PointerTracker> pointer_tracker_;
   std::unique_ptr<PointerInputObserver> pointer_input_observer_;
+  std::unique_ptr<PointerSnapshotCache> pointer_snapshot_cache_;
   SpeechSourceFactory speech_source_factory_for_testing_;
   base::TimeTicks user_turn_start_ = base::TimeTicks::Now();
   // Whether the model has yet to finish a turn since `user_turn_start_`. Until
@@ -237,7 +246,8 @@ class SessionControllerImpl : public SessionController,
   std::unique_ptr<SpeakerVolumeWarningDetector>
       speaker_volume_warning_detector_;
   // Created when the session goes live if speech-triggered capture is enabled
-  // on a platform with a SpeechSource.
+  // on a platform with a SpeechSource. Declared after `pointer_snapshot_cache_`
+  // because its callbacks bind `Unretained(pointer_snapshot_cache_.get())`.
   std::unique_ptr<SessionSpeechMonitor> speech_monitor_;
 
   // Never null. Declared after `hotl_manager_` and `observers_` so it

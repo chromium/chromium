@@ -18,6 +18,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/no_destructor.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/state_transitions.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
@@ -25,11 +26,13 @@
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/pointer_input_observer.h"
+#include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
 #include "chrome/browser/ttc/core/pointer_tracker.h"
 #include "chrome/browser/ttc/core/session_end_condition_detector.h"
 #include "chrome/browser/ttc/core/session_inactivity_detector.h"
@@ -94,6 +97,16 @@ PointerTracker::Config PointerTrackerConfigFromFeatureParams() {
   return config;
 }
 
+PointerSnapshotCache::Config PointerSnapshotCacheConfigFromFeatureParams() {
+  PointerSnapshotCache::Config config;
+  // The most snapshots that are kept for one get_pointer result.
+  constexpr int kMaxSnapshotsPerResult = 5;
+  config.max_snapshots = std::clamp(
+      actor::kActorGetPointerToolMaxSnapshots.Get(), 1, kMaxSnapshotsPerResult);
+  config.capture_timeout = actor::kActorGetPointerToolCaptureTimeout.Get();
+  return config;
+}
+
 std::string_view SessionEndReasonToString(
     SessionEndConditionDetector::Reason reason) {
   switch (reason) {
@@ -150,6 +163,11 @@ SessionControllerImpl::SessionControllerImpl(
   if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
     pointer_tracker_ = std::make_unique<PointerTracker>(
         PointerTrackerConfigFromFeatureParams());
+    if (actor::kActorGetPointerToolSpeechCapture.Get()) {
+      pointer_snapshot_cache_ = std::make_unique<PointerSnapshotCache>(
+          *pointer_tracker_, service.enterprise_policy_checker(),
+          PointerSnapshotCacheConfigFromFeatureParams());
+    }
   }
   voice_focused_contents_tracker_observation_.Observe(
       voice_focused_contents_tracker_.get());
@@ -263,6 +281,9 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
   } else if (session_lifecycle_ == SessionLifecycle::kFinished) {
     if (speech_monitor_) {
       speech_monitor_->Stop();
+    }
+    if (pointer_snapshot_cache_) {
+      pointer_snapshot_cache_->Clear();
     }
   }
 }
@@ -438,6 +459,15 @@ void SessionControllerImpl::OnSpeakerChanged(Speaker speaker) {
     // takes a turn, e.g. because the server took a noise for speech, the
     // request stays open and the user's next speech continues it.
     awaiting_model_turn_ = false;
+    // The snapshots of the words the user spoke belong to their request, so
+    // this is also where the ones that get_pointer did not take are dropped.
+    // They are not dropped when the model reports that it was interrupted or
+    // that its turn is complete: after an interruption those reports arrive
+    // once the user is already speaking, and would drop the snapshots of the
+    // words that interrupted the model.
+    if (pointer_snapshot_cache_) {
+      pointer_snapshot_cache_->OnTurnEnded();
+    }
   } else if (speaker_ == Speaker::kUser && !awaiting_model_turn_) {
     user_turn_start_ = base::TimeTicks::Now();
     awaiting_model_turn_ = true;
@@ -525,6 +555,9 @@ void SessionControllerImpl::OnVoiceFocusedContentsChanged(
                                         pointer_tracker_.get(), web_contents)
                                   : nullptr;
   }
+  if (pointer_snapshot_cache_) {
+    pointer_snapshot_cache_->SetWebContents(web_contents);
+  }
   conversation_->OnPageContextInvalidated();
 }
 
@@ -534,8 +567,7 @@ void SessionControllerImpl::SetSpeechSourceFactoryForTesting(
 }
 
 void SessionControllerImpl::MaybeStartSpeechMonitor() {
-  if (!base::FeatureList::IsEnabled(actor::kActorGetPointerTool) ||
-      !actor::kActorGetPointerToolSpeechCapture.Get() || !g_browser_process) {
+  if (!pointer_snapshot_cache_ || !g_browser_process) {
     return;
   }
   const std::string& locale = g_browser_process->GetApplicationLocale();
@@ -555,11 +587,13 @@ void SessionControllerImpl::MaybeStartSpeechMonitor() {
   if (!source) {
     return;
   }
-  // Word callbacks will be wired to the snapshot cache in a future CL.
   speech_monitor_ = std::make_unique<SessionSpeechMonitor>(
       *conversation_, std::move(source), locale,
-      actor::kActorGetPointerToolSpeechLag.Get(), base::DoNothing(),
-      base::DoNothing());
+      actor::kActorGetPointerToolSpeechLag.Get(),
+      base::BindRepeating(&PointerSnapshotCache::OnWordDetected,
+                          base::Unretained(pointer_snapshot_cache_.get())),
+      base::BindRepeating(&PointerSnapshotCache::OnWordRetracted,
+                          base::Unretained(pointer_snapshot_cache_.get())));
   speech_monitor_->Start();
 }
 
