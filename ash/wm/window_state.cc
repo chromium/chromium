@@ -29,6 +29,7 @@
 #include "ash/wm/float/float_controller.h"
 #include "ash/wm/pip/pip_controller.h"
 #include "ash/wm/pip/pip_positioner.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/snap_group/snap_group_controller.h"
 #include "ash/wm/splitview/split_view_constants.h"
 #include "ash/wm/splitview/split_view_controller.h"
@@ -634,6 +635,13 @@ void WindowState::OnWMEvent(const WMEvent* event) {
     }
   }
 
+  // Floating is disallowed while screen pinning is active, because
+  // `kShellWindowId_FloatContainer` stacks above the pinned window's container.
+  if (event->type() == WM_EVENT_FLOAT &&
+      Shell::Get()->screen_pinning_controller()->IsPinned()) {
+    return;
+  }
+
   if (event->type() == WM_EVENT_FLOAT ||
       (current_state_->GetType() == chromeos::WindowStateType::kFloated &&
        event->IsTransitionEvent())) {
@@ -867,12 +875,14 @@ WindowStateType WindowState::GetRestoreWindowState() const {
   // Floated state has a limitation of one floated window per desk. So if we try
   // to restore a window to floated state, and there is a existing floated
   // window on the desk, we do not float the window as doing so would unfloat
-  // the existing floated window.
-  if (IsMinimized() && restore_state == WindowStateType::kFloated) {
-    if (window_util::GetFloatedWindowForActiveDesk()) {
-      return IsTabletModeEnabled() ? GetWindowTypeOnMaximizable()
-                                   : WindowStateType::kNormal;
-    }
+  // the existing floated window. Restoring to the floated state is also
+  // disallowed while screen pinning is active, because
+  // `kShellWindowId_FloatContainer` stacks above the pinned window's container.
+  if (restore_state == WindowStateType::kFloated &&
+      ((IsMinimized() && window_util::GetFloatedWindowForActiveDesk()) ||
+       Shell::Get()->screen_pinning_controller()->IsPinned())) {
+    return IsTabletModeEnabled() ? GetWindowTypeOnMaximizable()
+                                 : WindowStateType::kNormal;
   }
 
   // Different with the restore behaviors in clamshell mode, a window can not be

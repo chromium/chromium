@@ -2399,6 +2399,33 @@ TEST_P(ClientControlledStateTestClamshellAndTablet, FloatWindow) {
   EXPECT_NE(kShellWindowId_FloatContainer, window()->parent()->GetId());
 }
 
+TEST_F(ClientControlledStateTest, NoFloatWhilePinned) {
+  window()->SetProperty(chromeos::kAppTypeKey, AppType::ARC_APP);
+  widget_delegate()->EnableFloat();
+  ASSERT_TRUE(chromeos::wm::CanFloatWindow(window()));
+
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+
+  const WindowFloatWMEvent float_event(
+      chromeos::FloatStartLocation::kBottomRight);
+  window_state()->OnWMEvent(&float_event);
+  EXPECT_NE(WindowStateType::kFloated, delegate()->new_state());
+
+  EXPECT_FALSE(
+      state()->EnterNextState(window_state(), WindowStateType::kFloated));
+  EXPECT_FALSE(window_state()->IsFloated());
+  EXPECT_NE(kShellWindowId_FloatContainer, window()->parent()->GetId());
+
+  pinned_window.reset();
+  EXPECT_TRUE(
+      state()->EnterNextState(window_state(), WindowStateType::kFloated));
+  EXPECT_TRUE(window_state()->IsFloated());
+  EXPECT_EQ(kShellWindowId_FloatContainer, window()->parent()->GetId());
+}
+
 TEST_P(ClientControlledStateTestClamshellAndTablet,
        DragOverviewWindowToSnapOneSide) {
   auto* const overview_controller = OverviewController::Get();

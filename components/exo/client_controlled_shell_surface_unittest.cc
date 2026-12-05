@@ -160,6 +160,35 @@ TEST_F(ClientControlledShellSurfaceTest, SetPinned) {
   EXPECT_FALSE(IsWidgetPinned(shell_surface->GetWidget()));
 }
 
+TEST_F(ClientControlledShellSurfaceTest, NoFloatWhilePinnedResetsPendingState) {
+  auto pinned_surface = exo::test::ShellSurfaceBuilder({256, 256})
+                            .BuildClientControlledShellSurface();
+  pinned_surface->SetPinned(chromeos::WindowPinType::kTrustedPinned);
+  pinned_surface->root_surface()->Commit();
+  ASSERT_TRUE(IsWidgetPinned(pinned_surface->GetWidget()));
+
+  auto shell_surface = exo::test::ShellSurfaceBuilder({256, 256})
+                           .BuildClientControlledShellSurface();
+  auto* window_state =
+      ash::WindowState::Get(shell_surface->GetWidget()->GetNativeWindow());
+  ASSERT_FALSE(window_state->IsFloated());
+
+  // Requesting float while another window is pinned is rejected and clears
+  // `pending_window_state_`.
+  shell_surface->SetFloatToLocation(chromeos::FloatStartLocation::kBottomRight);
+  shell_surface->root_surface()->Commit();
+  EXPECT_FALSE(window_state->IsFloated());
+
+  // Unpinning and committing an unrelated update must not retroactively float
+  // the window.
+  pinned_surface->SetRestored();
+  pinned_surface->root_surface()->Commit();
+  ASSERT_FALSE(IsWidgetPinned(pinned_surface->GetWidget()));
+
+  shell_surface->root_surface()->Commit();
+  EXPECT_FALSE(window_state->IsFloated());
+}
+
 TEST_F(ClientControlledShellSurfaceTest, SetSystemUiVisibility) {
   auto shell_surface = exo::test::ShellSurfaceBuilder({256, 256})
                            .BuildClientControlledShellSurface();

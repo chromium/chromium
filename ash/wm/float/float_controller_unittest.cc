@@ -24,6 +24,7 @@
 #include "ash/wm/desks/desk_mini_view.h"
 #include "ash/wm/desks/desks_test_api.h"
 #include "ash/wm/desks/desks_test_util.h"
+#include "ash/wm/desks/desks_util.h"
 #include "ash/wm/desks/overview_desk_bar_view.h"
 #include "ash/wm/float/float_test_api.h"
 #include "ash/wm/float/tablet_mode_float_window_resizer.h"
@@ -938,6 +939,56 @@ TEST_F(WindowFloatTest, PinnedWindow) {
   EXPECT_TRUE(floated_window->IsVisible());
 }
 
+// Tests that floating a window is disallowed while another window is pinned.
+TEST_F(WindowFloatTest, NoFloatWhilePinned) {
+  auto* float_controller = Shell::Get()->float_controller();
+  for (bool trusted : {false, true}) {
+    std::unique_ptr<aura::Window> window =
+        CreateWindowWithAppType(AppType::SYSTEM_APP);
+    std::unique_ptr<aura::Window> pinned_window =
+        CreateWindowWithAppType(AppType::SYSTEM_APP);
+    wm::ActivateWindow(pinned_window.get());
+    window_util::PinWindow(pinned_window.get(), trusted);
+
+    float_controller->SetFloat(window.get(),
+                               chromeos::FloatStartLocation::kBottomRight);
+    EXPECT_FALSE(WindowState::Get(window.get())->IsFloated());
+    EXPECT_TRUE(desks_util::BelongsToActiveDesk(window.get()));
+
+    // Minimizing and then requesting float must also keep `window` unfloated
+    // and hidden.
+    WindowState::Get(window.get())->Minimize();
+    EXPECT_FALSE(window->IsVisible());
+    float_controller->SetFloat(window.get(),
+                               chromeos::FloatStartLocation::kBottomRight);
+    EXPECT_FALSE(WindowState::Get(window.get())->IsFloated());
+    EXPECT_FALSE(window->IsVisible());
+
+    // Once unpinned, floating succeeds.
+    pinned_window.reset();
+    float_controller->SetFloat(window.get(),
+                               chromeos::FloatStartLocation::kBottomRight);
+    EXPECT_TRUE(WindowState::Get(window.get())->IsFloated());
+  }
+}
+
+// Tests that unminimizing a previously floated window while another window is
+// pinned restores it to the active desk instead of floating it.
+TEST_F(WindowFloatTest, NoRestoreToFloatWhilePinned) {
+  std::unique_ptr<aura::Window> window = CreateFloatedWindow();
+  WindowState::Get(window.get())->Minimize();
+  ASSERT_TRUE(WindowState::Get(window.get())->IsMinimized());
+
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+
+  WindowState::Get(window.get())->Unminimize();
+  EXPECT_FALSE(WindowState::Get(window.get())->IsFloated());
+  EXPECT_TRUE(desks_util::BelongsToActiveDesk(window.get()));
+}
+
 // Tests that there is no crash when trying to float an always on top window.
 // Regression test for b/279366443.
 TEST_F(WindowFloatTest, AlwaysOnTopWindow) {
@@ -1398,6 +1449,29 @@ TEST_F(TabletWindowFloatTest, ClamshellToTabletMagnetism) {
   Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
   EXPECT_TRUE(WindowState::Get(window.get())->IsFloated());
   CheckMagnetized(window.get(), FloatController::MagnetismCorner::kTopLeft);
+}
+
+// Tests that floating a window in tablet mode is disallowed while another
+// window is pinned.
+TEST_F(TabletWindowFloatTest, NoFloatWhilePinned) {
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+
+  std::unique_ptr<aura::Window> window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  std::unique_ptr<aura::Window> pinned_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::ActivateWindow(pinned_window.get());
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+
+  auto* float_controller = Shell::Get()->float_controller();
+  float_controller->SetFloat(window.get(),
+                             chromeos::FloatStartLocation::kBottomRight);
+  EXPECT_FALSE(WindowState::Get(window.get())->IsFloated());
+
+  pinned_window.reset();
+  float_controller->SetFloat(window.get(),
+                             chromeos::FloatStartLocation::kBottomRight);
+  EXPECT_TRUE(WindowState::Get(window.get())->IsFloated());
 }
 
 // Tests that the expected windows are animating duration a tablet <-> clamshell

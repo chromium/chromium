@@ -277,6 +277,12 @@ bool ClientControlledState::EnterNextState(WindowState* window_state,
   // been deleted.
   if (state_type_ == next_state_type || !delegate_)
     return false;
+  // Floating is disallowed while screen pinning is active, because
+  // `kShellWindowId_FloatContainer` stacks above the pinned window's container.
+  if (next_state_type == WindowStateType::kFloated &&
+      Shell::Get()->screen_pinning_controller()->IsPinned()) {
+    return false;
+  }
   WindowStateType previous_state_type = state_type_;
   state_type_ = next_state_type;
 

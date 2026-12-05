@@ -1312,9 +1312,12 @@ bool ClientControlledShellSurface::OnPreWidgetCommit() {
                                                pending_window_state_)) {
     client_controlled_state_->set_next_bounds_change_animation_type(
         animation_type);
+  } else {
+    pending_window_state_ = window_state->GetStateType();
+    state_changed_ = false;
   }
 
-  if (wasPip && !window_state->IsMinimized()) {
+  if (state_changed_ && wasPip && !window_state->IsMinimized()) {
     // Expanding PIP should end tablet split view (see crbug.com/941788).
     // Clamshell split view does not require special handling. We activate the
     // PIP window, and so overview ends, which means clamshell split view ends.
