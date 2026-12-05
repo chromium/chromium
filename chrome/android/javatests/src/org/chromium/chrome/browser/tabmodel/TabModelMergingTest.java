@@ -57,6 +57,7 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -599,11 +600,23 @@ public class TabModelMergingTest {
     @Feature({"TabPersistentStore", "MultiWindow"})
     @DisabledTest(message = "https://crbug.com/40755755")
     public void testMergingIncognitoTabs() {
-        // Incognito tabs must be fully loaded so that their tab states are written out.
-        ChromeTabUtils.fullyLoadUrlInNewTab(
-                InstrumentationRegistry.getInstrumentation(), mActivity1, TEST_URL_5, true);
-        ChromeTabUtils.fullyLoadUrlInNewTab(
-                InstrumentationRegistry.getInstrumentation(), mActivity2, TEST_URL_6, true);
+        // Incognito tabs must be fully loaded so that their tab states are written out. Wait with
+        // Conditions rather than hopping on to a Station, since mActivity1 is behind mActivity2
+        // (not RESUMED).
+        TabModel incognitoModel1 = mActivity1.getTabModelSelector().getModel(/* incognito= */ true);
+        Triggers.runOnUiThreadTo(
+                        () ->
+                                mActivity1
+                                        .getTabCreator(/* incognito= */ true)
+                                        .launchUrl(TEST_URL_5, TabLaunchType.FROM_CHROME_UI))
+                .reach(CtaPageStation.backgroundTabLoaded(incognitoModel1, TEST_URL_5));
+        TabModel incognitoModel2 = mActivity2.getTabModelSelector().getModel(/* incognito= */ true);
+        Triggers.runOnUiThreadTo(
+                        () ->
+                                mActivity2
+                                        .getTabCreator(/* incognito= */ true)
+                                        .launchUrl(TEST_URL_6, TabLaunchType.FROM_CHROME_UI))
+                .reach(CtaPageStation.backgroundTabLoaded(incognitoModel2, TEST_URL_6));
 
         // Save state.
         ThreadUtils.runOnUiThreadBlocking(

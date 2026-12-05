@@ -43,6 +43,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
 import org.chromium.chrome.test.transit.ChromeTriggers;
@@ -365,10 +366,20 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
 
     /** Outcome: a new background tab is added to this TabModel and loads |expectedUrl|. */
     public Outcome<Tab> backgroundTabLoaded(String expectedUrl) {
-        TabAddedCondition tabAdded = new TabAddedCondition(1, tabModelElement);
+        return backgroundTabLoaded(getTabModel(), expectedUrl);
+    }
+
+    /**
+     * Outcome: a new tab is added to |tabModel| and loads |expectedUrl|.
+     *
+     * <p>Doesn't need an active Station, e.g. for a window behind another one (not RESUMED).
+     */
+    public static Outcome<Tab> backgroundTabLoaded(TabModel tabModel, String expectedUrl) {
+        TabAddedCondition tabAdded = new TabAddedCondition(1, () -> tabModel);
         return Outcome.waitFor(
                         tabAdded,
-                        new PageLoadedCondition(tabAdded, TriStateUtils.from(mIsIncognito)),
+                        new PageLoadedCondition(
+                                tabAdded, TriStateUtils.from(tabModel.isOffTheRecord())),
                         new PageUrlCondition(is(expectedUrl), tabAdded))
                 .returning(tabAdded);
     }

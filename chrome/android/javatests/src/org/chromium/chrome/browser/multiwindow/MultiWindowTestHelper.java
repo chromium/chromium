@@ -46,6 +46,7 @@ public class MultiWindowTestHelper {
      * @param activity A current running activity that will handle the intent to start another
      *     activity.
      * @return The new {@link ChromeTabbedActivity2}.
+     * @see #createSecondChromeTabbedActivityWindow(Activity)
      */
     public static ChromeTabbedActivity2 createSecondChromeTabbedActivity(Activity activity) {
         return createSecondChromeTabbedActivity(activity, null);
@@ -61,8 +62,20 @@ public class MultiWindowTestHelper {
      * @param params {@link LoadUrlParams} used to create the launch intent. May be null if no
      *     params should be used when creating the activity.
      * @return The new {@link ChromeTabbedActivity2}.
+     * @see #createSecondChromeTabbedActivityWindow(Activity)
      */
     public static ChromeTabbedActivity2 createSecondChromeTabbedActivity(
+            Activity activity, @Nullable LoadUrlParams params) {
+        return (ChromeTabbedActivity2)
+                createSecondChromeTabbedActivityWindow(activity, params).getActivity();
+    }
+
+    /** Creates a {@link ChromeTabbedActivity2} and returns its active {@link CtaPageStation}. */
+    public static CtaPageStation createSecondChromeTabbedActivityWindow(Activity activity) {
+        return createSecondChromeTabbedActivityWindow(activity, null);
+    }
+
+    private static CtaPageStation createSecondChromeTabbedActivityWindow(
             Activity activity, @Nullable LoadUrlParams params) {
         // TODO(twellington): after there is test support for putting an activity into multi-window
         // mode, this should be changed to use the menu item for opening a new window.
@@ -88,15 +101,13 @@ public class MultiWindowTestHelper {
         }
 
         MultiWindowUtils.setOpenInOtherWindowIntentExtras(intent, activity, secondActivityClass);
-        return (ChromeTabbedActivity2)
-                newWindow(/* isIncognito= */ false, /* allowSubclasses= */ true)
-                        .after(
-                                Triggers.runTo(
-                                        () -> {
-                                            MultiInstanceManager.onMultiInstanceModeStarted();
-                                            activity.startActivity(intent);
-                                        }))
-                        .getActivity();
+        return newWindow(/* isIncognito= */ false, /* allowSubclasses= */ true)
+                .after(
+                        Triggers.runTo(
+                                () -> {
+                                    MultiInstanceManager.onMultiInstanceModeStarted();
+                                    activity.startActivity(intent);
+                                }));
     }
 
     /**

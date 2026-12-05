@@ -19,7 +19,6 @@ import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread
 import android.os.Build;
 
 import androidx.test.filters.LargeTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.jni_zero.JniPtr;
 import org.junit.Before;
@@ -200,11 +199,8 @@ public class TabModelMultiWindowTest {
     }
 
     private Tab createTab() {
-        return ChromeTabUtils.fullyLoadUrlInNewTab(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivityTestRule.getActivity(),
-                UrlConstants.ABOUT_URL,
-                /* incognito= */ false);
+        mPage = mPage.openWebPageInNewTab(UrlConstants.ABOUT_URL);
+        return mPage.getTab();
     }
 
     private List<Tab> createTabGroup(int numberOfTabs, TabModel tabModel) {
