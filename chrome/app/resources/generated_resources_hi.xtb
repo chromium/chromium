@@ -732,6 +732,7 @@
 <translation id="1798726622311813209">क्रेडिट और डेबिट कार्ड की जानकारी</translation>
 <translation id="1802687198411089702">पेज काम नहीं कर रहा है. आप इंतज़ार कर सकते हैं या बाहर निकल सकते हैं.</translation>
 <translation id="1803287124763873748">क्या आपको फ़ोन पर साइन इन करना है?</translation>
+<translation id="1803357771926359311">इससे, आपकी चैट के इतिहास या सेटिंग पर असर पड़ सकता है.</translation>
 <translation id="1803531841600994172">वह भाषा जिसमें अनुवाद करना है</translation>
 <translation id="1803703903842028149">क्रेडिट और डेबिट कार्ड और आईबीएएन</translation>
 <translation id="180441032496361123"><ph name="SEARCH_ENGINE_NAME" /> को चालू करने के लिए क्लिक करें</translation>
@@ -1714,6 +1715,7 @@
 <translation id="2871029453856004998">यह ऐप्लिकेशन खतरनाक हो सकता है. इसलिए, Google ने इसे ब्लॉक कर दिया है</translation>
 <translation id="2871733351037274014">पेजों को पहले से लोड करना</translation>
 <translation id="2871813825302180988">यह खाता पहले से ही इस डिवाइस पर उपयोग किया जा रहा है.</translation>
+<translation id="2872736500963950098">आपके संगठन ने 'Chrome में Gemini Enterprise' के लिए अपनी नीतियां अपडेट की हैं</translation>
 <translation id="2874939134665556319">पिछला ट्रैक</translation>
 <translation id="2875698561019555027">(Chrome गड़बड़ी पृष्‍ठ)</translation>
 <translation id="2876369937070532032">आपकी सुरक्षा को खतरा होने पर उन पेज के यूआरएल भेजे जाते हैं जिन पर आप Google के ज़रिए जाते हैं.</translation>
@@ -3335,6 +3337,7 @@
 <translation id="4593021220803146968"><ph name="URL" /> पर &amp;जाएं</translation>
 <translation id="4593962599442730215">अपनी प्राथमिकताएं बदलना</translation>
 <translation id="4595560905247879544">ऐप्स और एक्सटेंशन केवल मैनेजर (<ph name="CUSTODIAN_NAME" />) के द्वारा बदले जा सकते हैं.</translation>
+<translation id="4595827772758283031">इससे आपकी चैट के इतिहास या सेटिंग पर असर पड़ सकता है</translation>
 <translation id="4598345735110653698">पासवर्ड मैनेज करें</translation>
 <translation id="4600978165652322776">नेटवर्क की कोई गड़बड़ी हुई. अपने इंटरनेट कनेक्शन और नेटवर्क सेटिंग की जांच करें.</translation>
 <translation id="4601095002996233687">संदिग्ध डाउनलोड की गहराई से जांच की जाती है.</translation>
@@ -3453,6 +3456,7 @@
 <translation id="4715631922189108923">उपयोगकर्ता नाम में बदलाव करें</translation>
 <translation id="47158868804223727">ग्रुप को बड़ा या छोटा करने के लिए, उसके नाम पर क्लिक करें</translation>
 <translation id="471759229191973607">थीम बदलें</translation>
+<translation id="4721436080211542611">आपके संगठन ने 'Chrome में Gemini Enterprise' के लिए अपनी नीतियां अपडेट की हैं. इसका इस्तेमाल जारी रखने के लिए, आपको अपना ब्राउज़र फिर से लॉन्च करना होगा.</translation>
 <translation id="4722332387043141878">आम तौर पर, साइटें वर्चुअल रिएलिटी या फ़िटनेस ट्रैकिंग जैसी सुविधाओं के लिए, आपके डिवाइस के मोशन और लाइट सेंसर का इस्तेमाल करती हैं</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{ग्रुप मिटाएं}one{ग्रुप मिटाएं}other{ग्रुप मिटाएं}}</translation>
 <translation id="4722735765955348426"><ph name="USERNAME" /> का पासवर्ड</translation>
@@ -4571,6 +4575,7 @@
 <translation id="5990386583461751448">अनुवाद किया गया</translation>
 <translation id="5991039386730545918">पेज के लिए आपकी चुनी गई रंग वाली थीम का इस्तेमाल सिर्फ़ तब किया जाता है, जब सिस्टम का हाई कंट्रास्ट मोड चालू हो</translation>
 <translation id="5992652489368666106">कोई बॉर्डर नहीं</translation>
+<translation id="599463189994396731">आपकी खोली गई या आपके साथ शेयर की गई फ़ाइलें यहां दिखती हैं</translation>
 <translation id="5996490984199062729">आपकी प्रोफ़ाइल सेट अप नहीं की गई है</translation>
 <translation id="5997337190805127100">साइट ऐक्सेस के बारे में ज़्यादा जानें</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> की जानकारी दिखाएं</translation>
@@ -6475,6 +6480,7 @@
 <translation id="8053390638574070785">यह पेज फिर से लोड करें</translation>
 <translation id="8054517699425078995">इस प्रकार की फ़ाइल आपके डिवाइस को हानि पहुंचा सकती है. क्‍या आप <ph name="FILE_NAME" /> को किसी भी तरह रखना चाहते हैं?</translation>
 <translation id="8054883179223321715">वीडियो वाली कुछ खास साइटों के लिए उपलब्ध</translation>
+<translation id="8056380829138945153">Google Lens और एआई मोड दिखाएं</translation>
 <translation id="8058655154417507695">समाप्ति वर्ष</translation>
 <translation id="8058859727260002063"><ph name="USER_EMAIL" /> पर स्विच किया गया</translation>
 <translation id="8058986560951482265">जर्की (रुक-रुककर)</translation>
@@ -7417,6 +7423,7 @@
 <translation id="9084064520949870008">विंडो के रूप में खोलें</translation>
 <translation id="9084383457260170045">आइसोलेटेड वेब ऐप्लिकेशन, स्मार्ट कार्ड रीडर को कंट्रोल करने की अनुमति मांग सकते हैं</translation>
 <translation id="9085256200913095638">चुना गया टैब डुप्लीकेट करें</translation>
+<translation id="9087278630667466898">अब तक कोई फ़ाइल नहीं है</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> एंटरप्राइज़ नीति द्वारा अवरोधित है</translation>
 <translation id="90885733430013283">वाई-फ़ाई SSID</translation>
 <translation id="9088578317174654338">Gemini बॉटम शीट बंद की गई.</translation>
