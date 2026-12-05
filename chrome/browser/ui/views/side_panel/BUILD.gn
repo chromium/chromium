@@ -248,6 +248,7 @@ source_set("interactive_ui_tests") {
     "//chrome/test/base:chrome_test_scoped_utils",
     "//chrome/test/user_education",
     "//components/enterprise/isolated_mode:test_support",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 }

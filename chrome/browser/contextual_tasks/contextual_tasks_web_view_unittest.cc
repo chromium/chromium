@@ -20,10 +20,12 @@
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_scrim_view.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
@@ -32,10 +34,14 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
+#include "chrome/browser/ui/views/infobars/infobar_container_view.h"
+#include "chrome/browser/ui/views/side_panel/side_panel.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "chrome/test/views/chrome_views_test_base.h"
+#include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -60,7 +66,13 @@
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
+#include "ui/views/accessible_pane_view.h"
 #include "ui/views/background.h"
+#include "ui/views/controls/webview/web_contents_delegate_views.h"
+#include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/widget/widget.h"
 
 using testing::_;
 using testing::NiceMock;
@@ -1220,6 +1232,315 @@ TEST_F(ContextualTasksWebViewTest,
   // WebContents visible.
   web_view_->AddedToWidget();
   EXPECT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+}
+
+class FakePermissionController : public ContextualTasksPermissionController {
+ public:
+  FakePermissionController() : ContextualTasksPermissionController(nullptr) {}
+  void SetVisible(bool request, bool indicator) {
+    request_visible_ = request;
+    indicator_visible_ = indicator;
+  }
+  toolbar_ui_api::mojom::PermissionDashboardStatePtr GetState() const override {
+    toolbar_ui_api::mojom::PermissionDashboardStatePtr state =
+        ContextualTasksPermissionController::GetState();
+    state->request_chip->is_visible = request_visible_;
+    state->indicator_chip->is_visible = indicator_visible_;
+    return state;
+  }
+
+ private:
+  bool request_visible_ = false;
+  bool indicator_visible_ = false;
+};
+
+TEST_F(ContextualTasksWebViewTest,
+       ToolbarWebViewDelegatesAcceleratorsAndClearsOnDestruction) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  content::WebContents* owned_toolbar_wc =
+      web_view_->toolbar_web_view()->GetWebContents();
+  ASSERT_NE(owned_toolbar_wc, nullptr);
+  EXPECT_EQ(owned_toolbar_wc->GetDelegate(), web_view_->toolbar_web_view());
+  EXPECT_EQ(views::WebView::GetAcceleratorHandlingFor(*owned_toolbar_wc),
+            views::WebContentsAcceleratorHandling::kEnabled);
+
+  std::unique_ptr<content::WebContents> injected_toolbar_wc =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  web_view_ = std::make_unique<ContextualTasksWebView>(
+      browser_window_.get(), injected_toolbar_wc.get());
+
+  EXPECT_EQ(injected_toolbar_wc->GetDelegate(), web_view_->toolbar_web_view());
+  EXPECT_EQ(views::WebView::GetAcceleratorHandlingFor(*injected_toolbar_wc),
+            views::WebContentsAcceleratorHandling::kEnabled);
+
+  web_view_.reset();
+  EXPECT_EQ(injected_toolbar_wc->GetDelegate(), nullptr);
+
+  // Detaching `injected_toolbar_wc` early (e.g. via
+  // `~ContextualTasksPanelHostDesktop()`) must clear the delegate immediately
+  // rather than leaving a dangling pointer after `~ContextualTasksWebView()`.
+  web_view_ = std::make_unique<ContextualTasksWebView>(
+      browser_window_.get(), injected_toolbar_wc.get());
+  ASSERT_EQ(injected_toolbar_wc->GetDelegate(), web_view_->toolbar_web_view());
+  web_view_->toolbar_web_view()->SetWebContents(nullptr);
+  EXPECT_EQ(injected_toolbar_wc->GetDelegate(), nullptr);
+  web_view_.reset();
+  EXPECT_EQ(injected_toolbar_wc->GetDelegate(), nullptr);
+
+  // Reassigning `injected_toolbar_wc` to a newer view/delegate before
+  // destroying `web_view_` must not overwrite the newer delegate with
+  // `nullptr`.
+  web_view_ = std::make_unique<ContextualTasksWebView>(
+      browser_window_.get(), injected_toolbar_wc.get());
+  auto newer_web_view = std::make_unique<ContextualTasksWebView>(
+      browser_window_.get(), injected_toolbar_wc.get());
+  ASSERT_EQ(injected_toolbar_wc->GetDelegate(),
+            newer_web_view->toolbar_web_view());
+  web_view_.reset();
+  EXPECT_EQ(injected_toolbar_wc->GetDelegate(),
+            newer_web_view->toolbar_web_view());
+  newer_web_view.reset();
+  EXPECT_EQ(injected_toolbar_wc->GetDelegate(), nullptr);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AccessiblePanesPrioritizeToolbarWhenPermissionChipVisible) {
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  FakePermissionController permission_controller;
+  ON_CALL(panel_controller, permission_controller())
+      .WillByDefault(Return(&permission_controller));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+
+  EXPECT_THAT(
+      SidePanel::GetAccessiblePanesForContentViewForTesting(web_view_.get()),
+      testing::ElementsAre(web_view_->toolbar_pane(),
+                           web_view_->content_web_view()));
+
+  permission_controller.SetVisible(/*request=*/true, /*indicator=*/false);
+  EXPECT_THAT(
+      SidePanel::GetAccessiblePanesForContentViewForTesting(web_view_.get()),
+      testing::ElementsAre(web_view_->content_web_view(),
+                           web_view_->toolbar_pane()));
+
+  permission_controller.SetVisible(/*request=*/false, /*indicator=*/true);
+  EXPECT_THAT(
+      SidePanel::GetAccessiblePanesForContentViewForTesting(web_view_.get()),
+      testing::ElementsAre(web_view_->content_web_view(),
+                           web_view_->toolbar_pane()));
+
+  // Visible `infobar_container_` should appear between toolbar and content by
+  // default, and ahead of content when the toolbar is ordered after content.
+  web_view_->infobar_container()->SetVisible(true);
+  EXPECT_THAT(
+      SidePanel::GetAccessiblePanesForContentViewForTesting(web_view_.get()),
+      testing::ElementsAre(web_view_->infobar_container(),
+                           web_view_->content_web_view(),
+                           web_view_->toolbar_pane()));
+
+  permission_controller.SetVisible(/*request=*/false, /*indicator=*/false);
+  EXPECT_THAT(
+      SidePanel::GetAccessiblePanesForContentViewForTesting(web_view_.get()),
+      testing::ElementsAre(web_view_->toolbar_pane(),
+                           web_view_->infobar_container(),
+                           web_view_->content_web_view()));
+
+  // When the scrim overlay covers `content_web_view_`, omit `content_web_view_`
+  // so `F6` does not move focus into the obscured view behind the scrim.
+  web_view_->SetGhostLoaderVisible(true);
+  EXPECT_THAT(
+      SidePanel::GetAccessiblePanesForContentViewForTesting(web_view_.get()),
+      testing::ElementsAre(web_view_->toolbar_pane(),
+                           web_view_->infobar_container()));
+  web_view_->SetGhostLoaderVisible(false);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AccessiblePanesEmptyWhenSidePanelRearchitectureDisabled) {
+  base::test::ScopedFeatureList disabled_feature_list;
+  disabled_feature_list.InitAndDisableFeature(
+      kContextualTasksSidePanelRearchitecture);
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  EXPECT_THAT(web_view_->GetAccessiblePanes(), testing::IsEmpty());
+  EXPECT_THAT(
+      SidePanel::GetAccessiblePanesForContentViewForTesting(web_view_.get()),
+      testing::IsEmpty());
+}
+
+TEST_F(ContextualTasksWebViewTest, TakeFocusReturnsFalseWithoutWidget) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  content::WebContents* toolbar_wc =
+      web_view_->toolbar_web_view()->GetWebContents();
+  ASSERT_NE(toolbar_wc, nullptr);
+  ASSERT_NE(toolbar_wc->GetDelegate(), nullptr);
+  EXPECT_FALSE(
+      toolbar_wc->GetDelegate()->TakeFocus(toolbar_wc, /*reverse=*/false));
+
+  std::unique_ptr<content::WebContents> content_wc =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  web_view_->SetWebContents(content_wc.get());
+  EXPECT_FALSE(web_view_->TakeFocus(content_wc.get(), /*reverse=*/false));
+  web_view_->SetWebContents(nullptr);
+}
+
+class ContextualTasksWebViewFocusTest : public ChromeViewsTestBase {
+ public:
+  void SetUp() override {
+    ChromeViewsTestBase::SetUp();
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{kContextualTasks,
+                              kContextualTasksSidePanelRearchitecture},
+        /*disabled_features=*/{});
+
+    TestingProfile::Builder builder;
+    builder.AddTestingFactory(
+        ChromeSigninClientFactory::GetInstance(),
+        base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                            &test_url_loader_factory_));
+    profile_ = builder.Build();
+
+    browser_window_ = std::make_unique<NiceMock<MockBrowserWindowInterface>>();
+    ON_CALL(*browser_window_, GetProfile())
+        .WillByDefault(Return(profile_.get()));
+    ON_CALL(*browser_window_, GetFeatures())
+        .WillByDefault(ReturnRef(browser_window_features_));
+    ON_CALL(*browser_window_, GetUnownedUserDataHost())
+        .WillByDefault(ReturnRef(unowned_user_data_host_));
+
+    ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+        profile_.get(),
+        base::BindRepeating([](content::BrowserContext* context)
+                                -> std::unique_ptr<KeyedService> {
+          return std::make_unique<FakeContextualTasksUiService>(
+              Profile::FromBrowserContext(context));
+        }));
+  }
+
+  void TearDown() override {
+    browser_window_.reset();
+    profile_.reset();
+    ChromeViewsTestBase::TearDown();
+  }
+
+ protected:
+  variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
+      variations::VariationsIdsProvider::Mode::kUseSignedInState};
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  base::test::ScopedFeatureList feature_list_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  std::unique_ptr<TestingProfile> profile_;
+  BrowserWindowFeatures browser_window_features_;
+  ui::UnownedUserDataHost unowned_user_data_host_;
+  std::unique_ptr<NiceMock<MockBrowserWindowInterface>> browser_window_;
+};
+
+TEST_F(ContextualTasksWebViewFocusTest,
+       TakeFocusExitsToolbarPaneAndAdvancesForwardAndBackward) {
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  views::View* root = widget->SetContentsView(std::make_unique<views::View>());
+  root->SetLayoutManager(std::make_unique<views::BoxLayout>(
+      views::BoxLayout::Orientation::kVertical));
+
+  views::View* leading_view =
+      root->AddChildView(std::make_unique<views::View>());
+  leading_view->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+
+  ContextualTasksWebView* web_view = root->AddChildView(
+      std::make_unique<ContextualTasksWebView>(browser_window_.get()));
+  std::unique_ptr<content::WebContents> content_wc =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  web_view->SetWebContents(content_wc.get());
+
+  views::View* trailing_view =
+      root->AddChildView(std::make_unique<views::View>());
+  trailing_view->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+
+  widget->Show();
+  views::FocusManager* focus_manager = widget->GetFocusManager();
+  content::WebContents* toolbar_wc =
+      web_view->toolbar_web_view()->GetWebContents();
+  ASSERT_NE(toolbar_wc, nullptr);
+  ASSERT_NE(toolbar_wc->GetDelegate(), nullptr);
+
+  // Enter `toolbar_pane()` via pane focus (as `F6` does) and verify forward
+  // `TakeFocus()` exits pane focus instead of wrapping inside `toolbar_pane()`.
+  web_view->toolbar_pane()->RequestFocus();
+  EXPECT_TRUE(web_view->toolbar_pane()->pane_has_focus());
+  EXPECT_EQ(focus_manager->GetFocusedView(), web_view->toolbar_web_view());
+
+  EXPECT_TRUE(
+      toolbar_wc->GetDelegate()->TakeFocus(toolbar_wc, /*reverse=*/false));
+  EXPECT_FALSE(web_view->toolbar_pane()->pane_has_focus());
+  EXPECT_EQ(focus_manager->GetFocusedView(), web_view->content_web_view());
+
+  // Forward `TakeFocus()` from `content_web_view()` advances to
+  // `trailing_view`.
+  EXPECT_TRUE(content_wc->GetDelegate()->TakeFocus(content_wc.get(),
+                                                   /*reverse=*/false));
+  EXPECT_EQ(focus_manager->GetFocusedView(), trailing_view);
+
+  // Reverse `TakeFocus()` from `content_web_view()` advances back to
+  // `toolbar_web_view()`.
+  web_view->RequestContentViewFocus();
+  EXPECT_EQ(focus_manager->GetFocusedView(), web_view->content_web_view());
+  EXPECT_TRUE(content_wc->GetDelegate()->TakeFocus(content_wc.get(),
+                                                   /*reverse=*/true));
+  EXPECT_EQ(focus_manager->GetFocusedView(), web_view->toolbar_web_view());
+
+  // Re-enter `toolbar_pane()` via pane focus and verify reverse `TakeFocus()`
+  // exits backward to `leading_view`.
+  web_view->toolbar_pane()->RequestFocus();
+  EXPECT_TRUE(web_view->toolbar_pane()->pane_has_focus());
+  EXPECT_TRUE(
+      toolbar_wc->GetDelegate()->TakeFocus(toolbar_wc, /*reverse=*/true));
+  EXPECT_FALSE(web_view->toolbar_pane()->pane_has_focus());
+  EXPECT_EQ(focus_manager->GetFocusedView(), leading_view);
+
+  web_view->SetWebContents(nullptr);
+  widget.reset();
+}
+
+TEST_F(ContextualTasksWebViewFocusTest,
+       ToolbarPaneEscapeRestoresFocusAndIgnoresNavigationKeys) {
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  ContextualTasksWebView* web_view = widget->SetContentsView(
+      std::make_unique<ContextualTasksWebView>(browser_window_.get()));
+  std::unique_ptr<content::WebContents> content_wc =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  web_view->SetWebContents(content_wc.get());
+  widget->Show();
+
+  views::FocusManager* focus_manager = widget->GetFocusManager();
+  web_view->RequestContentViewFocus();
+  ASSERT_EQ(focus_manager->GetFocusedView(), web_view->content_web_view());
+
+  views::AccessiblePaneView* toolbar_pane = web_view->toolbar_pane();
+  toolbar_pane->RequestFocus();
+  EXPECT_TRUE(toolbar_pane->pane_has_focus());
+  EXPECT_EQ(focus_manager->GetFocusedView(), web_view->toolbar_web_view());
+
+  // Non-Escape navigation keys must not be consumed by `ToolbarPaneView`.
+  EXPECT_FALSE(toolbar_pane->AcceleratorPressed(toolbar_pane->left_key()));
+  EXPECT_FALSE(toolbar_pane->AcceleratorPressed(toolbar_pane->right_key()));
+  EXPECT_FALSE(toolbar_pane->AcceleratorPressed(toolbar_pane->home_key()));
+  EXPECT_FALSE(toolbar_pane->AcceleratorPressed(toolbar_pane->end_key()));
+  EXPECT_TRUE(toolbar_pane->pane_has_focus());
+  EXPECT_EQ(focus_manager->GetFocusedView(), web_view->toolbar_web_view());
+
+  // Escape exits pane focus and restores focus to `content_web_view()`.
+  EXPECT_TRUE(toolbar_pane->AcceleratorPressed(toolbar_pane->escape_key()));
+  EXPECT_FALSE(toolbar_pane->pane_has_focus());
+  EXPECT_EQ(focus_manager->GetFocusedView(), web_view->content_web_view());
+
+  web_view->SetWebContents(nullptr);
+  widget.reset();
 }
 
 }  // namespace
