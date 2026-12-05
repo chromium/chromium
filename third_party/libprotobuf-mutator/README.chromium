@@ -1,7 +1,7 @@
 Name: libprotobuf-mutator
 URL: https://github.com/google/libprotobuf-mutator
 Version: N/A
-Revision: a0448e5055e4740774e00d496f016d9fcd572200
+Revision: 30d66e2b1fdbc41878e658daeff3d8f4da016ace
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: src/LICENSE
