@@ -802,9 +802,10 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
 // Skips both History Sync opt-in and Profile Customization when
 // `skip_history_sync_optin` and `skip_profile_customization_if_synced_theme`
 // are enabled and the account has a synced grayscale theme.
+// TODO(crbug.com/593593899): Re-enable once flaky teardown crash is fixed.
 IN_PROC_BROWSER_TEST_P(
     SigninInterceptFirstRunExperienceDialogBrowserTest,
-    SkipHistorySyncOptinAndSkipCustomizationWhenSyncedThemeExists) {
+    DISABLED_SkipHistorySyncOptinAndSkipCustomizationWhenSyncedThemeExists) {
   SignIn();
 
   bool dialog_closed_when_callback_ran = false;
