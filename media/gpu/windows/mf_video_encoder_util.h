@@ -27,6 +27,8 @@ namespace media {
 struct FramerateAndResolution {
   uint32_t frame_rate;
   gfx::Size resolution;
+
+  bool operator==(const FramerateAndResolution&) const = default;
 };
 
 enum class DriverVendor { kOther, kNvidia, kIntel, kAMD, kQualcomm };

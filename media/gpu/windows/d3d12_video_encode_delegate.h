@@ -8,7 +8,10 @@
 #include "third_party/microsoft_dxheaders/src/include/directx/d3d12.h"
 // Windows SDK headers should be included after DirectX headers.
 
+#include <stdint.h>
 #include <wrl.h>
+
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr_exclusion.h"
@@ -34,6 +37,41 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeDelegate {
   struct EncodeResult {
     int32_t bitstream_buffer_id;
     BitstreamBufferMetadata metadata;
+  };
+
+  struct MEDIA_GPU_EXPORT LevelLimits {
+    uint64_t max_luma_samples_per_second = 0;
+    // Maximum picture area in luma samples allowed by the level (0 if
+    // unknown).
+    uint64_t max_luma_picture_size = 0;
+    // Optional per-dimension limits (used by AV1 MaxHSize/MaxVSize; 0 if
+    // unconstrained).
+    uint32_t max_width = 0;
+    uint32_t max_height = 0;
+    // Spec maximum framerate cap for the codec and level.
+    uint32_t max_framerate = 300;
+
+    bool operator==(const LevelLimits& other) const = default;
+  };
+
+  struct MEDIA_GPU_EXPORT SupportedProfileInfo {
+    SupportedProfileInfo();
+    SupportedProfileInfo(VideoCodecProfile profile,
+                         std::vector<VideoPixelFormat> pixel_formats);
+    SupportedProfileInfo(VideoCodecProfile profile,
+                         std::vector<VideoPixelFormat> pixel_formats,
+                         LevelLimits level_limits);
+    SupportedProfileInfo(const SupportedProfileInfo& other);
+    SupportedProfileInfo& operator=(const SupportedProfileInfo& other);
+    SupportedProfileInfo(SupportedProfileInfo&& other);
+    SupportedProfileInfo& operator=(SupportedProfileInfo&& other);
+    ~SupportedProfileInfo();
+
+    bool operator==(const SupportedProfileInfo& other) const;
+
+    VideoCodecProfile profile = VIDEO_CODEC_PROFILE_UNKNOWN;
+    std::vector<VideoPixelFormat> pixel_formats;
+    LevelLimits level_limits;
   };
 
   // Returns the supported profiles for given |codecs|.

@@ -703,4 +703,65 @@ TEST_F(D3D12VideoEncodeAcceleratorTest, BiPlanarUploadLayoutInBytes) {
   EXPECT_EQ(p010_odd.buffer_size, 4151296u + 3840u * 541u);
 }
 
+TEST_F(D3D12VideoEncodeAcceleratorTest,
+       InitializeChecksAllResolutionTiersForProfile) {
+  class MultiTierDelegateFactory : public MockVideoEncoderDelegateFactory {
+   public:
+    VideoEncodeAccelerator::SupportedProfiles GetSupportedProfiles(
+        ID3D12VideoDevice3* video_device,
+        const std::vector<D3D12_VIDEO_ENCODER_CODEC>& codecs) override {
+      VideoEncodeAccelerator::SupportedProfile tier_1080p(
+          kSupportedProfile, gfx::Size(1920, 1080), 120, 1);
+      tier_1080p.min_resolution = gfx::Size(320, 240);
+      tier_1080p.scalability_modes.push_back(SVCScalabilityMode::kL1T1);
+      tier_1080p.gpu_supported_pixel_formats.push_back(PIXEL_FORMAT_NV12);
+
+      VideoEncodeAccelerator::SupportedProfile tier_4k(
+          kSupportedProfile, gfx::Size(3840, 2160), 60, 1);
+      tier_4k.min_resolution = gfx::Size(320, 240);
+      tier_4k.scalability_modes.push_back(SVCScalabilityMode::kL1T1);
+      tier_4k.gpu_supported_pixel_formats.push_back(PIXEL_FORMAT_NV12);
+      return {tier_1080p, tier_4k};
+    }
+  };
+
+  auto* d3d12_video_encode_accelerator =
+      static_cast<D3D12VideoEncodeAccelerator*>(
+          video_encode_accelerator_.get());
+  // Prime with the default test factory first to confirm custom factories do
+  // not share or poison the production static profile cache.
+  ASSERT_EQ(d3d12_video_encode_accelerator->GetSupportedProfiles().size(), 1u);
+
+  d3d12_video_encode_accelerator->SetEncoderFactoryForTesting(
+      std::make_unique<MultiTierDelegateFactory>());
+
+  VideoEncodeAccelerator::Config config_8k(
+      PIXEL_FORMAT_NV12, gfx::Size(7680, 4320), kSupportedProfile,
+      Bitrate::ConstantBitrate(300000u), 30,
+      VideoEncodeAccelerator::Config::StorageType::kShmem,
+      VideoEncodeAccelerator::Config::ContentType::kCamera);
+  EXPECT_FALSE(d3d12_video_encode_accelerator
+                   ->Initialize(config_8k, client_.get(), media_log_->Clone())
+                   .is_ok());
+
+  VideoEncodeAccelerator::Config config_4k(
+      PIXEL_FORMAT_NV12, gfx::Size(3840, 2160), kSupportedProfile,
+      Bitrate::ConstantBitrate(300000u), 60,
+      VideoEncodeAccelerator::Config::StorageType::kShmem,
+      VideoEncodeAccelerator::Config::ContentType::kCamera);
+  EXPECT_CALL(*client_, NotifyErrorStatus(_)).Times(0);
+  EXPECT_TRUE(d3d12_video_encode_accelerator
+                  ->Initialize(config_4k, client_.get(), media_log_->Clone())
+                  .is_ok());
+  WaitForEncoderTasksToComplete();
+  Mock::VerifyAndClearExpectations(client_.get());
+
+  D3D12VideoEncodeAccelerator fresh_vea(mock_device_, {});
+  fresh_vea.SetEncoderFactoryForTesting(
+      std::make_unique<MockVideoEncoderDelegateFactory>());
+  const auto fresh_profiles = fresh_vea.GetSupportedProfiles();
+  ASSERT_EQ(fresh_profiles.size(), 1u);
+  EXPECT_EQ(fresh_profiles[0].max_resolution, kSupportedSize);
+}
+
 }  // namespace media

@@ -551,10 +551,19 @@ D3D12VideoEncodeAccelerator::~D3D12VideoEncodeAccelerator() {
 void D3D12VideoEncodeAccelerator::SetEncoderFactoryForTesting(
     std::unique_ptr<VideoEncodeDelegateFactoryInterface> encoder_factory) {
   encoder_factory_ = std::move(encoder_factory);
+  encoder_factory_overridden_for_testing_ = true;
 }
 
 VideoEncodeAccelerator::SupportedProfiles
 D3D12VideoEncodeAccelerator::GetSupportedProfiles() {
+  if (encoder_factory_overridden_for_testing_) {
+    CHECK_IS_TEST();
+    if (!video_device_) {
+      return {};
+    }
+    return encoder_factory_->GetSupportedProfiles(video_device_.Get(), codecs_);
+  }
+
   static const base::NoDestructor supported_profiles(
       [&]() -> SupportedProfiles {
         if (!video_device_) {
@@ -606,33 +615,55 @@ EncoderStatus D3D12VideoEncodeAccelerator::Initialize(
   }
 
   SupportedProfiles profiles = GetSupportedProfiles();
-  auto profile =
-      std::ranges::find_if(profiles, [&config](const auto& candidate) {
-        return ProfileMatchesConfig(candidate, config);
-      });
-  if (profile == std::ranges::end(profiles)) {
+  SVCScalabilityMode scalability_mode = GetSVCScalabilityMode(
+      1, num_of_temporal_layers, SVCInterLayerPredMode::kOff);
+  bool is_profile_supported = false;
+  bool is_scalability_mode_supported = false;
+  bool is_resolution_supported = false;
+  gfx::Size min_supported_resolution;
+  gfx::Size max_supported_resolution;
+  for (const auto& candidate : profiles) {
+    if (!ProfileMatchesConfig(candidate, config)) {
+      continue;
+    }
+    if (!is_profile_supported) {
+      is_profile_supported = true;
+      min_supported_resolution = candidate.min_resolution;
+      max_supported_resolution = candidate.max_resolution;
+    } else {
+      min_supported_resolution.SetToMin(candidate.min_resolution);
+      max_supported_resolution.SetToMax(candidate.max_resolution);
+    }
+    if (!std::ranges::contains(candidate.scalability_modes, scalability_mode)) {
+      continue;
+    }
+    is_scalability_mode_supported = true;
+    if (config.input_visible_size.width() <= candidate.max_resolution.width() &&
+        config.input_visible_size.height() <=
+            candidate.max_resolution.height() &&
+        config.input_visible_size.width() >= candidate.min_resolution.width() &&
+        config.input_visible_size.height() >=
+            candidate.min_resolution.height()) {
+      is_resolution_supported = true;
+      break;
+    }
+  }
+  if (!is_profile_supported) {
     MEDIA_LOG(ERROR, media_log_) << "Unsupported output profile "
                                  << GetProfileName(config.output_profile);
     return {EncoderStatus::Codes::kEncoderUnsupportedProfile};
   }
-  SVCScalabilityMode scalability_mode = GetSVCScalabilityMode(
-      1, num_of_temporal_layers, SVCInterLayerPredMode::kOff);
-  if (std::ranges::find(profile->scalability_modes, scalability_mode) ==
-      std::ranges::end(profile->scalability_modes)) {
+  if (!is_scalability_mode_supported) {
     MEDIA_LOG(ERROR, media_log_)
         << base::StrCat({"Unsupported scalability mode ",
                          GetScalabilityModeName(scalability_mode)});
     return {EncoderStatus::Codes::kEncoderUnsupportedConfig};
   }
-
-  if (config.input_visible_size.width() > profile->max_resolution.width() ||
-      config.input_visible_size.height() > profile->max_resolution.height() ||
-      config.input_visible_size.width() < profile->min_resolution.width() ||
-      config.input_visible_size.height() < profile->min_resolution.height()) {
+  if (!is_resolution_supported) {
     MEDIA_LOG(ERROR, media_log_)
         << "Unsupported resolution: " << config.input_visible_size.ToString()
-        << ", supported resolution: " << profile->min_resolution.ToString()
-        << " to " << profile->max_resolution.ToString();
+        << ", supported resolution: " << min_supported_resolution.ToString()
+        << " to " << max_supported_resolution.ToString();
     return {EncoderStatus::Codes::kEncoderUnsupportedConfig};
   }
 

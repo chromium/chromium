@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/compiler_specific.h"
@@ -691,6 +692,243 @@ TEST_F(D3D12VideoEncodeH264DelegateTest, RateControlUsesFrameTimestamps) {
   auto [qp_at_1fps, qp_at_30fps] = GetLastQpAtIntervalAndAtConfigFramerate(
       config, /*frame_size=*/20000, /*num_frames=*/30, base::Seconds(1));
   EXPECT_LT(qp_at_1fps, qp_at_30fps);
+}
+
+TEST_F(D3D12VideoEncodeH264DelegateTest,
+       SupportedProfilesReportMaxFramerateFromLevel) {
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* profile_level =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(data);
+        profile_level->IsSupported = *profile_level->Profile.pH264Profile ==
+                                     D3D12_VIDEO_ENCODER_PROFILE_H264_HIGH;
+        *profile_level->MinSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_1;
+        *profile_level->MaxSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_52;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_INPUT_FORMAT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* input_format =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT*>(data);
+        input_format->IsSupported = input_format->Format == DXGI_FORMAT_NV12;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(
+              D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<
+            D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT*>(
+            data)
+            ->ResolutionRatiosCount = 1;
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* output_resolution =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION*>(
+                data);
+        output_resolution->IsSupported = true;
+        output_resolution->MinResolutionSupported = {1280, 720};
+        output_resolution->MaxResolutionSupported = {3840, 2160};
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_RATE_CONTROL_MODE, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_RATE_CONTROL_MODE*>(data)
+            ->IsSupported = true;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_PROCESS_SUPPORT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_PROCESS_SUPPORT*>(data)
+            ->SupportFlags = D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_H264});
+
+  std::vector<std::pair<gfx::Size, uint32_t>> tiers;
+  for (const auto& supported_profile : supported_profiles) {
+    EXPECT_EQ(supported_profile.profile, H264PROFILE_HIGH);
+    EXPECT_EQ(supported_profile.max_framerate_denominator, 1u);
+    tiers.emplace_back(supported_profile.max_resolution,
+                       supported_profile.max_framerate_numerator);
+  }
+  // H.264 Level 5.2 has MaxMBPS = 2,073,600 (530,841,600 luma samples/sec)
+  // and MaxFS = 36,864 (9,437,184 luma samples), capped at 172 fps for
+  // levels <= 5.2 per ITU-T H.264 Table A-1.
+  EXPECT_THAT(tiers,
+              testing::ElementsAre(std::make_pair(gfx::Size(1920, 1080), 172u),
+                                   std::make_pair(gfx::Size(3840, 2160), 64u)));
+}
+
+TEST_F(D3D12VideoEncodeH264DelegateTest,
+       SupportedProfilesRespectLevelMaxPictureSizeAnd30FpsFloor) {
+  // H.264 Level 4.2 has MaxMBPS = 522,240 (133,693,440 luma samples/sec) and
+  // MaxFS = 8,704 (2,228,224 luma samples): sustains 1080p@64, while 3840x2160
+  // exceeds MaxFS and stays at the baseline 30 fps floor.
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* profile_level =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(data);
+        profile_level->IsSupported = *profile_level->Profile.pH264Profile ==
+                                     D3D12_VIDEO_ENCODER_PROFILE_H264_HIGH;
+        *profile_level->MinSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_1;
+        *profile_level->MaxSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_42;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_INPUT_FORMAT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* input_format =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT*>(data);
+        input_format->IsSupported = input_format->Format == DXGI_FORMAT_NV12;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(
+              D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<
+            D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT*>(
+            data)
+            ->ResolutionRatiosCount = 1;
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* output_resolution =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION*>(
+                data);
+        output_resolution->IsSupported = true;
+        output_resolution->MinResolutionSupported = {1280, 720};
+        output_resolution->MaxResolutionSupported = {3840, 2160};
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_RATE_CONTROL_MODE, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_RATE_CONTROL_MODE*>(data)
+            ->IsSupported = true;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_PROCESS_SUPPORT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_PROCESS_SUPPORT*>(data)
+            ->SupportFlags = D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_H264});
+
+  std::vector<std::pair<gfx::Size, uint32_t>> tiers;
+  for (const auto& supported_profile : supported_profiles) {
+    tiers.emplace_back(supported_profile.max_resolution,
+                       supported_profile.max_framerate_numerator);
+  }
+  EXPECT_THAT(tiers,
+              testing::ElementsAre(std::make_pair(gfx::Size(1920, 1080), 64u),
+                                   std::make_pair(gfx::Size(3840, 2160), 30u)));
+}
+
+TEST_F(D3D12VideoEncodeH264DelegateTest,
+       SupportedProfilesUse300FpsCapForLevel6x) {
+  // H.264 Level 6.2 has MaxMBPS = 16,711,680 (4,278,190,080 samples/sec) and
+  // MaxFS = 139,264 (35,651,584 luma samples), using the 300 fps cap. Both
+  // 1920x1080 and 3840x2160 hit 300 fps, so 3840x2160 dominates 1920x1080.
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* profile_level =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(data);
+        profile_level->IsSupported = *profile_level->Profile.pH264Profile ==
+                                     D3D12_VIDEO_ENCODER_PROFILE_H264_HIGH;
+        *profile_level->MinSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_1;
+        *profile_level->MaxSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_62;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_INPUT_FORMAT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* input_format =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT*>(data);
+        input_format->IsSupported = input_format->Format == DXGI_FORMAT_NV12;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(
+              D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<
+            D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT*>(
+            data)
+            ->ResolutionRatiosCount = 1;
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* output_resolution =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION*>(
+                data);
+        output_resolution->IsSupported = true;
+        output_resolution->MinResolutionSupported = {1280, 720};
+        output_resolution->MaxResolutionSupported = {7680, 4320};
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_RATE_CONTROL_MODE, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_RATE_CONTROL_MODE*>(data)
+            ->IsSupported = true;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_PROCESS_SUPPORT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_PROCESS_SUPPORT*>(data)
+            ->SupportFlags = D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_H264});
+
+  std::vector<std::pair<gfx::Size, uint32_t>> tiers;
+  for (const auto& supported_profile : supported_profiles) {
+    tiers.emplace_back(supported_profile.max_resolution,
+                       supported_profile.max_framerate_numerator);
+  }
+  EXPECT_THAT(
+      tiers, testing::ElementsAre(std::make_pair(gfx::Size(3840, 2160), 300u),
+                                  std::make_pair(gfx::Size(2160, 3840), 300u),
+                                  std::make_pair(gfx::Size(7680, 4320), 128u)));
 }
 
 }  // namespace media

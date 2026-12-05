@@ -5,12 +5,14 @@
 #include "media/gpu/windows/d3d12_video_encode_delegate.h"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <optional>
 #include <ranges>
 #include <utility>
 
 #include "base/bits.h"
+#include "base/check_op.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -29,8 +31,10 @@
 #include "media/gpu/windows/d3d12_video_encode_h264_delegate.h"
 #include "media/gpu/windows/d3d12_video_encoder_wrapper.h"
 #include "media/gpu/windows/format_utils.h"
+#include "media/gpu/windows/mf_video_encoder_util.h"
 #include "third_party/microsoft_dxheaders/src/include/directx/d3dx12_core.h"
 #include "ui/gfx/color_space_win.h"
+#include "ui/gfx/geometry/size.h"
 
 #if BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
 #include "media/gpu/windows/d3d12_video_encode_h265_delegate.h"
@@ -192,7 +196,143 @@ bool IsVideoProcessorFormatPairSupported(ID3D12VideoDevice3* video_device,
          support.SupportFlags == D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
 }
 
+std::vector<FramerateAndResolution> GetEncodeFramerateAndResolutions(
+    const gfx::Size& min_resolution,
+    const gfx::Size& max_resolution,
+    const D3D12VideoEncodeDelegate::LevelLimits& level_limits) {
+  constexpr uint32_t kDefaultFramerate =
+      static_cast<uint32_t>(kDefaultFrameRateNumerator);
+  if (level_limits.max_luma_samples_per_second == 0 ||
+      max_resolution.IsEmpty()) {
+    return {{.frame_rate = kDefaultFramerate, .resolution = max_resolution}};
+  }
+
+  auto fits_level_limits = [&level_limits](const gfx::Size& size) {
+    if (level_limits.max_luma_picture_size > 0 &&
+        static_cast<uint64_t>(size.Area64()) >
+            level_limits.max_luma_picture_size) {
+      return false;
+    }
+    if (level_limits.max_width > 0 &&
+        static_cast<uint32_t>(size.width()) > level_limits.max_width) {
+      return false;
+    }
+    if (level_limits.max_height > 0 &&
+        static_cast<uint32_t>(size.height()) > level_limits.max_height) {
+      return false;
+    }
+    return true;
+  };
+
+  auto calculate_max_framerate = [&level_limits](const gfx::Size& size) {
+    CHECK_GT(size.width(), 0);
+    CHECK_GT(size.height(), 0);
+    const uint64_t luma_samples_per_frame =
+        static_cast<uint64_t>(size.Area64());
+    const uint64_t fps =
+        level_limits.max_luma_samples_per_second / luma_samples_per_frame;
+    return static_cast<uint32_t>(
+        std::min<uint64_t>(fps, level_limits.max_framerate));
+  };
+
+  std::vector<FramerateAndResolution> candidates;
+  auto maybe_add_candidate = [&](const gfx::Size& size) {
+    if (size == max_resolution || size.width() < min_resolution.width() ||
+        size.height() < min_resolution.height() ||
+        size.width() > max_resolution.width() ||
+        size.height() > max_resolution.height() || !fits_level_limits(size)) {
+      return;
+    }
+    const uint32_t fps = calculate_max_framerate(size);
+    if (fps > kDefaultFramerate) {
+      candidates.push_back({.frame_rate = fps, .resolution = size});
+    }
+  };
+
+  constexpr auto kStandardResolutions = std::to_array<gfx::Size>({
+      {1920, 1080},
+      {3840, 2160},
+      {7680, 4320},
+  });
+  for (const gfx::Size& resolution : kStandardResolutions) {
+    maybe_add_candidate(resolution);
+    maybe_add_candidate(gfx::TransposeSize(resolution));
+  }
+  // Keep at least kDefaultFramerate up to the driver's MaxResolutionSupported
+  // to preserve prior 30 fps support even when MaxResolutionSupported exceeds
+  // the reported level's picture-size or throughput limits.
+  const uint32_t max_res_framerate =
+      fits_level_limits(max_resolution)
+          ? std::max(calculate_max_framerate(max_resolution), kDefaultFramerate)
+          : kDefaultFramerate;
+  candidates.push_back(
+      {.frame_rate = max_res_framerate, .resolution = max_resolution});
+
+  // Drop duplicate or strictly dominated tiers where another tier supports at
+  // least the same dimensions and at least the same framerate.
+  std::vector<FramerateAndResolution> results;
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    const auto& a = candidates[i];
+    bool dominated = false;
+    for (size_t j = 0; j < candidates.size(); ++j) {
+      if (i == j) {
+        continue;
+      }
+      const auto& b = candidates[j];
+      if (b.resolution.width() >= a.resolution.width() &&
+          b.resolution.height() >= a.resolution.height() &&
+          b.frame_rate >= a.frame_rate) {
+        if (b != a || j < i) {
+          dominated = true;
+          break;
+        }
+      }
+    }
+    if (!dominated) {
+      results.push_back(a);
+    }
+  }
+
+  return results;
+}
+
 }  // namespace
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo::SupportedProfileInfo() =
+    default;
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo::SupportedProfileInfo(
+    VideoCodecProfile profile,
+    std::vector<VideoPixelFormat> pixel_formats)
+    : SupportedProfileInfo(profile, std::move(pixel_formats), LevelLimits{}) {}
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo::SupportedProfileInfo(
+    VideoCodecProfile profile,
+    std::vector<VideoPixelFormat> pixel_formats,
+    LevelLimits level_limits)
+    : profile(profile),
+      pixel_formats(std::move(pixel_formats)),
+      level_limits(level_limits) {}
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo::SupportedProfileInfo(
+    const SupportedProfileInfo& other) = default;
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo&
+D3D12VideoEncodeDelegate::SupportedProfileInfo::operator=(
+    const SupportedProfileInfo& other) = default;
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo::SupportedProfileInfo(
+    SupportedProfileInfo&& other) = default;
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo&
+D3D12VideoEncodeDelegate::SupportedProfileInfo::operator=(
+    SupportedProfileInfo&& other) = default;
+
+D3D12VideoEncodeDelegate::SupportedProfileInfo::~SupportedProfileInfo() =
+    default;
+
+bool D3D12VideoEncodeDelegate::SupportedProfileInfo::operator==(
+    const SupportedProfileInfo& other) const = default;
 
 // static
 VideoEncodeAccelerator::SupportedProfiles
@@ -239,14 +379,16 @@ D3D12VideoEncodeDelegate::GetSupportedProfiles(
     if (!output_resolution.IsSupported) {
       continue;
     }
-    supported_profile.min_resolution =
-        gfx::Size(output_resolution.MinResolutionSupported.Width,
-                  output_resolution.MinResolutionSupported.Height);
-    supported_profile.max_resolution =
-        gfx::Size(output_resolution.MaxResolutionSupported.Width,
-                  output_resolution.MaxResolutionSupported.Height);
-    supported_profile.max_framerate_numerator = 30;
-    supported_profile.max_framerate_denominator = 1;
+    const gfx::Size min_resolution(
+        output_resolution.MinResolutionSupported.Width,
+        output_resolution.MinResolutionSupported.Height);
+    const gfx::Size max_resolution(
+        output_resolution.MaxResolutionSupported.Width,
+        output_resolution.MaxResolutionSupported.Height);
+    supported_profile.min_resolution = min_resolution;
+    supported_profile.max_resolution = max_resolution;
+    supported_profile.max_framerate_numerator = kDefaultFrameRateNumerator;
+    supported_profile.max_framerate_denominator = kDefaultFrameRateDenominator;
     D3D12_FEATURE_DATA_VIDEO_ENCODER_RATE_CONTROL_MODE cbr{
         .Codec = codec,
         .RateControlMode = D3D12_VIDEO_ENCODER_RATE_CONTROL_MODE_CBR,
@@ -275,8 +417,7 @@ D3D12VideoEncodeDelegate::GetSupportedProfiles(
     }
     supported_profile.is_software_codec = false;
 
-    std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-        profiles;
+    std::vector<SupportedProfileInfo> profiles;
     switch (codec) {
       case D3D12_VIDEO_ENCODER_CODEC_H264:
         profiles =
@@ -297,29 +438,33 @@ D3D12VideoEncodeDelegate::GetSupportedProfiles(
     }
     bool supports_shared_image =
         base::FeatureList::IsEnabled(kD3D12SharedImageEncode);
-    for (const auto& [profile, formats] : profiles) {
-      supported_profile.profile = profile;
-      supported_profile.gpu_supported_pixel_formats = formats;
+    for (const auto& profile_info : profiles) {
+      const VideoCodecProfile profile = profile_info.profile;
+      const auto& formats = profile_info.pixel_formats;
+      VideoEncodeAccelerator::SupportedProfile profile_template =
+          supported_profile;
+      profile_template.profile = profile;
+      profile_template.gpu_supported_pixel_formats = formats;
       // The range extension profile variant is identified by its input format,
       // so report its chroma subsampling and bit depth for the client to match
       // encode options, like the macOS encoder does. The regular profiles
       // leave both fields empty.
       if (profile == HEVCPROFILE_REXT) {
-        supported_profile.chroma_sampling =
+        profile_template.chroma_sampling =
             VideoPixelFormatToChromaSampling(formats[0]);
-        supported_profile.bit_depth =
+        profile_template.bit_depth =
             base::checked_cast<uint8_t>(BitDepth(formats[0]));
       } else if (profile == AV1PROFILE_PROFILE_HIGH &&
                  BitDepth(formats[0]) > 8) {
         // Only the 10 bit high profile entry reports the fields: the 8 bit
         // entry must keep matching the legacy inputs that are converted to
         // AYUV (NV12 and other 8 bit formats), so it stays unconstrained.
-        supported_profile.chroma_sampling = VideoChromaSampling::k444;
-        supported_profile.bit_depth =
+        profile_template.chroma_sampling = VideoChromaSampling::k444;
+        profile_template.bit_depth =
             base::checked_cast<uint8_t>(BitDepth(formats[0]));
       } else {
-        supported_profile.chroma_sampling = std::nullopt;
-        supported_profile.bit_depth = std::nullopt;
+        profile_template.chroma_sampling = std::nullopt;
+        profile_template.bit_depth = std::nullopt;
       }
       if (supports_shared_image) {
         std::vector<VideoPixelFormat> shared_image_formats;
@@ -335,13 +480,20 @@ D3D12VideoEncodeDelegate::GetSupportedProfiles(
             }
           }
         }
-        supported_profile.supports_gpu_shared_images =
+        profile_template.supports_gpu_shared_images =
             !shared_image_formats.empty();
         std::ranges::copy(
             shared_image_formats,
-            std::back_inserter(supported_profile.gpu_supported_pixel_formats));
+            std::back_inserter(profile_template.gpu_supported_pixel_formats));
       }
-      supported_profiles.push_back(supported_profile);
+      for (const auto& tier : GetEncodeFramerateAndResolutions(
+               min_resolution, max_resolution, profile_info.level_limits)) {
+        VideoEncodeAccelerator::SupportedProfile tier_profile =
+            profile_template;
+        tier_profile.max_resolution = tier.resolution;
+        tier_profile.max_framerate_numerator = tier.frame_rate;
+        supported_profiles.push_back(std::move(tier_profile));
+      }
     }
   }
   return supported_profiles;

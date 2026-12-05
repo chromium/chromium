@@ -738,16 +738,59 @@ D3D12VideoEncodeAV1Delegate::PictureControlFlags GetAV1PictureControl(
   return picture_ctrl;
 }
 
+// Published AV1 Bitstream Specification Annex A.3 level limits
+// (MaxDisplayRate, MaxPicSize, MaxHSize, MaxVSize). Proposed CWG-C013 levels
+// (7.x) are omitted.
+constexpr auto kD3D12AV1LevelToLimitsMap =
+    base::MakeFixedFlatMap<D3D12_VIDEO_ENCODER_AV1_LEVELS,
+                           D3D12VideoEncodeDelegate::LevelLimits>({
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_2_0,
+         {4423680ull, 147456ull, 2048u, 1152u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_2_1,
+         {8363520ull, 278784ull, 2816u, 1584u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_3_0,
+         {19975680ull, 665856ull, 4352u, 2448u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_3_1,
+         {31950720ull, 1065024ull, 5504u, 3096u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_4_0,
+         {70778880ull, 2359296ull, 6144u, 3456u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_4_1,
+         {141557760ull, 2359296ull, 6144u, 3456u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_5_0,
+         {267386880ull, 8912896ull, 8192u, 4352u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_5_1,
+         {534773760ull, 8912896ull, 8192u, 4352u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_5_2,
+         {1069547520ull, 8912896ull, 8192u, 4352u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_5_3,
+         {1069547520ull, 8912896ull, 8192u, 4352u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_6_0,
+         {1069547520ull, 35651584ull, 16384u, 8704u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_6_1,
+         {2139095040ull, 35651584ull, 16384u, 8704u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_6_2,
+         {4278190080ull, 35651584ull, 16384u, 8704u}},
+        {D3D12_VIDEO_ENCODER_AV1_LEVELS_6_3,
+         {4278190080ull, 35651584ull, 16384u, 8704u}},
+    });
+
+D3D12VideoEncodeDelegate::LevelLimits GetLevelLimits(
+    D3D12_VIDEO_ENCODER_AV1_LEVELS level) {
+  auto it = kD3D12AV1LevelToLimitsMap.find(level);
+  return it != kD3D12AV1LevelToLimitsMap.end()
+             ? it->second
+             : D3D12VideoEncodeDelegate::LevelLimits{};
+}
+
 }  // namespace
 
 // static
-std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
+std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
 D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
     ID3D12VideoDevice3* video_device,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds) {
   CHECK(video_device);
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-      profiles;
+  std::vector<SupportedProfileInfo> profiles;
   D3D12_FEATURE_DATA_VIDEO_ENCODER_CODEC codec{
       .Codec = D3D12_VIDEO_ENCODER_CODEC_AV1};
   if (!CheckD3D12VideoEncoderCodec(video_device, &codec).is_ok()) {
@@ -775,6 +818,7 @@ D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
              .is_ok()) {
       continue;
     }
+    const LevelLimits level_limits = GetLevelLimits(max_level.Level);
     // Although D3D12 encoder spec for AV1 section 3.1.3 mentions that high
     // profile "also" allows AYUV and Y410 input formats, which might be
     // interpretted as if NV12 and P010 may be supported as input format for
@@ -795,14 +839,15 @@ D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
         // Explicity advertise the supported input formats for the high profile.
         if (codec_profile == AV1PROFILE_PROFILE_HIGH) {
           profiles.emplace_back(codec_profile,
-                                std::vector<VideoPixelFormat>{format});
+                                std::vector<VideoPixelFormat>{format},
+                                level_limits);
         } else {
           formats.push_back(format);
         }
       }
     }
     if (!formats.empty()) {
-      profiles.emplace_back(codec_profile, formats);
+      profiles.emplace_back(codec_profile, std::move(formats), level_limits);
     }
   }
   return profiles;
@@ -865,10 +910,9 @@ EncoderStatus D3D12VideoEncodeAV1Delegate::InitializeVideoEncoder(
   auto supported_profiles =
       GetSupportedProfiles(video_device_.Get(), gpu_workarounds_);
   const auto supported_profile = std::ranges::find_if(
-      supported_profiles,
-      [config](
-          const std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>&
-              profile) { return profile.first == config.output_profile; });
+      supported_profiles, [config](const SupportedProfileInfo& profile) {
+        return profile.profile == config.output_profile;
+      });
   if (supported_profiles.end() == supported_profile) {
     return {EncoderStatus::Codes::kEncoderUnsupportedProfile,
             base::StringPrintf("D3D12VideoEncoder got unsupportted profile: %s",

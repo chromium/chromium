@@ -18,6 +18,7 @@
 #include "media/gpu/windows/d3d12_video_helpers.h"
 #include "media/gpu/windows/format_utils.h"
 #include "media/gpu/windows/mf_video_encoder_util.h"
+#include "media/parsers/h264_level_limits.h"
 
 namespace media {
 
@@ -61,6 +62,25 @@ constexpr auto kVideoCodecProfileToD3D12Profile =
 uint8_t D3D12VideoEncoderLevelsH264ToH264LevelIDC(
     D3D12_VIDEO_ENCODER_LEVELS_H264 level) {
   return kD3D12H264LevelToH264LevelIDCMap.at(level);
+}
+
+D3D12VideoEncodeDelegate::LevelLimits GetLevelLimits(
+    D3D12_VIDEO_ENCODER_LEVELS_H264 level) {
+  auto it = kD3D12H264LevelToH264LevelIDCMap.find(level);
+  if (it == kD3D12H264LevelToH264LevelIDCMap.end()) {
+    return {};
+  }
+  const uint8_t level_idc = it->second;
+  // Each H.264 macroblock is 16x16 = 256 luma samples. ITU-T H.264 Table A-1
+  // caps H.264 levels through 5.2 at 172 fps (172.0 max at QVGA/1080p) and
+  // levels 6.x at 300 fps.
+  return {
+      .max_luma_samples_per_second =
+          static_cast<uint64_t>(H264LevelToMaxMBPS(level_idc)) * 256ull,
+      .max_luma_picture_size =
+          static_cast<uint64_t>(H264LevelToMaxFS(level_idc)) * 256ull,
+      .max_framerate = level_idc <= H264LevelIDC::kLevelIDC5p2 ? 172u : 300u,
+  };
 }
 
 D3D12_VIDEO_ENCODER_LEVELS_H264 H264LevelIDCToD3D12VideoEncoderLevelsH264(
@@ -241,16 +261,15 @@ void D3D12VideoEncodeH264ReferenceFrameManager::
 }
 
 // static
-std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
+std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
 D3D12VideoEncodeH264Delegate::GetSupportedProfiles(
     ID3D12VideoDevice3* video_device) {
   CHECK(video_device);
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-      profiles;
+  std::vector<SupportedProfileInfo> profiles;
   for (auto [video_codec_profile, h264_profile] :
        kVideoCodecProfileToD3D12Profile) {
-    D3D12_VIDEO_ENCODER_LEVELS_H264 min_level;
-    D3D12_VIDEO_ENCODER_LEVELS_H264 max_level;
+    D3D12_VIDEO_ENCODER_LEVELS_H264 min_level{};
+    D3D12_VIDEO_ENCODER_LEVELS_H264 max_level{};
     D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL profile_level{
         .Codec = D3D12_VIDEO_ENCODER_CODEC_H264,
         .Profile = {.DataSize = sizeof(h264_profile),
@@ -264,6 +283,7 @@ D3D12VideoEncodeH264Delegate::GetSupportedProfiles(
              .is_ok()) {
       continue;
     }
+    const LevelLimits level_limits = GetLevelLimits(max_level);
     std::vector<VideoPixelFormat> formats;
     for (VideoPixelFormat format : {PIXEL_FORMAT_NV12, PIXEL_FORMAT_P010LE}) {
       D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT input_format{
@@ -277,7 +297,8 @@ D3D12VideoEncodeH264Delegate::GetSupportedProfiles(
       }
     }
     if (!formats.empty()) {
-      profiles.emplace_back(video_codec_profile, formats);
+      profiles.emplace_back(video_codec_profile, std::move(formats),
+                            level_limits);
     }
   }
   return profiles;

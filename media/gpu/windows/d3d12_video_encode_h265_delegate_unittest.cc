@@ -5,6 +5,8 @@
 #include "media/gpu/windows/d3d12_video_encode_h265_delegate.h"
 
 #include <ranges>
+#include <utility>
+#include <vector>
 
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -351,6 +353,11 @@ class D3D12VideoEncodeH265DelegateTest
 
   static constexpr D3D12_VIDEO_ENCODER_LEVELS_HEVC kMaxLevel =
       D3D12_VIDEO_ENCODER_LEVELS_HEVC_31;
+  // MaxLumaSR and MaxLumaPs for HEVC Level 3.1 (ITU-T H.265 Table A.9).
+  static constexpr D3D12VideoEncodeDelegate::LevelLimits kMaxLevelLimits = {
+      .max_luma_samples_per_second = 33177600ull,
+      .max_luma_picture_size = 983040ull,
+  };
   Microsoft::WRL::ComPtr<D3D12DeviceMock> device_;
   Microsoft::WRL::ComPtr<D3D12VideoDevice3Mock> video_device3_;
 };
@@ -431,12 +438,12 @@ TEST_F(D3D12VideoEncodeH265DelegateTest, GetSupportedProfiles) {
   scoped_feature_list.InitAndEnableFeature(kPlatformHEVCHbdEncoderSupport);
   // The range extension profiles are all reported as HEVCPROFILE_REXT, one
   // entry per supported input format.
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
+  std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
       expected_profiles = {
-          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}},
-          {HEVCPROFILE_MAIN10, {PIXEL_FORMAT_P010LE}},
-          {HEVCPROFILE_REXT, {PIXEL_FORMAT_P210LE}},
-          {HEVCPROFILE_REXT, {PIXEL_FORMAT_P410LE}},
+          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}, kMaxLevelLimits},
+          {HEVCPROFILE_MAIN10, {PIXEL_FORMAT_P010LE}, kMaxLevelLimits},
+          {HEVCPROFILE_REXT, {PIXEL_FORMAT_P210LE}, kMaxLevelLimits},
+          {HEVCPROFILE_REXT, {PIXEL_FORMAT_P410LE}, kMaxLevelLimits},
       };
   EXPECT_EQ(
       D3D12VideoEncodeH265Delegate::GetSupportedProfiles(video_device3_.Get()),
@@ -447,10 +454,10 @@ TEST_F(D3D12VideoEncodeH265DelegateTest,
        GetSupportedProfiles_HevcRextDisabled) {
   // The range extension profiles must not be advertised until the encode path
   // supports them, regardless of driver support.
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
+  std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
       expected_profiles = {
-          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}},
-          {HEVCPROFILE_MAIN10, {PIXEL_FORMAT_P010LE}},
+          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}, kMaxLevelLimits},
+          {HEVCPROFILE_MAIN10, {PIXEL_FORMAT_P010LE}, kMaxLevelLimits},
       };
   EXPECT_EQ(
       D3D12VideoEncodeH265Delegate::GetSupportedProfiles(video_device3_.Get()),
@@ -479,10 +486,10 @@ TEST_F(D3D12VideoEncodeH265DelegateTest,
             kMaxLevel, D3D12_VIDEO_ENCODER_TIER_HEVC_MAIN};
         return S_OK;
       });
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
+  std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
       expected_profiles = {
-          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}},
-          {HEVCPROFILE_MAIN10, {PIXEL_FORMAT_P010LE}},
+          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}, kMaxLevelLimits},
+          {HEVCPROFILE_MAIN10, {PIXEL_FORMAT_P010LE}, kMaxLevelLimits},
       };
   EXPECT_EQ(
       D3D12VideoEncodeH265Delegate::GetSupportedProfiles(video_device3_.Get()),
@@ -508,14 +515,98 @@ TEST_F(D3D12VideoEncodeH265DelegateTest,
              input_format->Format == DXGI_FORMAT_Y410);
         return S_OK;
       });
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
+  std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
       expected_profiles = {
-          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}},
-          {HEVCPROFILE_REXT, {PIXEL_FORMAT_P410LE}},
+          {HEVCPROFILE_MAIN, {PIXEL_FORMAT_NV12}, kMaxLevelLimits},
+          {HEVCPROFILE_REXT, {PIXEL_FORMAT_P410LE}, kMaxLevelLimits},
       };
   EXPECT_EQ(
       D3D12VideoEncodeH265Delegate::GetSupportedProfiles(video_device3_.Get()),
       expected_profiles);
+}
+
+TEST_F(D3D12VideoEncodeH265DelegateTest,
+       SupportedProfilesReportMaxFramerateFromLevel) {
+  SetUpBaseProfileProbes();
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_PROCESS_SUPPORT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_PROCESS_SUPPORT*>(data)
+            ->SupportFlags = D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* profile_level =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(data);
+        profile_level->IsSupported = *profile_level->Profile.pHEVCProfile ==
+                                     D3D12_VIDEO_ENCODER_PROFILE_HEVC_MAIN;
+        *profile_level->MinSupportedLevel.pHEVCLevelSetting = {
+            D3D12_VIDEO_ENCODER_LEVELS_HEVC_1,
+            D3D12_VIDEO_ENCODER_TIER_HEVC_MAIN};
+        *profile_level->MaxSupportedLevel.pHEVCLevelSetting = {
+            D3D12_VIDEO_ENCODER_LEVELS_HEVC_51,
+            D3D12_VIDEO_ENCODER_TIER_HEVC_MAIN};
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_HEVC});
+
+  std::vector<std::pair<gfx::Size, uint32_t>> tiers;
+  for (const auto& supported_profile : supported_profiles) {
+    EXPECT_EQ(supported_profile.profile, HEVCPROFILE_MAIN);
+    EXPECT_EQ(supported_profile.max_framerate_denominator, 1u);
+    tiers.emplace_back(supported_profile.max_resolution,
+                       supported_profile.max_framerate_numerator);
+  }
+  // HEVC Level 5.1 has MaxLumaSR = 534,773,760 samples/sec and MaxLumaPs =
+  // 8,912,896 samples, with min_resolution = 1280x720 and max_resolution =
+  // 4096x4096. 4096x4096 exceeds MaxLumaPs, so it stays at 30 fps.
+  EXPECT_THAT(tiers,
+              testing::ElementsAre(std::make_pair(gfx::Size(1920, 1080), 257u),
+                                   std::make_pair(gfx::Size(3840, 2160), 64u),
+                                   std::make_pair(gfx::Size(2160, 3840), 64u),
+                                   std::make_pair(gfx::Size(4096, 4096), 30u)));
+}
+
+TEST_F(D3D12VideoEncodeH265DelegateTest,
+       SupportedProfilesFallBackToDefaultFramerateWhenLevelTooLow) {
+  SetUpBaseProfileProbes();
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_PROCESS_SUPPORT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_PROCESS_SUPPORT*>(data)
+            ->SupportFlags = D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* profile_level =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(data);
+        profile_level->IsSupported = *profile_level->Profile.pHEVCProfile ==
+                                     D3D12_VIDEO_ENCODER_PROFILE_HEVC_MAIN;
+        *profile_level->MinSupportedLevel.pHEVCLevelSetting = {
+            D3D12_VIDEO_ENCODER_LEVELS_HEVC_1,
+            D3D12_VIDEO_ENCODER_TIER_HEVC_MAIN};
+        *profile_level->MaxSupportedLevel.pHEVCLevelSetting = {
+            D3D12_VIDEO_ENCODER_LEVELS_HEVC_1,
+            D3D12_VIDEO_ENCODER_TIER_HEVC_MAIN};
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_HEVC});
+
+  ASSERT_EQ(supported_profiles.size(), 1u);
+  EXPECT_EQ(supported_profiles[0].profile, HEVCPROFILE_MAIN);
+  EXPECT_EQ(supported_profiles[0].max_resolution, gfx::Size(4096, 4096));
+  EXPECT_EQ(supported_profiles[0].max_framerate_numerator, 30u);
+  EXPECT_EQ(supported_profiles[0].max_framerate_denominator, 1u);
 }
 
 // The base encoder reports each RExt variant's chroma subsampling and bit

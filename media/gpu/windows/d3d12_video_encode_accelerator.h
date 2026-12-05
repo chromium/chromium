@@ -257,6 +257,7 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeAccelerator
       GUARDED_BY_CONTEXT(encoder_sequence_checker_);
 
   std::unique_ptr<VideoEncodeDelegateFactoryInterface> encoder_factory_;
+  bool encoder_factory_overridden_for_testing_ = false;
   std::unique_ptr<D3D12VideoEncodeDelegate> encoder_
       GUARDED_BY_CONTEXT(encoder_sequence_checker_);
 

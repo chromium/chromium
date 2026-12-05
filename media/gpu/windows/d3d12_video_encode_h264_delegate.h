@@ -64,9 +64,8 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeH264ReferenceFrameManager
 class MEDIA_GPU_EXPORT D3D12VideoEncodeH264Delegate
     : public D3D12VideoEncodeDelegate {
  public:
-  static std::vector<
-      std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-  GetSupportedProfiles(ID3D12VideoDevice3* video_device);
+  static std::vector<SupportedProfileInfo> GetSupportedProfiles(
+      ID3D12VideoDevice3* video_device);
 
   explicit D3D12VideoEncodeH264Delegate(
       Microsoft::WRL::ComPtr<ID3D12VideoDevice3> video_device,

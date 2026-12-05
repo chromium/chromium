@@ -352,13 +352,175 @@ class D3D12VideoEncodeAV1DelegateTest
 };
 
 TEST_F(D3D12VideoEncodeAV1DelegateTest, GetSupportedProfiles) {
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-      expected_profiles = {
-          {AV1PROFILE_PROFILE_MAIN, {PIXEL_FORMAT_NV12, PIXEL_FORMAT_P010LE}}};
+  // Default mock leaves MaxSupportedLevel zero-initialized (Level 2.0).
+  std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
+      expected_profiles = {{AV1PROFILE_PROFILE_MAIN,
+                            {PIXEL_FORMAT_NV12, PIXEL_FORMAT_P010LE},
+                            {4423680ull, 147456ull, 2048u, 1152u}}};
   EXPECT_CALL(*video_device3_.Get(), CheckFeatureSupport).Times(6);
   auto profiles = D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
       video_device3_.Get(), gpu::GpuDriverBugWorkarounds());
   EXPECT_EQ(profiles, expected_profiles);
+}
+
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       GetSupportedProfiles_ReportsMaxDisplayRateFromLevel) {
+  ON_CALL(*video_device3_.Get(), CheckFeatureSupport(_, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO feature, void* pFeatureSupportData,
+                        UINT FeatureSupportDataSize) -> HRESULT {
+        if (feature == D3D12_FEATURE_VIDEO_ENCODER_CODEC) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_CODEC*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported =
+              feature_data->Codec == D3D12_VIDEO_ENCODER_CODEC_AV1;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported = (*feature_data->Profile.pAV1Profile ==
+                                       D3D12_VIDEO_ENCODER_AV1_PROFILE_MAIN);
+          feature_data->MaxSupportedLevel.pAV1LevelSetting->Level =
+              D3D12_VIDEO_ENCODER_AV1_LEVELS_5_1;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_INPUT_FORMAT) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported = feature_data->Format == DXGI_FORMAT_NV12;
+        }
+        return S_OK;
+      });
+  auto profiles = D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds());
+  // AV1 Level 5.1 has MaxDisplayRate = 534,773,760, MaxPicSize = 8,912,896,
+  // MaxHSize = 8192, MaxVSize = 4352.
+  EXPECT_THAT(profiles, testing::ElementsAre(
+                            D3D12VideoEncodeDelegate::SupportedProfileInfo{
+                                AV1PROFILE_PROFILE_MAIN,
+                                {PIXEL_FORMAT_NV12},
+                                {534773760ull, 8912896ull, 8192u, 4352u}}));
+}
+
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       GetSupportedProfiles_IgnoresDraftLevel7x) {
+  ON_CALL(*video_device3_.Get(), CheckFeatureSupport(_, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO feature, void* pFeatureSupportData,
+                        UINT) -> HRESULT {
+        if (feature == D3D12_FEATURE_VIDEO_ENCODER_CODEC) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_CODEC*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported =
+              feature_data->Codec == D3D12_VIDEO_ENCODER_CODEC_AV1;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION) {
+          auto* output_resolution =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION*>(
+                  pFeatureSupportData);
+          output_resolution->IsSupported = true;
+          output_resolution->MinResolutionSupported = {1280, 720};
+          output_resolution->MaxResolutionSupported = {3840, 2160};
+        } else if (feature ==
+                   D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT) {
+          static_cast<
+              D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT*>(
+              pFeatureSupportData)
+              ->ResolutionRatiosCount = 1;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_RATE_CONTROL_MODE) {
+          static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_RATE_CONTROL_MODE*>(
+              pFeatureSupportData)
+              ->IsSupported = true;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported = (*feature_data->Profile.pAV1Profile ==
+                                       D3D12_VIDEO_ENCODER_AV1_PROFILE_MAIN);
+          feature_data->MaxSupportedLevel.pAV1LevelSetting->Level =
+              D3D12_VIDEO_ENCODER_AV1_LEVELS_7_0;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_INPUT_FORMAT) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported = feature_data->Format == DXGI_FORMAT_NV12;
+        }
+        return S_OK;
+      });
+  auto delegate_profiles = D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds());
+  EXPECT_THAT(
+      delegate_profiles,
+      testing::ElementsAre(D3D12VideoEncodeDelegate::SupportedProfileInfo{
+          AV1PROFILE_PROFILE_MAIN,
+          {PIXEL_FORMAT_NV12},
+          D3D12VideoEncodeDelegate::LevelLimits{}}));
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_AV1});
+  ASSERT_EQ(supported_profiles.size(), 1u);
+  EXPECT_EQ(supported_profiles[0].max_resolution, gfx::Size(3840, 2160));
+  EXPECT_EQ(supported_profiles[0].max_framerate_numerator, 30u);
+}
+
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       SupportedProfilesEnforceMaxVSizeForPortraitAndMaxResolution) {
+  // AV1 Level 5.1 has MaxPicSize = 8,912,896, MaxHSize = 8192, MaxVSize =
+  // 4352. 1920x4608 fits MaxPicSize (8,847,360 <= 8,912,896) and MaxHSize,
+  // but exceeds MaxVSize, so it falls back to 30 fps.
+  ON_CALL(*video_device3_.Get(), CheckFeatureSupport(_, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO feature, void* pFeatureSupportData,
+                        UINT) -> HRESULT {
+        if (feature == D3D12_FEATURE_VIDEO_ENCODER_CODEC) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_CODEC*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported =
+              feature_data->Codec == D3D12_VIDEO_ENCODER_CODEC_AV1;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION) {
+          auto* output_resolution =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION*>(
+                  pFeatureSupportData);
+          output_resolution->IsSupported = true;
+          output_resolution->MinResolutionSupported = {1280, 720};
+          output_resolution->MaxResolutionSupported = {1920, 4608};
+        } else if (feature ==
+                   D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT) {
+          static_cast<
+              D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT*>(
+              pFeatureSupportData)
+              ->ResolutionRatiosCount = 1;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_RATE_CONTROL_MODE) {
+          static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_RATE_CONTROL_MODE*>(
+              pFeatureSupportData)
+              ->IsSupported = true;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported = (*feature_data->Profile.pAV1Profile ==
+                                       D3D12_VIDEO_ENCODER_AV1_PROFILE_MAIN);
+          feature_data->MaxSupportedLevel.pAV1LevelSetting->Level =
+              D3D12_VIDEO_ENCODER_AV1_LEVELS_5_1;
+        } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_INPUT_FORMAT) {
+          auto* feature_data =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT*>(
+                  pFeatureSupportData);
+          feature_data->IsSupported = feature_data->Format == DXGI_FORMAT_NV12;
+        }
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_AV1});
+  std::vector<std::pair<gfx::Size, uint32_t>> tiers;
+  for (const auto& supported_profile : supported_profiles) {
+    tiers.emplace_back(supported_profile.max_resolution,
+                       supported_profile.max_framerate_numerator);
+  }
+  EXPECT_THAT(tiers,
+              testing::ElementsAre(std::make_pair(gfx::Size(1920, 1080), 257u),
+                                   std::make_pair(gfx::Size(1920, 4608), 30u)));
 }
 
 TEST_F(D3D12VideoEncodeAV1DelegateTest, GetSupportedProfiles_HighProfile) {
@@ -419,8 +581,10 @@ TEST_F(D3D12VideoEncodeAV1DelegateTest, GetSupportedProfiles_HighProfile) {
         }
         return S_OK;
       });
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-      expected_profiles = {{AV1PROFILE_PROFILE_HIGH, {PIXEL_FORMAT_ABGR}}};
+  std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
+      expected_profiles = {{AV1PROFILE_PROFILE_HIGH,
+                            {PIXEL_FORMAT_ABGR},
+                            {4423680ull, 147456ull, 2048u, 1152u}}};
   auto profiles = D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
       video_device3_.Get(), gpu::GpuDriverBugWorkarounds());
   EXPECT_EQ(profiles, expected_profiles);
@@ -460,9 +624,13 @@ TEST_F(D3D12VideoEncodeAV1DelegateTest,
         }
         return S_OK;
       });
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-      expected_profiles = {{AV1PROFILE_PROFILE_HIGH, {PIXEL_FORMAT_P410LE}},
-                           {AV1PROFILE_PROFILE_HIGH, {PIXEL_FORMAT_ABGR}}};
+  std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
+      expected_profiles = {{AV1PROFILE_PROFILE_HIGH,
+                            {PIXEL_FORMAT_P410LE},
+                            {4423680ull, 147456ull, 2048u, 1152u}},
+                           {AV1PROFILE_PROFILE_HIGH,
+                            {PIXEL_FORMAT_ABGR},
+                            {4423680ull, 147456ull, 2048u, 1152u}}};
   auto profiles = D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
       video_device3_.Get(), gpu::GpuDriverBugWorkarounds());
   EXPECT_EQ(profiles, expected_profiles);
@@ -640,7 +808,7 @@ TEST_F(D3D12VideoEncodeAV1DelegateTest,
   auto profiles = D3D12VideoEncodeAV1Delegate::GetSupportedProfiles(
       video_device3_.Get(), workarounds);
   ASSERT_EQ(profiles.size(), 1u);
-  EXPECT_EQ(profiles[0].first, AV1PROFILE_PROFILE_MAIN);
+  EXPECT_EQ(profiles[0].profile, AV1PROFILE_PROFILE_MAIN);
 }
 
 TEST_F(D3D12VideoEncodeAV1DelegateTest, UnsupportedProfile) {

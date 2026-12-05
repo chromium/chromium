@@ -8,6 +8,7 @@
 #include <array>
 #include <bit>
 #include <iterator>
+#include <optional>
 #include <ranges>
 
 #include "base/bits.h"
@@ -52,6 +53,25 @@ constexpr auto kD3D12H265LevelToH265LevelIDCMap =
         {D3D12_VIDEO_ENCODER_LEVELS_HEVC_62, 186},
     });
 
+// Maximum luma sample rate (MaxLumaSR, samples per second) for each HEVC level
+// from ITU-T H.265 Table A.9.
+constexpr auto kD3D12H265LevelToMaxLumaSampleRateMap =
+    base::MakeFixedFlatMap<D3D12_VIDEO_ENCODER_LEVELS_HEVC, uint64_t>({
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_1, 552960ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_2, 3686400ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_21, 7372800ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_3, 16588800ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_31, 33177600ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_4, 66846720ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_41, 133693440ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_5, 267386880ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_51, 534773760ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_52, 1069547520ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_6, 1069547520ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_61, 2139095040ull},
+        {D3D12_VIDEO_ENCODER_LEVELS_HEVC_62, 4278190080ull},
+    });
+
 constexpr auto kVideoCodecProfileToD3D12Profile =
     base::MakeFixedFlatMap<VideoCodecProfile, D3D12_VIDEO_ENCODER_PROFILE_HEVC>(
         {
@@ -92,10 +112,11 @@ std::optional<D3D12_VIDEO_ENCODER_PROFILE_HEVC> GetRangeExtensionProfile(
   return std::nullopt;
 }
 
-bool IsProfileLevelSupported(ID3D12VideoDevice3* video_device,
-                             D3D12_VIDEO_ENCODER_PROFILE_HEVC h265_profile) {
-  D3D12_VIDEO_ENCODER_LEVEL_TIER_CONSTRAINTS_HEVC min_level;
-  D3D12_VIDEO_ENCODER_LEVEL_TIER_CONSTRAINTS_HEVC max_level;
+std::optional<D3D12_VIDEO_ENCODER_LEVELS_HEVC> GetMaxSupportedLevel(
+    ID3D12VideoDevice3* video_device,
+    D3D12_VIDEO_ENCODER_PROFILE_HEVC h265_profile) {
+  D3D12_VIDEO_ENCODER_LEVEL_TIER_CONSTRAINTS_HEVC min_level{};
+  D3D12_VIDEO_ENCODER_LEVEL_TIER_CONSTRAINTS_HEVC max_level{};
   D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL profile_level{
       .Codec = D3D12_VIDEO_ENCODER_CODEC_HEVC,
       .Profile = {.DataSize = sizeof(h265_profile),
@@ -105,8 +126,27 @@ bool IsProfileLevelSupported(ID3D12VideoDevice3* video_device,
       .MaxSupportedLevel = {.DataSize = sizeof(max_level),
                             .pHEVCLevelSetting = &max_level},
   };
-  return CheckD3D12VideoEncoderProfileLevel(video_device, &profile_level)
-      .is_ok();
+  if (!CheckD3D12VideoEncoderProfileLevel(video_device, &profile_level)
+           .is_ok()) {
+    return std::nullopt;
+  }
+  return max_level.Level;
+}
+
+D3D12VideoEncodeDelegate::LevelLimits GetLevelLimits(
+    D3D12_VIDEO_ENCODER_LEVELS_HEVC level) {
+  auto sr_it = kD3D12H265LevelToMaxLumaSampleRateMap.find(level);
+  auto idc_it = kD3D12H265LevelToH265LevelIDCMap.find(level);
+  if (sr_it == kD3D12H265LevelToMaxLumaSampleRateMap.end() ||
+      idc_it == kD3D12H265LevelToH265LevelIDCMap.end()) {
+    return {};
+  }
+  H265ProfileTierLevel ptl{};
+  ptl.general_level_idc = idc_it->second;
+  return {
+      .max_luma_samples_per_second = sr_it->second,
+      .max_luma_picture_size = base::checked_cast<uint64_t>(ptl.GetMaxLumaPs()),
+  };
 }
 
 bool IsInputFormatSupported(ID3D12VideoDevice3* video_device,
@@ -247,18 +287,20 @@ void D3D12VideoEncodeH265ReferenceFrameManager::
 }
 
 // static
-std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
+std::vector<D3D12VideoEncodeDelegate::SupportedProfileInfo>
 D3D12VideoEncodeH265Delegate::GetSupportedProfiles(
     ID3D12VideoDevice3* video_device) {
   CHECK(video_device);
-  std::vector<std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-      profiles;
+  std::vector<SupportedProfileInfo> profiles;
 
   for (auto [video_codec_profile, h265_profile] :
        kVideoCodecProfileToD3D12Profile) {
-    if (!IsProfileLevelSupported(video_device, h265_profile)) {
+    const std::optional<D3D12_VIDEO_ENCODER_LEVELS_HEVC> max_level =
+        GetMaxSupportedLevel(video_device, h265_profile);
+    if (!max_level.has_value()) {
       continue;
     }
+    const LevelLimits level_limits = GetLevelLimits(*max_level);
     std::vector<VideoPixelFormat> formats;
     for (VideoPixelFormat format : {PIXEL_FORMAT_NV12, PIXEL_FORMAT_P010LE}) {
       if (IsInputFormatSupported(video_device, h265_profile,
@@ -267,7 +309,8 @@ D3D12VideoEncodeH265Delegate::GetSupportedProfiles(
       }
     }
     if (!formats.empty()) {
-      profiles.emplace_back(video_codec_profile, formats);
+      profiles.emplace_back(video_codec_profile, std::move(formats),
+                            level_limits);
     }
   }
 
@@ -278,10 +321,13 @@ D3D12VideoEncodeH265Delegate::GetSupportedProfiles(
   if (base::FeatureList::IsEnabled(kPlatformHEVCHbdEncoderSupport)) {
     for (auto [h265_profile, pixel_format, dxgi_format] :
          kH265RangeExtensionProfiles) {
-      if (IsProfileLevelSupported(video_device, h265_profile) &&
+      const std::optional<D3D12_VIDEO_ENCODER_LEVELS_HEVC> max_level =
+          GetMaxSupportedLevel(video_device, h265_profile);
+      if (max_level.has_value() &&
           IsInputFormatSupported(video_device, h265_profile, dxgi_format)) {
         profiles.emplace_back(HEVCPROFILE_REXT,
-                              std::vector<VideoPixelFormat>{pixel_format});
+                              std::vector<VideoPixelFormat>{pixel_format},
+                              GetLevelLimits(*max_level));
       }
     }
   }
@@ -585,7 +631,7 @@ EncoderStatus D3D12VideoEncodeH265Delegate::InitializeVideoEncoder(
                   VideoPixelFormatToString(config.input_format))};
     }
     h265_profile_ = *range_extension_profile;
-    if (!IsProfileLevelSupported(video_device_.Get(), h265_profile_)) {
+    if (!GetMaxSupportedLevel(video_device_.Get(), h265_profile_).has_value()) {
       return {EncoderStatus::Codes::kEncoderUnsupportedProfile,
               base::StringPrintf(
                   "D3D12VideoEncoder doesn't support H265 profile %d",

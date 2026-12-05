@@ -9,6 +9,7 @@
 // Windows SDK headers should be included after DirectX headers.
 
 #include <optional>
+#include <vector>
 
 #include "media/gpu/av1_builder.h"
 #include "media/gpu/windows/d3d12_video_encode_delegate.h"
@@ -35,10 +36,9 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeAV1Delegate
     D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAGS post_value_flags;
   };
 
-  static std::vector<
-      std::pair<VideoCodecProfile, std::vector<VideoPixelFormat>>>
-  GetSupportedProfiles(ID3D12VideoDevice3* video_device,
-                       const gpu::GpuDriverBugWorkarounds& gpu_workarounds);
+  static std::vector<SupportedProfileInfo> GetSupportedProfiles(
+      ID3D12VideoDevice3* video_device,
+      const gpu::GpuDriverBugWorkarounds& gpu_workarounds);
 
   explicit D3D12VideoEncodeAV1Delegate(
       Microsoft::WRL::ComPtr<ID3D12VideoDevice3> video_device,
