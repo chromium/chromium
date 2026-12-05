@@ -15,6 +15,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/values.h"
+#include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "components/prefs/pref_service.h"
 
@@ -27,12 +28,22 @@ using ntp::widget_platform::mojom::WidgetPlatformStatePtr;
 using ntp::widget_platform::mojom::WidgetSize;
 using ntp::widget_platform::mojom::WidgetSizePtr;
 
-constexpr std::array<std::string_view, 1> kBuiltInPresetIds = {
+constexpr auto kBuiltInPresetIds = std::to_array<std::string_view>({
     ntp::kClassicWidgetPresetId,
-};
+    ntp::kProductivityWidgetPresetId,
+});
+
+base::DictValue MakeDefaultWidgetLayoutEntry(std::string_view module_id) {
+  return base::DictValue()
+      .Set(ntp::kWidgetIdKey, module_id)
+      .Set(ntp::kWidgetColSpanKey, static_cast<int>(ntp::kDefaultWidgetColSpan))
+      .Set(ntp::kWidgetRowSpanKey, static_cast<int>(ntp::kDefaultWidgetRowSpan))
+      .Set(ntp::kWidgetEnabledKey, true);
+}
 
 // Builds the initial `presets` dictionary containing all built-in presets with
-// their default layouts (`"classic"` starts empty with zero enabled widgets).
+// their default layouts (`"classic"` starts empty with zero enabled widgets;
+// `"productivity"` starts with Google Calendar, Drive, and Launchpad enabled).
 // Future built-in presets add their ID to `kBuiltInPresetIds` and their default
 // `layout` list here.
 base::DictValue BuildInitialPresetsDict() {
@@ -40,6 +51,16 @@ base::DictValue BuildInitialPresetsDict() {
   presets.Set(
       ntp::kClassicWidgetPresetId,
       base::DictValue().Set(ntp::kWidgetPresetLayoutKey, base::ListValue()));
+  presets.Set(
+      ntp::kProductivityWidgetPresetId,
+      base::DictValue().Set(
+          ntp::kWidgetPresetLayoutKey,
+          base::ListValue()
+              .Append(MakeDefaultWidgetLayoutEntry(
+                  ntp_modules::kGoogleCalendarModuleId))
+              .Append(MakeDefaultWidgetLayoutEntry(ntp_modules::kDriveModuleId))
+              .Append(MakeDefaultWidgetLayoutEntry(
+                  ntp_modules::kLaunchpadModuleId))));
   return presets;
 }
 
