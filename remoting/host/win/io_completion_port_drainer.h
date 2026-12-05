@@ -10,7 +10,9 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/message_loop/message_pump_for_io.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/threading/thread_checker.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/windows_types.h"
@@ -38,7 +40,7 @@ namespace remoting {
 // this ordering because `MessagePumpForIO` interleaves application tasks with
 // individual completion packets and can run posted tasks ahead of packets
 // still waiting in the kernel completion port queue.
-class IoCompletionPortDrainer : public base::MessagePumpForIO::IOHandler {
+class IoCompletionPortDrainer {
  public:
   // Creates a drainer with pre-allocated, non-inheritable overlapped pipe
   // handles. May be called on any thread. Returns nullptr on handle creation
@@ -55,9 +57,9 @@ class IoCompletionPortDrainer : public base::MessagePumpForIO::IOHandler {
   // There is no way to cancel or abandon an in-flight drain. If the I/O pump
   // stops before the sentinel packet is dispatched, `on_drained` will never
   // run and the drainer must be leaked; destroying it while a drain is in
-  // flight hits a `CHECK` to prevent a dangling `IOHandler*` completion key in
-  // the kernel.
-  ~IoCompletionPortDrainer() override;
+  // flight hits a `CHECK` to prevent freeing `io_context_` while its
+  // `OVERLAPPED` is still pending in the kernel.
+  virtual ~IoCompletionPortDrainer();
 
   // Associates the drainer with the current completion-port-backed
   // `MessagePumpForIO` thread's completion port. Must be called on that I/O
@@ -79,16 +81,19 @@ class IoCompletionPortDrainer : public base::MessagePumpForIO::IOHandler {
   IoCompletionPortDrainer();
 
  private:
+  class DrainHandler;
+
   IoCompletionPortDrainer(base::win::ScopedHandle write_handle,
                           base::win::ScopedHandle read_handle);
 
-  // `base::MessagePumpForIO::IOHandler` implementation.
   void OnIOCompleted(base::MessagePumpForIO::IOContext* context,
                      DWORD bytes_transferred,
-                     DWORD error) override;
+                     DWORD error);
 
   base::win::ScopedHandle write_handle_;
   base::win::ScopedHandle read_handle_;
+  scoped_refptr<base::SingleThreadTaskRunner> io_task_runner_;
+  std::unique_ptr<DrainHandler> handler_;
   base::MessagePumpForIO::IOContext io_context_;
   uint8_t sentinel_byte_ = 1;
   bool registered_ = false;

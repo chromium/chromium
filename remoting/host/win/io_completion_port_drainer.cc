@@ -14,6 +14,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -21,6 +22,39 @@
 #include "base/unguessable_token.h"
 
 namespace remoting {
+
+class IoCompletionPortDrainer::DrainHandler final
+    : public base::MessagePumpForIO::IOHandler {
+ public:
+  explicit DrainHandler(IoCompletionPortDrainer* owner)
+      : base::MessagePumpForIO::IOHandler(FROM_HERE), owner_(owner) {}
+
+  ~DrainHandler() override = default;
+
+  bool Register(HANDLE handle) {
+    registered_ = base::CurrentIOThread::Get()->RegisterIOHandler(handle, this);
+    return registered_;
+  }
+
+  bool HasRegistration() const { return registered_; }
+
+  void DetachOwner() { owner_ = nullptr; }
+
+  // base::MessagePumpForIO::IOHandler:
+  void OnIOCompleted(base::MessagePumpForIO::IOContext* context,
+                     DWORD bytes_transferred,
+                     DWORD error) override {
+    if (owner_) {
+      // `owner_->OnIOCompleted()` resets `owner_->handler_`, destroying `this`
+      // before returning; do not access any member after this call.
+      owner_->OnIOCompleted(context, bytes_transferred, error);
+    }
+  }
+
+ private:
+  raw_ptr<IoCompletionPortDrainer> owner_;
+  bool registered_ = false;
+};
 
 // static
 std::unique_ptr<IoCompletionPortDrainer> IoCompletionPortDrainer::Create() {
@@ -71,25 +105,32 @@ std::unique_ptr<IoCompletionPortDrainer> IoCompletionPortDrainer::Create() {
                                                       std::move(read_handle)));
 }
 
-IoCompletionPortDrainer::IoCompletionPortDrainer()
-    : base::MessagePumpForIO::IOHandler(FROM_HERE) {
+IoCompletionPortDrainer::IoCompletionPortDrainer() {
   DETACH_FROM_THREAD(io_thread_checker_);
 }
 
 IoCompletionPortDrainer::IoCompletionPortDrainer(
     base::win::ScopedHandle write_handle,
     base::win::ScopedHandle read_handle)
-    : base::MessagePumpForIO::IOHandler(FROM_HERE),
-      write_handle_(std::move(write_handle)),
+    : write_handle_(std::move(write_handle)),
       read_handle_(std::move(read_handle)) {
   DETACH_FROM_THREAD(io_thread_checker_);
 }
 
 IoCompletionPortDrainer::~IoCompletionPortDrainer() {
   // Destroying the drainer while a sentinel packet is still in flight on the
-  // completion port would leave a dangling `IOHandler*` completion key in the
-  // kernel.
+  // completion port would free `io_context_` while its `OVERLAPPED` is still
+  // pending in the kernel.
   CHECK(!on_drained_);
+  if (handler_ && handler_->HasRegistration() &&
+      !io_task_runner_->BelongsToCurrentThread()) {
+    // Destroyed on another thread before `Drain()` was called; destroy
+    // `handler_` on the I/O thread. If `io_task_runner_` has already stopped
+    // accepting tasks, intentionally leaking `handler_` is safer than
+    // destroying it off-thread while the I/O pump may still be tearing down.
+    handler_->DetachOwner();
+    io_task_runner_->DeleteSoon(FROM_HERE, std::move(handler_));
+  }
 }
 
 bool IoCompletionPortDrainer::RegisterOnIoThread() {
@@ -97,12 +138,14 @@ bool IoCompletionPortDrainer::RegisterOnIoThread() {
   CHECK(!registered_);
   CHECK(write_handle_.is_valid());
 
-  if (!base::CurrentIOThread::Get()->RegisterIOHandler(write_handle_.Get(),
-                                                       this)) {
+  auto handler = std::make_unique<DrainHandler>(this);
+  if (!handler->Register(write_handle_.Get())) {
     LOG(ERROR) << "Failed to associate the drain pipe with a completion port";
     return false;
   }
 
+  io_task_runner_ = base::SingleThreadTaskRunner::GetCurrentDefault();
+  handler_ = std::move(handler);
   registered_ = true;
   return true;
 }
@@ -131,10 +174,13 @@ void IoCompletionPortDrainer::OnIOCompleted(
   DCHECK_CALLED_ON_VALID_THREAD(io_thread_checker_);
   CHECK_EQ(context, &io_context_);
   CHECK(on_drained_);
+  CHECK(handler_);
 
   // `bytes_transferred` and `error` are intentionally ignored: even a failed
   // sentinel write proves the completion port has reached this position in the
-  // FIFO queue.
+  // FIFO queue. Destroy `handler_` now on the I/O thread before `on_drained_`
+  // may destroy `this` on another thread.
+  handler_.reset();
   write_handle_.Close();
   read_handle_.Close();
 
