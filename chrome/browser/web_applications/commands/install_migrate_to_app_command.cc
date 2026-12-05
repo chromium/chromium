@@ -129,6 +129,11 @@ void InstallMigrateToAppCommand::OnManifestFetched(
     std::optional<blink::mojom::ManifestRequestResult>) {
   GetMutableDebugValue().Set("installable_status",
                              base::ToString(installable_status));
+  if (installable_status == webapps::InstallableStatusCode::USER_NAVIGATED) {
+    CompleteCommand(CommandResult::kSuccess,
+                    InstallMigrateToAppResult::kUserNavigated);
+    return;
+  }
   if (!manifest || !valid_manifest_for_web_app) {
     CompleteCommand(CommandResult::kFailure,
                     InstallMigrateToAppResult::kInstallError);

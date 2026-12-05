@@ -33,6 +33,7 @@
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "components/webapps/browser/features.h"
+#include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "content/public/browser/web_contents.h"
@@ -475,6 +476,28 @@ TEST_F(InstallMigrateToAppCommandThrottleDisabledTest,
   ASSERT_TRUE(result_future.Wait());
   EXPECT_TRUE(icon_fetched);
   EXPECT_EQ(result_future.Get(), InstallMigrateToAppResult::kUserNavigated);
+  EXPECT_FALSE(fake_provider()
+                   .registrar_unsafe()
+                   .GetInstallState(target_app_id)
+                   .has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.InstallMigrateToApp.Result",
+      InstallMigrateToAppResult::kUserNavigated, 1);
+}
+
+TEST_F(InstallMigrateToAppCommandTest, UserNavigatedDuringManifestFetch) {
+  InstallSourceApp();
+  webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);
+  auto& page_state =
+      web_contents_manager().GetOrCreatePageState(kTargetInstallUrl);
+  page_state.url_load_result = webapps::WebAppUrlLoaderResult::kUrlLoaded;
+  page_state.opt_manifest = std::nullopt;
+  page_state.valid_manifest_for_web_app = false;
+  page_state.error_code = webapps::InstallableStatusCode::USER_NAVIGATED;
+
+  EXPECT_EQ(ScheduleCommandAndWait(kSourceManifestId, kTargetManifestId,
+                                   kTargetInstallUrl),
+            InstallMigrateToAppResult::kUserNavigated);
   EXPECT_FALSE(fake_provider()
                    .registrar_unsafe()
                    .GetInstallState(target_app_id)
