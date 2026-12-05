@@ -5,6 +5,7 @@
 #include "components/search_provider_logos/google_logo_api.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/files/file_path.h"
@@ -755,6 +756,162 @@ TEST(GoogleNewLogoApiTest, ParsesCapturedApiResult) {
     bool has_image_data = logo && logo->encoded_image.get();
     EXPECT_EQ(has_image_data, test_case.has_image_data) << test_case.file;
   }
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseAllFields) {
+  const GURL base_url("https://www.google.com/");
+  const std::string json = R"json()]}'
+  {
+    "ddllog": {
+      "target_url_params": "ved=0ahUKEwi123&ictx=3",
+      "interaction_log_url": "/gen_204?atyp=i&ved=0ahUKEwi123",
+      "encoded_ei": "baz_ei"
+    }
+  })json";
+
+  std::optional<DoodleLogResponse> parsed =
+      ParseDoodleLogResponse(base_url, json);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ("ved=0ahUKEwi123&ictx=3", parsed->target_url_params);
+  EXPECT_EQ(GURL("https://www.google.com/gen_204?atyp=i&ved=0ahUKEwi123"),
+            parsed->interaction_log_url);
+  EXPECT_EQ("baz_ei", parsed->encoded_ei);
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseTargetUrlParamsOnly) {
+  const GURL base_url("https://www.google.com/");
+  const std::string json = R"json()]}'
+  {
+    "ddllog": {
+      "target_url_params": "ved=0ahUKEwi123"
+    }
+  })json";
+
+  std::optional<DoodleLogResponse> parsed =
+      ParseDoodleLogResponse(base_url, json);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ("ved=0ahUKEwi123", parsed->target_url_params);
+  EXPECT_EQ(std::nullopt, parsed->interaction_log_url);
+  EXPECT_EQ(std::nullopt, parsed->encoded_ei);
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseInteractionLogUrlOnly) {
+  const GURL base_url("https://www.google.co.uk/");
+  const std::string json = R"json()]}'
+  {
+    "ddllog": {
+      "interaction_log_url": "/gen_204?atyp=i&ved=abc"
+    }
+  })json";
+
+  std::optional<DoodleLogResponse> parsed =
+      ParseDoodleLogResponse(base_url, json);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ(std::nullopt, parsed->target_url_params);
+  EXPECT_EQ(GURL("https://www.google.co.uk/gen_204?atyp=i&ved=abc"),
+            parsed->interaction_log_url);
+  EXPECT_EQ(std::nullopt, parsed->encoded_ei);
+
+  const std::string relative_no_slash_json = R"json()]}'
+  {
+    "ddllog": {
+      "interaction_log_url": "gen_204?atyp=i&ved=abc"
+    }
+  })json";
+  std::optional<DoodleLogResponse> parsed_root =
+      ParseDoodleLogResponse(base_url, relative_no_slash_json);
+  ASSERT_TRUE(parsed_root.has_value());
+  EXPECT_EQ(GURL("https://www.google.co.uk/gen_204?atyp=i&ved=abc"),
+            parsed_root->interaction_log_url);
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseAbsoluteInteractionUrl) {
+  const GURL base_url("https://www.google.com/");
+  const std::string json = R"json()]}'
+  {
+    "ddllog": {
+      "interaction_log_url": "https://logs.google.com/gen_204?ved=abc"
+    }
+  })json";
+
+  std::optional<DoodleLogResponse> parsed =
+      ParseDoodleLogResponse(base_url, json);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ(GURL("https://logs.google.com/gen_204?ved=abc"),
+            parsed->interaction_log_url);
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseRejectsInsecureOrNonHttpUrls) {
+  const GURL https_base("https://www.google.com/");
+  const std::string http_downgrade_json = R"json()]}'
+  {
+    "ddllog": {
+      "interaction_log_url": "http://www.google.com/gen_204?ved=abc"
+    }
+  })json";
+  std::optional<DoodleLogResponse> downgraded =
+      ParseDoodleLogResponse(https_base, http_downgrade_json);
+  ASSERT_TRUE(downgraded.has_value());
+  EXPECT_EQ(std::nullopt, downgraded->interaction_log_url);
+
+  const std::string javascript_json = R"json()]}'
+  {
+    "ddllog": {
+      "interaction_log_url": "javascript:alert(1)"
+    }
+  })json";
+  std::optional<DoodleLogResponse> js_result =
+      ParseDoodleLogResponse(GURL("http://www.google.cn/"), javascript_json);
+  ASSERT_TRUE(js_result.has_value());
+  EXPECT_EQ(std::nullopt, js_result->interaction_log_url);
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseAcceptsHttpWhenBaseIsHttp) {
+  const GURL http_base("http://www.google.cn/");
+  const std::string json = R"json()]}'
+  {
+    "ddllog": {
+      "interaction_log_url": "http://www.google.cn/gen_204?ved=abc"
+    }
+  })json";
+
+  std::optional<DoodleLogResponse> parsed =
+      ParseDoodleLogResponse(http_base, json);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ(GURL("http://www.google.cn/gen_204?ved=abc"),
+            parsed->interaction_log_url);
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseEmptyFields) {
+  const GURL base_url("https://www.google.com/");
+  const std::string json = R"json()]}'
+  {
+    "ddllog": {
+      "target_url_params": "",
+      "interaction_log_url": "",
+      "encoded_ei": ""
+    }
+  })json";
+
+  std::optional<DoodleLogResponse> parsed =
+      ParseDoodleLogResponse(base_url, json);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ(std::nullopt, parsed->target_url_params);
+  EXPECT_EQ(std::nullopt, parsed->interaction_log_url);
+  EXPECT_EQ(std::nullopt, parsed->encoded_ei);
+}
+
+TEST(GoogleNewLogoApiTest, ParseDoodleLogResponseMalformedInputs) {
+  const GURL base_url("https://www.google.com/");
+
+  EXPECT_EQ(std::nullopt, ParseDoodleLogResponse(base_url, ""));
+  EXPECT_EQ(std::nullopt, ParseDoodleLogResponse(base_url, ")]}"));
+  EXPECT_EQ(std::nullopt, ParseDoodleLogResponse(base_url, R"({"ddllog":{}})"));
+  EXPECT_EQ(std::nullopt, ParseDoodleLogResponse(base_url, ")]}'not json"));
+  EXPECT_EQ(std::nullopt, ParseDoodleLogResponse(base_url, ")]}'[]"));
+  EXPECT_EQ(std::nullopt, ParseDoodleLogResponse(base_url, ")]}'{}"));
+  EXPECT_EQ(std::nullopt,
+            ParseDoodleLogResponse(base_url, R"()]}'{"ddllog":"invalid"})"));
 }
 
 }  // namespace search_provider_logos

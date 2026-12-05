@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 #include "base/check.h"
 #include "base/command_line.h"
@@ -410,6 +411,56 @@ std::unique_ptr<EncodedLogo> ParseDoodleLogoResponse(const GURL& base_url,
 
   *parsing_failed = false;
   return logo;
+}
+
+DoodleLogResponse::DoodleLogResponse() = default;
+DoodleLogResponse::DoodleLogResponse(const DoodleLogResponse&) = default;
+DoodleLogResponse::DoodleLogResponse(DoodleLogResponse&&) noexcept = default;
+DoodleLogResponse& DoodleLogResponse::operator=(const DoodleLogResponse&) =
+    default;
+DoodleLogResponse& DoodleLogResponse::operator=(DoodleLogResponse&&) noexcept =
+    default;
+DoodleLogResponse::~DoodleLogResponse() = default;
+
+std::optional<DoodleLogResponse> ParseDoodleLogResponse(
+    const GURL& base_url,
+    std::string_view response) {
+  std::optional<std::string_view> json_body =
+      base::RemovePrefix(response, kResponsePreamble);
+  if (!json_body) {
+    return std::nullopt;
+  }
+
+  std::optional<base::Value> parsed_json =
+      base::JSONReader::Read(*json_body, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  if (!parsed_json || !parsed_json->is_dict()) {
+    return std::nullopt;
+  }
+
+  const base::DictValue* ddllog = parsed_json->GetDict().FindDict("ddllog");
+  if (!ddllog) {
+    return std::nullopt;
+  }
+
+  DoodleLogResponse result;
+  if (const std::string* target_url_params =
+          ddllog->FindString("target_url_params");
+      target_url_params && !target_url_params->empty()) {
+    result.target_url_params = *target_url_params;
+  }
+
+  GURL interaction_log_url = ParseUrl(*ddllog, "interaction_log_url", base_url);
+  if (interaction_log_url.is_valid() &&
+      interaction_log_url.SchemeIsHTTPOrHTTPS()) {
+    result.interaction_log_url = std::move(interaction_log_url);
+  }
+
+  if (const std::string* encoded_ei = ddllog->FindString("encoded_ei");
+      encoded_ei && !encoded_ei->empty()) {
+    result.encoded_ei = *encoded_ei;
+  }
+
+  return result;
 }
 
 }  // namespace search_provider_logos

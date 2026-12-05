@@ -73,6 +73,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -1017,6 +1018,36 @@ TEST_F(NewTabPageHandlerTest, OnAnimatedDoodleImageRendered) {
   histogram_tester_.ExpectBucketCount("NewTabPage.LogoShown", 2, 1);
   histogram_tester_.ExpectBucketCount("NewTabPage.LogoShown.FromCache", 2, 1);
   histogram_tester_.ExpectTotalCount("NewTabPage.LogoShownTime2", 1);
+}
+
+TEST_F(NewTabPageHandlerTest, OnDoodleImageRenderedErrorOrMalformedResponse) {
+  base::MockCallback<NewTabPageHandler::OnDoodleImageRenderedCallback>
+      http_error_callback;
+  EXPECT_CALL(http_error_callback,
+              Run(Optional(std::string("")), testing::Eq(std::nullopt),
+                  Optional(std::string(""))));
+
+  handler_->OnDoodleImageRendered(
+      /*type=*/new_tab_page::mojom::DoodleImageType::kStatic,
+      /*time=*/0,
+      /*log_url=*/GURL("https://doodle.com/log_error"),
+      http_error_callback.Get());
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://doodle.com/log_error", "", net::HTTP_INTERNAL_SERVER_ERROR));
+
+  base::MockCallback<NewTabPageHandler::OnDoodleImageRenderedCallback>
+      malformed_callback;
+  EXPECT_CALL(malformed_callback,
+              Run(Optional(std::string("")), testing::Eq(std::nullopt),
+                  Optional(std::string(""))));
+
+  handler_->OnDoodleImageRendered(
+      /*type=*/new_tab_page::mojom::DoodleImageType::kStatic,
+      /*time=*/0,
+      /*log_url=*/GURL("https://doodle.com/log_malformed"),
+      malformed_callback.Get());
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://doodle.com/log_malformed", ")]}'[]"));
 }
 
 TEST_F(NewTabPageHandlerTest, OnDoodleShared) {

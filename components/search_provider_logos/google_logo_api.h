@@ -6,13 +6,34 @@
 #define COMPONENTS_SEARCH_PROVIDER_LOGOS_GOOGLE_LOGO_API_H_
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/time/time.h"
 #include "components/search_provider_logos/logo_common.h"
 #include "url/gurl.h"
 
 namespace search_provider_logos {
+
+// Parsed response from a Google doodle /async/ddllog impression ping.
+struct DoodleLogResponse {
+  DoodleLogResponse();
+  DoodleLogResponse(const DoodleLogResponse&);
+  DoodleLogResponse(DoodleLogResponse&&) noexcept;
+  DoodleLogResponse& operator=(const DoodleLogResponse&);
+  DoodleLogResponse& operator=(DoodleLogResponse&&) noexcept;
+  ~DoodleLogResponse();
+
+  // Query parameters (e.g. "ved=...") to append to the doodle click URL.
+  std::optional<std::string> target_url_params;
+
+  // Resolved URL to ping when the doodle is clicked.
+  std::optional<GURL> interaction_log_url;
+
+  // Encoded event ID used for doodle share logging.
+  std::optional<std::string> encoded_ei;
+};
 
 // Returns the URL where the Google doodle can be downloaded, e.g.
 // https://www.google.com/async/ddljson. This depends on the user's
@@ -39,6 +60,14 @@ std::unique_ptr<EncodedLogo> ParseDoodleLogoResponse(const GURL& base_url,
                                                      std::string response,
                                                      base::Time response_time,
                                                      bool* parsing_failed);
+
+// Parses the JSON response from /async/ddllog. Resolves relative URLs against
+// `base_url` (an origin URL such as "https://www.google.com/"). Returns
+// `std::nullopt` if the XSSI preamble is missing, the JSON is invalid, or the
+// "ddllog" dictionary is missing.
+std::optional<DoodleLogResponse> ParseDoodleLogResponse(
+    const GURL& base_url,
+    std::string_view response);
 
 }  // namespace search_provider_logos
 
