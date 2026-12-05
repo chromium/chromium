@@ -533,8 +533,6 @@ chromium-metrics-reviews@google.com.
 <histogram name="GPU.CanvasOopRaster.OopRasterAndGpuAcceleration"
     enum="CanvasOopRasterAndGpuAcceleration" expires_after="2026-06-28">
   <owner>vasilyt@chromium.org</owner>
-  <owner>nazabris@microsoft.com</owner>
-  <owner>jochin@microsoft.com</owner>
   <summary>
     Records, during GPU process initialization, the combination of the following
     two features being enabled/disabled: 1) Accelerated 2D Canvas 2) OOP

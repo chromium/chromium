@@ -1271,7 +1271,6 @@ chromium-metrics-reviews@google.com.
 
   <owner>dmurph@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
-  <owner>sunggch@microsoft.com</owner>
   <summary>
     Records the mechanism and source from which a web app uninstallation was
     triggered, regardless of whether the uninstallation was successful. Warning:

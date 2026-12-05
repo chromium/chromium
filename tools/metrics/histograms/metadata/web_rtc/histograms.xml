@@ -1383,7 +1383,6 @@ chromium-metrics-reviews@google.com.
     enum="IceCandidatePairTypes" expires_after="2024-08-18">
   <owner>danilchap@chromium.org</owner>
   <owner>webrtc-dev@chromium.org</owner>
-  <owner>phancke@microsoft.com</owner>
   <summary>
     Counters of various ICE Endpoint types. These values are logged for the
     first selected candidate pair of a PeerConnection. {IPProtocolType} Warning:
@@ -1530,7 +1529,6 @@ chromium-metrics-reviews@google.com.
     expires_after="2024-06-15">
   <owner>danilchap@chromium.org</owner>
   <owner>webrtc-dev@chromium.org</owner>
-  <owner>phancke@microsoft.com</owner>
   <summary>
     Counters on IPv4 and IPv6 usage in PeerConnection. These values are logged
     once per PeerConnection. Warning: this histogram was expired from M81 to
@@ -1810,7 +1808,6 @@ chromium-metrics-reviews@google.com.
     name="WebRTC.PeerConnection.SslPeerSignatureAlgorithm{WebRTCMediaType}"
     enum="SSLSignatureAlgorithm" expires_after="2024-10-01">
   <owner>hta@google.com</owner>
-  <owner>phancke@microsoft.com</owner>
   <owner>webrtc-dev@chromium.org</owner>
   <summary>
     Counters on the type of SSL peer signature algorithm encountered by WebRTC.
@@ -1847,7 +1844,6 @@ chromium-metrics-reviews@google.com.
     expires_after="2027-03-28">
   <owner>hbos@chromium.org</owner>
   <owner>webrtc-dev@chromium.org</owner>
-  <owner>phancke@microsoft.com</owner>
   <summary>
     Measures whether the remote description contains a payload type collision
     that is not allowed by the IETFs BUNDLE specification. Enforcing this would
@@ -1862,7 +1858,6 @@ chromium-metrics-reviews@google.com.
     expires_after="2027-02-28">
   <owner>danilchap@chromium.org</owner>
   <owner>webrtc-dev@chromium.org</owner>
-  <owner>phancke@microsoft.com</owner>
   <summary>
     Measures whether the {Field} of the remote description consists of
     characters allowed by the specification. Currently some characters outside

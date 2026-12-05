@@ -343,7 +343,6 @@ This is emitted for two scenarios when a worker may be unregistered:
     units="count" expires_after="2026-11-01">
   <owner>rdevlin.cronin@chromium.org</owner>
   <owner>extensions-core@chromium.org</owner>
-  <owner>emromero@microsoft.com</owner>
   <summary>
     Number of scripts to be injected at document start that were eligible for
     background compilation.
@@ -359,7 +358,6 @@ This is emitted for two scenarios when a worker may be unregistered:
     units="%" expires_after="2026-11-01">
   <owner>rdevlin.cronin@chromium.org</owner>
   <owner>extensions-core@chromium.org</owner>
-  <owner>emromero@microsoft.com</owner>
   <summary>
     Number of scripts injected at document start that were eligible for
     background compilation, as a percentage of all scripts injected at document
@@ -375,7 +373,6 @@ This is emitted for two scenarios when a worker may be unregistered:
     units="ms" expires_after="2026-11-01">
   <owner>rdevlin.cronin@chromium.org</owner>
   <owner>extensions-core@chromium.org</owner>
-  <owner>emromero@microsoft.com</owner>
   <summary>
     Time taken to compile an extension JS script injected at document start that
     was compiled in a background thread.
@@ -392,7 +389,6 @@ This is emitted for two scenarios when a worker may be unregistered:
     units="count" expires_after="2026-11-01">
   <owner>rdevlin.cronin@chromium.org</owner>
   <owner>extensions-core@chromium.org</owner>
-  <owner>emromero@microsoft.com</owner>
   <summary>
     Number of characters of an extension JS script injected at document start
     that was compiled in a background thread.
