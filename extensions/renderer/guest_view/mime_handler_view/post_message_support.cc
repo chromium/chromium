@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/metrics/histogram_functions.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/v8_value_converter.h"
@@ -136,15 +137,28 @@ void PostMessageSupport::PostJavaScriptMessage(v8::Isolate* isolate,
     return;
   }
 
-  auto* target_frame = delegate_->GetTargetFrame();
-  if (!target_frame) {
-    // |this| might be deleted at this point.
+  if (!delegate_->GetTargetFrame()) {
+    // `this` might be deleted at this point.
     return;
   }
 
   auto weak_this = weak_factory_.GetWeakPtr();
-  v8::Context::Scope context_scope(
-      delegate_->GetSourceFrame()->MainWorldScriptContext());
+  v8::Local<v8::Context> source_context =
+      delegate_->GetSourceFrame()->MainWorldScriptContext();
+  if (!weak_this || source_context.IsEmpty()) {
+    // Lazily initializing the source frame's V8 context may synchronously run
+    // script that destroys `this`.
+    return;
+  }
+  v8::Context::Scope context_scope(source_context);
+
+  // Re-fetch the target frame in case script during source V8 context
+  // initialization detached the plugin element without destroying `this`.
+  auto* target_frame = delegate_->GetTargetFrame();
+  if (!target_frame) {
+    // `this` might be deleted at this point.
+    return;
+  }
   v8::Local<v8::Object> target_window_proxy =
       target_frame->GlobalProxy(isolate);
   if (!weak_this) {
@@ -178,9 +192,18 @@ void PostMessageSupport::PostMessageFromValue(const base::Value& message) {
   auto* frame = delegate_->GetSourceFrame();
   v8::Isolate* isolate = frame->GetAgentGroupScheduler()->Isolate();
   v8::HandleScope handle_scope(isolate);
-  v8::Context::Scope context_scope(frame->MainWorldScriptContext());
-  PostJavaScriptMessage(isolate, content::V8ValueConverter::Create()->ToV8Value(
-                                     message, frame->MainWorldScriptContext()));
+  auto weak_this = weak_factory_.GetWeakPtr();
+  v8::Local<v8::Context> context = frame->MainWorldScriptContext();
+  if (!weak_this || context.IsEmpty()) {
+    return;
+  }
+  v8::Context::Scope context_scope(context);
+  v8::Local<v8::Value> v8_message =
+      content::V8ValueConverter::Create()->ToV8Value(message, context);
+  // `ToV8Value()` creates fresh V8 values using `CreateDataProperty()` without
+  // executing script, so `this` must still be alive.
+  CHECK(weak_this);
+  PostJavaScriptMessage(isolate, v8_message);
 }
 
 void PostMessageSupport::SetActive() {
@@ -194,13 +217,13 @@ void PostMessageSupport::SetActive() {
   auto* source = delegate_->GetSourceFrame();
   v8::Isolate* isolate = source->GetAgentGroupScheduler()->Isolate();
   v8::HandleScope handle_scope(isolate);
-  v8::Context::Scope context_scope(source->MainWorldScriptContext());
 
-  // PostJavaScriptMessage() runs script (structured clone of attacker-supplied
-  // values) and may re-enter delegate_->GetTargetFrame(), either of which can
-  // synchronously delete |this| and free |pending_messages_|'s backing buffer.
-  // Move the queue onto the stack and bail out if |this| goes away.
-  // See crbug.com/506375731.
+  // `PostJavaScriptMessage()` runs script (during lazy source V8 context
+  // initialization or structured clone of attacker-supplied values) and may
+  // re-enter `delegate_->GetTargetFrame()`, either of which can synchronously
+  // delete `this` and free `pending_messages_`'s backing buffer. Move the queue
+  // onto the stack and bail out if `this` goes away.
+  // See crbug.com/506375731, crbug.com/590071828.
   auto weak_this = weak_factory_.GetWeakPtr();
   std::vector<v8::Global<v8::Value>> messages =
       std::exchange(pending_messages_, {});
