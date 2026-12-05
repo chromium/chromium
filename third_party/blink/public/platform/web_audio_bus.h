@@ -26,12 +26,11 @@
 #define THIRD_PARTY_BLINK_PUBLIC_PLATFORM_WEB_AUDIO_BUS_H_
 
 #include "base/containers/span.h"
-#include "base/memory/raw_ptr.h"
 #include "third_party/blink/public/platform/web_common.h"
+#include "third_party/blink/public/platform/web_private_ptr.h"
 
 #if INSIDE_BLINK
-template <typename T>
-class scoped_refptr;
+#include "base/memory/scoped_refptr.h"
 #endif
 
 namespace blink {
@@ -75,7 +74,7 @@ class BLINK_PLATFORM_EXPORT WebAudioBus {
   WebAudioBus(const WebAudioBus&) = delete;
   void operator=(const WebAudioBus&) = delete;
 
-  raw_ptr<AudioBus> private_ = nullptr;
+  WebPrivatePtrForRefCounted<AudioBus> private_;
 };
 
 }  // namespace blink

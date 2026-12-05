@@ -24,10 +24,11 @@
 
 #include "third_party/blink/public/platform/web_audio_bus.h"
 
+#include <utility>
+
 #include "base/check_op.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/numerics/safe_conversions.h"
-#include "media/base/audio_bus.h"
 #include "third_party/blink/renderer/platform/audio/audio_bus.h"
 
 namespace blink {
@@ -45,11 +46,7 @@ bool WebAudioBus::TryInitialize(unsigned number_of_channels,
     return false;
   }
   audio_bus->SetSampleRate(sample_rate);
-
-  Reset();
-
-  audio_bus->AddRef();
-  private_ = audio_bus.get();
+  private_ = std::move(audio_bus);
   return true;
 }
 
@@ -62,11 +59,7 @@ void WebAudioBus::ResizeSmaller(size_t new_length) {
 }
 
 void WebAudioBus::Reset() {
-  if (private_) {
-    AudioBus* old_private = private_.get();
-    private_ = nullptr;
-    old_private->Release();
-  }
+  private_.Reset();
 }
 
 unsigned WebAudioBus::NumberOfChannels() const {
@@ -96,9 +89,8 @@ base::span<float> WebAudioBus::ChannelData(unsigned channel_index) {
 }
 
 scoped_refptr<AudioBus> WebAudioBus::Release() {
-  scoped_refptr<AudioBus> audio_bus(private_.get());
-  private_->Release();
-  private_ = nullptr;
+  scoped_refptr<AudioBus> audio_bus = base::WrapRefCounted(private_.Get());
+  private_.Reset();
   return audio_bus;
 }
 

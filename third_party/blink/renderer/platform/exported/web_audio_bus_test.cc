@@ -190,6 +190,16 @@ TEST(WebAudioBusTest, ReleaseTransfersOwnershipAndClearsBus) {
   EXPECT_THAT(audio_bus->Channel(1)->Span(), ElementsAre(0.0f, -0.5f, 0.0f));
 }
 
+TEST(WebAudioBusTest, ReleaseOnEmptyBusReturnsNull) {
+  WebAudioBus bus;
+  EXPECT_EQ(bus.Release(), nullptr);
+
+  ASSERT_TRUE(bus.TryInitialize(/*number_of_channels=*/1, /*length=*/4,
+                                /*sample_rate=*/44100.0));
+  EXPECT_NE(bus.Release(), nullptr);
+  EXPECT_EQ(bus.Release(), nullptr);
+}
+
 TEST(WebAudioBusDeathTest, ChannelDataOutOfBoundsCrashes) {
   WebAudioBus bus;
   ASSERT_TRUE(bus.TryInitialize(/*number_of_channels=*/2, /*length=*/4,
