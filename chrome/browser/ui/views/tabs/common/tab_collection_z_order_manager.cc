@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/check.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_utils.h"
@@ -16,22 +17,65 @@ DEFINE_UI_CLASS_PROPERTY_KEY(TabCollectionZOrderManager::ZOrderLevel,
                              kTabZOrderKey,
                              TabCollectionZOrderManager::ZOrderLevel::kDefault)
 
+namespace {
+
+bool SubtreeHasLayer(const views::View* view) {
+  return view->layer() ||
+         std::ranges::any_of(view->children(), &SubtreeHasLayer);
+}
+
+}  // namespace
+
+TabCollectionZOrderManager::ChildObserver::ChildObserver(
+    TabCollectionZOrderManager& owner)
+    : owner_(owner) {
+  observation_.Observe(&owner);
+}
+
+TabCollectionZOrderManager::ChildObserver::~ChildObserver() = default;
+
+void TabCollectionZOrderManager::ChildObserver::OnChildViewRemoved(
+    views::View* observed_view,
+    views::View* child) {
+  owner_->ClearZOrderCache();
+}
+
+void TabCollectionZOrderManager::ChildObserver::OnChildViewReordered(
+    views::View* observed_view,
+    views::View* child) {
+  owner_->ClearZOrderCache();
+}
+
 TabCollectionZOrderManager::TabCollectionZOrderManager() = default;
 
 TabCollectionZOrderManager::~TabCollectionZOrderManager() = default;
 
 void TabCollectionZOrderManager::InvalidateZOrder() {
-  z_order_dirty_ = true;
-  z_order_cache_.clear();
-  UpdateOwnZOrderProperty();
+  ClearZOrderCache();
+  const bool notified_parent = UpdateOwnZOrderProperty();
+  if ((layer() || !notified_parent) &&
+      std::ranges::any_of(children(), &SubtreeHasLayer)) {
+    ReorderLayers();
+  }
 }
 
 void TabCollectionZOrderManager::OnChildZOrderChanged(views::View* child) {
+  CHECK(child);
   z_order_dirty_ = true;
-  UpdateOwnZOrderProperty();
+  const bool notified_parent = UpdateOwnZOrderProperty();
+  // If `this` has no layer and bubbled up to a parent container, the parent's
+  // `OnChildZOrderChanged(this)` already reordered the same ancestor layer.
+  if ((layer() || !notified_parent) && SubtreeHasLayer(child)) {
+    ReorderLayers();
+  }
 }
 
-void TabCollectionZOrderManager::UpdateOwnZOrderProperty(
+void TabCollectionZOrderManager::ClearZOrderCache() {
+  z_order_dirty_ = true;
+  z_order_cache_.clear();
+}
+
+bool TabCollectionZOrderManager::UpdateOwnZOrderProperty(
     const views::View* excluded_child) {
   auto max_child_z = ZOrderLevel::kDefault;
 
@@ -49,7 +93,7 @@ void TabCollectionZOrderManager::UpdateOwnZOrderProperty(
 
   // If container's own effective level didn't change, don't bubble up.
   if (GetProperty(kTabZOrderKey) == max_child_z) {
-    return;
+    return false;
   }
 
   SetProperty(kTabZOrderKey, max_child_z);
@@ -58,7 +102,9 @@ void TabCollectionZOrderManager::UpdateOwnZOrderProperty(
   if (auto* parent_container =
           views::AsViewClass<TabCollectionZOrderManager>(parent())) {
     parent_container->OnChildZOrderChanged(this);
+    return true;
   }
+  return false;
 }
 
 views::View::Views TabCollectionZOrderManager::GetChildrenInZOrder() {
@@ -79,10 +125,15 @@ void TabCollectionZOrderManager::ViewHierarchyChanged(
   views::View::ViewHierarchyChanged(details);
 
   if (details.parent == this) {
-    z_order_dirty_ = true;
-    z_order_cache_.clear();
+    ClearZOrderCache();
     // The view to be removed shouldn't be part of the z-order calculation.
     UpdateOwnZOrderProperty(!details.is_add ? details.child.get() : nullptr);
+    if (!details.is_add) {
+      // `UpdateOwnZOrderProperty()` may trigger `ReorderLayers()` on an
+      // ancestor while `details.child` is still in `children()`. Clear the
+      // cache again so it does not retain the view being removed.
+      ClearZOrderCache();
+    }
   }
 }
 
