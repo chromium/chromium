@@ -94,6 +94,7 @@ source_set("actor") {
     "transport/actor_keyed_service_adapter.h",
     "transport/browser_actuator_actor_flow_delegate.h",
     "transport/chrome_actuation_transport_handler_factory.h",
+    "transport/tab_context_item_uploader.h",
   ]
   public_deps = [
     ":types",
@@ -126,6 +127,7 @@ source_set("actor") {
     "//components/policy/core/browser",
     "//components/stream_transport/public",
     "//components/stream_transport/public:buildflags",
+    "//components/sync_tab_context",
     "//components/tabs:public",
     "//content/public/browser",
     "//third_party/blink/public/mojom:mojom_platform_headers",
@@ -310,6 +312,7 @@ source_set("impl") {
     "tools/window_management_tool_request.cc",
     "transport/actor_keyed_service_adapter.cc",
     "transport/browser_actuator_actor_flow_delegate.cc",
+    "transport/tab_context_item_uploader.cc",
   ]
   deps = [
     ":actor",
@@ -383,8 +386,11 @@ source_set("impl") {
     "//components/search_engines",
     "//components/sessions",
     "//components/shared_highlighting/core/common",
+    "//components/signin/public/identity_manager",
     "//components/stream_transport/public",
     "//components/stream_transport/public:service",
+    "//components/sync/base",
+    "//components/sync_tab_context",
     "//components/tabs:public",
     "//components/tracing:tracing_metrics",
     "//components/translate/content/browser",
@@ -620,6 +626,7 @@ source_set("unit_tests") {
     "transport/actor_keyed_service_adapter_unittest.cc",
     "transport/actuation_task_ui_model_unittest.cc",
     "transport/chrome_actuation_transport_handler_factory_unittest.cc",
+    "transport/tab_context_item_uploader_unittest.cc",
   ]
   deps = [
     ":actor",
@@ -667,9 +674,14 @@ source_set("unit_tests") {
     "//components/password_manager/core/browser:test_support",
     "//components/policy/core/common:test_support",
     "//components/sessions:test_support",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager:test_support",
     "//components/stream_transport/public",
     "//components/stream_transport/public:buildflags",
     "//components/stream_transport/public:service",
+    "//components/sync/base",
+    "//components/sync_tab_context",
+    "//components/sync_tab_context:test_support",
     "//components/tabs:test_support",
     "//components/ukm:test_support",
     "//content/public/browser",
