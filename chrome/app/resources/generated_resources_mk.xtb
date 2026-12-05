@@ -2585,7 +2585,6 @@
 <translation id="3756806135608816820">Сајтовите може да прашуваат дали да бараат уреди со Bluetooth</translation>
 <translation id="3756823472711156529">Врати ја групата</translation>
 <translation id="3757567010566591880">Откачи од алатникот</translation>
-<translation id="3757645900890881944">Алатки за пребарување</translation>
 <translation id="3757733214359997190">Не се најдени сајтови</translation>
 <translation id="375841316537350618">Се презема прокси-скрипта...</translation>
 <translation id="375962596908891207">Месец: <ph name="DROPDOWN_NAME" /></translation>
@@ -3590,7 +3589,6 @@
 <translation id="485480310608090163">Повеќе лозинки и дозволи</translation>
 <translation id="4857304314344645169">Погледнете детално објаснување на кој било проблем</translation>
 <translation id="4858913220355269194">Фудбалер</translation>
-<translation id="4860012864737017059">Неодамнешна картичка</translation>
 <translation id="4864334716800138793">Вашата организација го оневозможила поставувањето работен профил</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Се работи на вашата задача во апликацијата Gemini во Chrome. Проверете во Chrome за новости за статусот на задачата</translation>
 <translation id="486635084936119914">Отворај одредени типови датотеки автоматски по преземањето</translation>
@@ -6778,7 +6776,6 @@
 <translation id="8403807918453631441"><ph name="BRAND" /> може да ги проверува вашите лозинки кога ги зачувувате.</translation>
 <translation id="8405118833120731611">{0,plural, =1{Затвори го профилов}one{Затвори го профилов (# прозорец)}other{Затвори го профилов (# прозорци)}}</translation>
 <translation id="8407199357649073301">Ниво на евиденција:</translation>
-<translation id="8410079205308393430">Прикажувај предлози</translation>
 <translation id="8412136526970428322">Дозволени: <ph name="PERMISSION" /> и уште <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Штити од сајтови, преземања и екстензии за коишто се знае дека се опасни. Кога ќе отворите некој сајт, Chrome испраќа замаглен дел од URL-адресата во Google преку сервер за приватност што ја крие вашата IP-адреса. Ако конкретен сајт прави нешто сомнително, ќе се испратат целосните URL-адреси, како и делови од содржините на страницата.</translation>
 <translation id="8414396119627470038">Најавете се на <ph name="SITE_ETLD_PLUS_ONE" /> со <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

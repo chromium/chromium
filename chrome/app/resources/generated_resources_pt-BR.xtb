@@ -2585,7 +2585,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3756806135608816820">Os sites podem pedir para procurar dispositivos Bluetooth</translation>
 <translation id="3756823472711156529">Restaurar grupo</translation>
 <translation id="3757567010566591880">Liberar da barra de ferramentas</translation>
-<translation id="3757645900890881944">Ferramentas de pesquisa</translation>
 <translation id="3757733214359997190">Nenhum site encontrado</translation>
 <translation id="375841316537350618">Fazendo o download do script de proxy...</translation>
 <translation id="375962596908891207">Mês da <ph name="DROPDOWN_NAME" /></translation>
@@ -3590,7 +3589,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="485480310608090163">Mais configurações e permissões</translation>
 <translation id="4857304314344645169">Veja uma explicação detalhada de qualquer problema</translation>
 <translation id="4858913220355269194">Pelé</translation>
-<translation id="4860012864737017059">Guia recente</translation>
 <translation id="4864334716800138793">A configuração do perfil de trabalho foi desativada pela sua organização</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: trabalhando na sua tarefa do app do Gemini no Chrome. Verifique se há mais atualizações no Chrome</translation>
 <translation id="486635084936119914">Abrir alguns tipos de arquivo automaticamente depois do download</translation>
@@ -6780,7 +6778,6 @@ Mantenha a sua chave de arquivo em um local seguro. Você precisará dela para c
 <translation id="8403807918453631441"><ph name="BRAND" /> pode verificar suas senhas quando elas são salvas</translation>
 <translation id="8405118833120731611">{0,plural, =1{Fechar este perfil}one{Fechar este perfil (# janela)}other{Fechar este perfil (# janelas)}}</translation>
 <translation id="8407199357649073301">Nível de registro:</translation>
-<translation id="8410079205308393430">Mostrar sugestões</translation>
 <translation id="8412136526970428322">Permitidos: <ph name="PERMISSION" /> e mais <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Protege contra extensões, sites e downloads perigosos. Quando você acessa um site, o Chrome envia ao Google apenas uma parte ofuscada do URL por um servidor de privacidade que oculta seu endereço IP. Se um site fizer algo suspeito, o URL completo e partes do conteúdo da página também serão enviados.</translation>
 <translation id="8414396119627470038">Fazer login em <ph name="SITE_ETLD_PLUS_ONE" /> com <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

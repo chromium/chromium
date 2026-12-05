@@ -2576,7 +2576,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3756806135608816820">Saidid saavad küsida luba Bluetooth-seadmete otsimiseks</translation>
 <translation id="3756823472711156529">Grupi taastamine</translation>
 <translation id="3757567010566591880">Tööriistaribalt vabastamine</translation>
-<translation id="3757645900890881944">Otsingutööriistad</translation>
 <translation id="3757733214359997190">Saite ei leitud</translation>
 <translation id="375841316537350618">Puhverserveri skripti allalaadimine ...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> kuu</translation>
@@ -3581,7 +3580,6 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="485480310608090163">Rohkem seadeid ja lube</translation>
 <translation id="4857304314344645169">Vaadake mis tahes probleemi üksikasjalikku selgitust</translation>
 <translation id="4858913220355269194">Fritz</translation>
-<translation id="4860012864737017059">Hiljutine vaheleht</translation>
 <translation id="4864334716800138793">Teie organisatsioon on tööprofiili seadistuse keelanud</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: teie Gemini rakenduse ülesannet täidetakse Chrome'is. Värskendusi vaadake Chrome'ist.</translation>
 <translation id="486635084936119914">Teatud failitüübid avatakse pärast allalaadimist automaatselt</translation>
@@ -6768,7 +6766,6 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8403807918453631441"><ph name="BRAND" /> saab teie paroole kontrollida, kui olete need salvestanud</translation>
 <translation id="8405118833120731611">{0,plural, =1{Sule see profiil}other{Sule see profiil (# akent)}}</translation>
 <translation id="8407199357649073301">Logimistase:</translation>
-<translation id="8410079205308393430">Kuva soovitused</translation>
 <translation id="8412136526970428322">Lubatud on <ph name="PERMISSION" /> ja veel <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Kaitseb teadaolevalt ohtlike veebisaitide, allalaadimiste ja laienduste vastu. Kui külastate saiti, saadab Chrome privaatsusserveri kaudu Google'ile URL-i hägustatud osa, mis peidab teie IP-aadressi. Kui sait teeb midagi kahtlast, saadetakse nii täielikud URL-id kui ka osa lehe sisust.</translation>
 <translation id="8414396119627470038">Logige saidile <ph name="SITE_ETLD_PLUS_ONE" /> sisse teenusega <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

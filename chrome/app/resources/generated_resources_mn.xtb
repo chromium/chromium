@@ -2584,7 +2584,6 @@
 <translation id="3756806135608816820">Сайтууд Bluetooth төхөөрөмж хайхыг хүсэх боломжтой</translation>
 <translation id="3756823472711156529">Бүлгийг сэргээх</translation>
 <translation id="3757567010566591880">Самбарт бэхэлснийг болиулах</translation>
-<translation id="3757645900890881944">Хайлтын хэрэгсэл</translation>
 <translation id="3757733214359997190">Сайт олдсонгүй</translation>
 <translation id="375841316537350618">Прокси бичвэрийг татаж авч байна...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> сар</translation>
@@ -3588,7 +3587,6 @@
 <translation id="485480310608090163">Бусад тохиргоо болон зөвшөөрөл</translation>
 <translation id="4857304314344645169">Аливаа асуудлын дэлгэрэнгүй тайлбарыг харна уу</translation>
 <translation id="4858913220355269194">Fritz</translation>
-<translation id="4860012864737017059">Саяхны таб</translation>
 <translation id="4864334716800138793">Ажлын профайлын тохируулгыг танай байгууллагаас идэвхгүй болгосон</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Chrome-д таны Gemini-тай харилцдаг аппын даалгавар дээр ажиллаж байна. Илүү олон шинэчлэлт авах бол Chrome-г шалгана уу</translation>
 <translation id="486635084936119914">Татаж авсны дараа тодорхой файлын хэлбэрийг автоматаар нээх</translation>
@@ -6773,7 +6771,6 @@
 <translation id="8403807918453631441"><ph name="BRAND" /> таныг нууц үгнүүдээ хадгалсан үед тэдгээрийг шалгах боломжтой</translation>
 <translation id="8405118833120731611">{0,plural, =1{Энэ профайлыг хаах}other{Энэ профайлыг хаах (# цонх)}}</translation>
 <translation id="8407199357649073301">Логийн түвшин:</translation>
-<translation id="8410079205308393430">Зөвлөмж харуулах</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> болон бусад <ph name="COUNT" />-г зөвшөөрсөн</translation>
 <translation id="8413795581997394485">Аюултай гэдэг нь мэдэгдсэн сайт, татаж авсан файл болон өргөтгөлүүдээс хамгаална. Таныг сайтад зочлох үед Chrome таны IP хаягийг нуудаг нууцлалын серверээр дамжуулан URL-н будлиулсан хэсгийг Google-д илгээнэ. Хэрэв сайт ямар нэг сэжигтэй зүйл хийвэл бүтэн URL болон хуудасны контентын багахан хэсгийг мөн илгээдэг.</translation>
 <translation id="8414396119627470038"><ph name="SITE_ETLD_PLUS_ONE" />-д <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-р нэвтэрнэ үү</translation>

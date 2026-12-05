@@ -2582,7 +2582,6 @@
 <translation id="3756806135608816820">網站可要求尋找藍牙裝置</translation>
 <translation id="3756823472711156529">還原群組</translation>
 <translation id="3757567010566591880">從「工具列」中取消固定</translation>
-<translation id="3757645900890881944">搜尋工具</translation>
 <translation id="3757733214359997190">找不到任何網站</translation>
 <translation id="375841316537350618">正在下載 Proxy 指令碼…</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> 月</translation>
@@ -3586,7 +3585,6 @@
 <translation id="485480310608090163">更多設定和權限</translation>
 <translation id="4857304314344645169">查看任何題目的逐步說明</translation>
 <translation id="4858913220355269194">飛球</translation>
-<translation id="4860012864737017059">最近開啟的分頁</translation>
 <translation id="4864334716800138793">你的機構已停用工作設定檔設定</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />：正在 Chrome 處理 Gemini 應用程式工作。你可前往 Chrome 查看更多更新資訊</translation>
 <translation id="486635084936119914">下載特定類型的檔案後自動開啟</translation>
@@ -6767,7 +6765,6 @@
 <translation id="8403807918453631441">「<ph name="BRAND" />」可檢查您儲存的密碼。</translation>
 <translation id="8405118833120731611">{0,plural, =1{關閉此個人檔案}other{關閉此個人檔案 (# 個視窗)}}</translation>
 <translation id="8407199357649073301">記錄等級：</translation>
-<translation id="8410079205308393430">顯示建議</translation>
 <translation id="8412136526970428322">已允許<ph name="PERMISSION" />和其他 <ph name="COUNT" /> 個項目</translation>
 <translation id="8413795581997394485">對已知的危險網站、下載檔案及擴充程式提供保護功能。瀏覽網站時，Chrome 會透過私隱伺服器隱藏你的 IP 位址，再傳送經編碼隱匿的部分網址傳送給 Google。如果網站有可疑行為，系統亦會傳送整個網址和部分網頁內容。</translation>
 <translation id="8414396119627470038">使用 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 登入 <ph name="SITE_ETLD_PLUS_ONE" /></translation>

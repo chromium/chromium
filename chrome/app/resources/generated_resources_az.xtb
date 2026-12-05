@@ -2575,7 +2575,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3756806135608816820">Saytlar Bluetooth cihazlarını axtarmağı istəyə bilər</translation>
 <translation id="3756823472711156529">Qrupu bərpa edin</translation>
 <translation id="3757567010566591880">Alətlər panelinə bərkitməyin</translation>
-<translation id="3757645900890881944">Axtarış alətləri</translation>
 <translation id="3757733214359997190">Sayt tapılmadı</translation>
 <translation id="375841316537350618">Proksi skripti endirilir...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> ay</translation>
@@ -3578,7 +3577,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="485480310608090163">Daha çox ayar və icazələr</translation>
 <translation id="4857304314344645169">Problemin addım-addım izahatına baxın</translation>
 <translation id="4858913220355269194">Fritz</translation>
-<translation id="4860012864737017059">Son tab</translation>
 <translation id="4864334716800138793">İş profilinin ayarlanması təşkilatınız tərəfindən deaktiv edilib</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Chrome-da Gemini tətbiqi tapşırığınız üzərində işləyir. Digər güncəllənmələr üçün Chrome-u yoxlayın</translation>
 <translation id="486635084936119914">Endirdikdən sonra müəyyən fayl növlərini avtomatik açın</translation>
@@ -6764,7 +6762,6 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8403807918453631441">Parollarınızı yadda saxladıqda <ph name="BRAND" /> onları yoxlaya bilər</translation>
 <translation id="8405118833120731611">{0,plural, =1{Bu profili bağlayın}other{Bu profili bağlayın (# pəncərə)}}</translation>
 <translation id="8407199357649073301">Giriş Səviyyəsi:</translation>
-<translation id="8410079205308393430">Təkliflər göstərilsin</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> və daha <ph name="COUNT" /> üçün icazə verilib</translation>
 <translation id="8413795581997394485">Təhlükəli sayt, endirmə və artırmalardan qoruyur. Sayta daxil olduqda Chrome IP ünvanını gizlədən məxfilik serveri vasitəsilə URL-in qarışıq bir hissəsini Google-a göndərir. Sayt şübhəli nəsə edərsə, tam URL və kiçik səhifə kontenti nümunələri də göndərilir.</translation>
 <translation id="8414396119627470038"><ph name="SITE_ETLD_PLUS_ONE" /> saytına <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ilə daxil olun</translation>

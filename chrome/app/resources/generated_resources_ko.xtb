@@ -2585,7 +2585,6 @@
 <translation id="3756806135608816820">사이트의 블루투스 기기 검색 요청 허용</translation>
 <translation id="3756823472711156529">그룹 복원</translation>
 <translation id="3757567010566591880">툴바에서 고정 해제</translation>
-<translation id="3757645900890881944">Google 검색 도구</translation>
 <translation id="3757733214359997190">사이트를 찾을 수 없습니다.</translation>
 <translation id="375841316537350618">프록시 스크립트 다운로드 중...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" />월</translation>
@@ -3588,7 +3587,6 @@
 <translation id="485480310608090163">추가 설정 및 권한</translation>
 <translation id="4857304314344645169">문제에 대한 단계별 설명을 확인하세요.</translation>
 <translation id="4858913220355269194">축구왕</translation>
-<translation id="4860012864737017059">최근 탭</translation>
 <translation id="4864334716800138793">조직에서 직장 프로필 설정을 사용 중지했습니다.</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Chrome에서 Gemini 앱 작업을 진행 중입니다. Chrome에서 추가 업데이트를 확인하세요.</translation>
 <translation id="486635084936119914">다운로드 후에 특정 파일 형식을 자동으로 열기</translation>
@@ -6775,7 +6773,6 @@
 <translation id="8403807918453631441">비밀번호를 저장하면 <ph name="BRAND" />에서 확인할 수 있습니다.</translation>
 <translation id="8405118833120731611">{0,plural, =1{이 프로필 닫기}other{이 프로필 닫기(창 #개)}}</translation>
 <translation id="8407199357649073301">로그 수준:</translation>
-<translation id="8410079205308393430">추천 표시</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> 외 <ph name="COUNT" />개 허용함</translation>
 <translation id="8413795581997394485">위험하다고 알려진 사이트, 다운로드 항목, 확장 프로그램으로부터 사용자를 보호합니다. 사이트를 방문하면 Chrome에서 사용자의 IP 주소를 숨기는 개인 정보 보호 서버를 통해 URL의 난독화된 부분을 Google로 전송합니다. 사이트에서 의심스러운 작업이 수행되면 전체 URL과 일부 페이지 콘텐츠도 전송됩니다.</translation>
 <translation id="8414396119627470038"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />의 계정으로 <ph name="SITE_ETLD_PLUS_ONE" />에 로그인하세요</translation>
