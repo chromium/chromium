@@ -304,6 +304,8 @@ class ClientControlledShellSurface : public ShellSurfaceBase,
       const gfx::Rect& window_bounds,
       chromeos::WindowStateType window_state) const;
 
+  void UnpinIfTrustedPinned();
+
   uint32_t frame_visible_button_mask_ = 0;
   uint32_t frame_enabled_button_mask_ = 0;
 

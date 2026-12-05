@@ -268,6 +268,12 @@ void ClientControlledState::HandleBoundsEvents(WindowState* window_state,
 }
 
 void ClientControlledState::OnWindowDestroying(WindowState* window_state) {
+  if (state_type_ == WindowStateType::kTrustedPinned) {
+    state_type_ = WindowStateType::kNormal;
+    if (window_state->delegate()) {
+      window_state->delegate()->ToggleTrustedPinned(window_state);
+    }
+  }
   ResetDelegate();
 }
 
@@ -321,6 +327,12 @@ bool ClientControlledState::EnterNextState(WindowState* window_state,
     set_next_bounds_change_animation_type(
         WindowState::BoundsChangeAnimationType::kCrossFade);
     Shell::Get()->screen_pinning_controller()->SetPinnedWindow(window);
+  }
+  if (next_state_type == WindowStateType::kTrustedPinned ||
+      previous_state_type == WindowStateType::kTrustedPinned) {
+    if (window_state->delegate()) {
+      window_state->delegate()->ToggleTrustedPinned(window_state);
+    }
   }
   return true;
 }
