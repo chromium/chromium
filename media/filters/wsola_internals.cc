@@ -5,6 +5,7 @@
 #include "media/filters/wsola_internals.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -20,6 +21,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "build/build_config.h"
 #include "media/base/audio_bus.h"
+#include "media/base/limits.h"
 
 #if defined(ARCH_CPU_X86_FAMILY)
 #include <immintrin.h>
@@ -299,7 +301,9 @@ size_t DecimatedSearch(size_t decimation,
   size_t channels = static_cast<size_t>(search_segment->channels());
   size_t block_size = target_block->frames();
   size_t num_candidate_blocks = search_segment->frames() - (block_size - 1);
-  std::vector<float> dot_prod(channels);
+  CHECK_LE(channels, static_cast<size_t>(limits::kMaxChannels));
+  std::array<float, limits::kMaxChannels> dot_prod_storage;
+  base::span<float> dot_prod = base::span(dot_prod_storage).first(channels);
   float similarity[3];  // Three elements for cubic interpolation.
 
   size_t n = 0;
@@ -380,7 +384,9 @@ size_t FullSearch(size_t low_limit,
                   base::span<const float> energy_candidate_blocks) {
   const size_t channels = static_cast<size_t>(search_block->channels());
   const size_t block_size = static_cast<size_t>(target_block->frames());
-  std::vector<float> dot_prod(channels);
+  CHECK_LE(channels, static_cast<size_t>(limits::kMaxChannels));
+  std::array<float, limits::kMaxChannels> dot_prod_storage;
+  base::span<float> dot_prod = base::span(dot_prod_storage).first(channels);
 
   float best_similarity = std::numeric_limits<float>::min();
   size_t optimal_index = 0;
@@ -407,7 +413,8 @@ size_t FullSearch(size_t low_limit,
 
 size_t OptimalIndex(const AudioBus* search_block,
                     const AudioBus* target_block,
-                    Interval exclude_interval) {
+                    Interval exclude_interval,
+                    base::span<float> energy_scratch) {
   DCHECK_EQ(search_block->channels(), target_block->channels());
   const size_t channels = search_block->channels();
   const size_t target_size = target_block->frames();
@@ -415,6 +422,9 @@ size_t OptimalIndex(const AudioBus* search_block,
       base::CheckSub(search_block->frames(), (target_size - 1))
           .Cast<size_t>()
           .ValueOrDie();
+  const size_t required_energy_size =
+      base::CheckMul(channels, num_candidate_blocks).ValueOrDie();
+  CHECK_GE(energy_scratch.size(), required_energy_size);
 
   // This is a compromise between complexity reduction and search accuracy. I
   // don't have a proof that down sample of order 5 is optimal. One can compute
@@ -424,8 +434,12 @@ size_t OptimalIndex(const AudioBus* search_block,
   // heuristically based on experiments.
   constexpr size_t kSearchDecimation = 5;
 
-  std::vector<float> energy_target_block(channels);
-  std::vector<float> energy_candidate_blocks(channels * num_candidate_blocks);
+  CHECK_LE(channels, static_cast<size_t>(limits::kMaxChannels));
+  std::array<float, limits::kMaxChannels> energy_target_storage;
+  base::span<float> energy_target_block =
+      base::span(energy_target_storage).first(channels);
+  base::span<float> energy_candidate_blocks =
+      energy_scratch.first(required_energy_size);
 
   // Energy of all candid frames.
   MultiChannelMovingBlockEnergies(search_block, target_size,

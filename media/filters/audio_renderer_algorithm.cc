@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "cc/base/math_util.h"
 #include "media/base/audio_bus.h"
@@ -248,6 +249,11 @@ int AudioRendererAlgorithm::RunWsolaAndFill(AudioBus* dest,
 
     transition_window_ = base::HeapArray<float>::Uninit(ola_window_size_ * 2);
     internal::GetPeriodicHanningWindow(transition_window_);
+
+    wsola_energy_scratch_ = base::HeapArray<float>::Uninit(
+        base::CheckMul(channels_, num_candidate_blocks_)
+            .Cast<size_t>()
+            .ValueOrDie());
 
     // Initialize for overlap-and-add of the first block.
     wsola_output_ =
@@ -620,9 +626,9 @@ void AudioRendererAlgorithm::GetOptimalBlock() {
 
     // |optimal_index| is in frames and it is relative to the beginning of the
     // |search_block_|.
-    optimal_index =
-        internal::OptimalIndex(search_block_wrapper_.get(),
-                               target_block_wrapper_.get(), exclude_interval);
+    optimal_index = internal::OptimalIndex(
+        search_block_wrapper_.get(), target_block_wrapper_.get(),
+        exclude_interval, wsola_energy_scratch_);
 
     // Translate |index| w.r.t. the beginning of |audio_buffer_| and extract the
     // optimal block.

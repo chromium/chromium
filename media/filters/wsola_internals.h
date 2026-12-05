@@ -74,9 +74,13 @@ MEDIA_EXPORT size_t FullSearch(size_t low_limit,
 // Find the index of the block, within `search_block`, that is most similar
 // to `target_block`. Obviously, the returned index is w.r.t. `search_block`.
 // `exclude_interval` is an interval that is excluded from the search.
+// `energy_scratch` must have at least
+// `search_block->channels() * (search_block->frames() - target_block->frames()
+// + 1)` elements so that repeated calls do not allocate.
 MEDIA_EXPORT size_t OptimalIndex(const AudioBus* search_block,
                                  const AudioBus* target_block,
-                                 Interval exclude_interval);
+                                 Interval exclude_interval,
+                                 base::span<float> energy_scratch);
 
 // Return a "periodic" Hann window. This is the first L samples of an L+1
 // Hann window. It is perfect reconstruction for overlap-and-add.

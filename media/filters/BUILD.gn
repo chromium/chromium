@@ -351,7 +351,7 @@ source_set("filters") {
 
 source_set("perftests") {
   testonly = true
-  sources = []
+  sources = [ "audio_renderer_algorithm_perftest.cc" ]
 
   if (media_use_ffmpeg) {
     sources += [ "demuxer_perftest.cc" ]
@@ -361,6 +361,7 @@ source_set("perftests") {
   deps = [
     "//base",
     "//base/test:test_support",
+    "//media",
     "//media:test_support",
     "//testing/gmock",
     "//testing/gtest",

@@ -320,6 +320,10 @@ class MEDIA_EXPORT AudioRendererAlgorithm {
   // |optimal_block_| and |target_block_|.
   base::HeapArray<float> transition_window_;
 
+  // Scratch buffer for WSOLA's per-candidate energies, allocated once with
+  // `ola_window_` so FillBuffer() does not allocate on the audio thread.
+  base::HeapArray<float> wsola_energy_scratch_;
+
   // Auxiliary variables to avoid allocation in every iteration.
 
   // Stores the optimal block in every iteration. This is the most

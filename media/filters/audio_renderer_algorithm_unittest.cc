@@ -809,7 +809,7 @@ TEST_F(AudioRendererAlgorithmTest, FullAndDecimatedSearch) {
                                           energy_candid_blocks));
 
   EXPECT_EQ(5u, internal::OptimalIndex(search_region.get(), target.get(),
-                                       exclude_interval));
+                                       exclude_interval, energy_candid_blocks));
 }
 
 TEST_F(AudioRendererAlgorithmTest, QuadraticInterpolation) {
