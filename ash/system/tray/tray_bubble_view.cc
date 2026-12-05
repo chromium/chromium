@@ -59,8 +59,6 @@
 #include "ui/wm/core/window_util.h"
 
 using views::BubbleBorder;
-using views::BubbleFrameView;
-using views::FrameView;
 using views::View;
 using views::ViewsDelegate;
 using views::Widget;
@@ -339,6 +337,9 @@ TrayBubbleView::TrayBubbleView(const InitParams& init_params)
                                              : gfx::Insets());
   set_use_round_corners(false);
   SetBackgroundColor(SK_ColorTRANSPARENT);
+  set_shadow_config(
+      {.shadow_type = BubbleBorder::NO_SHADOW, .avoid_overlap_shadow = true});
+  set_border_style({.insets = params_.insets});
   set_layer_type((params_.translucent || params_.transparent)
                      ? ui::LAYER_NOT_DRAWN
                      : ui::LAYER_TEXTURED);
@@ -534,27 +535,6 @@ void TrayBubbleView::OnWidgetActivationChanged(Widget* widget, bool active) {
 void TrayBubbleView::OnWidgetBoundsChanged(views::Widget* widget,
                                            const gfx::Rect& bounds) {
   Shell::Get()->system_tray_notifier()->NotifyTrayBubbleBoundsChanged(this);
-}
-
-std::unique_ptr<FrameView> TrayBubbleView::CreateFrameView(Widget* widget) {
-  // Create the customized bubble border.
-  std::unique_ptr<BubbleBorder> bubble_border =
-      std::make_unique<BubbleBorder>(arrow(), BubbleBorder::NO_SHADOW);
-  if (GetParams().round_corners) {
-    bubble_border->set_rounded_corners(gfx::RoundedCornersF(GetCornerRadius()));
-  }
-
-  bubble_border->set_background_color(background_color());
-  bubble_border->set_avoid_shadow_overlap(true);
-  if (params_.insets.has_value()) {
-    bubble_border->set_insets(params_.insets.value());
-  }
-
-  auto frame = BubbleDialogDelegateView::CreateFrameView(widget);
-  auto* frame_ptr = static_cast<views::BubbleFrameView*>(frame.get());
-  frame_ptr->SetBubbleBorder(std::move(bubble_border));
-
-  return frame;
 }
 
 bool TrayBubbleView::WidgetHasHitTestMask() const {
