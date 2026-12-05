@@ -34,10 +34,33 @@
 
     /* Shrink-wrap <body> to the app's intrinsic width for EnableAutoResize and
      * use 32px horizontal padding so the CSS drop-shadow/glow is not clipped at
-     * the right edge. */
+     * the expanded widget edges.
+     * Hold `min-width` at the expanded width for 220ms (matching the
+     * `[small-loomnibox]` shrink duration in app.css) when returning to rest,
+     * and snap to the expanded `min-width` immediately (`0s` delay) when
+     * expanding, so the native widget never clips or snaps mid-animation.
+     * `min-width` is content-box (excluding the 64px horizontal padding),
+     * yielding 744px / 664px outer widget widths. */
     body:has(omnibox-everywhere-app[dynamic-sizing]) {
+      min-width: 0px;
       padding: 24px 32px;
+      transition: min-width 0s 220ms;
       width: max-content;
+    }
+
+    body:has(omnibox-everywhere-app[dynamic-sizing]:not([small-loomnibox])) {
+      min-width: 680px;
+      transition-delay: 0s;
+    }
+
+    body:has(omnibox-everywhere-app[dynamic-sizing][dynamic-sizing-width='600']:not([small-loomnibox])) {
+      min-width: 600px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body:has(omnibox-everywhere-app[dynamic-sizing]) {
+        transition: none;
+      }
     }
   </style>
 </head>

@@ -9,6 +9,8 @@
 
 :host {
   --color-searchbox-background: var(--color-new-tab-page-background);
+  --loomnibox-animation-duration: 340ms;
+  --loomnibox-animation-easing: cubic-bezier(0.2, 0, 0, 1);
   --loomnibox-content-width: 680px;
   --most-visited-container-inset: 0px;
   --voice-search-dialog-height: min(
@@ -35,6 +37,10 @@
 
 :host([dynamic-sizing]) {
   --most-visited-container-inset: 5px;
+  margin-inline: auto;
+  transition: opacity 150ms ease,
+      width var(--loomnibox-animation-duration)
+          var(--loomnibox-animation-easing);
   width: var(--loomnibox-content-width);
 }
 
@@ -43,6 +49,9 @@
 }
 
 :host([dynamic-sizing][small-loomnibox]) {
+  /* Keep body min-width transition-delay in omnibox_everywhere.html in sync
+   * with this duration. */
+  --loomnibox-animation-duration: 220ms;
   --loomnibox-content-width: 408px;
 }
 
@@ -319,6 +328,11 @@ cr-most-visited {
   align-items: center;
   display: flex;
   justify-content: center;
+  /* Constrain and clip inside cr-most-visited (rather than
+   * #mostVisitedContainer) so #mostVisitedCloseButton can overhang the
+   * top-right corner without clipping. */
+  max-width: 100%;
+  overflow: hidden;
   width: max-content;
 }
 
@@ -442,7 +456,10 @@ fre-chin.dismissing {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :host {
+  :host,
+  :host([dynamic-sizing]),
+  :host([dynamic-sizing][small-loomnibox]) {
+    --loomnibox-animation-duration: 0ms;
     transition: none;
   }
   fre-modal,

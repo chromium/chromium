@@ -210,6 +210,7 @@ export class OmniboxEverywhereAppElement extends
   private omniboxEverywhereListenerIds_: number[] = [];
   private wasJustActivated_ = false;
   private activationTimeoutId_: number|null = null;
+  private mvtFadeAnimation_: Animation|null = null;
   private impressionRecordedForSession_ = false;
   private pendingFreDismissal_: (() => void)|null = null;
 
@@ -240,6 +241,9 @@ export class OmniboxEverywhereAppElement extends
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.clearActivationTimeout_();
+    this.mvtFadeAnimation_?.cancel();
+    this.mvtFadeAnimation_ = null;
+    this.isExpanded_ = true;
     this.eventTracker_.removeAll();
     this.removeListeners_();
   }
@@ -251,7 +255,12 @@ export class OmniboxEverywhereAppElement extends
       // the text input is focused; then stay expanded (5 tiles) until the
       // browser demotes the widget (`onDemoted_`). Transient window blurs
       // (e.g. native menus) intentionally do not shrink it.
-      this.smallLoomnibox_ = this.isResting_();
+      const nextSmallLoomnibox = this.isResting_();
+      if (this.isConnected && this.isPersistentMode_ &&
+          this.smallLoomnibox_ !== nextSmallLoomnibox) {
+        this.animateMostVisitedFade_();
+      }
+      this.smallLoomnibox_ = nextSmallLoomnibox;
     }
     if (!this.shouldShowFre_() && this.pendingFreDismissal_) {
       this.pendingFreDismissal_();
@@ -828,6 +837,29 @@ export class OmniboxEverywhereAppElement extends
       clearTimeout(this.activationTimeoutId_);
       this.activationTimeoutId_ = null;
     }
+  }
+
+  /**
+   * Runs a GPU-composited opacity fade on `#mostVisitedContainer` when
+   * `small-loomnibox` toggles so the `3 <-> 5` tile swap is masked cleanly
+   * without main-thread width layout thrash.
+   */
+  private animateMostVisitedFade_() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const mvContainer =
+        this.shadowRoot?.querySelector<HTMLElement>('#mostVisitedContainer');
+    if (!mvContainer || mvContainer.offsetWidth === 0) {
+      return;
+    }
+    this.mvtFadeAnimation_?.cancel();
+    this.mvtFadeAnimation_ = mvContainer.animate([{opacity: 0}, {opacity: 1}], {
+      duration: 180,
+      delay: 80,
+      easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      fill: 'backwards',
+    });
   }
 
   private async onVisibilitychange_() {
