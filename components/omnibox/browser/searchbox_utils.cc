@@ -58,7 +58,14 @@ namespace searchbox {
 
 InteractionMetricsTracker::InteractionMetricsTracker() = default;
 
-InteractionMetricsTracker::~InteractionMetricsTracker() = default;
+InteractionMetricsTracker::~InteractionMetricsTracker() {
+  // Flush pending navigation metrics on teardown in case the searchbox is
+  // destroyed by navigation without firing a blur event (e.g., virtual focus
+  // keeping DOM focus in the input on match click).
+  if (focus_resulted_in_navigation_) {
+    FocusChanged(false);
+  }
+}
 
 void InteractionMetricsTracker::FocusChanged(bool focused) {
   if (focused) {

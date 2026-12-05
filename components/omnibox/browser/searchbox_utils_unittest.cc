@@ -233,6 +233,45 @@ TEST_F(SearchboxUtilsTest, FocusChanged) {
       FocusResultedInNavigationType::kNavigationNoAttachments, 1);
 }
 
+TEST_F(SearchboxUtilsTest, DestructorFlushesNavigationMetric) {
+  // Flush on destruction when a navigation occurred without a blur event.
+  {
+    base::HistogramTester histogram_tester;
+    {
+      InteractionMetricsTracker tracker;
+      tracker.FocusChanged(true);
+      tracker.set_focus_resulted_in_navigation(true);
+    }
+    histogram_tester.ExpectUniqueSample(
+        "Omnibox.FocusResultedInNavigation",
+        FocusResultedInNavigationType::kNavigationNoAttachments, 1);
+  }
+
+  // Do not double-log when `FocusChanged(false)` already ran before teardown.
+  {
+    base::HistogramTester histogram_tester;
+    {
+      InteractionMetricsTracker tracker;
+      tracker.FocusChanged(true);
+      tracker.set_focus_resulted_in_navigation(true);
+      tracker.FocusChanged(false);
+    }
+    histogram_tester.ExpectUniqueSample(
+        "Omnibox.FocusResultedInNavigation",
+        FocusResultedInNavigationType::kNavigationNoAttachments, 1);
+  }
+
+  // Do not log on teardown if focus did not result in a navigation.
+  {
+    base::HistogramTester histogram_tester;
+    {
+      InteractionMetricsTracker tracker;
+      tracker.FocusChanged(true);
+    }
+    histogram_tester.ExpectTotalCount("Omnibox.FocusResultedInNavigation", 0);
+  }
+}
+
 TEST_F(SearchboxUtilsTest, GenerateDotComMatch) {
   AutocompleteInput original_input(u"example", 7,
                                    metrics::OmniboxEventProto::NTP,
