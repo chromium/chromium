@@ -123,4 +123,33 @@ TEST_F(ChromeContextualSearchSessionTabValidatorTest, UrlMismatch) {
   EXPECT_FALSE(validator_->IsTabValidAndPointingToUrl(file_info));
 }
 
+TEST_F(ChromeContextualSearchSessionTabValidatorTest,
+       SameOrNormalizedUrlIgnoresTitleMismatchAndRejectsInvalidUrls) {
+  auto test_tab = std::make_unique<TestTabInterface>();
+  SessionID session_id = SessionID::NewUnique();
+  test_tab->SetSessionIdForTest(session_id);
+  EXPECT_CALL(*test_tab, GetProfile())
+      .WillRepeatedly(testing::Return(profile_.get()));
+  EXPECT_CALL(*test_tab, GetURL())
+      .WillRepeatedly(testing::Return(
+          GURL("https://www.wikipedia.org/wiki/Red_panda#Taxonomy")));
+  EXPECT_CALL(*test_tab, GetTitle())
+      .WillRepeatedly(testing::Return(u"Red panda - Wikipedia"));
+
+  contextual_search::FileInfo file_info;
+  file_info.tab_session_id = session_id;
+  file_info.tab_url = GURL("http://wikipedia.org/wiki/Red_panda");
+  file_info.tab_title = "Red panda";
+  EXPECT_TRUE(validator_->IsTabValidAndPointingToUrl(file_info));
+
+  EXPECT_FALSE(validator_->AreUrlsEquivalent(GURL(), "Title", GURL(), "Title"));
+  EXPECT_TRUE(validator_->AreUrlsEquivalent(
+      GURL("https://en.wikipedia.org/wiki/Red_panda"), "Red panda",
+      GURL("https://en.wikipedia.org/wiki/Red_panda#Taxonomy"),
+      "Red panda - Wikipedia"));
+  EXPECT_FALSE(validator_->AreUrlsEquivalent(
+      GURL("https://example.com/a"), "Same Title",
+      GURL("https://example.com/b"), "Same Title"));
+}
+
 }  // namespace

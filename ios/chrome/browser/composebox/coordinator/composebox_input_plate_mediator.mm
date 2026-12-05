@@ -1274,6 +1274,9 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
     return NO;
   }
   const GURL& currentURL = webState->GetVisibleURL();
+  if (item.tabURL.is_empty() && currentURL.is_empty()) {
+    return YES;
+  }
   if (_contextualSearchSession) {
     return _contextualSearchSession->AreUrlsEquivalent(
         item.tabURL, base::SysNSStringToUTF8(item.title), currentURL,

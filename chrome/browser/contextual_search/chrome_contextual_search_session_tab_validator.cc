@@ -36,12 +36,8 @@ bool ChromeContextualSearchSessionTabValidator::IsTabValidAndPointingToUrl(
     return false;
   }
 
-  std::string current_key = deduplication_helper_->ComputeURLDeduplicationKey(
-      tab->GetURL(), base::UTF16ToUTF8(tab->GetTitle()));
-  std::string expected_key = deduplication_helper_->ComputeURLDeduplicationKey(
-      *file_info.tab_url, file_info.tab_title.value_or(""));
-
-  return current_key == expected_key;
+  return AreUrlsEquivalent(*file_info.tab_url, file_info.tab_title.value_or(""),
+                           tab->GetURL(), base::UTF16ToUTF8(tab->GetTitle()));
 }
 
 const tabs::TabInterface* ChromeContextualSearchSessionTabValidator::GetOpenTab(
@@ -80,9 +76,15 @@ bool ChromeContextualSearchSessionTabValidator::AreUrlsEquivalent(
     const std::string& title1,
     const GURL& url2,
     const std::string& title2) {
+  if (!url1.is_valid() || !url2.is_valid()) {
+    return false;
+  }
+  if (url1 == url2) {
+    return true;
+  }
   std::string key1 =
-      deduplication_helper_->ComputeURLDeduplicationKey(url1, title1);
+      deduplication_helper_->ComputeURLDeduplicationKey(url1, /*title=*/"");
   std::string key2 =
-      deduplication_helper_->ComputeURLDeduplicationKey(url2, title2);
+      deduplication_helper_->ComputeURLDeduplicationKey(url2, /*title=*/"");
   return key1 == key2;
 }
