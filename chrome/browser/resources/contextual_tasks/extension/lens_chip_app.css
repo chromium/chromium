@@ -85,16 +85,45 @@
 
 
 @media (forced-colors: active) {
+  /* Inset the chip by 1px and match the embedder's corner radius so the
+   * high-contrast border and inset focus outline stay inside the iframe's
+   * rounded clip boundary. */
+  :host {
+    border-radius: 12px;
+    padding: 1px;
+  }
+
   .chip {
-    border: 1px solid ButtonText;
+    border: 2px solid ButtonText;
+    border-radius: 11px;
   }
 
   #closeButton {
     --cr-icon-button-fill-color: ButtonText;
     --cr-icon-button-hover-background-color: ButtonFace;
     background-color: ButtonFace;
-    border: 1px solid ButtonText;
-    box-sizing: border-box;
-    forced-color-adjust: none;
+    border: none;
+    border-radius: 9px;
+  }
+
+  #closeButton:focus-visible:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
+/* Match the embedder's 80px container (20px radius) under the AIM attachment
+ * redesign. */
+@media (forced-colors: active) and (min-width: 72px) and (min-height: 72px) {
+  :host {
+    border-radius: 20px;
+  }
+
+  .chip {
+    border-radius: 19px;
+  }
+
+  #closeButton {
+    border-radius: 17px;
   }
 }

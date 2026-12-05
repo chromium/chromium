@@ -227,4 +227,91 @@ suite('LensChipTest', () => {
     assertTrue(!!closeButton);
     assertTrue(isVisible(closeButton));
   });
+
+  test(
+      'Forced-colors styles keep border and focus outline inside chip',
+      async () => {
+        browserProxy.handler.setLensCropPreviewResult(MOCK_DATA_URI);
+        app = document.createElement('lens-chip-app');
+        document.body.appendChild(app);
+        await browserProxy.handler.whenCalled('getLensCropPreview');
+        await microtasksFinished();
+
+        const forcedColorsRules = new Map<string, CSSStyleDeclaration>();
+        const largeForcedColorsRules = new Map<string, CSSStyleDeclaration>();
+        let ruleIndex = 0;
+        let baseRuleIndex = -1;
+        let largeRuleIndex = -1;
+        const collectRules = (rules: CSSRuleList) => {
+          for (const rule of Array.from(rules)) {
+            const currentIndex = ruleIndex++;
+            if (rule instanceof CSSMediaRule) {
+              const media = rule.conditionText;
+              if (!media.includes('forced-colors: active')) {
+                continue;
+              }
+              const isLargeRule = media.includes('min-width: 72px') &&
+                  media.includes('min-height: 72px');
+              if (isLargeRule) {
+                largeRuleIndex = currentIndex;
+              } else if (
+                  !media.includes('min-width') &&
+                  !media.includes('min-height')) {
+                baseRuleIndex = currentIndex;
+              } else {
+                continue;
+              }
+              const target =
+                  isLargeRule ? largeForcedColorsRules : forcedColorsRules;
+              for (const child of Array.from(rule.cssRules)) {
+                if (child instanceof CSSStyleRule) {
+                  target.set(child.selectorText.trim(), child.style);
+                }
+              }
+            }
+          }
+        };
+
+        assertTrue(app.shadowRoot.adoptedStyleSheets.length > 0);
+        for (const sheet of app.shadowRoot.adoptedStyleSheets) {
+          collectRules(sheet.cssRules);
+        }
+        assertTrue(baseRuleIndex >= 0);
+        assertTrue(largeRuleIndex > baseRuleIndex);
+
+        const hostStyle = forcedColorsRules.get(':host');
+        assertTrue(!!hostStyle);
+        assertEquals('1px', hostStyle.padding);
+        assertEquals('12px', hostStyle.borderRadius);
+
+        const chipStyle = forcedColorsRules.get('.chip');
+        assertTrue(!!chipStyle);
+        assertEquals('2px', chipStyle.borderWidth);
+        assertEquals('11px', chipStyle.borderRadius);
+
+        const closeStyle = forcedColorsRules.get('#closeButton');
+        assertTrue(!!closeStyle);
+        assertEquals('none', closeStyle.borderStyle);
+        assertEquals('9px', closeStyle.borderRadius);
+
+        const closeFocusStyle =
+            forcedColorsRules.get('#closeButton:focus-visible:focus');
+        assertTrue(!!closeFocusStyle);
+        assertEquals('2px', closeFocusStyle.outlineWidth);
+        assertEquals('solid', closeFocusStyle.outlineStyle);
+        assertEquals('highlight', closeFocusStyle.outlineColor.toLowerCase());
+        assertEquals('-3px', closeFocusStyle.outlineOffset);
+
+        const largeHostStyle = largeForcedColorsRules.get(':host');
+        assertTrue(!!largeHostStyle);
+        assertEquals('20px', largeHostStyle.borderRadius);
+
+        const largeChipStyle = largeForcedColorsRules.get('.chip');
+        assertTrue(!!largeChipStyle);
+        assertEquals('19px', largeChipStyle.borderRadius);
+
+        const largeCloseStyle = largeForcedColorsRules.get('#closeButton');
+        assertTrue(!!largeCloseStyle);
+        assertEquals('17px', largeCloseStyle.borderRadius);
+      });
 });
