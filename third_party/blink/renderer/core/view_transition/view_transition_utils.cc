@@ -44,9 +44,12 @@ void ViewTransitionUtils::ForEachTransitionPseudo(const Element& element,
 
   switch (transition_pseudo.GetPseudoId()) {
     case kPseudoIdViewTransition:
-    case kPseudoIdViewTransitionGroupChildren:
-      for (const AtomicString& name :
-           transition_pseudo.GetViewTransitionNames()) {
+    case kPseudoIdViewTransitionGroupChildren: {
+      // Snapshot the names before iterating, in case `func` (e.g.,
+      // InspectorDOMAgent::Unbind with a DOM breakpoint) triggers a re-entrant
+      // mutation such as skipTransition() that clears `view_transition_names_`.
+      Vector<AtomicString> names(transition_pseudo.GetViewTransitionNames());
+      for (const AtomicString& name : names) {
         if (PseudoElement* group = transition_pseudo.GetPseudoElement(
                 kPseudoIdViewTransitionGroup, name)) {
           func(group);
@@ -56,6 +59,7 @@ void ViewTransitionUtils::ForEachTransitionPseudo(const Element& element,
         }
       }
       break;
+    }
 
     case kPseudoIdViewTransitionGroup:
       if (PseudoElement* image_pair = transition_pseudo.GetPseudoElement(

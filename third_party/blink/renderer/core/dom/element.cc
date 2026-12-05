@@ -11404,15 +11404,19 @@ void Element::UpdateColumnPseudoElements(const StyleRecalcChange change,
     return;
   }
   const ColumnPseudoElementsVector* columns = data->GetColumnPseudoElements();
-  if (!columns) {
+  if (!columns || columns->empty()) {
     return;
   }
   if (!CanGeneratePseudoElement(kPseudoIdColumn)) {
     return ClearColumnPseudoElements();
   }
-  HeapVector<Member<ColumnPseudoElement>> columns_copy(*columns);
-  for (ColumnPseudoElement* column : columns_copy) {
-    if (change.ShouldUpdatePseudoElement(*column)) {
+  // Iterate over a snapshot as defense-in-depth in case unexpected DOM
+  // modifications or DetachLayoutTree() calls happen during iteration (which
+  // are not supposed to happen) and clear column_pseudo_elements_.
+  HeapVector<Member<ColumnPseudoElement>> columns_snapshot(*columns);
+  for (ColumnPseudoElement* column : columns_snapshot) {
+    if (column->parentNode() == this &&
+        change.ShouldUpdatePseudoElement(*column)) {
       column->RecalcStyle(change, context);
     }
   }

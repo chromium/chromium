@@ -1,0 +1,7 @@
+Tests DOM breakpoints on ::column::scroll-marker during style recalc and node removal.
+Case 1 has multiple markers: true
+Case 1 completed
+Case 2 has multiple markers: true
+Paused on node-removed during script-removal
+Case 2 completed
+
