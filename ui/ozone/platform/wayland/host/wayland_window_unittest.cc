@@ -513,6 +513,58 @@ TEST_P(WaylandWindowTest, DeleteWindowFromOnStateUpdateDuringSurfaceConfigure) {
   EXPECT_FALSE(window_);
 }
 
+// Regression test for https://crbug.com/578051265.
+TEST_P(WaylandWindowTest, DeleteWindowFromReentrantStateUpdate) {
+  EXPECT_CALL(delegate_, OnBoundsChanged(_)).Times(testing::AnyNumber());
+  int calls = 0;
+  delegate_.set_on_state_update_callback(base::BindLambdaForTesting([&]() {
+    if (++calls == 1) {
+      window_->SetBoundsInDIP(gfx::Rect(234, 345));
+      return true;
+    }
+    window_.reset();
+    return false;
+  }));
+
+  window_->SetBoundsInDIP(gfx::Rect(123, 234));
+
+  EXPECT_EQ(2, calls);
+  EXPECT_FALSE(window_);
+}
+
+// Regression test for https://crbug.com/578051265.
+TEST_P(WaylandWindowTest, DeleteWindowFromStateUpdateDuringSequencePoint) {
+  EXPECT_CALL(delegate_, OnBoundsChanged(_)).Times(testing::AnyNumber());
+
+  // Keep the maximum number of applied requests in flight so the next
+  // configure is throttled.
+  const int64_t first_viz_seq = delegate_.viz_seq() + 1;
+  window_->SetBoundsInDIP(gfx::Rect(500, 300));
+  window_->SetBoundsInDIP(gfx::Rect(510, 310));
+  window_->SetBoundsInDIP(gfx::Rect(520, 320));
+  ASSERT_EQ(first_viz_seq + 2, delegate_.viz_seq());
+
+  int calls = 0;
+  delegate_.set_on_state_update_callback(base::BindLambdaForTesting([&]() {
+    ++calls;
+    window_.reset();
+    return false;
+  }));
+  SendConfigureEvent(surface_id_, {700, 500},
+                     InitializeWlArrayWithActivatedState());
+  WaylandTestBase::SyncDisplay();
+  ASSERT_EQ(0, calls);
+  ASSERT_TRUE(window_);
+
+  // Latching the first request applies the throttled configure, which deletes
+  // the window.
+  WaylandWindow* window = window_.get();
+  window->OnSequencePoint(first_viz_seq);
+
+  EXPECT_EQ(1, calls);
+  EXPECT_FALSE(window_);
+}
+
 TEST_P(WaylandWindowTest, SetTitle) {
   window_->SetTitle(u"hello");
   PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
