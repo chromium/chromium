@@ -1894,6 +1894,43 @@ TEST_F(MenuControllerTest, ChildButtonHotTrackedWhenNested) {
   EXPECT_EQ(button2, hot_button());
 }
 
+TEST_F(MenuControllerTest, SetHotTrackedButtonScrollsIntoView) {
+  CreateMenu();
+  MenuItemView* const top_item = menu_item()->GetSubmenu()->GetMenuItemAt(0);
+  auto* const top_button = top_item->AddChildView(
+      std::make_unique<LabelButton>(Button::PressedCallback(), u"Top"));
+  top_button->SetFocusBehavior(View::FocusBehavior::ALWAYS);
+
+  // Add enough items so shrinking the menu height still leaves plenty of
+  // viewport for `top_button` while clipping `bottom_button` out of view.
+  for (int i = 10; i < 20; ++i) {
+    menu_item()->AppendMenuItem(i, u"Item");
+  }
+
+  MenuItemView* const bottom_item = AddButtonMenuItems(/*single_child=*/true);
+  GET_CHILD_BUTTON(bottom_button, bottom_item, 0);
+
+  SubmenuView* const submenu = menu_item()->GetSubmenu();
+  MenuHost::InitParams params;
+  params.parent = owner();
+  params.bounds = gfx::Rect(GetPreferredSizeForSubmenu(*submenu));
+  params.bounds.set_height(params.bounds.height() / 2);
+  submenu->ShowAt(params);
+
+  // Initially, `top_button` is fully visible and `bottom_button` is clipped.
+  ASSERT_EQ(top_button->GetVisibleBounds(), top_button->GetLocalBounds());
+  ASSERT_NE(bottom_button->GetVisibleBounds(), bottom_button->GetLocalBounds());
+
+  // Hot-tracking `bottom_button` should scroll it fully into view.
+  SetHotTrackedButton(bottom_button);
+  EXPECT_EQ(bottom_button->GetVisibleBounds(), bottom_button->GetLocalBounds());
+  EXPECT_NE(top_button->GetVisibleBounds(), top_button->GetLocalBounds());
+
+  // Hot-tracking `top_button` should scroll it back into view.
+  SetHotTrackedButton(top_button);
+  EXPECT_EQ(top_button->GetVisibleBounds(), top_button->GetLocalBounds());
+}
+
 // Tests that destroying a non-root MenuItemView subtree notifies the
 // MenuController so it drops its references to the destroyed items. Only the
 // root item holds a direct controller pointer, so the destructor has to walk up

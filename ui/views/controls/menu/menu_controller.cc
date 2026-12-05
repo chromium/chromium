@@ -4684,6 +4684,11 @@ void MenuController::SetHotTrackedButton(Button* new_hot_button) {
     hot_button_->GetViewAccessibility().SetPopupFocusOverride();
     hot_button_->SetHotTracked(true);
 
+    // If the hot tracked button isn't fully in view, scroll
+    if (hot_button_->GetVisibleBounds() != hot_button_->GetLocalBounds()) {
+      hot_button_->ScrollRectToVisible(hot_button_->GetLocalBounds());
+    }
+
     // Update the active descendant on the containing SubmenuView to point to
     // the hot button. This informs assistive technologies which element is
     // currently active within the menu.
