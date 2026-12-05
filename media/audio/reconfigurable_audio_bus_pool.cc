@@ -4,6 +4,9 @@
 
 #include "media/audio/reconfigurable_audio_bus_pool.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 
 #include "base/check_op.h"
@@ -32,6 +35,13 @@ std::unique_ptr<AudioBus> ReconfigurableAudioBusPoolImpl::GetAudioBus() {
   return audio_bus_pool_->GetAudioBus();
 }
 
+std::unique_ptr<AudioBus> ReconfigurableAudioBusPoolImpl::TryGetAudioBus() {
+  CHECK(audio_bus_pool_);
+  NON_REENTRANT_SCOPE(reentrancy_checker_);
+
+  return audio_bus_pool_->TryGetAudioBus();
+}
+
 void ReconfigurableAudioBusPoolImpl::InsertAudioBus(
     std::unique_ptr<AudioBus> audio_bus) {
   CHECK(audio_bus_pool_);
@@ -49,8 +59,9 @@ void ReconfigurableAudioBusPoolImpl::Reconfigure(
   NON_REENTRANT_SCOPE(reentrancy_checker_);
   if (!audio_bus_pool_ || !audio_parameters.Equals(audio_parameters_)) {
     audio_parameters_ = audio_parameters;
-    int number_of_audio_buses = preallocated_audio_bus_pool_duration_ /
-                                audio_parameters.GetBufferDuration();
+    const size_t number_of_audio_buses = static_cast<size_t>(
+        std::max<int64_t>(1, preallocated_audio_bus_pool_duration_ /
+                                 audio_parameters.GetBufferDuration()));
 
     audio_bus_pool_ = std::make_unique<AudioBusPoolImpl>(
         audio_parameters, number_of_audio_buses, number_of_audio_buses);

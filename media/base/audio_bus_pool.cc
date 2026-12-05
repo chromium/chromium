@@ -26,13 +26,20 @@ AudioBusPoolImpl::AudioBusPoolImpl(const AudioParameters& params,
 AudioBusPoolImpl::~AudioBusPoolImpl() = default;
 
 std::unique_ptr<AudioBus> AudioBusPoolImpl::GetAudioBus() {
+  if (auto bus = TryGetAudioBus()) {
+    return bus;
+  }
+  return create_audio_bus_.Run(params_);
+}
+
+std::unique_ptr<AudioBus> AudioBusPoolImpl::TryGetAudioBus() {
   base::AutoLock auto_lock(lock_);
   if (!audio_buses_.empty()) {
     std::unique_ptr<AudioBus> bus = std::move(audio_buses_.top());
     audio_buses_.pop();
     return bus;
   }
-  return create_audio_bus_.Run(params_);
+  return nullptr;
 }
 
 void AudioBusPoolImpl::InsertAudioBus(std::unique_ptr<AudioBus> audio_bus) {

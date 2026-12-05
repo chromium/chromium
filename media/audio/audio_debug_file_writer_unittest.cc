@@ -66,6 +66,10 @@ class MockAudioBusPool : public AudioBusPool {
     return AudioBus::Create(params_);
   }
 
+  std::unique_ptr<AudioBus> TryGetAudioBus() override {
+    return std::move(audio_bus_to_return_);
+  }
+
   MOCK_METHOD1(OnInsertAudioBus, void(AudioBus*));
 
   void InsertAudioBus(std::unique_ptr<AudioBus> audio_bus) override {

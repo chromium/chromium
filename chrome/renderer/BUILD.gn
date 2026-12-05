@@ -467,6 +467,7 @@ if (!is_android) {
       "chrome_render_frame_observer_browsertest.cc",
       "commerce/commerce_web_extractor_browsertest.cc",
       "indigo/indigo_agent_browsertest.cc",
+      "media/chrome_speech_recognition_client_browsertest.cc",
       "password_manager/remote_actor_credential_sharing_extension_browsertest.cc",
       "translate/translate_agent_browsertest.cc",
       "translate/translate_script_browsertest.cc",
@@ -494,10 +495,15 @@ if (!is_android) {
       "//components/translate/content/renderer",
       "//components/translate/core/common",
       "//components/variations",
+      "//content/public/renderer",
       "//content/test:test_support",
       "//gin",
+      "//media",
+      "//media/mojo/mojom",
+      "//mojo/public/cpp/bindings",
       "//services/strings",
       "//testing/gtest",
+      "//third_party/blink/public:blink",
 
       # tflite_config provides third_party/tflite/src/ include path, needed
       # because :renderer headers transitively include tflite internal headers.

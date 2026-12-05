@@ -114,4 +114,31 @@ TEST_F(AudioBusPoolTest, MaxCapacity) {
   audio_bus_pool_->GetAudioBus();
 }
 
+TEST_F(AudioBusPoolTest, TryGetAudioBusReturnsNullptrWhenEmpty) {
+  EXPECT_CALL(*this, OnCreateAudioBus()).Times(2);
+  CreateAndTrackAudioBusPool(2, 2);
+
+  // TryGetAudioBus must never allocate new AudioBuses.
+  EXPECT_CALL(*this, OnCreateAudioBus()).Times(0);
+
+  std::unique_ptr<AudioBus> bus_1 = audio_bus_pool_->TryGetAudioBus();
+  ASSERT_NE(bus_1, nullptr);
+  EXPECT_EQ(bus_1->channels(), params_.channels());
+  EXPECT_EQ(bus_1->frames(), params_.frames_per_buffer());
+
+  std::unique_ptr<AudioBus> bus_2 = audio_bus_pool_->TryGetAudioBus();
+  ASSERT_NE(bus_2, nullptr);
+
+  // Pool is now empty; TryGetAudioBus returns nullptr without allocating.
+  EXPECT_EQ(audio_bus_pool_->TryGetAudioBus(), nullptr);
+
+  // Reinserting a bus makes it available to TryGetAudioBus again.
+  AudioBus* bus_1_ptr = bus_1.get();
+  audio_bus_pool_->InsertAudioBus(std::move(bus_1));
+
+  std::unique_ptr<AudioBus> recycled = audio_bus_pool_->TryGetAudioBus();
+  EXPECT_EQ(recycled.get(), bus_1_ptr);
+  EXPECT_EQ(audio_bus_pool_->TryGetAudioBus(), nullptr);
+}
+
 }  // namespace media

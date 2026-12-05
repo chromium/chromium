@@ -24,10 +24,14 @@ class MEDIA_EXPORT AudioBusPool {
   // return a new AudioBus with the correct number of frames and channels.
   virtual std::unique_ptr<AudioBus> GetAudioBus() = 0;
 
+  // If there is an AudioBus in the pool, return it. Otherwise, return nullptr
+  // without allocating.
+  virtual std::unique_ptr<AudioBus> TryGetAudioBus() = 0;
+
   // Inserts an AudioBus to the pool, allowing it to be reused with
-  // GetAudioBus. |audio_bus| needs to have the same number of frames and
-  // channels as was specified when creating the AudioBusPool, or the call will
-  // crash.
+  // GetAudioBus or TryGetAudioBus. |audio_bus| needs to have the same number
+  // of frames and channels as was specified when creating the AudioBusPool, or
+  // the call will crash.
   virtual void InsertAudioBus(std::unique_ptr<AudioBus> audio_bus) = 0;
 };
 
@@ -42,6 +46,7 @@ class MEDIA_EXPORT AudioBusPoolImpl final : public AudioBusPool {
   ~AudioBusPoolImpl() override;
 
   std::unique_ptr<AudioBus> GetAudioBus() override;
+  std::unique_ptr<AudioBus> TryGetAudioBus() override;
 
   void InsertAudioBus(std::unique_ptr<AudioBus> audio_bus) override;
 

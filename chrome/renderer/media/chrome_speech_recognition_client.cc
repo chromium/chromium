@@ -70,7 +70,13 @@ void ChromeSpeechRecognitionClient::AddAudio(const media::AudioBus& audio_bus) {
     return;
   }
 
-  auto audio_bus_copy = audio_bus_pool_->GetAudioBus();
+  // Drop audio if the pool is empty (e.g. when the main sequence is congested)
+  // to avoid unbounded allocations on the audio thread and task queue growth.
+  auto audio_bus_copy = audio_bus_pool_->TryGetAudioBus();
+  if (!audio_bus_copy) {
+    return;
+  }
+
   CHECK_EQ(audio_bus.channels(), audio_parameters_.channels());
   CHECK_EQ(audio_bus.frames(), audio_parameters_.frames_per_buffer());
   CHECK_EQ(audio_bus_copy->channels(), audio_parameters_.channels());

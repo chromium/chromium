@@ -31,10 +31,11 @@ class MEDIA_EXPORT ReconfigurableAudioBusPoolImpl : public AudioBusPool {
   // Must call Reconfigure() first and can't be called concurrently with
   // Reconfigure().
   std::unique_ptr<AudioBus> GetAudioBus() override;
+  std::unique_ptr<AudioBus> TryGetAudioBus() override;
   void InsertAudioBus(std::unique_ptr<AudioBus> audio_bus) override;
 
-  // Must be called once before GetAudioBus() or InsertAudioBus() and can't be
-  // called concurrently with GetAudioBus() or InsertAudioBus().
+  // Must be called once before GetAudioBus(), TryGetAudioBus(), or
+  // InsertAudioBus() and can't be called concurrently with them.
   void Reconfigure(const AudioParameters& audio_parameters);
 
  private:
