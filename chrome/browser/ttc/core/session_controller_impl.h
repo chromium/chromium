@@ -10,6 +10,7 @@
 
 #include "base/check_deref.h"
 #include "base/containers/span.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -48,8 +49,10 @@ namespace ttc {
 class PointerInputObserver;
 class PointerTracker;
 class SessionInactivityDetector;
+class SessionSpeechMonitor;
 class SessionView;
 class SpeakerVolumeWarningDetector;
+class SpeechSource;
 class TtcDebugSession;
 class TtcKeyedService;
 class TtcToolCallTracer;
@@ -135,6 +138,10 @@ class SessionControllerImpl : public SessionController,
   // get_pointer tool. Null unless actor::kActorGetPointerTool is enabled.
   PointerTracker* pointer_tracker() { return pointer_tracker_.get(); }
 
+  using SpeechSourceFactory =
+      base::RepeatingCallback<std::unique_ptr<SpeechSource>()>;
+  void SetSpeechSourceFactoryForTesting(SpeechSourceFactory factory);
+
   // When the user's current request began: when they started speaking or sent
   // text, or when the session started if they have not yet. The server ends
   // the user's turn at each pause in their speech, so a request can span
@@ -160,6 +167,7 @@ class SessionControllerImpl : public SessionController,
 
   // Passes the transcripts of the current exchange on to observers.
   void NotifyTranscriptsUpdated();
+  void MaybeStartSpeechMonitor();
 
   // Safe because TtcKeyedService owns this object and outlives it. Gets
   // assigned on construction.
@@ -194,6 +202,7 @@ class SessionControllerImpl : public SessionController,
   // tracker, so it is declared after it.
   std::unique_ptr<PointerTracker> pointer_tracker_;
   std::unique_ptr<PointerInputObserver> pointer_input_observer_;
+  SpeechSourceFactory speech_source_factory_for_testing_;
   base::TimeTicks user_turn_start_ = base::TimeTicks::Now();
   // Whether the model has yet to finish a turn since `user_turn_start_`. Until
   // it has, the user starting to speak does not move `user_turn_start_`.
@@ -227,6 +236,9 @@ class SessionControllerImpl : public SessionController,
   // on a platform that can read the output volume.
   std::unique_ptr<SpeakerVolumeWarningDetector>
       speaker_volume_warning_detector_;
+  // Created when the session goes live if speech-triggered capture is enabled
+  // on a platform with a SpeechSource.
+  std::unique_ptr<SessionSpeechMonitor> speech_monitor_;
 
   // Never null. Declared after `hotl_manager_` and `observers_` so it
   // destructs first and detaches its `HotlObserver` observation automatically.

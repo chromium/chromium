@@ -612,6 +612,9 @@ source_set("browser_tests") {
     "//ui/gfx/geometry",
     "//url",
   ]
+  if (is_android) {
+    deps += [ "//chrome/browser/ttc/android:browser_tests" ]
+  }
   if (!is_android) {
     sources += [ "voice_focused_contents_tracker_browsertest.cc" ]
     deps += [

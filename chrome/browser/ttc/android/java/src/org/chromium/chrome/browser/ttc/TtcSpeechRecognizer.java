@@ -20,6 +20,11 @@ import android.speech.SpeechRecognizer;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
+import org.jni_zero.CalledByNative;
+import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
+import org.jni_zero.NativeMethods;
+
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
@@ -35,6 +40,7 @@ import java.util.function.Supplier;
  * session. Prefers Speech Services by Google with {@code EXTRA_PREFER_OFFLINE}, falling back to the
  * device's on-device recognizer if absent, and reports unavailable otherwise.
  */
+@JNINamespace("ttc")
 @NullMarked
 class TtcSpeechRecognizer {
     @VisibleForTesting static final String RECOGNITION_PACKAGE = "com.google.android.tts";
@@ -66,6 +72,11 @@ class TtcSpeechRecognizer {
     private @Nullable SpeechRecognizer mRecognizer;
     private @Nullable TtcAudioPipeWriter mPipeWriter;
 
+    @CalledByNative
+    static TtcSpeechRecognizer create(long nativeAndroidSpeechSource) {
+        return new TtcSpeechRecognizer(new NativeListener(nativeAndroidSpeechSource));
+    }
+
     TtcSpeechRecognizer(Listener listener) {
         this(
                 listener,
@@ -84,7 +95,8 @@ class TtcSpeechRecognizer {
     }
 
     /** Starts an on-device recognition session for {@code locale} (e.g. "en-US"). */
-    void start(String locale) {
+    @CalledByNative
+    void start(@JniType("std::string_view") String locale) {
         ThreadUtils.assertOnUiThread();
         endSession();
         mGeneration++;
@@ -99,6 +111,7 @@ class TtcSpeechRecognizer {
     }
 
     /** Feeds a 16 kHz mono 16-bit PCM chunk into the active pipe, if any. */
+    @CalledByNative
     void pushAudio(byte[] pcm) {
         ThreadUtils.assertOnUiThread();
         TtcAudioPipeWriter writer = mPipeWriter;
@@ -112,12 +125,23 @@ class TtcSpeechRecognizer {
     }
 
     /** Stops recognition and closes the audio pipe. Safe to call more than once. */
+    @CalledByNative
     void stop() {
         ThreadUtils.assertOnUiThread();
         mActive = false;
         mLocale = null;
         mGeneration++;
         endSession();
+    }
+
+    /** Stops recognition and ensures no future callbacks reach native code. */
+    @CalledByNative
+    void destroy() {
+        ThreadUtils.assertOnUiThread();
+        if (mListener instanceof NativeListener nativeListener) {
+            nativeListener.detach();
+        }
+        stop();
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -378,5 +402,51 @@ class TtcSpeechRecognizer {
 
         @Override
         public void onEvent(int eventType, @Nullable Bundle params) {}
+    }
+
+    @VisibleForTesting
+    static final class NativeListener implements Listener {
+        private long mNativePtr;
+
+        NativeListener(long nativePtr) {
+            mNativePtr = nativePtr;
+        }
+
+        void detach() {
+            mNativePtr = 0;
+        }
+
+        @Override
+        public void onHypothesis(String text, boolean isFinal) {
+            if (mNativePtr != 0) {
+                TtcSpeechRecognizerJni.get().onHypothesis(mNativePtr, text, isFinal);
+            }
+        }
+
+        @Override
+        public void onSegmentReset() {
+            if (mNativePtr != 0) {
+                TtcSpeechRecognizerJni.get().onSegmentReset(mNativePtr);
+            }
+        }
+
+        @Override
+        public void onUnavailable() {
+            if (mNativePtr != 0) {
+                TtcSpeechRecognizerJni.get().onUnavailable(mNativePtr);
+            }
+        }
+    }
+
+    @NativeMethods
+    interface Natives {
+        void onHypothesis(
+                long nativeAndroidSpeechSource,
+                @JniType("std::string") String text,
+                boolean isFinal);
+
+        void onSegmentReset(long nativeAndroidSpeechSource);
+
+        void onUnavailable(long nativeAndroidSpeechSource);
     }
 }

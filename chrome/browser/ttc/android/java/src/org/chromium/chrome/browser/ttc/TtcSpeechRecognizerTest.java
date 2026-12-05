@@ -432,4 +432,43 @@ public class TtcSpeechRecognizerTest {
         assertEquals(1, mCreatedRecognizers.size());
         verify(mListener, never()).onUnavailable();
     }
+
+    @Test
+    public void testDestroyDetachesNativeListener() {
+        TtcSpeechRecognizer.Natives natives = mock(TtcSpeechRecognizer.Natives.class);
+        TtcSpeechRecognizerJni.setInstanceForTesting(natives);
+        TtcSpeechRecognizer.NativeListener nativeListener =
+                new TtcSpeechRecognizer.NativeListener(1234L);
+        TtcSpeechRecognizer recognizer =
+                new TtcSpeechRecognizer(
+                        nativeListener,
+                        () -> {
+                            SpeechRecognizer sr = mock(SpeechRecognizer.class);
+                            mCreatedRecognizers.add(sr);
+                            return sr;
+                        },
+                        () -> mPipeWriter);
+        when(mPipeWriter.getReadFd()).thenReturn(mReadFd);
+        recognizer.start("en-US");
+        RecognitionListener sessionListener = captureListener(latestRecognizer());
+
+        sessionListener.onPartialResults(resultBundle("this"));
+        verify(natives).onHypothesis(1234L, "this", false);
+        sessionListener.onEndOfSegmentedSession();
+        verify(natives).onSegmentReset(1234L);
+
+        recognizer.destroy();
+        verify(mPipeWriter).close();
+        // Neither stale callbacks nor direct listener calls reach native after destroy().
+        sessionListener.onPartialResults(resultBundle("after destroy"));
+        nativeListener.onHypothesis("detached", true);
+        nativeListener.onSegmentReset();
+        nativeListener.onUnavailable();
+        ShadowLooper.idleMainLooper(TtcSpeechRecognizer.RESTART_DELAY_MS, TimeUnit.MILLISECONDS);
+        verify(natives, times(1)).onHypothesis(1234L, "this", false);
+        verify(natives, never()).onHypothesis(1234L, "after destroy", false);
+        verify(natives, never()).onHypothesis(1234L, "detached", true);
+        verify(natives, times(1)).onSegmentReset(1234L);
+        verify(natives, never()).onUnavailable(1234L);
+    }
 }

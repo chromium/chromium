@@ -41,6 +41,8 @@
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/output_volume_monitor.h"
 #include "chrome/browser/ttc/core/pointer_tracker.h"
+#include "chrome/browser/ttc/core/speech/fake_speech_source.h"
+#include "chrome/browser/ttc/core/speech/speech_source.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "components/actor/core/actor_features.h"
 #if BUILDFLAG(ENABLE_TTC_WEBUI)
@@ -54,6 +56,7 @@
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/critical_actions/core/browser/critical_action_service.h"
@@ -77,7 +80,6 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "base/test/run_until.h"
-#include "chrome/test/base/testing_browser_process.h"
 #include "components/account_id/account_id_literal.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/test/user_session_test_environment.h"
@@ -1130,6 +1132,82 @@ TEST_F(TtcSessionControllerImplSpeakerVolumeTest,
               testing::Contains(testing::Pair("warning", "low")));
 
   controller.RemoveObserver(&observer);
+}
+
+TEST_F(TtcSessionControllerImplTest, SpeechCaptureStartsSpeechMonitor) {
+  base::ScopedClosureRunner restore_locale(base::BindOnce(
+      [](std::string locale) {
+        TestingBrowserProcess::GetGlobal()->SetApplicationLocale(locale);
+      },
+      TestingBrowserProcess::GetGlobal()->GetApplicationLocale()));
+  TestingBrowserProcess::GetGlobal()->SetApplicationLocale("en-US");
+
+  auto make_factory = [](raw_ptr<FakeSpeechSource>* out_source) {
+    return base::BindLambdaForTesting(
+        [out_source]() -> std::unique_ptr<SpeechSource> {
+          auto fake = std::make_unique<FakeSpeechSource>();
+          *out_source = fake.get();
+          return fake;
+        });
+  };
+
+  // Feature disabled: does not start speech monitoring.
+  {
+    SessionControllerImpl controller(*service_);
+    raw_ptr<FakeSpeechSource> source = nullptr;
+    controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
+    controller.SetSessionLifecycle(SessionLifecycle::kLive);
+    EXPECT_FALSE(source);
+  }
+
+  // Feature enabled with speech_capture left at its default (false): does not
+  // start speech monitoring.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(actor::kActorGetPointerTool);
+    SessionControllerImpl controller(*service_);
+    raw_ptr<FakeSpeechSource> source = nullptr;
+    controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
+    controller.SetSessionLifecycle(SessionLifecycle::kLive);
+    EXPECT_FALSE(source);
+  }
+
+  // Feature enabled with speech_capture=true: starts on kLive and stops on
+  // kFinished.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        actor::kActorGetPointerTool, {{"speech_capture", "true"}});
+    SessionControllerImpl controller(*service_);
+    raw_ptr<FakeSpeechSource> source = nullptr;
+    controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
+    controller.SetSessionLifecycle(SessionLifecycle::kLive);
+    ASSERT_TRUE(source);
+    EXPECT_TRUE(source->is_started());
+    EXPECT_EQ(source->locale(), "en-US");
+
+    controller.SetSessionLifecycle(SessionLifecycle::kFinished);
+    EXPECT_FALSE(source->is_started());
+    source = nullptr;
+  }
+
+  // A factory that makes no source: nothing listens to the microphone, and the
+  // platform's source is not used in its place.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        actor::kActorGetPointerTool, {{"speech_capture", "true"}});
+    SessionControllerImpl controller(*service_);
+    EXPECT_CALL(*mock_conversation_, SetAudioCaptureTap).Times(0);
+    int factory_calls = 0;
+    controller.SetSpeechSourceFactoryForTesting(base::BindLambdaForTesting(
+        [&factory_calls]() -> std::unique_ptr<SpeechSource> {
+          ++factory_calls;
+          return nullptr;
+        }));
+    controller.SetSessionLifecycle(SessionLifecycle::kLive);
+    EXPECT_EQ(factory_calls, 1);
+  }
 }
 
 }  // namespace ttc

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "base/dcheck_is_on.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/no_destructor.h"
 #include "base/state_transitions.h"
@@ -23,6 +25,7 @@
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/core/features.h"
@@ -33,6 +36,9 @@
 #include "chrome/browser/ttc/core/session_journal_impl.h"
 #include "chrome/browser/ttc/core/session_view.h"
 #include "chrome/browser/ttc/core/speaker_volume_warning_detector.h"
+#include "chrome/browser/ttc/core/speech/deictic_word_detector.h"
+#include "chrome/browser/ttc/core/speech/session_speech_monitor.h"
+#include "chrome/browser/ttc/core/speech/speech_source.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
 #include "chrome/browser/ttc/core/voice_focused_contents_tracker.h"
@@ -47,6 +53,10 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/point.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ttc/android/android_speech_source.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
@@ -179,6 +189,7 @@ SessionControllerImpl::~SessionControllerImpl() {
   }
   observers_.Clear();
 
+  speech_monitor_.reset();
   conversation_->Stop();
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
@@ -238,15 +249,21 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
   for (SessionController::Observer& observer : observers_) {
     observer.OnSessionLifecycleChanged(lifecycle);
   }
-  if (session_lifecycle_ == SessionLifecycle::kLive &&
-      base::FeatureList::IsEnabled(kTtcSpeakerVolumeWarning)) {
-    speaker_volume_warning_detector_ =
-        SpeakerVolumeWarningDetector::MaybeCreate(
-            journal_,
-            base::BindRepeating(
-                &SessionControllerImpl::NotifySpeakerVolumeWarning,
-                weak_ptr_factory_.GetWeakPtr()),
-            GetDebugSink());
+  if (session_lifecycle_ == SessionLifecycle::kLive) {
+    if (base::FeatureList::IsEnabled(kTtcSpeakerVolumeWarning)) {
+      speaker_volume_warning_detector_ =
+          SpeakerVolumeWarningDetector::MaybeCreate(
+              journal_,
+              base::BindRepeating(
+                  &SessionControllerImpl::NotifySpeakerVolumeWarning,
+                  weak_ptr_factory_.GetWeakPtr()),
+              GetDebugSink());
+    }
+    MaybeStartSpeechMonitor();
+  } else if (session_lifecycle_ == SessionLifecycle::kFinished) {
+    if (speech_monitor_) {
+      speech_monitor_->Stop();
+    }
   }
 }
 
@@ -425,6 +442,9 @@ void SessionControllerImpl::OnSpeakerChanged(Speaker speaker) {
     user_turn_start_ = base::TimeTicks::Now();
     awaiting_model_turn_ = true;
   }
+  if (speech_monitor_) {
+    speech_monitor_->OnSpeakerChanged(speaker_);
+  }
   for (SessionController::Observer& observer : observers_) {
     observer.OnSpeakerChanged(speaker_);
   }
@@ -506,6 +526,41 @@ void SessionControllerImpl::OnVoiceFocusedContentsChanged(
                                   : nullptr;
   }
   conversation_->OnPageContextInvalidated();
+}
+
+void SessionControllerImpl::SetSpeechSourceFactoryForTesting(
+    SpeechSourceFactory factory) {
+  speech_source_factory_for_testing_ = std::move(factory);
+}
+
+void SessionControllerImpl::MaybeStartSpeechMonitor() {
+  if (!base::FeatureList::IsEnabled(actor::kActorGetPointerTool) ||
+      !actor::kActorGetPointerToolSpeechCapture.Get() || !g_browser_process) {
+    return;
+  }
+  const std::string& locale = g_browser_process->GetApplicationLocale();
+  if (!DeicticWordDetector::IsLanguageSupported(locale)) {
+    return;
+  }
+  // A test's factory replaces the platform's source, also when it returns
+  // null.
+  std::unique_ptr<SpeechSource> source;
+  if (speech_source_factory_for_testing_) {
+    source = speech_source_factory_for_testing_.Run();
+  } else {
+#if BUILDFLAG(IS_ANDROID)
+    source = std::make_unique<AndroidSpeechSource>();
+#endif  // BUILDFLAG(IS_ANDROID)
+  }
+  if (!source) {
+    return;
+  }
+  // Word callbacks will be wired to the snapshot cache in a future CL.
+  speech_monitor_ = std::make_unique<SessionSpeechMonitor>(
+      *conversation_, std::move(source), locale,
+      actor::kActorGetPointerToolSpeechLag.Get(), base::DoNothing(),
+      base::DoNothing());
+  speech_monitor_->Start();
 }
 
 content::WebContents* SessionControllerImpl::GetVoiceFocusedWebContents() {

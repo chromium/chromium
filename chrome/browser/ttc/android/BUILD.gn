@@ -194,6 +194,7 @@ generate_jni("jni_headers") {
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedService.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedServiceFactory.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcShortcutHandler.java",
+    "java/src/org/chromium/chrome/browser/ttc/TtcSpeechRecognizer.java",
   ]
 }
 
@@ -206,6 +207,8 @@ generate_jni("settings_jni_headers") {
 
 source_set("android") {
   sources = [
+    "android_speech_source.cc",
+    "android_speech_source.h",
     "session_view_android.cc",
     "session_view_android.h",
     "ttc_keyed_service_android.cc",
@@ -224,9 +227,27 @@ source_set("android") {
     "//chrome/browser/ttc/core:shortcut",
     "//components/prefs",
     "//components/ttc/app/public",
+    "//media",
     "//ui/android",
     "//ui/base",
     "//ui/events",
+  ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "android_speech_source_browsertest.cc" ]
+  data = [ "//media/test/data/speech_16b_stereo_48kHz.raw" ]
+  deps = [
+    ":android",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/ttc/core",
+    "//chrome/test:test_support",
+    "//content/test:test_support",
+    "//media",
+    "//testing/gtest",
   ]
 }
 

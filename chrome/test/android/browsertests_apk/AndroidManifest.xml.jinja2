@@ -33,6 +33,12 @@
         <intent>
             <action android:name="org.chromium.chrome.browser.extensions.messaging.action.NATIVE_MESSAGING" />
         </intent>
+        <!-- Lets code that looks for a speech recognition service, such as
+             TtcSpeechRecognizer, find Speech Services by Google. Chrome itself
+             sees it through QUERY_ALL_PACKAGES. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application android:name="org.chromium.android_browsertests_apk.ChromeBrowserTestsApplication"
