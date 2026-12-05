@@ -11,6 +11,8 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/actor/tools/window_management_tool_request.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -20,6 +22,7 @@
 #include "chrome/common/actor.mojom.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -202,6 +205,23 @@ IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest, CreateWindow) {
   EXPECT_EQ(initial_browser_count + 1, GetAllBrowserWindowInterfaces().size());
   WaitForWindowActive(new_window);
   EXPECT_EQ(new_window, GetLastActiveBrowserWindowInterfaceWithAnyProfile());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest,
+                       CreateWindowRejectedByPolicy) {
+  IncognitoModePrefs::SetAvailability(
+      GetProfile()->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  const size_t initial_browser_count = GetAllBrowserWindowInterfaces().size();
+  NewWindowObserver new_window_observer(GetProfile());
+
+  std::unique_ptr<ToolRequest> action = MakeCreateWindowRequest();
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+
+  ExpectErrorResult(result, mojom::ActionResultCode::kNewTabCreationFailed);
+  EXPECT_FALSE(new_window_observer.created_browser());
+  EXPECT_EQ(initial_browser_count, GetAllBrowserWindowInterfaces().size());
+  EXPECT_TRUE(actor_task().GetTabs().empty());
 }
 
 // Ensure a created window includes a new tab and that tab is added to the

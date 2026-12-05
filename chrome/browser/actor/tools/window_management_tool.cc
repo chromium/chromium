@@ -140,6 +140,13 @@ void WindowManagementTool::Invoke(DeprecatedToolCallback callback) {
           waap::CreateBrowserWindowAndRecordCreationSource(
               std::move(params),
               waap::NewWindowCreationSource::kNewEmptyWindow);
+      if (!browser) {
+        OnInvokeFinished(
+            MakeResult(mojom::ActionResultCode::kNewTabCreationFailed,
+                       /*requires_page_stabilization=*/false,
+                       "Failed to create a new window."));
+        return;
+      }
       content::WebContents* web_contents =
           chrome::AddAndReturnTabAt(browser, GURL(url::kAboutBlankURL),
                                     /*index=*/-1, /*foreground=*/true);
