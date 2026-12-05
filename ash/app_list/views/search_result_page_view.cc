@@ -23,6 +23,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/background.h"
@@ -85,7 +86,7 @@ END_METADATA
 }  // namespace
 
 SearchResultPageView::SearchResultPageView() {
-  SetPaintToLayer();
+  SetPaintToLayer(ui::LAYER_SOLID_COLOR);
   SetBorder(views::CreateEmptyBorder(
       gfx::Insets::TLBR(kActiveSearchBoxHeight, 0, 0, 0)));
   shadow_ =
@@ -100,10 +101,9 @@ SearchResultPageView::SearchResultPageView() {
       chromeos::features::IsSystemBlurEnabled()
           ? static_cast<ui::ColorId>(kColorAshShieldAndBase80)
           : cros_tokens::kCrosSysSystemOnBaseOpaque;
-  SetBackground(views::CreateSolidBackground(background_color_id));
+  SetBackground(views::CreateLayerBasedSolidBackground(background_color_id));
 
   if (chromeos::features::IsSystemBlurEnabled()) {
-    layer()->SetFillsBoundsOpaquely(false);
     layer()->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
