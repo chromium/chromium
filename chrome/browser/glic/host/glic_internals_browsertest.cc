@@ -28,6 +28,7 @@
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_fre_store.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
+#include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/scoped_geic_test_features.h"
@@ -273,9 +274,22 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsGeicBrowserTest,
   EXPECT_EQ("null", GetInvokeOption(contents, "payload"));
 }
 
+// Disables experimental triggering screenshots to verify the debug control is
+// ignored when the feature is unsupported.
+class GlicInternalsNoScreenshotBrowserTest : public GlicInternalsBrowserTest {
+ public:
+  GlicInternalsNoScreenshotBrowserTest() {
+    screenshot_feature_list_.InitAndDisableFeature(
+        features::kGlicExperimentalTriggeringScreenshot);
+  }
+
+ private:
+  base::test::ScopedFeatureList screenshot_feature_list_;
+};
+
 // Without experimental triggering screenshots, Test Take Screenshot is
 // disabled, so invokes don't take a screenshot even if its state is on.
-IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInternalsNoScreenshotBrowserTest,
                        InvokeIgnoresDisabledTakeScreenshot) {
   ASSERT_FALSE(
       GetGlicProviderSpec(chrome_test_utils::GetProfile(this))

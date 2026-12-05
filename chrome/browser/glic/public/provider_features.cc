@@ -29,8 +29,10 @@ PopulateExperimentalTriggeringFeatureParams(const base::Feature& feature) {
   return params;
 }
 
+// Default-enabled platforms: all (killswitch; gated by
+// kGlicExperimentalTriggering).
 BASE_FEATURE(kGlicExperimentalTriggeringScreenshot,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kAutoOpenGlicForPdf, base::FEATURE_DISABLED_BY_DEFAULT);
 glic::GlicPdfAutoOpenFeatureParams PopulatePdfAutoOpenFeatureParams(
