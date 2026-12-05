@@ -60,6 +60,7 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
@@ -267,6 +268,7 @@ public class BookmarkManagerMediatorTest {
     @Captor private ArgumentCaptor<Runnable> mFinishLoadingBookmarkModelCaptor;
     @Captor private ArgumentCaptor<OnScrollListener> mOnScrollListenerCaptor;
     @Captor private ArgumentCaptor<SubscriptionsObserver> mSubscriptionsObserver;
+    @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
 
     private GURL mExampleUrl;
     private String mExampleUrlFormatted;
@@ -904,7 +906,9 @@ public class BookmarkManagerMediatorTest {
 
         verify(mBookmarkModel).addObserver(mBookmarkModelObserverArgumentCaptor.capture());
         mBookmarkModelObserverArgumentCaptor.getValue().bookmarkModelChanged();
+        RobolectricUtil.runAllBackgroundAndUi();
         // This test is verifying the observer event doesn't crash.
+        assertEquals(BookmarkUiMode.LOADING, mMediator.getCurrentUiMode());
     }
 
     @Test
@@ -1449,27 +1453,44 @@ public class BookmarkManagerMediatorTest {
 
     @Test
     public void testBuildImprovedBookmarkRow_readingListFolder() {
+        doReturn(2).when(mBookmarkModel).getUnreadCount(mReadingListFolderId);
+        doReturn(true).when(mBookmarkModel).isSpecialFolder(mReadingListFolderItem);
         finishLoading();
-        mMediator.openFolder(mFolderId1);
-        assertEquals(3, mModelList.size());
+        mMediator.openFolder(mRootFolderId);
+        assertEquals(5, mModelList.size());
 
-        ListItem item = mModelList.get(1);
+        ListItem item = mModelList.get(4);
         assertEquals(ViewType.IMPROVED_BOOKMARK_COMPACT, item.type);
 
         PropertyModel model = item.model;
         assertNotNull(model);
         assertEquals(
-                mFolderItem2.getId(),
+                mReadingListFolderItem.getId(),
                 model.get(BookmarkManagerProperties.BOOKMARK_LIST_ENTRY).getBookmarkItem().getId());
-        assertEquals(mFolderId2, model.get(BookmarkManagerProperties.BOOKMARK_ID));
+        assertEquals(mReadingListFolderId, model.get(BookmarkManagerProperties.BOOKMARK_ID));
         assertEquals(
-                mFolderItem2.getTitle() + " (1)", model.get(ImprovedBookmarkRowProperties.TITLE));
-        assertNotNull(model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE));
-        assertNotNull(model.get(ImprovedBookmarkRowProperties.START_ICON_TINT));
+                mReadingListFolderItem.getTitle() + " (2)",
+                model.get(ImprovedBookmarkRowProperties.TITLE));
+        assertFalse(model.get(ImprovedBookmarkRowProperties.DESCRIPTION_VISIBLE));
+        assertEquals(
+                ImageVisibility.DRAWABLE,
+                model.get(ImprovedBookmarkRowProperties.START_IMAGE_VISIBILITY));
+        Drawable startIconDrawable =
+                model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE).get();
+        assertNotNull(startIconDrawable);
+        assertEquals(
+                R.drawable.ic_reading_list_folder_24dp,
+                Shadows.shadowOf(startIconDrawable).getCreatedFromResId());
+        assertEquals(
+                SemanticColorUtils.getDefaultIconColorOnAccent1Container(mActivity),
+                model.get(ImprovedBookmarkRowProperties.START_ICON_TINT).getDefaultColor());
+        assertEquals(
+                ImageVisibility.NONE,
+                model.get(ImprovedBookmarkRowProperties.END_IMAGE_VISIBILITY));
         assertNotNull(model.get(ImprovedBookmarkRowProperties.POPUP_LISTENER));
-        assertEquals(false, model.get(ImprovedBookmarkRowProperties.SELECTION_ACTIVE));
+        assertFalse(model.get(ImprovedBookmarkRowProperties.SELECTION_ACTIVE));
         assertNotNull(model.get(ImprovedBookmarkRowProperties.LIST_MENU_BUTTON_DELEGATE));
-        assertEquals(true, model.get(ImprovedBookmarkRowProperties.EDITABLE));
+        assertFalse(model.get(ImprovedBookmarkRowProperties.EDITABLE));
         assertNotNull(model.get(ImprovedBookmarkRowProperties.ROW_CLICK_LISTENER));
     }
 
@@ -1647,11 +1668,15 @@ public class BookmarkManagerMediatorTest {
                         mBookmarkItem21, meta, BookmarkRowDisplayPref.COMPACT);
         ModelList modelList = mMediator.createListMenuModelList(entry, Location.MIDDLE);
         assertEquals(9, modelList.size());
+        verifyBookmarkListMenuItem(
+                modelList.get(7), R.string.disable_price_tracking_menu_item, /* enabled= */ true);
         verifyBookmarkListMenuItem(modelList.get(8), R.string.contextmenu_open_in_new_tab, true);
 
         doReturn(false).when(mShoppingService).isSubscribedFromCache(any());
         modelList = mMediator.createListMenuModelList(entry, Location.MIDDLE);
         assertEquals(9, modelList.size());
+        verifyBookmarkListMenuItem(
+                modelList.get(7), R.string.enable_price_tracking_menu_item, /* enabled= */ true);
         verifyBookmarkListMenuItem(modelList.get(8), R.string.contextmenu_open_in_new_tab, true);
     }
 
@@ -1762,16 +1787,16 @@ public class BookmarkManagerMediatorTest {
         verify(mSelectionDelegate).toggleSelectionForItem(mBookmarkId21);
 
         // Edit.
-        // TODO(crbug.com/40267749): This doesn't actually open the activity yet.
         clickChildAt(menu, 1);
+        verify(mBookmarkManagerOpener)
+                .startEditActivity(mActivity, mOriginalProfile, mBookmarkId21);
 
         // Copy link.
         UserActionTester userActionTester = new UserActionTester();
         clickChildAt(menu, 2);
         verify(mClipboard).setText(mExampleUrl.getSpec());
-        ArgumentCaptor<Snackbar> snackbarCaptor = ArgumentCaptor.forClass(Snackbar.class);
-        verify(mSnackbarManager).showSnackbar(snackbarCaptor.capture());
-        Snackbar snackbar = snackbarCaptor.getValue();
+        verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
+        Snackbar snackbar = mSnackbarCaptor.getValue();
         assertEquals(mActivity.getString(R.string.copied), snackbar.getTextForTesting());
         assertEquals(
                 Snackbar.UMA_BOOKMARK_LINK_COPIED_NON_SELECTION,
@@ -1779,8 +1804,9 @@ public class BookmarkManagerMediatorTest {
         assertEquals(1, userActionTester.getActionCount("Android.BookmarkPage.CopyLink"));
 
         // Move.
-        // TODO(crbug.com/40267749): This doesn't actually open the activity yet.
         clickChildAt(menu, 3);
+        verify(mBookmarkManagerOpener)
+                .startFolderPickerActivity(mActivity, mOriginalProfile, mBookmarkId21);
 
         // Delete.
         clickChildAt(menu, 4);
@@ -3209,10 +3235,12 @@ public class BookmarkManagerMediatorTest {
         verify(mBookmarkModel, never()).searchBookmarks(anyString(), anyInt());
         verify(mBookmarkModel).addObserver(mBookmarkModelObserverArgumentCaptor.capture());
         mBookmarkModelObserverArgumentCaptor.getValue().bookmarkModelChanged();
+        RobolectricUtil.runAllBackgroundAndUi();
 
-        // Should still be in search mode, and should have refreshed and picked up new results.
+        // Should still be in search mode with an empty list after refreshing.
         assertEquals(BookmarkUiMode.SEARCHING, mMediator.getCurrentUiMode());
         assertBookmarkListEmpty();
+        verify(mBookmarkModel, never()).searchBookmarks(anyString(), anyInt());
     }
 
     @Test
