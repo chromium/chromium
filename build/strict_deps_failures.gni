@@ -35,10 +35,10 @@ check_includes_strict_exceptions = [
     includer = "//chrome/*"
   },
   {
-    includer = "//chromeos/*"
+    includer = "//chromecast/*"
   },
   {
-    includer = "//chromecast/*"
+    includer = "//chromeos/*"
   },
   {
     includer = "//codelabs/*"
@@ -236,10 +236,10 @@ check_includes_strict_exceptions = [
     includer = "//third_party/jni_zero/*"
   },
   {
-    includer = "//third_party/leveldatabase/*"
+    includer = "//third_party/lens_server_proto/*"
   },
   {
-    includer = "//third_party/lens_server_proto/*"
+    includer = "//third_party/leveldatabase/*"
   },
   {
     includer = "//third_party/libaddressinput/*"
@@ -317,10 +317,10 @@ check_includes_strict_exceptions = [
     includer = "//third_party/private_membership/*"
   },
   {
-    includer = "//third_party/protobuf/*"
+    includer = "//third_party/protobuf-javascript/*"
   },
   {
-    includer = "//third_party/protobuf-javascript/*"
+    includer = "//third_party/protobuf/*"
   },
   {
     includer = "//third_party/puffin/*"
@@ -335,10 +335,10 @@ check_includes_strict_exceptions = [
     includer = "//third_party/re2/*"
   },
   {
-    includer = "//third_party/rust/*"
+    includer = "//third_party/rust-toolchain/*"
   },
   {
-    includer = "//third_party/rust-toolchain/*"
+    includer = "//third_party/rust/*"
   },
   {
     includer = "//third_party/ruy/*"
@@ -356,19 +356,19 @@ check_includes_strict_exceptions = [
     includer = "//third_party/shell-encryption/*"
   },
   {
-    includer = "//third_party/swiftshader/*"
-  },
-  {
     includer = "//third_party/spirv-tools/*"
   },
   {
     includer = "//third_party/sqlite/*"
   },
   {
-    includer = "//third_party/tensorflow_models/*"
+    includer = "//third_party/swiftshader/*"
   },
   {
     includer = "//third_party/tensorflow-text/*"
+  },
+  {
+    includer = "//third_party/tensorflow_models/*"
   },
   {
     includer = "//third_party/tflite/*"
@@ -383,10 +383,10 @@ check_includes_strict_exceptions = [
     includer = "//third_party/unrar/*"
   },
   {
-    includer = "//third_party/wayland/*"
+    includer = "//third_party/wayland-protocols/*"
   },
   {
-    includer = "//third_party/wayland-protocols/*"
+    includer = "//third_party/wayland/*"
   },
   {
     includer = "//third_party/webrtc/*"
