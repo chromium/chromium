@@ -6,8 +6,35 @@
 
 import {getRequiredElement} from '//resources/js/util.js';
 
+type Child = Node|string|null|undefined;
+
+interface ElementProps {
+  className?: string;
+}
+
+// Creates an element with `props` and text or node `children`. Never parses
+// HTML.
+export function el<K extends keyof HTMLElementTagNameMap>(
+    tag: K, props: ElementProps = {},
+    ...children: Child[]): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (props.className !== undefined) {
+    node.className = props.className;
+  }
+  node.append(...children.filter(
+      (child): child is Node|string => child !== null && child !== undefined));
+  return node;
+}
+
 // Short alias, as the page looks up elements by id in many places.
 export const $ = getRequiredElement;
+
+export function formatClock(ms: number): string {
+  const totalSeconds = Math.max(0, ms) / 1000;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = (totalSeconds % 60).toFixed(1).padStart(4, '0');
+  return `${minutes}:${seconds}`;
+}
 
 // Rejection handler for promises that nothing awaits.
 export function logError(error: unknown) {

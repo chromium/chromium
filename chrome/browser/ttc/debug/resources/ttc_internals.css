@@ -51,6 +51,12 @@ h1 {
   margin: 0 8px 0 0;
 }
 
+h2 {
+  font-size: 14px;
+  line-height: 20px;
+  margin: 0 0 8px;
+}
+
 /* Controls share one height and center their contents, so they line up with
  * each other and with the text next to them. */
 button {
@@ -119,7 +125,47 @@ button:hover {
   margin-top: 16px;
 }
 
+.card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-top: 16px;
+  min-width: 0;
+  padding: 14px 16px;
+  position: relative;
+}
+
+.card-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  min-height: var(--control-height);
+}
+
+.empty-message {
+  color: var(--idle);
+  padding: 8px 0 4px;
+}
+
+.card-header h2 {
+  margin: 0;
+}
+
 #session-id {
   overflow-wrap: anywhere;
 }
 
+.events {
+  font-size: 12px;
+  max-height: 220px;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+@container page (max-width: 720px) {
+  .card {
+    padding: 12px;
+  }
+}

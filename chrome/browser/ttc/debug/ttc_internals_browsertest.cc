@@ -105,10 +105,10 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
       const node = document.getElementById(id);
       return !node.hidden && node.getClientRects().length > 0;
     };
-    return [document.title, shown('empty-state'),
+    return [document.title, shown('empty-state'), shown('events-empty'),
             shown('copy-session-id')].join(',');
   })())"),
-            "TTC internals,true,false");
+            "TTC internals,true,true,false");
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
 }
 
