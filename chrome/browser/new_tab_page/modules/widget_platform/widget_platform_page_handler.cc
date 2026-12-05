@@ -4,6 +4,7 @@
 
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 
+#include <algorithm>
 #include <array>
 #include <optional>
 #include <string>
@@ -24,6 +25,7 @@ using ntp::widget_platform::mojom::WidgetLayoutItemPtr;
 using ntp::widget_platform::mojom::WidgetPlatformState;
 using ntp::widget_platform::mojom::WidgetPlatformStatePtr;
 using ntp::widget_platform::mojom::WidgetSize;
+using ntp::widget_platform::mojom::WidgetSizePtr;
 
 constexpr std::array<std::string_view, 1> kBuiltInPresetIds = {
     ntp::kClassicWidgetPresetId,
@@ -109,6 +111,28 @@ std::optional<std::string> GetStoredActivePresetId(
   return *active_id;
 }
 
+void SavePresetLayout(PrefService* pref_service,
+                      std::string_view preset_id,
+                      const std::vector<WidgetLayoutItemPtr>& items) {
+  base::ListValue list;
+  list.reserve(items.size());
+  for (const auto& item : items) {
+    list.Append(
+        base::DictValue()
+            .Set(ntp::kWidgetIdKey, item->module_id)
+            .Set(ntp::kWidgetColSpanKey, static_cast<int>(item->size->col_span))
+            .Set(ntp::kWidgetRowSpanKey, static_cast<int>(item->size->row_span))
+            .Set(ntp::kWidgetEnabledKey, item->enabled));
+  }
+
+  base::DictValue root =
+      pref_service->GetDict(ntp_prefs::kNtpWidgetPlatformPresets).Clone();
+  base::DictValue* presets = root.EnsureDict(ntp::kWidgetPlatformPresetsKey);
+  base::DictValue* preset_dict = presets->EnsureDict(preset_id);
+  preset_dict->Set(ntp::kWidgetPresetLayoutKey, std::move(list));
+  pref_service->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
+}
+
 }  // namespace
 
 WidgetPlatformPageHandler::WidgetPlatformPageHandler(
@@ -148,6 +172,84 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
     return;
   }
   PushWidgetPlatformState();
+}
+
+void WidgetPlatformPageHandler::SetWidgetSize(const std::string& module_id,
+                                              WidgetSizePtr new_size) {
+  const base::DictValue& root =
+      pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  const std::optional<std::string> active_preset_id =
+      GetStoredActivePresetId(root);
+  if (!active_preset_id.has_value()) {
+    return;
+  }
+  std::vector<WidgetLayoutItemPtr> items =
+      ReadPresetLayout(root, *active_preset_id);
+
+  auto target_it = std::ranges::find(
+      items, module_id,
+      [](const WidgetLayoutItemPtr& item) { return item->module_id; });
+  if (target_it == items.end() || (*target_it)->size.Equals(new_size)) {
+    return;
+  }
+
+  (*target_it)->size = std::move(new_size);
+  SavePresetLayout(pref_service_, *active_preset_id, items);
+}
+
+void WidgetPlatformPageHandler::SetWidgetPosition(
+    const std::string& module_id,
+    const std::optional<std::string>& insert_before_module_id) {
+  if (insert_before_module_id == module_id) {
+    return;
+  }
+  const base::DictValue& root =
+      pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  const std::optional<std::string> active_preset_id =
+      GetStoredActivePresetId(root);
+  if (!active_preset_id.has_value()) {
+    return;
+  }
+  std::vector<WidgetLayoutItemPtr> items =
+      ReadPresetLayout(root, *active_preset_id);
+
+  auto target_it = std::ranges::find(
+      items, module_id,
+      [](const WidgetLayoutItemPtr& item) { return item->module_id; });
+  if (target_it == items.end()) {
+    return;
+  }
+
+  WidgetLayoutItemPtr moved = std::move(*target_it);
+  items.erase(target_it);
+  auto insert_it = items.end();
+  if (insert_before_module_id.has_value()) {
+    insert_it = std::ranges::find(
+        items, *insert_before_module_id,
+        [](const WidgetLayoutItemPtr& item) { return item->module_id; });
+  }
+  items.insert(insert_it, std::move(moved));
+
+  SavePresetLayout(pref_service_, *active_preset_id, items);
+}
+
+void WidgetPlatformPageHandler::SetActiveWidgetPreset(
+    const std::string& preset_id) {
+  if (!std::ranges::contains(kBuiltInPresetIds, preset_id)) {
+    return;
+  }
+  const base::DictValue& current =
+      pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  const std::string* stored_active_id =
+      current.FindString(ntp::kWidgetPlatformActivePresetIdKey);
+  if (stored_active_id && *stored_active_id == preset_id) {
+    return;
+  }
+
+  base::DictValue root = current.Clone();
+  PopulateMissingBuiltInPresets(root);
+  root.Set(ntp::kWidgetPlatformActivePresetIdKey, preset_id);
+  pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
 }
 
 void WidgetPlatformPageHandler::PushWidgetPlatformState() {
