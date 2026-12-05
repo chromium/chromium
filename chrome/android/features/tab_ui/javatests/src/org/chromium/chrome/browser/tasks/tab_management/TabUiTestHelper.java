@@ -25,7 +25,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import static org.chromium.base.test.util.CallbackHelper.WAIT_TIMEOUT_SECONDS;
 import static org.chromium.base.test.util.CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL;
 import static org.chromium.base.test.util.CriteriaHelper.DEFAULT_POLLING_INTERVAL;
 import static org.chromium.build.NullUtil.assumeNonNull;
@@ -84,13 +83,13 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
+import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.components.browser_ui.util.motion.MotionEventTestUtils;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -593,15 +592,19 @@ public class TabUiTestHelper {
      * Make Chrome have {@code numTabs} of regular Tabs and {@code numIncognitoTabs} of incognito
      * tabs with {@code url} loaded.
      *
-     * <p>When {@code url} is null, opening a tab hops on at its NTP, which finishes the Stations
-     * the caller holds. Continue from the returned Station instead.
+     * <p>Opening a tab hops on Public Transit, which finishes the Stations the caller holds.
+     * Continue from the returned Station instead.
      *
      * @param rule The {@link ChromeTabbedActivityTestRule}.
      * @param numTabs The number of regular tabs.
      * @param numIncognitoTabs The number of incognito tabs.
-     * @param url The URL to load.
-     * @return The last new tab's Station, or null if {@code url} is not null or no tab was opened.
+     * @param url The web page URL to load, or null to keep the NTP.
+     * @return The last new tab's Station, or null if no tab was opened.
+     * @deprecated Use {@link Journeys#prepareTabsWithThumbnails} for Public Transit tests instead.
      */
+    // TODO(crbug.com/428024864): Migrate callers to Journeys#prepareTabsWithThumbnails() and
+    // remove.
+    @Deprecated
     public static @Nullable CtaPageStation prepareTabsWithThumbnail(
             ChromeTabbedActivityTestRule rule,
             int numTabs,
@@ -617,10 +620,10 @@ public class TabUiTestHelper {
         CtaPageStation page = null;
         if (numTabs > 1) {
             // When Chrome started, there is already one Tab created by default.
-            page = createTabsWithThumbnail(rule, numTabs - 1, url, false);
+            page = createTabsWithThumbnail(rule, /* page= */ null, numTabs - 1, url, false);
         }
         if (numIncognitoTabs > 0) {
-            page = createTabsWithThumbnail(rule, numIncognitoTabs, url, true);
+            page = createTabsWithThumbnail(rule, page, numIncognitoTabs, url, true);
         }
 
         assertEquals(numTabs, rule.tabsCount(false));
@@ -647,18 +650,20 @@ public class TabUiTestHelper {
      * test doesn't care about thumbnail, use {@link TabUiTestHelper#createTabs} instead since it's
      * faster.
      *
-     * <p>When {@code url} is null, opening a tab hops on at its NTP, which finishes the Stations
-     * the caller holds. Continue from the returned Station instead.
+     * <p>Opening a tab hops on Public Transit, which finishes the Stations the caller holds.
+     * Continue from the returned Station instead.
      *
      * @param rule The {@link ChromeTabbedActivityTestRule}.
+     * @param page The current Station to transition from, or null to hop on at the first new tab.
      * @param numTabs The number of tabs to create.
-     * @param url The URL to load. Skip loading when null, but the thumbnail for the NTP might not
-     *     be saved.
+     * @param url The web page URL to load. Skip loading when null, but the thumbnail for the NTP
+     *     might not be saved.
      * @param isIncognito Whether the tab is incognito tab.
-     * @return The last new tab's Station, or null if {@code url} is not null.
+     * @return The last new tab's Station.
      */
-    public static @Nullable CtaPageStation createTabsWithThumbnail(
+    private static CtaPageStation createTabsWithThumbnail(
             ChromeTabbedActivityTestRule rule,
+            @Nullable CtaPageStation page,
             int numTabs,
             @Nullable String url,
             boolean isIncognito) {
@@ -666,7 +671,6 @@ public class TabUiTestHelper {
         assertTrue(numTabs >= 1);
         int previousTabCount = rule.tabsCount(isIncognito);
 
-        CtaPageStation page = null;
         for (int i = 0; i < numTabs; i++) {
             TabModel previousTabModel = cta.getTabModelSelector().getCurrentModel();
             int previousTabIndex =
@@ -677,9 +681,10 @@ public class TabUiTestHelper {
 
             if (url == null) {
                 page = openNewTabFrom(page, cta, isIncognito);
+            } else if (page != null && page.isIncognito() == isIncognito) {
+                page = page.openWebPageInNewTab(url);
             } else {
-                ChromeTabUtils.fullyLoadUrlInNewTab(
-                        InstrumentationRegistry.getInstrumentation(), cta, url, isIncognito);
+                page = openNewTabFrom(page, cta, isIncognito).loadWebPageProgrammatically(url);
             }
 
             TabModel currentTabModel = cta.getTabModelSelector().getCurrentModel();
@@ -691,14 +696,11 @@ public class TabUiTestHelper {
             waitForThumbnailsToCapture(cta, previousTab, currentTab);
         }
 
-        ChromeTabUtils.waitForTabPageLoaded(
-                rule.getActivityTab(), null, null, WAIT_TIMEOUT_SECONDS * 3);
-
         assertEquals(numTabs + previousTabCount, rule.tabsCount(isIncognito));
 
         // Don't wait on the current tab to fetch. It should be fetched either when entering the
         // tab switcher or as a side-effect of unsticking the last tab.
-        return page;
+        return assumeNonNull(page);
     }
 
     private static void waitForThumbnailsToCapture(
