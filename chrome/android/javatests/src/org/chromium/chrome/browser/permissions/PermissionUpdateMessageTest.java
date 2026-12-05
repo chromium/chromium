@@ -9,7 +9,6 @@ import static org.chromium.components.permissions.PermissionUtil.getGeolocationT
 import android.Manifest;
 
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.Matchers;
 import org.junit.Assert;
@@ -24,16 +23,13 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Restriction;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.browser.LocationSettingsTestUtil;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridgeJni;
 import org.chromium.components.content_settings.ContentSetting;
@@ -246,20 +242,16 @@ public class PermissionUpdateMessageTest {
 
             if (switchContent) {
                 // Switch to a new tab and switch back
-                ChromeTabUtils.fullyLoadUrlInNewTab(
-                        InstrumentationRegistry.getInstrumentation(),
-                        mActivityTestRule.getActivity(),
-                        "about:blank",
-                        /* incognito= */ false);
-                ChromeTriggers.selectTabProgrammatically(mActivityTestRule.getActivity(), 1);
+                Tab permissionTab = mPage.getTab();
+                mPage =
+                        mPage.openWebPageInNewTab("about:blank")
+                                .selectTabFast(permissionTab, WebPageStation::newBuilder);
                 expectMessagesCount(windowAndroid, 1);
             }
 
             // Ensure destroying the permission update message UI does not crash
             // when handling permissions.
-            ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-            ChromeTriggers.closeCurrentTabTo(activity)
-                    .waitFor(new TabClosingCondition(activity::getCurrentTabModel));
+            mPage = mPage.closeCurrentTabFast(WebPageStation.newBuilder());
             CriteriaHelper.pollUiThread(() -> webContents.isDestroyed());
 
             final int countTabs = switchContent ? 2 : 1;

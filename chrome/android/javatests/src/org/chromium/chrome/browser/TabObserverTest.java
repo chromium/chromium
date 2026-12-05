@@ -8,7 +8,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
@@ -32,7 +31,6 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.DeviceFormFactor;
 
@@ -132,12 +130,8 @@ public class TabObserverTest {
     @Test
     @SmallTest
     public void testTabDetach_observerUnregistered() throws TimeoutException {
-        final Tab tempTab =
-                ChromeTabUtils.fullyLoadUrlInNewTab(
-                        InstrumentationRegistry.getInstrumentation(),
-                        mActivity,
-                        "about:blank",
-                        false);
+        mPage = mPage.openWebPageInNewTab("about:blank");
+        final Tab tempTab = mPage.getTab();
 
         final TestTabObserver tempObserver = new TestTabObserver();
 

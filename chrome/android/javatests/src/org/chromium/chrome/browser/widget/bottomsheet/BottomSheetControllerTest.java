@@ -16,7 +16,6 @@ import android.view.View;
 import androidx.test.espresso.Espresso;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -52,7 +51,6 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.browser.edge_to_edge.TestEdgeToEdgeController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.HeightMode;
@@ -1308,8 +1306,7 @@ public class BottomSheetControllerTest {
 
     /** Open a new tab in front of the active tab and wait for it to be completely loaded. */
     private void openNewTabInForeground() {
-        ChromeTabUtils.fullyLoadUrlInNewTab(
-                InstrumentationRegistry.getInstrumentation(), mActivity, "about:blank", false);
+        mPage = mPage.openWebPageInNewTab("about:blank");
         ThreadUtils.runOnUiThreadBlocking(mTestSupport::endAllAnimations);
     }
 
