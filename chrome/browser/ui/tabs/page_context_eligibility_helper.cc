@@ -10,6 +10,7 @@
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 
 namespace tabs {
 
@@ -19,15 +20,9 @@ PageContextEligibilityHelper::PageContextEligibilityHelper(
     tabs::TabInterface& tab)
     : tabs::ContentsObservingTabFeature(tab),
       scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
-  tab_subscriptions_.push_back(tab.RegisterDidActivate(
-      base::BindRepeating(&PageContextEligibilityHelper::OnTabActivated,
-                          weak_ptr_factory_.GetWeakPtr())));
-  tab_subscriptions_.push_back(tab.RegisterWillDeactivate(
-      base::BindRepeating(&PageContextEligibilityHelper::OnTabDeactivated,
-                          weak_ptr_factory_.GetWeakPtr())));
-  tab_subscriptions_.push_back(tab.RegisterWillDetach(
+  will_detach_subscription_ = tab.RegisterWillDetach(
       base::BindRepeating(&PageContextEligibilityHelper::OnWillDetach,
-                          weak_ptr_factory_.GetWeakPtr())));
+                          weak_ptr_factory_.GetWeakPtr()));
   CreateObserver(tab.GetContents());
 }
 
@@ -60,14 +55,12 @@ PageContextEligibilityHelper::RegisterEligibilityChangeCallback(
 
 void PageContextEligibilityHelper::PrimaryPageChanged(content::Page& page) {
   if (!observer_) {
-    NotifyEligibilityChanged(
-        optimization_guide::PageContextEligibilityStatus::kUnknown);
     CreateObserver(web_contents());
-  } else if (observer_->IsPageContextEligible() ==
-             optimization_guide::PageContextEligibilityStatus::kUnknown) {
-    NotifyEligibilityChanged(
-        optimization_guide::PageContextEligibilityStatus::kUnknown);
   }
+}
+
+void PageContextEligibilityHelper::WasDiscarded() {
+  ResetObserverAndNotifyUnknown();
 }
 
 void PageContextEligibilityHelper::OnDiscardContents(
@@ -76,76 +69,21 @@ void PageContextEligibilityHelper::OnDiscardContents(
     content::WebContents* new_contents) {
   tabs::ContentsObservingTabFeature::OnDiscardContents(tab, old_contents,
                                                        new_contents);
-  if (tab->IsActivated()) {
-    ResetObserverAndNotifyUnknown();
-    CreateObserver(new_contents);
-  } else {
-    observer_.reset();
-  }
-}
-
-void PageContextEligibilityHelper::OnTabActivated(tabs::TabInterface* tab) {
-  if (!observer_) {
-    CreateObserver(tab->GetContents());
-  }
-}
-
-void PageContextEligibilityHelper::OnTabDeactivated(tabs::TabInterface* tab) {
-  if (last_eligibility_ !=
-      optimization_guide::PageContextEligibilityStatus::kUnknown) {
-    observer_.reset();
-  }
+  ResetObserverAndNotifyUnknown();
 }
 
 void PageContextEligibilityHelper::OnWillDetach(
     tabs::TabInterface* tab,
     tabs::TabInterface::DetachReason reason) {
   if (reason == tabs::TabInterface::DetachReason::kDelete) {
-    if (last_eligibility_ ==
-        optimization_guide::PageContextEligibilityStatus::kNotEligible) {
-      observer_.reset();
-    } else {
-      ResetObserverAndNotifyUnknown();
-    }
+    Observe(nullptr);
+    ResetObserverAndNotifyUnknown();
   }
-}
-
-void PageContextEligibilityHelper::ResetObserverAndNotifyUnknown() {
-  observer_.reset();
-  NotifyEligibilityChanged(
-      optimization_guide::PageContextEligibilityStatus::kUnknown);
 }
 
 void PageContextEligibilityHelper::OnEligibilityChanged(
     optimization_guide::PageContextEligibilityStatus status) {
   NotifyEligibilityChanged(status);
-  if (!tab().IsActivated() &&
-      status != optimization_guide::PageContextEligibilityStatus::kUnknown) {
-    observer_.reset();
-  }
-}
-
-void PageContextEligibilityHelper::CreateObserver(
-    content::WebContents* contents) {
-  if (!contents) {
-    return;
-  }
-  observer_ = optimization_guide::PageContextEligibilityObserver::Create(
-      contents, GetAccountEmail(),
-      base::BindRepeating(&PageContextEligibilityHelper::OnEligibilityChanged,
-                          weak_ptr_factory_.GetWeakPtr()));
-}
-
-void PageContextEligibilityHelper::NotifyEligibilityChanged(
-    optimization_guide::PageContextEligibilityStatus status) {
-  if (last_eligibility_ == status) {
-    return;
-  }
-  last_eligibility_ = status;
-  if (status != optimization_guide::PageContextEligibilityStatus::kUnknown) {
-    last_known_eligibility_ = status;
-  }
-  callbacks_.Notify(status);
 }
 
 std::string PageContextEligibilityHelper::GetAccountEmail() {
@@ -159,6 +97,35 @@ std::string PageContextEligibilityHelper::GetAccountEmail() {
   }
   return identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
       .email;
+}
+
+void PageContextEligibilityHelper::CreateObserver(
+    content::WebContents* contents) {
+  if (!contents || contents->WasDiscarded()) {
+    return;
+  }
+  observer_ = optimization_guide::PageContextEligibilityObserver::Create(
+      contents, GetAccountEmail(),
+      base::BindRepeating(&PageContextEligibilityHelper::OnEligibilityChanged,
+                          weak_ptr_factory_.GetWeakPtr()));
+}
+
+void PageContextEligibilityHelper::ResetObserverAndNotifyUnknown() {
+  observer_.reset();
+  NotifyEligibilityChanged(
+      optimization_guide::PageContextEligibilityStatus::kUnknown);
+}
+
+void PageContextEligibilityHelper::NotifyEligibilityChanged(
+    optimization_guide::PageContextEligibilityStatus status) {
+  if (last_eligibility_ == status) {
+    return;
+  }
+  last_eligibility_ = status;
+  if (status != optimization_guide::PageContextEligibilityStatus::kUnknown) {
+    last_known_eligibility_ = status;
+  }
+  callbacks_.Notify(status);
 }
 
 }  // namespace tabs

@@ -20,11 +20,6 @@ class Page;
 class WebContents;
 }  // namespace content
 
-namespace optimization_guide {
-class PageContextEligibilityObserver;
-class PageContextEligibility;
-}  // namespace optimization_guide
-
 namespace tabs {
 class TabInterface;
 
@@ -66,6 +61,7 @@ class PageContextEligibilityHelper : public tabs::ContentsObservingTabFeature {
  protected:
   // content::WebContentsObserver:
   void PrimaryPageChanged(content::Page& page) override;
+  void WasDiscarded() override;
 
   // tabs::ContentsObservingTabFeature:
   void OnDiscardContents(tabs::TabInterface* tab,
@@ -77,8 +73,6 @@ class PageContextEligibilityHelper : public tabs::ContentsObservingTabFeature {
       optimization_guide::PageContextEligibilityStatus status);
 
  private:
-  void OnTabActivated(tabs::TabInterface* tab);
-  void OnTabDeactivated(tabs::TabInterface* tab);
   void OnWillDetach(tabs::TabInterface* tab,
                     tabs::TabInterface::DetachReason reason);
   void OnEligibilityChanged(
@@ -92,7 +86,7 @@ class PageContextEligibilityHelper : public tabs::ContentsObservingTabFeature {
       optimization_guide::PageContextEligibilityStatus)>
       callbacks_;
 
-  std::vector<base::CallbackListSubscription> tab_subscriptions_;
+  base::CallbackListSubscription will_detach_subscription_;
 
   std::unique_ptr<optimization_guide::PageContextEligibilityObserver> observer_;
 
