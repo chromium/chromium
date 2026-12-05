@@ -530,7 +530,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
-  'libcxxabi_revision':    '2013ab71edbfc3789eec693ce90283fbc49cd71d',
+  'libcxxabi_revision':    '436e053d43b2e30e5d93176175ac3f6a6b6a2a2a',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
