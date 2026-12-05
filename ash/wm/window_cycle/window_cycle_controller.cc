@@ -328,6 +328,11 @@ void WindowCycleController::OnModeChanged(bool per_desk,
       per_desk ? AltTabMode::kCurrentDesk : AltTabMode::kAllDesks);
   base::UmaHistogramEnumeration(kAltTabModeSwitchSourceHistogramName, source);
 
+  // Updating the mode pref can select a window and cancel cycling.
+  if (!IsCycling()) {
+    return;
+  }
+
   // Announce the new mode and the updated window selection via ChromeVox.
   aura::Window* target_window = window_cycle_list_->GetTargetWindow();
   const std::string mode_switched_string = l10n_util::GetStringUTF8(
@@ -524,8 +529,10 @@ void WindowCycleController::OnAltTabModePrefChanged() {
   Step(WindowCyclingDirection::kForward,
        /*starting_alt_tab_or_switching_mode=*/true);
 
-  // Update tab slider button UI.
-  window_cycle_list_->OnModePrefsChanged();
+  // Update tab slider button UI if `Step()` did not cancel cycling.
+  if (IsCycling()) {
+    window_cycle_list_->OnModePrefsChanged();
+  }
 
   is_switching_mode_ = false;
 }

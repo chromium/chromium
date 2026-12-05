@@ -15,6 +15,7 @@
 #include "ash/app_list/test/app_list_test_helper.h"
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
+#include "ash/display/screen_orientation_controller.h"
 #include "ash/focus/focus_cycler.h"
 #include "ash/frame_throttler/frame_throttling_controller.h"
 #include "ash/frame_throttler/mock_frame_throttling_observer.h"
@@ -54,6 +55,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chromeos/ui/base/display_util.h"
 #include "components/prefs/pref_service.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/screen_position_client.h"
@@ -65,6 +67,7 @@
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/display/display.h"
 #include "ui/display/display_layout_builder.h"
 #include "ui/display/manager/display_layout_store.h"
 #include "ui/display/manager/display_manager.h"
@@ -3640,6 +3643,65 @@ TEST_F(WindowCycleControllerTest,
   EXPECT_TRUE(controller->IsCycling());
   window1.reset();
   EXPECT_FALSE(controller->IsCycling());
+}
+
+// Tests that window cycling cancels cleanly when selecting a window during an
+// alt-tab mode switch rotates the display.
+TEST_F(WindowCycleControllerTest, ModeSwitchRotation) {
+  const int64_t internal_display_id =
+      display::test::DisplayManagerTestApi(display_manager())
+          .SetFirstDisplayAsInternalDisplay();
+  TabletModeControllerTestApi().EnterTabletMode();
+
+  auto win0 = CreateWindowWithAppType(AppType::SYSTEM_APP, {250, 100});
+  auto* desks_controller = DesksController::Get();
+  desks_controller->NewDesk(DesksCreationRemovalSource::kButton);
+  ASSERT_EQ(2u, desks_controller->desks().size());
+  ActivateDesk(desks_controller->GetDeskAtIndex(1));
+
+  auto win1 = CreateWindowWithAppType(AppType::SYSTEM_APP, {300, 200});
+  WindowState::Get(win1.get())->Minimize();
+  Shell::Get()->screen_orientation_controller()->LockOrientationForWindow(
+      win1.get(), chromeos::OrientationType::kPortraitPrimary);
+  ASSERT_EQ(display::Display::ROTATE_0, GetCurrentInternalDisplayRotation());
+
+  // Start cycling in all-desks mode, then switch to current-desk mode via
+  // button click. Showing `win1` applies its portrait orientation lock and
+  // cancels cycling.
+  WindowCycleController* cycle_controller =
+      Shell::Get()->window_cycle_controller();
+  cycle_controller->StartCycling();
+  ASSERT_TRUE(cycle_controller->IsCycling());
+  ASSERT_FALSE(cycle_controller->IsAltTabPerActiveDesk());
+  ASSERT_EQ(2u, GetWindowCycleTabSliderButtons().size());
+
+  LeftClickOn(GetWindowCycleTabSliderButtons()[1]);
+  EXPECT_FALSE(cycle_controller->IsCycling());
+  EXPECT_FALSE(cycle_controller->IsSwitchingMode());
+  EXPECT_TRUE(wm::IsActiveWindow(win1.get()));
+  EXPECT_EQ(display::Display::ROTATE_270, GetCurrentInternalDisplayRotation());
+
+  // Reset to all-desks mode and `ROTATE_0` while keeping `win1` visible and
+  // inactive so `Activate()` triggers the rotation.
+  Shell::Get()->session_controller()->GetActivePrefService()->SetBoolean(
+      prefs::kAltTabPerDesk, false);
+  wm::DeactivateWindow(win1.get());
+  display_manager()->SetDisplayRotation(internal_display_id,
+                                        display::Display::ROTATE_0,
+                                        display::Display::RotationSource::USER);
+  ASSERT_FALSE(wm::IsActiveWindow(win1.get()));
+  ASSERT_TRUE(win1->IsVisible());
+  ASSERT_EQ(display::Display::ROTATE_0, GetCurrentInternalDisplayRotation());
+
+  cycle_controller->StartCycling();
+  ASSERT_TRUE(cycle_controller->IsCycling());
+  ui::test::EventGenerator* generator = GetEventGenerator();
+  generator->PressKey(ui::VKEY_UP, ui::EF_NONE);
+  generator->PressKey(ui::VKEY_RIGHT, ui::EF_NONE);
+  EXPECT_FALSE(cycle_controller->IsCycling());
+  EXPECT_FALSE(cycle_controller->IsSwitchingMode());
+  EXPECT_TRUE(wm::IsActiveWindow(win1.get()));
+  EXPECT_EQ(display::Display::ROTATE_270, GetCurrentInternalDisplayRotation());
 }
 
 class WindowCycleControllerShutdownTest : public WindowCycleControllerTest {

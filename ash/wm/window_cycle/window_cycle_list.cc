@@ -25,6 +25,7 @@
 #include "base/feature_list.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/trace_event/trace_event.h"
 #include "ui/aura/scoped_window_targeter.h"
 #include "ui/aura/window.h"
@@ -193,8 +194,15 @@ void WindowCycleList::Step(WindowCyclingDirection direction,
   // selected item, scroll to the selected item and then step.
   if (cycle_view_) {
     aura::Window* selected_window = GetTargetWindow();
-    if (selected_window)
+    if (selected_window) {
+      // `Scroll()` can select a window, which may trigger a synchronous
+      // display rotation that cancels cycling and destroys `this`.
+      base::WeakPtr<WindowCycleList> weak_this = weak_ptr_factory_.GetWeakPtr();
       Scroll(GetIndexOfWindow(selected_window) - current_index_);
+      if (!weak_this) {
+        return;
+      }
+    }
   }
 
   int offset = direction == WindowCyclingDirection::kForward ? 1 : -1;
@@ -431,6 +439,9 @@ void WindowCycleList::SelectWindow(aura::Window* window) {
   if (window_selected_)
     return;
 
+  // Showing or activating `window` may trigger a synchronous display rotation
+  // that cancels cycling and deletes `this`.
+  base::WeakPtr<WindowCycleList> weak_this = weak_ptr_factory_.GetWeakPtr();
   if (window->GetProperty(kPipOriginalWindowKey)) {
     window_util::ExpandArcPipWindow();
   } else {
@@ -438,12 +449,23 @@ void WindowCycleList::SelectWindow(aura::Window* window) {
     WindowState::Get(window)->Activate();
   }
 
+  if (!weak_this) {
+    return;
+  }
+
   window_selected_ = true;
 }
 
 void WindowCycleList::Scroll(int offset) {
-  if (windows_.size() == 1)
+  if (windows_.size() == 1) {
+    // `SelectWindow()` may trigger a synchronous display rotation that cancels
+    // cycling and destroys `this`.
+    base::WeakPtr<WindowCycleList> weak_this = weak_ptr_factory_.GetWeakPtr();
     SelectWindow(windows_[0]);
+    if (!weak_this) {
+      return;
+    }
+  }
 
   if (!ShouldShowUi()) {
     // When there is only one window, we should give feedback to the user. If

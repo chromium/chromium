@@ -325,6 +325,10 @@ bool WindowCycleEventFilter::ProcessEventImpl(int finger_count,
 
   const bool moved = CycleWindowCycleList(finger_count, scroll_data_->scroll_x,
                                           scroll_data_->scroll_y);
+  // `CycleWindowCycleList()` may cancel cycling and delete `this`.
+  if (!Shell::Get()->window_cycle_controller()->IsCycling()) {
+    return moved;
+  }
 
   if (moved)
     scroll_data_ = ScrollData();
