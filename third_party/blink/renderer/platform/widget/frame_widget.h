@@ -21,6 +21,7 @@
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-blink.h"
 #include "third_party/blink/public/platform/web_text_input_info.h"
 #include "third_party/blink/public/platform/web_text_input_type.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "ui/base/ime/mojom/text_input_state.mojom-blink.h"
@@ -67,7 +68,22 @@ class LocalFrame;
 // compositor thread and proxies calls to this class.
 class PLATFORM_EXPORT FrameWidget {
  public:
+  // Notified immediately before this widget's compositor commit state is
+  // snapshotted, while compositor animation state can still be updated.
+  class PLATFORM_EXPORT CommitObserver : public GarbageCollectedMixin {
+   public:
+    virtual void WillSnapshotCommitState() = 0;
+
+   protected:
+    virtual ~CommitObserver() = default;
+  };
+
   virtual ~FrameWidget();
+
+  // Observers only see commits of this widget, not of other widgets in the
+  // same page.
+  virtual void RegisterForCommitObservation(CommitObserver* observer) = 0;
+  virtual void UnregisterFromCommitObservation(CommitObserver* observer) = 0;
 
   // Returns the compositors's AnimationHost for the widget.
   virtual cc::AnimationHost* AnimationHost() const = 0;

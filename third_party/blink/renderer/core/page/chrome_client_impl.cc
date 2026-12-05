@@ -215,7 +215,6 @@ void ChromeClientImpl::Trace(Visitor* visitor) const {
   visitor->Trace(popup_opening_observers_);
   visitor->Trace(file_chooser_queue_);
   visitor->Trace(external_date_time_chooser_);
-  visitor->Trace(commit_observers_);
   ChromeClient::Trace(visitor);
 }
 
@@ -1162,22 +1161,6 @@ void ChromeClientImpl::BeginLifecycleUpdates(LocalFrame& main_frame) {
   DCHECK(main_frame.IsMainFrame());
   DCHECK(web_view_);
   web_view_->StopDeferringMainFrameUpdate();
-}
-
-void ChromeClientImpl::RegisterForCommitObservation(CommitObserver* observer) {
-  commit_observers_.insert(observer);
-}
-
-void ChromeClientImpl::UnregisterFromCommitObservation(
-    CommitObserver* observer) {
-  commit_observers_.erase(observer);
-}
-
-void ChromeClientImpl::WillSnapshotCommitState() {
-  // Make a copy since callbacks may modify the set as we're iterating it.
-  auto observers = commit_observers_;
-  for (auto& observer : observers)
-    observer->WillSnapshotCommitState();
 }
 
 std::unique_ptr<cc::ScopedPauseRendering> ChromeClientImpl::PauseRendering(

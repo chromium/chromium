@@ -657,8 +657,11 @@ void ViewTransition::ProcessCurrentState() {
           document_->GetPage()->GetChromeClient().StopDeferringCommits(
               *document_->GetFrame());
         }
-        document_->GetPage()->GetChromeClient().RegisterForCommitObservation(
-            this);
+        // Only the commit of the widget that renders this frame carries the
+        // capture request.
+        if (auto* widget = document_->GetFrame()->GetWidgetForLocalRoot()) {
+          widget->RegisterForCommitObservation(this);
+        }
 
         process_next_state = AdvanceTo(State::kCapturing);
         DCHECK(!process_next_state);
@@ -1405,12 +1408,14 @@ bool ViewTransition::HasIncompatibleStyle() const {
 void ViewTransition::PauseRendering() {
   DCHECK(!rendering_paused_scope_);
 
-  if (!document_->GetPage() || !document_->View()) {
+  if (!document_->GetFrame() || !document_->View()) {
     return;
   }
 
   rendering_paused_scope_.emplace(*document_, has_document_scope_);
-  document_->GetPage()->GetChromeClient().UnregisterFromCommitObservation(this);
+  if (auto* widget = document_->GetFrame()->GetWidgetForLocalRoot()) {
+    widget->UnregisterFromCommitObservation(this);
+  }
 
   if (has_document_scope_ &&
       rendering_paused_scope_->ShouldThrottleRendering() && document_->View()) {

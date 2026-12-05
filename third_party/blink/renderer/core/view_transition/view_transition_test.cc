@@ -131,6 +131,13 @@ class ViewTransitionTest : public testing::Test,
         ->LayerTreeHostForTesting();
   }
 
+  // Simulates the main frame widget's compositor snapshotting a commit.
+  void WillSnapshotCommitState() {
+    WidgetBaseClient* widget =
+        web_view_helper_->LocalMainFrame()->FrameWidgetImpl();
+    widget->WillSnapshotCommitState();
+  }
+
   const cc::Layer* RootCcLayer() {
     return paint_artifact_compositor()->RootLayer();
   }
@@ -701,7 +708,7 @@ TEST_P(ViewTransitionTest, RenderingPausedTest) {
   EXPECT_EQ(GetState(transition), State::kCaptureTagDiscovery);
 
   UpdateAllLifecyclePhasesForTest();
-  GetDocument().GetPage()->GetChromeClient().WillSnapshotCommitState();
+  WillSnapshotCommitState();
 
   // Visual updates paused during capture phase.
   EXPECT_TRUE(LayerTreeHost()->IsRenderingPaused());
@@ -1999,10 +2006,62 @@ TEST_P(ViewTransitionTest, SubframeSnapshotLayer) {
   ASSERT_TRUE(layer);
   EXPECT_TRUE(layer->is_live_content_layer());
 
-  child_document.GetPage()->GetChromeClient().WillSnapshotCommitState();
+  WillSnapshotCommitState();
   auto new_layer = transition->GetScopeSnapshotLayer();
   ASSERT_TRUE(new_layer);
   EXPECT_NE(layer, new_layer);
+  EXPECT_FALSE(new_layer->is_live_content_layer());
+}
+
+// A transition must only react to commits of the widget that renders it, not
+// to commits of other widgets (local roots) in the same page.
+TEST_P(ViewTransitionTest, SubframeIgnoresCommitOfOtherWidget) {
+  SetHtmlInnerHTML(R"HTML(
+    <iframe id=local srcdoc="<html></html>"></iframe>
+    <iframe id=remote srcdoc="<html></html>"></iframe>
+  )HTML");
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+
+  // Give the page a second local root, with its own widget, below a remote
+  // frame.
+  WebLocalFrameImpl* main_frame = web_view_helper_->LocalMainFrame();
+  WebRemoteFrameImpl* remote_frame = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(main_frame->FirstChild()->NextSibling(),
+                                      remote_frame);
+  WebLocalFrameImpl* other_local_root =
+      web_view_helper_->CreateLocalChild(*remote_frame);
+  ASSERT_NE(other_local_root->FrameWidgetImpl(), main_frame->FrameWidgetImpl());
+
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope scope(script_state);
+  auto& child_document =
+      *To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild())
+           ->GetDocument();
+  auto* dom_transition = ViewTransitionSupplement::startViewTransition(
+      script_state, child_document, ASSERT_NO_EXCEPTION);
+  auto* transition = ViewTransitionUtils::GetTransition(child_document);
+  ASSERT_TRUE(transition);
+
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(GetState(dom_transition), State::kCapturing);
+  auto layer = transition->GetScopeSnapshotLayer();
+  ASSERT_TRUE(layer);
+  EXPECT_TRUE(layer->is_live_content_layer());
+
+  // The other widget's commit doesn't carry the capture request, so the
+  // transition keeps waiting and rendering isn't paused.
+  WidgetBaseClient* other_widget = other_local_root->FrameWidgetImpl();
+  other_widget->WillSnapshotCommitState();
+  test::RunPendingTasks();
+  EXPECT_EQ(GetState(dom_transition), State::kCapturing);
+  EXPECT_EQ(transition->GetScopeSnapshotLayer(), layer);
+  EXPECT_TRUE(layer->is_live_content_layer());
+
+  // The commit of the widget that renders the transition pauses rendering.
+  WillSnapshotCommitState();
+  auto new_layer = transition->GetScopeSnapshotLayer();
+  ASSERT_TRUE(new_layer);
   EXPECT_FALSE(new_layer->is_live_content_layer());
 }
 

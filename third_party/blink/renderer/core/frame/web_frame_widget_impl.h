@@ -669,6 +669,10 @@ class CORE_EXPORT WebFrameWidgetImpl
   // Pause all rendering (main and compositor thread) in the compositor.
   [[nodiscard]] std::unique_ptr<cc::ScopedPauseRendering> PauseRendering();
 
+  // FrameWidget overrides.
+  void RegisterForCommitObservation(CommitObserver* observer) override;
+  void UnregisterFromCommitObservation(CommitObserver* observer) override;
+
   // Returns the maximum bounds for buffers allocated for rasterization and
   // compositing. This is is max texture size for GPU compositing and a browser
   // chosen limit in software mode.
@@ -1351,6 +1355,7 @@ class CORE_EXPORT WebFrameWidgetImpl
 
   // Receiving document; see ResetScrollTimingForNewDocument().
   WeakMember<Document> scroll_timing_document_;
+  HeapHashSet<WeakMember<CommitObserver>> commit_observers_;
   base::TimeTicks scroll_timing_cutoff_;
   // Delayed read for records published after a scroll-end notification.
   TaskHandle scroll_timing_retry_;

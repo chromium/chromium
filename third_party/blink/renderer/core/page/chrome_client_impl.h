@@ -95,9 +95,6 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
   bool SupportsDraggableRegions() override;
   void DraggableRegionsChanged() override;
   void BeginLifecycleUpdates(LocalFrame& main_frame) override;
-  void RegisterForCommitObservation(CommitObserver*) override;
-  void UnregisterFromCommitObservation(CommitObserver*) override;
-  void WillSnapshotCommitState() override;
   void RequestFrameWithoutVSyncFromRoot(LocalFrame& frame) override;
   bool StartDeferringCommits(LocalFrame& main_frame,
                              base::TimeDelta timeout,
@@ -373,7 +370,6 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
   Member<ExternalDateTimeChooser> external_date_time_chooser_;
   bool did_request_non_empty_tool_tip_;
   std::optional<bool> before_unload_confirm_panel_result_for_testing_;
-  HeapHashSet<WeakMember<CommitObserver>> commit_observers_;
 
   // On Mac and Android Java UI, the select popups are rendered by the
   // browser.

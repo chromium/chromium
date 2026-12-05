@@ -1873,6 +1873,7 @@ void WebFrameWidgetImpl::Trace(Visitor* visitor) const {
   visitor->Trace(animation_frame_timing_monitor_);
   visitor->Trace(unbounded_surface_state_);
   visitor->Trace(scroll_timing_document_);
+  visitor->Trace(commit_observers_);
   AnimationFrameTimingMonitor::Client::Trace(visitor);
 }
 
@@ -3362,8 +3363,22 @@ void WebFrameWidgetImpl::BeginMainFrame(const viz::BeginFrameArgs& args) {
   GetPage()->GetValidationMessageClient().LayoutOverlay();
 }
 
+void WebFrameWidgetImpl::RegisterForCommitObservation(
+    CommitObserver* observer) {
+  commit_observers_.insert(observer);
+}
+
+void WebFrameWidgetImpl::UnregisterFromCommitObservation(
+    CommitObserver* observer) {
+  commit_observers_.erase(observer);
+}
+
 void WebFrameWidgetImpl::WillSnapshotCommitState() {
-  GetPage()->GetChromeClient().WillSnapshotCommitState();
+  // Make a copy since callbacks may modify the set as we're iterating it.
+  auto observers = commit_observers_;
+  for (auto& observer : observers) {
+    observer->WillSnapshotCommitState();
+  }
 }
 
 void WebFrameWidgetImpl::BeginCommitCompositorFrame() {
