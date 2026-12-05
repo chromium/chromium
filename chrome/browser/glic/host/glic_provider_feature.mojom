@@ -48,8 +48,6 @@ enum GlicFeature {
   kGooglePageInvocation,
   // Auto-opening Glic on allowlisted marketing pages.
   kMarketingAutoOpen,
-  // Opening Glic for web continuity navigations.
-  kWebContinuity,
   // Opening Glic from the Indigo page action (chrome/browser/indigo).
   kIndigoOpenGlic,
   // Autofill entry points that open Glic.

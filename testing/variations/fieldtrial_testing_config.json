@@ -9852,8 +9852,7 @@
                 {
                     "name": "Enabled_20261112",
                     "enable_features": [
-                        "GlicWarmOnGeminiWeb",
-                        "GlicWebContinuity"
+                        "GlicWarmOnGeminiWeb"
                     ]
                 }
             ]

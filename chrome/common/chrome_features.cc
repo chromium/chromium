@@ -996,19 +996,6 @@ BASE_FEATURE(kGlicDaisyChainNewTabs, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicDaisyChainNewTabs, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
-BASE_FEATURE(kGlicGeminiContinueURLRedirect, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kGlicWebContinuity, base::FEATURE_DISABLED_BY_DEFAULT);
-const base::FeatureParam<std::string> kGlicWebContinuityUrl{
-    &kGlicWebContinuity, "glic-web-continuity-url", ""};
-const base::FeatureParam<std::string> kGlicWebContinuityOriginatingHost{
-    &kGlicWebContinuity, "glic-web-continuity-originating-host", ""};
-const base::FeatureParam<int> kGlicWebContinuityMaxCIDLength{
-    &kGlicWebContinuity, "glic-web-continuity-max-cid-length", 18};
-const base::FeatureParam<int> kGlicWebContinuityMaxTargetUrlLength{
-    &kGlicWebContinuity, "glic-web-continuity-max-target-url-length", 1024};
-const base::FeatureParam<int> kGlicWebContinuityMaxTurnIdLength{
-    &kGlicWebContinuity, "glic-web-continuity-max-turn-id-length", 32};
-
 BASE_FEATURE(kGlicUseToolbarHeightSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicWebActuationSetting, base::FEATURE_ENABLED_BY_DEFAULT);

@@ -604,8 +604,8 @@ class GlicApiTestWebAuthnInWarmedGuest
     GlicApiTestWithWebContentsWarming::SetUpCommandLine(command_line);
     // The WebAuthn specification forbids requests from numeric IP addresses
     // (such as 127.0.0.1). Therefore, the test guest navigates to localhost.
-    // 1. kGlicDev: Bypasses GlicNavigationThrottle origin restrictions so that
-    //    navigating to localhost is allowed.
+    // 1. kGlicDev: Bypasses GlicGuestNavigationThrottle origin restrictions so
+    //    that navigating to localhost is allowed.
     command_line->AppendSwitch(::switches::kGlicDev);
     // 2. ignore-certificate-errors: Accepts the embedded HTTPS test server's
     //    certificate for localhost.

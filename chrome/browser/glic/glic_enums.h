@@ -90,19 +90,6 @@ enum class GlicFilteringResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicFilteringResult)
 
-// LINT.IfChange(GeminiNavigationCaptureResult)
-enum class GeminiNavigationCaptureResult {
-  kSuccess = 0,
-  kInvalidUrl = 1,
-  kNonHttpsScheme = 2,
-  kCIDTooLong = 3,
-  kTargetUrlTooLong = 4,
-  kNoTargetUrl = 5,
-  kTurnIdTooLong = 6,
-  kMaxValue = kTurnIdTooLong,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GeminiNavigationCaptureResult)
-
 // LINT.IfChange(CannotActReason)
 enum class CannotActReason {
   // Browser can actuate.

@@ -2,14 +2,10 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//extensions/buildflags/buildflags.gni")
-
 source_set("navigation_capture") {
   sources = [
     "glic_marketing_page_tab_helper.cc",
     "glic_marketing_page_tab_helper.h",
-    "glic_navigation_throttle.cc",
-    "glic_navigation_throttle.h",
   ]
 
   public_deps = [
@@ -20,16 +16,10 @@ source_set("navigation_capture") {
   ]
 
   deps = [
-    "//chrome/browser:browser_process",
     "//chrome/browser/glic:mojo_bindings",
     "//chrome/browser/profiles:profile",
-    "//chrome/browser/ui/navigator",
-    "//chrome/common:chrome_features",
     "//components/prefs",
     "//components/tabs:public",
-    "//extensions/buildflags",
-    "//net",
-    "//ui/base",
   ]
 
   if (is_android) {
@@ -38,10 +28,6 @@ source_set("navigation_capture") {
       "glic_share_link_navigation_throttle.h",
     ]
     deps += [ "//chrome/browser/glic/public:features" ]
-  }
-
-  if (enable_extensions) {
-    deps += [ "//extensions/common" ]
   }
 }
 
@@ -73,35 +59,19 @@ source_set("browser_tests") {
       "//components/optimization_guide/core:features",
     ]
   } else {
-    sources += [
-      "glic_marketing_page_tab_helper_browsertest.cc",
-      "glic_navigation_throttle_browsertest.cc",
-    ]
+    sources += [ "glic_marketing_page_tab_helper_browsertest.cc" ]
 
     deps += [
-      "//chrome/browser:browser_process",
-      "//chrome/browser/actor",
       "//chrome/browser/glic:impl",
       "//chrome/browser/glic:mojo_bindings",
       "//chrome/browser/glic/public:provider_features",
-      "//chrome/browser/glic/suggestions",
-      "//chrome/browser/signin",
-      "//chrome/browser/ui:browser_tabstrip",
-      "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/navigator",
-      "//chrome/browser/ui/tabs:tab_enums",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/common:chrome_features",
       "//chrome/common:non_code_constants",
       "//chrome/test/base:in_process_browser_test",
       "//chrome/test/base:testing_browser_process",
-      "//chrome/test/base:ui_test_utils",
-      "//components/keyed_service/content",
-      "//extensions/common",
       "//net:test_support",
-      "//testing/gmock",
-      "//ui/base",
     ]
   }
 }

@@ -1037,13 +1037,13 @@ export function getHtml(this: GlicInternalsAppElement) {
         <label for="webContinuityInput">Web Continuity</label>
         <input id="webContinuityInput"
             .value="${this.data_.config.webContinuityOriginatingHostUrl}"
-            ?disabled="${!this.supportsFeature_(GlicFeature.kWebContinuity)}"
+            ?disabled="${!this.supportsFeature_(GlicFeature.kGooglePageInvocation)}"
             @change="${this.onWebContinuityInputChange}">
         <div id="webContinuityInputErrorMsg" class="hiddenElement">
           Invalid URL submitted: presets not updated
         </div>
         <cr-button
-            ?disabled="${!this.supportsFeature_(GlicFeature.kWebContinuity)}"
+            ?disabled="${!this.supportsFeature_(GlicFeature.kGooglePageInvocation)}"
             @click="${this.onSaveWebContinuityPresetClick_}">
           Save
         </cr-button>

@@ -19,7 +19,6 @@
 #include "chrome/browser/enterprise/connectors/device_trust/navigation_throttle.h"
 #include "chrome/browser/enterprise/data_protection/view_source_navigation_throttle.h"
 #include "chrome/browser/glic/host/glic_guest_navigation_throttle.h"
-#include "chrome/browser/glic/navigation_capture/glic_navigation_throttle.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/interstitials/enterprise_util.h"
 #include "chrome/browser/lookalikes/lookalike_url_navigation_throttle.h"
@@ -643,7 +642,6 @@ void CreateAndAddChromeThrottlesForNavigation(
 
   web_distiller::DistillerReferrerThrottle::MaybeCreateAndAdd(registry);
 
-  glic::GlicNavigationThrottle::MaybeCreateAndAdd(registry);
 #if BUILDFLAG(IS_ANDROID)
   glic::GlicShareLinkNavigationThrottle::MaybeCreateAndAdd(registry);
 #endif  // BUILDFLAG(IS_ANDROID)

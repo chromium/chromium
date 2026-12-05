@@ -284,14 +284,11 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
 #else
         return false;
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
-      // Callers apply the flags: the contextual cueing helpers, glicPrivate
-      // (per-source `extensions_features` flags) and the web continuity
-      // navigation throttle.
+      // Callers apply the flags: the contextual cueing helpers and glicPrivate
+      // (per-source `extensions_features` flags).
       case GlicFeature::kContextualCueing:
       case GlicFeature::kZeroStateSuggestions:
       case GlicFeature::kGooglePageInvocation:
-      case GlicFeature::kWebContinuity:
       case GlicFeature::kAutofill:
       case GlicFeature::kAiOverlay:
       case GlicFeature::kPersonalContext:
@@ -567,7 +564,6 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       case GlicFeature::kSkills:
       case GlicFeature::kGooglePageInvocation:
       case GlicFeature::kMarketingAutoOpen:
-      case GlicFeature::kWebContinuity:
       case GlicFeature::kIndigoOpenGlic:
       case GlicFeature::kAutofill:
       case GlicFeature::kAiOverlay:

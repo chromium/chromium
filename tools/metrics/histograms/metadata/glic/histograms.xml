@@ -1434,24 +1434,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </summary>
 </histogram>
 
-<histogram name="Glic.NavigationCapture.{FeatureEnabledStatus}"
-    enum="GeminiNavigationCaptureResult" expires_after="2027-02-14">
-  <owner>andreaxg@google.com</owner>
-  <owner>basiaz@google.com</owner>
-  <summary>
-    Records the outcome of navigation capture attempts when
-    {FeatureEnabledStatus}. Logged when the NavigationThrottle evaluates a
-    redirection target. Logs the first failure reason in the order they're
-    checked.
-  </summary>
-  <token key="FeatureEnabledStatus">
-    <variant name="GlicWebContinuityFeatureDisabled"
-        summary="Web continuity is disabled or unavailable"/>
-    <variant name="GlicWebContinuityFeatureEnabled"
-        summary="Web continuity is enabled and available"/>
-  </token>
-</histogram>
-
 <histogram name="Glic.Onboarding.OptInImpression.FlowSource"
     enum="GlicOptInFlowSource" expires_after="2027-05-18">
   <owner>sauski@google.com</owner>
