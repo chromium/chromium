@@ -4706,6 +4706,7 @@ ci.builder(
     ),
     targets = targets.bundle(
         targets = [
+            "base_unittests_android_death_tests",
             "chromium_gtests",
         ],
         mixins = [
@@ -4713,12 +4714,6 @@ ci.builder(
             "tokay_on_15",
         ],
         per_test_modifications = {
-            "angle_unittests": targets.mixin(
-                args = [
-                    # TODO(anglebug.com/42265874): Re-enable once crrev.com/c/8829389 rolls in.
-                    "--isolated-script-test-filter=-SystemUtils.PageFaultHandlerProtect",
-                ],
-            ),
             "base_unittests": targets.mixin(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.mte.base_unittests.filter",
