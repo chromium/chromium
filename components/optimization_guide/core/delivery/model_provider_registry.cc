@@ -6,6 +6,7 @@
 
 #include <string_view>
 
+#include "base/containers/fixed_flat_set.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
@@ -18,7 +19,7 @@ namespace {
 
 // Returns whether the model metadata proto is on the server allowlist.
 bool IsModelMetadataTypeOnServerAllowlist(const proto::Any& model_metadata) {
-  static const auto* const kAllowList = new base::flat_set<std::string_view>{
+  static constexpr auto kAllowList = base::MakeFixedFlatSet<std::string_view>({
       "type.googleapis.com/"
       "google.internal.chrome.optimizationguide.v1."
       "OnDeviceTailSuggestModelMetadata",
@@ -50,9 +51,10 @@ bool IsModelMetadataTypeOnServerAllowlist(const proto::Any& model_metadata) {
       "WebPermissionPredictionsClientInfo",
       "type.googleapis.com/"
       "google.privacy.webpermissionpredictions.aiv3.v1."
-      "PermissionsAiv3ModelMetadata"};
+      "PermissionsAiv3ModelMetadata",
+  });
 
-  return kAllowList->contains(model_metadata.type_url());
+  return kAllowList.contains(model_metadata.type_url());
 }
 
 }  // namespace
