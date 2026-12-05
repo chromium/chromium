@@ -5169,6 +5169,15 @@
       status: "test"
     },
     {
+      // Killswitch M161 for https://crbug.com/593057701. Omits synchronous
+      // blur/change events on element removal while script is forbidden and
+      // forbids event dispatch while updating SVG <use> shadow trees.
+      // Removable once `ScriptForbiddenScope` blocks all script execution or
+      // `OmitBlurEventOnElementRemoval` ships.
+      name: "OmitBlurEventWhenScriptForbidden",
+      status: "stable",
+    },
+    {
       // iframes send pagehide/unload/visibilitychange when removed.
       // This not spec-compliant, but might have web-compat consequences.
       // This flag omits firing those events on element removal when the

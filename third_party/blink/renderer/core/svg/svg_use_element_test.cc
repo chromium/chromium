@@ -2,14 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "third_party/blink/renderer/core/svg/svg_element.h"
+#include "third_party/blink/renderer/core/svg/svg_use_element.h"
 
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
-#include "third_party/blink/renderer/core/svg/svg_use_element.h"
+#include "third_party/blink/renderer/core/page/focus_controller.h"
+#include "third_party/blink/renderer/core/svg/svg_element.h"
+#include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
 
@@ -138,6 +143,60 @@ TEST_F(SVGUseElementTest, NullInstanceRootWhenShadowTreePendingRebuild) {
                                     AtomicString("text"), ASSERT_NO_EXCEPTION));
 
   ASSERT_FALSE(target->InstanceRoot());
+}
+
+namespace {
+
+class CountingEventListener final : public NativeEventListener {
+ public:
+  void Invoke(ExecutionContext*, Event*) override { ++count_; }
+  int Count() const { return count_; }
+
+ private:
+  int count_ = 0;
+};
+
+}  // namespace
+
+// Regression test for crbug.com/593057701: rebuilding a <use> shadow tree
+// during style and layout tree update must not synchronously dispatch blur
+// events.
+TEST_F(SVGUseElementTest, RebuildShadowTreeWithFocusedInstanceOmitsBlurEvents) {
+  ScopedOmitBlurEventOnElementRemovalForTest omit_blur(false);
+  GetFocusController().SetActive(true);
+  GetFocusController().SetFocused(true);
+
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <svg>
+      <defs>
+        <rect id="a" tabindex="0" width="9" height="9"/>
+        <rect id="b" tabindex="0" width="9" height="9"/>
+      </defs>
+      <use id="use" href="#a"/>
+    </svg>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* use = To<SVGUseElement>(GetElementById("use"));
+  ASSERT_TRUE(use);
+  ShadowRoot* shadow_root = use->UserAgentShadowRoot();
+  ASSERT_TRUE(shadow_root);
+  auto* instance = DynamicTo<Element>(shadow_root->firstChild());
+  ASSERT_TRUE(instance);
+
+  instance->Focus();
+  ASSERT_EQ(instance, GetDocument().FocusedElement());
+
+  auto* listener = MakeGarbageCollected<CountingEventListener>();
+  instance->addEventListener(event_type_names::kBlur, listener);
+  instance->addEventListener(event_type_names::kFocusout, listener);
+  instance->addEventListener(event_type_names::kDOMFocusOut, listener);
+
+  use->setAttribute(svg_names::kHrefAttr, AtomicString("#b"));
+  GetDocument().UpdateStyleAndLayoutTree();
+
+  EXPECT_EQ(nullptr, GetDocument().FocusedElement());
+  EXPECT_EQ(0, listener->Count());
 }
 
 }  // namespace blink

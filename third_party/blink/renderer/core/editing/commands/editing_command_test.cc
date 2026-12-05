@@ -39,6 +39,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/static_data_navigation_body_loader.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
@@ -429,6 +430,11 @@ class EditingCommandSubframeTest : public SimTest {
   LocalFrame& Subframe() const { return *subframe_; }
 
  private:
+  // `SetUpSubframeWithUseRebuildCallback()` injects a synthetic `<iframe>` into
+  // a `<use>` shadow tree to trigger navigation during layout updates, which
+  // dispatches unload events inside `Document::UpdateUseShadowTreesIfNeeded()`.
+  ScopedOmitBlurEventWhenScriptForbiddenForTest
+      omit_blur_when_script_forbidden_{false};
   Persistent<LocalFrame> subframe_;
   Persistent<ContextDestroyObserver> observer_;
 };
