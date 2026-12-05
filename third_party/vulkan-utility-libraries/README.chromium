@@ -3,7 +3,7 @@ Short Name: Vulkan Utility Libraries
 Version: N/A
 URL: https://github.com/KhronosGroup/Vulkan-Utility-Libraries
 SOURCE CODE: git clone https://github.com/KhronosGroup/Vulkan-Utility-Libraries.git
-Revision: aefc25539c2546f67f1ec12c723d339e237e62a1
+Revision: b4017aa3e6fed086b9147825265bd9e5616e5148
 Update Mechanism: Autoroll
 Security Critical: no
 Shipped: no
