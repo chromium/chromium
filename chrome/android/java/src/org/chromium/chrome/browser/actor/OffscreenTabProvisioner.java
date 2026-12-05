@@ -33,7 +33,7 @@ import java.util.Map;
  */
 @NullMarked
 final class OffscreenTabProvisioner {
-    private static final String TAG = "ActorBackgroundMgr";
+    private static final String TAG = "OffscreenTabProv";
 
     // Map of triggering message ID to pending tab undergoing initial about:blank load.
     private final Map<String, Tab> mPendingActuationTabs = new ArrayMap<>();
@@ -62,7 +62,7 @@ final class OffscreenTabProvisioner {
 
     /** Stops offscreen rendering and destroys a pending tab when setup is cancelled or fails. */
     boolean cancelPendingTab(String glicTriggerMessageId) {
-        Tab pendingTab = mPendingActuationTabs.remove(glicTriggerMessageId);
+        @Nullable Tab pendingTab = mPendingActuationTabs.remove(glicTriggerMessageId);
         if (pendingTab != null) {
             OffscreenRenderingManager.getInstance().stopOffscreenRendering(pendingTab);
             pendingTab.destroy();
