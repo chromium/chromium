@@ -40,7 +40,8 @@ ContextualTasksUiServiceDelegateDesktop::
 void ContextualTasksUiServiceDelegateDesktop::OpenFeedbackUi(
     BrowserWindowInterface* browser,
     const GURL& page_url) {
-  chrome::ShowFeedbackPage(page_url, profile(), feedback::kFeedbackSourceAI,
+  chrome::ShowFeedbackPage(page_url, profile(),
+                           feedback::kFeedbackSourceContextualTasks,
                            /*description_template=*/std::string(),
                            /*description_placeholder_text=*/
                            l10n_util::GetStringUTF8(IDS_LENS_SEND_FEEDBACK),

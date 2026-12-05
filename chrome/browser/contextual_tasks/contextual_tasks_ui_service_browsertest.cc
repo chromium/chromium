@@ -6,9 +6,12 @@
 
 #include <vector>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/values_test_util.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/companion/text_finder/text_highlighter_manager.h"
@@ -20,6 +23,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+#include "chrome/browser/feedback/public/feedback_source.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -29,6 +33,7 @@
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_metrics.h"
+#include "chrome/browser/ui/webui/feedback/feedback_dialog.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
@@ -52,6 +57,16 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/webui/os_feedback_ui/url_constants.h"
+#include "base/strings/escape.h"
+#include "base/strings/strcat.h"
+#include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/grit/branded_strings.h"
+#include "ui/base/l10n/l10n_util.h"
+#endif
 
 namespace contextual_tasks {
 
@@ -1166,6 +1181,54 @@ IN_PROC_BROWSER_TEST_F(
   }));
 
   contextual_tasks::SetForcedEmbeddedPageHostOverride(std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceBrowserTest, OpenFeedbackUi) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
+                                                  true);
+  base::HistogramTester histogram_tester;
+  ContextualTasksUiService* ui_service =
+      ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  ASSERT_NE(ui_service, nullptr);
+  const GURL page_url("https://example.com/page");
+
+#if BUILDFLAG(IS_CHROMEOS)
+  ash::SystemWebAppManager::GetForTest(browser()->GetProfile())
+      ->InstallSystemAppsForTesting();
+  const GURL expected_url(base::StrCat(
+      {ash::kChromeUIOSFeedbackUrl, "/?description_placeholder_text=",
+       base::EscapeQueryParamValue(
+           l10n_util::GetStringUTF8(IDS_LENS_SEND_FEEDBACK),
+           /*use_plus=*/false),
+       "&category_tag=cobrowse&page_url=",
+       base::EscapeQueryParamValue(page_url.spec(), /*use_plus=*/false)}));
+  content::TestNavigationObserver navigation_observer(expected_url);
+  navigation_observer.StartWatchingNewWebContents();
+
+  ui_service->OpenFeedbackUi(browser(), page_url);
+  navigation_observer.Wait();
+
+  EXPECT_EQ(FeedbackDialog::GetInstanceForTest(), nullptr);
+  EXPECT_EQ(expected_url, GlobalBrowserCollection::GetInstance()
+                              ->GetLastActiveBrowser()
+                              ->GetTabStripModel()
+                              ->GetActiveWebContents()
+                              ->GetVisibleURL());
+#else
+  ui_service->OpenFeedbackUi(browser(), page_url);
+
+  ASSERT_NE(FeedbackDialog::GetInstanceForTest(), nullptr);
+  base::DictValue dialog_args = base::test::ParseJsonDict(
+      FeedbackDialog::GetInstanceForTest()->GetDialogArgs());
+  EXPECT_EQ(dialog_args.FindStr("categoryTag"), "cobrowse");
+  EXPECT_EQ(dialog_args.FindStr("pageUrl"), page_url.spec());
+  EXPECT_EQ(dialog_args.FindStr("flow"), "regular");
+  EXPECT_EQ(dialog_args.FindInt("productId"), std::nullopt);
+#endif
+
+  histogram_tester.ExpectUniqueSample(
+      "Feedback.RequestSource", feedback::kFeedbackSourceContextualTasks, 1);
 }
 
 }  // namespace contextual_tasks

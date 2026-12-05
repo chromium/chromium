@@ -746,9 +746,11 @@ if (!is_android) {
       ":user_data",
       "//base",
       "//base/test:test_support",
+      "//chrome/app:branded_strings",
       "//chrome/browser",
       "//chrome/browser:browser_process",
       "//chrome/browser/contextual_cueing",
+      "//chrome/browser/feedback:feedback_enum",
       "//chrome/browser/optimization_guide",
       "//chrome/browser/optimization_guide:test_support",
       "//chrome/browser/page_content_annotations",
@@ -761,6 +763,7 @@ if (!is_android) {
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui/actions:actions_headers",
+      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window:create_browser_window",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/hats:test_support",
@@ -777,7 +780,9 @@ if (!is_android) {
       "//chrome/browser/ui/views/permissions",
       "//chrome/browser/ui/views/profiles:profiles_pixel_test_utils",
       "//chrome/browser/ui/webui:webui_util",
+      "//chrome/browser/ui/webui/feedback",
       "//chrome/browser/ui/webui/searchbox:searchbox_test_utils",
+      "//chrome/common:constants",
       "//chrome/test:test_support",
       "//chrome/test/base:browser_test_waiters",
       "//chrome/test/permissions",
@@ -796,6 +801,7 @@ if (!is_android) {
       "//components/page_content_annotations/core:test_support",
       "//components/passage_embeddings/core",
       "//components/passage_embeddings/core:test_support",
+      "//components/prefs",
       "//components/sessions",
       "//components/signin/public/base",
       "//components/signin/public/identity_manager",
@@ -822,6 +828,13 @@ if (!is_android) {
 
     if (enable_pdf) {
       deps += [ "//chrome/browser/pdf:pdf_extension_test_base" ]
+    }
+
+    if (is_chromeos) {
+      deps += [
+        "//ash/webui/os_feedback_ui:url_constants",
+        "//chrome/browser/ash/system_web_apps",
+      ]
     }
   }
 }
