@@ -22,7 +22,7 @@ use system::trap::{ArmResult, HandleSignals, Trap, TrapError, TrapEvent, Trigger
 // if any, need to be replaced).
 // TODO(crbug.com/477584253): Replace std::sync with std::nonpoison if there are
 // any non-sequenced versions remaining.
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 /// A message pipe endpoint that can send or receive messages. Whenever it
 /// receives a message, it invokes a user-provided function with the raw bytes
@@ -42,38 +42,14 @@ pub struct MessagePipeWatcher {
 struct MessagePipeWatcherState {
     trap: Trap,
     endpoint: MessageEndpoint,
-    // The sequence that the user's handlers run on.
-    runner: SequencedTaskRunnerHandle,
-    // Both can be accessed off the handler's sequence, so they need regular
-    // mutexes.
-    pause_info: Mutex<PauseInfo>,
-    disconnect_info: Mutex<DisconnectInfo>,
     // The user-provided callback to run for each message that arrives. This
     // is only ever run on-sequence, so it should be replaced with a sequenced
     // Mutex once we implement those.
     message_handler: Mutex<Box<dyn MessagePipeWatcherHandler>>,
-}
-
-impl MessagePipeWatcherState {
-    fn lock_pause_info(&self) -> MutexGuard<'_, PauseInfo> {
-        self.pause_info.lock().expect("pause_info should never be poisoned")
-    }
-}
-
-/// Tracks whether processing is enabled and whether the trap is already
-/// armed or has an event task outstanding.
-///
-/// Pausing doesn't affect the trap. It stops the watcher from reading
-/// messages from the pipe. When `begin_processing` rearms the trap,
-/// an unread message triggers a new task to handle it.
-/// A disconnect task likewise defers delivery until processing resumes.
-struct PauseInfo {
-    // Set by begin_processing and cleared by pause_processing.
-    processing_enabled: bool,
-    // Set before arming the trap and cleared when its message or disconnect
-    // task finishes. While set, another call to begin_processing must not arm
-    // the trap a second time.
-    arm_or_task_pending: bool,
+    // The user-provided disconnect handler. This can be read/written
+    // off-sequence, so it must be wrapped in a real Mutex, not a sequenced
+    // equivalent.
+    disconnect_info: Mutex<DisconnectInfo>,
 }
 
 /// Implementation detail for the MessagePipeWatcher. Stores information related
@@ -202,11 +178,6 @@ impl MessagePipeWatcher {
         let watcher_state = Arc::new(MessagePipeWatcherState {
             trap,
             endpoint,
-            runner: runner.clone(),
-            pause_info: Mutex::new(PauseInfo {
-                processing_enabled: begin_processing_immediately,
-                arm_or_task_pending: false,
-            }),
             message_handler: Mutex::new(Box::new(message_handler)),
             disconnect_info: Mutex::new(disconnect_info),
         });
@@ -243,30 +214,9 @@ impl MessagePipeWatcher {
         Some(Self { shared_state: watcher_state })
     }
 
-    /// Begin processing incoming messages and scheduling handlers. This is
-    /// also how to resume after calling `pause_processing`. It does nothing if
-    /// we're already processing messages.
-    ///
-    /// Unlike `pause_processing`, this may be called from any sequence.
+    /// Begin processing incoming messages and scheduling handlers.
     pub fn begin_processing(&self) {
-        self.shared_state.lock_pause_info().processing_enabled = true;
         Self::try_arm(&self.shared_state);
-    }
-
-    /// Stop processing incoming messages until `begin_processing` is called.
-    /// Messages that arrive in the meantime stay in the pipe, and are passed to
-    /// the message handler in order once processing begins again. The
-    /// disconnect handler is delayed in the same way.
-    ///
-    /// This must be called on the sequence that the handlers run on. It may be
-    /// called from inside the message handler, in which case no more messages
-    /// are processed after the handler returns.
-    ///
-    /// This has no effect on sending messages.
-    pub fn pause_processing(&self) {
-        // Pause on the handler's sequence so a read cannot race this call.
-        assert!(self.shared_state.runner.runs_tasks_in_current_sequence());
-        self.shared_state.lock_pause_info().processing_enabled = false;
     }
 
     /// Send a message through the underlying pipe. This function just forwards
@@ -310,47 +260,52 @@ impl MessagePipeWatcher {
         watcher_state_weak: &Weak<MessagePipeWatcherState>,
         runner: &SequencedTaskRunnerHandle,
     ) {
-        let state_weak = watcher_state_weak.clone();
+        let Some(watcher_state) = watcher_state_weak.upgrade() else {
+            // If we can't get the watcher state, then it must have just been
+            // dropped, so just finish here.
+            return;
+        };
+
         match trap_event.result() {
-            Ok(()) => {
-                // There's a new message for us to read, so post a task to
-                // handle it.
-                runner.post_task(move || Self::handle_message_on_sequence(state_weak));
-            }
+            Ok(()) => (),
             Err(TrapError::Cancelled) => {
                 // This indicates the trigger was cancelled, which can only
                 // happen if we're tearing down the watcher. So no need to do
                 // anything.
+                return;
             }
             Err(TrapError::FailedPrecondition) => {
                 // This indicates the underlying pipe was shut down for some
-                // reason, so post a task to call the disconnect handler. We
-                // can't just post the handler itself, because it has to wait
-                // if we're paused.
-                runner.post_task(move || Self::handle_disconnect_on_sequence(state_weak));
+                // reason, so call the disconnect handler and return.
+
+                // Retrieve the current info and set it to "Disconnected"
+                let disconnect_info = std::mem::replace(
+                    &mut *watcher_state
+                        .disconnect_info
+                        .lock()
+                        .expect("disconnect_info should never be poisoned"),
+                    DisconnectInfo::Disconnected,
+                );
+
+                if let DisconnectInfo::ConnectedWithHandler(handler) = disconnect_info {
+                    runner.post_task(handler);
+                }
+
+                return;
             }
         }
-    }
 
-    /// The tasks that we post call this before they do any work. If it returns
-    /// true then we're paused, and the task must return without reading from
-    /// the pipe or invoking any handlers.
-    fn stop_if_paused(watcher_state: &MessagePipeWatcherState) -> bool {
-        let mut pause_info = watcher_state.lock_pause_info();
-        if !pause_info.processing_enabled {
-            // The task is about to return without rearming the trap, so
-            // `begin_processing` will have to do that instead.
-            pause_info.arm_or_task_pending = false;
-        }
-        !pause_info.processing_enabled
+        // Otherwise, there's a new message for us to read, so post a task to
+        // handle it.
+        let watcher_state_weak_clone = watcher_state_weak.clone();
+        runner.post_task(move || Self::handle_message_on_sequence(watcher_state_weak_clone));
     }
 
     /// This is the task that we post to the sequenced task runner as a result
     /// of the trap handler firing. Its job is to:
-    /// 1. Check that we haven't been paused
-    /// 2. Read the next message from the pipe
-    /// 3. Invoke the user callback on that message
-    /// 4. Re-arm the trap.
+    /// 1. Read the next message from the pipe
+    /// 2. Invoke the user callback on that message
+    /// 3. Re-arm the trap.
     ///
     /// If the trap fails to rearm due to blocking events, this will call
     /// `process_trap_event`, which will post a task that calls
@@ -361,12 +316,6 @@ impl MessagePipeWatcher {
             // dropped, so just finish here.
             return;
         };
-
-        if Self::stop_if_paused(&watcher_state) {
-            // Leave the message in the pipe. When begin_processing rearms
-            // the trap, it will post a new task to read it.
-            return;
-        }
 
         // Read the message from the pipe and pass it to the user's callback.
         {
@@ -383,66 +332,20 @@ impl MessagePipeWatcher {
             message_handler(msg, response_sender);
         }
 
-        // This task is done, so rearm the trap for the next message. This won't
-        // do anything if the user's callback paused us.
-        watcher_state.lock_pause_info().arm_or_task_pending = false;
         Self::try_arm(&watcher_state);
-    }
-
-    /// This is the task that we post to the sequenced task runner when the trap
-    /// tells us that the pipe was shut down. Its job is to:
-    /// 1. Check that we haven't been paused
-    /// 2. Mark the watcher as disconnected
-    /// 3. Invoke the disconnect handler, if there is one.
-    ///
-    /// It doesn't rearm the trap, because there will never be another message.
-    fn handle_disconnect_on_sequence(watcher_state_weak: Weak<MessagePipeWatcherState>) {
-        let Some(watcher_state) = watcher_state_weak.upgrade() else {
-            // If we can't get the watcher state, then it must have just been
-            // dropped, so just finish here.
-            return;
-        };
-
-        if Self::stop_if_paused(&watcher_state) {
-            return;
-        }
-
-        // Retrieve the current info and set it to "Disconnected"
-        let disconnect_info = std::mem::replace(
-            &mut *watcher_state
-                .disconnect_info
-                .lock()
-                .expect("disconnect_info should never be poisoned"),
-            DisconnectInfo::Disconnected,
-        );
-
-        if let DisconnectInfo::ConnectedWithHandler(handler) = disconnect_info {
-            handler();
-        }
-
-        // This task is done, and we didn't rearm the trap.
-        watcher_state.lock_pause_info().arm_or_task_pending = false;
     }
 
     /// Try to rearm the trap. If there are blocking events, instead post a task
     /// to handle the first one of them (which will recursively post tasks to
     /// handle the remainder over time).
-    ///
-    /// Does nothing if the watcher is paused or is already trying to re-arm.
     fn try_arm(watcher_state: &Arc<MessagePipeWatcherState>) {
-        {
-            let mut pause_info = watcher_state.lock_pause_info();
-            if !pause_info.processing_enabled || pause_info.arm_or_task_pending {
-                return;
-            }
-            pause_info.arm_or_task_pending = true;
-        }
-
         if let ArmResult::BlockingEvents(vec) = watcher_state.trap.arm() {
+            // This will post a task that will recursively call
+            // `handle_message_on_sequence`
             Self::process_trap_event(
                 &vec[0],
                 &Arc::downgrade(watcher_state),
-                &watcher_state.runner,
+                SequencedTaskRunnerHandle::get_current_default().as_ref().unwrap(),
             );
         }
     }
