@@ -4,14 +4,23 @@
 
 #include "chrome/browser/actor/actor_keyed_service_proto_wrapper.h"
 
+#include <stdint.h>
+
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/tab_observation_controller.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
@@ -355,6 +364,208 @@ TEST_F(ActorKeyedServiceProtoWrapperTest,
   EXPECT_EQ(
       nav_proto.execute_js_results(0).javascript_dialogs(0).dialog_message(),
       "Before nav?");
+}
+
+std::vector<std::string> GetSkipAsyncObservationValues(
+    const ActorJournalRecorder& recorder) {
+  std::vector<std::string> values;
+  for (const ActorJournalRecorder::Entry& entry :
+       recorder.GetEntries("TabObservationController")) {
+    auto it = entry.details.find("skip_async_observation_information");
+    if (it != entry.details.end()) {
+      values.push_back(it->second);
+    }
+  }
+  return values;
+}
+
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeOverridesToCollectAll) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  ActorJournalRecorder recorder(actor_service_->GetJournal());
+  TaskId task_id = CreateTask();
+
+  optimization_guide::proto::Actions actions;
+  actions.set_task_id(task_id.value());
+  actions.set_skip_async_observation_collection(true);
+  actions.add_actions()->mutable_wait()->set_wait_time_ms(0);
+
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(
+      actions, base::OnceClosure(),
+      base::BindLambdaForTesting([]() { return Mode::kCollectAll; }),
+      future.GetCallback());
+  EXPECT_EQ(future.Get().action_result(),
+            static_cast<int32_t>(mojom::ActionResultCode::kOk));
+  EXPECT_EQ(GetSkipAsyncObservationValues(recorder),
+            (std::vector<std::string>{"false"}));
+}
+
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeOverridesToSkipAsync) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  ActorJournalRecorder recorder(actor_service_->GetJournal());
+  TaskId task_id = CreateTask();
+
+  optimization_guide::proto::Actions actions;
+  actions.set_task_id(task_id.value());
+  actions.set_skip_async_observation_collection(false);
+  actions.add_actions()->mutable_wait()->set_wait_time_ms(0);
+
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(
+      actions, base::OnceClosure(),
+      base::BindLambdaForTesting([]() { return Mode::kSkipAsync; }),
+      future.GetCallback());
+  EXPECT_EQ(future.Get().action_result(),
+            static_cast<int32_t>(mojom::ActionResultCode::kOk));
+  EXPECT_EQ(GetSkipAsyncObservationValues(recorder),
+            (std::vector<std::string>{"true"}));
+}
+
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeEvaluatedAfterActionsAccepted) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  ActorJournalRecorder recorder(actor_service_->GetJournal());
+  TaskId task_id = CreateTask();
+
+  optimization_guide::proto::Actions actions;
+  actions.set_task_id(task_id.value());
+  actions.set_skip_async_observation_collection(false);
+  actions.add_actions()->mutable_wait()->set_wait_time_ms(0);
+
+  bool accepted_called = false;
+  bool callback_called_after_accept = false;
+  Mode dynamic_mode = Mode::kCollectAll;
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(
+      actions, base::BindLambdaForTesting([&accepted_called, &dynamic_mode]() {
+        accepted_called = true;
+        dynamic_mode = Mode::kSkipAsync;
+      }),
+      base::BindLambdaForTesting(
+          [&callback_called_after_accept, &accepted_called, &dynamic_mode]() {
+            callback_called_after_accept = accepted_called;
+            return dynamic_mode;
+          }),
+      future.GetCallback());
+
+  EXPECT_EQ(future.Get().action_result(),
+            static_cast<int32_t>(mojom::ActionResultCode::kOk));
+  EXPECT_TRUE(accepted_called);
+  EXPECT_TRUE(callback_called_after_accept);
+  EXPECT_EQ(GetSkipAsyncObservationValues(recorder),
+            (std::vector<std::string>{"true"}));
+}
+
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeSkipAllBypassesTabObservation) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  ActorJournalRecorder recorder(actor_service_->GetJournal());
+  TaskId task_id = CreateTask();
+
+  optimization_guide::proto::Actions actions;
+  actions.set_task_id(task_id.value());
+  actions.set_skip_async_observation_collection(false);
+  actions.add_actions()->mutable_wait()->set_wait_time_ms(0);
+
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(
+      actions, base::OnceClosure(),
+      base::BindLambdaForTesting([]() { return Mode::kSkipAll; }),
+      future.GetCallback());
+  EXPECT_EQ(future.Get().action_result(),
+            static_cast<int32_t>(mojom::ActionResultCode::kOk));
+  EXPECT_TRUE(recorder.GetEntries("TabObservationController").empty());
+  EXPECT_FALSE(recorder.GetEntries("SkipTabObservation").empty());
+}
+
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeSkipAllPreservesFailingActionResult) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  ActorJournalRecorder recorder(actor_service_->GetJournal());
+  TaskId task_id = CreateTask();
+
+  optimization_guide::proto::Actions actions;
+  actions.set_task_id(task_id.value());
+  actions.add_actions()->mutable_wait()->set_wait_time_ms(0);
+  actions.add_actions()->mutable_create_tab()->set_window_id(9999);
+
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(
+      actions, base::OnceClosure(),
+      base::BindLambdaForTesting([]() { return Mode::kSkipAll; }),
+      future.GetCallback());
+
+  const auto& result = future.Get();
+  EXPECT_EQ(result.action_result(),
+            static_cast<int32_t>(mojom::ActionResultCode::kWindowWentAway));
+  ASSERT_TRUE(result.has_index_of_failed_action());
+  EXPECT_EQ(result.index_of_failed_action(), 1);
+  EXPECT_TRUE(recorder.GetEntries("TabObservationController").empty());
+  EXPECT_FALSE(recorder.GetEntries("SkipTabObservation").empty());
+}
+
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeNotCalledWhenTaskUnknown) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  optimization_guide::proto::Actions unknown_actions;
+  unknown_actions.set_task_id(9999);
+  unknown_actions.add_actions()->mutable_wait()->set_wait_time_ms(0);
+
+  bool callback_called = false;
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(unknown_actions, base::OnceClosure(),
+                          base::BindLambdaForTesting([&callback_called]() {
+                            callback_called = true;
+                            return Mode::kCollectAll;
+                          }),
+                          future.GetCallback());
+
+  EXPECT_EQ(future.Get().action_result(),
+            static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+  EXPECT_FALSE(callback_called);
+}
+
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeNotCalledWhenBatchEndsPaused) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  TaskId task_id = CreateTask();
+
+  optimization_guide::proto::Actions actions;
+  actions.set_task_id(task_id.value());
+  actions.add_actions()->mutable_wait()->set_wait_time_ms(1000);
+
+  bool callback_called = false;
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(
+      actions,
+      base::BindLambdaForTesting([service = actor_service_, task_id]() {
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(
+                           [](ActorKeyedService* actor_service, TaskId id) {
+                             if (ActorTask* task = actor_service->GetTask(id)) {
+                               task->Pause(/*from_actor=*/true);
+                             }
+                           },
+                           service, task_id));
+      }),
+      base::BindLambdaForTesting([&callback_called]() {
+        callback_called = true;
+        return Mode::kCollectAll;
+      }),
+      future.GetCallback());
+
+  EXPECT_EQ(future.Get().action_result(),
+            static_cast<int32_t>(mojom::ActionResultCode::kTaskPaused));
+  EXPECT_FALSE(callback_called);
 }
 
 }  // namespace

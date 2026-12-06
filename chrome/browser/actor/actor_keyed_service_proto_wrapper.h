@@ -32,8 +32,23 @@ struct ToolResultWithLatencyInfo;
 // window observations into an `optimization_guide::proto::ActionsResult`.
 class ActorKeyedServiceProtoWrapper {
  public:
+  // Controls post-action observation collection after an action batch finishes.
+  enum class PostActionObservationMode {
+    // Collect full tab and window observations (including async APC /
+    // screenshots).
+    kCollectAll,
+    // Collect synchronous tab and window metadata only, skipping async
+    // observation collection.
+    kSkipAsync,
+    // Bypass `TabObservationController` completely and return an action-only
+    // `ActionsResult` (for example, when the caller will discard observations).
+    kSkipAll,
+  };
+
   using PerformActionsCallback =
       base::OnceCallback<void(optimization_guide::proto::ActionsResult)>;
+  using PostActionObservationModeCallback =
+      base::OnceCallback<PostActionObservationMode()>;
 
   explicit ActorKeyedServiceProtoWrapper(ActorKeyedService* actor_service);
   ActorKeyedServiceProtoWrapper(const ActorKeyedServiceProtoWrapper&) = delete;
@@ -49,6 +64,19 @@ class ActorKeyedServiceProtoWrapper {
   void PerformActions(const optimization_guide::proto::Actions& actions,
                       base::OnceClosure on_actions_accepted,
                       PerformActionsCallback callback);
+  // Same as above, and if `post_action_observation_mode_callback` is non-null,
+  // invokes it synchronously when actions finish (right before starting tab
+  // observation) to select observation collection behavior, overriding
+  // `actions.skip_async_observation_collection()`. It is not called for
+  // rejected batches (unknown task or invalid actions), paused batches, or
+  // batches where the task went away. The callback must not stop or destroy the
+  // task or destroy this wrapper (`TabObservationController` CHECKs that the
+  // task still exists).
+  void PerformActions(
+      const optimization_guide::proto::Actions& actions,
+      base::OnceClosure on_actions_accepted,
+      PostActionObservationModeCallback post_action_observation_mode_callback,
+      PerformActionsCallback callback);
 
   // Collects tab and window observations for `task_id` without executing any
   // actions.
@@ -68,7 +96,8 @@ class ActorKeyedServiceProtoWrapper {
       PerformActionsCallback callback,
       TaskId task_id,
       base::TimeTicks start_time,
-      bool skip_async_observation_information,
+      PostActionObservationMode default_observation_mode,
+      PostActionObservationModeCallback post_action_observation_mode_callback,
       std::optional<page_content_annotations::ScreenshotOptions::
                         ScreenshotCollectionOptions>
           screenshot_collection_options,
