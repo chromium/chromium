@@ -532,7 +532,7 @@
 <translation id="6600016381025017075">אפשר לחפש משהו בדף הזה</translation>
 <translation id="6613594504749178791">‏השינויים שביצעת ייכנסו לתוקף בפעם הבאה שתפעיל מחדש את Chromium‏.</translation>
 <translation id="6614182654067789793">{NUM_TABS,plural, =1{‏שיתוף של הכרטיסייה עם חיפוש Google}one{‏שיתוף של # הכרטיסיות עם חיפוש Google}two{‏שיתוף של # הכרטיסיות עם חיפוש Google}other{‏שיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
-<translation id="6637855549677695722">‏בפעם הבאה ש-Chromium ייפתח ב<ph name="DEVICE_TYPE" /> שלך, תופיע הנחיה להפעיל את תכונות הבטיחות הכי טובות של Chromium.</translation>
+<translation id="6637855549677695722">‏בפעם הבאה ש-Chromium ייפתח ב-<ph name="DEVICE_TYPE" /> שלך, תופיע הנחיה להפעיל את תכונות הבטיחות הכי טובות של Chromium.</translation>
 <translation id="6637908313088374648">‏‫Chromium מופעל עכשיו יחד עם Windows, כך שאפשר להתחיל לגלוש מיד. ניתן להשבית זאת בהגדרות.</translation>
 <translation id="6644846457769259194">עדכון המכשיר שלך מתבצע (<ph name="PROGRESS_PERCENT" />)</translation>
 <translation id="665732753414869868">‏נדרשת הרשאת גישה למצלמה ב-Chromium כדי ליצור מפה תלת-ממדית של הסביבה שלך</translation>
