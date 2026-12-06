@@ -732,6 +732,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1798726622311813209">Cardiau credyd a debyd</translation>
 <translation id="1802687198411089702">Nid yw'r dudalen yn ymateb. Gallwch aros amdani neu adael.</translation>
 <translation id="1803287124763873748">Mewngofnodi ar ffôn?</translation>
+<translation id="1803357771926359311">Mae'n bosib y bydd eich hanes sgwrsio neu osodiadau yn cael eu heffeithio.</translation>
 <translation id="1803531841600994172">Iaith i gyfieithu iddi</translation>
 <translation id="1803703903842028149">Cardiau credyd a debyd ac IBANau</translation>
 <translation id="180441032496361123">Cliciwch i weithredu <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1714,6 +1715,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2871029453856004998">Mae'r ap hwn o bosib yn beryglus a chafodd ei rwystro gan Google</translation>
 <translation id="2871733351037274014">Rhaglwytho tudalennau</translation>
 <translation id="2871813825302180988">Mae'r cyfrif hwn eisoes yn cael ei ddefnyddio ar y ddyfais hon.</translation>
+<translation id="2872736500963950098">Mae eich sefydliad wedi diweddaru ei bolisïau ar gyfer Gemini Enterprise yn Chrome</translation>
 <translation id="2874939134665556319">Trac blaenorol</translation>
 <translation id="2875698561019555027">(Tudalennau gwall Chrome)</translation>
 <translation id="2876369937070532032">Yn anfon URL o rai tudalennau rydych yn ymweld â nhw at Google, pan fydd eich diogelwch mewn perygl</translation>
@@ -3336,6 +3338,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4593021220803146968">&amp;Mynd i <ph name="URL" /></translation>
 <translation id="4593962599442730215">Newid eich dewisiadau</translation>
 <translation id="4595560905247879544">Dim ond y rheolwr (<ph name="CUSTODIAN_NAME" />) all newid apiau ac estyniadau.</translation>
+<translation id="4595827772758283031">Mae'n bosib y bydd eich hanes sgwrsio neu osodiadau yn cael eu heffeithio</translation>
 <translation id="4598345735110653698">Rheoli codau pas</translation>
 <translation id="4600978165652322776">Bu gwall rhwydwaith. Gwiriwch eich cysylltiad rhyngrwyd a gosodiadau rhwydwaith.</translation>
 <translation id="4601095002996233687">Sganiau manwl ar gyfer lawrlwythiadau amheus.</translation>
@@ -3454,6 +3457,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4715631922189108923">Golygu enw defnyddiwr</translation>
 <translation id="47158868804223727">Cliciwch enw'r grŵp i'w ehangu neu'i grebachu</translation>
 <translation id="471759229191973607">Newid thema</translation>
+<translation id="4721436080211542611">Mae eich sefydliad wedi diweddaru ei bolisïau ar gyfer Gemini Enterprise yn Chrome ac mae'n gofyn i chi ail-lansio'ch porwr i barhau.</translation>
 <translation id="4722332387043141878">Mae gwefannau fel arfer yn defnyddio synwyryddion symudiad a golau eich dyfais ar gyfer nodweddion megis rhithwironedd neu olrhain ffitrwydd</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Dileu Grŵp}zero{Dileu Grwpiau}two{Dileu Grwpiau}few{Dileu Grwpiau}many{Dileu Grwpiau}other{Dileu Grwpiau}}</translation>
 <translation id="4722735765955348426">Cyfrinair ar gyfer <ph name="USERNAME" /></translation>
@@ -4574,6 +4578,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5990386583461751448">Cyfieithwyd</translation>
 <translation id="5991039386730545918">Defnyddir eich thema lliw tudalen dewisol dim ond tra bod cyferbyniad uchel y system ymlaen</translation>
 <translation id="5992652489368666106">Dim ffin</translation>
+<translation id="599463189994396731">Mae ffeiliau rydych yn eu hagor neu sy'n cael eu rhannu â chi yn ymddangos yma</translation>
 <translation id="5996490984199062729">Nid yw eich proffil wedi'i osod</translation>
 <translation id="5997337190805127100">Dysgu Rhagor Am Fynediad Gwefan</translation>
 <translation id="5997562608469198702">Dangos manylion ar gyfer <ph name="MODEL_CATEGORY" /></translation>
@@ -6483,6 +6488,7 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8053390638574070785">Ail-lwytho'r Dudalen hon</translation>
 <translation id="8054517699425078995">Gall y math hwn o ffeil niweidio eich dyfais. Ydych chi am gadw <ph name="FILE_NAME" /> beth bynnag?</translation>
 <translation id="8054883179223321715">Ar gael ar gyfer gwefannau fideo penodol</translation>
+<translation id="8056380829138945153">Dangos Google Lens a Dull AI</translation>
 <translation id="8058655154417507695">Blwyddyn darfod</translation>
 <translation id="8058859727260002063">Wedi newid i <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Ysbeidiol</translation>
@@ -7425,6 +7431,7 @@ Gall hyn gynnwys gwybodaeth am feddalwedd sydd wedi'i gosod, ffeiliau, eich porw
 <translation id="9084064520949870008">Agor fel Ffenestr</translation>
 <translation id="9084383457260170045">Gall apiau gwe ynysig ofyn i reoli darllenwyr cardiau clyfar</translation>
 <translation id="9085256200913095638">Dyblygu'r Tab a Ddewisir</translation>
+<translation id="9087278630667466898">Dim ffeiliau eto</translation>
 <translation id="9088234649737575428">Mae <ph name="PLUGIN_NAME" /> wedi'i rwystro yn unol â pholisi'r busnes</translation>
 <translation id="90885733430013283">WiFi SSID</translation>
 <translation id="9088578317174654338">Dalen Waelod Gemini wedi cau.</translation>
