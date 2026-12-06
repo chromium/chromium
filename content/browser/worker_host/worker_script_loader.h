@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/memory/weak_ptr.h"
 #include "content/browser/loader/navigation_loader_interceptor.h"
 #include "content/public/browser/service_worker_client_info.h"
 #include "content/public/common/child_process_id.h"
@@ -23,11 +24,8 @@
 #include "services/network/public/cpp/single_request_url_loader_factory.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
-
-namespace blink {
-class StorageKey;
-}  // namespace blink
 
 namespace net {
 class IsolationInfo;
@@ -124,6 +122,7 @@ class CONTENT_EXPORT WorkerScriptLoader
 
   std::unique_ptr<ServiceWorkerMainResourceLoaderInterceptor> interceptor_;
 
+  const blink::StorageKey worker_storage_key_;
   const int32_t request_id_;
   const uint32_t options_;
   network::ResourceRequest resource_request_;

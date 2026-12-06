@@ -207,6 +207,8 @@ TEST_F(CrossOriginWorkerUtilTest, CrossOriginWorkerScriptRejectedByDefault) {
       kOriginA, /*creator_renderer_origin_is_opaque=*/false, kScriptB,
       /*file_url_support=*/false, /*allows_cross_origin_by_web_prefs=*/false,
       &browser_context_));
+  EXPECT_FALSE(IsServiceWorkerScriptRedirectAllowed(
+      kOriginA, kScriptB, /*is_shared_worker=*/false));
   EXPECT_FALSE(IsCrossOriginWorkerResponseAllowed(kOriginA, kScriptA, kScriptB,
                                                   {}, &browser_context_));
 }

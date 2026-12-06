@@ -4427,6 +4427,7 @@ class TestDedicatedWorkerFactoryClient
   bool has_service_worker_container() const {
     return has_service_worker_container_;
   }
+  bool has_controller() const { return has_controller_; }
 
   // blink::mojom::DedicatedWorkerHostFactoryClient:
   void OnWorkerHostCreated(
@@ -4457,6 +4458,8 @@ class TestDedicatedWorkerFactoryClient
       const std::optional<url::Origin>& updated_origin) override {
     load_started_ = true;
     has_service_worker_container_ = !service_worker_container_info.is_null();
+    has_controller_ =
+        controller_info && controller_info->remote_controller.is_valid();
     if (main_script_load_params && main_script_load_params->response_head) {
       has_side_data_writer_ = main_script_load_params->response_head
                                   ->cache_storage_side_data_writer.is_valid();
@@ -4475,6 +4478,7 @@ class TestDedicatedWorkerFactoryClient
   bool load_failed_ = false;
   bool has_side_data_writer_ = false;
   bool has_service_worker_container_ = false;
+  bool has_controller_ = false;
   mojo::PendingRemote<blink::mojom::BrowserInterfaceBroker>
       browser_interface_broker_;
   mojo::PendingRemote<blink::mojom::DedicatedWorkerHost> host_;
@@ -4561,6 +4565,339 @@ IN_PROC_BROWSER_TEST_F(
   // receives a ServiceWorker container or a `CacheStorageSideDataWriter`.
   EXPECT_FALSE(sandboxed_client.load_started());
   EXPECT_TRUE(sandboxed_client.load_failed());
+}
+
+class ServiceWorkerV8CodeCacheCrossOriginWorkerTest
+    : public ServiceWorkerV8CodeCacheForCacheStorageTest {
+ public:
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ServiceWorkerV8CodeCacheForCacheStorageTest::SetUpOnMainThread();
+  }
+};
+
+// Verify that a frame on a same-site sibling origin (`b.a.test`) cannot
+// intercept or receive ServiceWorker capabilities or cached responses from an
+// origin-isolated sibling origin (`a.a.test`) via direct dedicated worker
+// script loads or HTTP / ServiceWorker 302 redirects, while same-origin
+// redirects and `data:` workers continue to succeed.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerV8CodeCacheCrossOriginWorkerTest,
+                       CrossOriginWorkerScriptNotInterceptedByServiceWorker) {
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+  https_server.RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        const auto host_it = request.headers.find("Host");
+        const std::string host =
+            host_it != request.headers.end() ? host_it->second : std::string();
+        const bool is_isolated_origin = base::StartsWith(host, "a.a.test");
+
+        auto add_isolation_headers =
+            [&](net::test_server::BasicHttpResponse& response) {
+              if (is_isolated_origin) {
+                response.AddCustomHeader("Cross-Origin-Opener-Policy",
+                                         "same-origin");
+                response.AddCustomHeader("Cross-Origin-Embedder-Policy",
+                                         "require-corp");
+                response.AddCustomHeader("Origin-Agent-Cluster", "?1");
+                response.AddCustomHeader("Cross-Origin-Resource-Policy",
+                                         "same-origin");
+              }
+            };
+
+        if (request.relative_url == "/isolated/page.html" ||
+            request.relative_url == "/sibling/page.html") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->set_content("<!doctype html><title>ready</title>");
+          add_isolation_headers(*response);
+          return response;
+        }
+        if (request.relative_url == "/isolated/sw.js") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->set_content(R"(
+            const CACHE = 'app-v1';
+            let interceptedCount = 0;
+            self.addEventListener('install', e => {
+              e.waitUntil(
+                  caches.open(CACHE)
+                      .then(c => c.addAll(['/isolated/cached_worker.js']))
+                      .then(() => self.skipWaiting()));
+            });
+            self.addEventListener('activate', e => {
+              e.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', e => {
+              if (new URL(e.request.url).pathname === '/isolated/count') {
+                e.respondWith(new Response(String(interceptedCount)));
+                return;
+              }
+              interceptedCount++;
+              e.respondWith(
+                  caches.match(e.request).then(r => r || fetch(e.request)));
+            });
+          )");
+          add_isolation_headers(*response);
+          return response;
+        }
+        if (request.relative_url == "/isolated/cached_worker.js") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->set_content("self.postMessage('ok');");
+          add_isolation_headers(*response);
+          return response;
+        }
+        if (request.relative_url == "/sibling/local_worker.js") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->set_content(R"(
+            if ('postMessage' in self) {
+              self.postMessage('same_origin_ok');
+            }
+            self.onconnect = e => e.ports[0].postMessage('same_origin_ok');
+          )");
+          return response;
+        }
+        if (base::StartsWith(request.relative_url, "/sibling/sw.js")) {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->set_content(R"(
+            const target = new URL(location.href).searchParams.get('target');
+            self.addEventListener('install', () => self.skipWaiting());
+            self.addEventListener('activate', e => {
+              e.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', e => {
+              const reqPath = new URL(e.request.url).pathname;
+              if (reqPath === '/sibling/sw_cross_redirect.js') {
+                e.respondWith(Response.redirect(target, 302));
+              } else if (reqPath === '/sibling/sw_same_redirect.js') {
+                e.respondWith(
+                    Response.redirect('/sibling/local_worker.js', 302));
+              }
+            });
+          )");
+          return response;
+        }
+        if (base::StartsWith(request.relative_url, "/redirect?target=")) {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_FOUND);
+          response->AddCustomHeader(
+              "Location",
+              request.relative_url.substr(strlen("/redirect?target=")));
+          add_isolation_headers(*response);
+          return response;
+        }
+        return nullptr;
+      }));
+  ASSERT_TRUE(https_server.Start());
+
+  const GURL isolated_page_url =
+      https_server.GetURL("a.a.test", "/isolated/page.html");
+  const GURL isolated_script_url =
+      https_server.GetURL("a.a.test", "/isolated/cached_worker.js");
+  const GURL sibling_page_url =
+      https_server.GetURL("b.a.test", "/sibling/page.html");
+
+  // 1. Navigate to `a.a.test` and activate its cache-first Service Worker.
+  ASSERT_TRUE(NavigateToURL(shell(), isolated_page_url));
+  auto* isolated_rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  ASSERT_EQ(true, EvalJs(isolated_rfh, "self.crossOriginIsolated"));
+  ASSERT_EQ("activated", EvalJs(isolated_rfh, R"(
+    (async () => {
+      const reg = await navigator.serviceWorker.register('/isolated/sw.js');
+      const sw = reg.installing || reg.waiting || reg.active;
+      if (sw.state !== 'activated') {
+        await new Promise(resolve => {
+          sw.addEventListener('statechange', () => {
+            if (sw.state === 'activated') resolve();
+          });
+        });
+      }
+      return sw.state;
+    })()
+  )"));
+
+  // Open `b.a.test` in a second shell and verify the two same-site origins run
+  // in distinct renderer processes.
+  Shell* sibling_shell = CreateBrowser();
+  ASSERT_TRUE(NavigateToURL(sibling_shell, sibling_page_url));
+  auto* sibling_rfh = static_cast<RenderFrameHostImpl*>(
+      sibling_shell->web_contents()->GetPrimaryMainFrame());
+  ASSERT_NE(isolated_rfh->GetProcess(), sibling_rfh->GetProcess());
+  ASSERT_FALSE(isolated_rfh->GetLastCommittedOrigin().IsSameOriginWith(
+      sibling_rfh->GetLastCommittedOrigin()));
+  ASSERT_EQ(net::SchemefulSite(isolated_rfh->GetLastCommittedOrigin()),
+            net::SchemefulSite(sibling_rfh->GetLastCommittedOrigin()));
+
+  auto start_worker_load =
+      [](RenderFrameHostImpl* rfh, const GURL& target_url,
+         TestDedicatedWorkerFactoryClient& client,
+         mojo::Remote<blink::mojom::DedicatedWorkerHostFactory>& factory) {
+        rfh->CreateDedicatedWorkerHostFactory(
+            factory.BindNewPipeAndPassReceiver());
+        auto settings = blink::mojom::FetchClientSettingsObject::New();
+        settings->policy_container_policies =
+            blink::mojom::PolicyContainerPolicies::New();
+        settings->outgoing_referrer = rfh->GetLastCommittedURL();
+        factory->CreateWorkerHostAndStartScriptLoad(
+            blink::DedicatedWorkerToken(), target_url,
+            network::mojom::CredentialsMode::kSameOrigin, std::move(settings),
+            mojo::NullRemote(), client.BindNewPipeAndPassRemote(),
+            /*allow_parameter=*/{});
+        client.WaitUntilFinished();
+      };
+
+  // 2. Positive check: `a.a.test` loading its own cached worker script, a
+  // same-origin redirect, and a `data:` worker all succeed.
+  {
+    mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory;
+    TestDedicatedWorkerFactoryClient client;
+    start_worker_load(isolated_rfh, isolated_script_url, client, factory);
+    EXPECT_TRUE(client.load_started());
+    EXPECT_FALSE(client.load_failed());
+    EXPECT_TRUE(client.has_service_worker_container());
+    EXPECT_TRUE(client.has_controller());
+    EXPECT_TRUE(client.has_side_data_writer());
+  }
+  {
+    const GURL same_origin_redirect_url = https_server.GetURL(
+        "a.a.test", "/redirect?target=" + isolated_script_url.spec());
+    mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory;
+    TestDedicatedWorkerFactoryClient client;
+    start_worker_load(isolated_rfh, same_origin_redirect_url, client, factory);
+    EXPECT_TRUE(client.load_started());
+    EXPECT_FALSE(client.load_failed());
+    EXPECT_TRUE(client.has_controller());
+  }
+  {
+    mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory;
+    TestDedicatedWorkerFactoryClient client;
+    start_worker_load(isolated_rfh,
+                      GURL("data:text/javascript,self.postMessage('ok');"),
+                      client, factory);
+    EXPECT_TRUE(client.load_started());
+    EXPECT_FALSE(client.load_failed());
+  }
+  ASSERT_EQ("2", EvalJs(isolated_rfh,
+                        "fetch('/isolated/count').then(r => r.text())"));
+
+  // 3. Negative check (direct cross-origin URL): `b.a.test` requesting
+  // `a.a.test`'s cached worker script must fail without receiving a
+  // ServiceWorker container, controller, or side-data writer.
+  {
+    mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory;
+    TestDedicatedWorkerFactoryClient client;
+    start_worker_load(sibling_rfh, isolated_script_url, client, factory);
+    EXPECT_FALSE(client.load_started());
+    EXPECT_TRUE(client.load_failed());
+    EXPECT_FALSE(client.has_service_worker_container());
+    EXPECT_FALSE(client.has_controller());
+    EXPECT_FALSE(client.has_side_data_writer());
+  }
+
+  // 4. Negative check (HTTP 302 cross-origin redirect): `b.a.test` requesting
+  // a same-origin URL that HTTP 302-redirects to `a.a.test`'s cached worker
+  // script must fail for both DedicatedWorker and SharedWorker.
+  const GURL cross_origin_redirect_url = https_server.GetURL(
+      "b.a.test", "/redirect?target=" + isolated_script_url.spec());
+  {
+    mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory;
+    TestDedicatedWorkerFactoryClient client;
+    start_worker_load(sibling_rfh, cross_origin_redirect_url, client, factory);
+    EXPECT_FALSE(client.load_started());
+    EXPECT_TRUE(client.load_failed());
+    EXPECT_FALSE(client.has_service_worker_container());
+    EXPECT_FALSE(client.has_controller());
+    EXPECT_FALSE(client.has_side_data_writer());
+  }
+  if (EvalJs(sibling_rfh, "'SharedWorker' in window").ExtractBool()) {
+    EXPECT_EQ("error",
+              EvalJs(sibling_rfh, JsReplace(R"(
+      new Promise(resolve => {
+        const w = new SharedWorker($1);
+        w.onerror = () => resolve('error');
+        w.port.onmessage = e => resolve('message:' + e.data);
+      })
+    )",
+                                            cross_origin_redirect_url)));
+  }
+
+  // 5. Negative & positive check (ServiceWorker 302 redirects): a ServiceWorker
+  // on `b.a.test` can redirect worker loads same-origin, but cross-origin
+  // redirects to `a.a.test` fail for both DedicatedWorker and SharedWorker.
+  ASSERT_EQ("activated", EvalJs(sibling_rfh, JsReplace(R"(
+    (async () => {
+      const reg = await navigator.serviceWorker.register(
+          '/sibling/sw.js?target=' + encodeURIComponent($1));
+      const sw = reg.installing || reg.waiting || reg.active;
+      if (sw.state !== 'activated') {
+        await new Promise(resolve => {
+          sw.addEventListener('statechange', () => {
+            if (sw.state === 'activated') resolve();
+          });
+        });
+      }
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(resolve => {
+          navigator.serviceWorker.addEventListener(
+              'controllerchange', resolve, {once: true});
+        });
+      }
+      return sw.state;
+    })()
+  )",
+                                                       isolated_script_url)));
+
+  EXPECT_EQ("same_origin_ok", EvalJs(sibling_rfh, R"(
+    new Promise(resolve => {
+      const w = new Worker('/sibling/sw_same_redirect.js');
+      w.onmessage = e => resolve(e.data);
+      w.onerror = () => resolve('error');
+    })
+  )"));
+  EXPECT_EQ("error", EvalJs(sibling_rfh, R"(
+    new Promise(resolve => {
+      const w = new Worker('/sibling/sw_cross_redirect.js');
+      w.onmessage = e => resolve(e.data);
+      w.onerror = () => resolve('error');
+    })
+  )"));
+  if (EvalJs(sibling_rfh, "'SharedWorker' in window").ExtractBool()) {
+    EXPECT_EQ("same_origin_ok", EvalJs(sibling_rfh, R"(
+      new Promise(resolve => {
+        const w = new SharedWorker('/sibling/sw_same_redirect.js');
+        w.port.onmessage = e => resolve(e.data);
+        w.onerror = () => resolve('error');
+      })
+    )"));
+    EXPECT_EQ("error", EvalJs(sibling_rfh, R"(
+      new Promise(resolve => {
+        const w = new SharedWorker('/sibling/sw_cross_redirect.js');
+        w.port.onmessage = e => resolve(e.data);
+        w.onerror = () => resolve('error');
+      })
+    )"));
+  }
+
+  // Confirm `a.a.test`'s ServiceWorker never received any fetch events from
+  // `b.a.test`'s direct or redirected worker requests.
+  EXPECT_EQ("2", EvalJs(isolated_rfh,
+                        "fetch('/isolated/count').then(r => r.text())"));
 }
 
 // ServiceWorkerDisableWebSecurityTests check the behavior when the web security

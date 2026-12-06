@@ -92,6 +92,13 @@ CONTENT_EXPORT bool IsDedicatedWorkerScriptRequestAllowed(
     bool allows_cross_origin_by_web_prefs,
     BrowserContext* browser_context);
 
+// Returns whether a worker with `worker_origin` is permitted to follow a
+// Service-Worker-produced main script redirect to `redirect_url`.
+CONTENT_EXPORT bool IsServiceWorkerScriptRedirectAllowed(
+    const url::Origin& worker_origin,
+    const GURL& redirect_url,
+    bool is_shared_worker);
+
 // Identifies the type of worker for cross-origin script response validation.
 enum class WorkerScriptType {
   kDedicatedWorker,

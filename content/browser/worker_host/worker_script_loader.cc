@@ -11,6 +11,7 @@
 #include "content/browser/service_worker/service_worker_client.h"
 #include "content/browser/service_worker/service_worker_main_resource_handle.h"
 #include "content/browser/service_worker/service_worker_main_resource_loader_interceptor.h"
+#include "content/browser/worker_host/worker_util.h"
 #include "content/common/features.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -39,7 +40,8 @@ WorkerScriptLoader::WorkerScriptLoader(
     const BrowserContextGetter& browser_context_getter,
     scoped_refptr<network::SharedURLLoaderFactory> default_loader_factory,
     const net::MutableNetworkTrafficAnnotationTag& traffic_annotation)
-    : request_id_(request_id),
+    : worker_storage_key_(worker_storage_key),
+      request_id_(request_id),
       options_(options),
       resource_request_(resource_request),
       client_(std::move(client)),
@@ -206,8 +208,9 @@ void WorkerScriptLoader::FollowRedirect(
 void WorkerScriptLoader::SetPriority(net::RequestPriority priority,
                                      int32_t intra_priority_value) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
-  if (url_loader_)
+  if (url_loader_) {
     url_loader_->SetPriority(priority, intra_priority_value);
+  }
 }
 // URLLoader end --------------------------------------------------------------
 
@@ -279,6 +282,24 @@ void WorkerScriptLoader::OnReceiveRedirect(
         network::URLLoaderCompletionStatus(net::ERR_UNSAFE_REDIRECT);
     CommitCompleted();
     return;
+  }
+
+  const bool was_fetched_via_service_worker =
+      response_head && response_head->was_fetched_via_service_worker;
+  if (was_fetched_via_service_worker &&
+      (worker_storage_key_.origin().opaque() ||
+       !worker_storage_key_.origin().IsSameOriginWith(redirect_info.new_url))) {
+    const bool is_shared_worker =
+        resource_request_.destination ==
+        network::mojom::RequestDestination::kSharedWorker;
+    if (!IsServiceWorkerScriptRedirectAllowed(worker_storage_key_.origin(),
+                                              redirect_info.new_url,
+                                              is_shared_worker)) {
+      complete_status_ =
+          network::URLLoaderCompletionStatus(net::ERR_UNSAFE_REDIRECT);
+      CommitCompleted();
+      return;
+    }
   }
 
   if (--redirect_limit_ == 0) {

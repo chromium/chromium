@@ -23,6 +23,7 @@
 #include "content/browser/worker_host/dedicated_worker_host.h"
 #include "content/browser/worker_host/dedicated_worker_service_impl.h"
 #include "content/browser/worker_host/worker_script_loader.h"
+#include "content/public/browser/cors_origin_pattern_setter.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
@@ -36,6 +37,7 @@
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/cors_origin_pattern.mojom.h"
 #include "services/network/public/mojom/early_hints.mojom.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/ip_address_space.mojom.h"
@@ -929,6 +931,168 @@ TEST_F(WorkerScriptLoaderFactoryTest, ResponseFromLocalSchemeUrls) {
     factory->GetScriptLoader()->OnFetcherCallbackCalled();
     client.RunUntilComplete();
     EXPECT_EQ(net::OK, client.completion_status().error_code);
+  }
+}
+
+// Tests that cross-origin redirects on a worker script load are rejected with
+// ERR_UNSAFE_REDIRECT, same-origin redirects are forwarded, and network
+// redirects allowlisted by SharedCorsOriginAccessList reset ServiceWorkerClient
+// while service-worker-produced redirects remain rejected.
+TEST_F(WorkerScriptLoaderFactoryTest, RejectCrossOriginRedirect) {
+  const GURL kInitialUrl("https://www.example.com/worker.js");
+  network_loader_factory_instance_->DeferHandleRequest();
+
+  // 1. Cross-origin redirect (including same-site sibling origin) is rejected.
+  {
+    auto factory = std::make_unique<WorkerScriptLoaderFactory>(
+        helper_->mock_render_process_id(), DedicatedOrSharedWorkerToken(),
+        blink::StorageKey::CreateFirstParty(url::Origin::Create(kInitialUrl)),
+        net::IsolationInfo::CreateForInternalRequest(
+            url::Origin::Create(kInitialUrl)),
+        service_worker_handle_.get(), browser_context_getter_,
+        network_loader_factory_);
+
+    network::TestURLLoaderClient client;
+    mojo::PendingRemote<network::mojom::URLLoader> loader =
+        CreateTestLoaderAndStart(kInitialUrl, factory.get(), &client);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return factory->GetScriptLoader() != nullptr; }));
+    EXPECT_TRUE(service_worker_handle_->service_worker_client());
+
+    net::RedirectInfo redirect_info;
+    redirect_info.status_code = 302;
+    redirect_info.new_method = "GET";
+    redirect_info.new_url = GURL("https://other.example.com/worker.js");
+    auto sw_redirect_head = network::mojom::URLResponseHead::New();
+    sw_redirect_head->was_fetched_via_service_worker = true;
+    factory->GetScriptLoader()->OnReceiveRedirect(redirect_info,
+                                                  std::move(sw_redirect_head));
+    client.RunUntilComplete();
+
+    EXPECT_FALSE(client.has_received_redirect());
+    ASSERT_TRUE(client.has_received_completion());
+    EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, client.completion_status().error_code);
+  }
+
+  // 2. Same-origin redirect is allowed.
+  {
+    service_worker_handle_ = std::make_unique<ServiceWorkerMainResourceHandle>(
+        helper_->context_wrapper(), base::DoNothing(),
+        /*fetch_event_client_id=*/"");
+    auto factory = std::make_unique<WorkerScriptLoaderFactory>(
+        helper_->mock_render_process_id(), DedicatedOrSharedWorkerToken(),
+        blink::StorageKey::CreateFirstParty(url::Origin::Create(kInitialUrl)),
+        net::IsolationInfo::CreateForInternalRequest(
+            url::Origin::Create(kInitialUrl)),
+        service_worker_handle_.get(), browser_context_getter_,
+        network_loader_factory_);
+
+    network::TestURLLoaderClient client;
+    mojo::PendingRemote<network::mojom::URLLoader> loader =
+        CreateTestLoaderAndStart(kInitialUrl, factory.get(), &client);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return factory->GetScriptLoader() != nullptr; }));
+
+    net::RedirectInfo redirect_info;
+    redirect_info.status_code = 302;
+    redirect_info.new_method = "GET";
+    redirect_info.new_url = GURL("https://www.example.com/worker2.js");
+    factory->GetScriptLoader()->OnReceiveRedirect(
+        redirect_info, network::mojom::URLResponseHead::New());
+    client.RunUntilRedirectReceived();
+    EXPECT_TRUE(client.has_received_redirect());
+  }
+
+  // 3. When SharedCorsOriginAccessList grants cross-origin access, a network
+  // redirect to the allowlisted origin is permitted and resets
+  // `ServiceWorkerClient`, while a service-worker-supplied redirect to that
+  // origin is still rejected.
+  {
+    std::vector<network::mojom::CorsOriginPatternPtr> allowlist;
+    allowlist.push_back(network::mojom::CorsOriginPattern::New(
+        "https", "other.example.com", /*port=*/0,
+        network::mojom::CorsDomainMatchMode::kDisallowSubdomains,
+        network::mojom::CorsPortMatchMode::kAllowAnyPort,
+        network::mojom::CorsOriginAccessMatchPriority::kDefaultPriority));
+    base::RunLoop allowlist_loop;
+    CorsOriginPatternSetter::Set(
+        helper_->browser_context(), url::Origin::Create(kInitialUrl),
+        std::move(allowlist), {}, allowlist_loop.QuitClosure());
+    allowlist_loop.Run();
+
+    service_worker_handle_ = std::make_unique<ServiceWorkerMainResourceHandle>(
+        helper_->context_wrapper(), base::DoNothing(),
+        /*fetch_event_client_id=*/"");
+    auto factory = std::make_unique<WorkerScriptLoaderFactory>(
+        helper_->mock_render_process_id(), DedicatedOrSharedWorkerToken(),
+        blink::StorageKey::CreateFirstParty(url::Origin::Create(kInitialUrl)),
+        net::IsolationInfo::CreateForInternalRequest(
+            url::Origin::Create(kInitialUrl)),
+        service_worker_handle_.get(), browser_context_getter_,
+        network_loader_factory_);
+
+    network::TestURLLoaderClient client;
+    mojo::Remote<network::mojom::URLLoader> loader(
+        CreateTestLoaderAndStart(kInitialUrl, factory.get(), &client));
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return factory->GetScriptLoader() != nullptr; }));
+    EXPECT_TRUE(service_worker_handle_->service_worker_client());
+
+    net::RedirectInfo redirect_info;
+    redirect_info.status_code = 302;
+    redirect_info.new_method = "GET";
+    redirect_info.new_url = GURL("https://other.example.com/worker.js");
+    factory->GetScriptLoader()->OnReceiveRedirect(
+        redirect_info, network::mojom::URLResponseHead::New());
+    client.RunUntilRedirectReceived();
+    EXPECT_TRUE(client.has_received_redirect());
+
+    loader->FollowRedirect(/*headers_update_params=*/{},
+                           /*new_url=*/std::nullopt);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !service_worker_handle_->service_worker_client(); }));
+
+    // A subsequent redirect back to the worker's own origin keeps
+    // `ServiceWorkerClient` reset without crashing.
+    client.ClearHasReceivedRedirect();
+    net::RedirectInfo back_redirect_info;
+    back_redirect_info.status_code = 302;
+    back_redirect_info.new_method = "GET";
+    back_redirect_info.new_url = GURL("https://www.example.com/final.js");
+    factory->GetScriptLoader()->OnReceiveRedirect(
+        back_redirect_info, network::mojom::URLResponseHead::New());
+    client.RunUntilRedirectReceived();
+    EXPECT_TRUE(client.has_received_redirect());
+    loader->FollowRedirect(/*headers_update_params=*/{},
+                           /*new_url=*/std::nullopt);
+    base::RunLoop().RunUntilIdle();
+    EXPECT_FALSE(service_worker_handle_->service_worker_client());
+
+    // Service-worker-produced redirect to the cross-origin URL is still
+    // rejected despite SharedCorsOriginAccessList.
+    service_worker_handle_ = std::make_unique<ServiceWorkerMainResourceHandle>(
+        helper_->context_wrapper(), base::DoNothing(),
+        /*fetch_event_client_id=*/"");
+    auto sw_factory = std::make_unique<WorkerScriptLoaderFactory>(
+        helper_->mock_render_process_id(), DedicatedOrSharedWorkerToken(),
+        blink::StorageKey::CreateFirstParty(url::Origin::Create(kInitialUrl)),
+        net::IsolationInfo::CreateForInternalRequest(
+            url::Origin::Create(kInitialUrl)),
+        service_worker_handle_.get(), browser_context_getter_,
+        network_loader_factory_);
+    network::TestURLLoaderClient sw_client;
+    mojo::PendingRemote<network::mojom::URLLoader> sw_loader =
+        CreateTestLoaderAndStart(kInitialUrl, sw_factory.get(), &sw_client);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return sw_factory->GetScriptLoader() != nullptr; }));
+    auto sw_head = network::mojom::URLResponseHead::New();
+    sw_head->was_fetched_via_service_worker = true;
+    sw_factory->GetScriptLoader()->OnReceiveRedirect(redirect_info,
+                                                     std::move(sw_head));
+    sw_client.RunUntilComplete();
+    EXPECT_FALSE(sw_client.has_received_redirect());
+    EXPECT_EQ(net::ERR_UNSAFE_REDIRECT,
+              sw_client.completion_status().error_code);
   }
 }
 

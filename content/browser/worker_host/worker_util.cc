@@ -208,6 +208,24 @@ bool IsDedicatedWorkerScriptRequestAllowed(
       features::kEnforceWorkerScriptSameOriginCheck);
 }
 
+bool IsServiceWorkerScriptRedirectAllowed(const url::Origin& worker_origin,
+                                          const GURL& redirect_url,
+                                          bool is_shared_worker) {
+  if (!worker_origin.opaque() && worker_origin.IsSameOriginWith(redirect_url)) {
+    return true;
+  }
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kDisableWebSecurity)) {
+    return true;
+  }
+  if (is_shared_worker &&
+      IsCrossOriginSharedWorkerAllowedByScheme(worker_origin, redirect_url)) {
+    return true;
+  }
+  return !base::FeatureList::IsEnabled(
+      features::kEnforceWorkerScriptSameOriginCheck);
+}
+
 bool IsCrossOriginWorkerResponseAllowed(
     const url::Origin& worker_origin,
     const GURL& initial_request_url,
