@@ -661,8 +661,8 @@ IN_PROC_BROWSER_TEST_F(TabStripServiceImplBrowserTest, SetSelectedTabs) {
     auto& observation_tab = observation->client.tabs.at(tab_id);
     ASSERT_EQ(should_be_active, observation_tab.is_active)
         << "bad id was: " << tab_id;
-    // There is a race that is preventing this from reliably completing. Fix
-    // then retest.
+    ASSERT_EQ(should_be_selected, observation_tab.is_selected)
+        << "bad id was: " << tab_id;
   }
 }
 
