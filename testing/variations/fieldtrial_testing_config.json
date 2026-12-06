@@ -19503,6 +19503,29 @@
             ]
         }
     ],
+    "SplitViewJourney": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "en_site_id": "JWstXsEYP0ugnJ3q1cK0V5mWVWfQ",
+                        "probability": "1.0"
+                    },
+                    "enable_features": [
+                        "HappinessTrackingSurveysForSplitViewJourney",
+                        "SplitViewJourney"
+                    ]
+                }
+            ]
+        }
+    ],
     "StartSurfaceUserSetting": [
         {
             "platforms": [
