@@ -30,6 +30,7 @@
 #include "components/services/storage/dom_storage/features.h"
 #include "components/services/storage/dom_storage/session_storage_area_impl.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 
@@ -46,6 +47,17 @@ const size_t kMaxSessionStorageCacheSize = 2 * 1024 * 1024;
 const unsigned kMaxSessionStorageAreaCount = 50;
 const size_t kMaxSessionStorageCacheSize = 20 * 1024 * 1024;
 #endif
+
+// Returns true if `namespace_id` already owns any `blink::StorageKey` maps in
+// `metadata`. Used to reject clones onto namespaces that are unpopulated in
+// memory (e.g. after reconnect or restore) but still have persisted data
+// (see crbug.com/578684725).
+bool HasExistingMetadata(const SessionStorageMetadata& metadata,
+                         const std::string& namespace_id) {
+  auto it = metadata.namespace_storage_key_map().find(namespace_id);
+  return it != metadata.namespace_storage_key_map().end() &&
+         !it->second.empty();
+}
 
 }  // namespace
 
@@ -156,14 +168,21 @@ void SessionStorageImpl::CloneNamespace(
     return;
   }
 
-  if (namespaces_.find(clone_to_namespace_id) != namespaces_.end()) {
+  const bool clone_to_exists = namespaces_.contains(clone_to_namespace_id);
+  if (clone_from_namespace_id == clone_to_namespace_id ||
+      (clone_to_exists
+           ? clone_type == mojom::SessionStorageCloneType::kImmediate
+           : HasExistingMetadata(metadata_, clone_to_namespace_id))) {
+    if (mojo::IsInMessageDispatch()) {
+      receiver_.ReportBadMessage("Cannot clone to already populated namespace");
+    }
+    return;
+  }
+
+  if (clone_to_exists) {
     // Non-immediate clones expect to be paired with a |Clone| from the mojo
     // namespace object. If that clone has already happened, then we don't need
     // to do anything here.
-    // However, immediate clones happen without a |Clone| from the mojo
-    // namespace object, so there should never be a namespace already populated
-    // for an immediate clone.
-    DCHECK_NE(clone_type, mojom::SessionStorageCloneType::kImmediate);
     return;
   }
 
@@ -616,18 +635,18 @@ void SessionStorageImpl::RegisterShallowClonedNamespace(
     const std::string& source_namespace_id,
     const std::string& new_namespace_id,
     const SessionStorageNamespaceImpl::StorageKeyAreas& clone_from_areas) {
-  bool found = false;
-  auto it = namespaces_.find(new_namespace_id);
-  if (it != namespaces_.end()) {
-    found = true;
-    if (it->second->IsPopulated()) {
-      // Assumes this method is called on a stack handling a mojo message.
-      receiver_.ReportBadMessage("Cannot clone to already populated namespace");
-      return;
-    }
-  }
-
   CHECK_EQ(connection_state_, CONNECTION_FINISHED);
+
+  auto it = namespaces_.find(new_namespace_id);
+  const bool found = it != namespaces_.end();
+  if ((found && it->second->IsPopulated()) ||
+      source_namespace_id == new_namespace_id ||
+      HasExistingMetadata(metadata_, new_namespace_id)) {
+    if (mojo::IsInMessageDispatch()) {
+      mojo::ReportBadMessage("Cannot clone to already populated namespace");
+    }
+    return;
+  }
 
   auto source_namespace_entry =
       metadata_.GetOrCreateNamespaceEntry(source_namespace_id);

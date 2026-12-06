@@ -112,14 +112,16 @@ void SessionStorageMetadata::RegisterShallowClonedNamespace(
   std::map<blink::StorageKey,
            scoped_refptr<DomStorageDatabase::SharedMapLocator>>&
       destination_storage_keys = destination_namespace->second;
-  DCHECK_EQ(0ul, destination_storage_keys.size())
+  CHECK(destination_storage_keys.empty())
       << "The destination already has data.";
+  CHECK(source_namespace != destination_namespace);
 
   for (const auto& storage_key_map_pair : source_storage_keys) {
-    destination_storage_keys.emplace(
-        std::piecewise_construct,
-        std::forward_as_tuple(storage_key_map_pair.first),
-        std::forward_as_tuple(storage_key_map_pair.second));
+    CHECK(destination_storage_keys
+              .emplace(std::piecewise_construct,
+                       std::forward_as_tuple(storage_key_map_pair.first),
+                       std::forward_as_tuple(storage_key_map_pair.second))
+              .second);
     storage_key_map_pair.second->AddSession(destination_namespace->first);
   }
 }
