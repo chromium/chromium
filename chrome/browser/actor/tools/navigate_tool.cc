@@ -74,7 +74,7 @@ void NavigateTool::Invoke(DeprecatedToolCallback callback) {
   if (window_id_.has_value()) {
     create_tab_tool_ = std::make_unique<TabManagementTool>(
         task_id(), tool_delegate(), window_id_->id(),
-        ::ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+        ::ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
     create_tab_tool_->Invoke(base::BindOnce(&NavigateTool::OnTabCreated,
                                             weak_ptr_factory_.GetWeakPtr(),
                                             std::move(callback)));

@@ -162,9 +162,9 @@ optimization_guide::proto::Actions MakeNavigateInNewTab(std::string_view url) {
   return actions;
 }
 
-// Test that a NavigateAction with new_surface creates a new foreground tab
+// Test that a NavigateAction with new_surface creates a new background tab
 // in the most recently active window, adds it to the task, and navigates it to
-// the target URL.
+// the target URL without stealing focus.
 IN_PROC_BROWSER_TEST_F(ActorNavigateToolBrowserTest,
                        NavigateTool_OpenInNewTab) {
   const GURL url_start = embedded_https_test_server().GetURL(
@@ -184,7 +184,11 @@ IN_PROC_BROWSER_TEST_F(ActorNavigateToolBrowserTest,
   ExpectOkResult(result_success);
 
   EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count + 1);
-  tabs::TabInterface* new_tab = tab_list()->GetActiveTab();
+  // Opening a new tab for navigation should not steal focus from `source_tab`.
+  EXPECT_EQ(tab_list()->GetActiveTab(), source_tab);
+
+  ASSERT_EQ(actor_task().GetTabs().size(), 1ul);
+  tabs::TabInterface* new_tab = actor_task().GetTabs().begin()->Get();
   ASSERT_TRUE(new_tab);
   EXPECT_NE(new_tab, source_tab);
   EXPECT_EQ(new_tab->GetBrowserWindowInterface(),

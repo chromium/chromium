@@ -27,7 +27,7 @@ class ActorSurface;
 class TabManagementTool;
 
 // Navigates the primary main frame in a WebContents to the given URL, or opens
-// a new foreground tab in a window, adds it to the task, and navigates it to
+// a new background tab in a window, adds it to the task, and navigates it to
 // the given URL. In the latter case the navigation itself runs as a follow-up
 // `NavigateToolRequest` (see `ToolDelegate::EnqueueFollowupAction()`) on the
 // new tab, whose result becomes the result of this action.
@@ -38,7 +38,7 @@ class NavigateTool : public Tool, content::WebContentsObserver {
                ToolDelegate& tool_delegate,
                ActorSurface& actor_surface,
                const GURL& url);
-  // Opens a new foreground tab in `window_id` and navigates it to `url`.
+  // Opens a new background tab in `window_id` and navigates it to `url`.
   NavigateTool(TaskId task_id,
                ToolDelegate& tool_delegate,
                SessionID window_id,
@@ -74,7 +74,7 @@ class NavigateTool : public Tool, content::WebContentsObserver {
 
   GURL url_;
 
-  // The window to open a new foreground tab in. Only set when opening a new
+  // The window to open a new background tab in. Only set when opening a new
   // tab, in which case `create_tab_tool_` creates it.
   // TODO(b/555808355): Replace this delegation once composite tools are
   // supported.

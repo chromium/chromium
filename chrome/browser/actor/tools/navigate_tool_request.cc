@@ -37,7 +37,7 @@ constexpr std::string_view kUrlParamDescription =
 
 // Returns the profile's most recently active normal browser window, or an
 // invalid ID if there is none. Other window types (e.g. popups and apps) are
-// skipped since a new foreground tab can't be opened in them.
+// skipped since a new background tab can't be opened in them.
 SessionID GetActiveWindowId(ToolDelegate& tool_delegate) {
   ProfileBrowserCollection* collection =
       ProfileBrowserCollection::GetForProfile(&tool_delegate.GetProfile());

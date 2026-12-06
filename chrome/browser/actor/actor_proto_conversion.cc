@@ -451,8 +451,8 @@ std::unique_ptr<ToolRequest> CreateNavigateRequest(
   }
 
   ActorSurfaceHandle actor_surface_handle = GetActorSurfaceHandle(action);
-  // A navigate either names the tab to navigate, or opens a new tab (in the
-  // most recently active window).
+  // A navigate either names the tab to navigate, or opens a new background tab
+  // (in the most recently active window).
   if (actor_surface_handle.is_null() != action.has_new_surface()) {
     return nullptr;
   }
