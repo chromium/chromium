@@ -86,7 +86,8 @@ class StartupBrowserCreatorImpl {
   // and a tabbed browser, the tabs are added to it. Otherwise a new tabbed
   // browser is created and the tabs are added to it. The browser the tabs
   // are added to is returned, which is either |browser|, the newly created
-  // browser, or nullptr if browser could not be created.
+  // browser, or nullptr if shutdown has started or a browser could not be
+  // created.
   BrowserWindowInterface* OpenTabsInBrowser(
       BrowserWindowInterface* browser,
       chrome::startup::IsProcessStartup process_startup,

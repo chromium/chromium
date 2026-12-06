@@ -51,7 +51,9 @@ void ShowInProgressDownloads(Profile* profile) {
   if (download_core_service &&
       download_core_service->BlockingShutdownCount() > 0) {
     chrome::ScopedTabbedBrowserDisplayer displayer(profile);
-    chrome::ShowDownloads(displayer.browser_window_interface());
+    if (auto* browser = displayer.browser_window_interface()) {
+      chrome::ShowDownloads(browser);
+    }
   }
 }
 
@@ -184,6 +186,11 @@ void BrowserCloseManager::OnReportDownloadsCancellable(bool proceed) {
     return;
   }
 
+  // Closing the dialog during shutdown also reports a cancellation.
+  if (browser_shutdown::HasShutdownStarted() ||
+      g_browser_process->IsShuttingDown()) {
+    return;
+  }
   CancelBrowserClose();
 
   // Open the downloads page for each profile with downloads in progress.

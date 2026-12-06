@@ -613,6 +613,10 @@ bool SessionService::ShouldRestoreWindowOfType(
 bool SessionService::RestoreIfNecessary(const StartupTabs& startup_tabs,
                                         BrowserWindowInterface* browser,
                                         bool restore_apps) {
+  if (GetBrowserWindowCreationStatusForProfile(*profile()) !=
+      BrowserWindowInterface::CreationStatus::kOk) {
+    return false;
+  }
   if (ShouldRestore(browser)) {
     // We're going from no tabbed browsers to a tabbed browser (and not in
     // process startup), restore the last session.

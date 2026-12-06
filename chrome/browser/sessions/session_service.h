@@ -77,8 +77,9 @@ class SessionService : public SessionServiceBase {
   // Invoke at a point when you think session restore might occur. For example,
   // during startup and window creation this is invoked to see if a session
   // needs to be restored. If a session needs to be restored it is done so
-  // asynchronously and true is returned. If false is returned the session was
-  // not restored and the caller needs to create a new window.
+  // asynchronously and true is returned. False means no restore was initiated,
+  // including when browser window creation is disallowed. Callers must check
+  // whether window creation is allowed before creating a fallback window.
   // Since RestoreIfNecessary can potentially trigger a restore, we need to
   // know whether the caller intends for us to restore apps or not.
   bool RestoreIfNecessary(const StartupTabs& startup_tabs, bool restore_apps);

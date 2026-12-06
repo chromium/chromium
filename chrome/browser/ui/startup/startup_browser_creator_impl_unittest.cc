@@ -8,12 +8,18 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "build/build_config.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
 #include "chrome/common/chrome_version.h"
 #include "chrome/common/url_constants.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -192,6 +198,25 @@ class StartupBrowserCreatorImplTest : public testing::Test {
  public:
   StartupBrowserCreatorImplTest() = default;
 };
+
+TEST_F(StartupBrowserCreatorImplTest, RejectsExistingWindowDuringShutdown) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  testing::StrictMock<MockBrowserWindowInterface> browser;
+  EXPECT_CALL(browser, GetProfile()).WillOnce(testing::Return(&profile));
+  EXPECT_CALL(browser, GetType())
+      .WillOnce(testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
+  TestingBrowserProcess::GetGlobal()->SetShuttingDown(true);
+  base::ScopedClosureRunner reset_shutdown(base::BindOnce(
+      [] { TestingBrowserProcess::GetGlobal()->SetShuttingDown(false); }));
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  Creator impl(base::FilePath(), command_line,
+               chrome::startup::IsFirstRun::kNo);
+
+  EXPECT_EQ(nullptr, impl.OpenTabsInBrowser(
+                         &browser, chrome::startup::IsProcessStartup::kNo,
+                         {StartupTab(GURL("https://example.test/"))}));
+}
 
 // "Standard" case: Tabs specified in onboarding, reset trigger, pinned tabs, or
 // preferences shouldn't interfere with each other. Nothing specified on the

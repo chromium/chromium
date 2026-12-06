@@ -103,6 +103,11 @@ namespace {
 
 // Utility functions ----------------------------------------------------------
 
+bool IsShuttingDown(Profile& profile) {
+  return GetBrowserWindowCreationStatusForProfile(profile) ==
+         BrowserWindowInterface::CreationStatus::kErrorShuttingDown;
+}
+
 // On ChromeOS Ash check the previous apps launching history info to decide
 // whether restore apps.
 //
@@ -261,6 +266,9 @@ void StartupBrowserCreatorImpl::Launch(
     bool restore_tabbed_browser) {
   CHECK(profile, base::NotFatalUntil::M162);
   profile_ = profile;
+  if (IsShuttingDown(*profile_)) {
+    return;
+  }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Check for DSE integrity if flag is enabled.
@@ -273,6 +281,11 @@ void StartupBrowserCreatorImpl::Launch(
 #endif
 
   DetermineURLsAndLaunch(process_startup, restore_tabbed_browser);
+  // Synchronous session restore runs a nested UI loop. If shutdown started
+  // there, don't apply startup actions to the last active browser.
+  if (IsShuttingDown(*profile_)) {
+    return;
+  }
 
   // It's possible for there to be no browser window, e.g. if someone
   // specified a non-sensical combination of options
@@ -317,6 +330,7 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::OpenTabsInBrowser(
   if (!profile_ && browser) {
     profile_ = browser->GetProfile();
   }
+  CHECK(profile_);
 
 #if BUILDFLAG(IS_LINUX)
   // Consume the stored token every time, so a later activation cannot reuse the
@@ -340,15 +354,6 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::OpenTabsInBrowser(
       !browser ||
       browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL;
   if (create_new_browser) {
-    CHECK(profile_);
-    // In some conditions a new browser object cannot be created. The most
-    // common reason for not being able to create browser is having this call
-    // when the browser process is shutting down. This can also fail if the
-    // passed profile is of a type that is not suitable for browser creation.
-    if (GetBrowserWindowCreationStatusForProfile(*profile_) !=
-        BrowserWindowInterface::CreationStatus::kOk) {
-      return nullptr;
-    }
     // Startup browsers are not counted as being created by a user_gesture
     // because of historical accident, even though the startup browser was
     // created in response to the user clicking on chrome. There was an
@@ -367,8 +372,12 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::OpenTabsInBrowser(
 
     browser = waap::CreateBrowserWindowAndRecordCreationSource(
         std::move(params), waap::NewWindowCreationSource::kLaunch);
+    if (!browser) {
+      return nullptr;
+    }
+  } else if (IsShuttingDown(*profile_)) {
+    return nullptr;
   }
-  CHECK(profile_);
 
   bool first_tab = true;
   bool process_headless_commands = headless::ShouldProcessHeadlessCommands();
@@ -552,7 +561,8 @@ void StartupBrowserCreatorImpl::DetermineURLsAndLaunch(
 
   // Return immediately if we start an async restore, since the remainder of
   // that process is self-contained.
-  if (MaybeAsyncRestore(tabs, process_startup, is_post_crash_launch)) {
+  if (MaybeAsyncRestore(tabs, process_startup, is_post_crash_launch) ||
+      IsShuttingDown(*profile_)) {
     return;
   }
   BrowserOpenBehaviorOptions behavior_options = 0;
@@ -743,17 +753,15 @@ bool StartupBrowserCreatorImpl::MaybeAsyncRestore(
   }
 
   // Note: there's no session service in incognito or guest mode.
-  if (!SessionServiceFactory::GetForProfileForSessionRestore(profile_)) {
+  SessionService* service =
+      SessionServiceFactory::GetForProfileForSessionRestore(profile_);
+  if (!service) {
     return false;
   }
 
-  bool restore_apps =
+  const bool restore_apps =
       ShouldRestoreApps(StartupBrowserCreator::WasRestarted(), profile_);
-  // Note: there's no session service in incognito or guest mode.
-  SessionService* service =
-      SessionServiceFactory::GetForProfileForSessionRestore(profile_);
-
-  return service && service->RestoreIfNecessary(tabs, restore_apps);
+  return service->RestoreIfNecessary(tabs, restore_apps);
 }
 
 BrowserWindowInterface* StartupBrowserCreatorImpl::RestoreOrCreateBrowser(
@@ -814,7 +822,7 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::RestoreOrCreateBrowser(
 
   // Now that a restore is no longer possible, it is safe to clear session
   // cookie/storage, unless this is a crash recovery.
-  if (!is_post_crash_launch) {
+  if (browser && !is_post_crash_launch) {
     profile_->GetDefaultStoragePartition()->DeleteStaleSessionData();
   }
 

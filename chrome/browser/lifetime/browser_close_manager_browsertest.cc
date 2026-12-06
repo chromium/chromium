@@ -60,6 +60,7 @@
 #include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
@@ -178,6 +179,7 @@ class TestBrowserCloseManager : public BrowserCloseManager {
   enum UserChoice {
     USER_CHOICE_USER_CANCELS_CLOSE,
     USER_CHOICE_USER_ALLOWS_CLOSE,
+    DIALOG_CLOSED_DURING_SHUTDOWN,
     NO_USER_CHOICE
   };
 
@@ -206,6 +208,12 @@ class TestBrowserCloseManager : public BrowserCloseManager {
       }
       case USER_CHOICE_USER_ALLOWS_CLOSE: {
         std::move(callback).Run(true);
+        break;
+      }
+      case DIALOG_CLOSED_DURING_SHUTDOWN: {
+        auto shutdown_type = browser_shutdown::SetShutdownTypeForTesting(
+            browser_shutdown::ShutdownType::kSilentExit);
+        std::move(callback).Run(false);
         break;
       }
     }
@@ -1071,6 +1079,24 @@ IN_PROC_BROWSER_TEST_F(BrowserCloseManagerBrowserTest, TestWithDownloads) {
   }
 }
 
+IN_PROC_BROWSER_TEST_F(BrowserCloseManagerBrowserTest,
+                       DownloadPromptClosedDuringShutdownDoesNotCancelQuit) {
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_NO_FATAL_FAILURE(CreateStalledDownload(browser()));
+
+  TestBrowserCloseManager::AttemptClose(
+      TestBrowserCloseManager::DIALOG_CLOSED_DURING_SHUTDOWN);
+  EXPECT_TRUE(browser_shutdown::IsTryingToQuit());
+  EXPECT_EQ(
+      url,
+      browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL());
+
+  TestBrowserCloseManager::AttemptClose(
+      TestBrowserCloseManager::USER_CHOICE_USER_ALLOWS_CLOSE);
+  WaitForAllBrowsersToClose();
+}
+
 // Test shutdown with a download in progress in an off-the-record profile.
 IN_PROC_BROWSER_TEST_F(BrowserCloseManagerBrowserTest,
                        TestWithOffTheRecordDownloads) {
@@ -1174,12 +1200,26 @@ IN_PROC_BROWSER_TEST_F(BrowserCloseManagerBrowserTest,
       CreateBrowser(other_profile_ptr);
   ui_test_utils::WaitUntilBrowserBecomeActive(other_profile_browser);
 
+  PrefService* download_profile_prefs = browser()->GetProfile()->GetPrefs();
   ASSERT_NO_FATAL_FAILURE(CreateStalledDownload(browser()));
   {
     ui_test_utils::BrowserDestroyedObserver observer(browser());
     browser()->GetWindow()->Close();
     observer.Wait();
   }
+
+  // Canceling the close must leave the download running even when its
+  // profile cannot open a window to display it.
+  download_profile_prefs->SetInteger(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      static_cast<int>(policy::IncognitoModeAvailability::kForced));
+  TestBrowserCloseManager::AttemptClose(
+      TestBrowserCloseManager::USER_CHOICE_USER_CANCELS_CLOSE);
+  EXPECT_FALSE(browser_shutdown::IsTryingToQuit());
+  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(1, DownloadCoreService::BlockingShutdownCountAllProfiles());
+  download_profile_prefs->ClearPref(
+      policy::policy_prefs::kIncognitoModeAvailability);
 
   // When the shutdown is cancelled, the downloads page should be opened in a
   // browser for that profile. Because there are no browsers for that profile, a

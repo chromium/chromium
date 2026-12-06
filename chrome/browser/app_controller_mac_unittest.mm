@@ -81,6 +81,24 @@ TestingProfile* g_profile_to_force_incognito_during_prompt = nullptr;
 
 @end
 
+@interface AppController (DownloadPromptTesting)
+- (BOOL)shouldQuitWithInProgressDownloads;
+@end
+
+@interface AppControllerShutdownDuringDownloadPrompt : NSObject
+- (BOOL)userWillWaitForInProgressDownloads:(int)downloadCount;
+@end
+
+@implementation AppControllerShutdownDuringDownloadPrompt
+
+- (BOOL)userWillWaitForInProgressDownloads:(int)downloadCount {
+  EXPECT_EQ(1, downloadCount);
+  TestingBrowserProcess::GetGlobal()->SetShuttingDown(true);
+  return YES;
+}
+
+@end
+
 @interface FakeBrowserWindow : NSWindow
 @end
 
@@ -663,11 +681,12 @@ TEST_F(AppControllerSafeProfileTest, LockedProfileReturnsNullptr) {
   EXPECT_EQ(future.Take(), nullptr);
 }
 
-TEST_F(AppControllerTest,
-       QuitWithInProgressDownloadsSkipsProfileBecomingUnsuitable) {
+namespace {
+
+void SetUpBlockingDownload(TestingProfile* profile) {
   auto* mock_dcs = static_cast<testing::NiceMock<MockDownloadCoreService>*>(
       DownloadCoreServiceFactory::GetInstance()->SetTestingFactoryAndUse(
-          profile_.get(),
+          profile,
           base::BindRepeating(
               [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
                 return std::make_unique<
@@ -681,7 +700,14 @@ TEST_F(AppControllerTest,
       std::make_unique<testing::NiceMock<content::MockDownloadManager>>();
   ON_CALL(*download_manager, BlockingShutdownCount())
       .WillByDefault(testing::Return(1));
-  profile_->SetDownloadManagerForTesting(std::move(download_manager));
+  profile->SetDownloadManagerForTesting(std::move(download_manager));
+}
+
+}  // namespace
+
+TEST_F(AppControllerTest,
+       QuitWithInProgressDownloadsSkipsProfileBecomingUnsuitable) {
+  ASSERT_NO_FATAL_FAILURE(SetUpBlockingDownload(profile_));
 
   g_in_progress_download_prompt_count = 0;
   g_profile_to_force_incognito_during_prompt = profile_.get();
@@ -699,6 +725,19 @@ TEST_F(AppControllerTest,
   EXPECT_EQ(1, g_in_progress_download_prompt_count);
   EXPECT_FALSE(browser_shutdown::IsTryingToQuit());
   EXPECT_TRUE(GlobalBrowserCollection::GetInstance()->IsEmpty());
+}
+
+TEST_F(AppControllerTest, QuitWhenProcessShutsDownDuringDownloadPrompt) {
+  ASSERT_NO_FATAL_FAILURE(SetUpBlockingDownload(profile_));
+  base::apple::ScopedObjCClassSwizzler swizzler(
+      [AppController class], [AppControllerShutdownDuringDownloadPrompt class],
+      @selector(userWillWaitForInProgressDownloads:));
+
+  EXPECT_TRUE(
+      [AppController.sharedController shouldQuitWithInProgressDownloads]);
+  EXPECT_FALSE(browser_shutdown::HasShutdownStarted());
+  EXPECT_TRUE(g_browser_process->IsShuttingDown());
+  TestingBrowserProcess::GetGlobal()->SetShuttingDown(false);
 }
 
 TEST_F(AppControllerTest, TabRestorerSkipsUnsuitableProfile) {
