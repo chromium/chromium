@@ -6,6 +6,7 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
+#include "components/tabs/public/tab_interface.h"
 
 OmniboxPopupTabSelectionListener::OmniboxPopupTabSelectionListener(
     base::WeakPtr<OmniboxPopupWebUIBaseContent> host,
