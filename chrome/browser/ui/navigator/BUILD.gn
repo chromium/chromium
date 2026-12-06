@@ -188,7 +188,9 @@ if (!is_android) {
     if (is_chromeos) {
       deps += [
         "//chrome/browser/ash/boca/on_task",
+        "//chrome/browser/ash/system_web_apps",
         "//chrome/browser/ui/ash/session",
+        "//chrome/browser/ui/ash/system_web_apps",
         "//chrome/browser/ui/chromeos/locked_state",
         "//components/account_id:test_support",
       ]

@@ -10,12 +10,17 @@
 #include "ash/shell.h"
 #include "ash/wm/window_pin_util.h"
 #include "base/command_line.h"
+#include "base/location.h"
+#include "base/one_shot_event.h"
+#include "base/run_loop.h"
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
 #include "chrome/browser/ash/login/chrome_restart_request.h"
 #include "chrome/browser/ash/login/test/device_state_mixin.h"
 #include "chrome/browser/ash/login/test/login_manager_mixin.h"
+#include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ash/session/session_controller_client_impl.h"
+#include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -42,6 +47,7 @@
 #include "content/public/test/browser_test.h"
 #include "ui/aura/window.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 
 namespace {
 
@@ -180,6 +186,210 @@ IN_PROC_BROWSER_TEST_P(BrowserNavigatorLockedTestChromeOS,
   EXPECT_EQ(
       kUrl,
       params.browser->GetTabStripModel()->GetActiveWebContents()->GetURL());
+}
+
+// Verifies that an unlocked browser cannot open a new popup or browser window
+// while another browser is in locked fullscreen, and can again once unlocked.
+IN_PROC_BROWSER_TEST_P(
+    BrowserNavigatorLockedTestChromeOS,
+    NewWindowBlockedFromUnlockedBrowserWhileAnotherBrowserIsLocked) {
+  BrowserWindowInterface* locked_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(locked_browser);
+  ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  aura::Window* locked_window = locked_browser->GetWindow()->GetNativeWindow();
+  PinWindow(locked_browser, locked_window, /*trusted=*/true);
+
+  const GURL kUrl(chrome::kChromeUIVersionURL);
+  {
+    NavigateParams popup_params(MakeNavigateParams(browser()));
+    popup_params.source_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    popup_params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+    popup_params.url = kUrl;
+    popup_params.window_features.always_on_top = true;
+    popup_params.window_action = NavigateParams::WindowAction::kShowWindow;
+    Navigate(&popup_params);
+    EXPECT_EQ(nullptr, popup_params.browser);
+    EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+  }
+
+  {
+    NavigateParams window_params(MakeNavigateParams(browser()));
+    window_params.disposition = ui::mojom::WindowOpenDisposition::kNewWindow;
+    window_params.url = kUrl;
+    window_params.window_action = NavigateParams::WindowAction::kShowWindow;
+    Navigate(&window_params);
+    EXPECT_EQ(nullptr, window_params.browser);
+    EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+  }
+
+  // A navigation with `params.browser == nullptr` whose `source_contents`
+  // belongs to the locked browser must also be blocked rather than routing to
+  // the unlocked browser.
+  {
+    NavigateParams source_contents_params(browser()->GetProfile(), kUrl,
+                                          ui::PAGE_TRANSITION_LINK);
+    source_contents_params.source_contents =
+        locked_browser->GetTabStripModel()->GetActiveWebContents();
+    source_contents_params.disposition =
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    source_contents_params.window_action =
+        NavigateParams::WindowAction::kShowWindow;
+    Navigate(&source_contents_params);
+    EXPECT_EQ(nullptr, source_contents_params.browser);
+    EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+    EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+    EXPECT_EQ(1, locked_browser->GetTabStripModel()->count());
+  }
+
+  UnpinWindow(locked_browser, locked_window);
+
+  NavigateParams unlocked_params(MakeNavigateParams(browser()));
+  unlocked_params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+  unlocked_params.url = kUrl;
+  unlocked_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  Navigate(&unlocked_params);
+  EXPECT_EQ(3u, GlobalBrowserCollection::GetInstance()->GetSize());
+  ASSERT_TRUE(unlocked_params.browser);
+  EXPECT_EQ(kUrl, unlocked_params.browser->GetTabStripModel()
+                      ->GetActiveWebContents()
+                      ->GetURL());
+}
+
+// Verifies that sourceless navigations cannot route into a locked browser or
+// create a new window via `CreateNormalBrowserForNavigation()` while any
+// browser is locked.
+IN_PROC_BROWSER_TEST_P(BrowserNavigatorLockedTestChromeOS,
+                       SourcelessNavigationBlockedWhileBrowserIsLocked) {
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  PinWindow(browser(), window, /*trusted=*/true);
+
+  const GURL kUrl(chrome::kChromeUIVersionURL);
+  {
+    NavigateParams params(browser()->GetProfile(), kUrl,
+                          ui::PAGE_TRANSITION_LINK);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.window_action = NavigateParams::WindowAction::kShowWindow;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+    EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+  }
+
+  // A sourceless navigation for a profile without an existing tabbed browser
+  // must not create a new window while another browser is locked.
+  Profile* otr_profile =
+      browser()->GetProfile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  {
+    NavigateParams params(otr_profile, kUrl, ui::PAGE_TRANSITION_LINK);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.window_action = NavigateParams::WindowAction::kShowWindow;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+  }
+
+  UnpinWindow(browser(), window);
+
+  NavigateParams unlocked_params(otr_profile, kUrl, ui::PAGE_TRANSITION_LINK);
+  unlocked_params.disposition =
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  unlocked_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  Navigate(&unlocked_params);
+  EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+  ASSERT_TRUE(unlocked_params.browser);
+  EXPECT_EQ(kUrl, unlocked_params.browser->GetTabStripModel()
+                      ->GetActiveWebContents()
+                      ->GetURL());
+}
+
+// Verifies that an Incognito-to-regular profile redirect in
+// `AdjustNavigateParamsForURL()` cannot target a locked browser.
+IN_PROC_BROWSER_TEST_P(BrowserNavigatorLockedTestChromeOS,
+                       IncognitoRedirectBlockedWhileBrowserIsLocked) {
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ASSERT_TRUE(incognito_browser);
+  ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  PinWindow(browser(), window, /*trusted=*/true);
+
+  const GURL kSettingsUrl(chrome::kChromeUISettingsURL);
+  {
+    NavigateParams params(MakeNavigateParams(incognito_browser));
+    params.disposition = ui::mojom::WindowOpenDisposition::kSingletonTab;
+    params.url = kSettingsUrl;
+    params.window_action = NavigateParams::WindowAction::kShowWindow;
+    params.path_behavior = NavigateParams::IGNORE_AND_NAVIGATE;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+    EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+    EXPECT_EQ(1, incognito_browser->GetTabStripModel()->count());
+  }
+
+  UnpinWindow(browser(), window);
+
+  NavigateParams unlocked_params(MakeNavigateParams(incognito_browser));
+  unlocked_params.disposition = ui::mojom::WindowOpenDisposition::kSingletonTab;
+  unlocked_params.url = kSettingsUrl;
+  unlocked_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  unlocked_params.path_behavior = NavigateParams::IGNORE_AND_NAVIGATE;
+  Navigate(&unlocked_params);
+  EXPECT_EQ(browser(), unlocked_params.browser);
+  EXPECT_EQ(2, browser()->GetTabStripModel()->count());
+  EXPECT_EQ(kSettingsUrl,
+            browser()->GetTabStripModel()->GetActiveWebContents()->GetURL());
+}
+
+// Verifies that System Web App launches are blocked while another browser is
+// locked, and proceed once unlocked.
+IN_PROC_BROWSER_TEST_P(BrowserNavigatorLockedTestChromeOS,
+                       SystemWebAppLaunchBlockedWhileAnotherBrowserIsLocked) {
+  ash::SystemWebAppManager::GetForTest(browser()->GetProfile())
+      ->InstallSystemAppsForTesting();
+  const GURL kOsSettingsUrl("chrome://os-settings");
+  ASSERT_TRUE(
+      ash::GetCapturingSystemAppForURL(browser()->GetProfile(), kOsSettingsUrl)
+          .has_value());
+
+  BrowserWindowInterface* locked_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(locked_browser);
+  ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  aura::Window* locked_window = locked_browser->GetWindow()->GetNativeWindow();
+  PinWindow(locked_browser, locked_window, /*trusted=*/true);
+
+  {
+    NavigateParams params(MakeNavigateParams(browser()));
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.url = kOsSettingsUrl;
+    params.window_action = NavigateParams::WindowAction::kShowWindow;
+    Navigate(&params);
+    EXPECT_EQ(nullptr, params.browser);
+    base::RunLoop run_loop;
+    ash::SystemWebAppManager::GetForTest(browser()->GetProfile())
+        ->on_apps_synchronized()
+        .Post(FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+    EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+  }
+
+  UnpinWindow(locked_browser, locked_window);
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  NavigateParams unlocked_params(MakeNavigateParams(browser()));
+  unlocked_params.disposition =
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  unlocked_params.url = kOsSettingsUrl;
+  unlocked_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  Navigate(&unlocked_params);
+  BrowserWindowInterface* swa_browser = browser_created_observer.Wait();
+  ASSERT_TRUE(swa_browser);
+  EXPECT_EQ(3u, GlobalBrowserCollection::GetInstance()->GetSize());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
