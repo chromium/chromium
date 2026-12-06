@@ -7015,6 +7015,13 @@
       depends_on: ["SpellCheckSupported"],
     },
     {
+      // Makes the spellcheck IDL getter follow the default spellcheck behavior
+      // (true-by-default for text inputs, textareas and editing hosts) instead
+      // of inheriting from every ancestor. See https://crbug.com/40866451
+      name: "SpellcheckIDLDefaultBehavior",
+      status: "stable",
+    },
+    {
       // Enabled by embedders that provide a spell checker. This reflects the
       // embedder's capability, not whether the user has spell checking turned
       // on. The "test" status also enables it wherever Blink test features are

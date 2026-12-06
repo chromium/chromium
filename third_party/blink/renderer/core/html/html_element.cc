@@ -113,6 +113,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_label_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_submit_button_behavior.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/forms/labels_node_list.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_bdi_element.h"
@@ -143,6 +144,7 @@
 #include "third_party/blink/renderer/core/mathml/mathml_element.h"
 #include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/overscroll/overscroll_area_tracker.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/spatial_navigation.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/paint/timing/container_timing.h"
@@ -222,6 +224,60 @@ bool IsEditableOrEditingHost(const Node& node) {
 }
 
 const WebFeature kNoWebFeature = static_cast<WebFeature>(0);
+
+// Implements the spellcheck IDL getter rules from
+// https://html.spec.whatwg.org/#concept-spellcheck-default: the value is the
+// element's own attribute state, else its default behavior (true-by-default
+// for text inputs, textareas and editing hosts; false-by-default for password
+// fields), else inherited from the parent element.
+bool SpellcheckIDLValue(const Element& start) {
+  if (!RuntimeEnabledFeatures::SpellcheckIDLDefaultBehaviorEnabled()) {
+    return start.IsSpellCheckingEnabled();
+  }
+  for (const Element* element = &start; element;
+       element = element->ParentOrShadowHostElement()) {
+    switch (element->GetSpellcheckAttributeState()) {
+      case kSpellcheckAttributeTrue:
+        return true;
+      case kSpellcheckAttributeFalse:
+        return false;
+      case kSpellcheckAttributeDefault:
+        break;
+    }
+    if (const auto* input = DynamicTo<HTMLInputElement>(element)) {
+      if (input->HasBeenPasswordField()) {
+        return false;
+      }
+      switch (input->FormControlType()) {
+        case mojom::blink::FormControlType::kInputText:
+        case mojom::blink::FormControlType::kInputSearch:
+        case mojom::blink::FormControlType::kInputUrl:
+        case mojom::blink::FormControlType::kInputTelephone:
+        case mojom::blink::FormControlType::kInputEmail:
+          return true;
+        default:
+          break;
+      }
+    } else if (IsA<HTMLTextAreaElement>(*element)) {
+      return true;
+    } else if (const auto* html = DynamicTo<HTMLElement>(element)) {
+      const ContentEditableType state = html->contentEditableNormalized();
+      if (state == ContentEditableType::kContentEditable ||
+          state == ContentEditableType::kPlaintextOnly) {
+        return true;
+      }
+    }
+  }
+  // The root element cannot be inherit-by-default; fall back to the user
+  // preference, matching the pre-existing behavior.
+  if (!start.GetDocument().GetPage()) {
+    return true;
+  }
+  return start.GetDocument()
+      .GetPage()
+      ->GetSettings()
+      .GetSpellCheckEnabledByDefault();
+}
 
 class PopoverCloseWatcherEventListener : public NativeEventListener {
  public:
@@ -3940,7 +3996,7 @@ void HTMLElement::setDraggable(bool value) {
 }
 
 bool HTMLElement::spellcheck() const {
-  return IsSpellCheckingEnabled();
+  return SpellcheckIDLValue(*this);
 }
 
 void HTMLElement::setSpellcheck(bool enable) {
