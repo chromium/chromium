@@ -213,7 +213,11 @@ void ExpectInstalled(UpdaterScope scope);
 // Installs the updater.
 void Install(UpdaterScope scope, const base::ListValue& switches);
 
-// Installs the updater and an app via the command line.
+// Installs the updater and an app via the command line. If
+// `wait_for_the_installer` is true, waits for the install to exit and expects
+// `expected_exit_code`. If `child_window_text_to_find` isn't empty, closes the
+// dialog that shows that text before waiting. That requires Windows,
+// `is_silent_install` false, and `wait_for_the_installer` true.
 void InstallUpdaterAndApp(UpdaterScope scope,
                           const std::string& app_id,
                           bool is_silent_install,

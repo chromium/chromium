@@ -6624,6 +6624,11 @@ INSTANTIATE_TEST_SUITE_P(
                     GetLocalizedStringF(IDS_TEXT_RESTART_COMPUTER_BASE, L"")),
                 {},
                 {},
+                /*always_launch_cmd=*/{},
+                /*tag=*/{},
+                // `ERROR_SUCCESS_REBOOT_REQUIRED` counts as a successful
+                // install.
+                /*expected_exit_code=*/kErrorOk,
             },
 
             // Interactive install via the command line,

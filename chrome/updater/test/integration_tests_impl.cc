@@ -674,7 +674,13 @@ void InstallUpdaterAndApp(UpdaterScope scope,
   } else {
 #if BUILDFLAG(IS_WIN)
     ASSERT_TRUE(wait_for_the_installer);
-    Run(scope, command_line, nullptr);
+    base::Process process;
+    ASSERT_NO_FATAL_FAILURE(
+        Run(scope, command_line, /*exit_code=*/nullptr,
+            [&process](const base::CommandLine& command_line) {
+              process = base::LaunchProcess(command_line, {});
+              return process.Duplicate();
+            }));
 
     std::u16string bundle_name;
     std::wstring lang;
@@ -685,9 +691,16 @@ void InstallUpdaterAndApp(UpdaterScope scope,
       bundle_name = base::UTF8ToUTF16(tag_args.bundle_name);
       lang = base::UTF8ToWide(tag_args.language);
     }
-    CloseInstallCompleteDialog(bundle_name, lang,
-                               base::UTF8ToWide(child_window_text_to_find),
-                               verify_app_logo_loaded);
+    ASSERT_NO_FATAL_FAILURE(CloseInstallCompleteDialog(
+        bundle_name, lang, base::UTF8ToWide(child_window_text_to_find),
+        verify_app_logo_loaded));
+
+    // The same timeout as `Run()` uses when it waits for the install.
+    const base::TimeDelta timeout = 2 * TestTimeouts::action_max_timeout();
+    int exit_code = -1;
+    ASSERT_TRUE(process.WaitForExitWithTimeout(timeout, &exit_code))
+        << "Process " << process.Pid() << " did not exit within " << timeout;
+    ASSERT_EQ(exit_code, expected_exit_code);
 #else
     ADD_FAILURE();
 #endif
