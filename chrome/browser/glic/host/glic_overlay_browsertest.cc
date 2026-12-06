@@ -13,7 +13,6 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
 #include "chrome/browser/glic/host/glic_overlay_ui.h"
-#include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/webui_url_constants.h"
@@ -68,7 +67,6 @@ IN_PROC_BROWSER_TEST_F(GlicOverlayBrowserTest,
   ASSERT_TRUE(contents);
   ASSERT_TRUE(contents->GetWebUI());
   EXPECT_TRUE(contents->GetWebUI()->GetController()->GetAs<GlicOverlayUI>());
-  EXPECT_FALSE(contents->GetWebUI()->GetController()->GetAs<GlicUI>());
 
   EXPECT_EQ(true, content::EvalJs(contents, kWaitForOverlayLoaded));
 }

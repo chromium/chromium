@@ -15,7 +15,6 @@
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -29,9 +28,6 @@ class Profile;
 class IdentityTestEnvironmentProfileAdaptor;
 namespace glic {
 class GlicKeyedService;
-namespace internal {
-class TestCookieSynchronizer;
-}  // namespace internal
 namespace prefs {
 enum class FreStatus;
 }  // namespace prefs
@@ -49,7 +45,8 @@ struct GlicTestEnvironmentConfig {
   bool force_signin_and_glic_capability = true;
   // The default FRE status saved to prefs after profile creation.
   std::optional<prefs::FreStatus> fre_status = prefs::FreStatus::kCompleted;
-  // If set, overrides the default result of cookie sync.
+  // TODO(b/534807813): Unused; remove once external callers stop setting this
+  // field (crrev.com/c/8887646).
   std::optional<bool> override_cookie_sync_result;
   // The hosted domain of the default account. Empty for consumer accounts.
   std::string default_account_hosted_domain;
@@ -167,15 +164,8 @@ class GlicTestEnvironmentService : public KeyedService {
   GlicKeyedService* GetService();
   void SetModelExecutionCapability(bool enabled);
 
-  // Glic syncs sign-in cookies to the webview before showing the window. By
-  // default, this class replaces this step with an immediately fake success.
-  // Change the result of this operation here.
-  void SetResultForFutureCookieSync(bool result);
-
  private:
   raw_ptr<Profile> profile_;
-  // Null during teardown.
-  base::WeakPtr<internal::TestCookieSynchronizer> cookie_synchronizer_;
 };
 
 // For testing Glic in unit tests.

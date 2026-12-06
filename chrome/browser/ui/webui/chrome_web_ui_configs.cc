@@ -10,7 +10,7 @@
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals_ui.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_ui.h"
-#include "chrome/browser/glic/host/glic_ui.h"
+#include "chrome/browser/glic/host/glic_ui_config.h"
 #include "chrome/browser/optimization_guide/optimization_guide_internals_ui.h"
 #include "chrome/browser/ttc/core/buildflags.h"
 #include "chrome/browser/ui/webui/about/about_ui.h"

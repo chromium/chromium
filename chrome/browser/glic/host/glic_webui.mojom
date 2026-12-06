@@ -4,12 +4,6 @@
 
 module glic.mojom;
 
-import "chrome/browser/glic/host/glic.mojom";
-import "chrome/common/glic_enums.mojom";
-import "mojo/public/mojom/base/time.mojom";
-import "ui/gfx/geometry/mojom/geometry.mojom";
-import "url/mojom/url.mojom";
-
 // LINT.IfChange(ProfileReadyState)
 // The ready state of the profile.
 enum ProfileReadyState {
@@ -31,43 +25,15 @@ enum ProfileReadyState {
 
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicProfileReadyState)
 
-// Directions for adjusting the zoom level of the WebUI page's hosted webview.
+// Directions for adjusting the zoom level of the Glic client.
 enum ZoomAction {
   kZoomIn,
   kZoomOut,
   kReset,
 };
 
-// A minimal interface for the initial handshake.
-interface PreloadPage {
-  // The one and only method needed to unblock the frontend.
-  SetProfileReadyState(ProfileReadyState ready_state);
-
-  // Notifies the page when the guest frame starts a navigation.
-  OnGuestNavigationStarted();
-
-  // Notifies the page when the guest frame commits a navigation or when a
-  // primary main frame navigation is blocked before commit.
-  OnGuestNavigated(url.mojom.Url url,
-                   bool is_api_allowed,
-                   GuestPageType page_type,
-                   bool is_initial_commit);
-
-  // Notifies the page when the guest main page is ready to display before the
-  // web client initializes (when kGlicShowLoaderUntilMainPageOnload is
-  // enabled).
-  OnGuestMainPageLoaded();
-
-  // Notifies the page when the guest process terminates unexpectedly, and
-  // why.
-  OnGuestProcessGone(ClientLoadErrorReason reason);
-
-  // Notifies the page when the web client state changes.
-  WebClientStateChanged(WebClientState state);
-};
-
 // LINT.IfChange(WebClientState)
-// State of the web client running inside the webview.
+// State of the web client.
 enum WebClientState {
   kUninitialized,
   // The web client has been created, but not initialized.
@@ -107,80 +73,6 @@ enum GuestPageType {
   // The navigation was cancelled before commit because it requires interactive
   // sign-in in a browser tab (e.g. Workforce Identity Auth Portal).
   kSignInRequired = 10,
-};
-
-// Functions provided by the WebUI page.
-interface Page {
-  // Called before the page is shown.
-  //
-  // Sending this withdraws whatever the page last reported through
-  // `OnClientLoadFailed()`: the page retries most failures when it is shown,
-  // and the browser must not act on a verdict that the page is about to
-  // reconsider. A page that does not retry its current failure must report it
-  // again, through `OnClientLoadFailed(error_reason)`, in response to this
-  // call.
-  IntentToShow();
-
-  // Waits for the page to finish loading, or returns immediately if loading
-  // has already succeeded or failed. `error_reason` carries the active failure
-  // cause (`kUnknown` when no more specific cause applies, such as
-  // `kGuestError`) if the page reached a failure state it will not leave
-  // without being reloaded, and is null if loading succeeded.
-  WaitForLoad() => (ClientLoadErrorReason? error_reason);
-
-  // TODO(crbug.com/454120908): Remove this method after WebContents warming is
-  // rolled out.
-  // Called any time the ready state of the profile changes.
-  // `ready_state` = `GlicEnabling::GetProfileReadyState()`.
-  SetProfileReadyState(ProfileReadyState ready_state);
-
-  // Called to inform the page of the UI surface it is being rendered in.
-  UpdatePageState(PanelStateKind panelStateKind);
-
-  // Notifies the page when the web client ready state changes.
-  ClientReadyStateChanged(bool ready);
-
-  // Called when the page is adopted by an instance that was created while a
-  // provider change was pending. The page shows the relaunch panel instead of
-  // the client, which may already be loaded if the page was warmed.
-  // `prior_user` is whether the user had already used the latched provider,
-  // which picks the panel's copy.
-  ShowPendingProviderChange(bool prior_user);
-
-  // Called when the page is adopted by an instance that has a provider switch
-  // to tell the user about. The page shows the provider switch notice instead
-  // of the client until the user continues.
-  ShowProviderSwitchNotice();
-
-  // Called when the provider switch notice was acknowledged elsewhere, e.g. in
-  // another instance. The page loads the client if it's showing the notice.
-  HideProviderSwitchNotice();
-
-  // Notifies the page to adjust the zoom level of its hosted webview.
-  Zoom(ZoomAction action);
-};
-
-// Page handler for pre-loading tasks.
-interface GlicPreloadHandler {
-  // Prepare the webview for loading the client. Sync Google account sign-in
-  // cookies to the webview, if necessary, so that it can sign-in automatically.
-  // If this returns an error, the web client cannot be created.
-  PrepareForClient() => (PrepareForClientResult result);
-};
-
-// Factory for GlicPreloadHandler used in chrome://glic.
-interface GlicPreloadHandlerFactory {
-  // Creates the GlicPreloadHandler for chrome://glic.
-  CreatePreloadHandler(pending_receiver<GlicPreloadHandler> receiver,
-                       pending_remote<PreloadPage> page);
-};
-
-// Factory for PageHandler used in chrome://glic.
-interface PageHandlerFactory {
-  // Creates the PageHandler for chrome://glic.
-  CreatePageHandler(
-      pending_receiver<PageHandler> receiver, pending_remote<Page> page)
-      => (string instance_id);
 };
 
 // It is used in the Glic.PanelWebUiState.FinishState histogram.
@@ -226,152 +118,11 @@ enum WebUiState {
   // web client to initialize, or until `kMaxWaitTimeMs` timeout is reached.
   kGuestLoaded = 16,
   // Provider change panel is displayed; the configured provider differs from
-  // the one latched for the profile. Only Gemini to GEiC is possible here:
-  // GEiC profiles use the NoWebview overlay, not this WebUI.
+  // the one latched for the profile.
   kPendingProviderChangeGeminiToGeic = 17,
   // Provider switch notice is displayed; the provider was switched for the
-  // user since they last used Glic. Only GEiC to Gemini is possible here:
-  // GEiC profiles use the NoWebview overlay, not this WebUI.
+  // user since they last used Glic.
   kProviderSwitchNoticeGeicToGemini = 18,
 };
 
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:WebUiState)
-
-// Why the Glic client failed to load, as reported by the host page through
-// NotifyClientLoadError(). Where WebUiState says which panel is on screen,
-// this says what went wrong; several causes below share a single panel.
-//
-// This is a wire format only. GlicPageHandler translates it into
-// glic::ClientLoadErrorReason, which is the browser-side vocabulary and the
-// enum that is actually recorded; see
-// //chrome/browser/glic/glic_enums.h:ClientLoadErrorReason for what the values
-// mean. Causes that exist only in the GlicNoWebview world do not belong here,
-// because the overlay reports to the browser in-process and needs no wire
-// type.
-//
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-[Stable, Extensible]
-enum ClientLoadErrorReason {
-  [Default] kUnknown = 0,
-  kUnavailable = 1,
-  kIneligibleAccount = 2,
-  kLocationMismatch = 3,
-  kDisabledByAdmin = 4,
-  kOffline = 5,
-  kSignIn = 6,
-  kCookieSyncFailed = 7,
-  kGuestLoadFailed = 8,
-  kGuestProcessGone = 9,
-  kClientError = 10,
-  kClientLoadTimeout = 11,
-  kWarmedTimeout = 12,
-  [MinVersion=1] kGuestOriginBlocked = 13,
-  [MinVersion=1] kGuestApiNotAllowed = 14,
-  [MinVersion=2] kPendingProviderChange = 15,
-  [MinVersion=3] kGuestHttpClientError = 16,
-  [MinVersion=3] kGuestHttpServerError = 17,
-  [MinVersion=4] kGuestProcessCrashed = 18,
-  [MinVersion=4] kGuestProcessKilled = 19,
-  [MinVersion=4] kGuestProcessOom = 20,
-  [MinVersion=4] kGuestProcessLaunchFailed = 21,
-  [MinVersion=4] kGuestProcessIntegrityFailure = 22,
-  [MinVersion=5] kProviderSwitchNotice = 23,
-};
-
-// The result of `PrepareForClient()`.
-enum PrepareForClientResult {
-  // Ready to load the web client.
-  kSuccess,
-  // An unknown error occurred while resyncing cookies.
-  kErrorResyncingCookies,
-  // The account state is paused, and requires sign in.
-  kRequiresSignIn,
-};
-
-enum HelpCenterTopic {
-  kLocationMismatch,
-  kIneligibleAccount,
-};
-
-// Page handler for the glic WebUI, implemented by the browser.
-interface PageHandler {
-  // TODO(crbug.com/454120908): Remove this method after WebContents warming is
-  // rolled out.
-  // Prepare the webview for loading the client. Sync Google account sign-in
-  // cookies to the webview, if necessary, so that it can sign-in automatically.
-  // If this returns an error, the web client cannot be created.
-  PrepareForClient() => (PrepareForClientResult result);
-
-  // Called whenever the webview mainframe commits.
-  WebviewCommitted(url.mojom.Url url);
-
-  // Opens a link in a popup window.
-  OpenLinkInPopup(url.mojom.Url url, int32 popup_width, int32 popup_height);
-
-  // Opens a link in a new tab.
-  OpenLinkInNewTab(url.mojom.Url url);
-
-  // Notifies the host that the zoom level of the webview has changed.
-  OnZoomLevelChange(double zoom_factor);
-
-  // Returns whether geolocation permission request from the webview should be
-  // allowed.
-  ShouldAllowGeolocationPermissionRequest() => (bool is_allowed);
-
-  // Closes the Glic panel.
-  ClosePanel() => ();
-
-  // Opens a help center topic and closes the Glic panel.
-  OpenHelpCenterTopicAndClosePanel(HelpCenterTopic topic);
-
-  // Opens the profile picker, and closes the Glic panel.
-  OpenProfilePickerAndClosePanel();
-
-  // Opens the disabled by admin link, and closes the Glic panel.
-  OpenDisabledByAdminLinkAndClosePanel();
-
-  // Opens the sign-in page, and closes the Glic panel.
-  SignInAndClosePanel();
-
-  // Relaunches Chrome to apply a pending provider change, if one is still
-  // pending.
-  RelaunchForProviderChange();
-
-  // Records that the user acknowledged the provider switch notice, if this
-  // host has one; no-op otherwise. The page then loads the client itself.
-  AcknowledgeProviderSwitchNotice();
-
-  // Resize the widget hosting the WebUI to the given size.
-  // If `duration` is 0 or less, instantly resize, otherwise run an animation.
-  ResizeWidget(gfx.mojom.Size size, mojo_base.mojom.TimeDelta duration) => ();
-
-  // Notifies the PageHandler that the state of the WebUI has changed.
-  OnWebUiStateChanged(WebUiState new_state);
-
-  // Notifies the PageHandler that the client failed to become usable, and why.
-  //
-  // This is reported separately from `OnWebUiStateChanged()` on purpose. The
-  // WebUI state describes which panel is on screen; `reason` describes what
-  // actually went wrong, which several distinct causes currently collapse
-  // into a single kError state. Keeping it separate also means the browser
-  // has one handler for client errors that works unchanged in the
-  // GlicNoWebview world, where this page does not exist.
-  NotifyClientLoadError(ClientLoadErrorReason reason);
-
-  // Notifies the PageHandler whether the client is stuck in a failure state,
-  // i.e. one it will not leave unless it is reloaded.
-  //
-  // Only failure is reported, because only failure is the page's to report.
-  // The client is usable exactly when it is connected and responsive, which
-  // the browser already knows; what it cannot see is whether a client that is
-  // not connected is still on its way or has given up.
-  //
-  // Unlike `NotifyClientLoadError()`, which reports the cause of one
-  // user-visible failure so it can be recorded, this is the current state
-  // (including while hidden) and exists to drive browser-side waits on the
-  // client. `error_reason` carries the active failure cause when the page has
-  // failed (`kUnknown` when no more specific cause applies, such as
-  // `kGuestError`) and is null otherwise.
-  OnClientLoadFailed(ClientLoadErrorReason? error_reason);
-};
