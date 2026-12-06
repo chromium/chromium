@@ -4,7 +4,10 @@
 
 #include "ash/public/cpp/ambient/ambient_ui_model.h"
 
+#include <ostream>
+
 #include "base/check_op.h"
+#include "base/time/time.h"
 
 namespace ash {
 

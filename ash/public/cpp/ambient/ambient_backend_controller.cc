@@ -4,8 +4,7 @@
 
 #include "ash/public/cpp/ambient/ambient_backend_controller.h"
 
-#include <utility>
-
+#include "ash/public/cpp/ambient/weather_info.h"
 #include "base/check_op.h"
 
 namespace ash {

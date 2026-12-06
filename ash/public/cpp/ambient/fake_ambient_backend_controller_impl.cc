@@ -7,14 +7,20 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
+#include "ash/constants/ambient_video.h"
 #include "ash/public/cpp/ambient/ambient_backend_controller.h"
 #include "ash/public/cpp/ambient/common/ambient_settings.h"
+#include "ash/public/cpp/ambient/proto/photo_cache_entry.pb.h"
+#include "ash/public/cpp/ambient/weather_info.h"
 #include "ash/webui/personalization_app/mojom/personalization_app.mojom-shared.h"
-#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
