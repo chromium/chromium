@@ -5,6 +5,7 @@
 import '../cr_shared_vars.css.js';
 
 import {assert, assertNotReachedCase} from '//resources/js/assert.js';
+import {EventTracker} from '//resources/js/event_tracker.js';
 import {FocusOutlineManager} from '//resources/js/focus_outline_manager.js';
 import {FocusRow} from '//resources/js/focus_row.js';
 import {focusWithoutInk} from '//resources/js/focus_without_ink.js';
@@ -184,6 +185,11 @@ export class CrActionMenuElement extends CrLitElement {
       // focus moves outside the menu.
       autoCloseOnFocusout: {type: Boolean},
 
+      // Setting this flag keeps the menu open when the host window resizes,
+      // e.g. for hosts that resize their own window to make room for the
+      // menu. Such hosts are responsible for repositioning the menu.
+      keepOpenOnResize: {type: Boolean},
+
       open: {
         type: Boolean,
         notify: true,
@@ -211,6 +217,7 @@ export class CrActionMenuElement extends CrLitElement {
   accessor accessibilityLabel: string|undefined;
   accessor autoReposition: boolean = false;
   accessor autoCloseOnFocusout: boolean = false;
+  accessor keepOpenOnResize: boolean = false;
   accessor open: boolean = false;
   accessor roleDescription: string|undefined;
   accessor nonModal: boolean = false;
@@ -242,7 +249,8 @@ export class CrActionMenuElement extends CrLitElement {
     return true;
   }
 
-  private boundClose_: (() => void)|null = null;
+  // Tracks the listeners added on `window` while the menu is open.
+  private windowEventTracker_: EventTracker = new EventTracker();
   private resizeObserver_: ResizeObserver|null = null;
   private hasMousemoveListener_: boolean = false;
   private anchorElement_: HTMLElement|null = null;
@@ -300,8 +308,7 @@ export class CrActionMenuElement extends CrLitElement {
   }
 
   private removeListeners_() {
-    window.removeEventListener('resize', this.boundClose_!);
-    window.removeEventListener('popstate', this.boundClose_!);
+    this.windowEventTracker_.removeAll();
 
     if (this.resizeObserver_) {
       this.resizeObserver_.disconnect();
@@ -661,13 +668,24 @@ export class CrActionMenuElement extends CrLitElement {
     }
   }
 
+  // Not `close()` itself: listeners would pass the event as its
+  // `unboundedAlreadyDismissed` argument.
+  private onWindowPopstate_() {
+    this.close();
+  }
+
+  private onWindowResize_() {
+    if (!this.keepOpenOnResize) {
+      this.close();
+    }
+  }
+
   private addListeners_() {
-    this.boundClose_ = this.boundClose_ || (() => {
-                         if (this.$.dialog.open) {
-                           this.close();
-                         }
-                       });
-    window.addEventListener('popstate', this.boundClose_);
+    // The menu may be shown again while open, e.g. to place it again. Don't
+    // add the listeners or the resize observer twice.
+    this.removeListeners_();
+    this.windowEventTracker_.add(
+        window, 'popstate', this.onWindowPopstate_.bind(this));
     if (this.useUnbounded_) {
       // Unbounded menus stay open across host window/zoom resizes, and Blink
       // CSS anchor positioning automatically repositions and flips the dialog
@@ -675,7 +693,8 @@ export class CrActionMenuElement extends CrLitElement {
       // ResizeObserver.
       return;
     }
-    window.addEventListener('resize', this.boundClose_);
+    this.windowEventTracker_.add(
+        window, 'resize', this.onWindowResize_.bind(this));
 
     if (this.autoReposition) {
       this.resizeObserver_ = new ResizeObserver(() => {

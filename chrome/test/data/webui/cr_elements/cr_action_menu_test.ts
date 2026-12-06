@@ -266,6 +266,43 @@ suite('CrActionMenu', function() {
     assertFalse(dialog.open);
   });
 
+  test('keepOpenOnResize keeps menu open on resize', function() {
+    menu.keepOpenOnResize = true;
+    menu.showAt(dots);
+    assertTrue(dialog.open);
+
+    window.dispatchEvent(new CustomEvent('resize'));
+    assertTrue(dialog.open);
+
+    // Still closes on popstate.
+    window.dispatchEvent(new CustomEvent('popstate'));
+    assertFalse(dialog.open);
+
+    menu.keepOpenOnResize = false;
+    menu.showAt(dots);
+    assertTrue(dialog.open);
+    window.dispatchEvent(new CustomEvent('resize'));
+    assertFalse(dialog.open);
+  });
+
+  test('showing again while open observes the size only once', async () => {
+    menu.autoReposition = true;
+    menu.showAt(dots);
+    menu.showAt(dots);
+    assertTrue(dialog.open);
+    // Let the initial observations run.
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+
+    let repositioned = 0;
+    menu.addEventListener('cr-action-menu-repositioned', () => repositioned++);
+    dialog.style.minHeight = `${dialog.offsetHeight + 50}px`;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertEquals(1, repositioned);
+    menu.close();
+  });
+
   test('close on popstate', function() {
     menu.showAt(dots);
     assertTrue(dialog.open);
