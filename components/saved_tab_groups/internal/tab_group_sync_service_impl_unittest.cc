@@ -633,7 +633,7 @@ TEST_F(TabGroupSyncServiceImplTest, RemoveGroupBySyncId) {
 TEST_F(TabGroupSyncServiceImplTest, UpdateVisualData) {
   base::HistogramTester histogram_tester;
   tab_groups::TabGroupVisualData visual_data = test::CreateTabGroupVisualData();
-  tab_group_sync_service_->UpdateVisualData(local_group_id_1_, &visual_data);
+  tab_group_sync_service_->UpdateVisualData(local_group_id_1_, visual_data);
 
   auto group = tab_group_sync_service_->GetGroup(local_group_id_1_);
   EXPECT_TRUE(group.has_value());
@@ -655,7 +655,7 @@ TEST_F(TabGroupSyncServiceImplTest,
   EXPECT_CALL(*mock_shared_processor(), TrackedGaiaId())
       .WillOnce(Return(GaiaId("new_gaia_id")));
   tab_groups::TabGroupVisualData visual_data = test::CreateTabGroupVisualData();
-  tab_group_sync_service_->UpdateVisualData(local_group_id_1_, &visual_data);
+  tab_group_sync_service_->UpdateVisualData(local_group_id_1_, visual_data);
 
   std::optional<SavedTabGroup> group =
       tab_group_sync_service_->GetGroup(local_group_id_1_);
@@ -1475,7 +1475,7 @@ TEST_F(TabGroupSyncServiceImplTest,
   EXPECT_CALL(*observer_, OnTabGroupUpdated(UuidEq(shared_group_id),
                                             Eq(TriggerSource::REMOTE)))
       .Times(1);
-  model_->UpdatedVisualDataFromSync(shared_group_id, &visual_data);
+  model_->UpdatedVisualDataFromSync(shared_group_id, visual_data);
   WaitForPostedTasks();
 
   EXPECT_TRUE(tab->last_seen_time().has_value());
@@ -1639,7 +1639,7 @@ TEST_F(TabGroupSyncServiceImplTest,
   EXPECT_CALL(*observer_, OnTabGroupUpdated(UuidEq(group_4.saved_guid()),
                                             Eq(TriggerSource::REMOTE)))
       .Times(0);
-  model_->UpdatedVisualDataFromSync(group_4.saved_guid(), &visual_data);
+  model_->UpdatedVisualDataFromSync(group_4.saved_guid(), visual_data);
 
   // Make the collaboration available for group 4. Observer will be notified.
   EXPECT_CALL(*observer_, OnTabGroupAdded(UuidEq(group_4.saved_guid()),
@@ -1694,7 +1694,7 @@ TEST_F(TabGroupSyncServiceImplTest, OnTabGroupUpdatedFromRemoteSource) {
       .Times(0);
 
   // Verify that the observers are posted instead of directly notifying.
-  model_->UpdatedVisualDataFromSync(group_1_.saved_guid(), &visual_data);
+  model_->UpdatedVisualDataFromSync(group_1_.saved_guid(), visual_data);
 
   Sequence s;
   EXPECT_CALL(*observer_,
@@ -1717,7 +1717,7 @@ TEST_F(TabGroupSyncServiceImplTest, OnTabGroupUpdatedFromLocalSource) {
 
   // Verify that the observers are posted instead of directly notifying.
   model_->UpdateVisualDataLocally(group_1_.local_group_id().value(),
-                                  &visual_data);
+                                  visual_data);
   EXPECT_CALL(*observer_, OnTabGroupUpdated(UuidEq(group_1_.saved_guid()),
                                             Eq(TriggerSource::LOCAL)))
       .Times(1);
@@ -1842,7 +1842,7 @@ TEST_F(TabGroupSyncServiceImplTest,
               OnTabGroupUpdated(UuidEq(group_id), Eq(TriggerSource::REMOTE)))
       .Times(0);
   TabGroupVisualData visual_data = test::CreateTabGroupVisualData();
-  model_->UpdatedVisualDataFromSync(group_id, &visual_data);
+  model_->UpdatedVisualDataFromSync(group_id, visual_data);
   WaitForPostedTasks();
 
   // Add a tab to the group. Observers will be notified as an Add event.
@@ -1864,7 +1864,7 @@ TEST_F(TabGroupSyncServiceImplTest,
   EXPECT_CALL(*observer_,
               OnTabGroupUpdated(UuidEq(group_id), Eq(TriggerSource::REMOTE)))
       .Times(1);
-  model_->UpdatedVisualDataFromSync(group_id, &visual_data);
+  model_->UpdatedVisualDataFromSync(group_id, visual_data);
   WaitForPostedTasks();
 }
 

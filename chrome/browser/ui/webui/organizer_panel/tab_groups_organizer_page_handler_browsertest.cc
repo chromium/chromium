@@ -305,7 +305,7 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
 
   tab_groups::TabGroupVisualData visual_data(u"Updated Title",
                                              tab_groups::TabGroupColorId::kRed);
-  service->UpdateVisualData(local_id, &visual_data);
+  service->UpdateVisualData(local_id, visual_data);
   page.WaitForTabGroupUpdated();
 
   ASSERT_EQ(1u, page.updated_groups().size());

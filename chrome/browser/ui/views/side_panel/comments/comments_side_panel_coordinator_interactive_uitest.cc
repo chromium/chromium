@@ -60,7 +60,7 @@ class CommentsSidePanelCoordinatorInteractiveUiTest
         browser()->GetTabStripModel()->AddToNewGroup({0});
     tab_groups::TabGroupVisualData updates(std::u16string(title),
                                            tab_groups::TabGroupColorId::kGrey);
-    tab_group_sync_service()->UpdateVisualData(group_id, &updates);
+    tab_group_sync_service()->UpdateVisualData(group_id, updates);
     return group_id;
   }
 
@@ -221,11 +221,11 @@ IN_PROC_BROWSER_TEST_F(CommentsSidePanelCoordinatorInteractiveUiTest,
 
         // Trigger observers to fire by updating the group's visual data.
         tab_group_sync_service()->UpdateVisualData(group_id,
-                                                   browser()
-                                                       ->GetTabStripModel()
-                                                       ->group_model()
-                                                       ->GetTabGroup(group_id)
-                                                       ->visual_data());
+                                                   *browser()
+                                                        ->GetTabStripModel()
+                                                        ->group_model()
+                                                        ->GetTabGroup(group_id)
+                                                        ->visual_data());
       }),
       WaitForShow(kSharedTabGroupCommentsActionElementId),
       // Unshare the group.
@@ -240,11 +240,11 @@ IN_PROC_BROWSER_TEST_F(CommentsSidePanelCoordinatorInteractiveUiTest,
 
         // Trigger observers to fire by updating the group's visual data.
         tab_group_sync_service()->UpdateVisualData(group_id,
-                                                   browser()
-                                                       ->GetTabStripModel()
-                                                       ->group_model()
-                                                       ->GetTabGroup(group_id)
-                                                       ->visual_data());
+                                                   *browser()
+                                                        ->GetTabStripModel()
+                                                        ->group_model()
+                                                        ->GetTabGroup(group_id)
+                                                        ->visual_data());
       }),
       WaitForHide(kSharedTabGroupCommentsActionElementId));
 }

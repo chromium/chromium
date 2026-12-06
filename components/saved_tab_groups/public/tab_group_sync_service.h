@@ -175,7 +175,7 @@ class TabGroupSyncService : public KeyedService, public base::SupportsUserData {
   virtual void RemoveGroup(const base::Uuid& sync_id) = 0;
   virtual void UpdateVisualData(
       const LocalTabGroupID local_group_id,
-      const tab_groups::TabGroupVisualData* visual_data) = 0;
+      const tab_groups::TabGroupVisualData& visual_data) = 0;
   // Updates the pinned state of the group when `is_pinned` is provided.
   // Updates the index of the group when `new_index` is provided.
   virtual void UpdateGroupPosition(const base::Uuid& sync_id,

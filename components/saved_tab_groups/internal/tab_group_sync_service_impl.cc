@@ -461,7 +461,7 @@ void TabGroupSyncServiceImpl::RemoveGroup(const base::Uuid& sync_id) {
 
 void TabGroupSyncServiceImpl::UpdateVisualData(
     const LocalTabGroupID local_group_id,
-    const tab_groups::TabGroupVisualData* visual_data) {
+    const tab_groups::TabGroupVisualData& visual_data) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   VLOG(2) << __func__;
   model_->UpdateVisualDataLocally(local_group_id, visual_data);

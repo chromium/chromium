@@ -95,7 +95,7 @@ TEST_F(SavedTabGroupStatsTest, RecordTabGroupVisualsMetrics) {
   tab_groups::TabGroupVisualData visual_data(u"Title",
                                              tab_groups::TabGroupColorId::kBlue,
                                              /*is_collapsed=*/false);
-  RecordTabGroupVisualsMetrics(&visual_data);
+  RecordTabGroupVisualsMetrics(visual_data);
   histogram_tester_.ExpectUniqueSample("TabGroups.Sync.TabGroupTitleLength", 5,
                                        1);
 }

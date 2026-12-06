@@ -91,7 +91,7 @@ class SavedTabGroupModel {
   void RemovedLocally(const base::Uuid& id);
   void UpdateVisualDataLocally(
       const LocalTabGroupID local_group_id,
-      const tab_groups::TabGroupVisualData* visual_data);
+      const tab_groups::TabGroupVisualData& visual_data);
 
   // Does not notify observers or create a deep copy. Rather this directly sets
   // the collaboration_id on the group. It is up to callers to ensure the
@@ -116,10 +116,10 @@ class SavedTabGroupModel {
   void RemovedFromSync(const base::Uuid& id);
   void UpdatedVisualDataFromSync(
       const LocalTabGroupID local_group_id,
-      const tab_groups::TabGroupVisualData* visual_data);
+      const tab_groups::TabGroupVisualData& visual_data);
   void UpdatedVisualDataFromSync(
       const base::Uuid& id,
-      const tab_groups::TabGroupVisualData* visual_data);
+      const tab_groups::TabGroupVisualData& visual_data);
 
   const SavedTabGroup* GetGroupContainingTab(
       const base::Uuid& saved_tab_guid) const;
@@ -296,7 +296,7 @@ class SavedTabGroupModel {
   // Implementations of CRUD operations.
   SavedTabGroup RemoveImpl(size_t index);
   void UpdateVisualDataImpl(int index,
-                            const tab_groups::TabGroupVisualData* visual_data);
+                            const tab_groups::TabGroupVisualData& visual_data);
 
   // Pending NTP related operations. Pending NTP is a placeholder NTP
   // automatically created when a group from sync reaches zero-tabs state to

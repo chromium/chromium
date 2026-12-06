@@ -1208,7 +1208,7 @@ TEST_F(SavedTabGroupSyncBridgeTest, UpdateGroupLocally) {
   tab_groups::TabGroupVisualData visual_data(
       u"New Title", tab_groups::TabGroupColorId::kYellow);
   saved_tab_group_model_.UpdateVisualDataLocally(group.local_group_id().value(),
-                                                 &visual_data);
+                                                 visual_data);
 }
 
 // Verify duplicate tab added from sync is merged with the correct tab and not
@@ -2017,7 +2017,7 @@ TEST_F(SavedTabGroupSyncBridgeTest, ShouldPopulateUnknownFieldsOnLocalChanges) {
       Put(_, Pointee(EntityDataHasGroupUnsupportedFields("extra_field")), _));
   tab_groups::TabGroupVisualData visual_data(
       u"new title", tab_groups::TabGroupColorId::kYellow);
-  model()->UpdateVisualDataLocally(local_tab_group_id, &visual_data);
+  model()->UpdateVisualDataLocally(local_tab_group_id, visual_data);
 }
 
 }  // namespace tab_groups

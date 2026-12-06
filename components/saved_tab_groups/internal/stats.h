@@ -101,7 +101,7 @@ void RecordParsedSavedTabGroupDataCount(int parsed_entries_count,
 
 // Records metrics related to tab group creation dialog.
 void RecordTabGroupVisualsMetrics(
-    const tab_groups::TabGroupVisualData* visual_data);
+    const tab_groups::TabGroupVisualData& visual_data);
 
 // Records the result of loading SharedTabGroupData from disk.
 void RecordSharedTabGroupDataLoadFromDiskResult(

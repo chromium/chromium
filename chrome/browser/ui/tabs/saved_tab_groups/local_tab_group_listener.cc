@@ -8,7 +8,6 @@
 
 #include "base/feature_list.h"
 #include "base/token.h"
-#include "base/types/optional_util.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_utils.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -94,12 +93,12 @@ void LocalTabGroupListener::UpdateVisualDataFromLocal(
     return;
   }
 
-  if (visual_change->old_visuals == visual_change->new_visuals) {
+  if (!visual_change->new_visuals.has_value() ||
+      visual_change->old_visuals == visual_change->new_visuals) {
     return;
   }
 
-  service_->UpdateVisualData(local_id_,
-                             base::OptionalToPtr(visual_change->new_visuals));
+  service_->UpdateVisualData(local_id_, *visual_change->new_visuals);
 }
 
 void LocalTabGroupListener::AddTabFromLocal(

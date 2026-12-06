@@ -538,8 +538,7 @@ TEST_F(TabGroupLocalUpdateObserverTest, UpdateVisualData) {
   TabGroupVisualData visual_data(u"Updated Group Name",
                                  tab_groups::TabGroupColorId::kRed);
 
-  EXPECT_CALL(*mock_service_,
-              UpdateVisualData(tab_group_id, &group->visual_data()));
+  EXPECT_CALL(*mock_service_, UpdateVisualData(tab_group_id, visual_data));
   web_state_list->UpdateGroupVisualData(group, visual_data);
 }
 
@@ -555,8 +554,7 @@ TEST_F(TabGroupLocalUpdateObserverTest, UpdateVisualDataSyncPaused) {
   TabGroupVisualData visual_data(u"Updated Group Name",
                                  tab_groups::TabGroupColorId::kRed);
 
-  EXPECT_CALL(*mock_service_,
-              UpdateVisualData(tab_group_id, &group->visual_data()))
+  EXPECT_CALL(*mock_service_, UpdateVisualData(tab_group_id, visual_data))
       .Times(0);
   web_state_list->UpdateGroupVisualData(group, visual_data);
 }

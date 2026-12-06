@@ -29,7 +29,7 @@ class FakeTabGroupSyncService : public TabGroupSyncService {
   void RemoveGroup(const base::Uuid& sync_id) override;
   void UpdateVisualData(
       const LocalTabGroupID local_group_id,
-      const tab_groups::TabGroupVisualData* visual_data) override;
+      const tab_groups::TabGroupVisualData& visual_data) override;
   void UpdateGroupPosition(const base::Uuid& sync_id,
                            std::optional<bool> is_pinned,
                            std::optional<int> new_index) override;

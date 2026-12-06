@@ -204,7 +204,7 @@ void SavedTabGroupModel::RemovedLocally(const base::Uuid& id) {
 
 void SavedTabGroupModel::UpdateVisualDataLocally(
     LocalTabGroupID tab_group_id,
-    const tab_groups::TabGroupVisualData* visual_data) {
+    const tab_groups::TabGroupVisualData& visual_data) {
   if (!Contains(tab_group_id)) {
     return;
   }
@@ -279,7 +279,7 @@ void SavedTabGroupModel::RemovedFromSync(const base::Uuid& id) {
 
 void SavedTabGroupModel::UpdatedVisualDataFromSync(
     LocalTabGroupID tab_group_id,
-    const tab_groups::TabGroupVisualData* visual_data) {
+    const tab_groups::TabGroupVisualData& visual_data) {
   if (!Contains(tab_group_id)) {
     return;
   }
@@ -295,7 +295,7 @@ void SavedTabGroupModel::UpdatedVisualDataFromSync(
 
 void SavedTabGroupModel::UpdatedVisualDataFromSync(
     const base::Uuid& id,
-    const tab_groups::TabGroupVisualData* visual_data) {
+    const tab_groups::TabGroupVisualData& visual_data) {
   if (!Contains(id)) {
     return;
   }
@@ -1074,15 +1074,15 @@ SavedTabGroup SavedTabGroupModel::RemoveImpl(size_t index) {
 
 void SavedTabGroupModel::UpdateVisualDataImpl(
     int index,
-    const tab_groups::TabGroupVisualData* visual_data) {
+    const tab_groups::TabGroupVisualData& visual_data) {
   SavedTabGroup& saved_group = saved_tab_groups_[index];
-  if (saved_group.title() == visual_data->title() &&
-      saved_group.color() == visual_data->color()) {
+  if (saved_group.title() == visual_data.title() &&
+      saved_group.color() == visual_data.color()) {
     return;
   }
 
-  saved_group.SetTitle(visual_data->title());
-  saved_group.SetColor(visual_data->color());
+  saved_group.SetTitle(visual_data.title());
+  saved_group.SetColor(visual_data.color());
 }
 
 void SavedTabGroupModel::TogglePinState(base::Uuid id) {

@@ -386,7 +386,7 @@ void TabGroupLocalUpdateObserver::UpdateVisualDataSyncedGroup(
   }
 
   sync_service_->UpdateVisualData(tab_group->tab_group_id(),
-                                  &tab_group->visual_data());
+                                  tab_group->visual_data());
 }
 
 void TabGroupLocalUpdateObserver::DeleteSyncedGroup(const TabGroup* tab_group) {

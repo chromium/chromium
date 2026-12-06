@@ -167,7 +167,7 @@ void TabGroupSyncServiceAndroid::UpdateVisualData(
   auto title = ConvertJavaStringToUTF16(env, j_title);
   auto color = static_cast<tab_groups::TabGroupColorId>(j_color);
   TabGroupVisualData visual_data(title, color, /*is_collapsed=*/false);
-  tab_group_sync_service_->UpdateVisualData(group_id, &visual_data);
+  tab_group_sync_service_->UpdateVisualData(group_id, visual_data);
 }
 
 void TabGroupSyncServiceAndroid::MakeTabGroupShared(

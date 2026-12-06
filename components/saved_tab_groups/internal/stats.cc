@@ -141,13 +141,9 @@ void RecordParsedSavedTabGroupDataCount(int parsed_entries_count,
 }
 
 void RecordTabGroupVisualsMetrics(
-    const tab_groups::TabGroupVisualData* visual_data) {
-  if (!visual_data) {
-    return;
-  }
-
+    const tab_groups::TabGroupVisualData& visual_data) {
   base::UmaHistogramCounts100("TabGroups.Sync.TabGroupTitleLength",
-                              visual_data->title().length());
+                              visual_data.title().length());
 }
 
 void RecordSharedTabGroupDataLoadFromDiskResult(

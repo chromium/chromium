@@ -56,7 +56,7 @@ class MockTabGroupSyncService : public TabGroupSyncService {
   MOCK_METHOD(void, RemoveGroup, (const base::Uuid&));
   MOCK_METHOD(void,
               UpdateVisualData,
-              (const LocalTabGroupID, const tab_groups::TabGroupVisualData*));
+              (const LocalTabGroupID, const tab_groups::TabGroupVisualData&));
   MOCK_METHOD(void,
               UpdateGroupPosition,
               (const base::Uuid& sync_id,

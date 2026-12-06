@@ -1182,8 +1182,7 @@ TEST_F(SharedTabGroupDataSyncBridgeTest, ShouldSendToSyncUpdatedGroupMetadata) {
           }));
   tab_groups::TabGroupVisualData visual_data(
       u"new title", tab_groups::TabGroupColorId::kYellow);
-  model()->UpdateVisualDataLocally(group.local_group_id().value(),
-                                   &visual_data);
+  model()->UpdateVisualDataLocally(group.local_group_id().value(), visual_data);
 
   EXPECT_THAT(
       captured_entity_data,
@@ -2817,7 +2816,7 @@ TEST_F(SharedTabGroupDataSyncBridgeTest,
       Put(_, Pointee(EntityDataHasGroupUnsupportedFields("extra_field")), _));
   tab_groups::TabGroupVisualData visual_data(
       u"new title", tab_groups::TabGroupColorId::kYellow);
-  model()->UpdateVisualDataLocally(local_tab_group_id, &visual_data);
+  model()->UpdateVisualDataLocally(local_tab_group_id, visual_data);
 }
 
 TEST_F(SharedTabGroupDataSyncBridgeTest,
@@ -2885,7 +2884,7 @@ TEST_F(SharedTabGroupDataSyncBridgeTest, ShouldNotPopulateKnownClearedFields) {
               Put(_, Pointee(Not(EntityDataHasOriginatingGroup())), _));
   tab_groups::TabGroupVisualData visual_data(
       u"new title", tab_groups::TabGroupColorId::kYellow);
-  model()->UpdateVisualDataLocally(local_tab_group_id, &visual_data);
+  model()->UpdateVisualDataLocally(local_tab_group_id, visual_data);
 }
 
 // The number of tabs to test the correct ordering of remote updates.
