@@ -4,6 +4,8 @@
 
 #include "ui/events/ozone/events_ozone.h"
 
+#include <utility>
+
 #include "base/check.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
@@ -11,15 +13,10 @@
 namespace ui {
 namespace {
 bool dispatch_disabled = false;
-}
 
-EventResult DispatchEventFromNativeUiEvent(
+EventResult WrapAndDispatchNativeUiEvent(
     const PlatformEvent& event,
     base::OnceCallback<void(ui::Event*)> callback) {
-  // If it's disabled for test, just return as if it's handled.
-  if (dispatch_disabled)
-    return ER_HANDLED;
-
   // NB: ui::Events are constructed here using the overload that takes a
   // const PlatformEvent& (here ui::Event* const&) rather than the copy
   // constructor. This has side effects and cannot be changed to use the
@@ -55,6 +52,25 @@ EventResult DispatchEventFromNativeUiEvent(
   } else {
     NOTREACHED();
   }
+}
+
+}  // namespace
+
+EventResult DispatchEventFromNativeUiEvent(
+    const PlatformEvent& event,
+    base::OnceCallback<void(ui::Event*)> callback) {
+  // If it's disabled for test, just return as if it's handled.
+  if (dispatch_disabled) {
+    return ER_HANDLED;
+  }
+
+  return WrapAndDispatchNativeUiEvent(event, std::move(callback));
+}
+
+EventResult DispatchEventFromNativeUiEventForTest(
+    const PlatformEvent& event,
+    base::OnceCallback<void(ui::Event*)> callback) {
+  return WrapAndDispatchNativeUiEvent(event, std::move(callback));
 }
 
 void DisableNativeUiEventDispatchForTest() {

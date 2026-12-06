@@ -37,6 +37,13 @@ EVENTS_EXPORT EventResult
 DispatchEventFromNativeUiEvent(const PlatformEvent& native_event,
                                base::OnceCallback<void(ui::Event*)> callback);
 
+// Same as above, but dispatches even if native event dispatch is disabled
+// by `DisableNativeUiEventDispatchForTest()`. Tests use this to inject events
+// that look like the ones sent by a platform window.
+EVENTS_EXPORT EventResult DispatchEventFromNativeUiEventForTest(
+    const PlatformEvent& native_event,
+    base::OnceCallback<void(ui::Event*)> callback);
+
 // Disable native level event handling including dispatch,
 // capture or mouse movements for tests.
 EVENTS_EXPORT void DisableNativeUiEventDispatchForTest();

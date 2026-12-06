@@ -6,6 +6,7 @@
 
 #include <tuple>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
@@ -270,8 +271,15 @@ void UIControlsOzone::SendEventToSink(ui::Event* event,
         FROM_HERE, std::move(closure));
   }
   WindowTreeHost* host = optional_host ? optional_host : host_.get();
-  ui::EventSourceTestApi event_source_test(host->GetEventSource());
-  std::ignore = event_source_test.SendEventToSink(event);
+  // Wrap `event` as a native event the same way a platform window does, so
+  // that the dispatched event is consistent with a real one.
+  ui::DispatchEventFromNativeUiEventForTest(
+      event, base::BindOnce(
+                 [](ui::EventSource* event_source, ui::Event* wrapped_event) {
+                   std::ignore = ui::EventSourceTestApi(event_source)
+                                     .SendEventToSink(wrapped_event);
+                 },
+                 host->GetEventSource()));
 }
 
 void UIControlsOzone::PostKeyEvent(ui::EventType type,
@@ -296,12 +304,11 @@ void UIControlsOzone::PostKeyEventTask(ui::EventType type,
   flags |= ui::EF_FINAL;
 
   ui::KeyEvent key_event(type, key_code, flags);
-  if (type == ui::EventType::kKeyPressed) {
-    // Set a property as if this is a key event not consumed by IME.
-    // Ozone/X11+GTK IME works so already. Ozone/wayland IME relies on this
-    // flag to work properly.
-    ui::SetKeyboardImeFlags(&key_event, ui::kPropertyKeyboardImeIgnoredFlag);
-  }
+  // Set a property as if this is a key event not consumed by IME.
+  // Ozone/X11+GTK IME works so already. Ozone/wayland IME relies on this
+  // flag to work properly. Set it on both press and release, as Wayland
+  // does, so that key repeat is tracked consistently.
+  ui::SetKeyboardImeFlags(&key_event, ui::kPropertyKeyboardImeIgnoredFlag);
   SendEventToSink(&key_event, display_id, std::move(closure), optional_host);
 }
 
