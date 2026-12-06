@@ -1,1 +1,1 @@
-chromeos-chrome-arm-none-158-8127.98-1796008259-benchmark-158.0.8127.123-r2-redacted.afdo.xz
+chromeos-chrome-arm-none-158-8127.98-1796008259-benchmark-158.0.8127.124-r2-redacted.afdo.xz
