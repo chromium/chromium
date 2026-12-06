@@ -13,6 +13,7 @@
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/path_service.h"
 #include "base/task/thread_pool.h"
@@ -39,6 +40,12 @@ enum class ChromeDllOnSsd {
 // there is no dependency between those and other memory operations.
 std::atomic<ChromeDllOnSsd> g_chrome_dll_on_ssd = ChromeDllOnSsd::kPending;
 
+// Duration after browser startup during which `suppress_during_startup`
+// suppresses redundant child DLL pre-reads on seek-penalty drives without
+// touching `features::kNoPreReadMainDllStartup`.
+constexpr base::TimeDelta kBrowserPreReadStartupSuppressionWindow =
+    base::Minutes(2);
+
 }  // namespace
 
 // Returns true if `drive_info` indicates a disk that has no seek penalty, is
@@ -51,9 +58,16 @@ bool IsFixedSsd(const std::optional<base::DriveInfo>& drive_info) {
          !drive_info->is_usb.value_or(true);
 }
 
-void SetChromeDllOnSsdForTesting(bool on_fixed_ssd) {
-  g_chrome_dll_on_ssd.store(on_fixed_ssd ? ChromeDllOnSsd::kOnFixedSsd
-                                         : ChromeDllOnSsd::kNotOnFixedSsd);
+base::ScopedClosureRunner SetChromeDllOnSsdForTesting(bool on_fixed_ssd) {
+  const ChromeDllOnSsd previous = g_chrome_dll_on_ssd.exchange(
+      on_fixed_ssd ? ChromeDllOnSsd::kOnFixedSsd
+                   : ChromeDllOnSsd::kNotOnFixedSsd,
+      std::memory_order_relaxed);
+  return base::ScopedClosureRunner(base::BindOnce(
+      [](ChromeDllOnSsd previous_state) {
+        g_chrome_dll_on_ssd.store(previous_state, std::memory_order_relaxed);
+      },
+      previous));
 }
 
 void InitializeDllPrereadPolicy() {
@@ -83,7 +97,7 @@ bool StartupPrefetchTimeoutElapsed(base::TimeTicks now) {
          features::kNoPreReadMainDllStartup_StartupDuration.Get();
 }
 
-bool ShouldPreReadDllInChild() {
+bool ShouldPreReadDllInChild(bool suppress_during_startup) {
   if (base::FeatureList::IsEnabled(features::kNoPreReadMainDll)) {
     return false;
   }
@@ -97,11 +111,23 @@ bool ShouldPreReadDllInChild() {
     return false;
   }
 
+  const base::TimeTicks now = base::TimeTicks::Now();
+
   // `NoPreReadMainDllStartup` may only select a group for users which are not
-  // in `NoPreReadMainDll` AND have a seek penalty.
+  // in `NoPreReadMainDll` AND have a seek penalty. Evaluate this before
+  // `suppress_during_startup` so trial activation stays symmetric across arms.
   if (base::FeatureList::IsEnabled(features::kNoPreReadMainDllStartup) &&
-      !StartupPrefetchTimeoutElapsed(base::TimeTicks::Now())) {
+      !StartupPrefetchTimeoutElapsed(now)) {
     return false;
+  }
+
+  if (suppress_during_startup) {
+    const base::TimeTicks main_entry_ticks =
+        startup_metric_utils::GetCommon().MainEntryPointTicks();
+    if (main_entry_ticks.is_null() ||
+        (now - main_entry_ticks) <= kBrowserPreReadStartupSuppressionWindow) {
+      return false;
+    }
   }
 
   // TODO(crbug.com/331612431): Add a feature which skips pre-read if one was

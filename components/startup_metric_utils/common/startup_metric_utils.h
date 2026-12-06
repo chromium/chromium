@@ -9,6 +9,7 @@
 
 #include <string_view>
 
+#include "base/auto_reset.h"
 #include "base/component_export.h"
 #include "base/containers/flat_set.h"
 #include "base/dcheck_is_on.h"
@@ -58,6 +59,11 @@ class COMPONENT_EXPORT(STARTUP_METRIC_UTILS) CommonStartupMetricRecorder final {
   base::TimeTicks MainEntryPointTicks() const;
 
   PrereadExperimentGroup preread_group() const { return preread_group_; }
+
+  // Overrides the ChromeMain entry time until the returned `AutoReset` is
+  // destroyed.
+  [[nodiscard]] base::AutoReset<base::TimeTicks>
+  SetChromeMainEntryTimeForTesting(base::TimeTicks ticks);
 
  private:
   friend class BrowserStartupMetricRecorder;

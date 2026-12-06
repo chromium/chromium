@@ -177,6 +177,14 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/switches.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+#include "base/auto_reset.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/performance_manager/public/dll_pre_read_policy_win.h"
+#include "components/startup_metric_utils/common/preread_experiment_group.h"
+#include "components/startup_metric_utils/common/startup_metric_utils.h"
+#endif  // BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
 #endif  // BUILDFLAG(IS_WIN)
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -3858,12 +3866,40 @@ class ChromeContentBrowserClientDynamicPatchTest : public testing::Test {
               expected_extension_type);
 #endif
   }
+
+  void ExpectRendererSandboxExtraDll(
+      ChromeContentBrowserClient& client,
+      content::RenderProcessHost& host,
+      [[maybe_unused]] base::FilePath::StringViewType dll_name) {
+#if !defined(COMPONENT_BUILD) && !defined(ADDRESS_SANITIZER)
+    EXPECT_THAT(
+        client.GetRendererSandboxPolicyExtension(host.GetID()),
+        ::testing::Optional(
+            content::ContentBrowserClient::RendererSandboxPolicyExtension{
+                .extra_dll = base::PathService::CheckedGet(base::DIR_MODULE)
+                                 .Append(dll_name)}));
+#endif
+  }
 #endif  // BUILDFLAG(IS_WIN)
 
  protected:
 #if BUILDFLAG(IS_WIN)
   base::ScopedPathOverride path_override_{base::DIR_EXE};
   std::optional<base::ScopedPathOverride> chrome_exe_override_;
+#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
+  const base::ScopedClosureRunner reset_preread_group_{[] {
+    const startup_metric_utils::PrereadExperimentGroup previous =
+        startup_metric_utils::GetCommon().preread_group();
+    startup_metric_utils::GetCommon().RecordPreReadTime(
+        {}, {},
+        startup_metric_utils::PrereadExperimentGroup::kSeparateParallel);
+    return base::BindOnce(
+        [](startup_metric_utils::PrereadExperimentGroup group) {
+          startup_metric_utils::GetCommon().RecordPreReadTime({}, {}, group);
+        },
+        previous);
+  }()};
+#endif
 #endif
   base::ScopedPathOverride user_data_dir_override_{chrome::DIR_USER_DATA};
   base::ScopedPathOverride child_module_root_override_{
@@ -4228,17 +4264,6 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 #if BUILDFLAG(IS_WIN)
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
-       SeparateRendererBinaryEnabledByDefault) {
-  OverrideChromeExePath();
-  ChromeContentBrowserClient client;
-  content::MockRenderProcessHost host(&profile_);
-
-  base::CommandLine renderer_cmd = BuildChildCommandLineWithExtraSwitches(
-      client, host, switches::kRendererProcess);
-  EXPECT_TRUE(renderer_cmd.HasSwitch(switches::kSeparateRendererBinary));
-}
-
-TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        SeparateRendererBinaryIgnoresNonRendererProcess) {
   OverrideChromeExePath();
   ChromeContentBrowserClient client;
@@ -4335,6 +4360,70 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
               .extra_dll = base::PathService::CheckedGet(base::DIR_MODULE)
                                .Append(chrome::kBrowserResourcesDll)}));
 #endif
+}
+
+TEST_F(ChromeContentBrowserClientDynamicPatchTest,
+       SeparateRendererBinaryInSeparateArm) {
+  OverrideChromeExePath();
+  const base::AutoReset<base::TimeTicks> entry_override =
+      startup_metric_utils::GetCommon().SetChromeMainEntryTimeForTesting(
+          base::TimeTicks::Now());
+  const base::ScopedClosureRunner reset_ssd =
+      performance_manager::SetChromeDllOnSsdForTesting(/*on_fixed_ssd=*/false);
+
+  ChromeContentBrowserClient client;
+  content::MockRenderProcessHost host(&profile_);
+  base::CommandLine cmd = BuildChildCommandLineWithExtraSwitches(
+      client, host, switches::kRendererProcess);
+  EXPECT_TRUE(cmd.HasSwitch(switches::kSeparateRendererBinary));
+  EXPECT_TRUE(cmd.HasSwitch(switches::kNoPreReadMainDll));
+  ExpectRendererSandboxExtraDll(client, host, chrome::kRendererDll);
+}
+
+TEST_F(ChromeContentBrowserClientDynamicPatchTest,
+       SeparateRendererBinaryIgnoredInNonSeparateArm) {
+  OverrideChromeExePath();
+  startup_metric_utils::GetCommon().RecordPreReadTime(
+      {}, {}, startup_metric_utils::PrereadExperimentGroup::kSynchronous);
+  const base::ScopedClosureRunner reset_ssd =
+      performance_manager::SetChromeDllOnSsdForTesting(/*on_fixed_ssd=*/false);
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kSeparateRendererBinary, {});
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(features::kSeparateRendererBinary);
+  ASSERT_NE(trial, nullptr);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  ChromeContentBrowserClient client;
+  content::MockRenderProcessHost host(&profile_);
+  base::CommandLine cmd = BuildChildCommandLineWithExtraSwitches(
+      client, host, switches::kRendererProcess);
+  EXPECT_FALSE(cmd.HasSwitch(switches::kSeparateRendererBinary));
+  EXPECT_FALSE(cmd.HasSwitch(switches::kNoPreReadMainDll));
+  ExpectRendererSandboxExtraDll(client, host, chrome::kBrowserResourcesDll);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+}
+
+TEST_F(ChromeContentBrowserClientDynamicPatchTest,
+       SeparateRendererBinaryCommandLineOverrideEnablesInNonSeparateArm) {
+  OverrideChromeExePath();
+  startup_metric_utils::GetCommon().RecordPreReadTime(
+      {}, {}, startup_metric_utils::PrereadExperimentGroup::kSynchronous);
+  base::test::ScopedFeatureList enable_from_command_line;
+  enable_from_command_line.InitFromCommandLine(
+      features::kSeparateRendererBinary.name, /*disable_features=*/"");
+  const base::ScopedClosureRunner reset_ssd =
+      performance_manager::SetChromeDllOnSsdForTesting(/*on_fixed_ssd=*/false);
+
+  ChromeContentBrowserClient client;
+  content::MockRenderProcessHost host(&profile_);
+  base::CommandLine cmd = BuildChildCommandLineWithExtraSwitches(
+      client, host, switches::kRendererProcess);
+  EXPECT_TRUE(cmd.HasSwitch(switches::kSeparateRendererBinary));
+  EXPECT_FALSE(cmd.HasSwitch(switches::kNoPreReadMainDll));
+  ExpectRendererSandboxExtraDll(client, host, chrome::kRendererDll);
 }
 #endif  // BUILDFLAG(IS_WIN)
 #endif  // BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
