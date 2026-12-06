@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">&amp;Chrome-г шинэчлэхийн тулд дахин ачаалах</translation>
 <translation id="1289911795790071537">Chrome-р хайхыг нээх</translation>
 <translation id="1290883685122687410">Тохируулгын алдаа: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Энэ профайлыг Chrome-р хайх онцлогтой ашиглахын тулд Chrome-г нээж, нэвтэрнэ үү</translation>
 <translation id="1330562121671411446">Хэл илрүүлэх</translation>
 <translation id="1333654552732143316">Chrome-г эхлүүлэх</translation>
 <translation id="1341711321000856656">Та өөр Chrome профайлаас нууц үгнүүдийг харахын тулд сэлгэх боломжтой</translation>
@@ -229,6 +230,7 @@
 <translation id="3100998948628680988">Chrome-н профайлаа нэрлэнэ үү</translation>
 <translation id="310459126943037700">Ажил(ууд)-ыг дуусгаж чадсангүй.</translation>
 <translation id="3112458742631356345">Файлыг ихэвчлэн татдаггүй бөгөөд энэ нь аюултай байж магадгүй тул Chrome энэ таталтыг блоклосон</translation>
+<translation id="3119234755690025886">Chrome-н сайтын товчлолуудыг харуулах</translation>
 <translation id="3119573284443908657">Архивын файлд хортой программыг нууж байж магадгүй бусад файл багтдаг тул Chrome энэ таталтыг блоклосон</translation>
 <translation id="3124332159330678621">Хөтчидөө шинэ дүр төрх өгөхийн тулд Chrome-г өөрчилнө үү</translation>
 <translation id="3125851611828811913">Chrome-г жижгэрүүлсэн байсан ч хүссэн газраасаа хайж, асуулт асуугаарай. Chrome-г ард ажиллуулахыг зөвшөөрнө.</translation>
