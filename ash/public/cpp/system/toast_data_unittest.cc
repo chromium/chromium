@@ -5,8 +5,8 @@
 #include "ash/public/cpp/system/toast_data.h"
 
 #include <string>
-#include <utility>
 
+#include "ash/constants/notifier_catalogs.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 

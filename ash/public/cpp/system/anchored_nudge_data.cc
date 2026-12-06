@@ -4,14 +4,12 @@
 
 #include "ash/public/cpp/system/anchored_nudge_data.h"
 
-#include <algorithm>
+#include <memory>
+#include <string>
 #include <utility>
 
-#include "ash/strings/grit/ash_strings.h"
-#include "base/time/time.h"
-#include "ui/base/l10n/l10n_util.h"
-#include "ui/views/view.h"
-#include "ui/views/view_observer.h"
+#include "ash/constants/notifier_catalogs.h"
+#include "ui/views/view_tracker.h"
 
 namespace ash {
 

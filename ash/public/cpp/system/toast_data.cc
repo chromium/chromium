@@ -4,9 +4,13 @@
 
 #include "ash/public/cpp/system/toast_data.h"
 
+#include <algorithm>
+#include <string>
 #include <utility>
 
+#include "ash/constants/notifier_catalogs.h"
 #include "ash/strings/grit/ash_strings.h"
+#include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "ui/base/l10n/l10n_util.h"
 
