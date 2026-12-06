@@ -2552,7 +2552,7 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/id_outline_nested_objects.html [ Failure ]
+crbug.com/593819836 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/id_outline_nested_objects.html [ Failure ]
 crbug.com/593636758 external/wpt/css/filter-effects/filter-url-cross-origin-iframe-012.tentative.sub.html [ Failure ]
 crbug.com/593636758 virtual/scalefactor200/external/wpt/css/filter-effects/filter-url-cross-origin-iframe-012.tentative.sub.html [ Failure ]
 crbug.com/593581897 [ Mac ] external/wpt/shadow-dom/focus-navigation/focus-nested-unassignable-slots.html [ Timeout ]
