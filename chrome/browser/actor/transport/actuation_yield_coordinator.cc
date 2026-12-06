@@ -1,0 +1,342 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
+
+#include <stdint.h>
+
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
+#include "base/types/optional_util.h"
+#include "base/uuid.h"
+#include "components/actor/core/task_id.h"
+#include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
+
+namespace actor {
+namespace {
+
+proto::ResolveYieldResponse MakeResolveErrorResponse(
+    proto::ResolveYieldResponse::Status status) {
+  proto::ResolveYieldResponse response;
+  response.set_status(status);
+  return response;
+}
+
+proto::PerformActionsResponse MakeDroppedActResponse() {
+  proto::PerformActionsResponse response;
+  response.set_status(proto::PerformActionsResponse::STATUS_TASK_CANCELLED);
+  response.set_action_status_code(
+      static_cast<int32_t>(mojom::ActionResultCode::kActionsCancelled));
+  return response;
+}
+
+// Unified completion responder for a single transport turn (either the initial
+// `PerformActionsRequest` or an accepted `ResolveYieldRequest`). Yielding pops
+// the responder and replies immediately with `STATUS_YIELDED_TO_USER`;
+// resolving installs a new responder and updated `ObservationConfig` for the
+// resumed batch. Receiving `base::unexpected(status)` delivers a
+// `ResolveYieldResponse` with that error status (valid only for resolve turns).
+using TurnResponder = base::OnceCallback<void(
+    base::expected<proto::PerformActionsResponse,
+                   proto::ResolveYieldResponse::Status>)>;
+
+TurnResponder WrapActCallback(ActuationYieldCoordinator::ActCallback callback) {
+  return base::BindOnce(
+      [](ActuationYieldCoordinator::ActCallback cb,
+         base::expected<proto::PerformActionsResponse,
+                        proto::ResolveYieldResponse::Status> response) {
+        CHECK(response.has_value());
+        std::move(cb).Run(std::move(*response));
+      },
+      std::move(callback));
+}
+
+TurnResponder WrapResolveCallback(
+    ActuationYieldCoordinator::ResolveYieldCallback callback) {
+  return base::BindOnce(
+      [](ActuationYieldCoordinator::ResolveYieldCallback cb,
+         base::expected<proto::PerformActionsResponse,
+                        proto::ResolveYieldResponse::Status> response) {
+        if (!response.has_value()) {
+          std::move(cb).Run(MakeResolveErrorResponse(response.error()));
+          return;
+        }
+        proto::ResolveYieldResponse resolve_response;
+        resolve_response.set_status(proto::ResolveYieldResponse::STATUS_OK);
+        *resolve_response.mutable_perform_actions() = std::move(*response);
+        std::move(cb).Run(std::move(resolve_response));
+      },
+      std::move(callback));
+}
+
+}  // namespace
+
+struct ActuationYieldCoordinator::PendingYield {
+  PendingYield() = default;
+  ~PendingYield() = default;
+
+  std::string yield_id;
+  base::Time expire_time;
+  std::unique_ptr<PendingYieldHandler> handler;
+};
+
+// Tracks an in-flight `PerformActions` batch for a single `TaskId`.
+//
+// Invariants:
+// - `responder` is non-null while waiting to finish an `Act()` or an accepted
+//   `ResolveYield()`.
+// - `responder` is null while paused waiting for `ResolveYield()`
+//   (`pending_yield != nullptr`).
+struct ActuationYieldCoordinator::InFlightAct {
+  InFlightAct() = default;
+  ~InFlightAct() = default;
+
+  uint64_t generation = 0;
+  std::optional<proto::ObservationConfig> observation_config;
+  TurnResponder responder;
+  std::unique_ptr<PendingYield> pending_yield;
+};
+
+ActuationYieldCoordinator::PendingYieldHandler::~PendingYieldHandler() =
+    default;
+
+ActuationYieldCoordinator::ObservationPolicy::ObservationPolicy() = default;
+ActuationYieldCoordinator::ObservationPolicy::ObservationPolicy(
+    const ObservationPolicy&) = default;
+ActuationYieldCoordinator::ObservationPolicy&
+ActuationYieldCoordinator::ObservationPolicy::operator=(
+    const ObservationPolicy&) = default;
+ActuationYieldCoordinator::ObservationPolicy::ObservationPolicy(
+    ObservationPolicy&&) noexcept = default;
+ActuationYieldCoordinator::ObservationPolicy&
+ActuationYieldCoordinator::ObservationPolicy::operator=(
+    ObservationPolicy&&) noexcept = default;
+ActuationYieldCoordinator::ObservationPolicy::~ObservationPolicy() = default;
+
+ActuationYieldCoordinator::StartedAct::StartedAct(
+    TaskId task_id,
+    uint64_t generation,
+    base::ScopedClosureRunner cleanup)
+    : task_id_(task_id),
+      generation_(generation),
+      cleanup_(std::move(cleanup)) {}
+
+ActuationYieldCoordinator::StartedAct::StartedAct(StartedAct&& other) noexcept
+    : task_id_(std::exchange(other.task_id_, TaskId())),
+      generation_(std::exchange(other.generation_, 0)),
+      cleanup_(std::move(other.cleanup_)) {}
+
+ActuationYieldCoordinator::StartedAct::~StartedAct() = default;
+
+ActuationYieldCoordinator::ActuationYieldCoordinator() = default;
+ActuationYieldCoordinator::~ActuationYieldCoordinator() = default;
+
+base::expected<ActuationYieldCoordinator::StartedAct,
+               ActuationYieldCoordinator::ActCallback>
+ActuationYieldCoordinator::TryStartAct(
+    TaskId task_id,
+    const proto::ObservationConfig* observation_config,
+    ActCallback callback) {
+  if (in_flight_acts_.contains(task_id)) {
+    return base::unexpected(std::move(callback));
+  }
+
+  const uint64_t generation = next_generation_++;
+  auto in_flight = std::make_unique<InFlightAct>();
+  in_flight->generation = generation;
+  in_flight->responder = WrapActCallback(std::move(callback));
+  if (observation_config) {
+    in_flight->observation_config = *observation_config;
+  }
+  in_flight_acts_.emplace(task_id, std::move(in_flight));
+
+  return StartedAct(task_id, generation,
+                    base::ScopedClosureRunner(base::BindOnce(
+                        &ActuationYieldCoordinator::OnStartedActDropped,
+                        weak_ptr_factory_.GetWeakPtr(), task_id, generation)));
+}
+
+std::optional<uint64_t> ActuationYieldCoordinator::GetActiveActGeneration(
+    TaskId task_id) const {
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end()) {
+    return std::nullopt;
+  }
+  const InFlightAct& in_flight = *it->second;
+  if (!in_flight.responder) {
+    return std::nullopt;
+  }
+  return in_flight.generation;
+}
+
+bool ActuationYieldCoordinator::BeginYield(
+    TaskId task_id,
+    uint64_t generation,
+    proto::UserYield user_yield,
+    base::Time expire_time,
+    std::unique_ptr<PendingYieldHandler> handler) {
+  CHECK(handler);
+
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end() || it->second->generation != generation ||
+      it->second->pending_yield || !it->second->responder) {
+    return false;
+  }
+
+  const base::Time now = base::Time::Now();
+  if (expire_time <= now) {
+    return false;
+  }
+  static constexpr base::TimeDelta kMaxUserYieldDuration = base::Hours(24);
+  const base::Time clamped_expire =
+      std::min(expire_time, now + kMaxUserYieldDuration);
+  const int64_t expire_sec =
+      (clamped_expire - base::Time::UnixEpoch()).InSeconds();
+  const base::Time truncated_expire =
+      base::Time::FromSecondsSinceUnixEpoch(expire_sec);
+  if (truncated_expire <= now) {
+    return false;
+  }
+
+  const std::string yield_id =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+  user_yield.set_yield_id(yield_id);
+  user_yield.set_expiration_timestamp_sec(expire_sec);
+
+  auto pending = std::make_unique<PendingYield>();
+  pending->yield_id = yield_id;
+  pending->expire_time = truncated_expire;
+  pending->handler = std::move(handler);
+  // TODO(crbug.com/584863288): Add WallClockTimer expiration, cancellation, and
+  // observation-skipped draining in the follow-up CL.
+
+  InFlightAct* in_flight = it->second.get();
+  in_flight->pending_yield = std::move(pending);
+  TurnResponder responder = std::move(in_flight->responder);
+
+  proto::PerformActionsResponse yielded_response;
+  yielded_response.set_status(
+      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+  *yielded_response.mutable_user_yield() = std::move(user_yield);
+  std::move(responder).Run(std::move(yielded_response));
+  return true;
+}
+
+void ActuationYieldCoordinator::ResolveYield(
+    TaskId task_id,
+    const proto::ResolveYieldRequest& request,
+    ResolveYieldCallback callback) {
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end() || !it->second->pending_yield ||
+      it->second->pending_yield->yield_id != request.yield_id() ||
+      base::Time::Now() >= it->second->pending_yield->expire_time) {
+    std::move(callback).Run(MakeResolveErrorResponse(
+        proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED));
+    return;
+  }
+
+  InFlightAct* in_flight = it->second.get();
+  std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
+  std::optional<proto::ObservationConfig> previous_observation_config =
+      std::move(in_flight->observation_config);
+
+  // Install the wrapped responder before invoking `Resolve()` so synchronous
+  // completion or a nested yield is handled safely.
+  in_flight->responder = WrapResolveCallback(std::move(callback));
+
+  if (request.has_observation_config()) {
+    in_flight->observation_config = request.observation_config();
+  } else {
+    in_flight->observation_config.reset();
+  }
+
+  const uint64_t generation = in_flight->generation;
+  base::WeakPtr<ActuationYieldCoordinator> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  if (!pending->handler->Resolve(request) && weak_self) {
+    auto active_it = in_flight_acts_.find(task_id);
+    if (active_it != in_flight_acts_.end() &&
+        active_it->second->generation == generation &&
+        active_it->second->responder) {
+      InFlightAct* active = active_it->second.get();
+      active->pending_yield = std::move(pending);
+      active->observation_config = std::move(previous_observation_config);
+      TurnResponder responder = std::move(active->responder);
+      std::move(responder).Run(
+          base::unexpected(proto::ResolveYieldResponse::STATUS_INVALID_ANSWER));
+    }
+  }
+}
+
+ActuationYieldCoordinator::ObservationPolicy
+ActuationYieldCoordinator::GetObservationPolicyForAct(
+    TaskId task_id,
+    uint64_t generation) const {
+  ObservationPolicy policy;
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end() || it->second->generation != generation ||
+      !it->second->responder) {
+    return policy;
+  }
+  policy.skip_observations = false;
+  policy.config = it->second->observation_config;
+  return policy;
+}
+
+void ActuationYieldCoordinator::CompleteAct(
+    StartedAct started_act,
+    BuildResponseCallback build_response) {
+  const TaskId task_id = started_act.task_id_;
+  const uint64_t generation = std::exchange(started_act.generation_, 0);
+  started_act.cleanup_.ReplaceClosure(base::DoNothing());
+  CHECK_NE(generation, 0u);
+
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end() || it->second->generation != generation) {
+    return;
+  }
+
+  std::unique_ptr<InFlightAct> in_flight = std::move(it->second);
+  in_flight_acts_.erase(it);
+  in_flight->pending_yield.reset();
+
+  if (!in_flight->responder) {
+    return;
+  }
+
+  std::move(in_flight->responder)
+      .Run(std::move(build_response)
+               .Run(base::OptionalToPtr(in_flight->observation_config)));
+}
+
+void ActuationYieldCoordinator::OnStartedActDropped(TaskId task_id,
+                                                    uint64_t generation) {
+  auto it = in_flight_acts_.find(task_id);
+  if (it == in_flight_acts_.end() || it->second->generation != generation) {
+    return;
+  }
+
+  std::unique_ptr<InFlightAct> in_flight = std::move(it->second);
+  in_flight_acts_.erase(it);
+  in_flight->pending_yield.reset();
+
+  if (in_flight->responder) {
+    std::move(in_flight->responder).Run(MakeDroppedActResponse());
+  }
+}
+
+}  // namespace actor

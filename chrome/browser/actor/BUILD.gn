@@ -92,6 +92,7 @@ source_set("actor") {
     "tools/wait_tool_request.h",
     "tools/window_management_tool_request.h",
     "transport/actor_keyed_service_adapter.h",
+    "transport/actuation_yield_coordinator.h",
     "transport/browser_actuator_actor_flow_delegate.h",
     "transport/chrome_actuation_transport_handler_factory.h",
     "transport/tab_context_item_uploader.h",
@@ -311,6 +312,7 @@ source_set("impl") {
     "tools/window_management_tool.h",
     "tools/window_management_tool_request.cc",
     "transport/actor_keyed_service_adapter.cc",
+    "transport/actuation_yield_coordinator.cc",
     "transport/browser_actuator_actor_flow_delegate.cc",
     "transport/tab_context_item_uploader.cc",
   ]
@@ -625,6 +627,7 @@ source_set("unit_tests") {
     "tools/undo_close_tab_tool_unittest.cc",
     "transport/actor_keyed_service_adapter_unittest.cc",
     "transport/actuation_task_ui_model_unittest.cc",
+    "transport/actuation_yield_coordinator_unittest.cc",
     "transport/chrome_actuation_transport_handler_factory_unittest.cc",
     "transport/tab_context_item_uploader_unittest.cc",
   ]
