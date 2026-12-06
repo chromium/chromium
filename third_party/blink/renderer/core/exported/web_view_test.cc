@@ -1000,14 +1000,16 @@ void WebViewTest::TestAutoResize(
 
   WebLocalFrameImpl* frame = web_view->MainFrameImpl();
   LocalFrameView* frame_view = frame->GetFrame()->View();
-  frame_view->UpdateStyleAndLayout();
+  frame->GetFrame()->GetDocument()->UpdateStyleAndLayout(
+      DocumentUpdateReason::kTest);
   EXPECT_FALSE(frame_view->LayoutPending());
   EXPECT_FALSE(frame_view->NeedsLayout());
 
   web_view->EnableAutoResizeMode(min_auto_resize, max_auto_resize);
   EXPECT_TRUE(frame_view->LayoutPending());
   EXPECT_TRUE(frame_view->NeedsLayout());
-  frame_view->UpdateStyleAndLayout();
+  frame->GetFrame()->GetDocument()->UpdateStyleAndLayout(
+      DocumentUpdateReason::kTest);
 
   EXPECT_TRUE(frame->GetFrame()->GetDocument()->IsHTMLDocument());
 
@@ -1151,10 +1153,12 @@ TEST_F(WebViewTest, AutoResizeUsesScrollWidthForGridOverflow) {
 
   WebLocalFrameImpl* frame = web_view->MainFrameImpl();
   LocalFrameView* frame_view = frame->GetFrame()->View();
-  frame_view->UpdateStyleAndLayout();
+  frame->GetFrame()->GetDocument()->UpdateStyleAndLayout(
+      DocumentUpdateReason::kTest);
 
   web_view->EnableAutoResizeMode(gfx::Size(25, 25), gfx::Size(800, 600));
-  frame_view->UpdateStyleAndLayout();
+  frame->GetFrame()->GetDocument()->UpdateStyleAndLayout(
+      DocumentUpdateReason::kTest);
 
   const int scroll_width =
       frame->GetFrame()->GetDocument()->documentElement()->scrollWidth();
@@ -1241,7 +1245,8 @@ TEST_F(WebViewTest, AutoResizeDoesNotResetWithoutLayout) {
   EXPECT_EQ(200, client.GetTestData().Width());
   const int resize_count = client.ResizeCount();
 
-  frame->GetFrame()->View()->UpdateStyleAndLayout();
+  frame->GetFrame()->GetDocument()->UpdateStyleAndLayout(
+      DocumentUpdateReason::kTest);
 
   EXPECT_EQ(200, client.GetTestData().Width());
   EXPECT_EQ(resize_count, client.ResizeCount());

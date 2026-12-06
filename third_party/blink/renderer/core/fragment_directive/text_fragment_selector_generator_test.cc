@@ -1849,7 +1849,7 @@ TEST_F(TextFragmentSelectorGeneratorTest, RemoveLayoutObjectAsync) {
         target->setAttribute(html_names::kStyleAttr,
                              AtomicString("display:none"));
         target->GetDocument().UpdateStyleAndLayoutTree();
-        target->GetDocument().View()->UpdateStyleAndLayout();
+        target->GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
         EXPECT_FALSE(target->GetLayoutObject());
       },
       WrapWeakPersistent(target));

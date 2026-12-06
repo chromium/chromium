@@ -277,7 +277,7 @@ SubstringUtil::AttributedSubstringInRange(LocalFrame* frame,
                                           wtf_size_t location,
                                           wtf_size_t length,
                                           gfx::Point& baseline_point) {
-  frame->View()->UpdateStyleAndLayout();
+  frame->GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
 
   ContainerNode* container_node = nullptr;
   if (RuntimeEnabledFeatures::HandleShadowDOMInSubstringUtilEnabled()) {

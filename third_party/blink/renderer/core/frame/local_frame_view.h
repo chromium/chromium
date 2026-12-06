@@ -240,8 +240,6 @@ class CORE_EXPORT LocalFrameView final
 
   bool LoadAllLazyLoadedIframes();
 
-  void UpdateStyleAndLayout();
-
   // Marks this frame, and ancestor frames, as needing one intersection
   // observation. This overrides throttling for one frame through
   // kPrePaintClean. The order of these enums is important - they must proceed
@@ -981,6 +979,8 @@ class CORE_EXPORT LocalFrameView final
   void ProcessDeferredScrollEvents();
 
  private:
+  // For UpdateStyleAndLayout().
+  friend class Document;
   friend class NaturalSizeLayoutScope;
 
   LocalFrameView(LocalFrame&, gfx::Rect);
@@ -1099,6 +1099,11 @@ class CORE_EXPORT LocalFrameView final
   bool HasPendingResponsiveIframeResize();
   void UpdateResponsiveIframeSizesIfNeeded();
   void UpdateStyleAndLayoutIfNeededRecursive();
+  // Updates style and layout for this frame. Outside this class, call
+  // Document::UpdateStyleAndLayout() instead: when layout was already clean,
+  // this leaves the document's lifecycle wherever the style update put it, and
+  // only Document::UpdateStyleAndLayout() then advances it to kLayoutClean.
+  void UpdateStyleAndLayout();
   bool UpdateStyleAndLayoutInternal();
   void UpdateLayout();
   void PerformLayout();
