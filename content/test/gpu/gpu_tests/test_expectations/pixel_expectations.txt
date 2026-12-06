@@ -588,6 +588,8 @@ crbug.com/579448963 [ mac amd-0x7340 no-asan release ] Pixel_WebGLGreenTriangle_
 
 crbug.com/582552066 [ android android-pixel-4 ] Pixel_Video_HEVC [ RetryOnFailure ]
 
+crbug.com/590209754 [ android android-pixel-6 passthrough ] Pixel_WebGLFloat [ RetryOnFailure ]
+
 #######################################################################
 # Automated Entries After This Point - Do Not Manually Add Below Here #
 #######################################################################
