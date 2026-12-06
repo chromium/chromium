@@ -571,4 +571,51 @@ public class CustomTabActivityNavigationControllerTest {
         verify(env.mMediaCaptureJniMock).notifyStopped(env.webContents);
         verify(mTabController).saveState();
     }
+
+    @Config(sdk = {BaseRobolectricTestRunner.MIN_SDK, 35})
+    @Test
+    public void navigateOnBack_TabbedCctWithMultipleTabs_FinishesActivityInsteadOfClosingTab() {
+        when(env.intentDataProvider.isTabbedCctEnabled()).thenReturn(true);
+        when(mTabController.onlyOneTabRemaining()).thenReturn(false);
+        mNavigationController.getTabObserverForTesting().onTabSwapped(env.prepareTab());
+        assertTrue(mNavigationController.getHandleBackPressChangedSupplier().get());
+
+        assertTrue(mNavigationController.navigateOnBack(FinishReason.USER_NAVIGATION));
+
+        verify(mFinishHandler).onFinish(FinishReason.USER_NAVIGATION, true);
+        verify(mTabController, never()).closeTab();
+        verify(mTabController, never()).dispatchBeforeUnloadIfNeeded();
+    }
+
+    @Config(sdk = {BaseRobolectricTestRunner.MIN_SDK, 35})
+    @Test
+    public void navigateOnBack_NonTabbedCctWithMultipleTabs_ClosesCurrentTab() {
+        when(env.intentDataProvider.isTabbedCctEnabled()).thenReturn(false);
+        when(mTabController.onlyOneTabRemaining()).thenReturn(false);
+        when(mTabController.dispatchBeforeUnloadIfNeeded()).thenReturn(false);
+
+        assertTrue(mNavigationController.navigateOnBack(FinishReason.USER_NAVIGATION));
+
+        verify(mTabController).closeTab();
+        verify(mFinishHandler, never()).onFinish(anyInt(), anyBoolean());
+    }
+
+    @Test
+    public void observerDefaultsToOS_WhenTabbedCctHasMultipleTabs() {
+        CustomTabActivityNavigationController.enablePredictiveBackGestureForTesting();
+        when(env.intentDataProvider.isTabbedCctEnabled()).thenReturn(true);
+        when(mTabController.onlyOneTabRemaining()).thenReturn(false);
+        when(mTabController.getTabCount()).thenReturn(2);
+
+        mNavigationController.getTabObserverForTesting().onTabSwapped(env.prepareTab());
+        assertFalse(mNavigationController.getHandleBackPressChangedSupplier().get());
+
+        mNavigationController.onSystemNavigation();
+        verify(mFinishHandler).onFinish(FinishReason.HANDLED_BY_OS, true);
+        verify(mTabController, never()).closeTab();
+
+        mNavigationController.onStopWithNative();
+        verify(mTabController).retainTabsOnFinish();
+        verify(mTabController, never()).closeAndForgetTab();
+    }
 }

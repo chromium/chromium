@@ -294,7 +294,7 @@ public class CustomTabActivityNavigationController
         RecordUserAction.record("CustomTabs.SystemBack");
         if (mTabProvider.getTab() == null) return false;
 
-        if (mTabController.onlyOneTabRemaining()) {
+        if (mTabController.onlyOneTabRemaining() || mIntentDataProvider.isTabbedCctEnabled()) {
             MinimizeAppAndCloseTabBackPressHandler.record(
                     MinimizeAppAndCloseTabType.MINIMIZE_APP_AND_CLOSE_TAB);
             MinimizeAppAndCloseTabBackPressHandler.recordForCustomTab(
@@ -626,7 +626,8 @@ public class CustomTabActivityNavigationController
     }
 
     private boolean shouldDeferToOs() {
-        // If this is the first tab created or when all other tabs are closed, we want
+        // If this is the first tab created, when all other tabs are closed, or in Tabbed CCT
+        // (where back at a tab's root exits to the host app while retaining all tabs), we want
         // the OS to handle the back event. This allows the predictive back gesture to
         // show the "back to home" animation. The registered observer will be notified
         // that the back event has been handled by the OS.
@@ -636,7 +637,8 @@ public class CustomTabActivityNavigationController
         return supportsPredictiveBackGesture()
                 && (mTabProvider.getInitialTabCreationMode() != TabCreationMode.NONE
                         && (mTabController.onlyOneTabRemaining()
-                                || mTabController.getTabCount() == 0))
+                                || mTabController.getTabCount() == 0
+                                || mIntentDataProvider.isTabbedCctEnabled()))
                 && !mIntentDataProvider.isPartialCustomTab();
     }
 

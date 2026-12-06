@@ -34,6 +34,7 @@ import org.chromium.chrome.browser.browserservices.intents.WebappExtras;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityTabController;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityTabProvider;
+import org.chromium.chrome.browser.customtabs.features.minimizedcustomtab.CustomTabMinimizationManager;
 import org.chromium.chrome.browser.customtabs.features.minimizedcustomtab.CustomTabMinimizationManagerHolder;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.tab.Tab;
@@ -313,5 +314,56 @@ public class CloseButtonNavigatorTest {
         assertEquals(1, mTabs.size());
         verify(currentTabsNavigationController()).goToNavigationIndex(eq(1));
         verify(currentTabsNavigationController()).goToNavigationIndex(anyInt());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void tabbedCct_multipleTabs_finishesWithoutClosingTabs() {
+        if (mIsWebapp) return;
+
+        doReturn(true).when(mIntentDataProvider).isTabbedCctEnabled();
+        CloseButtonNavigator navigator =
+                new CloseButtonNavigator(
+                        mTabController,
+                        mTabProvider,
+                        mIntentDataProvider,
+                        mMinimizationManagerHolder);
+        mTabs.addFirst(createTabWithNavigationHistory(JUnitTestGURLs.BLUE_1));
+        mTabs.addFirst(createTabWithNavigationHistory(JUnitTestGURLs.BLUE_2));
+        setParentTabId(mTabs.peekFirst(), mTabs.peekLast().getId());
+
+        Callback<@FinishReason Integer> finishCallback = mock(Callback.class);
+        navigator.navigateOnClose(finishCallback);
+
+        verify(finishCallback).onResult(FinishReason.USER_NAVIGATION);
+        verify(mTabController, never()).closeTab();
+        assertEquals(2, mTabs.size());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void tabbedCct_minimized_finishesWithoutClosingTabs() {
+        if (mIsWebapp) return;
+
+        CustomTabMinimizationManager minimizationManager = mock(CustomTabMinimizationManager.class);
+        doReturn(true).when(minimizationManager).isMinimized();
+        doReturn(minimizationManager).when(mMinimizationManagerHolder).getMinimizationManager();
+        doReturn(true).when(mIntentDataProvider).isTabbedCctEnabled();
+        CloseButtonNavigator navigator =
+                new CloseButtonNavigator(
+                        mTabController,
+                        mTabProvider,
+                        mIntentDataProvider,
+                        mMinimizationManagerHolder);
+        mTabs.addFirst(createTabWithNavigationHistory(JUnitTestGURLs.BLUE_1));
+        mTabs.addFirst(createTabWithNavigationHistory(JUnitTestGURLs.BLUE_2));
+        setParentTabId(mTabs.peekFirst(), mTabs.peekLast().getId());
+
+        Callback<@FinishReason Integer> finishCallback = mock(Callback.class);
+        navigator.navigateOnClose(finishCallback);
+
+        verify(finishCallback).onResult(FinishReason.USER_NAVIGATION);
+        verify(mTabController, never()).closeTab();
+        assertEquals(2, mTabs.size());
     }
 }

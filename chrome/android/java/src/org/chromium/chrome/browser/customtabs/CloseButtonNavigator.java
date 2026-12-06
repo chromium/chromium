@@ -45,6 +45,7 @@ public class CloseButtonNavigator {
     private final CustomTabActivityTabProvider mTabProvider;
     private final CustomTabMinimizationManagerHolder mMinimizationManagerHolder;
     private final boolean mButtonClosesChildTab;
+    private final boolean mIsTabbedCctEnabled;
 
     public CloseButtonNavigator(
             CustomTabActivityTabController tabController,
@@ -54,6 +55,7 @@ public class CloseButtonNavigator {
         mTabController = tabController;
         mTabProvider = tabProvider;
         mButtonClosesChildTab = intentDataProvider.isWebappOrWebApkActivity();
+        mIsTabbedCctEnabled = intentDataProvider.isTabbedCctEnabled();
         mMinimizationManagerHolder = minimizationManagerHolder;
     }
 
@@ -95,10 +97,11 @@ public class CloseButtonNavigator {
             // If the tab is currently minimized, finishing the Activity without closing all the
             // tabs prevents the `CustomTabTabObserver#onAllTabsClosed` from being sent. So, we
             // should let the last tab get closed if the tab is minimized because the flashing won't
-            // be visible in that case.
+            // be visible in that case. Tabbed Custom Tabs always finish without closing tabs, even
+            // when minimized, so all tabs are retained.
             var minimizationManager = mMinimizationManagerHolder.getMinimizationManager();
             boolean isMinimized = minimizationManager != null && minimizationManager.isMinimized();
-            if (mTabController.onlyOneTabRemaining() && !isMinimized) {
+            if (mIsTabbedCctEnabled || (mTabController.onlyOneTabRemaining() && !isMinimized)) {
                 // If we call mTabController.closeTab() and wait for the Activity to close as a
                 // result, we have a blank screen flashing before closing.
                 // https://crbug.com/41491741
