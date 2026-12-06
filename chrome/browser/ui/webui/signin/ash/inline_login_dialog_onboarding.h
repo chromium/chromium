@@ -7,16 +7,12 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/ui/webui/signin/ash/inline_login_dialog.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/native_ui_types.h"
-#include "ui/views/widget/widget_observer.h"
-
-namespace views {
-class Widget;
-}  // namespace views
 
 namespace gfx {
 class Rect;
@@ -28,14 +24,17 @@ namespace ash {
 // the dialog is shown during onboarding.
 class InlineLoginDialogOnboarding : public InlineLoginDialog {
  public:
-  class Delegate : public views::WidgetObserver {
+  // A handle to the dialog for the code that showed it. The dialog deletes
+  // itself when it is closed, so the handle detaches from the dialog once
+  // closing starts and becomes a no-op thereafter.
+  class Delegate {
    public:
     explicit Delegate(InlineLoginDialogOnboarding* dialog);
     Delegate(const Delegate&) = delete;
     Delegate& operator=(const Delegate&) = delete;
-    ~Delegate() override;
+    ~Delegate();
 
-    // Closes the dialog without making it executing the callback.
+    // Closes the dialog without executing the closed callback.
     void CloseWithoutCallback();
 
     void Close();
@@ -44,12 +43,10 @@ class InlineLoginDialogOnboarding : public InlineLoginDialog {
 
     InlineLoginDialogOnboarding* dialog() { return dialog_; }
 
-   private:
-    // views::WidgetObserver:
-    void OnWidgetClosing(views::Widget* widget) override;
+    void OnDialogClosing(base::PassKey<InlineLoginDialogOnboarding>);
 
+   private:
     raw_ptr<InlineLoginDialogOnboarding> dialog_ = nullptr;
-    raw_ptr<views::Widget> widget_ = nullptr;
   };
 
   static InlineLoginDialogOnboarding* Show(
@@ -78,8 +75,11 @@ class InlineLoginDialogOnboarding : public InlineLoginDialog {
   void AdjustWidgetInitParams(views::Widget::InitParams* params) override;
   void OnDialogClosed(const std::string& json_retval) override;
 
+  void DetachDelegate();
+
   gfx::Size size_;
   base::OnceClosure dialog_closed_callback_;
+  raw_ptr<Delegate> delegate_ = nullptr;
 };
 
 }  // namespace ash

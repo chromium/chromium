@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/webui/signin/ash/inline_login_dialog_onboarding.h"
 
+#include <utility>
+
 #include "base/check.h"
 #include "components/account_manager_core/account_manager_metrics.h"
 #include "components/user_manager/user_manager.h"
@@ -17,29 +19,35 @@ namespace ash {
 InlineLoginDialogOnboarding::Delegate::Delegate(
     InlineLoginDialogOnboarding* dialog)
     : dialog_(dialog) {
-  widget_ = views::Widget::GetWidgetForNativeView(dialog->GetHostView());
-  widget_->AddObserver(this);
+  CHECK(dialog_);
+  CHECK(!dialog_->delegate_);
+
+  dialog_->delegate_ = this;
 }
 
 InlineLoginDialogOnboarding::Delegate::~Delegate() {
-  if (widget_) {
-    widget_->RemoveObserver(this);
-  }
-
   CloseWithoutCallback();
 }
 
 void InlineLoginDialogOnboarding::Delegate::CloseWithoutCallback() {
-  if (dialog_) {
-    dialog_->dialog_closed_callback_.Reset();
-    dialog_->Close();
+  if (!dialog_) {
+    return;
   }
+
+  dialog_->dialog_closed_callback_.Reset();
+  Close();
 }
 
 void InlineLoginDialogOnboarding::Delegate::Close() {
-  if (dialog_) {
-    dialog_->Close();
+  if (!dialog_) {
+    return;
   }
+
+  // Closing is asynchronous, so detach now to prevent interacting with or
+  // closing the dialog a second time while it is going away.
+  InlineLoginDialogOnboarding* dialog = std::exchange(dialog_, nullptr);
+  dialog->delegate_ = nullptr;
+  dialog->Close();
 }
 
 void InlineLoginDialogOnboarding::Delegate::UpdateDialogBounds(
@@ -49,14 +57,8 @@ void InlineLoginDialogOnboarding::Delegate::UpdateDialogBounds(
   }
 }
 
-void InlineLoginDialogOnboarding::Delegate::OnWidgetClosing(
-    views::Widget* widget) {
-  if (!dialog_ || widget != widget_) {
-    return;
-  }
-
-  widget->RemoveObserver(this);
-  widget_ = nullptr;
+void InlineLoginDialogOnboarding::Delegate::OnDialogClosing(
+    base::PassKey<InlineLoginDialogOnboarding>) {
   dialog_ = nullptr;
 }
 
@@ -94,7 +96,9 @@ InlineLoginDialogOnboarding::InlineLoginDialogOnboarding(
   set_dialog_modal_type(ui::mojom::ModalType::kChild);
 }
 
-InlineLoginDialogOnboarding::~InlineLoginDialogOnboarding() = default;
+InlineLoginDialogOnboarding::~InlineLoginDialogOnboarding() {
+  DetachDelegate();
+}
 
 void InlineLoginDialogOnboarding::UpdateDialogBounds(const gfx::Rect& bounds) {
   size_ = bounds.size();
@@ -113,11 +117,22 @@ void InlineLoginDialogOnboarding::AdjustWidgetInitParams(
 
 void InlineLoginDialogOnboarding::OnDialogClosed(
     const std::string& json_retval) {
+  // Detach before running the callback because `this` is deleted at the end of
+  // this call chain, and the callback may destroy the `Delegate`.
+  DetachDelegate();
+
   if (dialog_closed_callback_) {
     std::move(dialog_closed_callback_).Run();
   }
 
   InlineLoginDialog::OnDialogClosed(json_retval);
+}
+
+void InlineLoginDialogOnboarding::DetachDelegate() {
+  if (delegate_) {
+    std::exchange(delegate_, nullptr)
+        ->OnDialogClosing(base::PassKey<InlineLoginDialogOnboarding>());
+  }
 }
 
 }  // namespace ash
