@@ -412,3 +412,59 @@ suite('ContextualEntrypointAndMenu', () => {
         });
   });
 });
+
+suite('ContextualEntrypointAndMenuHostApi', () => {
+  let entrypointAndMenu: ContextualEntrypointAndMenuElement;
+
+  function getEntrypointButton(): ContextualEntrypointButtonElement {
+    const button = $$<ContextualEntrypointButtonElement>(
+        entrypointAndMenu, '#entrypointButton');
+    assertTrue(!!button);
+    return button;
+  }
+
+  setup(async () => {
+    MojoPluralStringProxy.setInstance(new TestPluralStringProxy());
+    loadTimeData.overrideValues({
+      composeboxShowContextMenuDescription: false,
+    });
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    entrypointAndMenu =
+        document.createElement('cr-composebox-contextual-entrypoint-and-menu');
+    Object.assign(entrypointAndMenu, {
+      inputState: createValidInputState(),
+      tabSuggestionsState: TabSuggestionsState.LOADED,
+    });
+    document.body.appendChild(entrypointAndMenu);
+    await microtasksFinished();
+  });
+
+  test('ForwardsAndReflectsButtonProperties', async () => {
+    const button = getEntrypointButton();
+    function assertForwarded(value: boolean) {
+      assertEquals(
+          value,
+          entrypointAndMenu.hasAttribute('apply-context-button-background'));
+      assertEquals(value, entrypointAndMenu.hasAttribute('is-oblong-shape'));
+      assertEquals(value, entrypointAndMenu.hasAttribute('has-virtual-focus'));
+      assertEquals(value, button.applyContextButtonBackground);
+      assertEquals(value, button.isOblongShape);
+      assertEquals(value, button.hasVirtualFocus);
+    }
+
+    // The defaults leave the button and the host unchanged.
+    assertForwarded(false);
+
+    entrypointAndMenu.applyContextButtonBackground = true;
+    entrypointAndMenu.isOblongShape = true;
+    entrypointAndMenu.hasVirtualFocus = true;
+    await microtasksFinished();
+    assertForwarded(true);
+
+    entrypointAndMenu.applyContextButtonBackground = false;
+    entrypointAndMenu.isOblongShape = false;
+    entrypointAndMenu.hasVirtualFocus = false;
+    await microtasksFinished();
+    assertForwarded(false);
+  });
+});
