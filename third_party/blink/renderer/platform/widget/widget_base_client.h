@@ -136,9 +136,6 @@ class WidgetBaseClient {
 
   virtual void DidHandleKeyEvent() {}
   virtual void DidHandleGestureEvent(const WebGestureEvent& event) {}
-  // Called when the widget stops handling an input event. May synchronously
-  // update text input state and detach frames.
-  virtual void DidFinishHandlingInputEvent() {}
   virtual void WillHandleGestureEvent(const WebGestureEvent& event,
                                       bool* suppress) = 0;
   virtual void WillHandleMouseEvent(const WebMouseEvent& event) = 0;

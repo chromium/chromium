@@ -405,8 +405,6 @@ class PLATFORM_EXPORT FrameWidget {
   virtual bool HandlingInputEvent() = 0;
 
   // Set state that the widget is in the process of handling input events.
-  // Transitioning from true to false may synchronously flush deferred
-  // selection updates, which can trigger layout/script and detach frames.
   virtual void SetHandlingInputEvent(bool handling) = 0;
 };
 

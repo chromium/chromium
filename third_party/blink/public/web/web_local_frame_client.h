@@ -488,9 +488,6 @@ class BLINK_EXPORT WebLocalFrameClient {
   // an update even if the selection appears unchanged since the last call.
   virtual void DidChangeSelection(bool is_selection_empty,
                                   SyncCondition force_sync) {}
-  // Called when the local root's widget stops handling an input event. May
-  // synchronously update text input state and detach frames.
-  virtual void DidFinishHandlingInputEvent() {}
   virtual void DidChangeContents() {}
 
   // UI ------------------------------------------------------------------
