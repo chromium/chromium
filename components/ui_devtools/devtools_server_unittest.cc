@@ -108,6 +108,7 @@ TEST_F(UIDevToolsServerTest, OutOfBoundsClientTest) {
   server_->AttachClient(std::move(client));
   // Cast for public `OnWebSocketRequest`.
   net::HttpServerRequestInfo request;
+  request.headers["host"] = "127.0.0.1:9223";
   request.path = "/1";
   server_->OnWebSocketRequestForTesting(0, request);
   request.path = "/42";
