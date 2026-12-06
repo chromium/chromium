@@ -709,12 +709,13 @@ void StorageAreaImpl::CommitChanges() {
 }
 
 bool StorageAreaImpl::HasPendingCommit() const {
-  return commit_batch_ != nullptr;
+  return commit_batch_ != nullptr && !IsUnreferencedSessionStorageMap();
 }
 
 std::optional<DomStorageDatabase::MapBatchUpdate>
 StorageAreaImpl::CollectCommit() {
-  if (!commit_batch_) {
+  if (!commit_batch_ || IsUnreferencedSessionStorageMap()) {
+    commit_batch_.reset();
     return std::nullopt;
   }
 
@@ -833,12 +834,14 @@ void StorageAreaImpl::DoForkOperation(
     // All changes must be stored in the database before the copy operation.
     CommitChanges();
 
-    // Commit the forked map to the database, which copies the source map's
-    // key/value pairs.
-    ++commit_batches_in_flight_;
-    database_->CloneMap(/*source=*/map_locator_->Clone(),
-                        /*target=*/forked_area->map_locator_->Clone(),
-                        GetCommitCompleteCallback());
+    if (!forked_area->IsUnreferencedSessionStorageMap()) {
+      // Commit the forked map to the database, which copies the source map's
+      // key/value pairs.
+      ++commit_batches_in_flight_;
+      database_->CloneMap(/*source_map=*/map_locator_->Clone(),
+                          /*target_map=*/forked_area->map_locator_->Clone(),
+                          GetCommitCompleteCallback());
+    }
   }
 
   forked_area->OnForkStateLoaded(database_ != nullptr, keys_values_map_,

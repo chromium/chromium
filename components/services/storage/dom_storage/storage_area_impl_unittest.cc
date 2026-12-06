@@ -1584,4 +1584,60 @@ TEST_P(StorageAreaImplCacheModeTest, ForkFromEmptyMap) {
   EXPECT_EQ("", GetSyncStrUsingGetAll(fork.get(), test_key1_));
 }
 
+TEST_P(StorageAreaImplTest, CollectCommitSkipsUnreferencedSessionStorageMap) {
+  ASSERT_NO_FATAL_FAILURE(ClearDatabase());
+
+  MockDelegate active_delegate;
+  auto active_area = std::make_unique<StorageAreaImpl>(
+      database(), cloned_map_locator1_, &active_delegate,
+      GetDefaultTestingOptions(CacheMode::KEYS_ONLY_WHEN_POSSIBLE));
+  active_area->InitializeAsEmpty();
+
+  EXPECT_TRUE(
+      PutSync(test_key1_bytes_, ToBytes("dropped_value"), std::nullopt));
+  EXPECT_TRUE(test::PutSync(active_area.get(), test_key1_bytes_,
+                            ToBytes("saved_value"), std::nullopt,
+                            test::MakeStorageAreaSource()));
+
+  test_map_locator_->RemoveSession(kFirstSessionId);
+  ASSERT_TRUE(test_map_locator_->session_ids().empty());
+
+  EXPECT_FALSE(storage_area_impl()->HasPendingCommit());
+
+  // `BlockingCommit()` calls `InitiateCommit()`, which collects commits from
+  // all registered `StorageAreaImpl` committers on `database()`.
+  EXPECT_TRUE(BlockingCommit(&active_delegate, active_area.get()));
+
+  EXPECT_EQ("saved_value", GetDatabaseEntry(*cloned_map_locator1_, test_key1_));
+
+  DomStorageDatabase::Metadata all_metadata;
+  ASSERT_NO_FATAL_FAILURE(ReadAllMetadataSync(*database(), &all_metadata));
+  ASSERT_EQ(all_metadata.map_metadata.size(), 1u);
+  ExpectEqualsMapLocator(all_metadata.map_metadata[0].map_locator,
+                         *cloned_map_locator1_);
+
+  EXPECT_FALSE(HasDatabaseEntry(*test_map_locator_, test_key1_));
+}
+
+TEST_P(StorageAreaImplTest, DoForkOperationSkipsCloneMapForUnreferencedTarget) {
+  MockDelegate fork_delegate;
+  std::unique_ptr<StorageAreaImpl> fork = storage_area_impl()->ForkToNewMap(
+      cloned_map_locator1_, &fork_delegate,
+      GetDefaultTestingOptions(CacheMode::KEYS_ONLY_WHEN_POSSIBLE));
+
+  // Remove the target map's session before the async `ReadMapKeyValues()`
+  // completes and runs `DoForkOperation()`.
+  cloned_map_locator1_->RemoveSession(kSecondSessionId);
+  ASSERT_TRUE(cloned_map_locator1_->session_ids().empty());
+
+  EXPECT_EQ(test_value1_, GetSyncStrUsingGetAll(fork.get(), test_key1_));
+
+  // Flush the database sequence so any `CloneMap()` task posted by
+  // `DoForkOperation()` completes before checking database state.
+  DomStorageDatabase::Metadata all_metadata;
+  ASSERT_NO_FATAL_FAILURE(ReadAllMetadataSync(*database(), &all_metadata));
+
+  EXPECT_FALSE(HasDatabaseEntry(*cloned_map_locator1_, test_key1_));
+}
+
 }  // namespace storage

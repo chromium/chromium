@@ -82,6 +82,8 @@ class AsyncDomStorageDatabase {
 
   DatabaseMetricsType metrics_type() const { return metrics_type_; }
 
+  StorageType storage_type() const { return storage_type_; }
+
   bool is_migrating() const {
     return migration_state_ == MigrationState::kMigrating;
   }

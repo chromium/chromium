@@ -366,7 +366,7 @@ void SessionStorageImpl::DeleteStorage(const blink::StorageKey& storage_key,
   // `map_locator` when not referenced by a cloned session.
   std::vector<DomStorageDatabase::MapLocator> maps_to_delete;
   if (map_locator->session_ids().empty()) {
-    maps_to_delete.emplace_back(std::move(*map_locator));
+    maps_to_delete.push_back(map_locator->Clone());
   }
   database_->DeleteStorageKeysFromSession(
       namespace_id, /*metadata_to_delete=*/{storage_key},
@@ -707,7 +707,7 @@ void SessionStorageImpl::DeleteNamespacesFromMetadataAndDatabase(
     // Find unreferenced map key/value pairs to delete from `database_`.
     for (auto& [storage_key, map_locator] : namespace_to_delete) {
       if (map_locator->session_ids().empty()) {
-        maps_to_delete.emplace_back(std::move(*map_locator));
+        maps_to_delete.push_back(map_locator->Clone());
       }
     }
   }

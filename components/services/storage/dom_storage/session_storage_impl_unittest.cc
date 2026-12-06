@@ -3421,4 +3421,111 @@ TEST_P(SessionStorageImplTest, CloneNamespaceSelfCloneInNamespaces) {
   EXPECT_TRUE(bad_message_called_);
 }
 
+// Verifies that deleting a namespace while a map still has queued writes does
+// not commit orphaned entries that leak across origins after reopening.
+TEST_P(SessionStorageImplTest,
+       UnreferencedMapDoesNotLeakCrossOriginAfterReopen) {
+  const std::string namespace_id1 = blink::AllocateSessionStorageNamespaceId();
+  const std::string namespace_id2 = blink::AllocateSessionStorageNamespaceId();
+  const std::string namespace_id3 = blink::AllocateSessionStorageNamespaceId();
+  const blink::StorageKey source_storage_key =
+      blink::StorageKey::CreateFromStringForTesting("https://source-site.test");
+  const blink::StorageKey other_storage_key =
+      blink::StorageKey::CreateFromStringForTesting("https://other-site.test");
+
+  // Persist initial data in `namespace_id1`, then shut down so map 0 starts
+  // unloaded on disk upon reopen.
+  DoTestPut(namespace_id1, source_storage_key, "initial_key", "initial_value",
+            /*should_persist=*/true);
+  ShutDownSessionStorage();
+
+  // Reopen `namespace_id1` and shallow-clone it into `namespace_id2`. Both
+  // namespaces share unloaded map 0.
+  session_storage()->CreateNamespace(namespace_id1);
+  mojo::Remote<blink::mojom::SessionStorageNamespace> ss_namespace1;
+  session_storage()->BindNamespace(namespace_id1,
+                                   ss_namespace1.BindNewPipeAndPassReceiver());
+  session_storage()->CloneNamespace(
+      namespace_id1, namespace_id2,
+      mojom::SessionStorageCloneType::kWaitForCloneOnNamespace);
+  FlushMojo();
+
+  ss_namespace1->Clone(namespace_id2);
+  ss_namespace1.FlushForTesting();
+
+  mojo::Remote<blink::mojom::StorageArea> area_n1;
+  session_storage()->BindStorageArea(source_storage_key, namespace_id1,
+                                     area_n1.BindNewPipeAndPassReceiver());
+  mojo::Remote<blink::mojom::StorageArea> area_n2;
+  session_storage()->BindStorageArea(source_storage_key, namespace_id2,
+                                     area_n2.BindNewPipeAndPassReceiver());
+  FlushMojo();
+
+  // Block the database sequence so `ReadMapKeyValues()` for map 0 stays pending
+  // while `area_n1` queues a write and `namespace_id1` is deleted.
+  base::WaitableEvent unblock_database;
+  base::ScopedClosureRunner scoped_unblock_database(base::BindOnce(
+      &base::WaitableEvent::Signal, base::Unretained(&unblock_database)));
+  session_storage_impl()
+      ->GetDatabaseForTesting()
+      ->database()
+      .PostTaskWithThisObject(
+          base::BindLambdaForTesting([&](DomStorageDatabase*) {
+            base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+            unblock_database.Wait();
+          }));
+
+  // Writing to `area_n2` forks map 0 to map 1 and starts loading map 0.
+  base::test::TestFuture<bool> fork_put_future;
+  area_n2->Put(StringViewToUint8Vector("fork_key"),
+               StringViewToUint8Vector("fork_value"),
+               /*client_old_value=*/std::nullopt, test::MakeStorageAreaSource(),
+               fork_put_future.GetCallback());
+  area_n2.FlushForTesting();
+
+  // Writing to `area_n1` queues on loading map 0.
+  area_n1->Put(StringViewToUint8Vector("pending_key"),
+               StringViewToUint8Vector("pending_value"),
+               /*client_old_value=*/std::nullopt, test::MakeStorageAreaSource(),
+               base::DoNothing());
+  area_n1.FlushForTesting();
+
+  // Deleting `namespace_id1` removes the last session reference from map 0
+  // and queues `DeleteSessions()` behind the pending read.
+  session_storage()->DeleteNamespace(namespace_id1, /*should_persist=*/false);
+  FlushMojo();
+
+  EXPECT_FALSE(fork_put_future.IsReady());
+  scoped_unblock_database.RunAndReset();
+  EXPECT_TRUE(fork_put_future.Take());
+
+  session_storage_impl()->FlushAreaForTesting(namespace_id2,
+                                              source_storage_key);
+  WaitForDatabaseTasks();
+
+  area_n1.reset();
+  area_n2.reset();
+  ss_namespace1.reset();
+  session_storage()->DeleteNamespace(namespace_id2, /*should_persist=*/false);
+  ShutDownSessionStorage();
+
+  // Reopen with a new origin that reuses map ID 0. Unloading `area_n3` after
+  // its initial commit forces `GetAll()` to read map 0 from disk.
+  session_storage()->CreateNamespace(namespace_id3);
+  mojo::Remote<blink::mojom::StorageArea> area_n3;
+  session_storage()->BindStorageArea(other_storage_key, namespace_id3,
+                                     area_n3.BindNewPipeAndPassReceiver());
+  const auto other_key = StringViewToUint8Vector("other_key");
+  const auto other_value = StringViewToUint8Vector("other_value");
+  EXPECT_TRUE(test::PutSync(area_n3.get(), other_key, other_value, std::nullopt,
+                            test::MakeStorageAreaSource()));
+  session_storage_impl()->FlushAreaForTesting(namespace_id3, other_storage_key);
+  WaitForDatabaseTasks();
+
+  std::vector<blink::mojom::KeyValuePtr> data = test::GetAllSync(area_n3.get());
+  ASSERT_EQ(1u, data.size());
+  EXPECT_EQ(other_key, data[0]->key);
+  EXPECT_EQ(other_value, data[0]->value);
+}
+
 }  // namespace storage

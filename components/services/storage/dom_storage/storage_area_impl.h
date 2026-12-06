@@ -321,6 +321,15 @@ class StorageAreaImpl : public blink::mojom::StorageArea,
             keys_values_map_.empty());
   }
 
+  // Returns true if this session storage map is no longer referenced by any
+  // session. Skipping commits and clones for such maps prevents writing
+  // orphaned key/value entries without metadata rows (crbug.com/584809058).
+  bool IsUnreferencedSessionStorageMap() const {
+    return database_ &&
+           database_->storage_type() == StorageType::kSessionStorage &&
+           map_locator_->session_ids().empty();
+  }
+
   void DoForkOperation(const base::WeakPtr<StorageAreaImpl>& forked_area);
   void OnForkStateLoaded(bool database_enabled,
                          const ValueMap& map,
