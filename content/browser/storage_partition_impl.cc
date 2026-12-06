@@ -2812,17 +2812,17 @@ void StoragePartitionImpl::OnClearSiteData(
   // partitioning is enabled, so we cannot directly derive `nonce` and
   // `top_level_site` from `cookie_partition_key`. That said, where
   // `cookie_partition_key` is set, it should match `nonce` and
-  // `top_level_site`. Enforcement is delayed to ensure no WebView problems.
+  // `top_level_site` (where relevant).
   if (cookie_partition_key) {
     CHECK(top_level_site, base::NotFatalUntil::M160);
-    CHECK_EQ(*top_level_site, cookie_partition_key->site(),
-             base::NotFatalUntil::M160);
     if (cookie_partition_key->nonce()) {
       CHECK(nonce, base::NotFatalUntil::M160);
       CHECK_EQ(*nonce, *cookie_partition_key->nonce(),
                base::NotFatalUntil::M160);
     } else {
       CHECK(!nonce, base::NotFatalUntil::M160);
+      CHECK_EQ(*top_level_site, cookie_partition_key->site(),
+               base::NotFatalUntil::M161);
     }
   }
 
