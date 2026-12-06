@@ -6379,6 +6379,8 @@ struct IntegrationInstallerResultsTestCase {
   const std::string custom_app_response;
   const std::optional<bool> always_launch_cmd;
   const std::optional<std::string> tag;
+  // The exit code of the install, if it isn't `error_code`.
+  const std::optional<int> expected_exit_code;
 };
 
 class IntegrationInstallerResultsTest
@@ -6389,6 +6391,9 @@ class IntegrationInstallerResultsTest
   const TestUpdaterVersion& GetSetup() const { return std::get<0>(GetParam()); }
   const IntegrationInstallerResultsTestCase& GetTestCase() const {
     return std::get<1>(GetParam());
+  }
+  int GetExpectedExitCode() const {
+    return GetTestCase().expected_exit_code.value_or(GetTestCase().error_code);
   }
 
  protected:
@@ -6639,17 +6644,21 @@ INSTANTIATE_TEST_SUITE_P(
             },
 
             // Interactive install via the command line,
-            // `update_client::ProtocolError::OS_NOT_SUPPORTED` error.
+            // `update_client::ProtocolError::OS_NOT_SUPPORTED` error, which
+            // exits with `GOOPDATE_E_OS_NOT_SUPPORTED`.
             {
                 true,
                 "INSTALLER_RESULT=0",
-                UpdateService::ErrorCategory::kInstall,
+                UpdateService::ErrorCategory::kUpdateCheck,
                 std::to_underlying(
                     update_client::ProtocolError::OS_NOT_SUPPORTED),
                 base::WideToUTF8(GetLocalizedString(IDS_OS_NOT_SUPPORTED_BASE)),
                 {},
                 base::StrCat({"{\"appid\":\"", IntegrationTestMsi::kMsiAppId,
                               "\",\"status\":\"error-osnotsupported\"}"}),
+                /*always_launch_cmd=*/{},
+                /*tag=*/{},
+                /*expected_exit_code=*/GOOPDATE_E_OS_NOT_SUPPORTED,
             },
 
             // Interactive install via the command line,
@@ -6747,7 +6756,7 @@ TEST_P(IntegrationInstallerResultsTest, TestCases) {
                              GetTestCase().installer_text, always_launch_cmd,
                              /*verify_app_logo_loaded=*/false,
                              /*wait_for_the_installer=*/true,
-                             /*expected_exit_code=*/GetTestCase().error_code));
+                             /*expected_exit_code=*/GetExpectedExitCode()));
     ASSERT_TRUE(WaitForUpdaterExit());
   } else {
     std::optional<int64_t> crx_file_size;
@@ -6875,7 +6884,7 @@ TEST_P(IntegrationInstallerResultsTest, RunMockOfflineMetaInstall) {
       /*arguments=*/GetTestCase().command_line_args,
       /*is_silent_install=*/!GetTestCase().interactive_install,
       /*platform=*/"win", GetTestCase().installer_text, always_launch_cmd,
-      /*expected_exit_code=*/GetTestCase().error_code);
+      /*expected_exit_code=*/GetExpectedExitCode());
 
   if (expect_success) {
     ExpectAppInstalled(kMsiAppId, kMsiInitialVersion);

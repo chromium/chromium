@@ -398,6 +398,37 @@ INSTANTIATE_TEST_SUITE_P(
                                    update_client::ServiceError::CANCELLED)},
          .expected_exit_code =
              std::to_underlying(update_client::ServiceError::CANCELLED)},
+        // An update server response for an unsupported OS reports the same
+        // code as an offline install for an unsupported OS.
+        {.name = "UpdateCheckOsNotSupported",
+         .state = UpdateService::UpdateState::State::kUpdateError,
+         .error_category = UpdateService::ErrorCategory::kUpdateCheck,
+         .error_code =
+             std::to_underlying(update_client::ProtocolError::OS_NOT_SUPPORTED),
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE)),
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = GOOPDATE_E_OS_NOT_SUPPORTED},
+         .expected_exit_code = GOOPDATE_E_OS_NOT_SUPPORTED},
+        // An installer error that happens to use the same code keeps its code.
+        {.name = "InstallerErrorWithOsNotSupportedCode",
+         .state = UpdateService::UpdateState::State::kUpdateError,
+         .error_category = UpdateService::ErrorCategory::kInstaller,
+         .error_code =
+             std::to_underlying(update_client::ProtocolError::OS_NOT_SUPPORTED),
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE)),
+         .expected_app_info =
+             {.app_id = "test1",
+              .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+              .error_code = std::to_underlying(
+                  update_client::ProtocolError::OS_NOT_SUPPORTED)},
+         .expected_exit_code = std::to_underlying(
+             update_client::ProtocolError::OS_NOT_SUPPORTED)},
         {.name = "InstallerError",
          .state = UpdateService::UpdateState::State::kUpdateError,
          .error_category = UpdateService::ErrorCategory::kInstaller,

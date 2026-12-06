@@ -88,7 +88,9 @@ class AppInstallProgressForwarder : public AppInstallProgress {
 // `GOOPDATE_E_NO_UPDATE_RESPONSE` unless `is_app_installed`; other results
 // ignore `is_app_installed`. If `update_state.state` is `kUpdateError` or
 // `kNotStarted` and `update_state.error_code` is 0, the result reports
-// `kErrorNoErrorCode`. A `kUpdateError` state with category `kService` and code
+// `kErrorNoErrorCode`. A `kUpdateError` state with category `kUpdateCheck` and
+// code `ProtocolError::OS_NOT_SUPPORTED` reports `GOOPDATE_E_OS_NOT_SUPPORTED`.
+// A `kUpdateError` state with category `kService` and code
 // `ServiceError::CANCELLED` sets the app's `is_canceled`, and the result's text
 // says that the install was canceled. `update_state.state` must be `kUpdated`,
 // `kNoUpdate`, `kUpdateError`, or `kNotStarted`.

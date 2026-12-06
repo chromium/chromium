@@ -1324,6 +1324,15 @@ bool IsCanceled(const UpdateService::UpdateState& update_state) {
              std::to_underlying(update_client::ServiceError::CANCELLED);
 }
 
+// Returns true if the update server reported that the app doesn't support the
+// OS.
+bool IsOsNotSupported(const UpdateService::UpdateState& update_state) {
+  return update_state.error_category ==
+             UpdateService::ErrorCategory::kUpdateCheck &&
+         update_state.error_code ==
+             std::to_underlying(update_client::ProtocolError::OS_NOT_SUPPORTED);
+}
+
 // Returns the `ObserverCompletionInfo::apps_info` entry for `update_state`,
 // with `error_code` as its error code. The entry names the updater if the
 // install didn't start. `update_state.state` must be `kUpdated`, `kNoUpdate`,
@@ -1521,6 +1530,9 @@ ObserverCompletionInfo HandleInstallResult(
           lang);
       if (error_code == kErrorOk) {
         error_code = kErrorNoErrorCode;
+      } else if (IsOsNotSupported(update_state)) {
+        // Report the same code as an offline install for an unsupported OS.
+        error_code = GOOPDATE_E_OS_NOT_SUPPORTED;
       }
       VLOG(1) << "Updater error: " << error_code << ".";
       break;

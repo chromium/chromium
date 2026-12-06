@@ -577,8 +577,9 @@ updater reports the following codes for specific failures:
 *   `GOOPDATE_E_NO_UPDATE_RESPONSE` (`0x80040809`): the update server has no
     update for the app, and the app isn't installed. If the app is installed,
     the installer exits with 0.
-*   `GOOPDATE_E_OS_NOT_SUPPORTED` (`0x80040811`): an offline installation is
-    for an OS that the app doesn't support.
+*   `GOOPDATE_E_OS_NOT_SUPPORTED` (`0x80040811`): the update server reports,
+    or the offline manifest's system requirements show, that the app doesn't
+    support the OS.
 *   `kErrorNoErrorCode` (`75087`): the installation failed without an error
     code.
 *   `ServiceError::CANCELLED` (`3`): the installation was cancelled.
