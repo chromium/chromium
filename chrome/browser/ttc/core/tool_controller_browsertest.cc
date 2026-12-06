@@ -17,14 +17,20 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/test/test_timeouts.h"
 #include "base/test/values_test_util.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
@@ -117,6 +123,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -3167,10 +3174,23 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetPointerDisabledByDefault) {
 class ToolControllerGetPointerBrowserTest : public ToolControllerBrowserTest {
  public:
   ToolControllerGetPointerBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeature(actor::kActorGetPointerTool);
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        actor::kActorGetPointerTool,
+        {{"capture_timeout", CaptureTimeoutParam()}});
   }
 
  protected:
+  // The value of the feature's capture_timeout param for get_pointer tests.
+  // The feature's default is a few seconds, which a capture of the page can
+  // exceed on slow bots. The test action timeout is longer, and is scaled for
+  // sanitizer builds.
+  static std::string CaptureTimeoutParam() {
+    return base::StrCat(
+        {base::NumberToString(
+             TestTimeouts::action_max_timeout().InMilliseconds()),
+         "ms"});
+  }
+
   // Starts a session and waits for it to be focused on the active tab, which
   // is when it starts to track the pointer there, then goes to `url`. Returns
   // null if any of that fails, for the caller to assert on.
@@ -3411,7 +3431,9 @@ class ToolControllerGetPointerSelectionBrowserTest
  public:
   ToolControllerGetPointerSelectionBrowserTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool, {{"use_selection", "true"}});
+        actor::kActorGetPointerTool,
+        {{"use_selection", "true"},
+         {"capture_timeout", CaptureTimeoutParam()}});
   }
 
  private:
@@ -3563,7 +3585,9 @@ class ToolControllerGetPointerSpeechCaptureBrowserTest
   ToolControllerGetPointerSpeechCaptureBrowserTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
         actor::kActorGetPointerTool,
-        {{"speech_capture", "true"}, {"speech_lag", "0ms"}});
+        {{"speech_capture", "true"},
+         {"speech_lag", "0ms"},
+         {"capture_timeout", CaptureTimeoutParam()}});
   }
 
  protected:
@@ -3604,6 +3628,33 @@ class ToolControllerGetPointerSpeechCaptureBrowserTest
     return controller;
   }
 
+  // Has the session take `point`, in the page's DIPs, as where the user
+  // points. Unlike a mouse press, this is not affected by moves of the
+  // machine's own pointer.
+  static void SetPointerLocation(SessionControllerImpl& controller,
+                                 const gfx::Point& point) {
+    controller.pointer_tracker()->SetLocationOverride(gfx::PointF(point));
+  }
+
+  // Waits until `cache` holds `count` snapshots. Fails at once, rather than
+  // when the test times out, if no capture is under way that could add one.
+  static testing::AssertionResult WaitForSnapshots(
+      const PointerSnapshotCache& cache,
+      size_t count) {
+    const bool timed_out = !base::test::RunUntil([&]() {
+      return cache.snapshot_count_for_testing() == count ||
+             cache.pending_count_for_testing() == 0u;
+    });
+    if (cache.snapshot_count_for_testing() == count) {
+      return testing::AssertionSuccess();
+    }
+    return testing::AssertionFailure()
+           << "The cache has " << cache.snapshot_count_for_testing()
+           << " snapshots, not " << count << ", with "
+           << cache.pending_count_for_testing() << " captures under way"
+           << (timed_out ? " after waiting until the timeout" : "");
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -3624,15 +3675,12 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   ASSERT_TRUE(left);
   ASSERT_TRUE(right);
 
-  PressAt(*left);
+  SetPointerLocation(*controller, *left);
   source->EmitHypothesis("what is this");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
-           1u;
-  }));
+  ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 1u));
 
-  // Move and press elsewhere before the tool call arrives.
-  PressAt(*right);
+  // Point elsewhere before the tool call arrives.
+  SetPointerLocation(*controller, *right);
 
   base::HistogramTester histograms;
   base::test::TestFuture<ToolResponse> future;
@@ -3670,19 +3718,13 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   ASSERT_TRUE(left);
   ASSERT_TRUE(right);
 
-  PressAt(*left);
+  SetPointerLocation(*controller, *left);
   source->EmitHypothesis("compare this");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
-           1u;
-  }));
+  ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 1u));
 
-  PressAt(*right);
+  SetPointerLocation(*controller, *right);
   source->EmitHypothesis("compare this with that");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
-           2u;
-  }));
+  ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 2u));
 
   base::HistogramTester histograms;
   base::test::TestFuture<ToolResponse> future;
@@ -3719,18 +3761,15 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   ASSERT_TRUE(left);
   ASSERT_TRUE(right);
 
-  PressAt(*left);
+  SetPointerLocation(*controller, *left);
   source->EmitHypothesis("what is this");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return controller->pointer_snapshot_cache()->snapshot_count_for_testing() ==
-           1u;
-  }));
+  ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 1u));
 
   source->EmitHypothesis("what is the");
   EXPECT_EQ(controller->pointer_snapshot_cache()->snapshot_count_for_testing(),
             0u);
 
-  PressAt(*right);
+  SetPointerLocation(*controller, *right);
   base::HistogramTester histograms;
   base::test::TestFuture<ToolResponse> future;
   CallGetPointer(*controller, future);
@@ -3760,10 +3799,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
 
   const std::optional<gfx::Point> left = ElementCenterDip("#left");
   ASSERT_TRUE(left);
-  PressAt(*left);
+  SetPointerLocation(*controller, *left);
   source->EmitHypothesis("what is this", /*is_final=*/true);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return cache->snapshot_count_for_testing() == 1u; }));
+  ASSERT_TRUE(WaitForSnapshots(*cache, 1u));
 
   // The user interrupts the model. The model's reports that it was interrupted
   // and that its turn is complete arrive once the user is already speaking,
@@ -3771,8 +3809,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   controller->OnSpeakerChanged(Speaker::kModel);
   controller->OnSpeakerChanged(Speaker::kUser);
   source->EmitHypothesis("and that", /*is_final=*/true);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return cache->snapshot_count_for_testing() == 2u; }));
+  ASSERT_TRUE(WaitForSnapshots(*cache, 2u));
   controller->OnModelInterrupted();
   controller->OnModelTurnComplete();
   EXPECT_EQ(cache->snapshot_count_for_testing(), 2u);
@@ -3796,7 +3833,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
 
   const std::optional<gfx::Point> left = ElementCenterDip("#left");
   ASSERT_TRUE(left);
-  PressAt(*left);
+  SetPointerLocation(*controller, *left);
 
   base::HistogramTester histograms;
   source->EmitHypothesis("what is this");
@@ -3830,20 +3867,35 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
 
   const std::optional<gfx::Point> left = ElementCenterDip("#left");
   ASSERT_TRUE(left);
-  PressAt(*left);
+  SetPointerLocation(*controller, *left);
 
   base::HistogramTester histograms;
   source->EmitHypothesis("what is this");
   ASSERT_EQ(cache->pending_count_for_testing(), 1u);
   base::test::TestFuture<ToolResponse> future;
   CallGetPointer(*controller, future);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return cache->waiting_take_count_for_testing() == 1u; }));
 
-  // The session is destroyed soon after it ends, and the source with it.
+  // The session is destroyed soon after it ends, and the source and the cache
+  // with it.
   source = nullptr;
+
+  // The tool call runs in a task that is posted by now, and the capture takes
+  // several more tasks to finish, so a task posted behind the tool call finds
+  // the call waiting for the capture. Waiting for that with `RunUntil()` could
+  // miss it: the wait may be over by the time the thread is next idle.
+  base::test::TestFuture<size_t> waiting_calls;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](SessionControllerImpl* controller, PointerSnapshotCache* cache,
+             base::OnceCallback<void(size_t)> report_waiting_calls) {
+            std::move(report_waiting_calls)
+                .Run(cache->waiting_take_count_for_testing());
+            controller->EndSessionAsync();
+          },
+          controller, cache, waiting_calls.GetCallback()));
   cache = nullptr;
-  controller->EndSessionAsync();
+  EXPECT_EQ(waiting_calls.Get(), 1u);
   ToolResponse response = future.Take();
   EXPECT_TOOL_ERROR(response,
                     actor::mojom::ActionResultCode::kActionsCancelled);
