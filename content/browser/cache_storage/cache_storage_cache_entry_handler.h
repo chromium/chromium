@@ -96,6 +96,10 @@ class CacheStorageCacheEntryHandler {
 
     void Invalidate();
 
+    // Makes `INDEX_SIDE_DATA` report a size of 0 and fail later reads, because
+    // the side data was overwritten in place. The response body is unaffected.
+    void InvalidateSideData();
+
     disk_cache::ScopedEntryPtr& disk_cache_entry();
 
    private:
@@ -105,6 +109,9 @@ class CacheStorageCacheEntryHandler {
     base::WeakPtr<CacheStorageCacheEntryHandler> entry_handler_;
     std::optional<CacheStorageCacheHandle> cache_handle_;
     disk_cache::ScopedEntryPtr disk_cache_entry_;
+    // Whether `INDEX_SIDE_DATA` was overwritten in place after this entry was
+    // created, so it can no longer be read consistently.
+    bool side_data_invalidated_ = false;
 
     SEQUENCE_CHECKER(sequence_checker_);
   };
@@ -134,6 +141,10 @@ class CacheStorageCacheEntryHandler {
       scoped_refptr<BlobStorageContextWrapper> blob_storage_context);
 
   void InvalidateDiskCacheBlobEntrys();
+  // Called before the side data of `entry` is overwritten in place. Blobs
+  // created from `entry` by earlier matches stop reading side data, so they
+  // can't observe a mix of old and new bytes.
+  void InvalidateSideDataForEntry(const disk_cache::Entry* entry);
   void EraseDiskCacheBlobEntry(DiskCacheBlobEntry* blob_entry);
 
  protected:
