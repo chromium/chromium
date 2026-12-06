@@ -4,10 +4,16 @@
 
 #include "ash/public/cpp/pagination/pagination_controller.h"
 
+#include <cmath>
+
 #include "ash/public/cpp/pagination/pagination_model.h"
 #include "base/check.h"
+#include "base/functional/callback.h"
+#include "ui/events/event.h"
+#include "ui/events/gesture_event_details.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/rect.h"
-#include "ui/gfx/geometry/vector2d.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 
 namespace ash {
 
@@ -40,7 +46,7 @@ bool PaginationController::OnScroll(const gfx::Vector2dF& offset,
     // If the view scrolls horizontally, both horizontal and vertical scroll
     // events are valid (since most mouse wheels only have vertical scrolling).
     offset_magnitude =
-        abs(offset.x()) > abs(offset.y()) ? offset.x() : offset.y();
+        std::abs(offset.x()) > std::abs(offset.y()) ? offset.x() : offset.y();
   } else {
     // If the view scrolls vertically, only vertical scroll events are valid.
     offset_magnitude = offset.y();
@@ -49,7 +55,7 @@ bool PaginationController::OnScroll(const gfx::Vector2dF& offset,
   // Do not scroll on very small events.
   // TODO(calamity): This should only apply on touchpad scroll but touchpad
   // events are coming in as mousewheel events. See https://crbug.com/594264.
-  if (abs(offset_magnitude) > kMinScrollToSwitchPage &&
+  if (std::abs(offset_magnitude) > kMinScrollToSwitchPage &&
       !pagination_model_->has_transition()) {
     const int delta = offset_magnitude > 0 ? -1 : 1;
     SelectPageAndRecordMetric(delta, type);
@@ -83,7 +89,7 @@ bool PaginationController::OnGestureEvent(const ui::GestureEvent& event,
                            ? details.velocity_x()
                            : details.velocity_y();
 
-      if (fabs(velocity) > kMinHorizVelocityToSwitchPage) {
+      if (std::fabs(velocity) > kMinHorizVelocityToSwitchPage) {
         pagination_model_->EndScroll(true);
 
         const int delta = velocity < 0 ? 1 : -1;

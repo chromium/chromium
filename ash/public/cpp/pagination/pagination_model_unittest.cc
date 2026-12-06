@@ -4,16 +4,19 @@
 
 #include "ash/public/cpp/pagination/pagination_model.h"
 
+#include <memory>
 #include <string>
 
 #include "ash/public/cpp/pagination/pagination_model_observer.h"
-#include "base/compiler_specific.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/widget/widget.h"
 
 namespace ash {
 namespace test {
@@ -148,7 +151,7 @@ class PaginationModelTest : public views::test::WidgetTest {
   }
   void TearDown() override {
     pagination_->RemoveObserver(&observer_);
-    observer_.set_model(NULL);
+    observer_.set_model(nullptr);
     observer_.Reset();
     widget_.reset();
     views::test::WidgetTest::TearDown();

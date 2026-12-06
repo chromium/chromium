@@ -5,9 +5,14 @@
 #include "ash/public/cpp/pagination/pagination_model.h"
 
 #include <algorithm>
+#include <cmath>
+#include <memory>
 
 #include "ash/public/cpp/pagination/pagination_model_observer.h"
+#include "base/check_op.h"
+#include "base/time/time.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/animation/tween.h"
 
 namespace ash {
 
@@ -140,8 +145,8 @@ void PaginationModel::UpdateScroll(double delta) {
 
   // Updates transition progress.
   int transition_dir = transition_.target_page > selected_page_ ? 1 : -1;
-  double progress =
-      transition_.progress + fabs(delta) * page_change_dir * transition_dir;
+  double progress = transition_.progress +
+                    std::fabs(delta) * page_change_dir * transition_dir;
 
   if (progress < 0) {
     if (transition_.progress) {
