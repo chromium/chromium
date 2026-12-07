@@ -292,12 +292,19 @@ TEST_F(ArchivableCredentialTest, PasskeyFromCredentialSecurityDomainEncrypted) {
 }
 
 // Tests that `NSSecureCoding` preserves a non-`nil` `trustedVaultKeyVersion`,
-// and that equality distinguishes `trustedVaultKeyVersion = @0` from `nil`.
+// and that equality distinguishes `trustedVaultKeyVersion` values and `nil` in
+// both directions.
 TEST_F(ArchivableCredentialTest, TrustedVaultKeyVersionCodingAndEquality) {
   ArchivableCredential* credential_v0 = TestPasskeyCredential(
       TestPasskeyCredentialOverrides { .trusted_vault_key_version = @0 });
+  ArchivableCredential* credential_v1 = TestPasskeyCredential(
+      TestPasskeyCredentialOverrides { .trusted_vault_key_version = @1 });
   ArchivableCredential* credential_nil = TestPasskeyCredential();
   EXPECT_NSNE(credential_v0, credential_nil);
+  EXPECT_NSNE(credential_nil, credential_v0);
+  EXPECT_NSNE(credential_v0, credential_v1);
+  EXPECT_NSNE(credential_v1, credential_v0);
+  EXPECT_NSEQ(credential_nil, TestPasskeyCredential());
 
   NSError* error = nil;
   NSData* data = [NSKeyedArchiver archivedDataWithRootObject:credential_v0

@@ -50,7 +50,8 @@ BOOL dataAreEqual(NSData* lhs, NSData* rhs) {
 
 // Returns whether `lhs` and `rhs` are equal or both `nil`.
 BOOL numbersAreEqual(NSNumber* lhs, NSNumber* rhs) {
-  return rhs == lhs || [rhs isEqualToNumber:lhs];
+  // Use `isEqual:` rather than `isEqualToNumber:`, which throws on `nil`.
+  return rhs == lhs || [rhs isEqual:lhs];
 }
 
 }  // namespace
