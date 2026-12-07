@@ -150,6 +150,8 @@ std::string_view GetToastName(ToastId toast_id) {
       return "IndigoWebAndAppActivityOff";
     case ToastId::kEnterpriseNetworkRequestMonitoringDisclaimer:
       return "EnterpriseNetworkRequestMonitoringDisclaimer";
+    case ToastId::kTtcPageRestricted:
+      return "TtcPageRestricted";
   }
 
   NOTREACHED();

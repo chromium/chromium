@@ -126,6 +126,10 @@ void SessionViewImpl::OnPointerLocationsReported(
   }
 }
 
+void SessionViewImpl::OnPageRestricted(PageRestrictionReason reason) {
+  ShowToast(ToastId::kTtcPageRestricted);
+}
+
 void SessionViewImpl::OnHotlConfirmationRequested(
     const HotlConfirmationArgs& args) {
   const bool shown = overlay_controller_->ShowConfirmation(args);

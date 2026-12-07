@@ -856,6 +856,15 @@ void ToastService::RegisterToasts() {
             .AddGlobalScoped()
             .Build());
     toast_registry_->RegisterToast(
+        ToastId::kTtcPageRestricted,
+        ToastSpecification::Builder(features::IsRoundedIconsEnabled()
+                                        ? vector_icons::kInfoIcon
+                                        : vector_icons::kInfoRefreshOldIcon,
+                                    IDS_TTC_PAGE_RESTRICTED_TOAST)
+            .AddCloseButton()
+            .AddGlobalScoped()
+            .Build());
+    toast_registry_->RegisterToast(
         ToastId::kTtcSpeakerMuted,
         ToastSpecification::Builder(
             features::IsRoundedIconsEnabled()

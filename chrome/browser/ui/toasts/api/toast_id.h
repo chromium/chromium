@@ -95,7 +95,8 @@ enum class ToastId {
   kTtcSafetyBlockedError = 72,
   kIndigoWebAndAppActivityOff = 73,
   kEnterpriseNetworkRequestMonitoringDisclaimer = 74,
-  kMaxValue = kEnterpriseNetworkRequestMonitoringDisclaimer,
+  kTtcPageRestricted = 75,
+  kMaxValue = kTtcPageRestricted,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/toasts/enums.xml:ToastId)
 

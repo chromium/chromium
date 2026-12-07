@@ -54,6 +54,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/error_codes.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -464,6 +465,34 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnSystemMicMuted) {
             /*muted=*/true, /*at_stream_start=*/false);
       }),
       WaitForShow(toasts::ToastView::kToastViewId)
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnRestrictedPage) {
+  // clang-format off
+  RunTestSequence(
+      StartSession(),
+      EnsureNotPresent(toasts::ToastView::kToastViewId),
+      Do([this]() {
+        // Start navigation without blocking on load completion: the toast opens
+        // on commit and auto-dismisses after 4s (unscaled by TestTimeouts), so
+        // waiting for a full WebUI load can outlast it on slow bots.
+        content::NavigationController::LoadURLParams params(
+            GURL("chrome://version/"));
+        params.transition_type = ui::PAGE_TRANSITION_TYPED;
+        browser()
+            ->tab_strip_model()
+            ->GetActiveWebContents()
+            ->GetController()
+            .LoadURLWithParams(params);
+      }),
+      AfterShow(toasts::ToastView::kToastViewId,
+                [this]() {
+                  EXPECT_EQ(
+                      ToastController::From(browser())->GetCurrentToastId(),
+                      ToastId::kTtcPageRestricted);
+                })
   );
   // clang-format on
 }
