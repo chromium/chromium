@@ -565,6 +565,7 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//google_apis",
     "//net",
+    "//services/device/public/cpp:device_features",
     "//services/network:test_support",
     "//services/network/public/cpp",
     "//services/network/public/mojom",

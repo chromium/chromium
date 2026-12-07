@@ -7,6 +7,7 @@
 
 #include "base/command_line.h"
 #include "base/strings/strcat.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -39,6 +40,7 @@
 #include "content/public/test/download_test_observer.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "device/bluetooth/test/mock_bluetooth_adapter.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/test/fake_usb_device_info.h"
 #include "services/network/public/cpp/features.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -435,6 +437,9 @@ IN_PROC_BROWSER_TEST_F(SensorsPolicyTest, DynamicRefresh) {
   constexpr char kBarUrl[] = "https://bar.sensor";
   constexpr int kAllowAll = 1;
 
+  // Set the default explicitly, as the initial default depends on features
+  // (e.g. `kSensorsAskByDefault` makes it "ask").
+  SetDefault(kAllowAll);
   BlockUrl(kFooUrl);
   VerifyPermission(kFooUrl, blink::mojom::PermissionStatus::DENIED);
   VerifyPermission(kBarUrl, blink::mojom::PermissionStatus::GRANTED);
@@ -457,6 +462,47 @@ IN_PROC_BROWSER_TEST_F(SensorsPolicyTest, DynamicRefresh) {
   ClearLists();
   VerifyPermission(kFooUrl, blink::mojom::PermissionStatus::GRANTED);
   VerifyPermission(kBarUrl, blink::mojom::PermissionStatus::GRANTED);
+}
+
+class SensorsAskByDefaultPolicyTest : public SensorsPolicyTest {
+ public:
+  SensorsAskByDefaultPolicyTest() {
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kSensorsAllowAskBlockPermissionModel,
+                              features::kSensorsAskByDefault},
+        /*disabled_features=*/{});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verifies that "ask" is the default when no default policy is set, and that
+// the allow/block lists and the default policy still take precedence.
+IN_PROC_BROWSER_TEST_F(SensorsAskByDefaultPolicyTest, DynamicRefresh) {
+  constexpr char kFooUrl[] = "https://foo.sensor";
+  constexpr char kBarUrl[] = "https://bar.sensor";
+  constexpr int kAllowAll = 1;
+
+  VerifyPermission(kFooUrl, blink::mojom::PermissionStatus::ASK);
+  VerifyPermission(kBarUrl, blink::mojom::PermissionStatus::ASK);
+
+  BlockUrl(kFooUrl);
+  AllowUrl(kBarUrl);
+  VerifyPermission(kFooUrl, blink::mojom::PermissionStatus::DENIED);
+  VerifyPermission(kBarUrl, blink::mojom::PermissionStatus::GRANTED);
+
+  ClearLists();
+  VerifyPermission(kFooUrl, blink::mojom::PermissionStatus::ASK);
+  VerifyPermission(kBarUrl, blink::mojom::PermissionStatus::ASK);
+
+  SetDefault(kAllowAll);
+  VerifyPermission(kFooUrl, blink::mojom::PermissionStatus::GRANTED);
+  VerifyPermission(kBarUrl, blink::mojom::PermissionStatus::GRANTED);
+
+  SetDefault(kBlockAll);
+  VerifyPermission(kFooUrl, blink::mojom::PermissionStatus::DENIED);
+  VerifyPermission(kBarUrl, blink::mojom::PermissionStatus::DENIED);
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
