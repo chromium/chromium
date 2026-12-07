@@ -128,7 +128,7 @@ debug = "line-tables-only"
 
 [package]
 name = "clap"
-version = "4.6.7"
+version = "4.6.9"
 description = "A simple to use, efficient, and full-featured Command Line Argument Parser"
 categories = ["command-line-interface"]
 keywords = [
@@ -206,19 +206,19 @@ bench = false
 
 [dependencies]
 clap_builder = { path = "./clap_builder", version = "=4.6.7", default-features = false }
-clap_derive = { path = "./clap_derive", version = "=4.6.7", optional = true }
+clap_derive = { path = "./clap_derive", version = "=4.6.9", optional = true }
 
 [dev-dependencies]
-trybuild = "1.0.116"
-rustversion = "1.0.22"
+trybuild = "1.0.119"
+rustversion = "1.0.23"
 # Cutting out `filesystem` feature
-trycmd = { version = "1.2.0", default-features = false, features = ["color-auto", "diff", "examples"] }
-jiff = "0.2.23"
-snapbox = { version = "1.2.0", features = ["term-svg"] }
-shlex = "2.0.0"
-automod = "1.0.16"
+trycmd = { version = "1.2.1", default-features = false, features = ["color-auto", "diff", "examples"] }
+jiff = "0.2.45"
+snapbox = { version = "1.2.2", features = ["term-svg"] }
+shlex = "2.0.1"
+automod = "1.0.17"
 clap-cargo = { version = "0.15.2", default-features = false }
-semver = "1.0.27"
+semver = "1.0.28"
 
 [[example]]
 name = "demo"
