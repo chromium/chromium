@@ -8682,6 +8682,24 @@
     "expiry_milestone": 170
   },
   {
+    "name": "rust-zlib-in-net",
+    "owners": [
+      "miketaylr@google.com",
+      "marcobartoli@microsoft.com",
+      "net-dev@chromium.org"
+    ],
+    "expiry_milestone": 171
+  },
+  {
+    "name": "rust-zlib-in-websockets",
+    "owners": [
+      "miketaylr@google.com",
+      "marcobartoli@microsoft.com",
+      "net-dev@chromium.org"
+    ],
+    "expiry_milestone": 171
+  },
+  {
     "name": "saas-usage-reporting",
     "owners": [ "janzarzycki@google.com", "igorruvinov@chromium.org", "nicolaso@chromium.org" ],
     "expiry_milestone": 170

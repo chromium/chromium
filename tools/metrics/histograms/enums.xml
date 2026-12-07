@@ -9580,6 +9580,7 @@ from previous Chrome versions.
   <int value="-1613833640" label="ClipboardHistoryWebContentsPaste:disabled"/>
   <int value="-1613583483" label="UseNewAcceptLanguageHeader:enabled"/>
   <int value="-1613442602" label="GlicMarketingAutoOpen:enabled"/>
+  <int value="-1613161781" label="RustZlibInNet:enabled"/>
   <int value="-1612641543" label="CCTRealTimeEngagementSignals:disabled"/>
   <int value="-1612418793"
       label="ExperimentalAccessibilitySwitchAccessSetupGuide:enabled"/>
@@ -12080,6 +12081,7 @@ from previous Chrome versions.
   <int value="-883608641" label="enable-cros-action-recorder"/>
   <int value="-882434910" label="EnableAggregatedMlSearchRanking:enabled"/>
   <int value="-881903516" label="DeskButton:disabled"/>
+  <int value="-881647429" label="RustZlibInNet:disabled"/>
   <int value="-881586518"
       label="UseDefaultDeadlineWhenAnimatingBounds:enabled"/>
   <int value="-881569502" label="VcRetouchInferenceBackend:disabled"/>
@@ -12304,6 +12306,7 @@ from previous Chrome versions.
       label="AndroidAutofillUpdateContextForWebContents:enabled"/>
   <int value="-816404462" label="TabGroupsAutoCreate:disabled"/>
   <int value="-816221229" label="FencedFramesM120FeaturesPart2:enabled"/>
+  <int value="-815750476" label="RustZlibInWebSockets:enabled"/>
   <int value="-815616832"
       label="OmniboxRemoveExcessiveRecycledViewClearCalls:enabled"/>
   <int value="-815601488" label="CrostiniTerminaDlcForceOta:disabled"/>
@@ -14196,6 +14199,7 @@ from previous Chrome versions.
   <int value="-265475987" label="NtpWallpaperSearchButton:disabled"/>
   <int value="-265074126" label="Prewarm:disabled"/>
   <int value="-265041545" label="WifiConcurrency:enabled"/>
+  <int value="-264903062" label="RustZlibInWebSockets:disabled"/>
   <int value="-263645996" label="InteractiveWindowCycleList:enabled"/>
   <int value="-263276890" label="SubmenusInAppMenu:enabled"/>
   <int value="-263150202" label="BundledConnectionHelp:disabled"/>

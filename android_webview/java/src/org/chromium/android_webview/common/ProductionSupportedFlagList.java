@@ -1089,6 +1089,14 @@ public final class ProductionSupportedFlagList {
                 BlinkFeatures.RUSTY_ICO_FEATURE,
                 "When enabled, uses Rust `image` crate to decode ICO images."),
         Flag.baseFeature("RustyJpegFeature", "Enables Rust-based JPEG image decoding."),
+        Flag.baseFeature(
+                NetFeatures.RUST_ZLIB_IN_NET,
+                "Decodes zlib with the Rust zlib-rs crate instead of the C zlib library. This"
+                        + " covers the gzip and deflate content encodings."),
+        Flag.baseFeature(
+                NetFeatures.RUST_ZLIB_IN_WEB_SOCKETS,
+                "Compresses and decompresses the permessage-deflate WebSocket extension with"
+                        + " the Rust zlib-rs crate instead of the C zlib library."),
         Flag.baseFeature(BlinkFeatures.SCROLLBAR_COLOR),
         Flag.baseFeature(
                 BlinkFeatures.SCROLL_PREDICTOR_REFINED_HAS_PREDICTION,

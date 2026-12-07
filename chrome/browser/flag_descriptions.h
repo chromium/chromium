@@ -4351,6 +4351,19 @@ inline constexpr char kRustyJpegName[] = "Rust-based JPEG image handling";
 inline constexpr char kRustyJpegDescription[] =
     "When enabled, uses Rust crates to decode and encode JPEG images.";
 
+inline constexpr char kRustZlibInNetName[] =
+    "Rust-based zlib decoding in the network stack";
+inline constexpr char kRustZlibInNetDescription[] =
+    "When enabled, decodes zlib with the Rust `zlib-rs` crate instead of the "
+    "C zlib library. This covers the gzip and deflate content encodings.";
+
+inline constexpr char kRustZlibInWebSocketsName[] =
+    "Rust-based zlib for WebSockets";
+inline constexpr char kRustZlibInWebSocketsDescription[] =
+    "When enabled, compresses and decompresses the permessage-deflate "
+    "WebSocket extension with the Rust `zlib-rs` crate instead of the C zlib "
+    "library.";
+
 inline constexpr char kQuicName[] = "Experimental QUIC protocol";
 inline constexpr char kQuicDescription[] =
     "Enable experimental QUIC protocol support.";
