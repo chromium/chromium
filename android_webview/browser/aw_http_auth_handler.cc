@@ -79,8 +79,8 @@ void AwHttpAuthHandler::Start() {
   }
 
   AwContents* aw_contents = AwContents::FromWebContents(web_contents_.get());
-  if (!aw_contents->OnReceivedHttpAuthRequest(http_auth_handler_, host_,
-                                              realm_)) {
+  if (!aw_contents || !aw_contents->OnReceivedHttpAuthRequest(
+                          http_auth_handler_, host_, realm_)) {
     std::move(callback_).Run(std::nullopt);
   }
 }

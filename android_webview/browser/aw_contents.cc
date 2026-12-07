@@ -978,7 +978,7 @@ FindHelper* AwContents::GetFindHelper() {
 bool AwContents::IsJavaScriptAllowed() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   AwSettings* aw_settings = AwSettings::FromWebContents(web_contents_.get());
-  return aw_settings->GetJavaScriptEnabled();
+  return aw_settings && aw_settings->GetJavaScriptEnabled();
 }
 
 void AwContents::OnFindResultReceived(int active_ordinal,
