@@ -10,7 +10,6 @@
 #include "base/test/gtest_util.h"
 #include "base/test/mock_log.h"
 #include "base/test/scoped_logging_settings.h"
-#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using testing::_;
@@ -147,11 +146,10 @@ TEST_F(RustLogIntegrationTest, MAYBE_Placeholders) {
 // `//build/rust:panic_immediate_abort`), so `panic!` traps without calling
 // the panic hook.
 //
-// TODO(crbug.com/498216362): Enable in component builds on other platforms
+// TODO(crbug.com/498216362): Enable in component builds on all platforms
 // (when `rust_dylibs_in_component_build` from `//build/config/rust.gni` is
 // true there).
-#if defined(OFFICIAL_BUILD) || \
-    (defined(COMPONENT_BUILD) && !BUILDFLAG(IS_LINUX))
+#if defined(OFFICIAL_BUILD) || defined(COMPONENT_BUILD)
 #define MAYBE_Panic DISABLED_Panic
 #else
 #define MAYBE_Panic Panic

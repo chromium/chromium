@@ -452,8 +452,7 @@ rust_prebuilt_stdlib =
 # TODO(https://crbug.com/498216362): Enable on all platforms and in projects
 # other than Chromium.  (`rust_prebuilt_stdlib` will still need to be excluded,
 # because `//build/rust/std` uses only `rlib`s of a prebuilt stdlib.)
-rust_dylibs_in_component_build = is_component_build && build_with_chromium &&
-                                 !rust_prebuilt_stdlib && is_linux
+rust_dylibs_in_component_build = false
 
 # `rust_sysroot` is the toolchain root (and the default sysroot of rustc),
 # but the locally built stdlib uses a different sysroot.

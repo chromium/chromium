@@ -9,7 +9,6 @@
 #include <memory>
 #include <vector>
 
-#include "build/build_config.h"
 #include "build/rust/tests/test_rust_static_library/src/lib.rs.h"
 #include "partition_alloc/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -55,13 +54,7 @@ TEST(RustStaticTest, RustLargeAllocationFailure) {
   // get true back.
   EXPECT_TRUE(allocate_huge_via_rust(100u, 1u));
 
-  // TODO(crbug.com/584004098): Cover component builds where the Rust standard
-  // library is a `dylib` (see `rust_dylibs_in_component_build` in
-  // `//build/config/rust.gni`).  There Rust code uses the default allocator
-  // shim from the `dylib` (which calls `malloc`), rather than
-  // `//build/rust/allocator`.
-#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && \
-    !(defined(COMPONENT_BUILD) && BUILDFLAG(IS_LINUX))
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
   // We only do these tests when using PA, as the system allocator will not fail
   // on large allocations (unless it is really OOM).
 
