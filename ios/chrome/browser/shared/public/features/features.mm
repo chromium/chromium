@@ -1049,13 +1049,6 @@ bool IsIOSPhishGuardPasteShortcutDetectionEnabled() {
   return base::FeatureList::IsEnabled(kIOSPhishGuardPasteShortcutDetection);
 }
 
-BASE_FEATURE(kIOSPhishGuardPasteShortcutAllTargets,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsIOSPhishGuardPasteShortcutAllTargetsEnabled() {
-  return base::FeatureList::IsEnabled(kIOSPhishGuardPasteShortcutAllTargets);
-}
-
 BASE_FEATURE(kEnableDiscoverBackgroundRefresh,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

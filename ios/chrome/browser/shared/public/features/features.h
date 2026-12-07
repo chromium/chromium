@@ -842,13 +842,6 @@ BASE_DECLARE_FEATURE(kIOSPhishGuardPasteShortcutDetection);
 // Returns true if kIOSPhishGuardPasteShortcutDetection is enabled.
 bool IsIOSPhishGuardPasteShortcutDetectionEnabled();
 
-// Enables paste shortcut detection across all focused targets, including
-// non-editable elements and closed Shadow DOM hosts.
-BASE_DECLARE_FEATURE(kIOSPhishGuardPasteShortcutAllTargets);
-
-// Returns true if `kIOSPhishGuardPasteShortcutAllTargets` is enabled.
-bool IsIOSPhishGuardPasteShortcutAllTargetsEnabled();
-
 // Feature to enable Discover feed background refresh.
 BASE_DECLARE_FEATURE(kEnableDiscoverBackgroundRefresh);
 
