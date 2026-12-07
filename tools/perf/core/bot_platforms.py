@@ -805,19 +805,6 @@ def _motionmark1_3_crossbench(
   )
 
 
-@_register('motionmark1.3-turbolev.crossbench')
-def _motionmark1_3_turbolev_crossbench(
-  estimated_runtime: int = 360, flags: tuple[str, ...] = ()
-):
-  flags += ('--js-flags=--turbolev',)
-  return CrossbenchConfig(
-    'motionmark1.3-turbolev.crossbench',
-    'motionmark_1.3',
-    estimated_runtime=estimated_runtime,
-    flags=flags,
-  )
-
-
 @_register('motionmark_main.crossbench')
 def _motionmark_main_crossbench(
   estimated_runtime: int = 360, flags: tuple[str, ...] = ()
