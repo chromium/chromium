@@ -140,7 +140,7 @@ const ALLOWED_IFRAME_HOSTS = new Set([
   'youtube.com',
   'www.youtube-nocookie.com',
 ]);
-// LINT.ThenChange(//components/web_distiller/content/browser/web_distiller_viewer_source.cc:AllowedIframeHosts)
+// LINT.ThenChange(//components/web_distiller/core/viewer.h:AllowedIframeHosts)
 
 /**
  * Strips disallowed embedded frame elements and non-allowlisted iframes, and

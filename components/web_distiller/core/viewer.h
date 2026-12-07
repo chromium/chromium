@@ -24,6 +24,14 @@ class ViewRequestDelegate;
 
 namespace viewer {
 
+// LINT.IfChange(AllowedIframeHosts)
+// Content-Security-Policy `frame-src` directive restricting subframes to
+// allowlisted HTTPS video embed hosts.
+inline constexpr char kFrameSrcCspDirective[] =
+    "frame-src https://www.youtube.com https://youtube.com "
+    "https://www.youtube-nocookie.com;";
+// LINT.ThenChange(//components/web_distiller/core/javascript/content_processing.js:AllowedIframeHosts)
+
 // Assembles a platform-specific HTML template page based on the given
 // parameters. Information from the original article has not yet been inserted,
 // so the returned HTML should be safe.

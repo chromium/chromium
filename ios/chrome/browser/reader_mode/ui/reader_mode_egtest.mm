@@ -142,6 +142,30 @@ std::unique_ptr<net::test_server::HttpResponse> HandleReaderModeTestRequests(
         "</article></body></html>");
     return response;
   }
+  if (request.GetURL().path() == "/article_with_disallowed_iframes") {
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->set_content(
+        "<!DOCTYPE html><html><head>"
+        "<meta http-equiv=\"Content-Security-Policy\" "
+        "content=\"frame-src 'none'\">"
+        "<title>Article With Disallowed Iframes</title></head><body><article>"
+        "<h1>Article With Disallowed Iframes</h1>"
+        "<p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani "
+        "labore an vel. Sed an nemore minimum accusata. Sint inermis "
+        "tacimates est ex, ad movet iracundia mei, delicata iracundia "
+        "laboramus ei eos. Illud principes complectitur te nec, ius alienum "
+        "insolens ea, cu quo oratio omnesque.</p>"
+        "<iframe src=\"http://www.youtube.com/embed/insecure_video\"></iframe>"
+        "<iframe src=\"https://example.com/disallowed\"></iframe>"
+        "<p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani "
+        "labore an vel. Sed an nemore minimum accusata. Sint inermis "
+        "tacimates est ex, ad movet iracundia mei, delicata iracundia "
+        "laboramus ei eos. Illud principes complectitur te nec, ius alienum "
+        "insolens ea, cu quo oratio omnesque.</p>"
+        "</article></body></html>");
+    return response;
+  }
   if (request.GetURL().path() == "/victim") {
     return std::make_unique<net::test_server::HungResponse>();
   }
@@ -1408,6 +1432,56 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
   // distillable page.
   GREYAssertEqual([ChromeEarlGrey webStateVisibleURL], distillableURL,
                   @"Visible URL should remain the distillable page.");
+}
+
+// Tests that Reader Mode enforces the viewer meta CSP (`base-uri 'none'` and
+// YouTube-only `frame-src`), strips non-HTTPS and disallowed iframes, and
+// blocks `<base>` overrides. Hermetic `frame-src` coverage for allowlisted
+// YouTube subframes lives in `reader_mode_distiller_viewer_unittest.mm`.
+- (void)testViewerMetaCspAndDisallowedIframesInReaderMode {
+  GURL articleURL = self.testServer->GetURL("/article_with_disallowed_iframes");
+  [self loadURLWithOptimizationGuideHints:articleURL];
+
+  // Open Reader Mode UI.
+  GREYAssertTrue(
+      [ChromeEarlGrey showReaderModeAndWaitUntilReaderModeWebStateIsReady],
+      @"Reader mode content could not be loaded");
+  [self assertReaderModePageIsVisible];
+
+  // Non-HTTPS and disallowed iframes should be stripped.
+  base::Value iframeCount = [ChromeEarlGrey
+      evaluateJavaScript:@"document.querySelectorAll('iframe').length"];
+  GREYAssertTrue(iframeCount.is_double(), @"Iframe count should be a double.");
+  GREYAssertEqual(0.0, iframeCount.GetDouble(),
+                  @"Expected disallowed iframes to be stripped.");
+
+  // Verify the viewer meta CSP includes base-uri 'none' and the YouTube-only
+  // frame-src allowlist.
+  base::Value cspContent = [ChromeEarlGrey
+      evaluateJavaScript:@"document.querySelector("
+                         @"'meta[http-equiv=\"Content-Security-Policy\"]')"
+                         @"?.getAttribute('content') || ''"];
+  GREYAssertTrue(cspContent.is_string(), @"CSP content should be a string.");
+  const std::string& csp = cspContent.GetString();
+  GREYAssertTrue(csp.find("base-uri 'none'") != std::string::npos,
+                 @"Expected base-uri 'none' in meta CSP: %s", csp.c_str());
+  GREYAssertTrue(
+      csp.find("frame-src https://www.youtube.com https://youtube.com "
+               "https://www.youtube-nocookie.com;") != std::string::npos,
+      @"Expected YouTube frame-src in meta CSP: %s", csp.c_str());
+
+  // Verify that injecting a <base> element cannot override document.baseURI.
+  base::Value baseURI = [ChromeEarlGrey
+      evaluateJavaScript:@"(function() {"
+                         @"  const base = document.createElement('base');"
+                         @"  base.href = 'https://evil.example/';"
+                         @"  document.head.appendChild(base);"
+                         @"  return document.baseURI;"
+                         @"})()"];
+  GREYAssertTrue(baseURI.is_string(), @"document.baseURI should be a string.");
+  GREYAssertEqual(baseURI.GetString(), articleURL.spec(),
+                  @"base-uri 'none' should prevent <base> from overriding "
+                  @"document.baseURI.");
 }
 
 @end

@@ -382,11 +382,8 @@ std::string WebDistillerViewerSource::GetContentSecurityPolicy(
       return "base-uri 'none';";
     case network::mojom::CSPDirectiveName::StyleSrc:
       return "style-src 'self' https://fonts.googleapis.com;";
-    // LINT.IfChange(AllowedIframeHosts)
     case network::mojom::CSPDirectiveName::FrameSrc:
-      return "frame-src https://www.youtube.com https://youtube.com "
-             "https://www.youtube-nocookie.com;";
-    // LINT.ThenChange(//components/web_distiller/core/javascript/content_processing.js:AllowedIframeHosts)
+      return viewer::kFrameSrcCspDirective;
     case network::mojom::CSPDirectiveName::FencedFrameSrc:
       return "fenced-frame-src 'none';";
     case network::mojom::CSPDirectiveName::RequireTrustedTypesFor:

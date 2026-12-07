@@ -208,13 +208,15 @@ TEST_F(WebDistillerViewerTest, TestGetArticleTemplateHtmlHasCspWithNonce) {
             std::string::npos);
   EXPECT_NE(html.find("object-src 'none'"), std::string::npos);
   EXPECT_NE(html.find("form-action 'none'"), std::string::npos);
+  EXPECT_NE(html.find("base-uri 'none'"), std::string::npos);
+  EXPECT_NE(html.find("frame-src https://www.youtube.com https://youtube.com "
+                      "https://www.youtube-nocookie.com;"),
+            std::string::npos);
 
   EXPECT_EQ(html.find("default-src 'none'"), std::string::npos);
-  EXPECT_EQ(html.find("frame-src"), std::string::npos);
   EXPECT_EQ(html.find("style-src"), std::string::npos);
   EXPECT_EQ(html.find("font-src"), std::string::npos);
   EXPECT_EQ(html.find("img-src"), std::string::npos);
-  EXPECT_EQ(html.find("base-uri 'none'"), std::string::npos);
 }
 
 // Tests that GetArticleTemplateHtml omits the Content-Security-Policy meta tag
