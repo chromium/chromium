@@ -83,6 +83,8 @@ class MockDriveFilePickerImageFetcher : public DriveFilePickerImageFetcher {
 
 @property(nonatomic, assign) BOOL fileSelectionSubmitted;
 @property(nonatomic, assign) NSUInteger attachmentLimitReachedCount;
+@property(nonatomic, assign) BOOL allowDismiss;
+@property(nonatomic, assign) NSUInteger allowDismissCallCount;
 
 @end
 
@@ -117,6 +119,8 @@ class MockDriveFilePickerImageFetcher : public DriveFilePickerImageFetcher {
 
 - (void)mediator:(DriveFilePickerMediator*)mediator
     didAllowDismiss:(BOOL)allowDismiss {
+  self.allowDismiss = allowDismiss;
+  self.allowDismissCallCount++;
 }
 
 - (void)mediator:(DriveFilePickerMediator*)mediator
@@ -463,6 +467,26 @@ TEST_F(DriveFilePickerMediatorTest, StopsChoosingFiles) {
   [mediator_ disconnect];
   mediator_ = nil;
   EXPECT_FALSE(choose_file_tab_helper_->IsChoosingFiles());
+}
+
+// Tests that becoming active re-notifies the delegate that dismissal is
+// allowed when no files are selected.
+TEST_F(DriveFilePickerMediatorTest, SetActiveNotifiesAllowDismiss) {
+  InitializeMediator(DriveFilePickerCollectionType::kRoot);
+  fake_delegate_.allowDismiss = NO;
+  fake_delegate_.allowDismissCallCount = 0;
+
+  [mediator_ setActive:YES];
+  EXPECT_TRUE(fake_delegate_.allowDismiss);
+  EXPECT_EQ(1u, fake_delegate_.allowDismissCallCount);
+
+  fake_delegate_.allowDismiss = NO;
+  [mediator_ setActive:NO];
+  EXPECT_EQ(1u, fake_delegate_.allowDismissCallCount);
+
+  [mediator_ setActive:YES];
+  EXPECT_TRUE(fake_delegate_.allowDismiss);
+  EXPECT_EQ(2u, fake_delegate_.allowDismissCallCount);
 }
 
 // Tests that selecting a collection Drive item browses this collection.

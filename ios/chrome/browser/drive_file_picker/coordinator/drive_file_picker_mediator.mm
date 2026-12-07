@@ -301,6 +301,7 @@ constexpr base::TimeDelta kClearItemsDelay = base::Seconds(2.0);
   }
   _active = active;
   if (_active) {
+    [self.delegate mediator:self didAllowDismiss:_selectedFiles.empty()];
     if (_shouldShowSearchItems) {
       if (_searchText.length) {
         _metricsHelper.searchingState = DriveFilePickerSearchState::kSearchText;

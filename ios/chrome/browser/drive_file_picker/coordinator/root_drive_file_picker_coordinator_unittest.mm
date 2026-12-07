@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/drive_file_picker/coordinator/root_drive_file_picker_coordinator.h"
 
+#import "base/apple/foundation_util.h"
+#import "base/functional/callback_helpers.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
@@ -13,8 +16,15 @@
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/drive/model/drive_list.h"
+#import "ios/chrome/browser/drive/model/drive_service_factory.h"
+#import "ios/chrome/browser/drive/model/test_drive_list.h"
+#import "ios/chrome/browser/drive/model/test_drive_service.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/drive_file_picker_metrics_constants.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/fake_drive_file_picker_handler.h"
+#import "ios/chrome/browser/drive_file_picker/ui/drive_file_picker_constants.h"
+#import "ios/chrome/browser/drive_file_picker/ui/drive_file_picker_mutator.h"
+#import "ios/chrome/browser/drive_file_picker/ui/drive_file_picker_navigation_controller.h"
+#import "ios/chrome/browser/drive_file_picker/ui/drive_file_picker_table_view_controller.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -32,6 +42,7 @@
 #import "ios/chrome/browser/web/model/choose_file/choose_file_tab_helper.h"
 #import "ios/chrome/browser/web/model/choose_file/fake_choose_file_controller.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
@@ -43,7 +54,10 @@ class RootDriveFilePickerCoordinatorTest : public PlatformTest {
  protected:
   void SetUp() final {
     PlatformTest::SetUp();
+    animations_were_enabled_ = [UIView areAnimationsEnabled];
+    [UIView setAnimationsEnabled:NO];
     base_view_controller_ = [[UIViewController alloc] init];
+    [scoped_key_window_.Get() setRootViewController:base_view_controller_];
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
@@ -92,6 +106,55 @@ class RootDriveFilePickerCoordinatorTest : public PlatformTest {
                          signin_metrics::AccessPoint::kStartPage);
   }
 
+  DriveFilePickerNavigationController* NavigationController() {
+    return base::apple::ObjCCastStrict<DriveFilePickerNavigationController>(
+        base_view_controller_.presentedViewController);
+  }
+
+  DriveFilePickerTableViewController* TopViewController() {
+    return base::apple::ObjCCastStrict<DriveFilePickerTableViewController>(
+        NavigationController().topViewController);
+  }
+
+  void WaitForTransitions() {
+    if (base_view_controller_.transitionCoordinator ||
+        NavigationController().transitionCoordinator) {
+      EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+          base::test::ios::kWaitForUIElementTimeout, ^bool {
+            return base_view_controller_.transitionCoordinator == nil &&
+                   NavigationController().transitionCoordinator == nil;
+          }));
+    }
+  }
+
+  // Browses into `item_id` using a queued `TestDriveList` returning `items`.
+  void BrowseAndLoad(NSString* item_id, std::vector<DriveItem> items) {
+    WaitForTransitions();
+    FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+    DriveListResult result;
+    result.items = std::move(items);
+    auto drive_list = std::make_unique<TestDriveList>(identity);
+    drive_list->SetDriveListResult(result);
+    TestDriveList* raw_list = drive_list.get();
+    static_cast<drive::TestDriveService*>(
+        drive::DriveServiceFactory::GetForProfile(profile_))
+        ->SetDriveList(std::move(drive_list));
+
+    raw_list->SetListItemsCompletionQuitClosure(
+        task_environment_.QuitClosure());
+    [TopViewController().mutator selectOrDeselectDriveItem:item_id];
+    task_environment_.RunUntilQuit();
+    raw_list->SetListItemsCompletionQuitClosure(base::DoNothing());
+    WaitForTransitions();
+  }
+
+  BOOL PresentationControllerShouldDismiss() {
+    UIPresentationController* presentation_controller =
+        NavigationController().presentationController;
+    return [presentation_controller.delegate
+        presentationControllerShouldDismiss:presentation_controller];
+  }
+
   // Stubs `[SigninCoordinator signinCoordinatorWithCommand:...]` and returns
   // the captured `ShowSigninCommand` after starting `coordinator_` while signed
   // out.
@@ -124,18 +187,22 @@ class RootDriveFilePickerCoordinatorTest : public PlatformTest {
       [mock_signin_coordinator_ stopMocking];
       mock_signin_coordinator_ = nil;
     }
+    [scoped_key_window_.Get() setRootViewController:nil];
     handler_ = nil;
     base_view_controller_ = nil;
     fake_web_state_.reset();
     browser_.reset();
     profile_ = nullptr;
+    [UIView setAnimationsEnabled:animations_were_enabled_];
     PlatformTest::TearDown();
   }
 
+  BOOL animations_were_enabled_ = YES;
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
+  ScopedKeyWindow scoped_key_window_;
   UIViewController* base_view_controller_;
   std::unique_ptr<TestBrowser> browser_;
   std::unique_ptr<web::FakeWebState> fake_web_state_;
@@ -269,4 +336,51 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
   histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.SearchOutcome", 1);
   histogram_tester.ExpectTotalCount(
       "IOS.FilePicker.Drive.NumberOfSubmittedFiles", 1);
+}
+
+// Tests that `presentationControllerShouldDismiss:` returns YES after popping a
+// subfolder with a selected file back to its parent or root.
+TEST_F(RootDriveFilePickerCoordinatorTest,
+       PresentationShouldDismissAfterPoppingSubfolderWithSelection) {
+  SignIn();
+  [coordinator_ start];
+  ASSERT_TRUE(PresentationControllerShouldDismiss());
+
+  DriveItem folder;
+  folder.identifier = @"folder_1";
+  folder.name = @"Folder 1";
+  folder.is_folder = true;
+  DriveItem file_in_my_drive;
+  file_in_my_drive.identifier = @"file_1";
+  file_in_my_drive.name = @"File 1";
+  file_in_my_drive.can_download = true;
+  BrowseAndLoad(kDriveFilePickerMyDriveItemIdentifier,
+                {folder, file_in_my_drive});
+
+  DriveItem file_in_folder;
+  file_in_folder.identifier = @"file_2";
+  file_in_folder.name = @"File 2";
+  file_in_folder.can_download = true;
+  BrowseAndLoad(@"folder_1", {file_in_folder});
+
+  // Selecting in a nested subfolder forbids dismissal; popping back to My Drive
+  // restores it.
+  UIViewController* nested_vc = TopViewController();
+  [TopViewController().mutator selectOrDeselectDriveItem:@"file_2"];
+  EXPECT_FALSE(PresentationControllerShouldDismiss());
+  [TopViewController().mutator hideSearchItemsOrBrowseBack];
+  EXPECT_EQ(2u, NavigationController().viewControllers.count);
+  EXPECT_TRUE(PresentationControllerShouldDismiss());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return nested_vc.parentViewController == nil &&
+               NavigationController().transitionCoordinator == nil;
+      }));
+
+  // Selecting in My Drive forbids dismissal; popping back to root restores it.
+  [TopViewController().mutator selectOrDeselectDriveItem:@"file_1"];
+  EXPECT_FALSE(PresentationControllerShouldDismiss());
+  [TopViewController().mutator hideSearchItemsOrBrowseBack];
+  EXPECT_EQ(1u, NavigationController().viewControllers.count);
+  EXPECT_TRUE(PresentationControllerShouldDismiss());
 }
