@@ -5,3 +5,4 @@ wpt: {
 buganizer_public: {
   component_id: 2162343 # Chromium > Platform > Extensions > WPT
 }
+agentic_review {}
