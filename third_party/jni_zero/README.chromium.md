@@ -160,7 +160,7 @@ std::string JNI_MyClass_GetName(JNIEnv* env) { return "name"; }
 ```java
 void doSomething(@JniType("base::OnceClosure") Runnable callback);
 void fetchSuccess(@JniType("base::OnceCallback<void(std::string)>") Callback<String> callback);
-void fetchSuccess2(@JniType("base::OnceCallback<void(const jni_zero::JavaRef<jobject>&, long)>") Callback2<SomeClass, Long> callback);
+void fetchSuccess2(@JniType("base::OnceCallback<void(jni_zero::JavaRef<jobject>, long)>") Callback2<SomeClass, Long> callback);
 ```
 
 **C++:**
@@ -173,7 +173,7 @@ void JNI_MyClass_DoSomething(JNIEnv* env, base::OnceClosure callback) {
     std::move(callback).Run();
 }
 
-void JNI_MyClass_FetchSuccess2(JNIEnv* env, base::OnceCallback<void(const jni_zero::JavaRef<jobject>&, long)> callback) {
+void JNI_MyClass_FetchSuccess2(JNIEnv* env, base::OnceCallback<void(jni_zero::JavaRef<jobject>, long)> callback) {
     std::move(callback).Run(nullptr, 123L);
 }
 ```
@@ -200,7 +200,7 @@ void onResult(@JniType("base::OnceCallback<void(std::string)>&&") JniOnceCallbac
 }
 
 @CalledByNative
-void onResult2(@JniType("base::OnceCallback<void(const jni_zero::JavaRef<jobject>&, long)>&&") JniOnceCallback2<SomeClass, Long> callback) {
+void onResult2(@JniType("base::OnceCallback<void(jni_zero::JavaRef<jobject>, long)>&&") JniOnceCallback2<SomeClass, Long> callback) {
     callback.onResult(new SomeClass(), 123L);
 }
 
@@ -219,7 +219,7 @@ void Finish(JNIEnv* env, base::OnceCallback<void(std::string)> callback) {
     Java_MyClass_onResult(env, std::move(callback));
 }
 
-void Finish2(JNIEnv* env, base::OnceCallback<void(const jni_zero::JavaRef<jobject>&, long)> callback) {
+void Finish2(JNIEnv* env, base::OnceCallback<void(jni_zero::JavaRef<jobject>, long)> callback) {
     auto callback = base::BindOnce([](){
       ...
     });

@@ -78,7 +78,7 @@ void SetClassResolver(jclass (*resolver)(JNIEnv*, const char*));
 
 // When SetClassResolver() is not used, overrides the ClassLoader used for
 // resolving java classes.
-void SetClassLoader(JNIEnv* env, const JavaRef<jobject>& class_loader);
+void SetClassLoader(JNIEnv* env, JavaRef<jobject> class_loader);
 
 // Finds the class named |class_name| and returns it.
 // Returns null if the class is not found, and leaves the Java exception

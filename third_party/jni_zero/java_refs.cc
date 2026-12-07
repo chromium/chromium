@@ -36,7 +36,7 @@ ScopedJavaLocalFrame::~ScopedJavaLocalFrame() {
 
 #if JNI_ZERO_DCHECK_IS_ON()
 // static
-void JavaRef<jobject>::ValidateRef(JNIEnv* env, jobject obj) {
+void internal::JavaRefBase<jobject>::ValidateRef(JNIEnv* env, jobject obj) {
   if (obj) {
     JNI_ZERO_DCHECK(env);
     if (!env->ExceptionCheck()) {
@@ -47,12 +47,13 @@ void JavaRef<jobject>::ValidateRef(JNIEnv* env, jobject obj) {
 #endif
 
 // static
-jobject JavaRef<jobject>::NewLocalRef(JNIEnv* env, jobject obj) {
+jobject internal::JavaRefBase<jobject>::NewLocalRef(JNIEnv* env, jobject obj) {
   return obj ? env->NewLocalRef(obj) : nullptr;
 }
 
 // static
-void JavaRef<jobject>::ReleaseLocalRef(JNIEnv* env, jobject obj) noexcept {
+void internal::JavaRefBase<jobject>::ReleaseLocalRef(JNIEnv* env,
+                                                     jobject obj) noexcept {
 #if JNI_ZERO_DCHECK_IS_ON()
   if (!env->ExceptionCheck()) {
     JNI_ZERO_DCHECK(env->GetObjectRefType(obj) == JNILocalRefType);
@@ -62,16 +63,17 @@ void JavaRef<jobject>::ReleaseLocalRef(JNIEnv* env, jobject obj) noexcept {
 }
 
 // static
-jobject JavaRef<jobject>::NewGlobalRef(JNIEnv* env, jobject obj) {
+jobject internal::JavaRefBase<jobject>::NewGlobalRef(JNIEnv* env, jobject obj) {
   return obj ? env->NewGlobalRef(obj) : nullptr;
 }
 
 // static
-void JavaRef<jobject>::ReleaseGlobalRef(JNIEnv* env, jobject obj) noexcept {
+void internal::JavaRefBase<jobject>::ReleaseGlobalRef(JNIEnv* env,
+                                                      jobject obj) noexcept {
   env->DeleteGlobalRef(obj);
 }
 
-void JavaRef<jobject>::SetNewLocalRef(JNIEnv* env, jobject obj) {
+void internal::JavaRefBase<jobject>::SetNewLocalRef(JNIEnv* env, jobject obj) {
   if (obj) {
     obj = env->NewLocalRef(obj);
   }
@@ -81,7 +83,7 @@ void JavaRef<jobject>::SetNewLocalRef(JNIEnv* env, jobject obj) {
   obj_ = obj;
 }
 
-void JavaRef<jobject>::SetNewGlobalRef(JNIEnv* env, jobject obj) {
+void internal::JavaRefBase<jobject>::SetNewGlobalRef(JNIEnv* env, jobject obj) {
   if (obj) {
     obj = env->NewGlobalRef(obj);
   }
@@ -97,7 +99,7 @@ ScopedJavaGlobalWeakRef::ScopedJavaGlobalWeakRef(
 }
 
 ScopedJavaGlobalWeakRef::ScopedJavaGlobalWeakRef(JNIEnv* env,
-                                                 const JavaRef<jobject>& obj)
+                                                 JavaRef<jobject> obj)
     : obj_(env->NewWeakGlobalRef(obj.obj())) {}
 
 void ScopedJavaGlobalWeakRef::reset() {

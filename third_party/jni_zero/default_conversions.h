@@ -43,7 +43,12 @@ DECLARE_PRIMITIVE_ARRAY_CONVERSIONS(double)
 
 // Conversion from a Java object to a std::optional.
 // A null Java reference results in std::nullopt.
+// Non-owning JavaRef<T> is excluded because this overload cannot be
+// lifetime-bound (owning T outlives j_object), so allowing
+// std::optional<JavaRef<T>> would bypass lifetimebound dangling checks.
+// JavaRef<T> is also already nullable.
 template <internal::IsOptional T>
+  requires(!internal::IsNonOwningJavaRef<typename T::value_type>)
 inline T FromJniType(JNIEnv* env, const JavaRef<jobject>& j_object) {
   if (!j_object) {
     return std::nullopt;
@@ -96,7 +101,7 @@ inline ContainerType FromJniArray(JNIEnv* env,
   for (jsize i = 0; i < array_jsize; ++i) {
     jobject j_element = env->GetObjectArrayElement(j_array, i);
     // Do not call FromJni for jobject->jobject.
-    if constexpr (std::is_base_of_v<JavaRef<jobject>, ElementType>) {
+    if constexpr (IsJavaRef<ElementType>) {
       if constexpr (has_push_back) {
         ret.push_back(ElementType::Adopt(env, j_element));
       } else if constexpr (has_insert) {
@@ -127,7 +132,7 @@ ToJniArray(JNIEnv* env, const ContainerType& collection, jclass clazz) {
   jsize i = 0;
   for (auto& value : collection) {
     // Do not call ToJni for jobject->jobject.
-    if constexpr (std::is_base_of_v<JavaRef<jobject>, ElementType>) {
+    if constexpr (IsJavaRef<ElementType>) {
       env->SetObjectArrayElement(j_array, i, value.obj());
     } else {
       ScopedJavaLocalRef<jobject> element = ToJniType(env, value);

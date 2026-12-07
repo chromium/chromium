@@ -19,17 +19,15 @@ namespace jni_zero {
 ScopedJavaLocalRef<jstring> NewAsciiString(JNIEnv* env, const char* str);
 
 // Wraps Collection.toArray().
-ScopedJavaLocalRef<jobjectArray> CollectionToArray(
-    JNIEnv* env,
-    const JavaRef<jobject>& collection);
+ScopedJavaLocalRef<jobjectArray> CollectionToArray(JNIEnv* env,
+                                                   JavaRef<jobject> collection);
 // Wraps Arrays.asList().
 ScopedJavaLocalRef<jobject> ArrayToList(JNIEnv* env,
-                                        const JavaRef<jobjectArray>& array);
+                                        JavaRef<jobjectArray> array);
 // Serializes a Map to an array of key/values.
-ScopedJavaLocalRef<jobjectArray> MapToArray(JNIEnv* env,
-                                            const JavaRef<jobject>& map);
+ScopedJavaLocalRef<jobjectArray> MapToArray(JNIEnv* env, JavaRef<jobject> map);
 ScopedJavaLocalRef<jobject> ArrayToMap(JNIEnv* env,
-                                       const JavaRef<jobjectArray>& array);
+                                       JavaRef<jobjectArray> array);
 
 //
 // java.lang.Runnable
@@ -37,20 +35,20 @@ ScopedJavaLocalRef<jobject> ArrayToMap(JNIEnv* env,
 
 // Does not accept "env" to allow it to be used with base::Bind(), and do not
 // offer such an overload to not make &RunRunnable hard to work with.
-void RunRunnable(const JavaRef<>& runnable);
+void RunRunnable(JavaRef<> runnable);
 
 //
 // java.util.List
 //
 
 ScopedJavaLocalRef<jobject> ListGet(JNIEnv* env,
-                                    const JavaRef<jobject>& list,
+                                    JavaRef<jobject> list,
                                     int32_t idx);
 
 ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
-                                    const JavaRef<jobject>& list,
+                                    JavaRef<jobject> list,
                                     int32_t idx,
-                                    const JavaRef<jobject>& value);
+                                    JavaRef<jobject> value);
 // Helper that calls ToJniType on the value before calling ListSet.
 template <typename V>
   requires(!IsJavaRef<V>)
@@ -65,8 +63,8 @@ inline ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
 // java.util.Collection
 //
 bool CollectionAdd(JNIEnv* env,
-                   const JavaRef<jobject>& collection,
-                   const JavaRef<jobject>& value);
+                   JavaRef<jobject> collection,
+                   JavaRef<jobject> value);
 // Helper that calls ToJniType on the value before calling CollectionAdd.
 template <typename V>
   requires(!IsJavaRef<V>)
@@ -76,29 +74,29 @@ CollectionAdd(JNIEnv* env, const JavaRef<jobject>& collection, const V& value) {
 }
 
 bool CollectionRemove(JNIEnv* env,
-                      const JavaRef<jobject>& collection,
-                      const JavaRef<jobject>& value);
+                      JavaRef<jobject> collection,
+                      JavaRef<jobject> value);
 
-void CollectionClear(JNIEnv* env, const JavaRef<jobject>& collection);
+void CollectionClear(JNIEnv* env, JavaRef<jobject> collection);
 
 bool CollectionContains(JNIEnv* env,
-                        const JavaRef<jobject>& collection,
-                        const JavaRef<jobject>& value);
+                        JavaRef<jobject> collection,
+                        JavaRef<jobject> value);
 
-int32_t CollectionSize(JNIEnv* env, const JavaRef<jobject>& collection);
+int32_t CollectionSize(JNIEnv* env, JavaRef<jobject> collection);
 
 //
 // java.util.Map
 //
 
 ScopedJavaLocalRef<jobject> MapGet(JNIEnv* env,
-                                   const JavaRef<jobject>& map,
-                                   const JavaRef<jobject>& key);
+                                   JavaRef<jobject> map,
+                                   JavaRef<jobject> key);
 
 ScopedJavaLocalRef<jobject> MapPut(JNIEnv* env,
-                                   const JavaRef<jobject>& map,
-                                   const JavaRef<jobject>& key,
-                                   const JavaRef<jobject>& value);
+                                   JavaRef<jobject> map,
+                                   JavaRef<jobject> key,
+                                   JavaRef<jobject> value);
 
 // Helper that calls ToJniType on the key and value before calling MapPut.
 template <typename K, typename V>
@@ -110,35 +108,33 @@ inline ScopedJavaLocalRef<jobject> MapPut(JNIEnv* env,
   return MapPut(env, map, ToJniType(env, key), ToJniType(env, value));
 }
 
-bool MapContainsKey(JNIEnv* env,
-                    const JavaRef<jobject>& map,
-                    const JavaRef<jobject>& key);
+bool MapContainsKey(JNIEnv* env, JavaRef<jobject> map, JavaRef<jobject> key);
 
 ScopedJavaLocalRef<jobject> MapRemove(JNIEnv* env,
-                                      const JavaRef<jobject>& map,
-                                      const JavaRef<jobject>& key);
+                                      JavaRef<jobject> map,
+                                      JavaRef<jobject> key);
 
-int32_t MapSize(JNIEnv* env, const JavaRef<jobject>& map);
+int32_t MapSize(JNIEnv* env, JavaRef<jobject> map);
 //
 // Boxed types
 //
-bool FromJavaBoolean(JNIEnv* env, const JavaRef<jobject>& val);
+bool FromJavaBoolean(JNIEnv* env, JavaRef<jobject> val);
 
 ScopedJavaLocalRef<jobject> ToJavaBoolean(JNIEnv* env, bool val);
 
-int32_t FromJavaInteger(JNIEnv* env, const JavaRef<jobject>& val);
+int32_t FromJavaInteger(JNIEnv* env, JavaRef<jobject> val);
 
 ScopedJavaLocalRef<jobject> ToJavaInteger(JNIEnv* env, int32_t val);
 
-int64_t FromJavaLong(JNIEnv* env, const JavaRef<jobject>& val);
+int64_t FromJavaLong(JNIEnv* env, JavaRef<jobject> val);
 
 ScopedJavaLocalRef<jobject> ToJavaLong(JNIEnv* env, int64_t val);
 
-float FromJavaFloat(JNIEnv* env, const JavaRef<jobject>& val);
+float FromJavaFloat(JNIEnv* env, JavaRef<jobject> val);
 
 ScopedJavaLocalRef<jobject> ToJavaFloat(JNIEnv* env, float val);
 
-double FromJavaDouble(JNIEnv* env, const JavaRef<jobject>& val);
+double FromJavaDouble(JNIEnv* env, JavaRef<jobject> val);
 
 ScopedJavaLocalRef<jobject> ToJavaDouble(JNIEnv* env, double val);
 

@@ -60,9 +60,9 @@ ScopedJavaLocalRef<jobject> CreateJavaJniRawPtr(
     jlong ptr,
     const char* creation_context = nullptr);
 
-void ReleaseJavaJniPtr(JNIEnv* env, const JavaRef<jobject>& obj);
+void ReleaseJavaJniPtr(JNIEnv* env, JavaRef<jobject> obj);
 
-jlong GetJavaJniPtrRawValue(JNIEnv* env, const JavaRef<jobject>& obj);
+jlong GetJavaJniPtrRawValue(JNIEnv* env, JavaRef<jobject> obj);
 
 inline void HandleRegistrationError(JNIEnv* env,
                                     jclass clazz,

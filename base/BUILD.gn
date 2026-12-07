@@ -5131,6 +5131,9 @@ if (enable_nocompile_tests) {
       ":base",
       "//base/i18n:language_tag",
     ]
+    if (is_android) {
+      sources += [ "android/scoped_java_ref_nocompile.nc" ]
+    }
   }
 }
 

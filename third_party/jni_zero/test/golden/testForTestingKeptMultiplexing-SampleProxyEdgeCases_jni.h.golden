@@ -24,33 +24,33 @@
 //
 // static int32_t JNI_SampleProxyEdgeCases_AddStructB(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<::org::jni_zero::JSampleForTests>& caller,
-//     const jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB>& b);
+//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller,
+//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB> b);
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<JArray<jstring>>> JNI_SampleProxyEdgeCases_ArrayTypes1(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<JArray<int32_t>>& a,
-//     const jni_zero::JavaRef<JArray<JArray<jobject>>>& b);
+//     jni_zero::JavaRef<JArray<int32_t>> a,
+//     jni_zero::JavaRef<JArray<JArray<jobject>>> b);
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<int32_t>> JNI_SampleProxyEdgeCases_ArrayTypes2(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<JArray<int32_t>>& a,
-//     const jni_zero::JavaRef<JArray<JArray<jthrowable>>>& b);
+//     jni_zero::JavaRef<JArray<int32_t>> a,
+//     jni_zero::JavaRef<JArray<JArray<jthrowable>>> b);
 //
 // static void JNI_SampleProxyEdgeCases_Foo__weirdly__escaped_name1(JNIEnv* env);
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>> JNI_SampleProxyEdgeCases_GenericsWithNestedClassArray(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>>& arg);
+//     jni_zero::JavaRef<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>> arg);
 //
 // static void JNI_SampleProxyEdgeCases_SetBool(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<::org::jni_zero::internal::JBoolean>& b,
-//     const jni_zero::JavaRef<::org::jni_zero::JSampleProxyEdgeCases_Integer>& i);
+//     jni_zero::JavaRef<::org::jni_zero::internal::JBoolean> b,
+//     jni_zero::JavaRef<::org::jni_zero::JSampleProxyEdgeCases_Integer> i);
 //
 // static bool JNI_SampleProxyEdgeCases_SetStringBuilder(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<::java::lang::JStringBuilder>& sb);
+//     jni_zero::JavaRef<::java::lang::JStringBuilder> sb);
 //
 // static int32_t JNI_SampleProxyEdgeCases_SetStringBuilder(JNIEnv* env, int32_t sb);
 //
@@ -92,7 +92,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       } else if constexpr (requires { func_wrapper(caller_ref, b_ref); }) {                        \
         return func_wrapper(caller_ref, b_ref);                                                    \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleProxyEdgeCases_AddStructB() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JSampleForTests>&, const jni_zero::JavaRef<JSampleForTests_InnerStructB>&)\nSee SampleProxyEdgeCases_jni.h for an example."); \
+        static_assert(false, "JNI_SampleProxyEdgeCases_AddStructB() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JSampleForTests>, jni_zero::JavaRef<JSampleForTests_InnerStructB>)\nSee SampleProxyEdgeCases_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -120,7 +120,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       } else if constexpr (requires { func_wrapper(a_ref, b_ref); }) {                             \
         return func_wrapper(a_ref, b_ref);                                                         \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleProxyEdgeCases_ArrayTypes1() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JArray<int32_t>>&, const jni_zero::JavaRef<JArray<JArray<jobject>>>&)\nSee SampleProxyEdgeCases_jni.h for an example."); \
+        static_assert(false, "JNI_SampleProxyEdgeCases_ArrayTypes1() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JArray<int32_t>>, jni_zero::JavaRef<JArray<JArray<jobject>>>)\nSee SampleProxyEdgeCases_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -148,7 +148,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       } else if constexpr (requires { func_wrapper(a_ref, b_ref); }) {                             \
         return func_wrapper(a_ref, b_ref);                                                         \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleProxyEdgeCases_ArrayTypes2() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JArray<int32_t>>&, const jni_zero::JavaRef<JArray<JArray<jthrowable>>>&)\nSee SampleProxyEdgeCases_jni.h for an example."); \
+        static_assert(false, "JNI_SampleProxyEdgeCases_ArrayTypes2() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JArray<int32_t>>, jni_zero::JavaRef<JArray<JArray<jthrowable>>>)\nSee SampleProxyEdgeCases_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -194,7 +194,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       } else if constexpr (requires { func_wrapper(arg_ref); }) {                                  \
         return func_wrapper(arg_ref);                                                              \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleProxyEdgeCases_GenericsWithNestedClassArray() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JArray<JMap<JSampleProxyEdgeCases_OtherInnerClass, JArray<JSampleProxyEdgeCases_OtherInnerClass>>>>&)\nSee SampleProxyEdgeCases_jni.h for an example."); \
+        static_assert(false, "JNI_SampleProxyEdgeCases_GenericsWithNestedClassArray() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JArray<JMap<JSampleProxyEdgeCases_OtherInnerClass, JArray<JSampleProxyEdgeCases_OtherInnerClass>>>>)\nSee SampleProxyEdgeCases_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -222,7 +222,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       } else if constexpr (requires { func_wrapper(b_ref, i_ref); }) {                             \
         return func_wrapper(b_ref, i_ref);                                                         \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleProxyEdgeCases_SetBool() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JBoolean>&, const jni_zero::JavaRef<JSampleProxyEdgeCases_Integer>&)\nSee SampleProxyEdgeCases_jni.h for an example."); \
+        static_assert(false, "JNI_SampleProxyEdgeCases_SetBool() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JBoolean>, jni_zero::JavaRef<JSampleProxyEdgeCases_Integer>)\nSee SampleProxyEdgeCases_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     dependent_context(0);                                                                          \
@@ -246,7 +246,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       } else if constexpr (requires { func_wrapper(sb_ref); }) {                                   \
         return func_wrapper(sb_ref);                                                               \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleProxyEdgeCases_SetStringBuilder() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JStringBuilder>&)\nSee SampleProxyEdgeCases_jni.h for an example."); \
+        static_assert(false, "JNI_SampleProxyEdgeCases_SetStringBuilder() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JStringBuilder>)\nSee SampleProxyEdgeCases_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \

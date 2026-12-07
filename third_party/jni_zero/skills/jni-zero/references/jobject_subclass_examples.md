@@ -14,11 +14,11 @@ void TokenAndroid::FromJavaToken(JNIEnv* env, const JavaRef<jobject>& j_token) {
 
 ```cpp
 // In .h
-static base::Token FromJavaToken(JNIEnv* env, const JavaRef<JTokenBase>& j_token);
+static base::Token FromJavaToken(JNIEnv* env, JavaRef<JTokenBase> j_token);
 
 // In .cc
 ...
-base::Token TokenAndroid::FromJavaToken(JNIEnv* env, const JavaRef<JTokenBase>& j_token) {
+base::Token TokenAndroid::FromJavaToken(JNIEnv* env, JavaRef<JTokenBase> j_token) {
   uint64_t high = static_cast<uint64_t>(j_token->getHighForSerialization(env));
 }
 ```
@@ -58,7 +58,7 @@ int ContentUriGetFd(const JavaRef<jobject>& java_parcel_file_descriptor) {
 ```cpp
 // In .cc
 ...
-int ContentUriGetFd(const JavaRef<jobject>& java_parcel_file_descriptor) {
+int ContentUriGetFd(JavaRef<jobject> java_parcel_file_descriptor) {
   int fd = JContentUriUtilsClass::getFd(env, java_parcel_file_descriptor);
 }
 ```

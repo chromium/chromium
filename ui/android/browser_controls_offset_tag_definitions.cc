@@ -37,21 +37,21 @@ FromJavaBrowserControlsOffsetTagConstraints(
     return offset_tag_constraints;
   }
 
-  const base::android::JavaRef<jobject>& jtop_controls_constraints =
+  base::android::ScopedJavaLocalRef<jobject> jtop_controls_constraints =
       Java_BrowserControlsOffsetTagConstraints_getTopControlsConstraints(
           env, jbrowser_controls_offset_tag_constraints);
   viz::OffsetTagConstraints top_controls_constraints =
       FromJavaOffsetTagConstraints(env, jtop_controls_constraints);
   offset_tag_constraints.top_controls_constraints = top_controls_constraints;
 
-  const base::android::JavaRef<jobject>& jcontent_constraints =
+  base::android::ScopedJavaLocalRef<jobject> jcontent_constraints =
       Java_BrowserControlsOffsetTagConstraints_getContentConstraints(
           env, jbrowser_controls_offset_tag_constraints);
   viz::OffsetTagConstraints content_constraints =
       FromJavaOffsetTagConstraints(env, jcontent_constraints);
   offset_tag_constraints.content_constraints = content_constraints;
 
-  const base::android::JavaRef<jobject>& jbottom_controls_constraints =
+  base::android::ScopedJavaLocalRef<jobject> jbottom_controls_constraints =
       Java_BrowserControlsOffsetTagConstraints_getBottomControlsConstraints(
           env, jbrowser_controls_offset_tag_constraints);
   viz::OffsetTagConstraints bottom_controls_constraints =
@@ -75,14 +75,14 @@ BrowserControlsOffsetTagDefinitions FromJavaBrowserControlsOffsetTagDefinitions(
     return offset_tag_definitions;
   }
 
-  const base::android::JavaRef<jobject>& jtags =
+  base::android::ScopedJavaLocalRef<jobject> jtags =
       Java_BrowserControlsOffsetTagDefinitions_getTags(
           env, jbrowser_controls_offset_tag_definitions);
   cc::BrowserControlsOffsetTags tags =
       cc::android::FromJavaBrowserControlsOffsetTags(env, jtags);
   offset_tag_definitions.tags = tags;
 
-  const base::android::JavaRef<jobject>& jconstraints =
+  base::android::ScopedJavaLocalRef<jobject> jconstraints =
       Java_BrowserControlsOffsetTagDefinitions_getConstraints(
           env, jbrowser_controls_offset_tag_definitions);
   BrowserControlsOffsetTagConstraints constraints =

@@ -193,6 +193,123 @@ TEST_F(ScopedJavaRefTest, Conversions) {
   str.Reset();
 }
 
+TEST_F(ScopedJavaRefTest, PassByValue) {
+  static_assert(std::is_trivially_copyable_v<JavaRef<jobject>>);
+  static_assert(std::is_trivially_copyable_v<JavaRef<jstring>>);
+  static_assert(std::is_trivially_copyable_v<JavaRef<JArray<JInteger>>>);
+  static_assert(std::is_trivially_copy_constructible_v<JavaRef<jobject>>);
+  static_assert(std::is_trivially_copy_constructible_v<JavaRef<jstring>>);
+  static_assert(
+      std::is_trivially_copy_constructible_v<JavaRef<JArray<JInteger>>>);
+  static_assert(sizeof(JavaRef<jobject>) == sizeof(jobject));
+  static_assert(sizeof(JavaRef<jstring>) == sizeof(jstring));
+  static_assert(sizeof(JavaRef<JArray<JInteger>>) == sizeof(jobjectArray));
+  static_assert(!std::is_copy_assignable_v<JavaRef<jobject>>);
+  static_assert(!std::is_move_assignable_v<JavaRef<jobject>>);
+  static_assert(
+      !std::is_convertible_v<ScopedJavaLocalRef<jobject>, JavaRef<jstring>>);
+
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jstring> local_str = ConvertUTF8ToJavaString(env, "hello");
+  ScopedJavaLocalRef<jobject> local_obj(local_str);
+  ScopedJavaGlobalRef<jstring> global_str(local_str);
+  jni_zero::LeakedJavaGlobalRef<jstring> leaked_str;
+  leaked_str.Reset(env, local_str);
+
+  auto take_obj = [](JavaRef<jobject> ref) { return ref.obj(); };
+  auto take_str = [take_obj](JavaRef<jstring> ref) {
+    // Forwarding JavaRef<jstring> by value to JavaRef<jobject>.
+    return take_obj(ref);
+  };
+
+  int local_refs_before = g_local_refs;
+  int global_refs_before = g_global_refs;
+
+  EXPECT_EQ(local_str.obj(), take_str(local_str));
+  EXPECT_EQ(global_str.obj(), take_str(global_str));
+  EXPECT_EQ(leaked_str.obj(), take_str(leaked_str));
+  EXPECT_EQ(nullptr, take_str(nullptr));
+  EXPECT_EQ(nullptr, take_obj(nullptr));
+  EXPECT_EQ(local_obj.obj(), take_str(local_obj.As<jstring>()));
+
+  // Passing JavaRef by value should never create or delete JNI references.
+  EXPECT_EQ(local_refs_before, g_local_refs);
+  EXPECT_EQ(global_refs_before, g_global_refs);
+
+  // Also verify temporary ScopedJavaLocalRef conversion by value (+1/-1 via
+  // hooked NewLocalRef/DeleteLocalRef).
+  auto is_same_str = [env, &local_str](JavaRef<jstring> ref) {
+    return local_str.IsSameObject(env, ref);
+  };
+  EXPECT_TRUE(is_same_str(ScopedJavaLocalRef<jstring>(local_str)));
+  EXPECT_EQ(local_refs_before, g_local_refs);
+
+  // Overload resolution should prefer the derived JavaRef<jstring> over
+  // JavaRef<jobject>.
+  struct OverloadTester {
+    static int Call(JavaRef<jobject>) { return 1; }
+    static int Call(JavaRef<jstring>) { return 2; }
+  };
+  EXPECT_EQ(2, OverloadTester::Call(local_str));
+  EXPECT_EQ(2, OverloadTester::Call(global_str));
+  EXPECT_EQ(1, OverloadTester::Call(local_obj));
+
+  // JArray specializations should convert by value to JavaRef<JArray<T>>,
+  // JavaRef<jobjectArray>, JavaRef<jarray>, and JavaRef<jobject>.
+  ScopedJavaLocalRef<JArray<jstring>> str_array = jni_zero::NewArray<jstring>(
+      env, 1, GetClass(env, "java/lang/String").obj());
+  auto take_str_array = [](JavaRef<JArray<jstring>> arr) { return arr.obj(); };
+  auto take_obj_array = [](JavaRef<jobjectArray> arr) { return arr.obj(); };
+  auto take_jarray = [](JavaRef<jarray> arr) { return arr.obj(); };
+  EXPECT_EQ(str_array.obj(), take_str_array(str_array));
+  EXPECT_EQ(str_array.obj(), take_obj_array(str_array));
+  EXPECT_EQ(str_array.obj(), take_jarray(str_array));
+  EXPECT_EQ(str_array.obj(), take_obj(str_array));
+  EXPECT_EQ(nullptr, take_str_array(nullptr));
+
+  // Constructing, assigning, resetting owning refs, and setting JArray elements
+  // from a typed non-owning JavaRef<jstring> must work.
+  JavaRef<jstring> str_ref = local_str;
+  ScopedJavaLocalRef<jstring> local_from_ref(env, str_ref);
+  ScopedJavaLocalRef<jstring> local_from_ref_explicit(str_ref);
+  local_from_ref = str_ref;
+  local_from_ref.Reset(str_ref);
+  ScopedJavaGlobalRef<jstring> global_from_ref(env, str_ref);
+  ScopedJavaGlobalRef<jstring> global_from_ref_explicit(str_ref);
+  global_from_ref = str_ref;
+  global_from_ref.Reset(str_ref);
+  global_from_ref.Reset(env, str_ref);
+  str_array.Set(env, 0, str_ref);
+  JavaRef<JArray<jstring>> str_array_ref = str_array;
+  str_array_ref.Set(env, 0, str_ref);
+  leaked_str.Reset(env, str_ref);
+
+  leaked_str.Reset();
+
+  static_assert(sizeof(JavaRef<jobject>) ==
+                sizeof(ScopedJavaLocalRef<jobject>));
+  static_assert(sizeof(JavaRef<jstring>) ==
+                sizeof(ScopedJavaGlobalRef<jstring>));
+  static_assert(sizeof(JavaRef<JArray<jstring>>) ==
+                sizeof(jni_zero::LeakedJavaGlobalRef<JArray<jstring>>));
+
+  constexpr auto has_stack_allocated_marker = []<typename T>() {
+    return requires { typename T::IsStackAllocatedTypeMarker; };
+  };
+  static_assert(
+      has_stack_allocated_marker.template operator()<JavaRef<jobject>>());
+  static_assert(
+      has_stack_allocated_marker.template operator()<JavaRef<jstring>>());
+  static_assert(has_stack_allocated_marker
+                    .template operator()<JavaRef<JArray<jstring>>>());
+  static_assert(!has_stack_allocated_marker
+                     .template operator()<ScopedJavaLocalRef<jobject>>());
+  static_assert(!has_stack_allocated_marker
+                     .template operator()<ScopedJavaGlobalRef<jobject>>());
+  static_assert(!has_stack_allocated_marker.template
+                 operator()<jni_zero::LeakedJavaGlobalRef<jobject>>());
+}
+
 TEST_F(ScopedJavaRefTest, IsSameObject) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> str1 = ConvertUTF8ToJavaString(env, "string1");

@@ -36,8 +36,8 @@ static void JNI_Sample_DoSomething(JNIEnv* env) {
 static jboolean JNI_Sample_TestMultipleParams(JNIEnv* env,
                                               jint a,
                                               jint b,
-                                              const JavaRef<jstring>& c,
-                                              const JavaRef<jobject>& d) {
+                                              JavaRef<jstring> c,
+                                              JavaRef<jobject> d) {
   return jboolean(true);
 }
 
@@ -47,7 +47,7 @@ static void JNI_Sample_CallBackIntoJava(JNIEnv* env) {
 
 static ScopedJavaLocalRef<jobject> JNI_Sample_CallBackIntoInstance(
     JNIEnv* env,
-    const JavaRef<jobject>& sample) {
+    JavaRef<jobject> sample) {
   jni_zero::sample::Java_Sample_callback(env, sample);
   return ScopedJavaLocalRef<jobject>(sample);
 }
@@ -97,7 +97,7 @@ static int32_t JNI_Sample_GetDeletedCount(JNIEnv* env) {
 }
 
 static int32_t JNI_Sample_UpdateAccessedFields(JNIEnv* env,
-                                               const JavaRef<JSample>& sample,
+                                               JavaRef<JSample> sample,
                                                int32_t delta) {
   SampleJni::Set_sAccessedInt(env, SampleJni::Get_sAccessedInt(env) + delta);
   int32_t next =

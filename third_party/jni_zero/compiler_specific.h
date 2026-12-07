@@ -32,4 +32,22 @@
 #define JNI_ZERO_TRIVIAL_ABI
 #endif
 
+#if __has_cpp_attribute(clang::lifetimebound)
+#define JNI_ZERO_LIFETIME_BOUND [[clang::lifetimebound]]
+#else
+#define JNI_ZERO_LIFETIME_BOUND
+#endif
+
+#if __has_cpp_attribute(gsl::Owner)
+#define JNI_ZERO_GSL_OWNER [[gsl::Owner]]
+#else
+#define JNI_ZERO_GSL_OWNER
+#endif
+
+#if __has_cpp_attribute(gsl::Pointer)
+#define JNI_ZERO_GSL_POINTER [[gsl::Pointer]]
+#else
+#define JNI_ZERO_GSL_POINTER
+#endif
+
 #endif  // JNI_ZERO_COMPILER_SPECIFIC_H_

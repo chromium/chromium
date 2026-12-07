@@ -81,7 +81,7 @@ class InternalAuthenticatorAndroid : public webauthn::InternalAuthenticator {
   // Returns the associated AuthenticatorImpl Java object. Initializes new
   // instance if not done so already in order to avoid possibility of any null
   // pointer issues.
-  base::android::JavaRef<jobject>& GetJavaObject();
+  const base::android::JavaRef<jobject>& GetJavaObject();
 
   const content::GlobalRenderFrameHostId render_frame_host_id_;
   base::android::ScopedJavaGlobalRef<jobject> java_internal_authenticator_ref_;

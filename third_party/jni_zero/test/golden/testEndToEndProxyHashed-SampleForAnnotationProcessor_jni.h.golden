@@ -24,7 +24,7 @@
 //
 // static jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForAnnotationProcessor> JNI_SampleForAnnotationProcessor_Bar(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor>& sample);
+//     jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor> sample);
 //
 // static void JNI_SampleForAnnotationProcessor_Foo(JNIEnv* env);
 //
@@ -72,55 +72,55 @@
 //
 // static jni_zero::ScopedJavaLocalRef<jstring> JNI_SampleForAnnotationProcessor_RevString(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<jstring>& stringToReverse);
+//     jni_zero::JavaRef<jstring> stringToReverse);
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor>> JNI_SampleForAnnotationProcessor_SendSamplesToNative(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor>>& strs);
+//     jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor>> strs);
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<jstring>> JNI_SampleForAnnotationProcessor_SendToNative(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<JArray<jstring>>& strs);
+//     jni_zero::JavaRef<JArray<jstring>> strs);
 //
 // static std::vector<int32_t> JNI_SampleForAnnotationProcessor_TestAllPrimitives(
 //     JNIEnv* env,
 //     int zint,
 //     const std::vector<int32_t>& ints,
 //     int64_t zlong,
-//     const jni_zero::JavaRef<JArray<int64_t>>& longs,
+//     jni_zero::JavaRef<JArray<int64_t>> longs,
 //     int16_t zshort,
-//     const jni_zero::JavaRef<JArray<int16_t>>& shorts,
+//     jni_zero::JavaRef<JArray<int16_t>> shorts,
 //     int zchar,
-//     const jni_zero::JavaRef<JArray<uint16_t>>& chars,
+//     jni_zero::JavaRef<JArray<uint16_t>> chars,
 //     int8_t zbyte,
-//     const jni_zero::JavaRef<JArray<int8_t>>& bytes,
+//     jni_zero::JavaRef<JArray<int8_t>> bytes,
 //     double zdouble,
-//     const jni_zero::JavaRef<JArray<double>>& doubles,
+//     jni_zero::JavaRef<JArray<double>> doubles,
 //     float zfloat,
-//     const jni_zero::JavaRef<JArray<float>>& floats,
+//     jni_zero::JavaRef<JArray<float>> floats,
 //     bool zbool,
-//     const jni_zero::JavaRef<JArray<bool>>& bools);
+//     jni_zero::JavaRef<JArray<bool>> bools);
 //
 // static void JNI_SampleForAnnotationProcessor_TestSpecialTypes(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<jclass>& clazz,
-//     const jni_zero::JavaRef<JArray<jclass>>& classes,
-//     const jni_zero::JavaRef<jthrowable>& throwable,
-//     const jni_zero::JavaRef<JArray<jthrowable>>& throwables,
-//     const jni_zero::JavaRef<jstring>& string,
-//     const jni_zero::JavaRef<JArray<jstring>>& strings,
+//     jni_zero::JavaRef<jclass> clazz,
+//     jni_zero::JavaRef<JArray<jclass>> classes,
+//     jni_zero::JavaRef<jthrowable> throwable,
+//     jni_zero::JavaRef<JArray<jthrowable>> throwables,
+//     jni_zero::JavaRef<jstring> string,
+//     jni_zero::JavaRef<JArray<jstring>> strings,
 //     const std::string& convertedString,
 //     const std::vector<std::string>& convertedStrings,
 //     const std::optional<std::string>& optionalString,
 //     const std::optional<void(*)(const std::vector<bool>&)>& funcType,
-//     const jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>& tStruct,
-//     const jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>>& structs,
-//     const jni_zero::JavaRef<jobject>& obj,
+//     jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct> tStruct,
+//     jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>> structs,
+//     jni_zero::JavaRef<jobject> obj,
 //     const jni_zero::tests::CPPClass& convertedObj,
-//     const jni_zero::JavaRef<JArray<jobject>>& objects,
-//     const jni_zero::JavaRef<::org::stubs::JMyClass_SecondNestedInterface>& nestedInterface,
-//     const jni_zero::JavaRef<::android::view::JView>& view,
-//     const jni_zero::JavaRef<::android::content::JContext>& context,
+//     jni_zero::JavaRef<JArray<jobject>> objects,
+//     jni_zero::JavaRef<::org::stubs::JMyClass_SecondNestedInterface> nestedInterface,
+//     jni_zero::JavaRef<::android::view::JView> view,
+//     jni_zero::JavaRef<::android::content::JContext> context,
 //     const std::vector<jni_zero::tests::CPPClass>& convertedObjects);
 //
 
@@ -153,7 +153,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       } else if constexpr (requires { func_wrapper(sample_ref); }) {                               \
         return func_wrapper(sample_ref);                                                           \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForAnnotationProcessor_Bar() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JSampleForAnnotationProcessor>&)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForAnnotationProcessor_Bar() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JSampleForAnnotationProcessor>)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -557,7 +557,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       } else if constexpr (requires { func_wrapper(stringToReverse_ref); }) {                      \
         return func_wrapper(stringToReverse_ref);                                                  \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForAnnotationProcessor_RevString() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<jstring>&)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForAnnotationProcessor_RevString() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<jstring>)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -583,7 +583,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       } else if constexpr (requires { func_wrapper(strs_ref); }) {                                 \
         return func_wrapper(strs_ref);                                                             \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForAnnotationProcessor_SendSamplesToNative() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JArray<JSampleForAnnotationProcessor>>&)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForAnnotationProcessor_SendSamplesToNative() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JArray<JSampleForAnnotationProcessor>>)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -609,7 +609,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       } else if constexpr (requires { func_wrapper(strs_ref); }) {                                 \
         return func_wrapper(strs_ref);                                                             \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForAnnotationProcessor_SendToNative() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JArray<jstring>>&)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForAnnotationProcessor_SendToNative() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JArray<jstring>>)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -737,7 +737,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
             zbool,                                                                                 \
             bools_ref);                                                                            \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForAnnotationProcessor_TestAllPrimitives() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (int, std::vector<int32_t>, int64_t, const jni_zero::JavaRef<JArray<int64_t>>&, int16_t, const jni_zero::JavaRef<JArray<int16_t>>&, int, const jni_zero::JavaRef<JArray<uint16_t>>&, int8_t, const jni_zero::JavaRef<JArray<int8_t>>&, double, const jni_zero::JavaRef<JArray<double>>&, float, const jni_zero::JavaRef<JArray<float>>&, bool, const jni_zero::JavaRef<JArray<bool>>&)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForAnnotationProcessor_TestAllPrimitives() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (int, std::vector<int32_t>, int64_t, jni_zero::JavaRef<JArray<int64_t>>, int16_t, jni_zero::JavaRef<JArray<int16_t>>, int, jni_zero::JavaRef<JArray<uint16_t>>, int8_t, jni_zero::JavaRef<JArray<int8_t>>, double, jni_zero::JavaRef<JArray<double>>, float, jni_zero::JavaRef<JArray<float>>, bool, jni_zero::JavaRef<JArray<bool>>)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -902,7 +902,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
             context_ref,                                                                           \
             std::move(convertedObjects_converted));                                                \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForAnnotationProcessor_TestSpecialTypes() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<jclass>&, const jni_zero::JavaRef<JArray<jclass>>&, const jni_zero::JavaRef<jthrowable>&, const jni_zero::JavaRef<JArray<jthrowable>>&, const jni_zero::JavaRef<jstring>&, const jni_zero::JavaRef<JArray<jstring>>&, std::string, std::vector<std::string>, std::optional<std::string>, std::optional<void(*)(const std::vector<bool>&)>, const jni_zero::JavaRef<JSampleForAnnotationProcessor_TestStruct>&, const jni_zero::JavaRef<JArray<JSampleForAnnotationProcessor_TestStruct>>&, const jni_zero::JavaRef<jobject>&, jni_zero::tests::CPPClass, const jni_zero::JavaRef<JArray<jobject>>&, const jni_zero::JavaRef<JMyClass_SecondNestedInterface>&, const jni_zero::JavaRef<JView>&, const jni_zero::JavaRef<JContext>&, std::vector<jni_zero::tests::CPPClass>)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForAnnotationProcessor_TestSpecialTypes() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<jclass>, jni_zero::JavaRef<JArray<jclass>>, jni_zero::JavaRef<jthrowable>, jni_zero::JavaRef<JArray<jthrowable>>, jni_zero::JavaRef<jstring>, jni_zero::JavaRef<JArray<jstring>>, std::string, std::vector<std::string>, std::optional<std::string>, std::optional<void(*)(const std::vector<bool>&)>, jni_zero::JavaRef<JSampleForAnnotationProcessor_TestStruct>, jni_zero::JavaRef<JArray<JSampleForAnnotationProcessor_TestStruct>>, jni_zero::JavaRef<jobject>, jni_zero::tests::CPPClass, jni_zero::JavaRef<JArray<jobject>>, jni_zero::JavaRef<JMyClass_SecondNestedInterface>, jni_zero::JavaRef<JView>, jni_zero::JavaRef<JContext>, std::vector<jni_zero::tests::CPPClass>)\nSee SampleForAnnotationProcessor_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     dependent_context(0);                                                                          \

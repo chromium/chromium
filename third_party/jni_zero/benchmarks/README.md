@@ -102,7 +102,7 @@ BenchmarkJni.get().sendLargeIntArray(intArray);
 // C++
 void JNI_Benchmark_SendLargeIntArray(
     JNIEnv* env,
-    const jni_zero::JavaRef<jintArray>& j_array) {
+    jni_zero::JavaRef<jintArray> j_array) {
   size_t array_size = static_cast<size_t>(env->GetArrayLength(j_array.obj()));
   jint* array = env->GetIntArrayElements(j_array.obj(), nullptr);
   for (size_t i = 0; i < array_size; i++) {
@@ -202,7 +202,7 @@ BenchmarkJni.get().sendLargeObjectArray(integerArray);
 // C++
 void JNI_Benchmark_SendLargeObjectArray(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& j_array) {
+    JavaRef<jobjectArray> j_array) {
   size_t array_size = static_cast<size_t>(env->GetArrayLength(j_array.obj()));
   for (size_t i = 0; i < array_size; i++) {
     count += JNI_Integer::Java_Integer_intValue(
@@ -228,7 +228,7 @@ BenchmarkJni.get().sendLargeObjectList(integerList);
 // C++
 static void JNI_Benchmark_SendLargeObjectList(
     JNIEnv* env,
-    const JavaRef<jobject>& j_list) {
+    JavaRef<jobject> j_list) {
   size_t array_size = static_cast<size_t>(CollectionSize(env, j_list));
   for (size_t i = 0; i < array_size; i++) {
     count += JNI_Integer::Java_Integer_intValue(env, ListGet(env, j_list, i));
@@ -354,7 +354,7 @@ for (int i = 0; i < 10000; i++) {
 // C++
 static void JNI_Benchmark_SendSingleInteger(
     JNIEnv* env,
-    const JavaRef<jobject>& param) {
+    JavaRef<jobject> param) {
   count += JNI_Integer::Java_Integer_intValue(env, param);
 }
 ```
@@ -399,16 +399,16 @@ for (int k = 0; k < 10000; k++) {
 ```c++
 // C++
 static void JNI_Benchmark_Send10Integers(JNIEnv* env,
-                                         const JavaRef<jobject>& a,
-                                         const JavaRef<jobject>& b,
-                                         const JavaRef<jobject>& c,
-                                         const JavaRef<jobject>& d,
-                                         const JavaRef<jobject>& e,
-                                         const JavaRef<jobject>& f,
-                                         const JavaRef<jobject>& g,
-                                         const JavaRef<jobject>& h,
-                                         const JavaRef<jobject>& i,
-                                         const JavaRef<jobject>& j) {
+                                         JavaRef<jobject> a,
+                                         JavaRef<jobject> b,
+                                         JavaRef<jobject> c,
+                                         JavaRef<jobject> d,
+                                         JavaRef<jobject> e,
+                                         JavaRef<jobject> f,
+                                         JavaRef<jobject> g,
+                                         JavaRef<jobject> h,
+                                         JavaRef<jobject> i,
+                                         JavaRef<jobject> j) {
   count += JNI_Integer::Java_Integer_intValue(env, a);
   count += JNI_Integer::Java_Integer_intValue(env, b);
   count += JNI_Integer::Java_Integer_intValue(env, c);

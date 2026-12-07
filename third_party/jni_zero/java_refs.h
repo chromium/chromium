@@ -284,14 +284,13 @@ class ScopedJavaLocalFrame {
   JNIEnv* env_;
 };
 
-// Forward declare the generic java reference template class.
+// Forward declare the generic java reference template classes.
 template <typename T = jobject>
   requires internal::IsJobject<T>
 class JavaRef;
 
-template <typename T>
-concept IsJavaRef =
-    std::is_base_of_v<jni_zero::JavaRef<jobject>, std::remove_cvref_t<T>>;
+template <typename T = jobject>
+class ScopedJavaLocalRef;
 
 // Forward declaration of the JArrayView and JArrayViewCritical classes.
 template <typename T>
@@ -302,31 +301,31 @@ class JArrayViewCritical;
 
 namespace internal {
 
+template <typename T = jobject>
+  requires IsJobject<T>
+class JavaRefBase;
+
 // Concept to check if the _CalledByNatives<T> specialization is defined.
 template <typename T>
 concept HasCalledByNatives =
     requires { sizeof(jni_zero_internal::_CalledByNatives<T>); };
-}  // namespace internal
 
-// Template specialization of JavaRef, which acts as the base class for all
-// other JavaRef<> template types. This allows you to e.g. pass
-// ScopedJavaLocalRef<jstring> into a function taking const JavaRef<jobject>&
+template <typename T>
+inline constexpr bool kIsNonOwningJavaRef = false;
+
+template <typename T>
+inline constexpr bool kIsNonOwningJavaRef<JavaRef<T>> = true;
+
+template <typename T>
+concept IsNonOwningJavaRef = kIsNonOwningJavaRef<std::remove_cvref_t<T>>;
+
+// Shared base for JavaRef, ScopedJavaLocalRef, ScopedJavaGlobalRef, and
+// LeakedJavaGlobalRef. Separated from JavaRef so JavaRef can be marked
+// stack-allocated without propagating that restriction to owning refs.
 template <>
-class JNI_ZERO_TRIVIAL_ABI JavaRef<jobject> {
+class JNI_ZERO_TRIVIAL_ABI JavaRefBase<jobject> {
  public:
-  // Initializes a null reference.
-  constexpr JavaRef() {}
-
-  // Allow nullptr to be converted to JavaRef. This avoids having to declare an
-  // empty JavaRef just to pass null to a function, and makes C++ "nullptr" and
-  // Java "null" equivalent.
-  constexpr JavaRef(std::nullptr_t) {}
-
-  JavaRef(const JavaRef&) = delete;
-  JavaRef& operator=(const JavaRef&) = delete;
-
-  // Public to allow destruction of null JavaRef objects.
-  ~JavaRef() {}
+  using JavaType = jobject;
 
   // TODO(torne): maybe rename this to get() for consistency with unique_ptr
   // once there's fewer unnecessary uses of it in the codebase.
@@ -338,46 +337,43 @@ class JNI_ZERO_TRIVIAL_ABI JavaRef<jobject> {
   // TODO(torne): replace usage and remove this.
   bool is_null() const { return obj_ == nullptr; }
 
-  bool IsSameObject(JNIEnv* env, const JavaRef<jobject>& other) const {
-    return env->IsSameObject(obj_, other.obj_);
-  }
-
-  // Create a JavaRef that is not automatically released. Used for JNI
-  // parameters (which should not be released).
-  static JavaRef<jobject> CreateLeaky(JNIEnv* env, jobject obj) {
-    return JavaRef<jobject>(env, obj);
-  }
+  bool IsSameObject(JNIEnv* env, const JavaRef<jobject>& other) const;
 
   // Allows calling methods as another type, or to pass to a function as
   // another type, but does not allow assignment to a ScopedJavaLocalRef.
   // There is an rvalue version of this in ScopedJavaLocalRef that enables
   // assignment.
   template <typename To>
-    requires internal::IsJobject<To>
-  const JavaRef<To>& As() const {
+    requires IsJobject<To>
+  const JavaRef<To>& As() const JNI_ZERO_LIFETIME_BOUND {
     return *reinterpret_cast<const JavaRef<To>*>(this);
   }
 
   // Convert this JavaRef<jobject> to the corresponding C++ type by
   // calling FromJniType.
   template <typename To>
+    requires(!IsNonOwningJavaRef<To>)
   To ConvertTo(JNIEnv* env) const {
-    return FromJniType<To>(env, *this);
+    return FromJniType<To>(env, As<jobject>());
   }
 
  protected:
-  JavaRef(JavaRef&&) = default;
-  JavaRef& operator=(JavaRef&&) = default;
+  constexpr JavaRefBase() = default;
+  constexpr JavaRefBase(std::nullptr_t) {}
+  constexpr JavaRefBase(const JavaRefBase&) = default;
+  JavaRefBase& operator=(const JavaRefBase&) = delete;
+  JavaRefBase& operator=(JavaRefBase&&) = default;
+  ~JavaRefBase() = default;
 
 #if JNI_ZERO_DCHECK_IS_ON()
   static void ValidateRef(JNIEnv* env, jobject obj);
 #endif
 
-  JavaRef(JNIEnv* env, jobject obj) : obj_(obj) {
+  JavaRefBase(JNIEnv* env, jobject obj) : obj_(obj) {
     // Unconditional: under -fno-delete-null-pointer-checks, an `if (env)`
     // branch stays live and prevents __builtin_assume from dominating
     // subsequent GetThreadEnv() calls (e.g. ~ScopedJavaLocalRef()).
-    internal::AssumeThreadEnv(env);
+    AssumeThreadEnv(env);
 #if JNI_ZERO_DCHECK_IS_ON()
     ValidateRef(env, obj);
 #endif
@@ -388,83 +384,59 @@ class JNI_ZERO_TRIVIAL_ABI JavaRef<jobject> {
   // to zero instructions, and sharing a single non-template call otherwise).
   static jobject NewLocalRef(JNIEnv* env, jobject obj);
   static jobject NewLocalRef(jobject obj) {
-    return obj ? NewLocalRef(internal::GetThreadEnv(), obj) : nullptr;
+    return obj ? NewLocalRef(GetThreadEnv(), obj) : nullptr;
   }
   static void ReleaseLocalRef(JNIEnv* env, jobject obj) noexcept;
   static void ReleaseLocalRef(jobject obj) noexcept {
     if (obj) {
-      ReleaseLocalRef(internal::GetThreadEnv(), obj);
+      ReleaseLocalRef(GetThreadEnv(), obj);
     }
   }
   static jobject NewGlobalRef(JNIEnv* env, jobject obj);
   static jobject NewGlobalRef(jobject obj) {
-    return obj ? NewGlobalRef(internal::GetThreadEnv(), obj) : nullptr;
+    return obj ? NewGlobalRef(GetThreadEnv(), obj) : nullptr;
   }
   static void ReleaseGlobalRef(JNIEnv* env, jobject obj) noexcept;
   static void ReleaseGlobalRef(jobject obj) noexcept {
     if (obj) {
-      ReleaseGlobalRef(internal::GetThreadEnv(), obj);
+      ReleaseGlobalRef(GetThreadEnv(), obj);
     }
   }
   void SetNewLocalRef(JNIEnv* env, jobject obj);
   void SetNewLocalRef(jobject obj) {
     if (obj || obj_) {
-      SetNewLocalRef(internal::GetThreadEnv(), obj);
+      SetNewLocalRef(GetThreadEnv(), obj);
     }
   }
   void SetNewGlobalRef(JNIEnv* env, jobject obj);
   void SetNewGlobalRef(jobject obj) {
     if (obj || obj_) {
-      SetNewGlobalRef(internal::GetThreadEnv(), obj);
+      SetNewGlobalRef(GetThreadEnv(), obj);
     }
   }
 
   jobject obj_ = nullptr;
 };
 
-template <typename T = jobject>
-class ScopedJavaLocalRef;
-
-// Generic base class for ScopedJavaLocalRef and ScopedJavaGlobalRef. Useful
-// for allowing functions to accept a reference without having to mandate
-// whether it is a local or global type.
-template <typename T>
-  requires internal::IsJobject<T>
-class JNI_ZERO_TRIVIAL_ABI JavaRef : public JavaRef<jobject> {
+// Shared typed/array methods parameterized on Base so JavaRef<T> (which
+// inherits JavaRef<jobject> with IsStackAllocatedTypeMarker) and
+// JavaRefBase<T> (inherited by owning refs) share a single implementation.
+template <typename T, typename Base>
+  requires IsJobject<T>
+class JNI_ZERO_TRIVIAL_ABI JavaRefTypedBase : public Base {
  public:
-  constexpr JavaRef() {}
-  constexpr JavaRef(std::nullptr_t) {}
-
- protected:
-  JavaRef(JavaRef&&) = default;
-  JavaRef& operator=(JavaRef&&) = default;
-
-  JavaRef(JNIEnv* env, jobject obj) : JavaRef<jobject>(env, obj) {}
-
- public:
-  JavaRef(const JavaRef&) = delete;
-  JavaRef& operator=(const JavaRef&) = delete;
-
-  ~JavaRef() {}
+  using JavaType = T;
 
   T obj() const { return static_cast<T>(this->obj_); }
 
   // Define this only when the _jni.h header has been #included.
   const jni_zero_internal::_CalledByNatives<T>* operator->() const
-    requires internal::HasCalledByNatives<T>
+    requires HasCalledByNatives<T>
   {
     // CalledByNatives does the reverse reinterpret_cast<>.
     // This approach optimizes better than passing |this| as a parameter.
     return reinterpret_cast<const jni_zero_internal::_CalledByNatives<T>*>(
         this);
-  }
-
-  // Create a JavaRef that is not automatically released. Used for JNI
-  // parameters (which should not be released).
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  static JavaRef<T> CreateLeaky(JNIEnv* env, U obj) {
-    return JavaRef<T>(env, obj);
   }
 
   int32_t GetLength(JNIEnv* env) const
@@ -487,7 +459,7 @@ class JNI_ZERO_TRIVIAL_ABI JavaRef : public JavaRef<jobject> {
     requires std::is_same_v<T, jobjectArray>
   {
     // Make GetAs<JFoo>() an alias of GetAs<ScopedJavaLocalRef<JFoo>>().
-    if constexpr (internal::IsJobject<U>) {
+    if constexpr (IsJobject<U>) {
       return Get(env, index).template As<U>();
     } else {
       return Get(env, index).template ConvertTo<U>(env);
@@ -495,77 +467,60 @@ class JNI_ZERO_TRIVIAL_ABI JavaRef : public JavaRef<jobject> {
   }
 
   void Set(JNIEnv* env, size_t index, const JavaRef<jobject>& value) const
-    requires std::is_same_v<T, jobjectArray>
-  {
-    env->SetObjectArrayElement(this->obj(), static_cast<int32_t>(index),
-                               value.obj());
-  }
+    requires std::is_same_v<T, jobjectArray>;
 
   template <typename U>
   void CopyTo(JNIEnv* env, std::vector<ScopedJavaLocalRef<U>>* buf) const
     requires std::is_convertible_v<T, jobjectArray>;
 
   template <typename DestType>
-    requires(internal::IsPrimitiveType<
-                 typename internal::_JArrayElementType<T>::type> &&
-             sizeof(DestType) ==
-                 sizeof(typename internal::_JArrayElementType<T>::type))
+    requires(IsPrimitiveType<typename _JArrayElementType<T>::type> &&
+             sizeof(DestType) == sizeof(typename _JArrayElementType<T>::type))
   void CopyTo(JNIEnv* env, DestType* dest, size_t size) const {
     if (size == 0) {
       return;
     }
-    using ElementType = typename internal::_JArrayElementType<T>::type;
-    internal::_JniFuncMappings<ElementType>::GetArrayRegion(
+    using ElementType = typename _JArrayElementType<T>::type;
+    _JniFuncMappings<ElementType>::GetArrayRegion(
         env, static_cast<JArray<ElementType>>(this->obj()), 0,
         static_cast<int32_t>(size), reinterpret_cast<ElementType*>(dest));
   }
 
-  // The [[clang::lifetimebound]] is required because the lifetime of the
-  // JArrayView cannot safely outlast the lifetime of |this|.
-  auto CreateView(JNIEnv* env) const [[clang::lifetimebound]]
+  // JNI_ZERO_LIFETIME_BOUND is required because the lifetime of the JArrayView
+  // cannot safely outlast the lifetime of |this|.
+  auto CreateView(JNIEnv* env) const JNI_ZERO_LIFETIME_BOUND
     requires std::is_same_v<T, jobjectArray>
   {
     return JArrayView<jobject>(env, this->obj());
   }
 
-  template <
-      typename ElementType = typename internal::_JArrayElementType<T>::type>
-    requires(internal::IsPrimitiveType<ElementType> &&
+  template <typename ElementType = typename _JArrayElementType<T>::type>
+    requires(IsPrimitiveType<ElementType> &&
              sizeof(ElementType) ==
-                 sizeof(typename internal::_JArrayElementType<T>::type))
-  auto CreateViewCritical(JNIEnv* env) const [[clang::lifetimebound]] {
+                 sizeof(typename _JArrayElementType<T>::type))
+  auto CreateViewCritical(JNIEnv* env) const JNI_ZERO_LIFETIME_BOUND {
     return JArrayViewCritical<ElementType>(
         env, reinterpret_cast<JArray<ElementType>>(this->obj()));
   }
-};
-
-// JavaRef specialization for JArray<T> where T is a jobject subclass.
-template <typename T>
-  requires internal::IsJobject<T>
-class JNI_ZERO_TRIVIAL_ABI
-    JavaRef<internal::_JObjectArray<T>*> : public JavaRef<jobjectArray> {
- public:
-  constexpr JavaRef() = default;
-  explicit constexpr JavaRef(std::nullptr_t) {}
 
  protected:
-  JavaRef(JavaRef&&) = default;
-  JavaRef& operator=(JavaRef&&) = default;
+  using Base::Base;
+  constexpr JavaRefTypedBase() = default;
+  constexpr JavaRefTypedBase(const JavaRefTypedBase&) = default;
+  JavaRefTypedBase& operator=(const JavaRefTypedBase&) = delete;
+  JavaRefTypedBase& operator=(JavaRefTypedBase&&) = default;
+  ~JavaRefTypedBase() = default;
+};
 
-  JavaRef(JNIEnv* env, jobject obj) : JavaRef<jobjectArray>(env, obj) {}
-
+template <typename T, typename Base>
+  requires IsJobject<T>
+class JNI_ZERO_TRIVIAL_ABI
+    JavaRefTypedBase<_JObjectArray<T>*, Base> : public Base {
  public:
-  JavaRef(const JavaRef&) = delete;
-  JavaRef& operator=(const JavaRef&) = delete;
+  using JavaType = JArray<T>;
 
   JArray<T> obj() const {
-    return static_cast<JArray<T>>(JavaRef<jobject>::obj());
-  }
-
-  template <typename U>
-    requires internal::IsConvertibleJObject<JArray<T>, U>
-  static JavaRef<JArray<T>> CreateLeaky(JNIEnv* env, U obj) {
-    return JavaRef<internal::_JObjectArray<T>*>(env, obj);
+    return static_cast<JArray<T>>(JavaRefBase<jobject>::obj());
   }
 
   ScopedJavaLocalRef<T> Get(JNIEnv* env, size_t index) const;
@@ -573,23 +528,168 @@ class JNI_ZERO_TRIVIAL_ABI
   template <typename U>
   auto GetAs(JNIEnv* env, size_t index) const {
     // Make GetAs<JFoo>() an alias of GetAs<ScopedJavaLocalRef<JFoo>>().
-    if constexpr (internal::IsJobject<U>) {
+    if constexpr (IsJobject<U>) {
       return Get(env, index).template As<U>();
     } else {
       return Get(env, index).template ConvertTo<U>(env);
     }
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  void Set(JNIEnv* env, size_t index, const JavaRef<U>& value) const {
+  template <typename Ref>
+    requires(std::is_base_of_v<JavaRefBase<jobject>, Ref> &&
+             IsConvertibleJObject<T, typename Ref::JavaType>)
+  void Set(JNIEnv* env, size_t index, const Ref& value) const {
     env->SetObjectArrayElement(this->obj(), static_cast<int32_t>(index),
                                value.obj());
   }
 
-  JArrayView<T> CreateView(JNIEnv* env) const [[clang::lifetimebound]] {
+  JArrayView<T> CreateView(JNIEnv* env) const JNI_ZERO_LIFETIME_BOUND {
     return JArrayView<T>(env, obj());
   }
+
+ protected:
+  using Base::Base;
+  constexpr JavaRefTypedBase() = default;
+  constexpr JavaRefTypedBase(const JavaRefTypedBase&) = default;
+  JavaRefTypedBase& operator=(const JavaRefTypedBase&) = delete;
+  JavaRefTypedBase& operator=(JavaRefTypedBase&&) = default;
+  ~JavaRefTypedBase() = default;
+};
+
+template <typename T>
+  requires IsJobject<T>
+class JNI_ZERO_TRIVIAL_ABI JavaRefBase
+    : public JavaRefTypedBase<T, JavaRefBase<jobject>> {
+ protected:
+  using JavaRefTypedBase<T, JavaRefBase<jobject>>::JavaRefTypedBase;
+};
+
+template <typename T>
+  requires IsJobject<T>
+class JNI_ZERO_TRIVIAL_ABI JavaRefBase<_JObjectArray<T>*>
+    : public JavaRefTypedBase<_JObjectArray<T>*, JavaRefBase<jobjectArray>> {
+ protected:
+  using JavaRefTypedBase<_JObjectArray<T>*,
+                         JavaRefBase<jobjectArray>>::JavaRefTypedBase;
+};
+
+}  // namespace internal
+
+template <typename T>
+concept IsJavaRef = std::is_base_of_v<jni_zero::internal::JavaRefBase<jobject>,
+                                      std::remove_cvref_t<T>>;
+
+// Non-owning parameter reference for Java objects. Accepts JavaRef<T>,
+// ScopedJavaLocalRef<T>, ScopedJavaGlobalRef<T>, and LeakedJavaGlobalRef<T>
+// without creating a new JNI reference.
+//
+// JavaRef<T> is valid only for the duration of the current JNI call; do not
+// store it in fields or containers, or bind it into callbacks that outlive the
+// call (use ScopedJavaGlobalRef<T> instead).
+//
+// Owning ref types inherit from internal::JavaRefBase<T> rather than
+// JavaRef<T> so that JavaRef's stack-allocated marker, deleted operator new,
+// and [[gsl::Pointer]] attribute do not propagate to owning refs.
+template <>
+class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_POINTER
+    JavaRef<jobject> : public internal::JavaRefBase<jobject> {
+ public:
+  // Checked by Chromium's find-bad-constructs StackAllocatedChecker to forbid
+  // storing non-owning JavaRef<T> in non-stack-allocated fields/containers.
+  using IsStackAllocatedTypeMarker [[maybe_unused]] = int;
+  void* operator new(size_t) = delete;
+
+  // Initializes a null reference.
+  constexpr JavaRef() = default;
+
+  // Allow nullptr to be converted to JavaRef. This avoids having to declare an
+  // empty JavaRef just to pass null to a function, and makes C++ "nullptr" and
+  // Java "null" equivalent.
+  constexpr JavaRef(std::nullptr_t) {}
+
+  constexpr JavaRef(const JavaRef& other JNI_ZERO_LIFETIME_BOUND) = default;
+  JavaRef& operator=(const JavaRef&) = delete;
+
+  ~JavaRef() = default;
+
+  // Create a JavaRef that is not automatically released. Used for JNI
+  // parameters (which should not be released).
+  static JavaRef<jobject> CreateLeaky(JNIEnv* env, jobject obj) {
+    return JavaRef<jobject>(env, obj);
+  }
+
+ protected:
+  constexpr explicit JavaRef(const internal::JavaRefBase<jobject>& other)
+      : internal::JavaRefBase<jobject>(other) {}
+  JavaRef(JNIEnv* env, jobject obj)
+      : internal::JavaRefBase<jobject>(env, obj) {}
+};
+
+template <typename T>
+  requires internal::IsJobject<T>
+class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_POINTER JavaRef
+    : public internal::JavaRefTypedBase<T, JavaRef<jobject>> {
+ public:
+  constexpr JavaRef() = default;
+  constexpr JavaRef(std::nullptr_t) {}
+
+  constexpr JavaRef(const JavaRef& other JNI_ZERO_LIFETIME_BOUND) = default;
+
+  template <typename U>
+    requires(std::is_convertible_v<U, T> && !std::is_same_v<U, T>)
+  constexpr JavaRef(const JavaRef<U>& other JNI_ZERO_LIFETIME_BOUND)
+      : internal::JavaRefTypedBase<T, JavaRef<jobject>>(other) {}
+
+  template <typename U>
+    requires(std::is_convertible_v<U, T> && !std::is_same_v<U, T> &&
+             !std::is_base_of_v<JavaRef<T>, JavaRef<U>>)
+  constexpr JavaRef(
+      const internal::JavaRefBase<U>& other JNI_ZERO_LIFETIME_BOUND)
+      : internal::JavaRefTypedBase<T, JavaRef<jobject>>(other) {}
+
+  JavaRef& operator=(const JavaRef&) = delete;
+
+  ~JavaRef() = default;
+
+  // Create a JavaRef that is not automatically released. Used for JNI
+  // parameters (which should not be released).
+  template <typename U>
+    requires internal::IsConvertibleJObject<T, U>
+  static JavaRef<T> CreateLeaky(JNIEnv* env, U obj) {
+    return JavaRef<T>(env, obj);
+  }
+
+ protected:
+  JavaRef(JNIEnv* env, jobject obj)
+      : internal::JavaRefTypedBase<T, JavaRef<jobject>>(env, obj) {}
+};
+
+// JavaRef specialization for JArray<T> where T is a jobject subclass.
+template <typename T>
+  requires internal::IsJobject<T>
+class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_POINTER
+    JavaRef<internal::_JObjectArray<T>*>
+    : public internal::JavaRefTypedBase<internal::_JObjectArray<T>*,
+                                        JavaRef<jobjectArray>> {
+ public:
+  constexpr JavaRef() = default;
+  constexpr JavaRef(std::nullptr_t) {}
+
+  constexpr JavaRef(const JavaRef& other JNI_ZERO_LIFETIME_BOUND) = default;
+  JavaRef& operator=(const JavaRef&) = delete;
+
+  ~JavaRef() = default;
+
+  template <typename U>
+    requires internal::IsConvertibleJObject<JArray<T>, U>
+  static JavaRef<JArray<T>> CreateLeaky(JNIEnv* env, U obj) {
+    return JavaRef<internal::_JObjectArray<T>*>(env, obj);
+  }
+
+ protected:
+  JavaRef(JNIEnv* env, jobject obj)
+      : internal::JavaRefTypedBase<internal::_JObjectArray<T>*,
+                                   JavaRef<jobjectArray>>(env, obj) {}
 };
 
 template <typename T>
@@ -606,7 +706,8 @@ JavaRef<T> CreateLeaky(JNIEnv* env, T obj) {
 // current call stack (e.g. as a class member) or be used on another thread,
 // use ScopedJavaGlobalRef instead.
 template <typename T>
-class JNI_ZERO_TRIVIAL_ABI ScopedJavaLocalRef : public JavaRef<T> {
+class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_OWNER ScopedJavaLocalRef
+    : public internal::JavaRefBase<T> {
  public:
   // Take ownership of a bare jobject. This does not create a new reference.
   // This should only be used by JNI helper functions, or in cases where code
@@ -623,13 +724,15 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaLocalRef : public JavaRef<T> {
   // Copy constructor. This is required in addition to the copy conversion
   // constructor below.
   ScopedJavaLocalRef(const ScopedJavaLocalRef& other)
-      : ScopedJavaLocalRef(static_cast<const JavaRef<T>&>(other)) {}
+      : ScopedJavaLocalRef(
+            static_cast<const internal::JavaRefBase<T>&>(other)) {}
 
   // Copy conversion constructor.
   template <typename U>
     requires internal::IsConvertibleJObject<T, U>
   ScopedJavaLocalRef(const ScopedJavaLocalRef<U>& other)
-      : ScopedJavaLocalRef(static_cast<const JavaRef<U>&>(other)) {}
+      : ScopedJavaLocalRef(
+            static_cast<const internal::JavaRefBase<U>&>(other)) {}
 
   // Move constructor. This is required in addition to the move conversion
   // constructor below.
@@ -645,20 +748,28 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaLocalRef : public JavaRef<T> {
   }
 
   // Constructor for other JavaRef types.
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  explicit ScopedJavaLocalRef(const JavaRef<U>& other) {
-    this->obj_ = JavaRef<jobject>::NewLocalRef(other.obj());
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  explicit ScopedJavaLocalRef(const Ref& other) {
+    this->obj_ = internal::JavaRefBase<jobject>::NewLocalRef(other.obj());
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  ScopedJavaLocalRef(JNIEnv* env, const JavaRef<U>& other) {
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  ScopedJavaLocalRef(JNIEnv* env, const Ref& other) {
     internal::AssumeThreadEnv(env);
-    this->obj_ = JavaRef<jobject>::NewLocalRef(env, other.obj());
+    this->obj_ = internal::JavaRefBase<jobject>::NewLocalRef(env, other.obj());
   }
 
-  ~ScopedJavaLocalRef() { JavaRef<jobject>::ReleaseLocalRef(this->obj_); }
+  ~ScopedJavaLocalRef() {
+    internal::JavaRefBase<jobject>::ReleaseLocalRef(this->obj_);
+  }
+
+  // Safe under -fno-strict-aliasing: all ref types are standard-layout with
+  // jobject obj_ as their sole member in the shared JavaRefBase<jobject> base.
+  operator const JavaRef<T>&() const JNI_ZERO_LIFETIME_BOUND {
+    return *reinterpret_cast<const JavaRef<T>*>(this);
+  }
 
   // Null assignment, for disambiguation.
   ScopedJavaLocalRef& operator=(std::nullptr_t) {
@@ -674,7 +785,7 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaLocalRef : public JavaRef<T> {
 
   // Move assignment.
   ScopedJavaLocalRef& operator=(ScopedJavaLocalRef&& other) noexcept {
-    JavaRef<jobject>::ReleaseLocalRef(
+    internal::JavaRefBase<jobject>::ReleaseLocalRef(
         std::exchange(this->obj_, other.Release()));
     return *this;
   }
@@ -682,28 +793,29 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaLocalRef : public JavaRef<T> {
   template <typename U>
     requires internal::IsConvertibleJObject<T, U>
   ScopedJavaLocalRef& operator=(ScopedJavaLocalRef<U>&& other) noexcept {
-    JavaRef<jobject>::ReleaseLocalRef(
+    internal::JavaRefBase<jobject>::ReleaseLocalRef(
         std::exchange(this->obj_, other.Release()));
     return *this;
   }
 
   // Assignment for other JavaRef types (including cross-type
   // ScopedJavaLocalRef<U>).
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  ScopedJavaLocalRef& operator=(const JavaRef<U>& other) {
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  ScopedJavaLocalRef& operator=(const Ref& other) {
     Reset(other);
     return *this;
   }
 
   void Reset() noexcept {
-    JavaRef<jobject>::ReleaseLocalRef(std::exchange(this->obj_, nullptr));
+    internal::JavaRefBase<jobject>::ReleaseLocalRef(
+        std::exchange(this->obj_, nullptr));
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  void Reset(const JavaRef<U>& other) {
-    JavaRef<jobject>::SetNewLocalRef(other.obj());
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  void Reset(const Ref& other) {
+    internal::JavaRefBase<jobject>::SetNewLocalRef(other.obj());
   }
 
   // Releases the local reference to the caller. The caller *must* delete the
@@ -716,18 +828,19 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaLocalRef : public JavaRef<T> {
   // Alias for Release(). For use in templates when global refs are invalid.
   T ReleaseLocal() noexcept { return Release(); }
 
-  using JavaRef<T>::As;
+  using internal::JavaRefBase<T>::As;
 
   // Enables casting while assigning. E.g.:
   // ScopedJavaLocalRef<JFoo> foo = FuncThatReturnsJobject(env).As<JFoo>();
   template <typename To>
     requires internal::IsJobject<To>
-  ScopedJavaLocalRef<To>&& As() && {
+  ScopedJavaLocalRef<To>&& As() && JNI_ZERO_LIFETIME_BOUND {
     return std::move(*reinterpret_cast<ScopedJavaLocalRef<To>*>(this));
   }
 
  private:
-  ScopedJavaLocalRef(JNIEnv* env, jobject obj) : JavaRef<T>(env, obj) {}
+  ScopedJavaLocalRef(JNIEnv* env, jobject obj)
+      : internal::JavaRefBase<T>(env, obj) {}
 };
 
 template <typename T>
@@ -740,7 +853,8 @@ ScopedJavaLocalRef<T> AdoptRef(JNIEnv* env, T obj) {
 // passed to it, hence it is safe to use across threads (within the constraints
 // imposed by the underlying Java object that it references).
 template <typename T = jobject>
-class JNI_ZERO_TRIVIAL_ABI ScopedJavaGlobalRef : public JavaRef<T> {
+class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_OWNER ScopedJavaGlobalRef
+    : public internal::JavaRefBase<T> {
  public:
   constexpr ScopedJavaGlobalRef() {}
   constexpr ScopedJavaGlobalRef(std::nullptr_t) {}
@@ -748,13 +862,15 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaGlobalRef : public JavaRef<T> {
   // Copy constructor. This is required in addition to the copy conversion
   // constructor below.
   ScopedJavaGlobalRef(const ScopedJavaGlobalRef& other)
-      : ScopedJavaGlobalRef(static_cast<const JavaRef<T>&>(other)) {}
+      : ScopedJavaGlobalRef(
+            static_cast<const internal::JavaRefBase<T>&>(other)) {}
 
   // Copy conversion constructor.
   template <typename U>
     requires internal::IsConvertibleJObject<T, U>
   ScopedJavaGlobalRef(const ScopedJavaGlobalRef<U>& other)
-      : ScopedJavaGlobalRef(static_cast<const JavaRef<U>&>(other)) {}
+      : ScopedJavaGlobalRef(
+            static_cast<const internal::JavaRefBase<U>&>(other)) {}
 
   // Move constructor. This is required in addition to the move conversion
   // constructor below.
@@ -770,20 +886,28 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaGlobalRef : public JavaRef<T> {
   }
 
   // Conversion constructor for other JavaRef types.
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  explicit ScopedJavaGlobalRef(const JavaRef<U>& other) {
-    this->obj_ = JavaRef<jobject>::NewGlobalRef(other.obj());
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  explicit ScopedJavaGlobalRef(const Ref& other) {
+    this->obj_ = internal::JavaRefBase<jobject>::NewGlobalRef(other.obj());
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  ScopedJavaGlobalRef(JNIEnv* env, const JavaRef<U>& other) {
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  ScopedJavaGlobalRef(JNIEnv* env, const Ref& other) {
     internal::AssumeThreadEnv(env);
-    this->obj_ = JavaRef<jobject>::NewGlobalRef(env, other.obj());
+    this->obj_ = internal::JavaRefBase<jobject>::NewGlobalRef(env, other.obj());
   }
 
-  ~ScopedJavaGlobalRef() { JavaRef<jobject>::ReleaseGlobalRef(this->obj_); }
+  ~ScopedJavaGlobalRef() {
+    internal::JavaRefBase<jobject>::ReleaseGlobalRef(this->obj_);
+  }
+
+  // Safe under -fno-strict-aliasing: all ref types are standard-layout with
+  // jobject obj_ as their sole member in the shared JavaRefBase<jobject> base.
+  operator const JavaRef<T>&() const JNI_ZERO_LIFETIME_BOUND {
+    return *reinterpret_cast<const JavaRef<T>*>(this);
+  }
 
   // Null assignment, for disambiguation.
   ScopedJavaGlobalRef& operator=(std::nullptr_t) {
@@ -799,7 +923,7 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaGlobalRef : public JavaRef<T> {
 
   // Move assignment.
   ScopedJavaGlobalRef& operator=(ScopedJavaGlobalRef&& other) noexcept {
-    JavaRef<jobject>::ReleaseGlobalRef(
+    internal::JavaRefBase<jobject>::ReleaseGlobalRef(
         std::exchange(this->obj_, other.Release()));
     return *this;
   }
@@ -807,35 +931,36 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaGlobalRef : public JavaRef<T> {
   template <typename U>
     requires internal::IsConvertibleJObject<T, U>
   ScopedJavaGlobalRef& operator=(ScopedJavaGlobalRef<U>&& other) noexcept {
-    JavaRef<jobject>::ReleaseGlobalRef(
+    internal::JavaRefBase<jobject>::ReleaseGlobalRef(
         std::exchange(this->obj_, other.Release()));
     return *this;
   }
 
   // Assignment for other JavaRef types (including cross-type
   // ScopedJavaGlobalRef<U>).
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  ScopedJavaGlobalRef& operator=(const JavaRef<U>& other) {
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  ScopedJavaGlobalRef& operator=(const Ref& other) {
     Reset(other);
     return *this;
   }
 
   void Reset() noexcept {
-    JavaRef<jobject>::ReleaseGlobalRef(std::exchange(this->obj_, nullptr));
+    internal::JavaRefBase<jobject>::ReleaseGlobalRef(
+        std::exchange(this->obj_, nullptr));
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  void Reset(const JavaRef<U>& other) {
-    JavaRef<jobject>::SetNewGlobalRef(other.obj());
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  void Reset(const Ref& other) {
+    internal::JavaRefBase<jobject>::SetNewGlobalRef(other.obj());
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  void Reset(JNIEnv* env, const JavaRef<U>& other) {
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  void Reset(JNIEnv* env, const Ref& other) {
     internal::AssumeThreadEnv(env);
-    JavaRef<jobject>::SetNewGlobalRef(env, other.obj());
+    internal::JavaRefBase<jobject>::SetNewGlobalRef(env, other.obj());
   }
 
   // Releases the global reference to the caller. The caller *must* delete the
@@ -850,13 +975,13 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaGlobalRef : public JavaRef<T> {
     return ScopedJavaLocalRef<T>(env, *this);
   }
 
-  using JavaRef<T>::As;
+  using internal::JavaRefBase<T>::As;
 
   // Enables casting while assigning. E.g.:
   // ScopedJavaGlobalRef<JFoo> foo = FuncThatReturnsJobject(env).As<JFoo>();
   template <typename To>
     requires internal::IsJobject<To>
-  ScopedJavaGlobalRef<To>&& As() && {
+  ScopedJavaGlobalRef<To>&& As() && JNI_ZERO_LIFETIME_BOUND {
     return std::move(*reinterpret_cast<ScopedJavaGlobalRef<To>*>(this));
   }
 };
@@ -869,7 +994,7 @@ class ScopedJavaGlobalWeakRef {
   ScopedJavaGlobalWeakRef(ScopedJavaGlobalWeakRef&& orig) : obj_(orig.obj_) {
     orig.obj_ = nullptr;
   }
-  ScopedJavaGlobalWeakRef(JNIEnv* env, const JavaRef<jobject>& obj);
+  ScopedJavaGlobalWeakRef(JNIEnv* env, JavaRef<jobject> obj);
   ~ScopedJavaGlobalWeakRef() { reset(); }
 
   void operator=(const ScopedJavaGlobalWeakRef& rhs) { Assign(rhs); }
@@ -893,7 +1018,8 @@ class ScopedJavaGlobalWeakRef {
 
 // A global JavaRef that will never be released.
 template <typename T = jobject>
-class JNI_ZERO_TRIVIAL_ABI LeakedJavaGlobalRef : public JavaRef<T> {
+class JNI_ZERO_TRIVIAL_ABI LeakedJavaGlobalRef
+    : public internal::JavaRefBase<T> {
  public:
   constexpr LeakedJavaGlobalRef() = default;
   constexpr LeakedJavaGlobalRef(std::nullptr_t) {}
@@ -904,22 +1030,30 @@ class JNI_ZERO_TRIVIAL_ABI LeakedJavaGlobalRef : public JavaRef<T> {
   LeakedJavaGlobalRef& operator=(LeakedJavaGlobalRef&&) = default;
   ~LeakedJavaGlobalRef() = default;
 
+  // Safe under -fno-strict-aliasing: all ref types are standard-layout with
+  // jobject obj_ as their sole member in the shared JavaRefBase<jobject> base.
+  operator const JavaRef<T>&() const JNI_ZERO_LIFETIME_BOUND {
+    return *reinterpret_cast<const JavaRef<T>*>(this);
+  }
+
   void Reset() noexcept {
-    JavaRef<jobject>::ReleaseGlobalRef(std::exchange(this->obj_, nullptr));
+    internal::JavaRefBase<jobject>::ReleaseGlobalRef(
+        std::exchange(this->obj_, nullptr));
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  void Reset(JNIEnv* env, const JavaRef<U>& j_object) {
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  void Reset(JNIEnv* env, const Ref& j_object) {
     internal::AssumeThreadEnv(env);
-    JavaRef<jobject>::SetNewGlobalRef(env, j_object.obj());
+    internal::JavaRefBase<jobject>::SetNewGlobalRef(env, j_object.obj());
   }
 
-  template <typename U>
-    requires internal::IsConvertibleJObject<T, U>
-  void ResetAndLeak(JNIEnv* env, const JavaRef<U>& j_object) {
+  template <IsJavaRef Ref>
+    requires internal::IsConvertibleJObject<T, typename Ref::JavaType>
+  void ResetAndLeak(JNIEnv* env, const Ref& j_object) {
     internal::AssumeThreadEnv(env);
-    this->obj_ = JavaRef<jobject>::NewGlobalRef(env, j_object.obj());
+    this->obj_ =
+        internal::JavaRefBase<jobject>::NewGlobalRef(env, j_object.obj());
   }
 
   // Create a local reference.
@@ -928,10 +1062,30 @@ class JNI_ZERO_TRIVIAL_ABI LeakedJavaGlobalRef : public JavaRef<T> {
   }
 };
 
-template <typename T>
-  requires internal::IsJobject<T>
-inline ScopedJavaLocalRef<jobject> JavaRef<T>::Get(JNIEnv* env,
-                                                   size_t index) const
+namespace internal {
+
+inline bool JavaRefBase<jobject>::IsSameObject(
+    JNIEnv* env,
+    const JavaRef<jobject>& other) const {
+  return env->IsSameObject(obj_, other.obj());
+}
+
+template <typename T, typename Base>
+  requires IsJobject<T>
+inline void JavaRefTypedBase<T, Base>::Set(JNIEnv* env,
+                                           size_t index,
+                                           const JavaRef<jobject>& value) const
+  requires std::is_same_v<T, jobjectArray>
+{
+  env->SetObjectArrayElement(this->obj(), static_cast<int32_t>(index),
+                             value.obj());
+}
+
+template <typename T, typename Base>
+  requires IsJobject<T>
+inline ScopedJavaLocalRef<jobject> JavaRefTypedBase<T, Base>::Get(
+    JNIEnv* env,
+    size_t index) const
   requires std::is_same_v<T, jobjectArray>
 {
   jobject obj =
@@ -939,11 +1093,12 @@ inline ScopedJavaLocalRef<jobject> JavaRef<T>::Get(JNIEnv* env,
   return jni_zero::AdoptRef(env, obj);
 }
 
-template <typename T>
-  requires internal::IsJobject<T>
+template <typename T, typename Base>
+  requires IsJobject<T>
 template <typename U>
-inline void JavaRef<T>::CopyTo(JNIEnv* env,
-                               std::vector<ScopedJavaLocalRef<U>>* buf) const
+inline void JavaRefTypedBase<T, Base>::CopyTo(
+    JNIEnv* env,
+    std::vector<ScopedJavaLocalRef<U>>* buf) const
   requires std::is_convertible_v<T, jobjectArray>
 {
   jobjectArray arr = this->obj();
@@ -954,9 +1109,9 @@ inline void JavaRef<T>::CopyTo(JNIEnv* env,
   }
 }
 
-template <typename T>
-  requires internal::IsJobject<T>
-inline ScopedJavaLocalRef<T> JavaRef<internal::_JObjectArray<T>*>::Get(
+template <typename T, typename Base>
+  requires IsJobject<T>
+inline ScopedJavaLocalRef<T> JavaRefTypedBase<_JObjectArray<T>*, Base>::Get(
     JNIEnv* env,
     size_t index) const {
   jobject obj =
@@ -964,12 +1119,24 @@ inline ScopedJavaLocalRef<T> JavaRef<internal::_JObjectArray<T>*>::Get(
   return jni_zero::AdoptRef(env, static_cast<T>(obj));
 }
 
-// Identity overload for FromJniType when the destination type is already a
-// JavaRef.
+}  // namespace internal
+
+// Identity overload for FromJniType when the destination type is an owning
+// JavaRef (e.g., ScopedJavaLocalRef or ScopedJavaGlobalRef).
 template <typename T>
-  requires IsJavaRef<T>
+  requires(IsJavaRef<T> && !internal::IsNonOwningJavaRef<T>)
 inline T FromJniType(JNIEnv* env, const JavaRef<jobject>& obj) {
   return static_cast<T>(obj);
+}
+
+// Identity overload for FromJniType when the destination type is a non-owning
+// JavaRef (e.g., JavaRef<T> or const JavaRef<T>&). Lifetime-bound so returning
+// a non-owning JavaRef from a @CalledByNative method fails to compile.
+template <typename T>
+  requires internal::IsNonOwningJavaRef<T>
+inline T FromJniType(JNIEnv* env,
+                     const JavaRef<jobject>& obj JNI_ZERO_LIFETIME_BOUND) {
+  return static_cast<const std::remove_cvref_t<T>&>(obj);
 }
 
 // Identity overload for ToJniType when the input type is already a JavaRef.
@@ -980,5 +1147,24 @@ inline decltype(auto) ToJniType(JNIEnv* env, T&& arg) {
 }
 
 }  // namespace jni_zero
+
+#if defined(JNI_ZERO_BUILD_WITH_CHROMIUM)
+namespace base::internal {
+template <typename T>
+struct StorageTraits;
+
+template <typename T>
+struct StorageTraits<jni_zero::JavaRef<T>> {
+  using Type = jni_zero::JavaRef<T>;
+  static constexpr bool value = [] {
+    static_assert(
+        sizeof(T) == 0,
+        "JavaRef<T> is a non-owning reference and cannot be bound in a "
+        "callback. Bind ScopedJavaGlobalRef<T> instead.");
+    return false;
+  }();
+};
+}  // namespace base::internal
+#endif
 
 #endif  // JNI_ZERO_JAVA_REFS_H_

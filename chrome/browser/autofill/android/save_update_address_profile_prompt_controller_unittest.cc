@@ -123,7 +123,6 @@ class SaveUpdateAddressProfilePromptControllerTest
   base::MockCallback<base::OnceCallback<void()>> dismissal_callback_;
   std::unique_ptr<SaveUpdateAddressProfilePromptController> controller_;
   raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
-  base::android::JavaRef<jobject> mock_caller_{nullptr};
 };
 
 void SaveUpdateAddressProfilePromptControllerTest::SigninUser() {

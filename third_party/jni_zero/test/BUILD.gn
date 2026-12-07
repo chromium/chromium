@@ -2,12 +2,20 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 import("//build/config/android/rules.gni")
+import("//build/nocompile.gni")
 import("//testing/test.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
 # Most targets in this file are compile tests only, to make sure the generated
 # code compiles for all edgecases. jni_zero_unittests contains runnable tests.
 testonly = true
+
+if (enable_nocompile_tests) {
+  nocompile_source_set("jni_zero_nocompile_tests") {
+    sources = [ "java_refs_nocompile.nc" ]
+    deps = [ "//third_party/jni_zero" ]
+  }
+}
 
 # Runnable C++ tests. Built both as a standalone binary and as part of
 # base_unittests so that CQ bots cover them.
@@ -21,6 +29,9 @@ source_set("jni_zero_unittests_sources") {
     "//testing/gtest",
     "//third_party/jni_zero",
   ]
+  if (enable_nocompile_tests) {
+    deps += [ ":jni_zero_nocompile_tests" ]
+  }
 }
 
 test("jni_zero_unittests") {

@@ -44,7 +44,7 @@ FuncType FromJniType<FuncType>(JNIEnv* env, const JavaRef<jobject>& j_object) {
 namespace jni_zero::tests {
 
 jdouble CPPClass::InnerClass::MethodOtherP0(JNIEnv* env,
-                                            const JavaRef<jobject>& caller) {
+                                            JavaRef<jobject> caller) {
   return 0.0;
 }
 
@@ -54,29 +54,28 @@ CPPClass::~CPPClass() = default;
 
 // static
 void CPPClass::Destroy(JNIEnv* env,
-                       const JavaRef<jobject>& caller,
+                       JavaRef<jobject> caller,
                        const std::vector<uint8_t>& bytes) {
   delete this;
 }
 
 jint CPPClass::Method(JNIEnv* env,
-                      const JavaRef<jobject>& caller,
+                      JavaRef<jobject> caller,
                       const std::vector<std::string>& strArray) {
   return 0;
 }
 
 void CPPClass::AddStructB(JNIEnv* env,
-                          const JavaRef<jobject>& caller,
-                          const JavaRef<jobject>& structb) {
+                          JavaRef<jobject> caller,
+                          JavaRef<jobject> structb) {
   long key = Java_InnerStructB_getKey(env, structb);
   std::string value = jni_zero::FromJniType<std::string>(
       env, Java_InnerStructB_getValue(env, structb));
   map_[key] = value;
 }
 
-void CPPClass::IterateAndDoSomethingWithStructB(
-    JNIEnv* env,
-    const JavaRef<jobject>& caller) {
+void CPPClass::IterateAndDoSomethingWithStructB(JNIEnv* env,
+                                                JavaRef<jobject> caller) {
   // Iterate over the elements and do something with them.
   for (std::map<long, std::string>::const_iterator it = map_.begin();
        it != map_.end(); ++it) {
@@ -87,30 +86,27 @@ void CPPClass::IterateAndDoSomethingWithStructB(
   map_.clear();
 }
 
-ScopedJavaLocalRef<jstring> CPPClass::ReturnAString(
-    JNIEnv* env,
-    const JavaRef<jobject>& caller) {
+ScopedJavaLocalRef<jstring> CPPClass::ReturnAString(JNIEnv* env,
+                                                    JavaRef<jobject> caller) {
   return nullptr;
 }
 
 // Static free functions declared and called directly from java.
 static jlong JNI_SampleForTests_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& caller,
-    const JavaRef<jstring>& param,
-    const JavaRef<JArray<int8_t>>& bytes,
+    JavaRef<jobject> caller,
+    JavaRef<jstring> param,
+    JavaRef<JArray<int8_t>> bytes,
     CPPClass* converted_type,
     const std::vector<jni_zero::ScopedJavaLocalRef<jobject>>&
         non_converted_array) {
   return static_cast<jlong>(bytes.GetLength(env));
 }
 
-static void JNI_SampleForTests_ClassUnderSamePackageTest(
-    JNIEnv*,
-    const JavaRef<jobject>&) {}
+static void JNI_SampleForTests_ClassUnderSamePackageTest(JNIEnv*,
+                                                         JavaRef<jobject>) {}
 
-static jdouble JNI_SampleForTests_GetDoubleFunction(JNIEnv*,
-                                                    const JavaRef<jobject>&) {
+static jdouble JNI_SampleForTests_GetDoubleFunction(JNIEnv*, JavaRef<jobject>) {
   return 0;
 }
 
@@ -125,36 +121,36 @@ JNI_SampleForTests_ListTest2(JNIEnv* env,
 }
 
 static void JNI_SampleForTests_SetNonPODDatatype(JNIEnv*,
-                                                 const JavaRef<jobject>&,
-                                                 const JavaRef<jobject>&) {}
+                                                 JavaRef<jobject>,
+                                                 JavaRef<jobject>) {}
 
 static ScopedJavaLocalRef<jobject> JNI_SampleForTests_GetNonPODDatatype(
     JNIEnv*,
-    const JavaRef<jobject>&) {
+    JavaRef<jobject>) {
   return nullptr;
 }
 
 static ScopedJavaLocalRef<jstring> JNI_SampleForTests_GetNonPODDatatype(
     JNIEnv*,
-    const JavaRef<jstring>&) {
+    JavaRef<jstring>) {
   return nullptr;
 }
 
 static ScopedJavaLocalRef<jobjectArray> JNI_SampleForTests_GetNonPODDatatype(
     JNIEnv*,
-    const JavaRef<jobjectArray>&) {
+    JavaRef<jobjectArray>) {
   return nullptr;
 }
 
 static ScopedJavaLocalRef<jclass> JNI_SampleForTests_GetClass(
     JNIEnv* env,
-    const JavaRef<jclass>& arg0) {
+    JavaRef<jclass> arg0) {
   return nullptr;
 }
 
 static ScopedJavaLocalRef<jthrowable> JNI_SampleForTests_GetThrowable(
     JNIEnv* env,
-    const JavaRef<jthrowable>& arg0) {
+    JavaRef<jthrowable> arg0) {
   return nullptr;
 }
 
@@ -194,7 +190,7 @@ static int32_t JNI_SampleForKotlinTests_Calculate(JNIEnv* env,
 
 static ScopedJavaLocalRef<JArray<int32_t>> JNI_SampleForKotlinTests_ToInts(
     JNIEnv* env,
-    const JavaRef<JArray<int8_t>>& bytes) {
+    JavaRef<JArray<int8_t>> bytes) {
   // Non-null, since the Kotlin return type is non-null.
   return ScopedJavaLocalRef<JArray<int32_t>>::Adopt(env, env->NewIntArray(0));
 }
@@ -207,7 +203,7 @@ static std::string JNI_SampleForKotlinTests_EchoCppString(
 
 static ScopedJavaLocalRef<jstring> JNI_SampleForKotlinTests_Maybe(
     JNIEnv* env,
-    const JavaRef<jstring>& s) {
+    JavaRef<jstring> s) {
   return nullptr;
 }
 
@@ -219,14 +215,14 @@ static std::vector<std::string> JNI_SampleForKotlinTests_Strings(
 
 static ScopedJavaLocalRef<jclass> JNI_SampleForKotlinTests_Clazz(
     JNIEnv* env,
-    const JavaRef<jclass>& c) {
+    JavaRef<jclass> c) {
   // Non-null, since the Kotlin return type is non-null.
   return ScopedJavaLocalRef<jclass>(c);
 }
 
 static ScopedJavaLocalRef<jobject> JNI_SampleForKotlinTests_Any(
     JNIEnv* env,
-    const JavaRef<jobject>& o) {
+    JavaRef<jobject> o) {
   return nullptr;
 }
 
@@ -255,28 +251,27 @@ static void JNI_SampleForAnnotationProcessor_Foo(JNIEnv* env) {}
 
 static ScopedJavaLocalRef<jobject> JNI_SampleForAnnotationProcessor_Bar(
     JNIEnv* env,
-    const JavaRef<jobject>& sample) {
+    JavaRef<jobject> sample) {
   return jni_zero::tests::JNI_SampleForTests_GetNonPODDatatype(env, sample);
 }
 
 static ScopedJavaLocalRef<jstring> JNI_SampleForAnnotationProcessor_RevString(
     JNIEnv* env,
-    const JavaRef<jstring>& stringToReverse) {
+    JavaRef<jstring> stringToReverse) {
   return jni_zero::tests::JNI_SampleForTests_GetNonPODDatatype(env,
                                                                stringToReverse);
 }
 
 static ScopedJavaLocalRef<jobjectArray>
-JNI_SampleForAnnotationProcessor_SendToNative(
-    JNIEnv* env,
-    const JavaRef<jobjectArray>& strs) {
+JNI_SampleForAnnotationProcessor_SendToNative(JNIEnv* env,
+                                              JavaRef<jobjectArray> strs) {
   return jni_zero::tests::JNI_SampleForTests_GetNonPODDatatype(env, strs);
 }
 
 static ScopedJavaLocalRef<jobjectArray>
 JNI_SampleForAnnotationProcessor_SendSamplesToNative(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& strs) {
+    JavaRef<jobjectArray> strs) {
   return jni_zero::tests::JNI_SampleForTests_GetNonPODDatatype(env, strs);
 }
 
@@ -289,42 +284,42 @@ static std::vector<int> JNI_SampleForAnnotationProcessor_TestAllPrimitives(
     int zint,
     const std::vector<int>& ints,
     jlong zlong,
-    const JavaRef<jlongArray>& longs,
+    JavaRef<jlongArray> longs,
     jshort zshort,
-    const JavaRef<jshortArray>& shorts,
+    JavaRef<jshortArray> shorts,
     int zchar,
-    const JavaRef<jcharArray>& chars,
+    JavaRef<jcharArray> chars,
     jbyte zbyte,
-    const JavaRef<jbyteArray>& bytes,
+    JavaRef<jbyteArray> bytes,
     jdouble zdouble,
-    const JavaRef<jdoubleArray>& doubles,
+    JavaRef<jdoubleArray> doubles,
     jfloat zfloat,
-    const JavaRef<jfloatArray>& floats,
+    JavaRef<jfloatArray> floats,
     jboolean zbool,
-    const JavaRef<jbooleanArray>& bools) {
+    JavaRef<jbooleanArray> bools) {
   return {};
 }
 
 static void JNI_SampleForAnnotationProcessor_TestSpecialTypes(
     JNIEnv* env,
-    const JavaRef<jclass>& clazz,
-    const JavaRef<jobjectArray>& classes,
-    const JavaRef<jthrowable>& throwable,
-    const JavaRef<jobjectArray>& throwables,
-    const JavaRef<jstring>& string,
-    const JavaRef<jobjectArray>& strings,
+    JavaRef<jclass> clazz,
+    JavaRef<jobjectArray> classes,
+    JavaRef<jthrowable> throwable,
+    JavaRef<jobjectArray> throwables,
+    JavaRef<jstring> string,
+    JavaRef<jobjectArray> strings,
     const std::string& convertedString,
     const std::vector<std::string>& convertedStrings,
     const std::optional<std::string>& optionalString,
     const std::optional<FuncType> optionalFunc,
-    const JavaRef<jobject>& tStruct,
-    const JavaRef<jobjectArray>& structs,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> tStruct,
+    JavaRef<jobjectArray> structs,
+    JavaRef<jobject> obj,
     const jni_zero::tests::CPPClass& convertedObj,
-    const JavaRef<jobjectArray>& objs,
-    const JavaRef<jobject>& nestedInterface,
-    const JavaRef<jobject>& view,
-    const JavaRef<jobject>& context,
+    JavaRef<jobjectArray> objs,
+    JavaRef<jobject> nestedInterface,
+    JavaRef<jobject> view,
+    JavaRef<jobject> context,
     const std::vector<jni_zero::tests::CPPClass>& convertedObjs) {}
 
 static ScopedJavaLocalRef<jthrowable>

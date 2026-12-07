@@ -102,7 +102,7 @@ std::vector<proto::HintNotificationPayload>
 OptimizationGuideBridge::GetCachedNotifications(
     proto::OptimizationType optimization_type) {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobjectArray>& j_encoded_notifications =
+  ScopedJavaLocalRef<jobjectArray> j_encoded_notifications =
       Java_OptimizationGuideBridge_getEncodedPushNotifications(
           env, static_cast<int>(optimization_type));
   if (!j_encoded_notifications)

@@ -15,7 +15,7 @@ namespace webxr {
 class VrCompositorDelegateProvider : public device::CompositorDelegateProvider {
  public:
   explicit VrCompositorDelegateProvider(
-      base::android::JavaRef<jobject>&& j_compositor_delegate_provider);
+      base::android::JavaRef<jobject> j_compositor_delegate_provider);
   ~VrCompositorDelegateProvider() override;
 
   VrCompositorDelegateProvider(const VrCompositorDelegateProvider& other);

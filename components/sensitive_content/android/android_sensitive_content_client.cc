@@ -36,7 +36,7 @@ AndroidSensitiveContentClient::~AndroidSensitiveContentClient() {
   Java_SensitiveContentClient_destroy(env, java_sensitive_content_client_);
 }
 
-base::android::JavaRef<jobject>&
+const base::android::JavaRef<jobject>&
 AndroidSensitiveContentClient::GetJavaObject() {
   return java_sensitive_content_client_;
 }

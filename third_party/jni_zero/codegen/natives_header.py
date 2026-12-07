@@ -42,13 +42,13 @@ def _param_type_cpp_non_mirror(java_type, use_const=False):
   ret = java_type.to_cpp()
   if java_type.is_primitive():
     return ret
-  return f'const jni_zero::JavaRef<{ret}>&'
+  return f'jni_zero::JavaRef<{ret}>'
 
 
 def _param_type_cpp_mirror(java_type, use_const=False):
   if java_type.enable_mirror():
     jobject_type = java_type.to_mirror_cpp()
-    return f'const jni_zero::JavaRef<{jobject_type}>&'
+    return f'jni_zero::JavaRef<{jobject_type}>'
   return _param_type_cpp_non_mirror(java_type, use_const)
 
 
@@ -67,7 +67,7 @@ def _entry_point_example(sb, native):
     with sb.param_list() as plist:
       plist.append('JNIEnv* env')
       if not native.static:
-        plist.append('const jni_zero::JavaRef<jobject>& jcaller')
+        plist.append('jni_zero::JavaRef<jobject> jcaller')
       plist.extend(f'{_param_type_cpp_mirror(p.java_type, True)} '
                    f'{p.cpp_name()}' for p in params)
 
@@ -122,7 +122,7 @@ def _param_type_for_assert_message(param):
   if param_type.is_primitive():
     return param_type.to_cpp()
   jtype = param_type.to_mirror_cpp(fully_qualified=False)
-  return f'const jni_zero::JavaRef<{jtype}>&'
+  return f'jni_zero::JavaRef<{jtype}>'
 
 
 def entry_point_declaration(sb, jni_mode, jni_obj, native, gen_jni_class=None):

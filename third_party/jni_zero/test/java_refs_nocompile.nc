@@ -1,0 +1,84 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// This is a "No Compile Test" suite.
+// http://dev.chromium.org/developers/testing/no-compile-tests
+
+#include <optional>
+#include <utility>
+
+#include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+namespace jni_zero {
+
+JavaRef<jobject> ReturnLocalScopedRef() {
+  ScopedJavaLocalRef<jobject> local;
+  return local;  // expected-error {{address of stack memory associated with local variable 'local' returned}}
+}
+
+JavaRef<jobject> ReturnUpcastLocalScopedRef() {
+  ScopedJavaLocalRef<jstring> local;
+  return local;  // expected-error {{address of stack memory associated with local variable 'local' returned}}
+}
+
+JavaRef<jobject> ReturnTemporaryScopedRef(JNIEnv* env, jobject raw) {
+  return ScopedJavaLocalRef<jobject>::Adopt(env, raw);  // expected-error {{returning address of local temporary object}}
+}
+
+JavaRef<jstring> ReturnTemporaryScopedRefAs(JNIEnv* env, jobject raw) {
+  return ScopedJavaLocalRef<jobject>::Adopt(env, raw).As<jstring>();  // expected-error {{returning address of local temporary object}}
+}
+
+JavaRef<jobject> ReturnJavaRefParam(JavaRef<jobject> param) {
+  return param;  // expected-error {{address of stack memory associated with parameter 'param' returned}}
+}
+
+JavaRef<jstring> ReturnJavaRefAs(JavaRef<jobject> param) {
+  return param.As<jstring>();  // expected-error {{address of stack memory associated with parameter 'param' returned}}
+}
+
+JavaRef<jobject> ReturnFromJniTypeNonOwning(JNIEnv* env, jobject raw) {
+  return FromJniType<JavaRef<jobject>>(
+      env, ScopedJavaLocalRef<jobject>::Adopt(env, raw));  // expected-error {{returning address of local temporary object}}
+}
+
+void BindDanglingLocalJavaRef(JNIEnv* env, jobject raw) {
+  [[maybe_unused]] JavaRef<jobject> dangling =
+      ScopedJavaLocalRef<jobject>::Adopt(env, raw);  // expected-error {{temporary whose address is used as value of local variable 'dangling' will be destroyed at the end of the full-expression}}
+  [[maybe_unused]] const JavaRef<jobject>& dangling_ref =
+      ScopedJavaLocalRef<jobject>::Adopt(env, raw);  // expected-error {{temporary bound to local reference 'dangling_ref' will be destroyed at the end of the full-expression}}
+  [[maybe_unused]] JavaRef<jstring> dangling_as =
+      ScopedJavaLocalRef<jobject>::Adopt(env, raw).As<jstring>();  // expected-error {{temporary whose address is used as value of local variable 'dangling_as' will be destroyed at the end of the full-expression}}
+}
+
+void AssignJavaRef(JavaRef<jobject> a, JavaRef<jobject> b) {
+  a = b;  // expected-error {{overload resolution selected deleted operator '='}}
+}
+
+void ConvertOrGetNonOwningJavaRef(JNIEnv* env,
+                                  JavaRef<jobject> obj,
+                                  JavaRef<jobjectArray> obj_arr,
+                                  JavaRef<JArray<jstring>> str_arr) {
+  (void)obj.ConvertTo<JavaRef<jstring>>(env);  // expected-error {{no matching member function for call to 'ConvertTo'}}
+  (void)obj_arr.GetAs<JavaRef<jstring>>(env, 0);  // expected-error@*:* {{no matching member function for call to 'ConvertTo'}}
+  (void)str_arr.GetAs<JavaRef<jstring>>(env, 0);  // expected-error@*:* {{no matching member function for call to 'ConvertTo'}}
+  (void)FromJniType<std::optional<JavaRef<jobject>>>(env, obj);  // expected-error@*:* {{Failed to find a FromJniType specialization for the given type}}
+}
+
+JavaRef<jstring> ReturnTemporaryScopedGlobalRefAs() {
+  return ScopedJavaGlobalRef<jobject>().As<jstring>();  // expected-error {{returning address of local temporary object}}
+}
+
+JavaRef<jobject> ReturnMovedLocalScopedRef() {
+  ScopedJavaLocalRef<jobject> local;
+  return std::move(local);  // expected-error {{address of stack memory associated with local variable 'local' returned}}
+}
+
+void BindDanglingFromOptionalScopedLocalRef() {
+  [[maybe_unused]] JavaRef<jobject> dangling =
+      *std::optional<ScopedJavaLocalRef<jobject>>();  // expected-error {{object backing the pointer will be destroyed at the end of the full-expression}}
+}
+
+}  // namespace jni_zero

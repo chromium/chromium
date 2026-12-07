@@ -22,9 +22,9 @@
 // * JNIEnv* parameters are optional.
 // * Types do not have to be exact; they must accept rvalues of the examples.
 //
-// static bool JNI_TinySample_Bar(JNIEnv* env, int32_t a, const jni_zero::JavaRef<jobject>& b);
+// static bool JNI_TinySample_Bar(JNIEnv* env, int32_t a, jni_zero::JavaRef<jobject> b);
 //
-// static void JNI_TinySample_Foo(JNIEnv* env, const jni_zero::JavaRef<jobject>& a, int32_t b);
+// static void JNI_TinySample_Foo(JNIEnv* env, jni_zero::JavaRef<jobject> a, int32_t b);
 //
 
 // Triggers a compiler warning if DEFINE_JNI(TinySample) is forgotten (requires -Wunused-function).
@@ -57,7 +57,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_TinySample() {}
       } else if constexpr (requires { func_wrapper(a, b_ref); }) {                                 \
         return func_wrapper(a, b_ref);                                                             \
       } else {                                                                                     \
-        static_assert(false, "JNI_TinySample_Bar() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (int32_t, const jni_zero::JavaRef<jobject>&)\nSee TinySample_jni.h for an example."); \
+        static_assert(false, "JNI_TinySample_Bar() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (int32_t, jni_zero::JavaRef<jobject>)\nSee TinySample_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -84,7 +84,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_TinySample() {}
       } else if constexpr (requires { func_wrapper(a_ref, b); }) {                                 \
         return func_wrapper(a_ref, b);                                                             \
       } else {                                                                                     \
-        static_assert(false, "JNI_TinySample_Foo() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<jobject>&, int32_t)\nSee TinySample_jni.h for an example."); \
+        static_assert(false, "JNI_TinySample_Foo() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<jobject>, int32_t)\nSee TinySample_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     dependent_context(0);                                                                          \

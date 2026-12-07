@@ -15,7 +15,7 @@ namespace webxr {
 class ArCompositorDelegateProvider : public device::CompositorDelegateProvider {
  public:
   explicit ArCompositorDelegateProvider(
-      base::android::JavaRef<jobject>&& j_compositor_delegate_provider);
+      base::android::JavaRef<jobject> j_compositor_delegate_provider);
   ~ArCompositorDelegateProvider() override;
 
   ArCompositorDelegateProvider(const ArCompositorDelegateProvider& other);

@@ -34,6 +34,9 @@ Generated headers:
 
 API Usage:
 
+- Pass `JavaRef<T>` parameters by value (`JavaRef<T>`) to functions and
+  `@NativeMethods` implementations (except in `FromJniType` specializations,
+  which must take `const JavaRef<jobject>&` to match the primary template).
 - When returning or passing a null `JavaRef`, use `nullptr` rather than calling
   a constructor.
 - Prefer type-safe `JArray<JFoo>` over `jobjectArray` / `JArray<jobject>`, as

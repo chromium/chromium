@@ -133,9 +133,8 @@ JNI_ZERO_NEVER_INLINE JNIEnv* AttachCurrentThreadSlow() {
 
 }  // namespace
 
-void JNI_JniZero_SetJniClassLoader(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& classLoader) {
+void JNI_JniZero_SetJniClassLoader(JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> classLoader) {
   SetClassLoader(env, classLoader);
 }
 
@@ -281,7 +280,7 @@ void SetClassResolver(jclass (*resolver)(JNIEnv*, const char*)) {
   g_class_resolver = resolver;
 }
 
-void SetClassLoader(JNIEnv* env, const JavaRef<jobject>& class_loader) {
+void SetClassLoader(JNIEnv* env, JavaRef<jobject> class_loader) {
   JNI_ZERO_DCHECK(class_loader);
   // g_class_loader is used by codegen to resolve classes. Rather than
   // introduce a lock when resolving classes, leak the old ref.
@@ -472,7 +471,7 @@ ScopedJavaLocalRef<jobject> CreateJavaJniRawPtr(JNIEnv* env,
       env, WrapRawPtr(ptr), CreationContextToJava(env, creation_context));
 }
 
-void ReleaseJavaJniPtr(JNIEnv* env, const JavaRef<jobject>& obj) {
+void ReleaseJavaJniPtr(JNIEnv* env, JavaRef<jobject> obj) {
   if (obj.is_null()) {
     return;
   }
@@ -489,7 +488,7 @@ void ReleaseJavaJniPtr(JNIEnv* env, const JavaRef<jobject>& obj) {
   }
 }
 
-jlong GetJavaJniPtrRawValue(JNIEnv* env, const JavaRef<jobject>& obj) {
+jlong GetJavaJniPtrRawValue(JNIEnv* env, JavaRef<jobject> obj) {
   if (obj.is_null()) {
     return 0;
   }

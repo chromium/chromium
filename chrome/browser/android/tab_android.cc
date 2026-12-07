@@ -192,7 +192,7 @@ TabAndroid::~TabAndroid() {
   if (content_layer_) {
     content_layer_->RemoveAllChildren();
   }
-  const jni_zero::JavaRef<jobject>& obj = GetJavaObject(env);
+  jni_zero::ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
   if (obj) {
     Java_TabImpl_clearNativePtr(env, obj);
   }

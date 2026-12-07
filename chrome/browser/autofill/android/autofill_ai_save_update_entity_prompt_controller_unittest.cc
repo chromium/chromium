@@ -147,7 +147,6 @@ class AutofillAiSaveUpdateEntityPromptControllerTest
   base::MockCallback<AutofillClient::EntityImportPromptResultCallback>
       prompt_closed_callback_;
   raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
-  base::android::JavaRef<jobject> mock_caller_{nullptr};
 };
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,

@@ -44,7 +44,7 @@ constexpr int kErrorCode = 3;
 class ChromeBluetoothLeScannerTestUtil {
  public:
   ChromeBluetoothLeScannerTestUtil(
-      base::android::JavaRef<jobject>* j_fake_bluetooth_adapter,
+      base::android::JavaRef<jobject> j_fake_bluetooth_adapter,
       BluetoothScannerCallback* bluetooth_scanner_callback);
 
   bool IsScanning();
@@ -57,11 +57,11 @@ class ChromeBluetoothLeScannerTestUtil {
 };
 
 ChromeBluetoothLeScannerTestUtil::ChromeBluetoothLeScannerTestUtil(
-    base::android::JavaRef<jobject>* j_bluetooth_adapter,
+    base::android::JavaRef<jobject> j_bluetooth_adapter,
     BluetoothScannerCallback* bluetooth_scanner_callback)
     : j_scanner_test_util_(Java_ChromeBluetoothLeScannerTestUtil_create(
           AttachCurrentThread(),
-          *j_bluetooth_adapter,
+          j_bluetooth_adapter,
           reinterpret_cast<intptr_t>(bluetooth_scanner_callback))) {}
 
 bool ChromeBluetoothLeScannerTestUtil::IsScanning() {
@@ -102,7 +102,7 @@ class BluetoothAdapterAndroidTest : public BluetoothTestAndroid {
   // Initializes to run tests of |ChromeBluetoothLeScanner| with the specific
   // |j_bluetooth_adapter|.
   ChromeBluetoothLeScannerTestUtil InitChromeBluetoothLeScanner(
-      base::android::JavaRef<jobject>* j_bluetooth_adapter);
+      base::android::JavaRef<jobject> j_bluetooth_adapter);
 
   std::unique_ptr<BluetoothScannerCallback> bluetooth_scanner_callback_;
 };
@@ -111,12 +111,12 @@ ChromeBluetoothLeScannerTestUtil
 BluetoothAdapterAndroidTest::InitChromeBluetoothLeScannerForLifecycleTests() {
   InitWithFakeAdapter();
 
-  return InitChromeBluetoothLeScanner(&j_fake_bluetooth_adapter_);
+  return InitChromeBluetoothLeScanner(j_fake_bluetooth_adapter_);
 }
 
 ChromeBluetoothLeScannerTestUtil
 BluetoothAdapterAndroidTest::InitChromeBluetoothLeScanner(
-    base::android::JavaRef<jobject>* j_bluetooth_adapter) {
+    base::android::JavaRef<jobject> j_bluetooth_adapter) {
   bluetooth_scanner_callback_ = std::make_unique<BluetoothScannerCallback>();
   return ChromeBluetoothLeScannerTestUtil(j_bluetooth_adapter,
                                           bluetooth_scanner_callback_.get());
@@ -173,7 +173,7 @@ TEST_F(BluetoothAdapterAndroidTest,
   }
 
   ChromeBluetoothLeScannerTestUtil scanner_test_util =
-      InitChromeBluetoothLeScanner(&j_default_bluetooth_adapter_);
+      InitChromeBluetoothLeScanner(j_default_bluetooth_adapter_);
 
   EXPECT_TRUE(scanner_test_util.StartScan());
   EXPECT_TRUE(scanner_test_util.IsScanning());

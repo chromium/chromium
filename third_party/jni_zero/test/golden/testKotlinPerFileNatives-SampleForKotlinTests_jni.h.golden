@@ -24,13 +24,13 @@
 //
 // static jni_zero::ScopedJavaLocalRef<jobject> JNI_SampleForKotlinTests_Any(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<jobject>& o);
+//     jni_zero::JavaRef<jobject> o);
 //
 // static int32_t JNI_SampleForKotlinTests_Calculate(JNIEnv* env, int32_t a, int32_t b);
 //
 // static jni_zero::ScopedJavaLocalRef<jclass> JNI_SampleForKotlinTests_Clazz(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<jclass>& c);
+//     jni_zero::JavaRef<jclass> c);
 //
 // static std::string JNI_SampleForKotlinTests_EchoCppString(JNIEnv* env, const std::string& str);
 //
@@ -38,7 +38,7 @@
 //
 // static jni_zero::ScopedJavaLocalRef<jstring> JNI_SampleForKotlinTests_Maybe(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<jstring>& s);
+//     jni_zero::JavaRef<jstring> s);
 //
 // static std::vector<std::string> JNI_SampleForKotlinTests_Strings(
 //     JNIEnv* env,
@@ -46,7 +46,7 @@
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<int32_t>> JNI_SampleForKotlinTests_ToInts(
 //     JNIEnv* env,
-//     const jni_zero::JavaRef<JArray<int8_t>>& bytes);
+//     jni_zero::JavaRef<JArray<int8_t>> bytes);
 //
 
 // Triggers a compiler warning if DEFINE_JNI(SampleForKotlinTests) is forgotten (requires -Wunused-function).
@@ -79,7 +79,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       } else if constexpr (requires { func_wrapper(o_ref); }) {                                    \
         return func_wrapper(o_ref);                                                                \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForKotlinTests_Any() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<jobject>&)\nSee SampleForKotlinTests_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForKotlinTests_Any() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<jobject>)\nSee SampleForKotlinTests_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -130,7 +130,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       } else if constexpr (requires { func_wrapper(c_ref); }) {                                    \
         return func_wrapper(c_ref);                                                                \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForKotlinTests_Clazz() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<jclass>&)\nSee SampleForKotlinTests_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForKotlinTests_Clazz() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<jclass>)\nSee SampleForKotlinTests_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -208,7 +208,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       } else if constexpr (requires { func_wrapper(s_ref); }) {                                    \
         return func_wrapper(s_ref);                                                                \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForKotlinTests_Maybe() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<jstring>&)\nSee SampleForKotlinTests_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForKotlinTests_Maybe() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<jstring>)\nSee SampleForKotlinTests_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -265,7 +265,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       } else if constexpr (requires { func_wrapper(bytes_ref); }) {                                \
         return func_wrapper(bytes_ref);                                                            \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForKotlinTests_ToInts() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (const jni_zero::JavaRef<JArray<int8_t>>&)\nSee SampleForKotlinTests_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForKotlinTests_ToInts() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JArray<int8_t>>)\nSee SampleForKotlinTests_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \

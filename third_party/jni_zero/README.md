@@ -92,8 +92,9 @@ To help with this, JNI Zero provides the following smart pointers:
 - `LeakedJavaGlobalRef<>` - For singletons (avoids having a destructor).
 - `JavaObjectWeakGlobalRef<>` - Weak reference (does not prevent garbage
   collection).
-- `JavaRef<>&` - Use to accept any of the above as a parameter to a function
-  without creating a redundant registration.
+- `JavaRef<>` - Non-owning parameter type that accepts any of the above without
+  creating a new JNI reference. Pass by value (`JavaRef<T>`). Do not store in
+  fields/containers or bind into async callbacks.
 
 `jni.h` provides a limited number of types to represent Java objects. E.g.:
 
@@ -115,7 +116,7 @@ and is aliased to the top-level scope on a first-come basis.
 Example usage:
 
 ```
-jni_zero::ScopedJavaLocalRef<JList> GetValues(const jni_zero::JavaRef<JMap>& map) {
+jni_zero::ScopedJavaLocalRef<JList> GetValues(jni_zero::JavaRef<JMap> map) {
     ...
 }
 ```
@@ -266,7 +267,7 @@ jni_zero::JniUniquePtr<MyClass> JNI_MyClass_Init(JNIEnv* env) {
 }
 
 // The JNIEnv* parameter is optional.
-void JNI_MyClass_Foo(JNIEnv* env, const jni_zero::JavaRef<JList>& list) {
+void JNI_MyClass_Foo(JNIEnv* env, jni_zero::JavaRef<JList> list) {
   ...
 }
 
@@ -366,7 +367,7 @@ class MyClass {
 **C++**
 
 ```c++
-void Example(JNIEnv* env, const jni_zero::JavaRef<JMyClass>& obj) {
+void Example(JNIEnv* env, jni_zero::JavaRef<JMyClass> obj) {
   MyClassJni::Set_sCount(env, MyClassJni::Get_sCount(env) + 1);
 
   std::string name = obj->Get_mName(env);

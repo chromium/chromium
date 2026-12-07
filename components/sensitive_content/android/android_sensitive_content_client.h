@@ -30,7 +30,7 @@ class AndroidSensitiveContentClient
       const AndroidSensitiveContentClient&) = delete;
   ~AndroidSensitiveContentClient() override;
 
-  base::android::JavaRef<jobject>& GetJavaObject();
+  const base::android::JavaRef<jobject>& GetJavaObject();
   // SensitiveContentClient:
   void SetContentSensitivity(bool content_is_sensitive) override;
   std::string_view GetHistogramPrefix() override;

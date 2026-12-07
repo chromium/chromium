@@ -17,12 +17,10 @@
 #include <string_view>
 #include <vector>
 
+#include "third_party/jni_zero/compiler_specific.h"
 #include "third_party/jni_zero/java_refs.h"
 #include "third_party/jni_zero/jni_methods.h"
 #include "third_party/jni_zero/logging.h"
-
-// Workaround for clang-format bug.
-#define JNI_LIFETIME_BOUND [[clang::lifetimebound]]
 
 // Wrapper used to receive int when calling Java from native.
 // The wrapper disallows automatic conversion of long to int.
@@ -499,21 +497,21 @@ class JArrayViewCritical<T> : public JArrayViewBase<T> {
 
   T operator[](size_t index) const { return Get(static_cast<int32_t>(index)); }
 
-  const T* data() const noexcept JNI_LIFETIME_BOUND { return data_; }
+  const T* data() const noexcept JNI_ZERO_LIFETIME_BOUND { return data_; }
 
-  const T* begin() const noexcept JNI_LIFETIME_BOUND { return data_; }
+  const T* begin() const noexcept JNI_ZERO_LIFETIME_BOUND { return data_; }
 
-  const T* end() const noexcept JNI_LIFETIME_BOUND {
+  const T* end() const noexcept JNI_ZERO_LIFETIME_BOUND {
 #pragma clang unsafe_buffer_usage begin
     return data_ + length_;
 #pragma clang unsafe_buffer_usage end
   }
 
-  std::span<const T> as_span() const noexcept JNI_LIFETIME_BOUND {
+  std::span<const T> as_span() const noexcept JNI_ZERO_LIFETIME_BOUND {
     return std::span<const T>(data_, static_cast<size_t>(length_));
   }
 
-  std::string_view as_string_view() const noexcept JNI_LIFETIME_BOUND
+  std::string_view as_string_view() const noexcept JNI_ZERO_LIFETIME_BOUND
     requires(sizeof(T) == 1)
   {
     return std::string_view(reinterpret_cast<const char*>(data_),
@@ -722,7 +720,5 @@ static ScopedJavaLocalRef<JArray<jstring>> NewStringArray(
 }
 
 }  // namespace jni_zero
-
-#undef JNI_LIFETIME_BOUND
 
 #endif  // JNI_ZERO_JNI_WRAPPERS_H_

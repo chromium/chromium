@@ -7,9 +7,8 @@
 namespace webxr {
 
 ArCompositorDelegateProvider::ArCompositorDelegateProvider(
-    base::android::JavaRef<jobject>&& j_compositor_delegate_provider)
-    : j_compositor_delegate_provider_(
-          std::move(j_compositor_delegate_provider)) {}
+    base::android::JavaRef<jobject> j_compositor_delegate_provider)
+    : j_compositor_delegate_provider_(j_compositor_delegate_provider) {}
 
 ArCompositorDelegateProvider::~ArCompositorDelegateProvider() = default;
 
