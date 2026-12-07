@@ -22,6 +22,8 @@
 #include "third_party/blink/renderer/core/workers/dedicated_worker_messaging_proxy.h"
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
 #include "third_party/blink/renderer/platform/bindings/v8_per_isolate_data.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/instance_counters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
@@ -82,8 +84,13 @@ void BlinkLeakDetector::PerformLeakDetection(
   // Clear lazily loaded style sheets.
   CSSDefaultStyleSheets::Instance().PrepareForLeakDetection();
 
-  // Stop keepalive loaders that may persist after page navigation.
-  for (auto& resource_fetcher : ResourceFetcher::MainThreadFetchers()) {
+  // Stop keepalive loaders that may persist after page navigation. Copy
+  // MainThreadFetchers() before iterating because cancelling loaders (e.g., an
+  // active EventSource) can synchronously execute JavaScript that creates new
+  // fetchers, mutating and rehashing the set. See crbug.com/583128410.
+  HeapVector<Member<ResourceFetcher>> resource_fetchers(
+      ResourceFetcher::MainThreadFetchers());
+  for (const auto& resource_fetcher : resource_fetchers) {
     resource_fetcher->PrepareForLeakDetection();
   }
 
