@@ -267,7 +267,14 @@ TEST_F(AnchorElementInteractionTest, InvalidHref) {
   EXPECT_EQ(hosts_[0]->calls_.size(), 0u);
 }
 
-TEST_F(AnchorElementInteractionTest, PotentiallyDanglingMarkup) {
+// TODO(crbug.com/585641957): Fails in batched runs on Android because
+// EagerHoverDwellTime() caches a feature param from an earlier test.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_PotentiallyDanglingMarkup DISABLED_PotentiallyDanglingMarkup
+#else
+#define MAYBE_PotentiallyDanglingMarkup PotentiallyDanglingMarkup
+#endif
+TEST_F(AnchorElementInteractionTest, MAYBE_PotentiallyDanglingMarkup) {
   String source("https://example.com/p1");
   SimRequest main_resource(source, "text/html");
   LoadURL(source);
@@ -1848,8 +1855,17 @@ TEST_F(AnchorElementInteractionViewportHeuristicsTest,
   EXPECT_EQ(hosts_[0]->calls_.size(), 0u);
 }
 
+// TODO(crbug.com/585641957): Fails in batched runs on Android because
+// EagerHoverDwellTime() caches a feature param from an earlier test.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_PotentiallyDanglingMarkupAloneIgnored \
+  DISABLED_PotentiallyDanglingMarkupAloneIgnored
+#else
+#define MAYBE_PotentiallyDanglingMarkupAloneIgnored \
+  PotentiallyDanglingMarkupAloneIgnored
+#endif
 TEST_F(AnchorElementInteractionViewportHeuristicsTest,
-       PotentiallyDanglingMarkupAloneIgnored) {
+       MAYBE_PotentiallyDanglingMarkupAloneIgnored) {
   ScopedSyntheticMouseHoverOverInactivePageForTest
       disable_synthetic_mouse_hover_over_inactive_page(false);
 
