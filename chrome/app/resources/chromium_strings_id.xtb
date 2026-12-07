@@ -437,6 +437,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="5762954990778294910">Dari tombol "Panel Penelusuran" di toolbar, Anda dapat membuka kembali panel Penelusuran untuk mengajukan pertanyaan saat menjelajah</translation>
 <translation id="5768371961535086509">Chromium akan membebaskan memori dari tab yang tidak aktif. Tindakan ini akan memberikan lebih banyak resource komputer untuk tab aktif dan aplikasi lainnya, serta menjaga Chromium tetap cepat. Tab yang tidak aktif akan otomatis menjadi aktif lagi saat Anda kembali ke tab tersebut. <ph name="BEGIN_LINK" />Pelajari lebih lanjut Penghemat Memori<ph name="END_LINK" /></translation>
 <translation id="5775198138441669627">Jika lupa frasa sandi atau ingin mengubah setelan ini, <ph name="SETTINGS_LINK" /> data Chromium di akun Anda</translation>
+<translation id="577871377961692501">Tampilkan Pintasan Situs Chromium</translation>
 <translation id="5802618941556161431">Selalu sinkronkan sandi, bookmark, dan histori lintas perangkat dengan menyetel Chromium sebagai browser default Anda.</translation>
 <translation id="5809516625706423866">Tidak dapat terhubung ke internet. HTTP 401 Tidak Sah. Periksa konfigurasi proxy Anda.</translation>
 <translation id="5817952762723416573">Mempercepat situs dengan mesin V8 Chromium, tetapi membuat Chromium sedikit lebih rentan terhadap serangan. Setelan ini nonaktif.</translation>
@@ -701,6 +702,7 @@ Chromium tidak dapat memulihkan setelan Anda.</translation>
 <translation id="8164014945047474187">Persyaratan Layanan Tambahan Chromium</translation>
 <translation id="8172503648109091906">{COUNT,plural, =1{Administrator mengharuskan Anda meluncurkan kembali Chromium untuk menerapkan update. Ada jendela Samaran atau Terisolasi yang terbuka. Jendela tersebut tidak akan dibuka lagi setelah browser diluncurkan kembali.}other{Administrator mengharuskan Anda meluncurkan kembali Chromium untuk menerapkan update. Ada # jendela Samaran dan Terisolasi yang terbuka di seluruh profil. Jendela tersebut tidak akan dibuka lagi setelah browser diluncurkan kembali.}}</translation>
 <translation id="81770708095080097">File ini berbahaya, jadi Chromium telah memblokirnya.</translation>
+<translation id="8177354974561647890">Untuk menggunakan profil ini dengan Penelusuran dengan Chromium, buka Chromium dan login</translation>
 <translation id="8177472873527554730">Tidak dapat menemukan konten di halaman</translation>
 <translation id="8200109504272824693">Masukkan frasa sandi untuk menggunakan dan menyimpan data Chromium di akun Anda, <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Telusuri Gambar Ini dengan Penelusuran Gambar</translation>

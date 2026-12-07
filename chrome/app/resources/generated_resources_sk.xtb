@@ -723,6 +723,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="1798726622311813209">Kreditné a debetné karty</translation>
 <translation id="1802687198411089702">Stránka nereaguje. Môžete na ňu počkať alebo rozhranie ukončiť.</translation>
 <translation id="1803287124763873748">Chcete sa prihlásiť v telefóne?</translation>
+<translation id="1803357771926359311">Môže to ovplyvniť vašu históriu četu alebo nastavenia.</translation>
 <translation id="1803531841600994172">Jazyk, do ktorého chcete prekladať</translation>
 <translation id="1803703903842028149">Kreditné a debetné karty a čísla IBAN</translation>
 <translation id="180441032496361123">Kliknutím aktivujte <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1701,6 +1702,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="2871029453856004998">Táto aplikácia je potenciálne nebezpečná a Google ju zablokoval</translation>
 <translation id="2871733351037274014">Prednačítavanie stránok</translation>
 <translation id="2871813825302180988">Tento účet sa už v tomto zariadení používa.</translation>
+<translation id="2872736500963950098">Vaša organizácia aktualizovala svoje pravidlá pre Gemini Enterprise v Chrome</translation>
 <translation id="2874939134665556319">Predchádzajúca skladba</translation>
 <translation id="2875698561019555027">(Chybové stránky prehliadača Chrome)</translation>
 <translation id="2876369937070532032">Pri ohrození zabezpečenia odosiela Googlu webové adresy niektorých navštívených stránok</translation>
@@ -3323,6 +3325,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4593021220803146968">&amp;Prejsť na adresu <ph name="URL" /></translation>
 <translation id="4593962599442730215">Zmeniť predvoľby</translation>
 <translation id="4595560905247879544">Aplikácie a rozšírenia môže upraviť iba správca (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Môže to ovplyvniť vašu históriu četu alebo nastavenia</translation>
 <translation id="4598345735110653698">Spravovať prístupové kľúče</translation>
 <translation id="4600978165652322776">Vyskytla sa chyba siete. Skontrolujte internetové pripojenie a nastavenia siete.</translation>
 <translation id="4601095002996233687">Hĺbkové kontroly s cieľom nájsť podozrivé stiahnuté súbory.</translation>
@@ -3441,6 +3444,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4715631922189108923">Upraviť používateľské meno</translation>
 <translation id="47158868804223727">Kliknutím na názov skupiny ju rozbaľte alebo zbaľte</translation>
 <translation id="471759229191973607">Zmeniť motív</translation>
+<translation id="4721436080211542611">Vaša organizácia aktualizovala svoje pravidlá pre Gemini Enterprise v Chrome. Ak chcete pokračovať, musíte prehliadač spustiť znova.</translation>
 <translation id="4722332387043141878">Weby zvyčajne používajú senzory pohybu a svetla zariadenia, aby mohli poskytovať funkcie, ako je virtuálna realita alebo sledovanie kondície</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Odstrániť skupinu}few{Odstrániť skupiny}many{Delete Groups}other{Odstrániť skupiny}}</translation>
 <translation id="4722735765955348426">Heslo používateľa <ph name="USERNAME" /></translation>
@@ -4559,6 +4563,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="5990386583461751448">Preložené</translation>
 <translation id="5991039386730545918">Vybraný farebný motív stránky sa použije iba vtedy, keď je v systéme zapnutý vysoký kontrast</translation>
 <translation id="5992652489368666106">Bez okraja</translation>
+<translation id="599463189994396731">Tu sa zobrazia súbory, ktoré otvoríte alebo ktoré s vami niekto zdieľa</translation>
 <translation id="5996490984199062729">Váš profil nebol nastavený</translation>
 <translation id="5997337190805127100">Ďalšie informácie o prístupe k webom</translation>
 <translation id="5997562608469198702">Zobraziť podrobnosti o modeli <ph name="MODEL_CATEGORY" /></translation>
@@ -6465,6 +6470,7 @@ Súbor kľúča uložte na bezpečné miesto. Budete ho potrebovať na vytvoreni
 <translation id="8053390638574070785">Obnoviť túto stránku</translation>
 <translation id="8054517699425078995">Tento typ súboru môže poškodiť vaše zariadenie. Chcete súbor <ph name="FILE_NAME" /> aj napriek tomu zachovať?</translation>
 <translation id="8054883179223321715">K dispozícii pre konkrétne weby s videom</translation>
+<translation id="8056380829138945153">Zobraziť Google Lens a režim AI</translation>
 <translation id="8058655154417507695">Rok ukončenia platnosti</translation>
 <translation id="8058859727260002063">Zmenené na <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Opakovane sa zastavuje</translation>
@@ -7407,6 +7413,7 @@ Môže to zahŕňať informácie o nainštalovanom softvéri, súboroch, prehli
 <translation id="9084064520949870008">Otvoriť ako okno</translation>
 <translation id="9084383457260170045">Izolované webové aplikácie môžu žiadať o ovládanie čítačiek inteligentných kariet</translation>
 <translation id="9085256200913095638">Duplikovať vybranú kartu</translation>
+<translation id="9087278630667466898">Zatiaľ žiadne súbory</translation>
 <translation id="9088234649737575428">Doplnok <ph name="PLUGIN_NAME" /> je blokovaný podnikovými pravidlami</translation>
 <translation id="90885733430013283">SSID siete Wi‑Fi</translation>
 <translation id="9088578317174654338">Dolný hárok Gemini je zavretý.</translation>

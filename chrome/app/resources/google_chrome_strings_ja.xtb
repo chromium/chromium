@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">再起動して Chrome を更新(&amp;C)</translation>
 <translation id="1289911795790071537">「Chrome で検索」を開く</translation>
 <translation id="1290883685122687410">設定エラー: <ph name="METAINSTALLER_EXIT_CODE" />。<ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">このプロファイルを「Chrome で検索」で使用するには、Chrome を開いてログインしてください</translation>
 <translation id="1330562121671411446">検出言語</translation>
 <translation id="1333654552732143316">Chrome を起動</translation>
 <translation id="1341711321000856656">別の Chrome プロフィールに切り替えて、そのプロフィールのパスワードを表示できます</translation>
@@ -223,6 +224,7 @@
 <translation id="3100998948628680988">Chrome プロファイルの名前を設定</translation>
 <translation id="310459126943037700">タスクを終了できませんでした。</translation>
 <translation id="3112458742631356345">このダウンロードは Chrome でブロックされました。ファイルが一般的にダウンロードされるものではなく、危害を及ぼす可能性があります</translation>
+<translation id="3119234755690025886">Chrome のサイト ショートカットを表示する</translation>
 <translation id="3119573284443908657">このダウンロードは Chrome でブロックされました。アーカイブ ファイルに他のファイルが含まれており、マルウェアが隠されている可能性があります</translation>
 <translation id="3124332159330678621">Chrome をカスタマイズして、ブラウザのデザインを一新</translation>
 <translation id="3125851611828811913">Chrome を最小化しているときでも、あらゆる場所から検索や質問を行えます。Chrome のバックグラウンドでの実行を許可します。</translation>

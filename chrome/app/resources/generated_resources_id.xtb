@@ -732,6 +732,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1798726622311813209">Kartu kredit &amp; debit</translation>
 <translation id="1802687198411089702">Halaman tidak merespons. Anda dapat menunggunya atau keluar.</translation>
 <translation id="1803287124763873748">Login di ponsel?</translation>
+<translation id="1803357771926359311">Histori percakapan atau setelan Anda mungkin terpengaruh.</translation>
 <translation id="1803531841600994172">Bahasa target</translation>
 <translation id="1803703903842028149">Kartu kredit dan debit serta IBAN</translation>
 <translation id="180441032496361123">Klik untuk mengaktifkan <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1713,6 +1714,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="2871029453856004998">Aplikasi ini berpotensi berbahaya dan diblokir oleh Google</translation>
 <translation id="2871733351037274014">Pramuat halaman</translation>
 <translation id="2871813825302180988">Akun ini sudah digunakan di perangkat ini.</translation>
+<translation id="2872736500963950098">Organisasi Anda telah memperbarui kebijakannya untuk Gemini Enterprise di Chrome</translation>
 <translation id="2874939134665556319">Lagu sebelumnya</translation>
 <translation id="2875698561019555027">(Halaman kesalahan Chrome)</translation>
 <translation id="2876369937070532032">Mengirimkan URL beberapa halaman yang Anda kunjungi ke Google, jika keamanan Anda berisiko</translation>
@@ -3335,6 +3337,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4593021220803146968">&amp;Buka <ph name="URL" /></translation>
 <translation id="4593962599442730215">Ubah preferensi Anda</translation>
 <translation id="4595560905247879544">Aplikasi dan ekstensi hanya dapat diubah oleh pengelola (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Histori percakapan atau setelan Anda mungkin terpengaruh</translation>
 <translation id="4598345735110653698">Kelola kunci sandi</translation>
 <translation id="4600978165652322776">Terjadi error jaringan. Periksa koneksi internet dan setelan jaringan Anda.</translation>
 <translation id="4601095002996233687">Pemindaian mendalam untuk download yang mencurigakan.</translation>
@@ -3453,6 +3456,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4715631922189108923">Edit nama pengguna</translation>
 <translation id="47158868804223727">Klik nama grup untuk memperluas atau menciutkannya</translation>
 <translation id="471759229191973607">Ubah tema</translation>
+<translation id="4721436080211542611">Organisasi Anda telah memperbarui kebijakannya untuk Gemini Enterprise di Chrome dan mengharuskan Anda meluncurkan kembali browser untuk melanjutkan.</translation>
 <translation id="4722332387043141878">Situs biasanya menggunakan sensor gerakan dan cahaya perangkat untuk fitur seperti virtual reality atau pelacak kebugaran</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Hapus Grup}other{Hapus Grup}}</translation>
 <translation id="4722735765955348426">Sandi untuk <ph name="USERNAME" /></translation>
@@ -4573,6 +4577,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5990386583461751448">Diterjemahkan</translation>
 <translation id="5991039386730545918">Tema warna halaman yang Anda pilih hanya digunakan saat kontras tinggi sistem aktif</translation>
 <translation id="5992652489368666106">Tidak ada batas</translation>
+<translation id="599463189994396731">File yang Anda buka atau yang dibagikan kepada Anda akan muncul di sini</translation>
 <translation id="5996490984199062729">Profil Anda belum disiapkan</translation>
 <translation id="5997337190805127100">Pelajari Akses Situs Lebih Lanjut</translation>
 <translation id="5997562608469198702">Tampilkan detail untuk <ph name="MODEL_CATEGORY" /></translation>
@@ -6475,6 +6480,7 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8053390638574070785">Muat Ulang Halaman Ini</translation>
 <translation id="8054517699425078995">Jenis file ini dapat membahayakan perangkat Anda. Tetap ingin menyimpan <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Tersedia untuk situs video tertentu</translation>
+<translation id="8056380829138945153">Tampilkan Google Lens dan Mode AI</translation>
 <translation id="8058655154417507695">Tahun akhir masa berlaku</translation>
 <translation id="8058859727260002063">Diganti ke <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Tersendat-sendat</translation>
@@ -7417,6 +7423,7 @@ Informasi ini dapat mencakup informasi tentang software yang diinstal, file, bro
 <translation id="9084064520949870008">Buka sebagai Jendela</translation>
 <translation id="9084383457260170045">Aplikasi web terisolasi dapat meminta untuk mengontrol pembaca kartu smart</translation>
 <translation id="9085256200913095638">Duplikasi Tab Terpilih</translation>
+<translation id="9087278630667466898">Belum ada file</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> diblokir oleh kebijakan perusahaan</translation>
 <translation id="90885733430013283">SSID WiFi</translation>
 <translation id="9088578317174654338">Panel Bawah Gemini ditutup.</translation>

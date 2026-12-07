@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">다시 실행하여 Chrome 업데이트</translation>
 <translation id="1289911795790071537">Chrome으로 검색 열기</translation>
 <translation id="1290883685122687410">설정 오류: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Chrome에서 Google 검색에 이 프로필을 사용하려면 Chrome을 열고 로그인하세요.</translation>
 <translation id="1330562121671411446">언어 감지</translation>
 <translation id="1333654552732143316">크롬 시작</translation>
 <translation id="1341711321000856656">다른 Chrome 프로필의 비밀번호를 보도록 전환할 수 있습니다.</translation>
@@ -229,6 +230,7 @@
 <translation id="3100998948628680988">Chrome 프로필 이름 지정</translation>
 <translation id="310459126943037700">작업을 종료할 수 없습니다.</translation>
 <translation id="3112458742631356345">일반적으로 다운로드하지 않는 파일이며 위험할 가능성이 있기 때문에 Chrome에서 이 다운로드를 차단했습니다.</translation>
+<translation id="3119234755690025886">Chrome 사이트 바로가기 표시</translation>
 <translation id="3119573284443908657">보관 파일에 멀웨어를 숨길 수 있는 다른 파일이 포함되어 있기 때문에 Chrome에서 이 다운로드를 차단했습니다</translation>
 <translation id="3124332159330678621">Chrome 브라우저를 새로운 디자인으로 맞춤설정합니다.</translation>
 <translation id="3125851611828811913">Chrome이 최소화된 상태에서도 어디서나 검색하고 질문하세요. Chrome이 백그라운드에서 실행되도록 허용합니다</translation>

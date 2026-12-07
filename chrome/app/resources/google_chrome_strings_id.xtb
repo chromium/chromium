@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Luncurkan kembali untuk mengupdate &amp;Chrome</translation>
 <translation id="1289911795790071537">Buka penelusuran dengan Chrome</translation>
 <translation id="1290883685122687410">Kesalahan saat penyiapan: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Untuk menggunakan profil ini dengan Penelusuran dengan Chrome, buka Chrome dan login</translation>
 <translation id="1330562121671411446">Deteksi bahasa</translation>
 <translation id="1333654552732143316">Jalankan Chrome</translation>
 <translation id="1341711321000856656">Anda dapat beralih untuk melihat sandi dari profil Chrome lainnya</translation>
@@ -225,6 +226,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="3100998948628680988">Beri nama profil Chrome Anda</translation>
 <translation id="310459126943037700">Gagal mengakhiri tugas.</translation>
 <translation id="3112458742631356345">Chrome memblokir download ini karena file tersebut tidak biasa didownload dan mungkin berbahaya</translation>
+<translation id="3119234755690025886">Tampilkan Pintasan Situs Chrome</translation>
 <translation id="3119573284443908657">Chrome memblokir download ini karena file arsip menyertakan file lain yang mungkin menyembunyikan malware</translation>
 <translation id="3124332159330678621">Sesuaikan Chrome untuk memberikan tampilan baru ke browser Anda</translation>
 <translation id="3125851611828811913">Telusuri dan ajukan pertanyaan dari mana saja, termasuk saat Chrome sedang diminimalkan. Mengizinkan Chrome berjalan di latar belakang.</translation>

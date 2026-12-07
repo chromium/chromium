@@ -723,6 +723,7 @@
 <translation id="1798726622311813209">クレジット カードとデビットカード</translation>
 <translation id="1802687198411089702">ページが応答していません。しばらくお待ちいただくか、終了してください。</translation>
 <translation id="1803287124763873748">スマートフォンでログインしますか？</translation>
+<translation id="1803357771926359311">チャットの履歴や設定に影響する可能性があります。</translation>
 <translation id="1803531841600994172">翻訳先の言語</translation>
 <translation id="1803703903842028149">クレジット カード、デビットカード、IBAN</translation>
 <translation id="180441032496361123">クリックすると <ph name="SEARCH_ENGINE_NAME" /> が有効になります</translation>
@@ -1700,6 +1701,7 @@
 <translation id="2871029453856004998">このアプリは危険な可能性があるため、Google によってブロックされました</translation>
 <translation id="2871733351037274014">ページをプリロードする</translation>
 <translation id="2871813825302180988">このアカウントは既にこのデバイスで使用されています。</translation>
+<translation id="2872736500963950098">組織によって Gemini Enterprise in Chrome のポリシーが更新されました</translation>
 <translation id="2874939134665556319">前のトラック</translation>
 <translation id="2875698561019555027">（Chrome エラーページ）</translation>
 <translation id="2876369937070532032">セキュリティ上のリスクがある場合に、アクセスした一部のページの URL が Google に送信されます</translation>
@@ -3320,6 +3322,7 @@
 <translation id="4593021220803146968"><ph name="URL" /> に移動(&amp;G)</translation>
 <translation id="4593962599442730215">設定を変更</translation>
 <translation id="4595560905247879544">アプリと拡張機能は管理者（<ph name="CUSTODIAN_NAME" />）だけが変更できます。</translation>
+<translation id="4595827772758283031">チャットの履歴や設定に影響する可能性があります</translation>
 <translation id="4598345735110653698">パスキーを管理</translation>
 <translation id="4600978165652322776">ネットワーク エラーが発生しました。インターネット接続とネットワーク設定を確認してください。</translation>
 <translation id="4601095002996233687">不審なダウンロードを詳しくスキャンします。</translation>
@@ -3438,6 +3441,7 @@
 <translation id="4715631922189108923">ユーザー名を編集</translation>
 <translation id="47158868804223727">グループ名をクリックして展開または折りたたむことができます</translation>
 <translation id="471759229191973607">テーマを変更</translation>
+<translation id="4721436080211542611">組織によって Gemini Enterprise in Chrome のポリシーが更新されたため、続行するにはブラウザを再起動する必要があります。</translation>
 <translation id="4722332387043141878">多くのサイトは、バーチャル リアリティやフィットネス トラッキングなどの機能にデバイスのモーション センサーと光センサーを使用します</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{グループを削除}other{グループを削除}}</translation>
 <translation id="4722735765955348426"><ph name="USERNAME" /> のパスワード</translation>
@@ -4555,6 +4559,7 @@
 <translation id="5990386583461751448">翻訳済み</translation>
 <translation id="5991039386730545918">選択したページのカラーテーマは、システムの高コントラストがオンになっている場合にのみ使用されます</translation>
 <translation id="5992652489368666106">余白なし</translation>
+<translation id="599463189994396731">開いたファイルや共有されたファイルがここに表示されます</translation>
 <translation id="5996490984199062729">プロフィールが設定されていません</translation>
 <translation id="5997337190805127100">サイトアクセスの詳細</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> の詳細を表示</translation>
@@ -6457,6 +6462,7 @@
 <translation id="8053390638574070785">ページを再読み込み</translation>
 <translation id="8054517699425078995">この種類のファイルはお使いのデバイスに悪影響を与える可能性があります。<ph name="FILE_NAME" />を保存しますか？</translation>
 <translation id="8054883179223321715">特定の動画サイトで利用可能</translation>
+<translation id="8056380829138945153">Google レンズと AI モードを表示</translation>
 <translation id="8058655154417507695">有効期限（年）</translation>
 <translation id="8058859727260002063"><ph name="USER_EMAIL" /> に変更しました</translation>
 <translation id="8058986560951482265">粗く、途切れがち</translation>
@@ -7399,6 +7405,7 @@
 <translation id="9084064520949870008">ウィンドウとして開く</translation>
 <translation id="9084383457260170045">独立したウェブアプリにスマートカード リーダーの制御のリクエストを許可する</translation>
 <translation id="9085256200913095638">選択したタブを複製</translation>
+<translation id="9087278630667466898">ファイルはまだありません</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> は会社のポリシーによってブロックされています</translation>
 <translation id="90885733430013283">Wi-Fi の SSID</translation>
 <translation id="9088578317174654338">Gemini のボトムシートが閉じられました。</translation>

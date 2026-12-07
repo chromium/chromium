@@ -732,6 +732,7 @@
 <translation id="1798726622311813209">신용카드 및 체크카드</translation>
 <translation id="1802687198411089702">페이지가 응답하지 않습니다. 페이지가 응답할 때까지 기다리거나 종료할 수 있습니다.</translation>
 <translation id="1803287124763873748">휴대전화에서 로그인하시겠습니까?</translation>
+<translation id="1803357771926359311">채팅 기록이나 설정이 영향을 받을 수 있습니다.</translation>
 <translation id="1803531841600994172">번역 타겟 언어</translation>
 <translation id="1803703903842028149">신용카드, 체크카드, IBAN</translation>
 <translation id="180441032496361123">클릭하여 <ph name="SEARCH_ENGINE_NAME" /> 활성화</translation>
@@ -1714,6 +1715,7 @@
 <translation id="2871029453856004998">위험할 수 있는 앱이므로 Google에서 차단했습니다.</translation>
 <translation id="2871733351037274014">페이지 미리 로드</translation>
 <translation id="2871813825302180988">이 기기에서 이미 사용하고 있는 계정입니다.</translation>
+<translation id="2872736500963950098">조직에서 Chrome의 Gemini Enterprise 정책을 업데이트했습니다</translation>
 <translation id="2874939134665556319">이전 트랙</translation>
 <translation id="2875698561019555027">(Chrome 오류 페이지)</translation>
 <translation id="2876369937070532032">보안상의 위험이 있을 때 일부 방문 페이지의 URL을 Google로 전송합니다.</translation>
@@ -3334,6 +3336,7 @@
 <translation id="4593021220803146968"><ph name="URL" />(으)로 이동(&amp;G)</translation>
 <translation id="4593962599442730215">환경설정 변경</translation>
 <translation id="4595560905247879544">앱 및 확장 프로그램은 관리자(<ph name="CUSTODIAN_NAME" />)만 수정할 수 있습니다.</translation>
+<translation id="4595827772758283031">채팅 기록이나 설정이 영향을 받을 수 있습니다.</translation>
 <translation id="4598345735110653698">패스키 관리</translation>
 <translation id="4600978165652322776">네트워크 오류가 발생했습니다. 인터넷 연결 및 네트워크 설정을 확인하세요.</translation>
 <translation id="4601095002996233687">의심스러운 다운로드 항목을 심층 스캔합니다.</translation>
@@ -3452,6 +3455,7 @@
 <translation id="4715631922189108923">사용자 이름 수정</translation>
 <translation id="47158868804223727">그룹 이름을 클릭하여 펼치거나 접습니다.</translation>
 <translation id="471759229191973607">테마 변경</translation>
+<translation id="4721436080211542611">조직에서 Chrome의 Gemini Enterprise 정책을 업데이트했으며, 계속하려면 브라우저를 다시 실행해야 합니다.</translation>
 <translation id="4722332387043141878">사이트에서는 주로 가상 현실 또는 피트니스 모니터링 같은 기능을 지원하기 위해 기기의 움직임 감지 센서와 조도 센서를 사용합니다.</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{그룹 삭제}other{그룹 삭제}}</translation>
 <translation id="4722735765955348426"><ph name="USERNAME" />의 비밀번호</translation>
@@ -4572,6 +4576,7 @@
 <translation id="5990386583461751448">번역됨</translation>
 <translation id="5991039386730545918">선택한 페이지 색상 테마는 시스템 고대비가 사용 설정된 경우에만 사용됩니다</translation>
 <translation id="5992652489368666106">테두리 없음</translation>
+<translation id="599463189994396731">내가 열거나 나와 공유된 파일이 여기에 표시됩니다.</translation>
 <translation id="5996490984199062729">프로필이 설정되지 않았습니다</translation>
 <translation id="5997337190805127100">사이트 액세스 권한 자세히 알아보기</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" />의 세부정보 표시</translation>
@@ -6474,6 +6479,7 @@
 <translation id="8053390638574070785">페이지 새로고침</translation>
 <translation id="8054517699425078995">이러한 형식의 파일은 기기를 손상시킬 수 있습니다. <ph name="FILE_NAME" />을(를) 다운로드하시겠습니까?</translation>
 <translation id="8054883179223321715">특정 동영상 사이트에서 사용 가능</translation>
+<translation id="8056380829138945153">Google 렌즈 및 AI 모드 표시</translation>
 <translation id="8058655154417507695">유효기간 연도</translation>
 <translation id="8058859727260002063"><ph name="USER_EMAIL" /> 계정으로 변경됨</translation>
 <translation id="8058986560951482265">일정하지 않음</translation>
@@ -7416,6 +7422,7 @@
 <translation id="9084064520949870008">창으로 열기</translation>
 <translation id="9084383457260170045">분리형 웹 앱에서 스마트 카드 리더를 제어할 수 있도록 요청할 수 있습니다.</translation>
 <translation id="9085256200913095638">선택한 탭 복사</translation>
+<translation id="9087278630667466898">아직 파일이 없음</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" />이(가) 기업 정책에 의해 차단되었습니다.</translation>
 <translation id="90885733430013283">Wi-Fi SSID</translation>
 <translation id="9088578317174654338">Gemini 하단 시트가 닫혔습니다.</translation>
