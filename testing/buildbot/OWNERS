@@ -75,7 +75,7 @@ per-file internal.chromeos.fyi.json=skylab-test-cros-roller@chops-service-accoun
 
 # Intelligence owners.
 per-file internal.optimization_guide.json=file://components/optimization_guide/OWNERS
-per-file internal.optimization_guide.json=mgeorgaklis@google.com
+per-file internal.optimization_guide.json=maxqli@google.com
 
 # TranslateKit Owners
 per-file internal.translatekit.json=memmott@chromium.org
