@@ -4427,6 +4427,7 @@ void RenderFrameHostImpl::InitializePolicyContainerHost(
   if (parent_) {
     creator_rfh = parent_;
     policy_container_host = parent_->policy_container_host()->Clone();
+    required_connection_allowlist_ = parent_->required_connection_allowlist();
   } else if (GetParentOrOuterDocument()) {
     creator_rfh = GetParentOrOuterDocument();
     // In the MPArch implementation of FencedFrame, this RenderFrameHost's
@@ -17626,8 +17627,13 @@ void RenderFrameHostImpl::TakeNewDocumentPropertiesFromNavigation(
 
   // Store the required Connection-Allowlist (used when this frame embeds a
   // subframe, to propagate the requirement during that subframe's navigation).
-  required_connection_allowlist_ =
-      navigation_request->TakeRequiredConnectionAllowlist();
+  // Synchronous about:blank commits have no navigation-time requirement, so
+  // preserve the requirement inherited when the initial empty document was
+  // created.
+  if (!navigation_request->is_synchronous_renderer_commit()) {
+    required_connection_allowlist_ =
+        navigation_request->TakeRequiredConnectionAllowlist();
+  }
 
   // After commit, the browser process's access of the features' state becomes
   // read-only. (i.e. It can only get feature state, not set)

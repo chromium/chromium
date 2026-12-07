@@ -48,6 +48,7 @@
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/webid/email_verifier.h"
 #include "content/public/browser/webid/federated_identity_permission_context_delegate.h"
 #include "content/public/common/content_features.h"
@@ -6428,6 +6429,110 @@ IN_PROC_BROWSER_TEST_F(ConnectionAllowlistEmbeddedEnforcementTest,
       grandchild_impl->required_connection_allowlist()->allowlist,
       std::vector<std::string>({url::Origin::Create(child_url).Serialize()}));
 }
+
+class ConnectionAllowlistInitialEmptyDocumentTest
+    : public ConnectionAllowlistEmbeddedEnforcementTest,
+      public testing::WithParamInterface<bool>,
+      public WebContentsObserver {
+ public:
+  void RenderFrameCreated(RenderFrameHost* render_frame_host) override {
+    auto* frame = static_cast<RenderFrameHostImpl*>(render_frame_host);
+    ASSERT_TRUE(frame->GetParent());
+    EXPECT_EQ(frame->GetParent()->required_connection_allowlist(),
+              frame->required_connection_allowlist());
+    observed_frame_creation_ = true;
+  }
+
+ protected:
+  bool observed_frame_creation_ = false;
+};
+
+IN_PROC_BROWSER_TEST_P(ConnectionAllowlistInitialEmptyDocumentTest,
+                       InheritedRequirement) {
+  const bool opts_in = GetParam();
+  RegisterResponse("/embedder.html",
+                   ResponseEntry("<html><body></body></html>", {}));
+  RegisterResponse("/child.html",
+                   ResponseEntry("<html><body>child</body></html>",
+                                 {{"Allow-Connection-Allowlist-From", "*"}}));
+  ResponseEntry descendant_response("<html><body>descendant</body></html>", {});
+  if (opts_in) {
+    descendant_response.headers["Allow-Connection-Allowlist-From"] = "*";
+  }
+  RegisterResponse("/descendant.html", std::move(descendant_response));
+  RegisterResponse("/fetch", ResponseEntry("ok", {}));
+  ASSERT_TRUE(embedded_https_test_server().Start());
+
+  const GURL embedder_url =
+      embedded_https_test_server().GetURL("a.test", "/embedder.html");
+  const GURL child_url =
+      embedded_https_test_server().GetURL("a.test", "/child.html");
+  const GURL descendant_url =
+      embedded_https_test_server().GetURL("a.test", "/descendant.html");
+  ASSERT_TRUE(NavigateToURL(shell(), embedder_url));
+  ASSERT_TRUE(NavigateFramedDocument("(response-origin)", child_url));
+  ASSERT_TRUE(WaitForLoadStop(shell()->web_contents()));
+
+  auto* child = static_cast<RenderFrameHostImpl*>(
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0));
+  ASSERT_TRUE(child);
+  ASSERT_TRUE(child->required_connection_allowlist());
+
+  // Do not navigate this iframe: both its initial empty document and its
+  // synchronous about:blank commit must inherit the parent's requirement.
+  Observe(shell()->web_contents());
+  ASSERT_TRUE(ExecJs(child, R"(
+    document.body.appendChild(document.createElement('iframe'));
+  )"));
+  ASSERT_TRUE(WaitForLoadStop(shell()->web_contents()));
+  Observe(nullptr);
+  EXPECT_TRUE(observed_frame_creation_);
+  auto* blank = static_cast<RenderFrameHostImpl*>(ChildFrameAt(child, 0));
+  ASSERT_TRUE(blank);
+  EXPECT_EQ(child->required_connection_allowlist(),
+            blank->required_connection_allowlist());
+
+  URLLoaderMonitor monitor;
+  NavigationHandleObserver handle_observer(shell()->web_contents(),
+                                           descendant_url);
+  TestNavigationManager manager(shell()->web_contents(), descendant_url);
+  ASSERT_TRUE(ExecJs(blank, JsReplace(R"(
+    const f = document.createElement('iframe');
+    f.src = $1;
+    document.body.appendChild(f);
+  )",
+                                      descendant_url)));
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
+  EXPECT_EQ(opts_in, manager.was_successful());
+  EXPECT_EQ(opts_in ? net::OK : net::ERR_BLOCKED_BY_RESPONSE,
+            handle_observer.net_error_code());
+  const auto request = monitor.GetRequestInfo(descendant_url);
+  ASSERT_TRUE(request);
+  EXPECT_EQ("(response-origin)",
+            request->headers.GetHeader("Sec-Required-Connection-Allowlist"));
+  if (!opts_in) {
+    return;
+  }
+
+  ASSERT_TRUE(WaitForLoadStop(shell()->web_contents()));
+  auto* descendant = static_cast<RenderFrameHostImpl*>(ChildFrameAt(blank, 0));
+  ASSERT_TRUE(descendant);
+  EXPECT_EQ(child->required_connection_allowlist(),
+            descendant->required_connection_allowlist());
+  const GURL allowed_url =
+      embedded_https_test_server().GetURL("a.test", "/fetch");
+  const GURL denied_url =
+      embedded_https_test_server().GetURL("b.test", "/fetch");
+  constexpr char kFetch[] = R"(
+    fetch($1).then(() => 'allowed', () => 'blocked');
+  )";
+  EXPECT_EQ("allowed", EvalJs(descendant, JsReplace(kFetch, allowed_url)));
+  EXPECT_EQ("blocked", EvalJs(descendant, JsReplace(kFetch, denied_url)));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ConnectionAllowlistInitialEmptyDocumentTest,
+                         testing::Bool());
 
 // A descendant frame whose `connectionallowlist` attribute would loosen the
 // inherited requirement (it additionally lists https://extra.test/) has its
