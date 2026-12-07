@@ -16,12 +16,14 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/case_conversion.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/uuid.h"
 #include "components/history/core/browser/history_backend.h"
 #include "components/omnibox/browser/autocomplete_input.h"
@@ -272,7 +274,10 @@ ShortcutsBackend::ShortcutsBackend(
       current_state_(NOT_INITIALIZED),
       main_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
       db_runner_(base::ThreadPool::CreateSequencedTaskRunner(
-          {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+          {base::MayBlock(),
+           base::FeatureList::IsEnabled(omnibox::kShortcutsBackendFastStartup)
+               ? base::TaskPriority::USER_VISIBLE
+               : base::TaskPriority::BEST_EFFORT,
            base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN})),
       no_db_access_(suppress_db) {
   if (!suppress_db)
@@ -294,6 +299,7 @@ bool ShortcutsBackend::Init() {
   }
 
   current_state_ = INITIALIZING;
+  init_start_ = base::TimeTicks::Now();
   return db_runner_->PostTask(
       FROM_HERE, base::BindOnce(&ShortcutsBackend::InitInternal, this));
 }
@@ -515,25 +521,43 @@ void ShortcutsBackend::OnTemplateURLServiceShuttingDown() {
 
 void ShortcutsBackend::InitInternal() {
   DCHECK(current_state_ == INITIALIZING);
+  base::ElapsedTimer background_total_timer;
   db_->Init();
 
-  ShortcutsDatabase::GuidToShortcutMap shortcuts;
-  db_->LoadShortcuts(&shortcuts);
-
+  base::ElapsedTimer background_read_and_map_timer;
   temp_shortcuts_map_ = std::make_unique<ShortcutMap>();
   temp_guid_map_ = std::make_unique<GuidMap>();
-  for (ShortcutsDatabase::GuidToShortcutMap::const_iterator it(
-           shortcuts.begin());
-       it != shortcuts.end(); ++it) {
-    (*temp_guid_map_)[it->first] = temp_shortcuts_map_->insert(
-        std::make_pair(base::i18n::ToLower(it->second.text), it->second));
+  if (base::FeatureList::IsEnabled(omnibox::kShortcutsBackendFastStartup)) {
+    db_->LoadShortcuts([&](ShortcutsDatabase::Shortcut shortcut) {
+      std::string id = shortcut.id;
+      std::u16string lower_text = base::i18n::ToLower(shortcut.text);
+      (*temp_guid_map_)[std::move(id)] = temp_shortcuts_map_->emplace(
+          std::move(lower_text), std::move(shortcut));
+    });
+  } else {
+    std::map<std::string, ShortcutsDatabase::Shortcut> shortcuts;
+    db_->LoadShortcuts([&](ShortcutsDatabase::Shortcut shortcut) {
+      shortcuts.insert(std::make_pair(shortcut.id, shortcut));
+    });
+    for (const auto& [guid, shortcut] : shortcuts) {
+      (*temp_guid_map_)[guid] = temp_shortcuts_map_->insert(
+          std::make_pair(base::i18n::ToLower(shortcut.text), shortcut));
+    }
   }
+
+  base::UmaHistogramMicrosecondsTimes(
+      "ShortcutsProvider.Init.BackgroundReadAndMapTime",
+      background_read_and_map_timer.Elapsed());
+  base::UmaHistogramMicrosecondsTimes(
+      "ShortcutsProvider.Init.BackgroundTotalTime",
+      background_total_timer.Elapsed());
 
   main_runner_->PostTask(
       FROM_HERE, base::BindOnce(&ShortcutsBackend::InitCompleted, this));
 }
 
 void ShortcutsBackend::InitCompleted() {
+  base::ElapsedTimer ui_thread_timer;
   temp_guid_map_->swap(guid_map_);
   temp_shortcuts_map_->swap(shortcuts_map_);
   temp_shortcuts_map_.reset(nullptr);
@@ -550,6 +574,13 @@ void ShortcutsBackend::InitCompleted() {
       base::BindOnce(base::IgnoreResult(&ShortcutsBackend::DeleteOldShortcuts),
                      weak_factory_.GetWeakPtr()),
       base::Minutes(kInitialExpirationDelayMinutes));
+
+  base::UmaHistogramMicrosecondsTimes("ShortcutsProvider.Init.UiThreadTime",
+                                      ui_thread_timer.Elapsed());
+  if (!init_start_.is_null()) {
+    base::UmaHistogramLongTimes100("ShortcutsProvider.Init.TotalTime",
+                                   base::TimeTicks::Now() - init_start_);
+  }
 }
 
 void ShortcutsBackend::ComputeDatabaseMetrics() {

@@ -19,6 +19,7 @@
 #include "base/scoped_observation.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/keyed_service/core/refcounted_keyed_service.h"
@@ -223,6 +224,10 @@ class ShortcutsBackend : public RefcountedKeyedService,
 
   // For some unit-test only.
   bool no_db_access_;
+
+  // Timestamp when `Init()` posted `InitInternal()`, used to record
+  // `ShortcutsProvider.Init.TotalTime`.
+  base::TimeTicks init_start_;
 
   base::WeakPtrFactory<ShortcutsBackend> weak_factory_{this};
 };

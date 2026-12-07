@@ -13,6 +13,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/history/core/browser/history_backend.h"
@@ -106,17 +107,11 @@ class ShortcutsBackendTest : public testing::Test,
 
   FakeShortcutsBackend* backend() { return backend_.get(); }
 
-  base::test::ScopedFeatureList& scoped_feature_list() {
-    return scoped_feature_list_;
-  }
+ protected:
+  base::test::TaskEnvironment task_environment_;
 
  private:
   base::ScopedTempDir profile_dir_;
-  // `scoped_feature_list_` needs to be destroyed after TaskEnvironment is
-  // destroyed, so that other threads won't access the feature list while it is
-  // being destroyed.
-  base::test::ScopedFeatureList scoped_feature_list_;
-  base::test::TaskEnvironment task_environment_;
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
   std::unique_ptr<history::HistoryService> history_service_;
 
@@ -1081,4 +1076,44 @@ TEST_F(ShortcutsBackendTest, AddOrUpdateShortcut_Expanding_Case) {
   // 'İ' not present in input.
   test_update("x", "xİxy", "xi̇xy");
   test_update("x", "xi̇xy", "xi̇xy");
+}
+
+TEST_F(ShortcutsBackendTest, InitLogsHistogramsForBothFeatureStates) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath db_path = temp_dir.GetPath().Append(kShortcutsDatabaseName);
+  {
+    auto db = base::MakeRefCounted<ShortcutsDatabase>(db_path);
+    ASSERT_TRUE(db->Init());
+    ASSERT_TRUE(db->AddShortcut(ShortcutsDatabase::Shortcut(
+        "BD85DBA2-8C29-49F9-84AE-48E1E90880DF", u"test",
+        MatchCoreForTesting("http://www.test.com"), base::Time::Now(), 1)));
+  }
+
+  for (bool enable_feature : {false, true}) {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(omnibox::kShortcutsBackendFastStartup,
+                                      enable_feature);
+
+    auto test_backend = base::MakeRefCounted<FakeShortcutsBackend>(
+        template_url_service(), std::make_unique<SearchTermsData>(), nullptr,
+        db_path, false);
+
+    base::HistogramTester histogram_tester;
+    ASSERT_TRUE(test_backend->Init());
+    task_environment_.RunUntilIdle();
+    EXPECT_TRUE(test_backend->initialized());
+    EXPECT_EQ(test_backend->shortcuts_map_.size(), 1u);
+
+    histogram_tester.ExpectTotalCount(
+        "ShortcutsProvider.Init.BackgroundReadAndMapTime", 1);
+    histogram_tester.ExpectTotalCount(
+        "ShortcutsProvider.Init.BackgroundTotalTime", 1);
+    histogram_tester.ExpectTotalCount("ShortcutsProvider.Init.TotalTime", 1);
+    histogram_tester.ExpectTotalCount("ShortcutsProvider.Init.UiThreadTime", 1);
+
+    test_backend->ShutdownOnUIThread();
+    test_backend.reset();
+    task_environment_.RunUntilIdle();
+  }
 }

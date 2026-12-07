@@ -5,11 +5,11 @@
 #ifndef COMPONENTS_OMNIBOX_BROWSER_SHORTCUTS_DATABASE_H_
 #define COMPONENTS_OMNIBOX_BROWSER_SHORTCUTS_DATABASE_H_
 
-#include <map>
 #include <string>
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/ref_counted.h"
 #include "base/time/time.h"
@@ -44,17 +44,18 @@ class ShortcutsDatabase : public base::RefCountedThreadSafe<ShortcutsDatabase> {
   struct Shortcut {
     // The fields of an AutocompleteMatch that we preserve in a shortcut.
     struct MatchCore {
-      MatchCore(const std::u16string& fill_into_edit,
-                const GURL& destination_url,
+      MatchCore(std::u16string fill_into_edit,
+                GURL destination_url,
                 AutocompleteMatch::DocumentType document_type,
-                const std::u16string& contents,
-                const std::string& contents_class,
-                const std::u16string& description,
-                const std::string& description_class,
+                std::u16string contents,
+                std::string contents_class,
+                std::u16string description,
+                std::string description_class,
                 ui::PageTransition transition,
                 omnibox::AutocompleteMatchType type,
-                const std::u16string& keyword);
+                std::u16string keyword);
       MatchCore(const MatchCore& other);
+      MatchCore(MatchCore&& other) noexcept;
       ~MatchCore();
 
       std::u16string fill_into_edit;
@@ -72,14 +73,15 @@ class ShortcutsDatabase : public base::RefCountedThreadSafe<ShortcutsDatabase> {
       std::u16string keyword;
     };
 
-    Shortcut(const std::string& id,
-             const std::u16string& text,
-             const MatchCore& match_core,
+    Shortcut(std::string id,
+             std::u16string text,
+             MatchCore match_core,
              const base::Time& last_access_time,
              int number_of_hits);
     // Required for STL, we don't use this directly.
     Shortcut();
     Shortcut(const Shortcut& other);
+    Shortcut(Shortcut&& other) noexcept;
     ~Shortcut();
 
     std::string id;  // Unique guid for the shortcut.
@@ -90,7 +92,6 @@ class ShortcutsDatabase : public base::RefCountedThreadSafe<ShortcutsDatabase> {
   };
 
   typedef std::vector<std::string> ShortcutIDs;
-  typedef std::map<std::string, Shortcut> GuidToShortcutMap;
 
   explicit ShortcutsDatabase(const base::FilePath& database_path);
 
@@ -114,8 +115,12 @@ class ShortcutsDatabase : public base::RefCountedThreadSafe<ShortcutsDatabase> {
   // Deletes all of the ShortcutsProvider::Shortcuts.
   bool DeleteAllShortcuts();
 
-  // Loads all of the shortcuts.
-  void LoadShortcuts(GuidToShortcutMap* shortcuts);
+  // Loads all of the shortcuts, invoking `on_shortcut` for each valid row.
+  // TODO(crbug.com/593591919): `base::FunctionRef` is temporary complexity to
+  //   support both the control `std::map` path and the optimized
+  //   `kShortcutsBackendFastStartup` path; simplify this once the feature is
+  //   either launched or removed.
+  void LoadShortcuts(base::FunctionRef<void(Shortcut)> on_shortcut);
 
  private:
   friend class base::RefCountedThreadSafe<ShortcutsDatabase>;

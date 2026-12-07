@@ -6526,6 +6526,71 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
+<histogram name="ShortcutsProvider.Init.BackgroundReadAndMapTime"
+    units="microseconds" expires_after="2027-06-01">
+  <owner>manukh@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Time spent on `ShortcutsBackend`'s background DB sequence inside
+    `InitInternal()` reading entries via `LoadShortcuts()` and populating the
+    in-memory lookup maps (subset of ShortcutsProvider.Init.BackgroundTotalTime,
+    excluding opening the DB).
+
+    Recorded once per profile load.
+
+    This histogram only records metrics on machines with high-resolution clocks.
+  </summary>
+</histogram>
+
+<histogram name="ShortcutsProvider.Init.BackgroundTotalTime"
+    units="microseconds" expires_after="2027-06-01">
+  <owner>manukh@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Time spent on `ShortcutsBackend`'s background DB sequence inside
+    `InitInternal()` opening the shortcuts SQLite database, loading all entries,
+    and building the in-memory lookup maps.
+
+    Includes ShortcutsProvider.Init.BackgroundReadAndMapTime.
+
+    Recorded once per profile load.
+
+    This histogram only records metrics on machines with high-resolution clocks.
+  </summary>
+</histogram>
+
+<histogram name="ShortcutsProvider.Init.TotalTime" units="ms"
+    expires_after="2027-06-01">
+  <owner>manukh@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Wall-clock time from `ShortcutsBackend::Init()` posting `InitInternal()` to
+    `ShortcutsBackend::InitCompleted()` completing on the UI thread (including
+    any startup task-scheduling deferral and background DB loading).
+
+    Includes ShortcutsProvider.Init.BackgroundTotalTime (which includes
+    ShortcutsProvider.Init.BackgroundReadAndMapTime) and
+    ShortcutsProvider.Init.UiThreadTime.
+
+    Recorded once per profile load.
+  </summary>
+</histogram>
+
+<histogram name="ShortcutsProvider.Init.UiThreadTime" units="microseconds"
+    expires_after="2027-06-01">
+  <owner>manukh@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Time spent on the UI thread inside `ShortcutsBackend::InitCompleted()`
+    swapping the loaded shortcut maps into place, notifying observers, computing
+    database size metrics, and scheduling expired entry cleanup.
+
+    Recorded once per profile load.
+
+    This histogram only records metrics on machines with high-resolution clocks.
+  </summary>
+</histogram>
+
 <histogram name="ShortcutsProvider.OldEntryDeletions.OnHistoryDeletions"
     units="units" expires_after="2027-05-29">
   <owner>jdonnelly@chromium.org</owner>
@@ -6553,6 +6618,19 @@ Keep consistent with active providers. Doesn't need to include every provider in
     confirm this, it may not be necessary to maintain both histograms.
 
     See also ShortcutsProvider.OldEntryDeletions.OnHistoryDeletions.
+  </summary>
+</histogram>
+
+<histogram name="ShortcutsProvider.Start.Initialized" enum="Boolean"
+    expires_after="2027-06-01">
+  <owner>manukh@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Whether `ShortcutsProvider` was already initialized when
+    `ShortcutsProvider::Start()` was called for a non-zero-suggest, non-empty
+    input. Recorded on every eligible `Start()` call when a `ShortcutsBackend`
+    is present (i.e., non-Incognito profiles). Tracks how often user typing
+    races ahead of shortcuts database initialization.
   </summary>
 </histogram>
 

@@ -4,10 +4,15 @@
 
 #include "components/omnibox/browser/shortcuts_database.h"
 
+#include <sstream>
 #include <string>
 #include <tuple>
+#include <utility>
+#include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
@@ -73,41 +78,44 @@ void DatabaseErrorCallback(sql::Database* db,
 // ShortcutsDatabase::Shortcut::MatchCore -------------------------------------
 
 ShortcutsDatabase::Shortcut::MatchCore::MatchCore(
-    const std::u16string& fill_into_edit,
-    const GURL& destination_url,
+    std::u16string fill_into_edit,
+    GURL destination_url,
     AutocompleteMatch::DocumentType document_type,
-    const std::u16string& contents,
-    const std::string& contents_class,
-    const std::u16string& description,
-    const std::string& description_class,
+    std::u16string contents,
+    std::string contents_class,
+    std::u16string description,
+    std::string description_class,
     ui::PageTransition transition,
     omnibox::AutocompleteMatchType type,
-    const std::u16string& keyword)
-    : fill_into_edit(fill_into_edit),
-      destination_url(destination_url),
+    std::u16string keyword)
+    : fill_into_edit(std::move(fill_into_edit)),
+      destination_url(std::move(destination_url)),
       document_type(document_type),
-      contents(contents),
-      contents_class(contents_class),
-      description(description),
-      description_class(description_class),
+      contents(std::move(contents)),
+      contents_class(std::move(contents_class)),
+      description(std::move(description)),
+      description_class(std::move(description_class)),
       transition(transition),
       type(type),
-      keyword(keyword) {}
+      keyword(std::move(keyword)) {}
 
 ShortcutsDatabase::Shortcut::MatchCore::MatchCore(const MatchCore&) = default;
+
+ShortcutsDatabase::Shortcut::MatchCore::MatchCore(MatchCore&&) noexcept =
+    default;
 
 ShortcutsDatabase::Shortcut::MatchCore::~MatchCore() = default;
 
 // ShortcutsDatabase::Shortcut ------------------------------------------------
 
-ShortcutsDatabase::Shortcut::Shortcut(const std::string& id,
-                                      const std::u16string& text,
-                                      const MatchCore& match_core,
+ShortcutsDatabase::Shortcut::Shortcut(std::string id,
+                                      std::u16string text,
+                                      MatchCore match_core,
                                       const base::Time& last_access_time,
                                       int number_of_hits)
-    : id(id),
-      text(text),
-      match_core(match_core),
+    : id(std::move(id)),
+      text(std::move(text)),
+      match_core(std::move(match_core)),
       last_access_time(last_access_time),
       number_of_hits(number_of_hits) {}
 
@@ -129,6 +137,8 @@ ShortcutsDatabase::Shortcut::Shortcut()
       number_of_hits(0) {}
 
 ShortcutsDatabase::Shortcut::Shortcut(const Shortcut&) = default;
+
+ShortcutsDatabase::Shortcut::Shortcut(Shortcut&&) noexcept = default;
 
 ShortcutsDatabase::Shortcut::~Shortcut() = default;
 
@@ -183,6 +193,11 @@ bool ShortcutsDatabase::UpdateShortcut(const Shortcut& shortcut) {
 
 bool ShortcutsDatabase::DeleteShortcutsWithIDs(
     const ShortcutIDs& shortcut_ids) {
+  if (shortcut_ids.empty() &&
+      base::FeatureList::IsEnabled(omnibox::kShortcutsBackendFastStartup)) {
+    return true;
+  }
+
   sql::Transaction transaction(&db_);
   if (!transaction.Begin()) {
     return false;
@@ -218,10 +233,8 @@ bool ShortcutsDatabase::DeleteAllShortcuts() {
   return true;
 }
 
-void ShortcutsDatabase::LoadShortcuts(GuidToShortcutMap* shortcuts) {
-  DCHECK(shortcuts);
-  shortcuts->clear();
-
+void ShortcutsDatabase::LoadShortcuts(
+    base::FunctionRef<void(Shortcut)> on_shortcut) {
   // List of shortcuts that need to be purged from the shortcuts DB (e.g. due to
   // using a deprecated suggestion type).
   ShortcutIDs invalid_shortcuts;
@@ -284,24 +297,32 @@ void ShortcutsDatabase::LoadShortcuts(GuidToShortcutMap* shortcuts) {
                             type,                         // type
                             s.ColumnString16(11));        // keyword
 
-    std::stringstream debug_stream;
-    debug_stream << "Contents: " << match_core.contents;
-    debug_stream << ", Description: " << match_core.description;
-    debug_stream << ", Type: "
-                 << omnibox::AutocompleteMatchTypeToString(match_core.type);
-    debug_stream << ", Provider: Shortcuts";
-    DCHECK(match_core.destination_url.is_valid()) << debug_stream.str();
+    const bool fast_startup =
+        base::FeatureList::IsEnabled(omnibox::kShortcutsBackendFastStartup);
+    if (!fast_startup) {
+      std::stringstream debug_stream;
+      debug_stream << "Contents: " << match_core.contents;
+      debug_stream << ", Description: " << match_core.description;
+      debug_stream << ", Type: "
+                   << omnibox::AutocompleteMatchTypeToString(match_core.type);
+      debug_stream << ", Provider: Shortcuts";
+      DCHECK(match_core.destination_url.is_valid()) << debug_stream.str();
+    } else {
+      DCHECK(match_core.destination_url.is_valid())
+          << "Contents: " << match_core.contents
+          << ", Description: " << match_core.description << ", Type: "
+          << omnibox::AutocompleteMatchTypeToString(match_core.type)
+          << ", Provider: Shortcuts";
+    }
     if (!match_core.destination_url.is_valid()) {
       continue;
     }
 
-    shortcuts->insert(
-        std::make_pair(s.ColumnString(0),
-                       Shortcut(s.ColumnString(0),      // id
-                                s.ColumnString16(1),    // text
-                                std::move(match_core),  // match_core
-                                s.ColumnTime(12),       // last_access_time
-                                s.ColumnInt(13))));     // number_of_hits
+    on_shortcut(Shortcut(s.ColumnString(0),      // id
+                         s.ColumnString16(1),    // text
+                         std::move(match_core),  // match_core
+                         s.ColumnTime(12),       // last_access_time
+                         s.ColumnInt(13)));      // number_of_hits
   }
 
   DeleteShortcutsWithIDs(invalid_shortcuts);

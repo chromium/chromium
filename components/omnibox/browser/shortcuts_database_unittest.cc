@@ -2,22 +2,24 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <array>
-
-
 #include "components/omnibox/browser/shortcuts_database.h"
 
 #include <stddef.h>
+
+#include <algorithm>
+#include <array>
 
 #include "base/files/scoped_temp_dir.h"
 #include "base/format_macros.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/shortcuts_constants.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "sql/statement.h"
 #include "sql/test/scoped_error_expecter.h"
 #include "sql/test/test_helpers.h"
@@ -144,6 +146,7 @@ class ShortcutsDatabaseTest : public testing::Test {
       const ShortcutsDatabaseTestInfo& info);
 
   void AddAll();
+  std::vector<ShortcutsDatabase::Shortcut> LoadShortcuts();
 
   base::ScopedTempDir temp_dir_;
   scoped_refptr<ShortcutsDatabase> db_;
@@ -193,6 +196,15 @@ void ShortcutsDatabaseTest::AddAll() {
   EXPECT_EQ(std::size(shortcut_test_db), CountRecords());
 }
 
+std::vector<ShortcutsDatabase::Shortcut>
+ShortcutsDatabaseTest::LoadShortcuts() {
+  std::vector<ShortcutsDatabase::Shortcut> shortcuts;
+  db_->LoadShortcuts([&](ShortcutsDatabase::Shortcut shortcut) {
+    shortcuts.push_back(std::move(shortcut));
+  });
+  return shortcuts;
+}
+
 // Actual tests ---------------------------------------------------------------
 
 TEST_F(ShortcutsDatabaseTest, AddShortcut) {
@@ -212,12 +224,11 @@ TEST_F(ShortcutsDatabaseTest, UpdateShortcut) {
       ShortcutFromTestInfo(shortcut_test_db[1]));
   shortcut.match_core.contents = u"gro.todhsals";
   EXPECT_TRUE(db_->UpdateShortcut(shortcut));
-  ShortcutsDatabase::GuidToShortcutMap shortcuts;
-  db_->LoadShortcuts(&shortcuts);
-  ShortcutsDatabase::GuidToShortcutMap::const_iterator it(
-      shortcuts.find(shortcut.id));
+  std::vector<ShortcutsDatabase::Shortcut> shortcuts = LoadShortcuts();
+  auto it = std::ranges::find(shortcuts, shortcut.id,
+                              &ShortcutsDatabase::Shortcut::id);
   EXPECT_TRUE(it != shortcuts.end());
-  EXPECT_TRUE(it->second.match_core.contents == shortcut.match_core.contents);
+  EXPECT_TRUE(it->match_core.contents == shortcut.match_core.contents);
 }
 
 TEST_F(ShortcutsDatabaseTest, DeleteShortcutsWithIds) {
@@ -228,16 +239,18 @@ TEST_F(ShortcutsDatabaseTest, DeleteShortcutsWithIds) {
   EXPECT_TRUE(db_->DeleteShortcutsWithIDs(shortcut_ids));
   EXPECT_EQ(std::size(shortcut_test_db) - 2, CountRecords());
 
-  ShortcutsDatabase::GuidToShortcutMap shortcuts;
-  db_->LoadShortcuts(&shortcuts);
+  std::vector<ShortcutsDatabase::Shortcut> shortcuts = LoadShortcuts();
 
-  auto it = shortcuts.find(shortcut_test_db[0].guid);
+  auto it = std::ranges::find(shortcuts, shortcut_test_db[0].guid,
+                              &ShortcutsDatabase::Shortcut::id);
   EXPECT_TRUE(it == shortcuts.end());
 
-  it = shortcuts.find(shortcut_test_db[1].guid);
+  it = std::ranges::find(shortcuts, shortcut_test_db[1].guid,
+                         &ShortcutsDatabase::Shortcut::id);
   EXPECT_TRUE(it != shortcuts.end());
 
-  it = shortcuts.find(shortcut_test_db[2].guid);
+  it = std::ranges::find(shortcuts, shortcut_test_db[2].guid,
+                         &ShortcutsDatabase::Shortcut::id);
   EXPECT_TRUE(it == shortcuts.end());
 }
 
@@ -247,27 +260,53 @@ TEST_F(ShortcutsDatabaseTest, DeleteShortcutsWithURL) {
   EXPECT_TRUE(db_->DeleteShortcutsWithURL("http://slashdot.org/"));
   EXPECT_EQ(std::size(shortcut_test_db) - 2, CountRecords());
 
-  ShortcutsDatabase::GuidToShortcutMap shortcuts;
-  db_->LoadShortcuts(&shortcuts);
+  std::vector<ShortcutsDatabase::Shortcut> shortcuts = LoadShortcuts();
 
-  auto it = shortcuts.find(shortcut_test_db[0].guid);
+  auto it = std::ranges::find(shortcuts, shortcut_test_db[0].guid,
+                              &ShortcutsDatabase::Shortcut::id);
   EXPECT_TRUE(it != shortcuts.end());
 
-  it = shortcuts.find(shortcut_test_db[1].guid);
+  it = std::ranges::find(shortcuts, shortcut_test_db[1].guid,
+                         &ShortcutsDatabase::Shortcut::id);
   EXPECT_TRUE(it == shortcuts.end());
 
-  it = shortcuts.find(shortcut_test_db[2].guid);
+  it = std::ranges::find(shortcuts, shortcut_test_db[2].guid,
+                         &ShortcutsDatabase::Shortcut::id);
   EXPECT_TRUE(it == shortcuts.end());
 }
 
 TEST_F(ShortcutsDatabaseTest, DeleteAllShortcuts) {
   AddAll();
-  ShortcutsDatabase::GuidToShortcutMap shortcuts;
-  db_->LoadShortcuts(&shortcuts);
+  std::vector<ShortcutsDatabase::Shortcut> shortcuts = LoadShortcuts();
   EXPECT_EQ(std::size(shortcut_test_db), shortcuts.size());
   EXPECT_TRUE(db_->DeleteAllShortcuts());
-  db_->LoadShortcuts(&shortcuts);
+  shortcuts = LoadShortcuts();
   EXPECT_EQ(0U, shortcuts.size());
+}
+
+TEST_F(ShortcutsDatabaseTest, LoadShortcutsLegacyAndFastMatch) {
+  AddAll();
+  std::vector<ShortcutsDatabase::Shortcut> legacy_shortcuts;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(omnibox::kShortcutsBackendFastStartup);
+    legacy_shortcuts = LoadShortcuts();
+  }
+  std::vector<ShortcutsDatabase::Shortcut> fast_shortcuts;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(omnibox::kShortcutsBackendFastStartup);
+    fast_shortcuts = LoadShortcuts();
+  }
+
+  EXPECT_EQ(legacy_shortcuts.size(), std::size(shortcut_test_db));
+  EXPECT_EQ(fast_shortcuts.size(), legacy_shortcuts.size());
+  for (size_t i = 0; i < fast_shortcuts.size(); ++i) {
+    EXPECT_EQ(legacy_shortcuts[i].id, fast_shortcuts[i].id);
+    EXPECT_EQ(legacy_shortcuts[i].text, fast_shortcuts[i].text);
+    EXPECT_EQ(legacy_shortcuts[i].match_core.destination_url,
+              fast_shortcuts[i].match_core.destination_url);
+  }
 }
 
 TEST(ShortcutsDatabaseMigrationTest, MigrateTableAddFillIntoEdit) {

@@ -357,6 +357,11 @@ BASE_DECLARE_FEATURE(kPlatformAgnosticXGeo);
 // preserved for URL paths, which may be case sensitive.
 BASE_DECLARE_FEATURE(kOmniboxPreserveVerbatimUrlCase);
 
+// If enabled, `ShortcutsBackend` uses `USER_VISIBLE` task priority instead of
+// `BEST_EFFORT` for its database task runner; and enables database loading
+// optimizations during startup.
+BASE_DECLARE_FEATURE(kShortcutsBackendFastStartup);
+
 // If enabled, Inline Location Signaling is enabled gating all development
 // and experimentation for the feature.
 BASE_DECLARE_FEATURE(kInlineLocationSignaling);

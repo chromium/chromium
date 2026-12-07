@@ -792,6 +792,8 @@ BASE_FEATURE(kPlatformAgnosticXGeo, ENABLED);
 // preserved for URL paths, which may be case sensitive.
 BASE_FEATURE(kOmniboxPreserveVerbatimUrlCase, ENABLED);
 
+BASE_FEATURE(kShortcutsBackendFastStartup, DISABLED);
+
 // If enabled, Inline Location Signaling is enabled gating all development
 // and experimentation for the feature.
 BASE_FEATURE(kInlineLocationSignaling, DISABLED);
