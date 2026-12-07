@@ -55,7 +55,10 @@ luci.bucket(
     name = "build.shadow",
     shadows = "build",
     constraints = luci.bucket_constraints(
-        pools = [ci_constants.DEFAULT_POOL],
+        pools = [
+            ci_constants.DEFAULT_POOL,
+            ci_constants.DEFAULT_SHADOW_POOL,
+        ],
         service_accounts = [
             ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
         ],
@@ -65,10 +68,7 @@ luci.bucket(
         luci.binding(
             roles = "role/buildbucket.creator",
             groups = [
-                "mdb/chrome-build-access-sphinx",
                 "mdb/chrome-ops-browser-build-team",
-                "mdb/chrome-troopers",
-                "mdb/foundry-x-team",
             ],
         ),
     ],

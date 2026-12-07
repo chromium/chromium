@@ -27,6 +27,7 @@ ci.defaults.set(
     },
     priority = ci_constants.DEFAULT_FYI_PRIORITY,
     service_account = ci_constants.DEFAULT_SERVICE_ACCOUNT,
+    shadow_pool = ci_constants.DEFAULT_SHADOW_POOL,
     shadow_service_account = ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
     shadow_siso_project = siso.project.DEFAULT_UNTRUSTED,
     # TODO(575621006): Remove once auto-restat-content is enabled by default in Siso.
