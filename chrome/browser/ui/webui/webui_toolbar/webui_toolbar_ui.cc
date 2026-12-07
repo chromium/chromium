@@ -702,8 +702,17 @@ void WebUIToolbarUI::WebUIRenderFrameCreated(content::RenderFrameHost* rfh) {
   TopChromeWebUIController::WebUIRenderFrameCreated(rfh);
 
   // Set the custom timeout for WebUI toolbar renderer to restart on
-  // unresponsiveness.
-  if (features::kWebUIReloadButtonRestartUnresponsive.Get()) {
+  // unresponsiveness. Sanitizer builds keep the default delay: they are slow
+  // enough that a shorter one kills a toolbar renderer that is still busy
+  // handling input (e.g. key events sent to the WebUI omnibox).
+#if defined(ADDRESS_SANITIZER) || defined(MEMORY_SANITIZER) || \
+    defined(THREAD_SANITIZER)
+  constexpr bool kUseCustomHangDelay = false;
+#else
+  constexpr bool kUseCustomHangDelay = true;
+#endif
+  if (kUseCustomHangDelay &&
+      features::kWebUIReloadButtonRestartUnresponsive.Get()) {
     rfh->GetRenderWidgetHost()->SetHungRendererDelay(
         features::kWebUIReloadButtonRestartUnresponsiveRenderersTimeout.Get());
   }
