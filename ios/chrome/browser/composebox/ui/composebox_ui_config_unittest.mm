@@ -193,9 +193,23 @@ TEST_F(ComposeboxUIConfigTest, HintTextUsesDSENameForRegularSearchAttachments) {
       [ui_config hintTextForTool:ComposeboxMode::kRegularSearch],
       l10n_util::GetNSStringF(IDS_OMNIBOX_EMPTY_ASK_HINT_SHORT_WITH_DSE_NAME,
                               u"TestEngine"));
-  // Non-regular-search tools still use their own hint.
+  // Tools going to AI Mode still use their own hint.
+  ui_config.willFulfillInAIM = YES;
   EXPECT_NSEQ([ui_config hintTextForTool:ComposeboxMode::kImageGeneration],
               l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_IMAGE_GEN_PLACEHOLDER));
+}
+
+// Tests that a tool going to the Search results page shows the "Ask <DSE>"
+// hint instead of its own hint.
+TEST_F(ComposeboxUIConfigTest, HintTextUsesDSENameForToolInSearchResultsPage) {
+  ComposeboxUIConfig* ui_config = [ComposeboxUIConfig localFallbackUIConfig];
+  ui_config.willFulfillInAIM = NO;
+  ui_config.defaultSearchEngineName = @"TestEngine";
+
+  EXPECT_NSEQ(
+      [ui_config hintTextForTool:ComposeboxMode::kImageGeneration],
+      l10n_util::GetNSStringF(IDS_OMNIBOX_EMPTY_ASK_HINT_SHORT_WITH_DSE_NAME,
+                              u"TestEngine"));
 }
 
 // Tests that regular search without attachments keeps the regular search hint.
@@ -203,6 +217,7 @@ TEST_F(ComposeboxUIConfigTest,
        HintTextKeepsRegularSearchHintWithoutAttachments) {
   ComposeboxUIConfig* ui_config = [ComposeboxUIConfig localFallbackUIConfig];
   ui_config.hasAttachments = NO;
+  ui_config.willFulfillInAIM = NO;
   ui_config.defaultSearchEngineName = @"TestEngine";
 
   EXPECT_NSEQ([ui_config hintTextForTool:ComposeboxMode::kRegularSearch], nil);

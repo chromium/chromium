@@ -118,8 +118,7 @@
 }
 
 - (NSString*)hintTextForTool:(ComposeboxMode)tool {
-  if (tool == ComposeboxMode::kRegularSearch && self.hasAttachments &&
-      self.defaultSearchEngineName.length > 0) {
+  if ([self usesSearchHintForTool:tool]) {
     return l10n_util::GetNSStringF(
         IDS_OMNIBOX_EMPTY_ASK_HINT_SHORT_WITH_DSE_NAME,
         base::SysNSStringToUTF16(self.defaultSearchEngineName));
@@ -181,6 +180,17 @@
 }
 
 #pragma mark - Private
+
+// Returns whether `tool` uses the default search engine hint.
+- (BOOL)usesSearchHintForTool:(ComposeboxMode)tool {
+  if (self.defaultSearchEngineName.length == 0) {
+    return NO;
+  }
+  if (tool == ComposeboxMode::kRegularSearch) {
+    return self.hasAttachments;
+  }
+  return !self.willFulfillInAIM;
+}
 
 // Returns the server config for the given tool, if available.
 - (ComposeboxItemUIConfig*)uiConfigForTool:(ComposeboxMode)tool {

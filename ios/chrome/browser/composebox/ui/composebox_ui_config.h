@@ -63,6 +63,9 @@
 // attachments are present.
 @property(nonatomic, copy) NSString* defaultSearchEngineName;
 
+// Whether submitting the composition opens AI Mode.
+@property(nonatomic, assign) BOOL willFulfillInAIM;
+
 // Creates a new instance with local fallback strings and icons.
 + (instancetype)localFallbackUIConfig;
 

@@ -2087,6 +2087,25 @@ TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
             omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
 }
 
+// Tests that the UI state and config report whether Create Images goes to the
+// Search results page, which picks its placeholder.
+TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
+       UIStateReportsCreateImagesFulfillment) {
+  LoadServerConfig();
+  [manager_ setActiveToolMode:omnibox::ToolMode::TOOL_MODE_IMAGE_GEN];
+  EXPECT_FALSE(UIState().willFulfillInAIM);
+
+  Attach(/*image_count=*/1, /*pdf_count=*/0);
+  ComposeboxUIInputState* srp_state = UIState();
+  EXPECT_FALSE(srp_state.willFulfillInAIM);
+  EXPECT_FALSE(srp_state.uiConfig.willFulfillInAIM);
+
+  Attach(/*image_count=*/2, /*pdf_count=*/0);
+  ComposeboxUIInputState* aim_state = UIState();
+  EXPECT_TRUE(aim_state.willFulfillInAIM);
+  EXPECT_TRUE(aim_state.uiConfig.willFulfillInAIM);
+}
+
 // Tests that the in-sheet Cobrowse composebox keeps using AI Mode.
 TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
        CobrowseAlwaysUsesAIMode) {

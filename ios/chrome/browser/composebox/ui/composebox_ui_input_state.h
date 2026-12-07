@@ -65,6 +65,9 @@
 /// Whether the input plate has at least one attachment.
 @property(nonatomic, assign) BOOL hasAttachments;
 
+/// Whether the input will fulfill in AI Mode (and not SRP) on submission.
+@property(nonatomic, assign) BOOL willFulfillInAIM;
+
 /// Whether the given attachment option should be hidden.
 - (BOOL)isAttachmentHidden:(ComposeboxAttachmentOption)option;
 
