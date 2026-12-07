@@ -308,9 +308,21 @@ void ApplyWebTestDefaultPreferences(blink::web_pref::WebPreferences* prefs) {
   prefs->standard_font_family_map[blink::web_pref::kCommonScript] = u"Times";
   prefs->fixed_font_family_map[blink::web_pref::kCommonScript] = u"Menlo";
 #else
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  // third_party/test_fonts has no cursive, fantasy or math font, and Skia does
+  // not substitute other fonts for missing families, so map these generic
+  // families to Tinos ("times new roman") like the standard font.
+  prefs->cursive_font_family_map[blink::web_pref::kCommonScript] =
+      u"times new roman";
+  prefs->fantasy_font_family_map[blink::web_pref::kCommonScript] =
+      u"times new roman";
+  prefs->math_font_family_map[blink::web_pref::kCommonScript] =
+      u"times new roman";
+#else
   prefs->cursive_font_family_map[blink::web_pref::kCommonScript] =
       u"Comic Sans MS";
   prefs->fantasy_font_family_map[blink::web_pref::kCommonScript] = u"Impact";
+#endif
   prefs->serif_font_family_map[blink::web_pref::kCommonScript] =
       u"times new roman";
   prefs->standard_font_family_map[blink::web_pref::kCommonScript] =

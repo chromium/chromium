@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>Generic font families map to installed fonts</title>
+<link rel="help" href="https://crbug.com/40275061">
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<style>
+span { font-size: 40px; white-space: nowrap; }
+</style>
+<body>
+<script>
+// The web test runner must map every generic family to a font that is
+// installed for tests. Otherwise the generic family does not resolve and the
+// text falls back to the next family in the list, Ahem here.
+function textWidth(fontFamily) {
+  const span = document.createElement('span');
+  span.style.fontFamily = fontFamily;
+  span.textContent = 'Hamburgefonstiv';
+  document.body.appendChild(span);
+  const width = span.getBoundingClientRect().width;
+  span.remove();
+  return width;
+}
+
+const ahemWidth = textWidth('Ahem');
+for (const generic of ['serif', 'sans-serif', 'monospace', 'cursive',
+                       'fantasy', 'math']) {
+  test(() => {
+    assert_not_equals(textWidth(`${generic}, Ahem`), ahemWidth);
+  }, `${generic} resolves to an installed font`);
+}
+</script>
+</body>
