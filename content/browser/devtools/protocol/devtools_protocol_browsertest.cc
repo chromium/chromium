@@ -4010,6 +4010,112 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   EXPECT_TRUE(error());
 }
 
+// Commands that need the frame of the target must fail cleanly once the target
+// has been disconnected from its WebContents.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, FrameDomainsOnDisconnectedTarget) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL test_url = embedded_test_server()->GetURL("/devtools/navigation.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), test_url, 1);
+
+  Attach();
+  agent_host_->DisconnectWebContents();
+
+  // Page.enable has nothing to report for a disconnected target, but must
+  // not crash. Its response comes from the renderer, so do not wait for it.
+  SendCommandAsync("Page.enable");
+
+#if !BUILDFLAG(IS_ANDROID)
+  // WebAuthnHandler is not registered on Android.
+  EXPECT_FALSE(SendCommandSync(
+      "WebAuthn.addVirtualAuthenticator",
+      base::DictValue().Set(
+          "options",
+          base::DictValue().Set("protocol", "ctap2").Set("transport", "usb"))));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(SendCommandSync("WebAuthn.removeVirtualAuthenticator",
+                               base::DictValue().Set("authenticatorId", "x")));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(SendCommandSync("WebAuthn.clearCredentials",
+                               base::DictValue().Set("authenticatorId", "x")));
+  EXPECT_TRUE(error());
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  EXPECT_FALSE(SendCommandSync("Emulation.setFocusEmulationEnabled",
+                               base::DictValue().Set("enabled", true)));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(
+      SendCommandSync("Emulation.setDevicePostureOverride",
+                      base::DictValue().Set(
+                          "posture", base::DictValue().Set("type", "folded"))));
+  EXPECT_TRUE(error());
+  EXPECT_FALSE(SendCommandSync("Emulation.clearDisplayFeaturesOverride"));
+  EXPECT_TRUE(error());
+
+  EXPECT_FALSE(SendCommandSync(
+      "Input.dispatchMouseEvent",
+      base::DictValue().Set("type", "mouseMoved").Set("x", 1).Set("y", 1)));
+  EXPECT_TRUE(error());
+
+  auto make_touch_points = [](int x, int y) {
+    return base::ListValue().Append(base::DictValue().Set("x", x).Set("y", y));
+  };
+  EXPECT_FALSE(
+      SendCommandSync("Input.dispatchTouchEvent",
+                      base::DictValue()
+                          .Set("type", "touchStart")
+                          .Set("touchPoints", make_touch_points(1, 1))));
+  EXPECT_EQ(error()->FindStr("message"), "Internal error");
+  EXPECT_FALSE(
+      SendCommandSync("Input.dispatchTouchEvent",
+                      base::DictValue()
+                          .Set("type", "touchMove")
+                          .Set("touchPoints", make_touch_points(1, 1))));
+  EXPECT_EQ(error()->FindStr("message"), "Internal error");
+
+  const base::DictValue* result =
+      SendCommandSync("Network.getSecurityIsolationStatus");
+  ASSERT_TRUE(result);
+  const base::DictValue* status = result->FindDict("status");
+  ASSERT_TRUE(status);
+  EXPECT_FALSE(status->contains("coep"));
+  EXPECT_FALSE(status->contains("coop"));
+  EXPECT_FALSE(status->contains("csp"));
+}
+
+// Worker targets have a storage partition, but no frame.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, NetworkSetCookiesOnWorkerTarget) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url = embedded_test_server()->GetURL("/title1.html");
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+  Attach();
+
+  SendCommandSync("Target.setAutoAttach",
+                  base::DictValue()
+                      .Set("autoAttach", true)
+                      .Set("waitForDebuggerOnStart", false)
+                      .Set("flatten", true));
+  ASSERT_TRUE(ExecJs(shell(), R"(
+    window.worker = new Worker(URL.createObjectURL(
+        new Blob(['onmessage = () => {};'],
+                 {type: 'application/javascript'})));
+  )"));
+
+  std::string worker_session_id;
+  while (true) {
+    base::DictValue notification =
+        WaitForNotification("Target.attachedToTarget", true);
+    if (notification.FindStrByDottedPath("targetInfo.type") == "worker") {
+      worker_session_id = *notification.FindStr("sessionId");
+      break;
+    }
+  }
+
+  EXPECT_TRUE(SendSessionCommand(
+      "Network.setCookies", base::DictValue().Set("cookies", base::ListValue()),
+      worker_session_id,
+      /*wait=*/true));
+}
+
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CrossSitePauseInBeforeUnload) {
   content::SetupCrossSiteRedirector(embedded_test_server());
   ASSERT_TRUE(embedded_test_server()->Start());

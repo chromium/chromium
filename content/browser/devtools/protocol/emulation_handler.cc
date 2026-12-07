@@ -220,13 +220,14 @@ void EmulationHandler::ResetWebContentsEmulation() {
   if (geolocation_overridden_) {
     ClearGeolocationOverride();
   }
+  if (focus_emulation_enabled_) {
+    SetFocusEmulationEnabled(false);
+  }
 }
 
 Response EmulationHandler::Disable() {
   ResetWebContentsEmulation();
   user_agent_ = std::string();
-  if (focus_emulation_enabled_)
-    SetFocusEmulationEnabled(false);
   prefers_color_scheme_ = "";
   prefers_reduced_motion_ = "";
   prefers_reduced_transparency_ = "";
@@ -1064,9 +1065,10 @@ Response EmulationHandler::SetUserAgentOverride(
 }
 
 Response EmulationHandler::SetFocusEmulationEnabled(bool enabled) {
-  if (host_) {
-    host_->render_view_host()->GetWidget()->SetFocusEmulationEnabled(enabled);
+  if (!host_) {
+    return Response::InternalError();
   }
+  host_->render_view_host()->GetWidget()->SetFocusEmulationEnabled(enabled);
   if (enabled == focus_emulation_enabled_)
     return Response::FallThrough();
   focus_emulation_enabled_ = enabled;
@@ -1209,6 +1211,9 @@ Response EmulationHandler::SetDevicePostureOverride(
     std::unique_ptr<protocol::Emulation::DevicePosture> posture) {
   ASSIGN_OR_RETURN(blink::mojom::DevicePostureType posture_type,
                    DevicePostureTypeFromString(posture->GetType()));
+  if (!host_) {
+    return Response::InternalError();
+  }
   device_posture_emulation_enabled_ = true;
   GetWebContents()
       ->GetDevicePostureProvider()
@@ -1233,7 +1238,7 @@ Response EmulationHandler::ClearDevicePostureOverride() {
 Response EmulationHandler::SetDisplayFeaturesOverride(
     std::unique_ptr<protocol::Array<protocol::Emulation::DisplayFeature>>
         features) {
-  if (!host_->GetView()) {
+  if (!host_ || !host_->GetView()) {
     return Response::InternalError();
   }
 
@@ -1282,7 +1287,7 @@ Response EmulationHandler::SetDisplayFeaturesOverride(
 }
 
 Response EmulationHandler::ClearDisplayFeaturesOverride() {
-  if (!host_->GetView()) {
+  if (!host_ || !host_->GetView()) {
     return Response::InternalError();
   }
   host_->GetView()->DisableDisplayFeatureOverrideForEmulation();

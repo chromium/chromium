@@ -79,6 +79,17 @@ static constexpr char kVirtualEnvironmentNotEnabled[] =
     "The Virtual Authenticator Environment has not been enabled for this "
     "session";
 
+// Returns the virtual authenticator manager of `frame_host`, or nullptr if
+// there is none, including when the target is not attached to a frame.
+static VirtualAuthenticatorManagerImpl* MaybeGetVirtualAuthenticatorManager(
+    RenderFrameHostImpl* frame_host) {
+  if (!frame_host) {
+    return nullptr;
+  }
+  return AuthenticatorEnvironment::GetInstance()
+      ->MaybeGetVirtualAuthenticatorManager(frame_host->frame_tree_node());
+}
+
 class GetCredentialCallbackAggregator
     : public base::RefCounted<GetCredentialCallbackAggregator> {
  public:
@@ -255,8 +266,7 @@ Response WebAuthnHandler::AddVirtualAuthenticator(
     std::unique_ptr<WebAuthn::VirtualAuthenticatorOptions> options,
     String* out_authenticator_id) {
   VirtualAuthenticatorManagerImpl* authenticator_manager =
-      AuthenticatorEnvironment::GetInstance()
-          ->MaybeGetVirtualAuthenticatorManager(frame_host_->frame_tree_node());
+      MaybeGetVirtualAuthenticatorManager(frame_host_);
   if (!authenticator_manager)
     return Response::ServerError(kVirtualEnvironmentNotEnabled);
 
@@ -363,8 +373,7 @@ Response WebAuthnHandler::AddVirtualAuthenticator(
 Response WebAuthnHandler::RemoveVirtualAuthenticator(
     const String& authenticator_id) {
   VirtualAuthenticatorManagerImpl* authenticator_manager =
-      AuthenticatorEnvironment::GetInstance()
-          ->MaybeGetVirtualAuthenticatorManager(frame_host_->frame_tree_node());
+      MaybeGetVirtualAuthenticatorManager(frame_host_);
   if (!authenticator_manager)
     return Response::ServerError(kVirtualEnvironmentNotEnabled);
 
@@ -380,8 +389,7 @@ Response WebAuthnHandler::SetResponseOverrideBits(
     std::optional<bool> is_bad_uv,
     std::optional<bool> is_bad_up) {
   VirtualAuthenticatorManagerImpl* authenticator_manager =
-      AuthenticatorEnvironment::GetInstance()
-          ->MaybeGetVirtualAuthenticatorManager(frame_host_->frame_tree_node());
+      MaybeGetVirtualAuthenticatorManager(frame_host_);
   if (!authenticator_manager)
     return Response::ServerError(kVirtualEnvironmentNotEnabled);
 
@@ -705,8 +713,7 @@ Response WebAuthnHandler::FindAuthenticator(
     VirtualAuthenticator** out_authenticator) {
   *out_authenticator = nullptr;
   VirtualAuthenticatorManagerImpl* authenticator_manager =
-      AuthenticatorEnvironment::GetInstance()
-          ->MaybeGetVirtualAuthenticatorManager(frame_host_->frame_tree_node());
+      MaybeGetVirtualAuthenticatorManager(frame_host_);
   if (!authenticator_manager)
     return Response::ServerError(kVirtualEnvironmentNotEnabled);
 

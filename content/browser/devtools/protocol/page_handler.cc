@@ -703,7 +703,7 @@ void PageHandler::DidCloseJavaScriptDialog(
 
 Response PageHandler::Enable(
     std::optional<bool> enable_file_chooser_opened_event) {
-  if (!enabled_ && !host_->GetParentOrOuterDocument() &&
+  if (!enabled_ && host_ && !host_->GetParentOrOuterDocument() &&
       host_->frame_tree_node() &&
       host_->frame_tree_node()->navigation_request()) {
     // If the Page domain was not enabled, the page is the top level frame, and

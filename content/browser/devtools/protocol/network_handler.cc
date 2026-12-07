@@ -2624,11 +2624,10 @@ void NetworkHandler::SetCookies(
     callback->sendFailure(Response::InternalError());
     return;
   }
-  CHECK(host_);
-
+  // Worker targets have a storage partition, but no frame.
   NetworkHandler::SetCookies(
       storage_partition_.get(), std::move(cookies), CHECK_DEREF(client_.get()),
-      host_->web_ui(),
+      host_ && host_->web_ui(),
       base::BindOnce(
           [](std::unique_ptr<SetCookiesCallback> callback, bool success) {
             if (success) {

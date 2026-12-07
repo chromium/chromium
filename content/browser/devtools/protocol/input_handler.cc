@@ -1607,7 +1607,11 @@ void InputHandler::OnWidgetForDispatchDragEvent(
 }
 
 float InputHandler::ScaleFactor() {
-  CHECK(web_contents_, base::NotFatalUntil::M159);
+  if (!web_contents_) {
+    // The target is not attached to a page, so there is no zoom to account
+    // for. Callers fail the command when they find no widget to dispatch to.
+    return 1.f;
+  }
   // Browser zoom
   RenderWidgetHostImpl* widget_host_for_zoom_level =
       (host_ && host_->GetRenderWidgetHost())
@@ -1742,6 +1746,14 @@ void InputHandler::DispatchWebTouchEvent(
     std::optional<int> modifiers,
     std::optional<double> timestamp,
     std::unique_ptr<DispatchTouchEventCallback> callback) {
+  RenderWidgetHostImpl* widget_host =
+      host_ ? host_->GetRenderWidgetHost() : nullptr;
+  if (!widget_host || !widget_host->delegate() ||
+      !widget_host->GetInputEventRouter() || !widget_host->GetView()) {
+    callback->sendFailure(Response::InternalError());
+    return;
+  }
+
   base::expected<std::vector<blink::WebTouchEvent>, protocol::Response>
       maybe_events = CreateWebTouchEvents(
           event_type, std::move(modifiers), std::move(timestamp), ScaleFactor(),
@@ -1754,14 +1766,6 @@ void InputHandler::DispatchWebTouchEvent(
   std::vector<blink::WebTouchEvent> events = std::move(maybe_events).value();
   if (events.empty()) {
     callback->sendSuccess();
-    return;
-  }
-
-  RenderWidgetHostImpl* widget_host =
-      host_ ? host_->GetRenderWidgetHost() : nullptr;
-  if (!widget_host || !widget_host->delegate() ||
-      !widget_host->GetInputEventRouter() || !widget_host->GetView()) {
-    callback->sendFailure(Response::InternalError());
     return;
   }
 
