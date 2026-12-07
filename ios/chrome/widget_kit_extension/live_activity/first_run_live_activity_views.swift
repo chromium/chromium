@@ -138,6 +138,7 @@ struct FirstRunCircularProgressLogoView: View {
           height: Self.logoSize
         )
         .clipShape(Circle())
+        .accessibilityIgnoresInvertColors(true)
         .accessibilityHidden(true)
     }
     .frame(
@@ -272,6 +273,7 @@ struct FirstRunLiveActivityContentView: View {
               y: isExpandedDynamicIsland
                 ? Self.expandedIslandArtworkVerticalOffset : 0
             )
+            .accessibilityIgnoresInvertColors(true)
             .allowsHitTesting(false)
         }
         .accessibilityHidden(true)
