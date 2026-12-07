@@ -46,6 +46,7 @@
 #include "base/rand_util.h"
 #include "base/thread_annotations.h"
 #include "base/trace_event/malloc_dump_provider.h"
+#include "build/build_config.h"
 #include "components/gwp_asan/client/export.h"
 #include "partition_alloc/internal_allocator_forward.h"
 #include "partition_alloc/partition_alloc_forward.h"
@@ -139,6 +140,17 @@ class GWP_ASAN_EXPORT ExtremeLightweightDetectorQuarantineBranch {
   // After shrinking the capacity, this branch may need to `Purge()` to meet the
   // requirement.
   void SetCapacityInBytes(size_t capacity_in_bytes);
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  // Acquires, releases, or reinitializes `lock_` around `fork()`.
+  void AcquireLockForFork() EXCLUSIVE_LOCK_FUNCTION(lock_);
+  void ReleaseLockAfterForkInParent() UNLOCK_FUNCTION(lock_);
+  void ReinitLockAfterForkInChild() UNLOCK_FUNCTION(lock_);
+
+  partition_alloc::internal::Lock& GetLockForTesting() LOCK_RETURNED(lock_) {
+    return lock_;
+  }
+#endif
 
  private:
   // `ToBeFreedArray` is used in `PurgeInternalInTwoPhases1of2` and

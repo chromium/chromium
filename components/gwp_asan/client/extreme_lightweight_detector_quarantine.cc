@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 #include "components/gwp_asan/client/extreme_lightweight_detector_quarantine.h"
 
+#include "build/build_config.h"
 #include "partition_alloc/internal/partition_page_internal.h"  // nogncheck
 #include "partition_alloc/internal/partition_root_internal.h"  // nogncheck
 #include "partition_alloc/internal_allocator.h"
@@ -81,6 +82,21 @@ void ExtremeLightweightDetectorQuarantineBranch::SetCapacityInBytes(
     size_t capacity_in_bytes) {
   branch_capacity_in_bytes_.store(capacity_in_bytes, std::memory_order_relaxed);
 }
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+void ExtremeLightweightDetectorQuarantineBranch::AcquireLockForFork() {
+  lock_.Acquire();
+}
+
+void ExtremeLightweightDetectorQuarantineBranch::
+    ReleaseLockAfterForkInParent() {
+  lock_.Release();
+}
+
+void ExtremeLightweightDetectorQuarantineBranch::ReinitLockAfterForkInChild() {
+  lock_.Reinit();
+}
+#endif
 
 void ExtremeLightweightDetectorQuarantineBranch::Purge() {
   partition_alloc::internal::ScopedGuard guard(lock_);

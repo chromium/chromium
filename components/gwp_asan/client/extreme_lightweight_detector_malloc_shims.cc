@@ -6,18 +6,26 @@
 
 #include <atomic>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "base/thread_annotations.h"
 #include "base/trace_event/malloc_dump_provider.h"
+#include "build/build_config.h"
 #include "components/gwp_asan/client/extreme_lightweight_detector_quarantine.h"
 #include "components/gwp_asan/client/sampling_state.h"
 #include "components/gwp_asan/common/extreme_lightweight_detector_util.h"
 #include "partition_alloc/internal/partition_root_internal.h"  // nogncheck
 #include "partition_alloc/partition_address_space.h"
+#include "partition_alloc/partition_lock.h"
 #include "partition_alloc/shim/allocator_shim.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
 #include "partition_alloc/slot_start.h"
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#include <pthread.h>
+#endif
 
 namespace gwp_asan::internal {
 
@@ -37,7 +45,21 @@ SamplingState<EXTREMELIGHTWEIGHTDETECTOR> sampling_state;
 
 ExtremeLightweightDetectorOptions init_options;
 
-std::atomic<bool> is_quarantine_initialized = false;
+// Guards one-time lazy initialization in `TryInitSlow()`. Using an explicit
+// lock instead of a function-local static avoids a hidden `__cxa_guard` mutex
+// that cannot be acquired across `fork()`.
+constinit partition_alloc::internal::Lock init_lock;
+
+constinit std::atomic<bool> is_quarantine_initialized = false;
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// True while a thread holds our locks across `fork()`. Another
+// `pthread_atfork()` handler registered before ours runs inside our fork
+// handlers and may call `free()` on the forking thread; bypassing ELUD while
+// this is true avoids re-acquiring locks already held by that thread.
+// Only written while `init_lock` is held.
+constinit std::atomic<bool> is_forking = false;
+#endif
 
 // The PartitionRoot used by the PartitionAlloc-Everywhere (i.e. PartitionAlloc
 // as malloc), which is also the target partition root of the quarantine.
@@ -99,41 +121,39 @@ bool TryInitSlow() {
   // etc. So, it's safe to allocate memory here as it doesn't recurse, however,
   // it's _NOT_ allowed to deallocate memory here as it _does_ recurse.
   //
-  // The following code may allocate memory:
-  // - `static` as a mutex may allocate memory.
-  // - `ExtremeLightweightDetectorQuarantineBranch` may allocate memory.
-  //   `ExtremeLightweightDetectorQuarantineBranch` has a data member of type
-  //   `std::vector`, which may allocate.
-  static bool init_once = [&]() -> bool {
-    partition_alloc::PartitionRoot* partition_root =
-        allocator_shim::internal::PartitionAllocMalloc::Allocator();
-    lightweight_quarantine_partition_root = partition_root;
-    lightweight_quarantine_root_storage.emplace(*partition_root);
-
-    lightweight_quarantine_branch_storage_for_small_objects.emplace(
-        lightweight_quarantine_root_storage->get()->CreateBranch(
-            ExtremeLightweightDetectorQuarantineBranchConfig{
-                .branch_capacity_in_bytes =
-                    init_options.quarantine_capacity_for_small_objects_in_bytes,
-            }));
-    lightweight_quarantine_branch_for_small_objects =
-        lightweight_quarantine_branch_storage_for_small_objects.value().get();
-
-    lightweight_quarantine_branch_storage_for_large_objects.emplace(
-        lightweight_quarantine_root_storage->get()->CreateBranch(
-            ExtremeLightweightDetectorQuarantineBranchConfig{
-                .branch_capacity_in_bytes =
-                    init_options.quarantine_capacity_for_large_objects_in_bytes,
-            }));
-    lightweight_quarantine_branch_for_large_objects =
-        lightweight_quarantine_branch_storage_for_large_objects.value().get();
-
-    is_quarantine_initialized.store(true, std::memory_order_release);
-
+  // `ExtremeLightweightDetectorQuarantineBranch` may allocate memory (e.g., its
+  // working memory or `std::vector`), which is safe here.
+  partition_alloc::internal::ScopedGuard guard(init_lock);
+  if (is_quarantine_initialized.load(std::memory_order_relaxed)) {
     return true;
-  }();
+  }
 
-  return init_once;
+  partition_alloc::PartitionRoot* partition_root =
+      allocator_shim::internal::PartitionAllocMalloc::Allocator();
+  lightweight_quarantine_partition_root = partition_root;
+  lightweight_quarantine_root_storage.emplace(*partition_root);
+
+  lightweight_quarantine_branch_storage_for_small_objects.emplace(
+      lightweight_quarantine_root_storage->get()->CreateBranch(
+          ExtremeLightweightDetectorQuarantineBranchConfig{
+              .branch_capacity_in_bytes =
+                  init_options.quarantine_capacity_for_small_objects_in_bytes,
+          }));
+  lightweight_quarantine_branch_for_small_objects =
+      lightweight_quarantine_branch_storage_for_small_objects.value().get();
+
+  lightweight_quarantine_branch_storage_for_large_objects.emplace(
+      lightweight_quarantine_root_storage->get()->CreateBranch(
+          ExtremeLightweightDetectorQuarantineBranchConfig{
+              .branch_capacity_in_bytes =
+                  init_options.quarantine_capacity_for_large_objects_in_bytes,
+          }));
+  lightweight_quarantine_branch_for_large_objects =
+      lightweight_quarantine_branch_storage_for_large_objects.value().get();
+
+  is_quarantine_initialized.store(true, std::memory_order_release);
+
+  return true;
 }
 
 // Quarantines the object pointed to by `object`.
@@ -143,6 +163,12 @@ bool TryInitSlow() {
 // CAUTION: No deallocation is allowed in this function because it causes
 // a reentrancy issue.
 inline bool Quarantine(void* object, size_t object_size, size_t alignment) {
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  if (is_forking.load(std::memory_order_relaxed)) [[unlikely]] {
+    return false;
+  }
+#endif
+
   if (!TryInit()) [[unlikely]] {
     return false;
   }
@@ -320,6 +346,63 @@ GetStats() {
   return elud_stats_set;
 }
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// Acquires all ELUD locks in the parent before `fork()` so that no other thread
+// is mid-initialization or mid-quarantine when the child's memory is
+// snapshotted, and releases/reinitializes them afterward.
+//
+// Lock ordering with PartitionAlloc: `PartitionAllocMallocInitOnce()` registers
+// its `pthread_atfork()` handler on the first `malloc()`, before this handler
+// is registered. Because `pthread_atfork()` runs prepare handlers in LIFO order
+// and parent/child handlers in FIFO order, ELUD locks are acquired before
+// PartitionAlloc's `PartitionRoot` locks and released/reinitialized afterward,
+// matching normal execution (`Quarantine()` and `Purge()` call into
+// PartitionAlloc while holding a branch lock).
+void BeforeForkInParent() NO_THREAD_SAFETY_ANALYSIS {
+  init_lock.Acquire();
+  // Set `is_forking` immediately under `init_lock` so other threads stop
+  // entering `Quarantine()` and contending on the branch locks while we
+  // acquire them.
+  is_forking.store(true, std::memory_order_relaxed);
+  if (is_quarantine_initialized.load(std::memory_order_relaxed)) {
+    lightweight_quarantine_branch_for_small_objects->AcquireLockForFork();
+    lightweight_quarantine_branch_for_large_objects->AcquireLockForFork();
+  }
+}
+
+void ReleaseOrReinitLocks(bool in_child) NO_THREAD_SAFETY_ANALYSIS {
+  // Clear `is_forking` while `init_lock` is still held so a concurrent `fork()`
+  // in the parent cannot race with it.
+  is_forking.store(false, std::memory_order_relaxed);
+  if (is_quarantine_initialized.load(std::memory_order_relaxed)) {
+    if (in_child) {
+      lightweight_quarantine_branch_for_large_objects
+          ->ReinitLockAfterForkInChild();
+      lightweight_quarantine_branch_for_small_objects
+          ->ReinitLockAfterForkInChild();
+    } else {
+      lightweight_quarantine_branch_for_large_objects
+          ->ReleaseLockAfterForkInParent();
+      lightweight_quarantine_branch_for_small_objects
+          ->ReleaseLockAfterForkInParent();
+    }
+  }
+  if (in_child) {
+    init_lock.Reinit();
+  } else {
+    init_lock.Release();
+  }
+}
+
+void AfterForkInParent() {
+  ReleaseOrReinitLocks(/*in_child=*/false);
+}
+
+void AfterForkInChild() {
+  ReleaseOrReinitLocks(/*in_child=*/true);
+}
+#endif
+
 }  // namespace
 
 void InstallExtremeLightweightDetectorHooks(
@@ -330,6 +413,15 @@ void InstallExtremeLightweightDetectorHooks(
   init_options = options;
 
   sampling_state.Init(init_options.sampling_frequency);
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  // Ensure PartitionAlloc has initialized its default root and registered its
+  // `pthread_atfork()` handler first so LIFO prepare ordering acquires ELUD
+  // locks before `PartitionRoot` locks.
+  allocator_shim::internal::PartitionAllocMalloc::Allocator();
+  CHECK_EQ(
+      pthread_atfork(BeforeForkInParent, AfterForkInParent, AfterForkInChild),
+      0);
+#endif
   allocator_shim::InsertAllocatorDispatch(&allocator_dispatch);
 
   base::trace_event::MallocDumpProvider::SetExtremeLUDGetStatsCallback(
