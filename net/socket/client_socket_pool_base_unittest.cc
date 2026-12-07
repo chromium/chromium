@@ -276,6 +276,9 @@ class MockClientSocketFactory : public ClientSocketFactory {
 
   void SignalJob(size_t job);
 
+  // Sets a closure to be run when the specified job is destroyed.
+  void SetJobDestructionClosure(size_t job, base::OnceClosure closure);
+
   void SetJobLoadState(size_t job, LoadState load_state);
 
   // Sets the HasConnectionEstablished value of the specified job to true,
@@ -337,10 +340,18 @@ class TestConnectJob : public ConnectJob {
   TestConnectJob(const TestConnectJob&) = delete;
   TestConnectJob& operator=(const TestConnectJob&) = delete;
 
-  ~TestConnectJob() override = default;
+  ~TestConnectJob() override {
+    if (destruction_closure_) {
+      std::move(destruction_closure_).Run();
+    }
+  }
 
   void Signal() {
     DoConnect(waiting_success_, true /* async */, false /* recoverable */);
+  }
+
+  void set_destruction_closure(base::OnceClosure destruction_closure) {
+    destruction_closure_ = std::move(destruction_closure);
   }
 
   void set_load_state(LoadState load_state) { load_state_ = load_state; }
@@ -532,6 +543,7 @@ class TestConnectJob : public ConnectJob {
   LoadState load_state_ = LOAD_STATE_IDLE;
   bool has_established_connection_ = false;
   bool store_additional_error_state_ = false;
+  base::OnceClosure destruction_closure_;
 
   base::WeakPtrFactory<TestConnectJob> weak_factory_{this};
 };
@@ -555,6 +567,11 @@ class TestConnectJobFactory : public ConnectJobFactory {
 
   void set_timeout_duration(base::TimeDelta timeout_duration) {
     timeout_duration_ = timeout_duration;
+  }
+
+  // Sets a closure to be run when the next created ConnectJob is destroyed.
+  void set_next_job_destruction_closure(base::OnceClosure closure) {
+    next_job_destruction_closure_ = std::move(closure);
   }
 
   // ConnectJobFactory implementation.
@@ -582,15 +599,21 @@ class TestConnectJobFactory : public ConnectJobFactory {
       job_type = job_types_->front();
       job_types_->pop_front();
     }
-    return std::make_unique<TestConnectJob>(
+    auto job = std::make_unique<TestConnectJob>(
         job_type, request_priority, socket_tag, timeout_duration_,
         common_connect_job_params, delegate, client_socket_factory_);
+    if (next_job_destruction_closure_) {
+      job->set_destruction_closure(std::move(next_job_destruction_closure_));
+    }
+    return job;
   }
 
  private:
   TestConnectJob::JobType job_type_ = TestConnectJob::kMockJob;
   raw_ptr<std::list<TestConnectJob::JobType>> job_types_ = nullptr;
   base::TimeDelta timeout_duration_;
+  // Mutable because CreateConnectJob() is const.
+  mutable base::OnceClosure next_job_destruction_closure_;
   const raw_ptr<MockClientSocketFactory> client_socket_factory_;
 };
 
@@ -635,6 +658,13 @@ void MockClientSocketFactory::SignalJob(size_t job) {
   ASSERT_LT(job, waiting_jobs_.size());
   waiting_jobs_[job]->Signal();
   waiting_jobs_.erase(waiting_jobs_.begin() + job);
+}
+
+void MockClientSocketFactory::SetJobDestructionClosure(
+    size_t job,
+    base::OnceClosure closure) {
+  ASSERT_LT(job, waiting_jobs_.size());
+  waiting_jobs_[job]->set_destruction_closure(std::move(closure));
 }
 
 void MockClientSocketFactory::SetJobLoadState(size_t job,
@@ -6149,6 +6179,408 @@ TEST_F(ClientSocketPoolBaseTest, RefreshBothPrivacyAndNormalSockets) {
   EXPECT_FALSE(pool_->HasGroupForTesting(kGroupIdPrivacy));
   EXPECT_TRUE(pool_->HasGroupForTesting(kOtherGroupId));
   EXPECT_EQ(1u, pool_->IdleSocketCountInGroup(kOtherGroupId));
+}
+
+// Tests the case where destroying a ConnectJob synchronously re-enters the pool
+// by canceling a request for a socket in another group. This can happen when a
+// TCP ConnectJob waiting on a DNS-over-HTTPS lookup with its own ConnectJob is
+// destroyed, and it's the last consumer of the DoH lookup, which then cancels
+// the DoH request.
+class ClientSocketPoolBaseConnectJobReentrancyTest
+    : public ClientSocketPoolBaseTest {
+ protected:
+  // Group names are chosen so that groups are ordered as listed here. The pool
+  // iterates over groups in GroupId order, and the tests depend on that order.
+  // In particular, methods that iterate over all groups, like FlushWithError(),
+  // process `kStalledGroupId` before `kGroupId`.
+  const ClientSocketPool::GroupId kStalledGroupId = TestGroupId("b");
+  const ClientSocketPool::GroupId kGroupId = TestGroupId("c");
+  const ClientSocketPool::GroupId kDohGroupId = TestGroupId("d");
+  const ClientSocketPool::GroupId kActiveGroupId = TestGroupId("w");
+  // Group used to cap the pool. Its request is canceled before the test runs.
+  const ClientSocketPool::GroupId kCapGroupId = TestGroupId("z");
+
+  // Sets up a capped pool with:
+  // * `kActiveGroupId`: Two sockets in use.
+  // * `kStalledGroupId`: A request waiting on a ConnectJob.
+  // * `kGroupId`: A preconnect ConnectJob with no request. When destroyed, it
+  //   cancels the request in `kDohGroupId`.
+  // * `kDohGroupId`: A request waiting on a ConnectJob.
+  // * `idle_group_id`: An idle socket. May be `kGroupId`.
+  //
+  // The pool has a soft cap of 2 sockets, and additional capacity of 4 sockets
+  // that, once used, is only made available again when usage drops below the
+  // soft cap. As a result, the pool remains capped when the ConnectJobs are
+  // destroyed, as long as the active and idle sockets remain.
+  void SetUpPool(const ClientSocketPool::GroupId& idle_group_id) {
+    CreatePool(/*max_sockets=*/2, /*max_sockets_per_group=*/2);
+    pool_->SetAdditionalCapacityForTest(
+        SocketPoolAdditionalCapacity::CreateForTest(
+            /*base=*/0.0, /*capacity=*/4, /*minimum=*/0.0, /*noise=*/0.0));
+
+    connect_job_factory_->set_job_type(TestConnectJob::kMockJob);
+    for (ClientSocketHandle& active_handle : active_handles_) {
+      TestCompletionCallback callback;
+      ASSERT_THAT(active_handle.Init(kActiveGroupId, params_, std::nullopt,
+                                     DEFAULT_PRIORITY, SocketTag(),
+                                     ClientSocketPool::RespectLimits::ENABLED,
+                                     callback.callback(),
+                                     ClientSocketPool::ProxyAuthCallback(),
+                                     pool_.get(), NetLogWithSource()),
+                  IsOk());
+    }
+
+    connect_job_factory_->set_job_type(TestConnectJob::kMockWaitingJob);
+
+    // Job 0: Preconnect a socket in `idle_group_id`. Once the pool is capped,
+    // this job completes, creating an idle socket. Releasing a socket instead
+    // would uncap the pool.
+    ASSERT_EQ(ERR_IO_PENDING,
+              pool_->RequestSockets(idle_group_id, params_, std::nullopt, 1,
+                                    idle_preconnect_callback_.callback(),
+                                    NetLogWithSource()));
+
+    // Job 1: Preconnect a socket in `kGroupId`, so it has a ConnectJob with no
+    // request.
+    ASSERT_EQ(ERR_IO_PENDING,
+              pool_->RequestSockets(kGroupId, params_, std::nullopt,
+                                    idle_group_id == kGroupId ? 2 : 1,
+                                    preconnect_callback_.callback(),
+                                    NetLogWithSource()));
+    ASSERT_EQ(idle_group_id == kGroupId ? 2u : 1u,
+              pool_->NumConnectJobsInGroupForTesting(kGroupId));
+
+    // Job 2: `kStalledGroupId`'s request.
+    ASSERT_THAT(stalled_handle_.Init(kStalledGroupId, params_, std::nullopt,
+                                     DEFAULT_PRIORITY, SocketTag(),
+                                     ClientSocketPool::RespectLimits::ENABLED,
+                                     stalled_callback_.callback(),
+                                     ClientSocketPool::ProxyAuthCallback(),
+                                     pool_.get(), NetLogWithSource()),
+                IsError(ERR_IO_PENDING));
+
+    // Job 3: `kDohGroupId`'s request.
+    ASSERT_THAT(
+        doh_handle_.Init(kDohGroupId, params_, std::nullopt, DEFAULT_PRIORITY,
+                         SocketTag(), ClientSocketPool::RespectLimits::ENABLED,
+                         doh_callback_.callback(),
+                         ClientSocketPool::ProxyAuthCallback(), pool_.get(),
+                         NetLogWithSource()),
+        IsError(ERR_IO_PENDING));
+
+    // Request a seventh socket, which caps the pool, and then cancel it.
+    ClientSocketHandle cap_handle;
+    TestCompletionCallback cap_callback;
+    ASSERT_THAT(
+        cap_handle.Init(kCapGroupId, params_, std::nullopt, DEFAULT_PRIORITY,
+                        SocketTag(), ClientSocketPool::RespectLimits::ENABLED,
+                        cap_callback.callback(),
+                        ClientSocketPool::ProxyAuthCallback(), pool_.get(),
+                        NetLogWithSource()),
+        IsError(ERR_IO_PENDING));
+    cap_handle.Reset();
+    ASSERT_EQ(SocketPoolExpandability::kCapped, pool_->ExpandabilityForTest());
+
+    // Complete job 0, creating an idle socket in `idle_group_id`. No group has
+    // a request without a ConnectJob, so the socket isn't closed, and the pool
+    // remains capped.
+    client_socket_factory_.SignalJob(0);
+    ASSERT_EQ(1u, pool_->IdleSocketCountInGroup(idle_group_id));
+    ASSERT_EQ(SocketPoolExpandability::kCapped, pool_->ExpandabilityForTest());
+
+    // When `kGroupId`'s ConnectJob (formerly job 1, now job 0) is destroyed,
+    // cancel the request in `kDohGroupId`.
+    client_socket_factory_.SetJobDestructionClosure(0, ResetDohHandleClosure());
+    // Track when `kDohGroupId`'s ConnectJob (formerly job 3) is destroyed.
+    client_socket_factory_.SetJobDestructionClosure(2,
+                                                    DohJobDestroyedClosure());
+  }
+
+  // Sets up a capped pool with:
+  // * `kActiveGroupId`: One socket in use.
+  // * `kDohGroupId`: A request waiting on a ConnectJob.
+  // * `kGroupId`: A request bound to a ConnectJob that's waiting on proxy auth.
+  //   When the ConnectJob is destroyed, it cancels the request in
+  //   `kDohGroupId`.
+  //
+  // The pool has a soft cap of 1 socket, and additional capacity of 2 sockets,
+  // so remains capped until both ConnectJobs are destroyed. See SetUpPool().
+  void SetUpPoolWithBoundRequest(TestAuthHelper& auth_helper) {
+    CreatePool(/*max_sockets=*/1, /*max_sockets_per_group=*/1);
+    pool_->SetAdditionalCapacityForTest(
+        SocketPoolAdditionalCapacity::CreateForTest(
+            /*base=*/0.0, /*capacity=*/2, /*minimum=*/0.0, /*noise=*/0.0));
+
+    connect_job_factory_->set_job_type(TestConnectJob::kMockJob);
+    TestCompletionCallback active_callback;
+    ASSERT_THAT(
+        active_handles_[0].Init(
+            kActiveGroupId, params_, std::nullopt, DEFAULT_PRIORITY,
+            SocketTag(), ClientSocketPool::RespectLimits::ENABLED,
+            active_callback.callback(), ClientSocketPool::ProxyAuthCallback(),
+            pool_.get(), NetLogWithSource()),
+        IsOk());
+
+    connect_job_factory_->set_job_type(TestConnectJob::kMockWaitingJob);
+    ASSERT_THAT(
+        doh_handle_.Init(kDohGroupId, params_, std::nullopt, DEFAULT_PRIORITY,
+                         SocketTag(), ClientSocketPool::RespectLimits::ENABLED,
+                         doh_callback_.callback(),
+                         ClientSocketPool::ProxyAuthCallback(), pool_.get(),
+                         NetLogWithSource()),
+        IsError(ERR_IO_PENDING));
+    client_socket_factory_.SetJobDestructionClosure(0,
+                                                    DohJobDestroyedClosure());
+
+    connect_job_factory_->set_job_type(
+        TestConnectJob::kMockAuthChallengeOnceJob);
+    connect_job_factory_->set_next_job_destruction_closure(
+        ResetDohHandleClosure());
+    auth_helper.InitHandle(params_, pool_.get(), DEFAULT_PRIORITY,
+                           ClientSocketPool::RespectLimits::ENABLED, kGroupId);
+    // Waiting for the auth challenge binds the ConnectJob to the request.
+    auth_helper.WaitForAuth();
+
+    // Request a fourth socket, which caps the pool, and then cancel it.
+    ClientSocketHandle cap_handle;
+    TestCompletionCallback cap_callback;
+    ASSERT_THAT(
+        cap_handle.Init(kCapGroupId, params_, std::nullopt, DEFAULT_PRIORITY,
+                        SocketTag(), ClientSocketPool::RespectLimits::ENABLED,
+                        cap_callback.callback(),
+                        ClientSocketPool::ProxyAuthCallback(), pool_.get(),
+                        NetLogWithSource()),
+        IsError(ERR_IO_PENDING));
+    cap_handle.Reset();
+    ASSERT_EQ(SocketPoolExpandability::kCapped, pool_->ExpandabilityForTest());
+  }
+
+  // ConnectJob destruction closures are bound to weak pointers, since the pool,
+  // and any ConnectJobs it still owns, outlive this class's members. That can
+  // only happen if a test fails before the ConnectJobs are destroyed.
+  base::OnceClosure ResetDohHandleClosure() {
+    return base::BindOnce(
+        &ClientSocketPoolBaseConnectJobReentrancyTest::ResetDohHandle,
+        weak_factory_.GetWeakPtr());
+  }
+
+  base::OnceClosure DohJobDestroyedClosure() {
+    return base::BindOnce(
+        &ClientSocketPoolBaseConnectJobReentrancyTest::OnDohJobDestroyed,
+        weak_factory_.GetWeakPtr());
+  }
+
+  void ResetDohHandle() { doh_handle_.Reset(); }
+
+  void OnDohJobDestroyed() { doh_job_destroyed_ = true; }
+
+  // Checks that the pool has no sockets or ConnectJobs, other than
+  // `active_handles_`'s sockets, and correctly tracks that, by checking that
+  // `free_sockets` sockets can be created.
+  void ExpectPoolEmptyAndUsable(size_t free_sockets = 4) {
+    EXPECT_FALSE(pool_->HasGroupForTesting(kStalledGroupId));
+    EXPECT_FALSE(pool_->HasGroupForTesting(kGroupId));
+    EXPECT_FALSE(pool_->HasGroupForTesting(kDohGroupId));
+    EXPECT_TRUE(doh_job_destroyed_);
+    EXPECT_EQ(0u, pool_->IdleSocketCount());
+
+    connect_job_factory_->set_job_type(TestConnectJob::kMockJob);
+    std::vector<ClientSocketHandle> handles(free_sockets);
+    for (size_t i = 0; i < handles.size(); ++i) {
+      TestCompletionCallback callback;
+      EXPECT_THAT(handles[i].Init(TestGroupId(i % 2 ? "x" : "y"), params_,
+                                  std::nullopt, DEFAULT_PRIORITY, SocketTag(),
+                                  ClientSocketPool::RespectLimits::ENABLED,
+                                  callback.callback(),
+                                  ClientSocketPool::ProxyAuthCallback(),
+                                  pool_.get(), NetLogWithSource()),
+                  IsOk());
+    }
+  }
+
+  TestPreconnectCompletionCallback idle_preconnect_callback_;
+  TestPreconnectCompletionCallback preconnect_callback_;
+  std::array<ClientSocketHandle, 2> active_handles_;
+  ClientSocketHandle stalled_handle_;
+  TestCompletionCallback stalled_callback_;
+  ClientSocketHandle doh_handle_;
+  TestCompletionCallback doh_callback_;
+  bool doh_job_destroyed_ = false;
+
+  // Must be last, so destruction closures are invalidated before any members
+  // they use are destroyed.
+  base::WeakPtrFactory<ClientSocketPoolBaseConnectJobReentrancyTest>
+      weak_factory_{this};
+};
+
+// Here `kGroupId` holds both the ConnectJob that cancels the DoH request on
+// destruction, and the pool's only idle socket.
+//
+// FlushWithError() first removes all ConnectJobs, one group at a time, in
+// GroupId order. Before it gets to `kGroupId`, it removes `kStalledGroupId`'s
+// ConnectJob, but leaves its request in place. Requests are only failed later,
+// in CancelAllRequestsWithError(). So `kStalledGroupId` has a request with no
+// ConnectJob, which looks to the pool like a request stalled on the global
+// socket limit.
+//
+// FlushWithError() then removes `kGroupId`'s ConnectJob. If that ConnectJob
+// were destroyed synchronously, its destructor would cancel the request in
+// `kDohGroupId`, while FlushWithError() is in the middle of processing
+// `kGroupId`:
+// 1. The pool is capped, so canceling the request in `kDohGroupId` also removes
+//    `kDohGroupId`'s ConnectJob, and the pool calls
+//    CheckForStalledSocketGroups() to give the freed slot to a stalled group.
+// 2. CheckForStalledSocketGroups() finds `kStalledGroupId`. The pool is still
+//    capped (see SetUpPool()), so to make room, it closes an idle socket, the
+//    one in `kGroupId`.
+// 3. With no ConnectJobs and no idle sockets, `kGroupId` is now empty, so it's
+//    deleted, while FlushWithError() is still using it.
+//
+// With deferred destruction, the ConnectJob is only destroyed when
+// FlushWithError() returns, after all requests have been failed.
+TEST_F(ClientSocketPoolBaseConnectJobReentrancyTest,
+       FlushWithErrorClosesIdleSocketInSameGroup) {
+  ASSERT_NO_FATAL_FAILURE(SetUpPool(/*idle_group_id=*/kGroupId));
+
+  pool_->FlushWithError(ERR_NETWORK_CHANGED, "Network changed");
+
+  EXPECT_THAT(stalled_callback_.WaitForResult(), IsError(ERR_NETWORK_CHANGED));
+  EXPECT_FALSE(doh_callback_.have_result());
+  ExpectPoolEmptyAndUsable();
+}
+
+// Same as above, except the idle socket is in `kIdleGroupId` instead of
+// `kGroupId`, so closing it doesn't delete the group FlushWithError() is
+// processing. Instead, if `kGroupId`'s ConnectJob were destroyed synchronously,
+// closing the idle socket would uncap the pool, and the pool would start a new
+// ConnectJob for `kStalledGroupId`'s request. FlushWithError() has already
+// removed ConnectJobs from `kStalledGroupId`, so that new ConnectJob would
+// survive the flush, even though the flush is meant to remove all ConnectJobs.
+TEST_F(ClientSocketPoolBaseConnectJobReentrancyTest,
+       FlushWithErrorClosesIdleSocketInOtherGroup) {
+  const ClientSocketPool::GroupId kIdleGroupId = TestGroupId("a");
+  ASSERT_NO_FATAL_FAILURE(SetUpPool(kIdleGroupId));
+
+  pool_->FlushWithError(ERR_NETWORK_CHANGED, "Network changed");
+
+  EXPECT_THAT(stalled_callback_.WaitForResult(), IsError(ERR_NETWORK_CHANGED));
+  EXPECT_FALSE(doh_callback_.have_result());
+  EXPECT_FALSE(pool_->HasGroupForTesting(kIdleGroupId));
+  ExpectPoolEmptyAndUsable();
+}
+
+// Canceling a request in `kGroupId` while the pool is capped removes
+// `kGroupId`'s ConnectJob. Destroying that ConnectJob cancels the request in
+// `kDohGroupId`, which removes `kDohGroupId`'s ConnectJob while the pool is
+// destroying queued ConnectJobs. That ConnectJob should also be destroyed.
+TEST_F(ClientSocketPoolBaseConnectJobReentrancyTest,
+       CancelRequestRemovesConnectJob) {
+  const ClientSocketPool::GroupId kIdleGroupId = TestGroupId("a");
+  ASSERT_NO_FATAL_FAILURE(SetUpPool(kIdleGroupId));
+
+  // Assign `kGroupId`'s preconnect ConnectJob to a request.
+  ClientSocketHandle handle;
+  TestCompletionCallback callback;
+  ASSERT_THAT(
+      handle.Init(kGroupId, params_, std::nullopt, DEFAULT_PRIORITY,
+                  SocketTag(), ClientSocketPool::RespectLimits::ENABLED,
+                  callback.callback(), ClientSocketPool::ProxyAuthCallback(),
+                  pool_.get(), NetLogWithSource()),
+      IsError(ERR_IO_PENDING));
+  ASSERT_EQ(1u, pool_->NumConnectJobsInGroupForTesting(kGroupId));
+
+  // Since the pool is capped, canceling the request also removes the
+  // ConnectJob.
+  handle.Reset();
+  EXPECT_FALSE(pool_->HasGroupForTesting(kGroupId));
+  EXPECT_FALSE(pool_->HasGroupForTesting(kDohGroupId));
+  EXPECT_TRUE(doh_job_destroyed_);
+  EXPECT_EQ(1u, pool_->NumConnectJobsInGroupForTesting(kStalledGroupId));
+  EXPECT_EQ(1u, pool_->IdleSocketCountInGroup(kIdleGroupId));
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(callback.have_result());
+  EXPECT_FALSE(doh_callback_.have_result());
+  EXPECT_FALSE(stalled_callback_.have_result());
+}
+
+// Completing `kGroupId`'s ConnectJob, which has no request, adds its socket to
+// `kGroupId` as an idle socket, and removes the ConnectJob. Destroying the
+// ConnectJob then cancels the request in `kDohGroupId`.
+//
+// If the ConnectJob were destroyed synchronously in OnConnectJobComplete(),
+// that would happen after the idle socket was added:
+// 1. The pool is capped, so canceling the request in `kDohGroupId` also removes
+//    `kDohGroupId`'s ConnectJob, and the pool calls
+//    CheckForStalledSocketGroups().
+// 2. CheckForStalledSocketGroups() finds `kNoJobGroupId`'s request, which has
+//    no ConnectJob. The pool is still capped, so it closes the only idle
+//    socket, the one just added to `kGroupId`.
+// 3. `kGroupId` is now empty, so it's deleted, while OnConnectJobComplete() is
+//    still using it.
+TEST_F(ClientSocketPoolBaseConnectJobReentrancyTest,
+       ConnectJobCompleteClosesIdleSocketInSameGroup) {
+  const ClientSocketPool::GroupId kIdleGroupId = TestGroupId("a");
+  const ClientSocketPool::GroupId kNoJobGroupId = TestGroupId("e");
+  ASSERT_NO_FATAL_FAILURE(SetUpPool(kIdleGroupId));
+
+  // Request a socket in `kNoJobGroupId`. The pool is capped, so it closes the
+  // idle socket in `kIdleGroupId` to make room. The pool remains capped, so the
+  // request doesn't get a ConnectJob.
+  ClientSocketHandle handle;
+  TestCompletionCallback callback;
+  ASSERT_THAT(
+      handle.Init(kNoJobGroupId, params_, std::nullopt, DEFAULT_PRIORITY,
+                  SocketTag(), ClientSocketPool::RespectLimits::ENABLED,
+                  callback.callback(), ClientSocketPool::ProxyAuthCallback(),
+                  pool_.get(), NetLogWithSource()),
+      IsError(ERR_IO_PENDING));
+  ASSERT_FALSE(pool_->HasGroupForTesting(kIdleGroupId));
+  ASSERT_EQ(0u, pool_->NumConnectJobsInGroupForTesting(kNoJobGroupId));
+
+  // Complete `kGroupId`'s ConnectJob.
+  client_socket_factory_.SignalJob(0);
+  EXPECT_FALSE(pool_->HasGroupForTesting(kGroupId));
+  EXPECT_FALSE(pool_->HasGroupForTesting(kDohGroupId));
+  EXPECT_TRUE(doh_job_destroyed_);
+  EXPECT_EQ(0u, pool_->NumConnectJobsInGroupForTesting(kNoJobGroupId));
+  EXPECT_EQ(1u, pool_->NumConnectJobsInGroupForTesting(kStalledGroupId));
+  EXPECT_EQ(0u, pool_->IdleSocketCount());
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(callback.have_result());
+  EXPECT_FALSE(doh_callback_.have_result());
+  EXPECT_FALSE(stalled_callback_.have_result());
+}
+
+// Canceling a request bound to a ConnectJob destroys the ConnectJob, which
+// cancels the request in `kDohGroupId`.
+TEST_F(ClientSocketPoolBaseConnectJobReentrancyTest, CancelBoundRequest) {
+  TestAuthHelper auth_helper;
+  ASSERT_NO_FATAL_FAILURE(SetUpPoolWithBoundRequest(auth_helper));
+
+  auth_helper.handle()->Reset();
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(auth_helper.have_result());
+  EXPECT_FALSE(doh_callback_.have_result());
+  ExpectPoolEmptyAndUsable(/*free_sockets=*/2);
+}
+
+// Completing a ConnectJob bound to a request destroys the ConnectJob, which
+// cancels the request in `kDohGroupId`.
+TEST_F(ClientSocketPoolBaseConnectJobReentrancyTest, BoundConnectJobComplete) {
+  TestAuthHelper auth_helper;
+  ASSERT_NO_FATAL_FAILURE(SetUpPoolWithBoundRequest(auth_helper));
+
+  auth_helper.RestartWithAuth();
+  EXPECT_THAT(auth_helper.WaitForResult(), IsOk());
+  EXPECT_EQ(0u, pool_->NumConnectJobsInGroupForTesting(kGroupId));
+  EXPECT_FALSE(pool_->HasGroupForTesting(kDohGroupId));
+  EXPECT_TRUE(doh_job_destroyed_);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(doh_callback_.have_result());
 }
 
 }  // namespace

@@ -223,6 +223,14 @@ class NET_EXPORT_PRIVATE ConnectJob {
 
   void ChangePriority(RequestPriority priority);
 
+  // Detaches the ConnectJob from its delegate, which will not be notified of
+  // anything else, and stops the timeout timer. If the ConnectJob is still in
+  // progress, it logs that it was aborted when destroyed. Used when the
+  // ConnectJob may be destroyed after its delegate. The ConnectJob must be
+  // destroyed before returning to the message loop, as it will CHECK if it
+  // tries to notify the delegate.
+  void DetachDelegate();
+
   // Begins connecting the socket.  Returns OK on success, ERR_IO_PENDING if it
   // cannot complete synchronously without blocking, or another net error code
   // on error.  In asynchronous completion, the ConnectJob will notify
