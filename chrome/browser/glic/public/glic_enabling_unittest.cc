@@ -3005,6 +3005,10 @@ class GlicEnablingExperimentalTriggeringCapabilitiesTest
     if (IsScreenshotEnabled()) {
       enabled.push_back(features::kGlicExperimentalTriggeringScreenshot);
     }
+#if BUILDFLAG(IS_ANDROID)
+    enabled.push_back(
+        features::kGlicExperimentalTriggeringBackgroundOptInNotification);
+#endif  // BUILDFLAG(IS_ANDROID)
     return enabled;
   }
 
@@ -3054,6 +3058,7 @@ TEST_P(GlicEnablingExperimentalTriggeringCapabilitiesTest,
 #if BUILDFLAG(IS_ANDROID)
     if (CanActuateInBackground()) {
       expected.insert(kGlicCapabilityBackgroundActuation);
+      expected.insert(kGlicCapabilityBackgroundOptIn);
       // The value is read by a deferred task posted at construction.
       ASSERT_TRUE(base::test::RunUntil([&]() {
         return enabling.GetExperimentalTriggeringCapabilities().contains(

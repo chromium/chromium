@@ -1914,6 +1914,12 @@ GlicEnabling::GetExperimentalTriggeringCapabilities() const {
   if (background_actuation_capability_ &&
       background_actuation_capability_->can_actuate_in_background()) {
     capabilities.insert(kGlicCapabilityBackgroundActuation);
+    // The opt-in notification can only be shown if Actor notifications are
+    // allowed, which `can_actuate_in_background()` also requires.
+    if (base::FeatureList::IsEnabled(
+            features::kGlicExperimentalTriggeringBackgroundOptInNotification)) {
+      capabilities.insert(kGlicCapabilityBackgroundOptIn);
+    }
   }
 #endif  // BUILDFLAG(IS_ANDROID)
   return capabilities;

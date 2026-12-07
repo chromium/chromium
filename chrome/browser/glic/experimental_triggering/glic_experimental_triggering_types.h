@@ -27,12 +27,17 @@ inline constexpr char kGlicCapabilityStructuredYields[] = "structured_yields";
 // `TriggerActuationRequest` through to the Glic web client in the invocation
 // payload.
 inline constexpr char kGlicCapabilityPaymentMetadata[] = "payment_metadata";
+#if BUILDFLAG(IS_ANDROID)
 // Android only. The device can run a triggered task in the background:
 // background actuation is enabled and Actor notifications are allowed, so the
 // task can start without the user bringing Chrome to the foreground.
-#if BUILDFLAG(IS_ANDROID)
 inline constexpr char kGlicCapabilityBackgroundActuation[] =
     "background_actuation";
+// Android only. When an opt-in request arrives while Chrome is in the
+// background, Chrome can ask for the opt-in from a notification instead of
+// failing the request. Only reported with `kGlicCapabilityBackgroundActuation`,
+// because the notification needs Actor notifications to be allowed.
+inline constexpr char kGlicCapabilityBackgroundOptIn[] = "background_opt_in";
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Outcome of a device opt-in request for experimental triggering.
