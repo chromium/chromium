@@ -7,23 +7,30 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <tuple>
 
 #include "base/containers/span.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/stack_allocated.h"
 #include "base/synchronization/waitable_event.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_offline_audio_context_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextrendersizecategory_unsignedlong.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_buffer.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_buffer_source_node.h"
+#include "third_party/blink/renderer/modules/webaudio/audio_destination_handler.h"
+#include "third_party/blink/renderer/modules/webaudio/audio_destination_node.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_node_output.h"
 #include "third_party/blink/renderer/modules/webaudio/deferred_task_handler.h"
 #include "third_party/blink/renderer/modules/webaudio/offline_audio_context.h"
 #include "third_party/blink/renderer/platform/audio/audio_bus.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/scheduler/public/non_main_thread.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -103,6 +110,44 @@ class AudioBufferSourceHandlerTestBase : public testing::Test {
             base::span(destination)));
 
     return destination;
+  }
+
+  void CheckStopTimeOnAudioThread(OfflineAudioContext* context,
+                                  AudioBufferSourceHandler& handler,
+                                  uint32_t stop_threshold_frame) {
+    scoped_refptr<DeferredTaskHandler> task_handler =
+        &context->GetDeferredTaskHandler();
+    scoped_refptr<AudioBufferSourceHandler> source = &handler;
+    AudioDestinationNode* destination_node = context->destinationNode();
+    scoped_refptr<AudioDestinationHandler> destination =
+        &destination_node->GetAudioDestinationHandler();
+
+    RunOnAudioThread(
+        audio_thread_.get(),
+        CrossThreadBindOnce(
+            [](scoped_refptr<DeferredTaskHandler> task_handler,
+               scoped_refptr<AudioBufferSourceHandler> source,
+               scoped_refptr<AudioDestinationHandler> destination,
+               uint32_t stop_threshold_frame) {
+              task_handler->SetAudioThreadToCurrentThread();
+              DeferredTaskHandler::GraphAutoLocker locker(*task_handler);
+
+              // Advance to one frame before the extra stop time has elapsed.
+              destination->AdvanceCurrentSampleFrame(stop_threshold_frame - 1);
+              source->HandleStoppableSourceNode();
+              EXPECT_FALSE(source->HasFinished())
+                  << "The source must not finish before the expected stop time";
+
+              // Advance to one frame after the extra stop time has elapsed.
+              destination->AdvanceCurrentSampleFrame(2);
+              source->HandleStoppableSourceNode();
+              EXPECT_TRUE(source->HasFinished())
+                  << "The source must finish after the expected stop time";
+
+              task_handler->BreakConnections();
+            },
+            std::move(task_handler), std::move(source), std::move(destination),
+            stop_threshold_frame));
   }
 
   template <typename Generator>
@@ -667,5 +712,46 @@ TEST_F(AudioBufferSourceHandlerTestBase,
   EXPECT_TRUE(env.handler.IsUsingFastPathForTesting());
   EXPECT_FLOAT_EQ(destination[8], 1.0f);
 }
+
+class AudioBufferSourceExtraStopTimeTest
+    : public AudioBufferSourceHandlerTestBase,
+      public testing::WithParamInterface<std::tuple<uint32_t, uint32_t>> {};
+
+TEST_P(AudioBufferSourceExtraStopTimeTest, StopsAfterEstimatedEndTime) {
+  V8TestingScope scope;
+  static constexpr float kSampleRate = 48000.0f;
+  const auto& [render_quantum_frames, expected_extra_stop_frames] = GetParam();
+  const uint32_t stop_threshold_frame =
+      render_quantum_frames + expected_extra_stop_frames;
+
+  auto* options = OfflineAudioContextOptions::Create();
+  options->setNumberOfChannels(1);
+  options->setLength(stop_threshold_frame + render_quantum_frames);
+  options->setSampleRate(kSampleRate);
+  options->setRenderSizeHint(
+      MakeGarbageCollected<V8UnionAudioContextRenderSizeCategoryOrUnsignedLong>(
+          render_quantum_frames));
+  OfflineAudioContext* context = OfflineAudioContext::Create(
+      &scope.GetWindow(), options, ASSERT_NO_EXCEPTION);
+  ASSERT_NE(context, nullptr);
+  ASSERT_EQ(context->renderQuantumSize(), render_quantum_frames);
+
+  AudioBufferSourceNode* node =
+      AudioBufferSourceNode::Create(*context, ASSERT_NO_EXCEPTION);
+  AudioBufferSourceHandler& handler = node->GetAudioBufferSourceHandler();
+  handler.SetBuffer(AudioBuffer::Create(1, render_quantum_frames, kSampleRate,
+                                        ASSERT_NO_EXCEPTION),
+                    ASSERT_NO_EXCEPTION);
+  handler.Start(0, ASSERT_NO_EXCEPTION);
+
+  CheckStopTimeOnAudioThread(context, handler, stop_threshold_frame);
+}
+
+INSTANTIATE_TEST_SUITE_P(RenderQuantumSizes,
+                         AudioBufferSourceExtraStopTimeTest,
+                         testing::Values(std::make_tuple(1u, 256u),
+                                         std::make_tuple(32u, 256u),
+                                         std::make_tuple(128u, 256u),
+                                         std::make_tuple(512u, 1024u)));
 
 }  // namespace blink

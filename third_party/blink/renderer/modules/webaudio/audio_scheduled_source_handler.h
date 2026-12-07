@@ -131,14 +131,6 @@ class AudioScheduledSourceHandler : public AudioHandler {
   // Magic value indicating that the time (start or end) has not yet been set.
   static constexpr double kUnknownTime = -1.0;
 
-  // Number of extra frames to use when determining if a source node can be
-  // stopped.  This should be at least one rendering quantum, but we add one
-  // more quantum for good measure.  This doesn't need to be extra precise, just
-  // more than one rendering quantum.  See `HandleStoppableSourceNode()`.
-  // TODO(crbug.com/40637820) Use the actual rendering quantum size instead of a
-  // hardcoded value.
-  static constexpr int kExtraStopFrames = 256;
-
  private:
   virtual base::WeakPtr<AudioScheduledSourceHandler> AsWeakPtr() = 0;
 

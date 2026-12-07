@@ -62,6 +62,8 @@ class AudioDestinationHandler : public AudioHandler {
   }
 
  private:
+  friend class AudioBufferSourceHandlerTestBase;
+
   // The number of sample frames processed by the destination so far.
   std::atomic_size_t current_sample_frame_{0};
 

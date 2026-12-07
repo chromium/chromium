@@ -119,12 +119,11 @@ void ConstantSourceHandler::HandleStoppableSourceNode() {
     return;
   }
 
-  // If we know the end time, and the source was started and the current time is
-  // definitely past the end time, we can stop this node.  (This handles the
-  // case where the this source is not connected to the destination and we want
-  // to stop it.)
-  if (end_time_ != kUnknownTime && IsPlayingOrScheduled() &&
-      now >= end_time_ + kExtraStopFrames / Context()->sampleRate()) {
+  // If we know the end time, and the source was started and the current time
+  // has reached the end time, we can stop this node.  (This handles the case
+  // where this source is not connected to the destination and we want to stop
+  // it.)
+  if (end_time_ != kUnknownTime && IsPlayingOrScheduled() && now >= end_time_) {
     Finish();
   }
 }

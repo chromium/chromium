@@ -932,7 +932,7 @@ void AudioBufferSourceHandler::HandleStoppableSourceNode() {
   // UpdateSchedulingInfo never gets a chance to finish the node.
 
   if (end_time_ != AudioScheduledSourceHandler::kUnknownTime &&
-      Context()->currentTime() > end_time_) {
+      Context()->currentTime() >= end_time_) {
     Finish();
     return;
   }
@@ -961,14 +961,18 @@ void AudioBufferSourceHandler::HandleStoppableSourceNode() {
     double stop_time = start_time_ + actual_duration;
 
     // See crbug.com/478301. If a source node is started via start(), the source
-    // may not start at that time but one quantum (128 frames) later.  But we
-    // compute the stop time based on the start time and the duration, so we end
-    // up stopping one quantum early.  Thus, add a little extra time; we just
-    // need to stop the source sometime after it should have stopped if it
-    // hadn't already.  We don't need to be super precise on when to stop.
-    double extra_stop_time =
-        kExtraStopFrames / static_cast<double>(Context()->sampleRate());
-
+    // may not start at that time but later.  But we compute the stop time based
+    // on the start time and the duration, so we end up stopping early.  Thus,
+    // add a little extra time; we just need to stop the source sometime after
+    // it should have stopped if it hadn't already.  We don't need to be super
+    // precise on when to stop.
+    // Keep a 256-frame floor because one hardware callback can render multiple
+    // small quanta back-to-back, while scaling to two quanta for larger sizes.
+    static constexpr double kMinExtraStopFrames = 256.0;
+    const double extra_stop_time =
+        std::max(kMinExtraStopFrames,
+                 2.0 * GetDeferredTaskHandler().RenderQuantumFrames()) /
+        Context()->sampleRate();
     stop_time += extra_stop_time;
     if (Context()->currentTime() > stop_time) {
       // The context time has passed the time when the source nodes should have
