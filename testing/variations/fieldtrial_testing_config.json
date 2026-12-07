@@ -8491,21 +8491,6 @@
             ]
         }
     ],
-    "EnableAccountPreviewSwitchingAccountIOS": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "EnableAccountPreviewSwitchingAccount"
-                    ]
-                }
-            ]
-        }
-    ],
     "EnableAndroidSidePanel": [
         {
             "platforms": [
