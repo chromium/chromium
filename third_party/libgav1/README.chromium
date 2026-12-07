@@ -2,7 +2,7 @@ Name: libgav1
 Short Name: libgav1
 URL: https://chromium.googlesource.com/codecs/libgav1/
 Version: N/A
-Revision: 9f78a5b81409f4880ec0c96cd422851aab9d6d74
+Revision: a0774c7f2b727de2bf028f61e9e9318ea7b9212c
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: src/LICENSE
