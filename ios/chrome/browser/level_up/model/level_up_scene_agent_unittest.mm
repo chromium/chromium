@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/level_up/model/level_up_scene_agent.h"
 
+#import <UIKit/UIKit.h>
+
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/user_metrics.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -18,6 +20,8 @@
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
@@ -412,6 +416,297 @@ TEST_F(LevelUpSceneAgentTest, DoesNotRecordCurrentLevelWhenOptedOut) {
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 
   histogram_tester.ExpectTotalCount(kLevelUpCurrentLevelHistogram, 0);
+}
+
+// Helper owning an additional profile, scene state, optional window, and agent.
+struct SecondarySceneContext {
+  SecondarySceneContext(AppState* app_state,
+                        bool opted_in = true,
+                        bool with_window = true) {
+    profile = TestProfileIOS::Builder().Build();
+    profile->GetPrefs()->SetBoolean(prefs::kLevelUpOptIn, opted_in);
+    profile_state = [[ProfileState alloc] initWithAppState:app_state];
+    profile_state.profile = profile.get();
+
+    scene_state = [[FakeSceneState alloc] initWithProfile:profile.get()];
+    scene_state.profileState = profile_state;
+    if (with_window) {
+      window = [[UIWindow alloc] init];
+      scene_state.window = window;
+    }
+
+    mock_snackbar_handler = OCMStrictProtocolMock(@protocol(SnackbarCommands));
+    [scene_state.browserProviderInterface.mainBrowser->GetCommandDispatcher()
+        startDispatchingToTarget:mock_snackbar_handler
+                     forProtocol:@protocol(SnackbarCommands)];
+
+    agent = [[LevelUpSceneAgent alloc] init];
+    [scene_state addAgent:agent];
+    service = LevelUpServiceFactory::GetForProfile(profile.get());
+  }
+
+  ~SecondarySceneContext() {
+    [agent stopListening];
+    service = nullptr;
+    [scene_state shutdown];
+  }
+
+  std::unique_ptr<TestProfileIOS> profile;
+  ProfileState* profile_state;
+  FakeSceneState* scene_state;
+  UIWindow* window;
+  id<SnackbarCommands> mock_snackbar_handler;
+  LevelUpSceneAgent* agent;
+  raw_ptr<LevelUpService> service;
+};
+
+id<SnackbarCommands> InstallStrictSnackbarHandler(FakeSceneState* scene_state) {
+  id<SnackbarCommands> handler =
+      OCMStrictProtocolMock(@protocol(SnackbarCommands));
+  CommandDispatcher* dispatcher =
+      scene_state.browserProviderInterface.mainBrowser->GetCommandDispatcher();
+  [dispatcher stopDispatchingForProtocol:@protocol(SnackbarCommands)];
+  [dispatcher startDispatchingToTarget:handler
+                           forProtocol:@protocol(SnackbarCommands)];
+  return handler;
+}
+
+void PostWindowDidBecomeKey(UIWindow* window) {
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIWindowDidBecomeKeyNotification
+                    object:window];
+}
+
+UIGestureRecognizer* FindAgentGestureRecognizer(UIWindow* window,
+                                                LevelUpSceneAgent* agent) {
+  for (UIGestureRecognizer* recognizer in window.gestureRecognizers) {
+    if (recognizer.delegate == static_cast<id>(agent)) {
+      return recognizer;
+    }
+  }
+  return nil;
+}
+
+// Tests that stats and snackbars are blocked when the current browser is
+// Incognito, while tasks still complete.
+TEST_F(LevelUpSceneAgentTest,
+       CompletesTasksWithoutStatsOrSnackbarsInIncognitoBrowser) {
+  [scene_state_
+      setCurrentBrowser:scene_state_.browserProviderInterface.incognitoBrowser];
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  OCMReject([mock_snackbar_handler_ showSnackbarMessage:[OCMArg any]]);
+
+  base::RecordAction(base::UserMetricsAction("MobileAIModeSearchPerformed"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+
+  EXPECT_TRUE(service_->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_EQ(
+      0, service_->GetStatValue(LevelUpTaskStatType::kPhotoSearchesPerformed));
+  EXPECT_OCMOCK_VERIFY((id)mock_snackbar_handler_);
+}
+
+// Tests that stats and snackbars are blocked in both non-empty and empty
+// Incognito Tab Grid states while tasks still complete, and resume on the
+// Regular page.
+TEST_F(LevelUpSceneAgentTest,
+       CompletesTasksWithoutStatsOrSnackbarsInIncognitoTabGrid) {
+  id<SnackbarCommands> snackbar = InstallStrictSnackbarHandler(scene_state_);
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+
+  // Non-empty Incognito Tab Grid (`currentBrowser` still regular).
+  scene_state_.incognitoState.incognitoContentVisible = YES;
+  base::RecordAction(
+      base::UserMetricsAction("MobileTabGroupUserCreatedNewGroup"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+  EXPECT_TRUE(service_->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_EQ(
+      0, service_->GetStatValue(LevelUpTaskStatType::kPhotoSearchesPerformed));
+
+  // Empty Incognito Tab Grid (`incognitoContentVisible` is NO).
+  scene_state_.incognitoState.incognitoContentVisible = NO;
+  scene_state_.tabGridState.tabGridVisible = YES;
+  scene_state_.tabGridState.currentPage = TabGridPageIncognitoTabs;
+  base::RecordAction(base::UserMetricsAction("MobileAIModeSearchPerformed"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+  EXPECT_TRUE(service_->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_EQ(
+      0, service_->GetStatValue(LevelUpTaskStatType::kPhotoSearchesPerformed));
+
+  // Switching to the Regular page resumes stats and snackbars.
+  scene_state_.tabGridState.currentPage = TabGridPageRegularTabs;
+  OCMExpect([snackbar showSnackbarMessage:[OCMArg any]]);
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.WebsiteSearch.Performed"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+  EXPECT_TRUE(service_->IsTaskCompleted(TaskType::kLensWebsiteSearch));
+  EXPECT_EQ(
+      1, service_->GetStatValue(LevelUpTaskStatType::kPhotoSearchesPerformed));
+  EXPECT_OCMOCK_VERIFY((id)snackbar);
+}
+
+// Tests that actions are ignored when `currentBrowser` is null or UI is
+// disabled.
+TEST_F(LevelUpSceneAgentTest, IgnoresActionsWhenBrowserIsNullOrUIDisabled) {
+  scene_state_.UIEnabled = YES;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  OCMReject([mock_snackbar_handler_ showSnackbarMessage:[OCMArg any]]);
+
+  [scene_state_ setCurrentBrowser:nullptr];
+  base::RecordAction(
+      base::UserMetricsAction("MobileTabGroupUserCreatedNewGroup"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_EQ(
+      0, service_->GetStatValue(LevelUpTaskStatType::kPhotoSearchesPerformed));
+
+  [scene_state_
+      setCurrentBrowser:scene_state_.browserProviderInterface.mainBrowser];
+  scene_state_.UIEnabled = NO;
+  base::RecordAction(base::UserMetricsAction("MobileAIModeSearchPerformed"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_OCMOCK_VERIFY((id)mock_snackbar_handler_);
+}
+
+// Tests that multi-scene fails closed when focus is ambiguous (initial launch
+// or when a second window activates) and resumes once back to one window.
+TEST_F(LevelUpSceneAgentTest, MultiSceneFailsClosedWhenFocusIsAmbiguous) {
+  UIWindow* window1 = [[UIWindow alloc] init];
+  scene_state_.window = window1;
+  id<SnackbarCommands> snackbar1 = InstallStrictSnackbarHandler(scene_state_);
+  SecondarySceneContext second(app_state_);
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  PostWindowDidBecomeKey(window1);
+  // Activating a second window clears stale focus on `window1`.
+  second.scene_state.activationLevel = SceneActivationLevelForegroundActive;
+
+  base::RecordAction(
+      base::UserMetricsAction("MobileTabGroupUserCreatedNewGroup"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_FALSE(second.service->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_EQ(
+      0, service_->GetStatValue(LevelUpTaskStatType::kPhotoSearchesPerformed));
+  EXPECT_EQ(0, second.service->GetStatValue(
+                   LevelUpTaskStatType::kPhotoSearchesPerformed));
+
+  // Backgrounding the focused second window restores single-window handling.
+  PostWindowDidBecomeKey(second.window);
+  second.scene_state.activationLevel = SceneActivationLevelBackground;
+  OCMExpect([snackbar1 showSnackbarMessage:[OCMArg any]]);
+  base::RecordAction(
+      base::UserMetricsAction("MobileTabGroupUserCreatedNewGroup"));
+  EXPECT_TRUE(service_->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_FALSE(second.service->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_OCMOCK_VERIFY((id)snackbar1);
+  EXPECT_OCMOCK_VERIFY((id)second.mock_snackbar_handler);
+}
+
+// Tests that key-window notifications (ignoring unrelated windows and
+// windowless scenes), touches, and key presses route actions to the matching
+// profile.
+TEST_F(LevelUpSceneAgentTest, MultiSceneRoutesActionsToActiveWindow) {
+  UIWindow* window1 = [[UIWindow alloc] init];
+  scene_state_.window = window1;
+  id<SnackbarCommands> snackbar1 = InstallStrictSnackbarHandler(scene_state_);
+  SecondarySceneContext second(app_state_);
+  SecondarySceneContext windowless(app_state_, /*opted_in=*/true,
+                                   /*with_window=*/false);
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  second.scene_state.activationLevel = SceneActivationLevelForegroundActive;
+  windowless.scene_state.activationLevel = SceneActivationLevelForegroundActive;
+
+  // Unrelated window activates no scene (including `windowless`).
+  PostWindowDidBecomeKey([[UIWindow alloc] init]);
+  base::RecordAction(base::UserMetricsAction("MobileAIModeSearchPerformed"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_FALSE(second.service->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_FALSE(windowless.service->IsTaskCompleted(TaskType::kAISearch));
+
+  // Key-window notification routes to `second`.
+  PostWindowDidBecomeKey(second.window);
+  OCMExpect([second.mock_snackbar_handler showSnackbarMessage:[OCMArg any]]);
+  base::RecordAction(
+      base::UserMetricsAction("MobileTabGroupUserCreatedNewGroup"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_TRUE(second.service->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_EQ(1, second.service->GetStatValue(
+                   LevelUpTaskStatType::kPhotoSearchesPerformed));
+
+  // Touch transfers focus to scene 1 without claiming the gesture.
+  UIGestureRecognizer* recognizer1 =
+      FindAgentGestureRecognizer(window1, agent_);
+  ASSERT_NE(nil, recognizer1);
+  EXPECT_FALSE([recognizer1.delegate
+       gestureRecognizer:recognizer1
+      shouldReceiveTouch:OCMClassMock([UITouch class])]);
+  OCMExpect([snackbar1 showSnackbarMessage:[OCMArg any]]);
+  base::RecordAction(
+      base::UserMetricsAction("MobileTabGroupUserCreatedNewGroup"));
+  EXPECT_TRUE(service_->IsTaskCompleted(TaskType::kTabGroups));
+
+  // Key press transfers focus to scene 2 without claiming the gesture.
+  UIGestureRecognizer* recognizer2 =
+      FindAgentGestureRecognizer(second.window, second.agent);
+  ASSERT_NE(nil, recognizer2);
+  EXPECT_FALSE([recognizer2.delegate
+       gestureRecognizer:recognizer2
+      shouldReceivePress:OCMClassMock([UIPress class])]);
+  OCMExpect([second.mock_snackbar_handler showSnackbarMessage:[OCMArg any]]);
+  base::RecordAction(base::UserMetricsAction("MobileAIModeSearchPerformed"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_TRUE(second.service->IsTaskCompleted(TaskType::kAISearch));
+
+  EXPECT_OCMOCK_VERIFY((id)snackbar1);
+  EXPECT_OCMOCK_VERIFY((id)second.mock_snackbar_handler);
+  EXPECT_OCMOCK_VERIFY((id)windowless.mock_snackbar_handler);
+}
+
+// Tests that an active opted-out or Incognito scene does not leak actions or
+// stats to another profile's regular scene.
+TEST_F(LevelUpSceneAgentTest,
+       MultiSceneActiveOptedOutOrIncognitoWindowDoesNotLeak) {
+  UIWindow* window1 = [[UIWindow alloc] init];
+  scene_state_.window = window1;
+  id<SnackbarCommands> snackbar1 = InstallStrictSnackbarHandler(scene_state_);
+  SecondarySceneContext second(app_state_, /*opted_in=*/false);
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  second.scene_state.activationLevel = SceneActivationLevelForegroundActive;
+  PostWindowDidBecomeKey(second.window);
+
+  // Opted-out active window blocks scene 1.
+  base::RecordAction(
+      base::UserMetricsAction("MobileTabGroupUserCreatedNewGroup"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kTabGroups));
+  EXPECT_FALSE(second.service->IsTaskCompleted(TaskType::kTabGroups));
+
+  // Opted-in Incognito active window completes task only in `second` with no
+  // stat or snackbar.
+  second.profile->GetPrefs()->SetBoolean(prefs::kLevelUpOptIn, true);
+  [second.scene_state
+      setCurrentBrowser:second.scene_state.browserProviderInterface
+                            .incognitoBrowser];
+  base::RecordAction(base::UserMetricsAction("MobileAIModeSearchPerformed"));
+  base::RecordAction(
+      base::UserMetricsAction("Mobile.LensOverlay.CameraSearch.Performed"));
+  EXPECT_FALSE(service_->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_TRUE(second.service->IsTaskCompleted(TaskType::kAISearch));
+  EXPECT_EQ(
+      0, service_->GetStatValue(LevelUpTaskStatType::kPhotoSearchesPerformed));
+  EXPECT_EQ(0, second.service->GetStatValue(
+                   LevelUpTaskStatType::kPhotoSearchesPerformed));
+  EXPECT_OCMOCK_VERIFY((id)snackbar1);
+  EXPECT_OCMOCK_VERIFY((id)second.mock_snackbar_handler);
 }
 
 }  // namespace

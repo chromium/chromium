@@ -10,10 +10,12 @@
 #import "ios/chrome/browser/shared/coordinator/scene/observing_scene_state_agent.h"
 
 // Manager for the "Level Up" feature.
-// Listens to user actions and marks tasks as completed. When several windows
-// are active, only the agent of the window the user touched last handles each
-// action, so that stats are counted once and the completion snackbar shows in
-// that window.
+// Listens to user actions and marks tasks as completed, skipping stat
+// increments and completion snackbars while Incognito is visible. When several
+// windows are active, only the agent of the last focused or interacted window
+// handles each action, so that stats are counted once, profiles stay isolated,
+// and the completion snackbar shows in that window. When multiple agents are
+// ambiguously active, the action is ignored.
 @interface LevelUpSceneAgent : ObservingSceneAgent
 
 // Starts listening to user actions.

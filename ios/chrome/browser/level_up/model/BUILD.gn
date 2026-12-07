@@ -91,6 +91,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/lens_overlay/model:metrics_recorder",
     "//ios/chrome/browser/passwords/model",
     "//ios/chrome/browser/shared/coordinator/scene",
+    "//ios/chrome/browser/shared/coordinator/scene/state",
     "//ios/chrome/browser/shared/coordinator/scene/test",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/browser/test:test_support",

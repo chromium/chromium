@@ -9,7 +9,7 @@
 #import <map>
 #import <string>
 
-#import "base/check.h"
+#import "base/check_op.h"
 #import "base/functional/bind.h"
 #import "base/logging.h"
 #import "base/memory/raw_ptr.h"
@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
@@ -37,8 +38,11 @@
 
 namespace {
 
-// The listening scene agent whose window the user touched most recently.
-__weak LevelUpSceneAgent* g_last_touched_agent = nil;
+// The listening scene agent whose window was last focused or interacted with.
+__weak LevelUpSceneAgent* g_active_agent = nil;
+
+// Number of `LevelUpSceneAgent` instances currently listening for user actions.
+int g_listening_agent_count = 0;
 
 }  // namespace
 
@@ -54,7 +58,7 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
   std::map<std::string, TaskType> _actionToTaskMap;
   // Map from user action to stat type for fast lookup.
   std::map<std::string, LevelUpTaskStatType> _actionToStatMap;
-  // Gesture recognizer that detects when the user touches the window.
+  // Gesture recognizer that detects touches and key presses on the window.
   UIGestureRecognizer* _gestureRecognizer;
 }
 
@@ -66,6 +70,10 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
 - (void)sceneState:(SceneState*)sceneState
     transitionedToActivationLevel:(SceneActivationLevel)level {
   [self handleActivationLevel:level];
+}
+
+- (void)sceneStateDidDisableUI:(SceneState*)sceneState {
+  [self stopListening];
 }
 
 // Handles scene activation level changes.
@@ -96,6 +104,9 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
     return;
   }
   _levelUpService = LevelUpServiceFactory::GetForProfile(profile);
+  if (!_levelUpService) {
+    return;
+  }
 
   _actionToTaskMap.clear();
   for (const auto& [type, info] : _levelUpService->GetTasks()) {
@@ -111,7 +122,14 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
         [weakSelf onUserAction:action];
       });
   base::AddActionCallback(_actionCallback);
-  [self addGestureRecognizerToWindow];
+  g_listening_agent_count = g_listening_agent_count + 1;
+  // A newly activated Split View window may have already called
+  // `-makeKeyAndVisible` while inactive, leaving the prior window's focus
+  // stale. Reset so actions fail closed until a window receives focus or input.
+  if (g_listening_agent_count > 1) {
+    g_active_agent = nil;
+  }
+  [self startObservingWindow];
 }
 
 - (void)stopListening {
@@ -120,9 +138,10 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
   }
   base::RemoveActionCallback(_actionCallback);
   _actionCallback.Reset();
-  [self removeGestureRecognizerFromWindow];
-  if (g_last_touched_agent == self) {
-    g_last_touched_agent = nil;
+  [self stopObservingWindow];
+  g_listening_agent_count = g_listening_agent_count - 1;
+  if (g_active_agent == self) {
+    g_active_agent = nil;
   }
   _levelUpService = nullptr;
   _actionToTaskMap.clear();
@@ -137,13 +156,15 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
   if (!_levelUpService || !_levelUpService->IsOptedIn()) {
     return;
   }
-  if (![self shouldHandleUserActions]) {
+  if (![self shouldHandleUserActions] || ![self currentBrowser]) {
     return;
   }
 
-  auto statIt = _actionToStatMap.find(action);
-  if (statIt != _actionToStatMap.end()) {
-    _levelUpService->IncrementStatValue(statIt->second, 1);
+  if (![self isIncognitoVisible]) {
+    auto statIt = _actionToStatMap.find(action);
+    if (statIt != _actionToStatMap.end()) {
+      _levelUpService->IncrementStatValue(statIt->second, 1);
+    }
   }
 
   auto it = _actionToTaskMap.find(action);
@@ -171,10 +192,8 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
   }
 
   Browser* browser = [self currentBrowser];
-  CHECK(browser);
-
   // By design, no completion snackbar is shown in incognito.
-  if (browser->type() == Browser::Type::kIncognito) {
+  if (!browser || [self isIncognitoVisible]) {
     return;
   }
 
@@ -201,23 +220,70 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
 
 // Returns whether this `LevelUpSceneAgent` handles user actions.
 - (BOOL)shouldHandleUserActions {
-  LevelUpSceneAgent* lastTouchedLevelUpSceneAgent = g_last_touched_agent;
-  return !lastTouchedLevelUpSceneAgent || lastTouchedLevelUpSceneAgent == self;
+  if (self.sceneState.activationLevel < SceneActivationLevelForegroundActive) {
+    return NO;
+  }
+  LevelUpSceneAgent* activeAgent = g_active_agent;
+  if (activeAgent) {
+    return activeAgent == self;
+  }
+  // Single window works without a prior touch; multiple active windows fail
+  // closed until one receives focus or input.
+  return g_listening_agent_count == 1;
 }
 
-// Adds `_gestureRecognizer` to the scene's window, so that touching the window
-// makes this `LevelUpSceneAgent` the one that handles user actions.
-- (void)addGestureRecognizerToWindow {
+// Returns whether Incognito UI is currently visible in this scene.
+- (BOOL)isIncognitoVisible {
+  Browser* browser = [self currentBrowser];
+  if (browser && browser->type() == Browser::Type::kIncognito) {
+    return YES;
+  }
+  if (self.sceneState.incognitoState.incognitoContentVisible) {
+    return YES;
+  }
+  TabGridState* tabGridState = self.sceneState.tabGridState;
+  return tabGridState.tabGridVisible &&
+         tabGridState.currentPage == TabGridPageIncognitoTabs;
+}
+
+// Starts observing touches, key presses, and key-window focus on the scene's
+// window so interacting with it routes user actions to this agent.
+- (void)startObservingWindow {
+  UIWindow* window = self.sceneState.window;
+  if (!window) {
+    return;
+  }
   _gestureRecognizer = [[UIGestureRecognizer alloc] initWithTarget:nil
                                                             action:nil];
   _gestureRecognizer.delegate = self;
-  [self.sceneState.window addGestureRecognizer:_gestureRecognizer];
+  [window addGestureRecognizer:_gestureRecognizer];
+  [[NSNotificationCenter defaultCenter]
+      addObserver:self
+         selector:@selector(windowDidBecomeKey:)
+             name:UIWindowDidBecomeKeyNotification
+           object:window];
 }
 
-// Removes `_gestureRecognizer` from the scene's window.
-- (void)removeGestureRecognizerFromWindow {
+// Stops observing the scene's window.
+- (void)stopObservingWindow {
   [_gestureRecognizer.view removeGestureRecognizer:_gestureRecognizer];
   _gestureRecognizer = nil;
+  // Pass `nil` for `object` so the observer is removed even if the weak
+  // `sceneState.window` has already been cleared.
+  [[NSNotificationCenter defaultCenter]
+      removeObserver:self
+                name:UIWindowDidBecomeKeyNotification
+              object:nil];
+}
+
+// Marks this agent as active when its scene's window becomes key.
+- (void)windowDidBecomeKey:(NSNotification*)notification {
+  UIWindow* window = self.sceneState.window;
+  if (!_actionCallback || !window || notification.object != window ||
+      self.sceneState.activationLevel < SceneActivationLevelForegroundActive) {
+    return;
+  }
+  g_active_agent = self;
 }
 
 // Returns the current active browser for the associated scene.
@@ -228,7 +294,9 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
 // Called when the user taps the action button in the completion snackbar.
 - (void)onSnackbarAction {
   Browser* browser = [self currentBrowser];
-  CHECK(browser);
+  if (!browser) {
+    return;
+  }
 
   // Since there is no active NTP, an NTP will be created before presenting
   // Level Up.
@@ -244,7 +312,9 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
 // Shows the Level Up UI.
 - (void)showLevelUp {
   Browser* browser = [self currentBrowser];
-  CHECK(browser);
+  if (!browser) {
+    return;
+  }
 
   id<LevelUpCommands> levelUpHandler =
       HandlerForProtocol(browser->GetCommandDispatcher(), LevelUpCommands);
@@ -255,7 +325,13 @@ __weak LevelUpSceneAgent* g_last_touched_agent = nil;
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer*)gestureRecognizer
        shouldReceiveTouch:(UITouch*)touch {
-  g_last_touched_agent = self;
+  g_active_agent = self;
+  return NO;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)gestureRecognizer
+       shouldReceivePress:(UIPress*)press {
+  g_active_agent = self;
   return NO;
 }
 
