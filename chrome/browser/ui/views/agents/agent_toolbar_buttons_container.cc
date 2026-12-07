@@ -12,7 +12,9 @@
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/view_utils.h"
 
 namespace agents {
 
@@ -41,6 +43,28 @@ void AgentToolbarButtonsContainer::ShowFlyout(AgentToolbarButton* button) {
 
 void AgentToolbarButtonsContainer::CloseFlyout() {
   flyout_.Close();
+}
+
+void AgentToolbarButtonsContainer::VisibilityChanged(views::View* starting_from,
+                                                     bool is_visible) {
+  views::View::VisibilityChanged(starting_from, is_visible);
+  MaybeCloseFlyoutWhenHidden();
+}
+
+void AgentToolbarButtonsContainer::OnBoundsChanged(
+    const gfx::Rect& previous_bounds) {
+  views::View::OnBoundsChanged(previous_bounds);
+  MaybeCloseFlyoutWhenHidden();
+}
+
+void AgentToolbarButtonsContainer::MaybeCloseFlyoutWhenHidden() {
+  if (IsDrawn() && !bounds().IsEmpty()) {
+    return;
+  }
+  for (views::View* child : children()) {
+    views::AsViewClass<AgentToolbarButton>(child)->CancelPendingFlyout();
+  }
+  CloseFlyout();
 }
 
 BEGIN_METADATA(AgentToolbarButtonsContainer)

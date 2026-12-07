@@ -405,6 +405,10 @@ source_set("impl") {
     deps += [ "//chrome/browser/ui/ai_overlay_dialog" ]
   }
   deps += [ "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop" ]
+  deps += [
+    "//chrome/browser/agents",
+    "//chrome/browser/ui/views/agents",
+  ]
 }
 
 if (!is_android) {
@@ -606,11 +610,13 @@ if (!is_android) {
       }
 
       deps += [
+        "//chrome/browser/agents",
         "//chrome/browser/profiles:profile_util",
         "//chrome/browser/ui:toolbar_controller_util",
         "//chrome/browser/ui/ai_overlay_dialog",
         "//chrome/browser/ui/color:color_headers",
         "//chrome/browser/ui/global_media_controls",
+        "//chrome/browser/ui/views/agents",
         "//chrome/browser/ui/views/contextual_tasks",
         "//chrome/browser/ui/views/frame:browser_view_layout",
         "//chrome/browser/ui/views/global_media_controls",

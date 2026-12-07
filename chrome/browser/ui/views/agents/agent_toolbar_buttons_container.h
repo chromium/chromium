@@ -39,7 +39,16 @@ class AgentToolbarButtonsContainer : public views::View {
 
   AgentFlyoutBubbleController& flyout_for_testing() { return flyout_; }
 
+  // views::View:
+  void VisibilityChanged(views::View* starting_from, bool is_visible) override;
+  void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
+
  private:
+  // Closes the flyout and cancels pending hovers if the buttons aren't drawn,
+  // e.g. because the toolbar ran out of space, so that the flyout never
+  // anchors to an invisible button.
+  void MaybeCloseFlyoutWhenHidden();
+
   AgentFlyoutBubbleController flyout_;
 };
 

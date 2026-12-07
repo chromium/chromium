@@ -81,6 +81,10 @@ void AgentToolbarButton::OnMouseExited(const ui::MouseEvent& event) {
   show_flyout_timer_.Stop();
 }
 
+void AgentToolbarButton::CancelPendingFlyout() {
+  show_flyout_timer_.Stop();
+}
+
 void AgentToolbarButton::ButtonPressed() {
   show_flyout_timer_.Stop();
   container_->CloseFlyout();
@@ -91,6 +95,11 @@ void AgentToolbarButton::ButtonPressed() {
 }
 
 void AgentToolbarButton::ShowFlyout() {
+  // The toolbar hides the agent buttons when it runs out of space. Don't anchor
+  // a flyout to a button that isn't drawn.
+  if (!IsDrawn() || bounds().IsEmpty()) {
+    return;
+  }
   container_->ShowFlyout(this);
 }
 

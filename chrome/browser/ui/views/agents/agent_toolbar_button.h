@@ -40,6 +40,9 @@ class AgentToolbarButton : public ToolbarButton {
 
   const extensions::ExtensionId& extension_id() const { return extension_id_; }
 
+  // Stops a pending hover from showing the flyout.
+  void CancelPendingFlyout();
+
   // ToolbarButton:
   void UpdateIcon() override;
   void OnMouseEntered(const ui::MouseEvent& event) override;
