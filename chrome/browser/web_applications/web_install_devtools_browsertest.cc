@@ -9,11 +9,14 @@
 
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
+#include "chrome/browser/web_applications/web_install_service_impl.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/permissions/permission_request_manager.h"
 #include "content/public/browser/page.h"
@@ -69,6 +72,29 @@ constexpr char kCrossOriginRedirectTargetManifestPath[] =
 constexpr char kStartUrlInvalidManifestPath[] =
     "/start-url-invalid.webmanifest";
 constexpr char kMissingNameManifestPath[] = "/missing-name.webmanifest";
+constexpr char kCurrentDocumentNetworkPage[] = "/current-document-network.html";
+constexpr char kCurrentDocumentEmptyPage[] = "/current-document-empty.html";
+constexpr char kCurrentDocumentNetworkRedirectPage[] =
+    "/current-document-network-redirect.html";
+constexpr char kCurrentDocumentCrossOriginNetworkPage[] =
+    "/current-document-cross-origin-network.html";
+constexpr char kNetworkManifestPath[] = "/network-error.webmanifest";
+constexpr char kEmptyManifestPath[] = "/empty.webmanifest";
+constexpr char kInvalidContentTypeManifestPath[] =
+    "/invalid-content-type.webmanifest";
+constexpr char kMissingContentTypeManifestPath[] =
+    "/missing-content-type.webmanifest";
+constexpr char kEmptyContentTypeManifestPath[] =
+    "/empty-content-type.webmanifest";
+constexpr char kMalformedInvalidContentTypeManifestPath[] =
+    "/malformed-invalid-content-type.webmanifest";
+constexpr char kNetworkInvalidContentTypeManifestPath[] =
+    "/network-invalid-content-type.webmanifest";
+constexpr char kNetworkMissingContentTypeManifestPath[] =
+    "/network-missing-content-type.webmanifest";
+constexpr char kNetworkRedirectManifestPath[] = "/network-redirect.webmanifest";
+constexpr char kValidManifestBody[] =
+    R"({"id":"/app","name":"App","start_url":"/app"})";
 
 bool IsWebInstallIssue(const base::DictValue& params) {
   const std::string* code = params.FindStringByDottedPath("issue.code");
@@ -254,6 +280,19 @@ class WebInstallDevToolsBrowserTest
     if (request.relative_url == kCurrentDocumentMissingNamePage) {
       return ManifestPage(kMissingNameManifestPath);
     }
+    if (request.relative_url == kCurrentDocumentNetworkPage) {
+      return ManifestPage(kNetworkManifestPath, true);
+    }
+    if (request.relative_url == kCurrentDocumentEmptyPage) {
+      return ManifestPage(kEmptyManifestPath, true);
+    }
+    if (request.relative_url == kCurrentDocumentNetworkRedirectPage) {
+      return ManifestPage(kNetworkRedirectManifestPath, true);
+    }
+    if (request.relative_url == kCurrentDocumentCrossOriginNetworkPage) {
+      return ManifestPage(
+          TestUrl(request, "b.test", kNetworkManifestPath).spec());
+    }
     if (request.relative_url == kRedirectManifestPath) {
       auto response = std::make_unique<net::test_server::BasicHttpResponse>();
       response->set_code(net::HTTP_TEMPORARY_REDIRECT);
@@ -269,10 +308,31 @@ class WebInstallDevToolsBrowserTest
               .spec());
       return response;
     }
+    if (request.relative_url == kNetworkRedirectManifestPath) {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_TEMPORARY_REDIRECT);
+      response->AddCustomHeader("Location", kNetworkManifestPath);
+      return response;
+    }
+    if (request.relative_url == kMissingContentTypeManifestPath ||
+        request.relative_url == kNetworkMissingContentTypeManifestPath) {
+      // BasicHttpResponse always adds Content-Type, even when it is empty.
+      return std::make_unique<net::test_server::RawHttpResponse>(
+          base::StrCat(
+              {request.relative_url == kMissingContentTypeManifestPath
+                   ? "HTTP/1.1 200 OK\r\n"
+                   : "HTTP/1.1 404 Not Found\r\n",
+               "Connection: close\r\nAccess-Control-Allow-Origin: *\r\n"
+               "Content-Length: ",
+               base::NumberToString(
+                   std::string_view(kValidManifestBody).size())}),
+          kValidManifestBody);
+    }
     auto response = std::make_unique<net::test_server::BasicHttpResponse>();
     response->set_code(net::HTTP_OK);
     response->set_content_type("application/manifest+json");
     if (request.relative_url == kMalformedManifestPath) {
+      response->AddCustomHeader("Access-Control-Allow-Origin", "*");
       response->set_content("not valid JSON");
     } else if (request.relative_url == kCrossOriginRedirectTargetManifestPath) {
       response->AddCustomHeader("Access-Control-Allow-Origin", "*");
@@ -293,6 +353,28 @@ class WebInstallDevToolsBrowserTest
       response->set_content(R"({"name":"App","id":"/app"})");
     } else if (request.relative_url == kMissingNameManifestPath) {
       response->set_content(R"({"id":"/app","start_url":"/app"})");
+    } else if (request.relative_url == kNetworkManifestPath ||
+               request.relative_url == kNetworkInvalidContentTypeManifestPath) {
+      response->AddCustomHeader("Access-Control-Allow-Origin", "*");
+      response->set_code(net::HTTP_NOT_FOUND);
+      if (request.relative_url == kNetworkInvalidContentTypeManifestPath) {
+        response->set_content_type("text/plain");
+      }
+      response->set_content(kValidManifestBody);
+    } else if (request.relative_url == kEmptyManifestPath) {
+      response->set_content("");
+    } else if (request.relative_url == kInvalidContentTypeManifestPath ||
+               request.relative_url == kEmptyContentTypeManifestPath ||
+               request.relative_url ==
+                   kMalformedInvalidContentTypeManifestPath) {
+      response->AddCustomHeader("Access-Control-Allow-Origin", "*");
+      response->set_content_type(
+          request.relative_url == kEmptyContentTypeManifestPath ? ""
+                                                                : "text/plain");
+      response->set_content(request.relative_url ==
+                                    kMalformedInvalidContentTypeManifestPath
+                                ? "not valid JSON"
+                                : kValidManifestBody);
     } else {
       return nullptr;
     }
@@ -389,8 +471,7 @@ INSTANTIATE_TEST_SUITE_P(
         SameOriginIssueCase{"CurrentDocumentElementParsing",
                             InstallOperation::kCurrentDocumentElement,
                             kCurrentDocumentElementMalformedPage,
-                            kMalformedManifestPath,
-                            "ManifestParsingOrNetworkError"},
+                            kMalformedManifestPath, "ManifestParsingError"},
         SameOriginIssueCase{"CurrentDocumentNavigatorMissingId",
                             InstallOperation::kCurrentDocumentNavigator,
                             kCurrentDocumentMissingIdPage,
@@ -406,12 +487,12 @@ INSTANTIATE_TEST_SUITE_P(
         SameOriginIssueCase{"CurrentDocumentNavigatorRedirect",
                             InstallOperation::kCurrentDocumentNavigator,
                             kCurrentDocumentRedirectPage, kRedirectManifestPath,
-                            "ManifestParsingOrNetworkError"},
+                            "ManifestParsingError"},
         SameOriginIssueCase{"CurrentDocumentNavigatorCrossOriginRedirect",
                             InstallOperation::kCurrentDocumentNavigator,
                             kCurrentDocumentCrossOriginRedirectPage,
                             kCrossOriginRedirectManifestPath,
-                            "ManifestParsingOrNetworkError"},
+                            "ManifestParsingError"},
         SameOriginIssueCase{"CurrentDocumentNavigatorStartUrl",
                             InstallOperation::kCurrentDocumentNavigator,
                             kCurrentDocumentStartUrlInvalidPage,
@@ -424,23 +505,126 @@ INSTANTIATE_TEST_SUITE_P(
         SameOriginIssueCase{"BackgroundElementParsing",
                             InstallOperation::kBackgroundManifestElement,
                             kInstallElementPage, kMalformedManifestPath,
-                            "ManifestParsingOrNetworkError"},
+                            "ManifestParsingError"},
         SameOriginIssueCase{"BackgroundNavigatorMissingId",
                             InstallOperation::kBackgroundManifestNavigator,
                             "/simple.html", kMissingIdManifestPath,
-                            "ManifestMissingId"}),
+                            "ManifestMissingId"},
+        SameOriginIssueCase{"CurrentDocumentNavigatorNetwork",
+                            InstallOperation::kCurrentDocumentNavigator,
+                            kCurrentDocumentNetworkPage, kNetworkManifestPath,
+                            "ManifestNetworkError"},
+        SameOriginIssueCase{"CurrentDocumentElementNetwork",
+                            InstallOperation::kCurrentDocumentElement,
+                            kCurrentDocumentNetworkPage, kNetworkManifestPath,
+                            "ManifestNetworkError"},
+        SameOriginIssueCase{"BackgroundNavigatorNetwork",
+                            InstallOperation::kBackgroundManifestNavigator,
+                            "/simple.html", kNetworkManifestPath,
+                            "ManifestNetworkError"},
+        SameOriginIssueCase{"BackgroundElementNetwork",
+                            InstallOperation::kBackgroundManifestElement,
+                            kInstallElementPage, kNetworkManifestPath,
+                            "ManifestNetworkError"},
+        SameOriginIssueCase{"CurrentDocumentNavigatorEmpty",
+                            InstallOperation::kCurrentDocumentNavigator,
+                            kCurrentDocumentEmptyPage, kEmptyManifestPath,
+                            "ManifestParsingError"},
+        SameOriginIssueCase{"CurrentDocumentElementEmpty",
+                            InstallOperation::kCurrentDocumentElement,
+                            kCurrentDocumentEmptyPage, kEmptyManifestPath,
+                            "ManifestParsingError"},
+        SameOriginIssueCase{"BackgroundNavigatorEmpty",
+                            InstallOperation::kBackgroundManifestNavigator,
+                            "/simple.html", kEmptyManifestPath,
+                            "ManifestParsingError"},
+        SameOriginIssueCase{"BackgroundElementEmpty",
+                            InstallOperation::kBackgroundManifestElement,
+                            kInstallElementPage, kEmptyManifestPath,
+                            "ManifestParsingError"},
+        SameOriginIssueCase{"BackgroundNavigatorInvalidContentType",
+                            InstallOperation::kBackgroundManifestNavigator,
+                            "/simple.html", kInvalidContentTypeManifestPath,
+                            "ManifestInvalidContentType"},
+        SameOriginIssueCase{
+            "BackgroundElementInvalidContentType",
+            InstallOperation::kBackgroundManifestElement, kInstallElementPage,
+            kInvalidContentTypeManifestPath, "ManifestInvalidContentType"},
+        SameOriginIssueCase{"BackgroundNavigatorMissingContentType",
+                            InstallOperation::kBackgroundManifestNavigator,
+                            "/simple.html", kMissingContentTypeManifestPath,
+                            "ManifestInvalidContentType"},
+        SameOriginIssueCase{
+            "BackgroundElementMissingContentType",
+            InstallOperation::kBackgroundManifestElement, kInstallElementPage,
+            kMissingContentTypeManifestPath, "ManifestInvalidContentType"},
+        SameOriginIssueCase{"BackgroundNavigatorEmptyContentType",
+                            InstallOperation::kBackgroundManifestNavigator,
+                            "/simple.html", kEmptyContentTypeManifestPath,
+                            "ManifestInvalidContentType"},
+        SameOriginIssueCase{"BackgroundElementEmptyContentType",
+                            InstallOperation::kBackgroundManifestElement,
+                            kInstallElementPage, kEmptyContentTypeManifestPath,
+                            "ManifestInvalidContentType"},
+        SameOriginIssueCase{"BackgroundNavigatorContentTypeBeforeParsing",
+                            InstallOperation::kBackgroundManifestNavigator,
+                            "/simple.html",
+                            kMalformedInvalidContentTypeManifestPath,
+                            "ManifestInvalidContentType"},
+        SameOriginIssueCase{"BackgroundElementContentTypeBeforeParsing",
+                            InstallOperation::kBackgroundManifestElement,
+                            kInstallElementPage,
+                            kMalformedInvalidContentTypeManifestPath,
+                            "ManifestInvalidContentType"},
+        SameOriginIssueCase{
+            "BackgroundNavigatorNetworkBeforeContentType",
+            InstallOperation::kBackgroundManifestNavigator, "/simple.html",
+            kNetworkInvalidContentTypeManifestPath, "ManifestNetworkError"},
+        SameOriginIssueCase{
+            "BackgroundElementNetworkBeforeContentType",
+            InstallOperation::kBackgroundManifestElement, kInstallElementPage,
+            kNetworkInvalidContentTypeManifestPath, "ManifestNetworkError"},
+        SameOriginIssueCase{
+            "BackgroundNavigatorNetworkBeforeMissingContentType",
+            InstallOperation::kBackgroundManifestNavigator, "/simple.html",
+            kNetworkMissingContentTypeManifestPath, "ManifestNetworkError"},
+        SameOriginIssueCase{
+            "BackgroundElementNetworkBeforeMissingContentType",
+            InstallOperation::kBackgroundManifestElement, kInstallElementPage,
+            kNetworkMissingContentTypeManifestPath, "ManifestNetworkError"},
+        SameOriginIssueCase{"BackgroundNavigatorRejectedRedirect",
+                            InstallOperation::kBackgroundManifestNavigator,
+                            "/simple.html", kRedirectManifestPath,
+                            "ManifestRedirectNotAllowed"},
+        SameOriginIssueCase{"BackgroundElementRejectedRedirect",
+                            InstallOperation::kBackgroundManifestElement,
+                            kInstallElementPage, kRedirectManifestPath,
+                            "ManifestRedirectNotAllowed"},
+        SameOriginIssueCase{"CurrentDocumentNavigatorNetworkRedirect",
+                            InstallOperation::kCurrentDocumentNavigator,
+                            kCurrentDocumentNetworkRedirectPage,
+                            kNetworkRedirectManifestPath,
+                            "ManifestNetworkError"},
+        SameOriginIssueCase{"CurrentDocumentElementNetworkRedirect",
+                            InstallOperation::kCurrentDocumentElement,
+                            kCurrentDocumentNetworkRedirectPage,
+                            kNetworkRedirectManifestPath,
+                            "ManifestNetworkError"}),
     [](const testing::TestParamInfo<SameOriginIssueCase>& info) {
       return info.param.test_name;
     });
 
 enum class ProfileMode { kRegular, kIncognito };
 
-// Holds the failure reason constant while covering the cross product of
-// current-document/background-manifest installs and regular/Incognito modes.
+// Covers current-document/background-manifest failures in regular/Incognito
+// modes. Content-Type validation applies only to background manifests.
 struct PrivacyInvariantIssueCase {
   const char* test_name;
   ProfileMode profile_mode;
   bool current_document;
+  const char* page_path;
+  const char* manifest_path;
+  const char* reason;
 };
 
 class WebInstallDevToolsPrivacyInvariantTest
@@ -457,13 +641,13 @@ class WebInstallDevToolsPrivacyInvariantTest
 IN_PROC_BROWSER_TEST_P(WebInstallDevToolsPrivacyInvariantTest, ReportsIssue) {
   const PrivacyInvariantIssueCase& test_case = GetParam();
   BrowserWindowInterface* target_browser = test_browser();
-  const GURL page_url = embedded_https_test_server().GetURL(
-      test_case.current_document ? kCurrentDocumentMalformedPage
-                                 : "/simple.html");
+  const GURL page_url =
+      embedded_https_test_server().GetURL(test_case.page_path);
   const GURL manifest_url =
-      embedded_https_test_server().GetURL(kMalformedManifestPath);
+      embedded_https_test_server().GetURL(test_case.manifest_path);
   NavigateAndEnableAudits(page_url, target_browser);
   content::WebContents* contents = web_contents(target_browser);
+  base::HistogramTester histograms;
 
   if (test_case.current_document) {
     TriggerCurrentDocumentInstall(contents);
@@ -471,21 +655,56 @@ IN_PROC_BROWSER_TEST_P(WebInstallDevToolsPrivacyInvariantTest, ReportsIssue) {
     TriggerNavigatorInstall(manifest_url, contents);
   }
 
-  ExpectManifestIssue(WaitForWebInstallIssue(), manifest_url,
-                      "ManifestParsingOrNetworkError");
+  ExpectManifestIssue(WaitForWebInstallIssue(), manifest_url, test_case.reason);
+  histograms.ExpectUniqueSample("WebApp.WebInstallApi.Result",
+                                WebInstallServiceResult::kInstallCommandFailed,
+                                1);
+  histograms.ExpectUniqueSample("WebApp.WebInstallService.Api.Result",
+                                WebInstallServiceResult::kInstallCommandFailed,
+                                1);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     All,
     WebInstallDevToolsPrivacyInvariantTest,
-    testing::Values(PrivacyInvariantIssueCase{"CurrentDocumentRegular",
-                                              ProfileMode::kRegular, true},
-                    PrivacyInvariantIssueCase{"CurrentDocumentIncognito",
-                                              ProfileMode::kIncognito, true},
-                    PrivacyInvariantIssueCase{"BackgroundManifestRegular",
-                                              ProfileMode::kRegular, false},
-                    PrivacyInvariantIssueCase{"BackgroundManifestIncognito",
-                                              ProfileMode::kIncognito, false}),
+    testing::Values(
+        PrivacyInvariantIssueCase{
+            "CurrentDocumentRegular", ProfileMode::kRegular, true,
+            kCurrentDocumentMalformedPage, kMalformedManifestPath,
+            "ManifestParsingError"},
+        PrivacyInvariantIssueCase{
+            "CurrentDocumentIncognito", ProfileMode::kIncognito, true,
+            kCurrentDocumentMalformedPage, kMalformedManifestPath,
+            "ManifestParsingError"},
+        PrivacyInvariantIssueCase{
+            "BackgroundManifestRegular", ProfileMode::kRegular, false,
+            "/simple.html", kMalformedManifestPath, "ManifestParsingError"},
+        PrivacyInvariantIssueCase{
+            "BackgroundManifestIncognito", ProfileMode::kIncognito, false,
+            "/simple.html", kMalformedManifestPath, "ManifestParsingError"},
+        PrivacyInvariantIssueCase{"CurrentDocumentNetworkRegular",
+                                  ProfileMode::kRegular, true,
+                                  kCurrentDocumentNetworkPage,
+                                  kNetworkManifestPath, "ManifestNetworkError"},
+        PrivacyInvariantIssueCase{"CurrentDocumentNetworkIncognito",
+                                  ProfileMode::kIncognito, true,
+                                  kCurrentDocumentNetworkPage,
+                                  kNetworkManifestPath, "ManifestNetworkError"},
+        PrivacyInvariantIssueCase{"BackgroundManifestNetworkRegular",
+                                  ProfileMode::kRegular, false, "/simple.html",
+                                  kNetworkManifestPath, "ManifestNetworkError"},
+        PrivacyInvariantIssueCase{"BackgroundManifestNetworkIncognito",
+                                  ProfileMode::kIncognito, false,
+                                  "/simple.html", kNetworkManifestPath,
+                                  "ManifestNetworkError"},
+        PrivacyInvariantIssueCase{"BackgroundManifestContentTypeRegular",
+                                  ProfileMode::kRegular, false, "/simple.html",
+                                  kInvalidContentTypeManifestPath,
+                                  "ManifestInvalidContentType"},
+        PrivacyInvariantIssueCase{
+            "BackgroundManifestContentTypeIncognito", ProfileMode::kIncognito,
+            false, "/simple.html", kInvalidContentTypeManifestPath,
+            "ManifestInvalidContentType"}),
     [](const testing::TestParamInfo<PrivacyInvariantIssueCase>& info) {
       return info.param.test_name;
     });
@@ -535,7 +754,13 @@ INSTANTIATE_TEST_SUITE_P(
         CrossOriginIssueCase{"BackgroundParsing", false, "/simple.html",
                              kMalformedManifestPath},
         CrossOriginIssueCase{"BackgroundMissingId", false, "/simple.html",
-                             kMissingIdManifestPath}),
+                             kMissingIdManifestPath},
+        CrossOriginIssueCase{"CurrentDocumentNetwork", true,
+                             kCurrentDocumentCrossOriginNetworkPage, nullptr},
+        CrossOriginIssueCase{"BackgroundNetwork", false, "/simple.html",
+                             kNetworkManifestPath},
+        CrossOriginIssueCase{"BackgroundContentType", false, "/simple.html",
+                             kInvalidContentTypeManifestPath}),
     [](const testing::TestParamInfo<CrossOriginIssueCase>& info) {
       return info.param.test_name;
     });

@@ -746,11 +746,16 @@ experimental domain Audits
 
   type WebInstallIssueReason extends string
     enum
+      # Legacy fallback when a more specific failure reason is unavailable.
       ManifestParsingOrNetworkError
       StartUrlInvalid
       ManifestMissingNameOrShortName
       ManifestMissingId
       NoManifest
+      ManifestNetworkError
+      ManifestParsingError
+      ManifestInvalidContentType
+      ManifestRedirectNotAllowed
 
   # This issue reports a failure involving a web app manifest used by a Web
   # Install operation.

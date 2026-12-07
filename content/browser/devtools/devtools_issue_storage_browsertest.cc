@@ -145,6 +145,59 @@ IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,
             protocol::Audits::WebInstallIssueReasonEnum::ManifestMissingId);
 }
 
+class WebInstallIssueStorageBrowserTest
+    : public DevToolsIssueStorageBrowserTest,
+      public testing::WithParamInterface<bool> {};
+
+IN_PROC_BROWSER_TEST_P(WebInstallIssueStorageBrowserTest,
+                       ReceivesManifestFailureDetails) {
+  ASSERT_TRUE(NavigateToURL(shell(), GURL("about:blank")));
+  const bool report_before_attach = GetParam();
+  if (!report_before_attach) {
+    Attach();
+    SendCommandSync("Audits.enable");
+  }
+
+  const struct {
+    blink::mojom::WebInstallIssueReason reason;
+    const char* protocol_reason;
+  } cases[] = {
+      {blink::mojom::WebInstallIssueReason::kManifestNetworkError,
+       protocol::Audits::WebInstallIssueReasonEnum::ManifestNetworkError},
+      {blink::mojom::WebInstallIssueReason::kManifestParsingError,
+       protocol::Audits::WebInstallIssueReasonEnum::ManifestParsingError},
+      {blink::mojom::WebInstallIssueReason::kManifestInvalidContentType,
+       protocol::Audits::WebInstallIssueReasonEnum::ManifestInvalidContentType},
+      {blink::mojom::WebInstallIssueReason::kManifestRedirectNotAllowed,
+       protocol::Audits::WebInstallIssueReasonEnum::ManifestRedirectNotAllowed},
+  };
+  const GURL manifest_url("https://example.com/manifest.json");
+  for (const auto& test_case : cases) {
+    ReportWebInstallIssue(main_frame_host(), manifest_url, test_case.reason);
+  }
+  if (report_before_attach) {
+    Attach();
+    SendCommandSync("Audits.enable");
+  }
+  for (const auto& test_case : cases) {
+    SCOPED_TRACE(test_case.protocol_reason);
+    base::DictValue notification =
+        WaitForNotification("Audits.issueAdded", true);
+    EXPECT_EQ(notification.FindStrByDottedPath("issue.code"),
+              protocol::Audits::InspectorIssueCodeEnum::WebInstallIssue);
+    EXPECT_EQ(notification.FindStrByDottedPath(
+                  "issue.details.webInstallIssueDetails.manifestUrl"),
+              manifest_url.spec());
+    EXPECT_EQ(notification.FindStrByDottedPath(
+                  "issue.details.webInstallIssueDetails.reason"),
+              test_case.protocol_reason);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebInstallIssueStorageBrowserTest,
+                         testing::Bool());
+
 IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,
                        DevToolsReceivesWebMCPToolRejectionIssueDetails) {
   EXPECT_TRUE(NavigateToURL(shell(), GURL("about:blank")));

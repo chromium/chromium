@@ -274,6 +274,10 @@ enum WebInstallIssueReason {
   kManifestMissingNameOrShortName,
   kManifestMissingId,
   kNoManifest,
+  kManifestNetworkError,
+  kManifestParsingError,
+  kManifestInvalidContentType,
+  kManifestRedirectNotAllowed,
 };
 
 struct WebInstallIssueDetails {

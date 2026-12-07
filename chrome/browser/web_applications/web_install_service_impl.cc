@@ -139,12 +139,11 @@ std::optional<blink::mojom::WebInstallIssueReason> GetIssueReasonForFetchError(
     WebInstallManifestFetchError error) {
   switch (error) {
     case WebInstallManifestFetchError::kDownloadFailed:
+      return blink::mojom::WebInstallIssueReason::kManifestNetworkError;
     case WebInstallManifestFetchError::kRedirected:
-    // TODO(crbug.com/575536637): Surface a new DevTools issue for invalid
-    // manifest content type.
+      return blink::mojom::WebInstallIssueReason::kManifestRedirectNotAllowed;
     case WebInstallManifestFetchError::kInvalidContentType:
-      return blink::mojom::WebInstallIssueReason::
-          kManifestParsingOrNetworkError;
+      return blink::mojom::WebInstallIssueReason::kManifestInvalidContentType;
   }
 }
 
@@ -152,8 +151,7 @@ std::optional<blink::mojom::WebInstallIssueReason> GetIssueReasonForParseError(
     ParseManifestError error) {
   switch (error) {
     case ParseManifestError::kEmptyOrInvalidManifest:
-      return blink::mojom::WebInstallIssueReason::
-          kManifestParsingOrNetworkError;
+      return blink::mojom::WebInstallIssueReason::kManifestParsingError;
     case ParseManifestError::kStartUrlInvalid:
       return blink::mojom::WebInstallIssueReason::kStartUrlInvalid;
     case ParseManifestError::kManifestMissingNameOrShortName:
@@ -165,9 +163,20 @@ std::optional<blink::mojom::WebInstallIssueReason> GetIssueReasonForParseError(
 }
 
 std::optional<blink::mojom::WebInstallIssueReason>
-GetIssueReasonForInstallabilityError(webapps::InstallableStatusCode error) {
+GetIssueReasonForInstallabilityError(
+    webapps::InstallableStatusCode error,
+    std::optional<blink::mojom::ManifestRequestResult>
+        manifest_request_result) {
   switch (error) {
     case webapps::InstallableStatusCode::MANIFEST_PARSING_OR_NETWORK_ERROR:
+      if (manifest_request_result ==
+          blink::mojom::ManifestRequestResult::kManifestFailedToFetch) {
+        return blink::mojom::WebInstallIssueReason::kManifestNetworkError;
+      }
+      if (manifest_request_result ==
+          blink::mojom::ManifestRequestResult::kManifestFailedToParse) {
+        return blink::mojom::WebInstallIssueReason::kManifestParsingError;
+      }
       return blink::mojom::WebInstallIssueReason::
           kManifestParsingOrNetworkError;
     case webapps::InstallableStatusCode::START_URL_NOT_VALID:
@@ -721,7 +730,8 @@ void WebInstallServiceImpl::OnDidCheckInstallabilityForCurrentDocumentInstall(
     std::optional<blink::Manifest> manifest,
     bool valid_manifest_for_web_app,
     webapps::InstallableStatusCode error_code,
-    std::optional<blink::mojom::ManifestRequestResult>) {
+    std::optional<blink::mojom::ManifestRequestResult>
+        manifest_request_result) {
   // Remove the data retriever from the set now that the callback has completed.
   if (data_retriever) {
     data_retrievers_.erase(data_retriever.get());
@@ -747,7 +757,8 @@ void WebInstallServiceImpl::OnDidCheckInstallabilityForCurrentDocumentInstall(
                    url::Origin::Create(*linked_manifest_url))) {
       // Linked-manifest failures are reported only for same-origin resources
       // with a corresponding public Issue reason.
-      if (auto reason = GetIssueReasonForInstallabilityError(error_code)) {
+      if (auto reason = GetIssueReasonForInstallabilityError(
+              error_code, manifest_request_result)) {
         ReportWebInstallIssue(render_frame_host(), linked_manifest_url,
                               *reason);
       }

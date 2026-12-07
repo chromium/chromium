@@ -430,6 +430,14 @@ protocol::Audits::WebInstallIssueReason WebInstallIssueReasonToProtocol(
       return WebInstallIssueReasonEnum::ManifestMissingId;
     case blink::mojom::WebInstallIssueReason::kNoManifest:
       return WebInstallIssueReasonEnum::NoManifest;
+    case blink::mojom::WebInstallIssueReason::kManifestNetworkError:
+      return WebInstallIssueReasonEnum::ManifestNetworkError;
+    case blink::mojom::WebInstallIssueReason::kManifestParsingError:
+      return WebInstallIssueReasonEnum::ManifestParsingError;
+    case blink::mojom::WebInstallIssueReason::kManifestInvalidContentType:
+      return WebInstallIssueReasonEnum::ManifestInvalidContentType;
+    case blink::mojom::WebInstallIssueReason::kManifestRedirectNotAllowed:
+      return WebInstallIssueReasonEnum::ManifestRedirectNotAllowed;
   }
   NOTREACHED();
 }
