@@ -104,6 +104,7 @@ public class FakeIdentityManager implements IdentityManager {
                     if (mRefreshTokensLoadingState == RefreshTokensLoadingState.SUCCEEDED) {
                         notifyObservers(
                                 observer -> observer.onRefreshTokenUpdatedForAccount(accountInfo));
+                        notifyObservers(Observer::onEndBatchOfRefreshTokenStateChanges);
                     }
                     if (!mIsOnExtendedAccountInfoUpdatedBlocked) {
                         notifyObservers(
@@ -145,6 +146,7 @@ public class FakeIdentityManager implements IdentityManager {
                     if (mRefreshTokensLoadingState == RefreshTokensLoadingState.SUCCEEDED) {
                         notifyObservers(
                                 observer -> observer.onRefreshTokenRemovedForAccount(accountId));
+                        notifyObservers(Observer::onEndBatchOfRefreshTokenStateChanges);
                     }
                     if (!mIsOnExtendedAccountInfoUpdatedBlocked && removedAccountInfo != null) {
                         notifyObservers(
@@ -180,6 +182,9 @@ public class FakeIdentityManager implements IdentityManager {
                         notifyObservers(
                                 observer ->
                                         observer.onRefreshTokensLoaded(mRefreshTokensLoadingState));
+                        if (mRefreshTokensLoadingState == RefreshTokensLoadingState.SUCCEEDED) {
+                            notifyObservers(Observer::onEndBatchOfRefreshTokenStateChanges);
+                        }
                     }
                 });
     }

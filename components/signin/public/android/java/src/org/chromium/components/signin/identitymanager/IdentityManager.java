@@ -58,6 +58,9 @@ public interface IdentityManager {
         /** Called when the given account is removed. */
         default void onRefreshTokenRemovedForAccount(CoreAccountId accountId) {}
 
+        /** Called after a batch of refresh token state changes is completed. */
+        default void onEndBatchOfRefreshTokenStateChanges() {}
+
         /**
          * Called for all types of changes to the primary account such as - primary account
          * set/cleared or sync consent granted/revoked in C++.

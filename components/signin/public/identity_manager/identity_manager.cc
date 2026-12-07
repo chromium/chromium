@@ -699,6 +699,12 @@ void IdentityManager::OnEndBatchChanges() {
   for (auto& observer : observer_list_) {
     observer.OnEndBatchOfRefreshTokenStateChanges();
   }
+#if BUILDFLAG(IS_ANDROID)
+  if (java_identity_manager_) {
+    Java_IdentityManagerImpl_onEndBatchOfRefreshTokenStateChanges(
+        base::android::AttachCurrentThread(), java_identity_manager_);
+  }
+#endif
 }
 
 void IdentityManager::OnAuthErrorChanged(

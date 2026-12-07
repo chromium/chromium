@@ -200,6 +200,14 @@ public class IdentityManagerImpl implements IdentityManager {
         }
     }
 
+    /** Called after a batch of refresh token state changes is completed. */
+    @CalledByNative
+    private void onEndBatchOfRefreshTokenStateChanges() {
+        for (Observer observer : mObservers) {
+            observer.onEndBatchOfRefreshTokenStateChanges();
+        }
+    }
+
     @CalledByNative
     private void onAccountsCookieDeletedByUserAction() {
         for (Observer observer : mObservers) {
