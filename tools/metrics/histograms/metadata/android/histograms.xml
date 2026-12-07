@@ -2888,6 +2888,44 @@ chromium-metrics-reviews@google.com.
   <token key="UpdateType" variants="HandoffEnableTrigger"/>
 </histogram>
 
+<histogram name="Android.Handoff.FormPropagation.ExtractionOutcome"
+    enum="HandoffFormExtractionOutcome" expires_after="2027-12-02">
+  <owner>zheliooo@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <summary>
+    Records the outcome of extracting form field data on the sending device when
+    the OS requests Handoff activity data on a non-Incognito HTTP/HTTPS tab with
+    a live WebContents and form field propagation enabled (whether a populatable
+    PageContext payload was attached, or omitted due to empty form data, a
+    committed-URL mismatch, or exceeding the 4 KB payload cap).
+  </summary>
+</histogram>
+
+<histogram name="Android.Handoff.FormPropagation.PayloadSizeBytes"
+    units="bytes" expires_after="2027-12-02">
+  <owner>zheliooo@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <summary>
+    Records the pre-cap byte size of the serialized PageContext protobuf on the
+    sending device when the OS requests Handoff data on a non-Incognito
+    HTTP/HTTPS tab with form field propagation enabled and non-empty form fields
+    were extracted (including payloads that exceed the 4 KB cap before they are
+    dropped).
+  </summary>
+</histogram>
+
+<histogram name="Android.Handoff.FormPropagation.ReceivedWithPageContext"
+    enum="Boolean" expires_after="2027-12-02">
+  <owner>zheliooo@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <summary>
+    Records whether a valid incoming Handoff intent on the receiving device
+    contains a valid, trusted PageContext payload for form field restoration.
+    Recorded when a new tab is opened for a Handoff intent with form field
+    propagation enabled.
+  </summary>
+</histogram>
+
 <histogram name="Android.Handoff.ScrollPosition.AttachmentStatus"
     enum="HandoffScrollAttachmentStatus" expires_after="2027-03-28">
   <owner>zheliooo@google.com</owner>

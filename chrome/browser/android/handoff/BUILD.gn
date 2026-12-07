@@ -10,6 +10,7 @@ source_set("handoff") {
     "handoff_bridge.h",
   ]
   deps = [
+    "//base",
     "//chrome/android:chrome_jni_headers",
     "//chrome/browser/send_tab_to_self",
     "//components/send_tab_to_self",
@@ -25,6 +26,7 @@ source_set("unit_tests") {
   sources = [ "handoff_bridge_unittest.cc" ]
   deps = [
     ":handoff",
+    "//base/test:test_support",
     "//chrome/browser/profiles:profile",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_profile",

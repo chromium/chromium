@@ -14,6 +14,24 @@ class WebContents;
 
 namespace handoff {
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(HandoffFormExtractionOutcome)
+enum class HandoffFormExtractionOutcome {
+  // Non-empty form field data was extracted and serialized within the 4 KB
+  // limit.
+  kPopulatable = 0,
+  // No user-edited or autofilled form fields were present on the page.
+  kEmptyFormData = 1,
+  // Committed URL did not match the visible URL (e.g. navigation in flight).
+  kUrlMismatch = 2,
+  // Serialized PageContext exceeded the 4 KB limit and was omitted.
+  kExceedsMaxPayloadSize = 3,
+  kMaxValue = kExceedsMaxPayloadSize,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:HandoffFormExtractionOutcome)
+
 // Extracts user-modified or autofilled form fields from `web_contents` and
 // serializes them into a `sync_pb::PageContext` byte vector whose URL is the
 // committed URL without its fragment. Returns an empty vector if `web_contents`

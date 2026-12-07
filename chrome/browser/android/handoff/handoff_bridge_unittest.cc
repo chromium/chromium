@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
@@ -38,6 +39,11 @@
 
 namespace handoff {
 namespace {
+
+constexpr char kExtractionOutcomeHistogram[] =
+    "Android.Handoff.FormPropagation.ExtractionOutcome";
+constexpr char kPayloadSizeHistogram[] =
+    "Android.Handoff.FormPropagation.PayloadSizeBytes";
 
 class HandoffBridgeTest : public ChromeRenderViewHostTestHarness {
  protected:
@@ -97,7 +103,12 @@ class HandoffBridgeTest : public ChromeRenderViewHostTestHarness {
 };
 
 TEST_F(HandoffBridgeTest, NullAndOffTheRecordWebContentsReturnEmpty) {
-  EXPECT_TRUE(ExtractPageContext(nullptr).empty());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(ExtractPageContext(nullptr).empty());
+    histogram_tester.ExpectTotalCount(kExtractionOutcomeHistogram, 0);
+    histogram_tester.ExpectTotalCount(kPayloadSizeHistogram, 0);
+  }
 
   const GURL kUrl("https://www.example.com/form");
   ASSERT_NO_FATAL_FAILURE(NavigateAndCommitWithClientUrl(web_contents(), kUrl));
@@ -116,37 +127,96 @@ TEST_F(HandoffBridgeTest, NullAndOffTheRecordWebContentsReturnEmpty) {
   ASSERT_NO_FATAL_FAILURE(AddUserEditedField(otr_web_contents.get(), kUrl,
                                              u"email", u"alice@example.com"));
 
-  EXPECT_TRUE(ExtractPageContext(otr_web_contents.get()).empty());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(ExtractPageContext(otr_web_contents.get()).empty());
+    histogram_tester.ExpectTotalCount(kExtractionOutcomeHistogram, 0);
+    histogram_tester.ExpectTotalCount(kPayloadSizeHistogram, 0);
+  }
 }
 
 TEST_F(HandoffBridgeTest, InvalidUrlAndPendingNavigationReturnEmpty) {
-  // 1. Non-HTTP(S) URL directly exercises SendTabToSelfEntry::IsValidUrl.
+  // 1. Initial pending HTTPS navigation (empty committed URL) records
+  // kUrlMismatch.
+  auto initial_navigation =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          GURL("https://www.example.com/initial"), web_contents());
+  initial_navigation->Start();
+  ASSERT_TRUE(web_contents()->GetLastCommittedURL().is_empty());
+  ASSERT_NE(web_contents()->GetLastCommittedURL(),
+            web_contents()->GetVisibleURL());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+    histogram_tester.ExpectUniqueSample(
+        kExtractionOutcomeHistogram, HandoffFormExtractionOutcome::kUrlMismatch,
+        1);
+    histogram_tester.ExpectTotalCount(kPayloadSizeHistogram, 0);
+  }
+
+  // 2. Non-HTTP(S) URL directly exercises SendTabToSelfEntry::IsValidUrl.
   const GURL kChromeUrl("chrome://version");
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndCommitWithClientUrl(web_contents(), kChromeUrl));
   ASSERT_NO_FATAL_FAILURE(AddUserEditedField(web_contents(), kChromeUrl,
                                              u"email", u"alice@example.com"));
-  EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+    histogram_tester.ExpectTotalCount(kExtractionOutcomeHistogram, 0);
+    histogram_tester.ExpectTotalCount(kPayloadSizeHistogram, 0);
+  }
 
-  // 2. Valid HTTPS URL succeeds until a pending navigation makes
+  // 3. Valid HTTPS URL succeeds until a pending navigation makes
   // GetVisibleURL() != GetLastCommittedURL().
   const GURL kHttpsUrl("https://www.example.com/form");
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndCommitWithClientUrl(web_contents(), kHttpsUrl));
   ASSERT_NO_FATAL_FAILURE(AddUserEditedField(web_contents(), kHttpsUrl,
                                              u"email", u"alice@example.com"));
-  ASSERT_FALSE(ExtractPageContext(web_contents()).empty());
+  {
+    base::HistogramTester histogram_tester;
+    std::vector<uint8_t> bytes = ExtractPageContext(web_contents());
+    ASSERT_FALSE(bytes.empty());
+    histogram_tester.ExpectUniqueSample(
+        kExtractionOutcomeHistogram, HandoffFormExtractionOutcome::kPopulatable,
+        1);
+    histogram_tester.ExpectUniqueSample(kPayloadSizeHistogram, bytes.size(), 1);
+  }
 
+  // 4. Pending navigation to a non-HTTP(S) URL does not record kUrlMismatch.
+  auto non_http_navigation =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          GURL("chrome://dino/"), web_contents());
+  non_http_navigation->Start();
+  ASSERT_NE(web_contents()->GetLastCommittedURL(),
+            web_contents()->GetVisibleURL());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+    histogram_tester.ExpectTotalCount(kExtractionOutcomeHistogram, 0);
+    histogram_tester.ExpectTotalCount(kPayloadSizeHistogram, 0);
+  }
+
+  // 5. Pending navigation to another HTTPS URL records kUrlMismatch.
   auto pending_navigation =
       content::NavigationSimulator::CreateBrowserInitiated(
           GURL("https://other.example.com/"), web_contents());
   pending_navigation->Start();
   ASSERT_NE(web_contents()->GetLastCommittedURL(),
             web_contents()->GetVisibleURL());
-  EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+    histogram_tester.ExpectUniqueSample(
+        kExtractionOutcomeHistogram, HandoffFormExtractionOutcome::kUrlMismatch,
+        1);
+    histogram_tester.ExpectTotalCount(kPayloadSizeHistogram, 0);
+  }
 }
 
 TEST_F(HandoffBridgeTest, EmptyOrUninteractedFieldsReturnEmpty) {
+  base::HistogramTester histogram_tester;
   const GURL kUrl("https://www.example.com/form");
   ASSERT_NO_FATAL_FAILURE(NavigateAndCommitWithClientUrl(web_contents(), kUrl));
   EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
@@ -167,6 +237,11 @@ TEST_F(HandoffBridgeTest, EmptyOrUninteractedFieldsReturnEmpty) {
   ASSERT_NO_FATAL_FAILURE(
       AddUserEditedField(web_contents(), kUrl, u"empty_field", u""));
   EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+
+  histogram_tester.ExpectUniqueSample(
+      kExtractionOutcomeHistogram, HandoffFormExtractionOutcome::kEmptyFormData,
+      3);
+  histogram_tester.ExpectTotalCount(kPayloadSizeHistogram, 0);
 }
 
 TEST_F(HandoffBridgeTest, ContextUrlDropsFragment) {
@@ -219,8 +294,16 @@ TEST_F(HandoffBridgeTest, EnforcesMaxPageContextSizeBoundary) {
   ASSERT_NO_FATAL_FAILURE(
       AddUserEditedField(web_contents(), kExact4096Url, u"bio",
                          std::u16string(exact_value_len, u'a')));
-  EXPECT_EQ(send_tab_to_self::kMaxPageContextSizeBytes,
-            ExtractPageContext(web_contents()).size());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_EQ(send_tab_to_self::kMaxPageContextSizeBytes,
+              ExtractPageContext(web_contents()).size());
+    histogram_tester.ExpectUniqueSample(
+        kExtractionOutcomeHistogram, HandoffFormExtractionOutcome::kPopulatable,
+        1);
+    histogram_tester.ExpectUniqueSample(
+        kPayloadSizeHistogram, send_tab_to_self::kMaxPageContextSizeBytes, 1);
+  }
 
   const GURL kExact4097Url("https://www.example.com/size2");
   ASSERT_NO_FATAL_FAILURE(
@@ -229,7 +312,16 @@ TEST_F(HandoffBridgeTest, EnforcesMaxPageContextSizeBoundary) {
   ASSERT_NO_FATAL_FAILURE(
       AddUserEditedField(web_contents(), kExact4097Url, u"bio",
                          std::u16string(exact_value_len + 1, u'a')));
-  EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(ExtractPageContext(web_contents()).empty());
+    histogram_tester.ExpectUniqueSample(
+        kExtractionOutcomeHistogram,
+        HandoffFormExtractionOutcome::kExceedsMaxPayloadSize, 1);
+    histogram_tester.ExpectUniqueSample(
+        kPayloadSizeHistogram, send_tab_to_self::kMaxPageContextSizeBytes + 1,
+        1);
+  }
 }
 
 }  // namespace

@@ -1795,6 +1795,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/GroupWindowState.java:GroupWindowState) -->
 
+<!-- LINT.IfChange(HandoffFormExtractionOutcome) -->
+
+<enum name="HandoffFormExtractionOutcome">
+  <int value="0" label="Populatable"/>
+  <int value="1" label="Empty form data"/>
+  <int value="2" label="URL mismatch"/>
+  <int value="3" label="Exceeds max payload size"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/android/handoff/handoff_bridge.h:HandoffFormExtractionOutcome) -->
+
 <!-- LINT.IfChange(HandoffScrollAttachmentStatus) -->
 
 <enum name="HandoffScrollAttachmentStatus">

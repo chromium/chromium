@@ -11,6 +11,7 @@ import android.provider.Browser;
 import android.text.TextUtils;
 
 import org.chromium.base.IntentUtils;
+import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
@@ -41,13 +42,11 @@ class HandoffFormDelegate implements HandoffRetentionDelegate {
     }
 
     /**
-     * Extracts and unconditionally scrubs {@link IntentHandler#EXTRA_HANDOFF_TRUST_TOKEN} and
-     * {@link IntentHandler#EXTRA_HANDOFF_PAGE_CONTEXT} from {@code intent}, then populates {@code
-     * resultTab} via {@link PageContextBridge#fillWebContents} if the trust token is self-trusted
-     * and all preconditions hold (non-null regular tab, SDK >= {@link
-     * HandoffUtils#HANDOFF_SDK_VERSION}, {@link Browser#EXTRA_CREATE_NEW_TAB} with {@link
-     * TabOpenType#OPEN_NEW_TAB}, allowed by policy, HTTP/HTTPS URL matching {@link
-     * IntentHandler#EXTRA_HANDOFF_URL}, and feature flags enabled). Binds to the fragment-free URL.
+     * For a Handoff launch that opens a new regular tab and passes the SDK, policy, URL, and
+     * feature checks, records whether it carried trusted PageContext and, if so, fills {@code
+     * resultTab} via {@link PageContextBridge#fillWebContents}. Always scrubs {@link
+     * IntentHandler#EXTRA_HANDOFF_TRUST_TOKEN} and {@link IntentHandler#EXTRA_HANDOFF_PAGE_CONTEXT}
+     * from {@code intent}.
      *
      * @param resultTab The newly opened tab to populate, or null if no tab was created.
      * @param intent The incoming launch intent carrying any Handoff extras.
@@ -55,41 +54,55 @@ class HandoffFormDelegate implements HandoffRetentionDelegate {
      */
     static void maybeFillHandoffFormFields(
             @Nullable Tab resultTab, Intent intent, LoadUrlParams loadUrlParams) {
-        // 1. Extract and immediately scrub the trust token and PageContext extras so they cannot
-        // replay across tab restoration or subsequent navigations.
-        Parcelable rawTrustToken =
-                IntentUtils.safeGetParcelableExtra(intent, IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN);
-        IntentUtils.safeRemoveExtra(intent, IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN);
-        boolean isTrustedHandoff =
-                rawTrustToken instanceof Intent trustToken
-                        && IntentUtils.isTrustedIntentFromSelf(trustToken);
-        byte[] pageContext = isTrustedHandoff ? IntentHandler.getHandoffPageContext(intent) : null;
-        IntentUtils.safeRemoveExtra(intent, IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
+        try {
+            // 1. Verify the Handoff intent, tab, SDK level, new-tab extra, and policy.
+            if (resultTab == null
+                    || resultTab.isOffTheRecord()
+                    || !IntentHandler.isIntentFromHandoff(intent)
+                    || Build.VERSION.SDK_INT < HandoffUtils.HANDOFF_SDK_VERSION
+                    || !IntentUtils.safeGetBooleanExtra(intent, Browser.EXTRA_CREATE_NEW_TAB, false)
+                    || IntentHandler.getTabOpenType(intent) != TabOpenType.OPEN_NEW_TAB
+                    || HandoffUtils.isDisallowedByPolicy(resultTab.getContext())) {
+                return;
+            }
 
-        // 2. Verify the trusted PageContext, tab, SDK level, new-tab extra, and policy.
-        if (pageContext == null
-                || resultTab == null
-                || resultTab.isOffTheRecord()
-                || Build.VERSION.SDK_INT < HandoffUtils.HANDOFF_SDK_VERSION
-                || !IntentUtils.safeGetBooleanExtra(intent, Browser.EXTRA_CREATE_NEW_TAB, false)
-                || IntentHandler.getTabOpenType(intent) != TabOpenType.OPEN_NEW_TAB
-                || HandoffUtils.isDisallowedByPolicy(resultTab.getContext())) {
-            return;
+            // 2. Verify the loaded URL matches EXTRA_HANDOFF_URL before querying feature flags so
+            // unrelated navigations do not prematurely activate Finch trials.
+            String handoffUrl =
+                    IntentUtils.safeGetStringExtra(intent, IntentHandler.EXTRA_HANDOFF_URL);
+            if (handoffUrl == null
+                    || !TextUtils.equals(loadUrlParams.getUrl(), handoffUrl.trim())
+                    || !UrlUtilities.isHttpOrHttps(loadUrlParams.getUrl())
+                    || !ChromeFeatureList.isEnabled(ChromeFeatureList.CROSS_DEVICE_TASK_HANDOFF)
+                    || !ChromeFeatureList.sCrossDeviceTaskHandoffPropagateFormFields.isEnabled()) {
+                return;
+            }
+
+            // 3. LaunchIntentDispatcher only attaches a self-trusted token to form payloads that
+            // arrive through permission-gated HandoffIntentDispatcher, so URL and scroll Handoffs
+            // (and forged launches) record false here.
+            Parcelable rawTrustToken =
+                    IntentUtils.safeGetParcelableExtra(
+                            intent, IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN);
+            boolean hasTrustedFormToken =
+                    rawTrustToken instanceof Intent trustToken
+                            && IntentUtils.isTrustedIntentFromSelf(trustToken);
+            byte[] pageContext =
+                    hasTrustedFormToken ? IntentHandler.getHandoffPageContext(intent) : null;
+            RecordHistogram.recordBooleanHistogram(
+                    "Android.Handoff.FormPropagation.ReceivedWithPageContext", pageContext != null);
+            if (pageContext == null) {
+                return;
+            }
+
+            // 4. PageContext binds to the document URL, so drop the fragment before filling.
+            PageContextBridge.fillWebContents(
+                    resultTab, pageContext, loadUrlParams.getUrl().split("#", 2)[0]);
+        } finally {
+            // Always scrub so the token and form data cannot replay across tab restoration or
+            // subsequent navigations.
+            IntentUtils.safeRemoveExtra(intent, IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN);
+            IntentUtils.safeRemoveExtra(intent, IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
         }
-
-        // 3. Verify the loaded URL matches EXTRA_HANDOFF_URL before querying feature flags so
-        // unrelated navigations do not prematurely activate Finch trials.
-        String handoffUrl = IntentUtils.safeGetStringExtra(intent, IntentHandler.EXTRA_HANDOFF_URL);
-        if (handoffUrl == null
-                || !TextUtils.equals(loadUrlParams.getUrl(), handoffUrl.trim())
-                || !UrlUtilities.isHttpOrHttps(loadUrlParams.getUrl())
-                || !ChromeFeatureList.isEnabled(ChromeFeatureList.CROSS_DEVICE_TASK_HANDOFF)
-                || !ChromeFeatureList.sCrossDeviceTaskHandoffPropagateFormFields.isEnabled()) {
-            return;
-        }
-
-        // 4. PageContext binds to the document URL, so drop the fragment before filling.
-        PageContextBridge.fillWebContents(
-                resultTab, pageContext, loadUrlParams.getUrl().split("#", 2)[0]);
     }
 }

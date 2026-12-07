@@ -826,8 +826,13 @@ public class HandoffControllerUnitTest {
         String url = FORM_URL + "?#sec:~:text=hello%20world";
         Intent intent = createTrustedHandoffIntent(url);
 
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.Handoff.FormPropagation.ReceivedWithPageContext", true);
+
         HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(url));
 
+        histogramWatcher.assertExpected();
         verify(mPageContextBridgeJni)
                 .fillWebContents(
                         eq(mWebContents),
@@ -836,13 +841,41 @@ public class HandoffControllerUnitTest {
         assertFalse(intent.hasExtra(IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN));
         assertFalse(intent.hasExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT));
 
-        // Replaying the same Intent after scrubbing must not fill again.
+        // Replaying the same Intent after scrubbing must not fill again. Checked after
+        // histogramWatcher because production does not replay scrubbed Handoff intents through
+        // processUrlViewIntent.
         HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(url));
         verify(mPageContextBridgeJni, times(1)).fillWebContents(any(), any(), any());
     }
 
     @Test
-    public void testMaybeRestoreHandoffState_UntrustedIntent_DoesNotFillAndRemovesExtras() {
+    public void testMaybeRestoreHandoffState_WithoutPageContext_RecordsFalseAndDoesNotFill() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        Intent intent = createHandoffIntent(FORM_URL);
+        intent.removeExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
+
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.Handoff.FormPropagation.ReceivedWithPageContext", false);
+
+        HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(FORM_URL));
+
+        histogramWatcher.assertExpected();
+        verify(mPageContextBridgeJni, never()).fillWebContents(any(), any(), any());
+        verify(mTab, never()).addObserver(any());
+    }
+
+    @Test
+    public void testMaybeRestoreHandoffState_NonHandoffIntent_DoesNotRecordOrFill() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        Intent intent = createHandoffIntent(FORM_URL);
+        intent.removeExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF);
+        intent.removeExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
+    }
+
+    @Test
+    public void testMaybeRestoreHandoffState_UntrustedIntent_RecordsFalseAndDoesNotFill() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent[] untrustedIntents = {
             // 1. Missing EXTRA_HANDOFF_TRUST_TOKEN (e.g. direct launch of ChromeTabbedActivity).
@@ -857,18 +890,23 @@ public class HandoffControllerUnitTest {
                             Uri.parse("https://evil.example")),
         };
         for (Intent intent : untrustedIntents) {
+            var histogramWatcher =
+                    HistogramWatcher.newSingleRecordWatcher(
+                            "Android.Handoff.FormPropagation.ReceivedWithPageContext", false);
             HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(FORM_URL));
-            assertNotFilledAndExtrasRemoved(intent);
+            histogramWatcher.assertExpected();
+            assertFalse(intent.hasExtra(IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN));
+            assertFalse(intent.hasExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT));
         }
+        verify(mPageContextBridgeJni, never()).fillWebContents(any(), any(), any());
+        verify(mTab, never()).addObserver(any());
     }
 
     @Test
     public void testMaybeRestoreHandoffState_UrlMismatch_DoesNotFillAndRemovesExtra() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
-        HandoffController.maybeRestoreHandoffState(
-                mTab, intent, new LoadUrlParams("https://evil.example/phish"));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, "https://evil.example/phish");
     }
 
     @Test
@@ -876,8 +914,7 @@ public class HandoffControllerUnitTest {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mTab.isOffTheRecord()).thenReturn(true);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
-        HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(FORM_URL));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
     }
 
     @Test
@@ -886,8 +923,7 @@ public class HandoffControllerUnitTest {
             testMaybeRestoreHandoffState_PropagateFormFieldsDisabled_DoesNotFillAndRemovesExtra() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
-        HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(FORM_URL));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
     }
 
     @Test
@@ -895,8 +931,7 @@ public class HandoffControllerUnitTest {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         disallowHandoffByPolicy();
         Intent intent = createTrustedHandoffIntent(FORM_URL);
-        HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(FORM_URL));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
     }
 
     @Test
@@ -904,15 +939,13 @@ public class HandoffControllerUnitTest {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         intent.removeExtra(Browser.EXTRA_CREATE_NEW_TAB);
-        HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(FORM_URL));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
     }
 
     @Test
     public void testMaybeRestoreHandoffState_NullTab_DoesNotThrowAndRemovesExtras() {
         Intent intent = createTrustedHandoffIntent(FORM_URL);
-        HandoffController.maybeRestoreHandoffState(null, intent, new LoadUrlParams(FORM_URL));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(null, intent, FORM_URL);
     }
 
     @Test
@@ -920,8 +953,7 @@ public class HandoffControllerUnitTest {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         intent.putExtra(WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, true);
-        HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(FORM_URL));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
     }
 
     @Test
@@ -929,8 +961,7 @@ public class HandoffControllerUnitTest {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         String fileUrl = "file:///etc/passwd";
         Intent intent = createTrustedHandoffIntent(fileUrl);
-        HandoffController.maybeRestoreHandoffState(mTab, intent, new LoadUrlParams(fileUrl));
-        assertNotFilledAndExtrasRemoved(intent);
+        assertRestoreSkippedAndExtrasRemoved(mTab, intent, fileUrl);
     }
 
     private static Intent createHandoffIntent(String url) {
@@ -949,7 +980,14 @@ public class HandoffControllerUnitTest {
                 .putExtra(IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN, trustToken);
     }
 
-    private void assertNotFilledAndExtrasRemoved(Intent intent) {
+    private void assertRestoreSkippedAndExtrasRemoved(
+            @Nullable Tab tab, Intent intent, String url) {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.Handoff.FormPropagation.ReceivedWithPageContext")
+                        .build();
+        HandoffController.maybeRestoreHandoffState(tab, intent, new LoadUrlParams(url));
+        histogramWatcher.assertExpected();
         verify(mPageContextBridgeJni, never()).fillWebContents(any(), any(), any());
         verify(mTab, never()).addObserver(any());
         assertFalse(intent.hasExtra(IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN));
