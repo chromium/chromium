@@ -1018,6 +1018,18 @@ void BindMidiSessionProvider(
     mojo::PendingReceiver<midi::mojom::MidiSessionProvider> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 
+  if (!host->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kMidiFeature)) {
+    if (base::FeatureList::IsEnabled(
+            features::kMidiPermissionsPolicyBadMessage)) {
+      bad_message::ReceivedBadMessage(
+          host->GetProcess(),
+          bad_message::BadMessageReason::
+              BIBI_BIND_MIDI_SESSION_PROVIDER_BLOCKED_BY_PERMISSIONS_POLICY);
+    }
+    return;
+  }
+
   BrowserContext* browser_context = host->GetBrowserContext();
   PermissionController* permission_controller =
       browser_context->GetPermissionController();

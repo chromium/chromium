@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/task/single_thread_task_runner.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/permissions/permission.mojom-blink.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom-blink.h"
@@ -22,6 +23,7 @@
 #include "third_party/blink/renderer/modules/permissions/permission_utils.h"
 #include "third_party/blink/renderer/modules/webmidi/midi_access.h"
 #include "third_party/blink/renderer/modules/webmidi/midi_port.h"
+#include "third_party/blink/renderer/modules/webmidi/navigator_web_midi.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
 namespace blink {
@@ -140,6 +142,18 @@ void MIDIAccessInitializer::StartSession() {
 void MIDIAccessInitializer::OnPermissionRequestResult(
     mojom::blink::PermissionStatusWithDetailsPtr status) {
   permission_service_.reset();
+  ExecutionContext* context = resolver_->GetExecutionContext();
+  if (!context) {
+    return;
+  }
+  // The policy may have changed while the permission request was pending.
+  if (!context->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kMidiFeature)) {
+    resolver_->RejectWithDOMException(
+        DOMExceptionCode::kSecurityError,
+        NavigatorWebMIDI::kFeaturePolicyErrorMessage);
+    return;
+  }
   if (status->status == mojom::blink::PermissionStatus::GRANTED) {
     // After `OnPermissionRequestResult` returns there is nothing retaining the
     // object.  Use `self_keep_alive_` to prevent it from being garbage

@@ -1985,6 +1985,7 @@ test("content_browsertests") {
     "//media:test_support",
     "//media/capture:test_support",
     "//media/midi",
+    "//media/midi:mojo",
     "//media/mojo/mojom",
     "//media/webrtc",
     "//mojo/core/embedder",
