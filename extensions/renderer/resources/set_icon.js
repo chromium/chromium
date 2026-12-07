@@ -24,7 +24,7 @@ function loadImagePathForServiceWorker(path, callback, failureCallback) {
 
   let imageDataPromise = $Promise.then(imagePromise, (image) => {
     var canvas = new OffscreenCanvas(image.width, image.height);
-    var canvasContext = canvas.getContext('2d');
+    var canvasContext = canvas.getContext('2d', {willReadFrequently: true});
     canvasContext.clearRect(0, 0, canvas.width, canvas.height);
     canvasContext.drawImage(image, 0, 0, canvas.width, canvas.height);
     var imageData = canvasContext.getImageData(0, 0, canvas.width,
@@ -51,7 +51,7 @@ function loadImagePathForNonServiceWorker(path, callback, failureCallback) {
       const canvas = document.createElement('canvas');
       canvas.width = imageSource.width;
       canvas.height = imageSource.height;
-      const canvasContext = canvas.getContext('2d');
+      const canvasContext = canvas.getContext('2d', {willReadFrequently: true});
       canvasContext.clearRect(0, 0, canvas.width, canvas.height);
       canvasContext.drawImage(imageSource, 0, 0, canvas.width, canvas.height);
       const imageData =
