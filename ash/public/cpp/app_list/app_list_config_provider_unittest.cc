@@ -5,14 +5,16 @@
 #include "ash/public/cpp/app_list/app_list_config_provider.h"
 
 #include <algorithm>
-#include <string>
+#include <cmath>
+#include <memory>
+#include <set>
 #include <vector>
 
-#include "ash/constants/ash_features.h"
 #include "ash/public/cpp/app_list/app_list_config.h"
-#include "ash/public/cpp/app_list/app_list_features.h"
-#include "base/test/scoped_feature_list.h"
+#include "ash/public/cpp/app_list/app_list_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/font_list.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace ash {
 

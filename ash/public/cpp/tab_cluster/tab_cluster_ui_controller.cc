@@ -5,8 +5,11 @@
 #include "ash/public/cpp/tab_cluster/tab_cluster_ui_controller.h"
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 
 #include "ash/public/cpp/tab_cluster/tab_cluster_ui_item.h"
+#include "base/check.h"
 
 namespace ash {
 

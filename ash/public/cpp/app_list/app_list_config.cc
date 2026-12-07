@@ -4,14 +4,13 @@
 
 #include "ash/public/cpp/app_list/app_list_config.h"
 
-#include <algorithm>
+#include <cmath>
 
-#include "ash/constants/ash_features.h"
-#include "ash/public/cpp/app_list/app_list_config_provider.h"
 #include "ash/public/cpp/app_list/app_list_types.h"
-#include "base/check.h"
-#include "base/no_destructor.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/gfx/font.h"
+#include "ui/gfx/font_list.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace ash {
 

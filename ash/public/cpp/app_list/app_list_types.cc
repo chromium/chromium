@@ -4,16 +4,19 @@
 
 #include "ash/public/cpp/app_list/app_list_types.h"
 
+#include <cstdint>
+#include <ostream>
 #include <string>
 #include <utility>
 
 #include "ash/resources/vector_icons/vector_icons.h"
-#include "base/check.h"
+#include "base/check_op.h"
 #include "base/files/file.h"
 #include "base/functional/callback.h"
 #include "base/task/thread_pool.h"
-#include "build/branding_buildflags.h"
 #include "components/sync/protocol/app_list_specifics.pb.h"
+#include "ui/base/models/image_model.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace ash {
 

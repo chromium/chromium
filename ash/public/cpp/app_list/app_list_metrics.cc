@@ -4,9 +4,11 @@
 
 #include "ash/public/cpp/app_list/app_list_metrics.h"
 
+#include <algorithm>
 #include <string_view>
 
 #include "ash/public/cpp/app_list/app_list_types.h"
+#include "base/check.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
