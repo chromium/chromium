@@ -14,10 +14,8 @@
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
-#include "base/rand_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/typed_macros.h"
 #include "cc/base/histograms.h"
@@ -287,7 +285,6 @@ bool LayerTreeImpl::BeginFrame(
     viz::CompositorFrame& out_frame,
     base::flat_set<viz::ResourceId>& out_resource_ids,
     viz::HitTestRegionList& out_hit_test_region_list) {
-  base::ElapsedTimer timer;
   if (begin_frame_not_needed_count_ + begin_frame_processed_count_ +
           begin_frame_produced_count_ >=
       100) {
@@ -329,11 +326,6 @@ bool LayerTreeImpl::BeginFrame(
   UpdateNeedsBeginFrame();
 
   ++begin_frame_produced_count_;
-  if (base::ShouldRecordSubsampledMetric(0.01)) {
-    UMA_HISTOGRAM_CUSTOM_MICROSECONDS_TIMES(
-        "Compositing.Browser.BeginFrame.Produced.Duration.Subsampled",
-        timer.Elapsed(), base::Microseconds(1), base::Milliseconds(30), 50);
-  }
   return true;
 }
 

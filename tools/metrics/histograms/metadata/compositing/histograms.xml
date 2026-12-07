@@ -146,19 +146,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Compositing.Browser.BeginFrame.Produced.Duration.Subsampled"
-    units="microseconds" expires_after="2027-01-17">
-  <owner>acondor@chromium.org</owner>
-  <owner>clank-performance-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Records the duration of LayerTreeImpl::BeginFrame on cc/slim, when the frame
-    is produced. Subsampled to 1/100.
-
-    Only reported on systems which have high resolution timers.
-  </summary>
-</histogram>
-
 <histogram name="Compositing.Browser.LayersUpdateTime" units="microseconds"
     expires_after="2027-04-04">
   <owner>pdr@chromium.org</owner>
