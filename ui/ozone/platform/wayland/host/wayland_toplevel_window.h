@@ -402,7 +402,8 @@ class WaylandToplevelWindow : public WaylandWindow,
   // and may already be tearing down.
   bool hide_deferred_ = false;
 
-  // Set while HideNow() hides children; rejects bubble activation meanwhile.
+  // Set while HideNow() hides children; makes IsVisible() false and guards
+  // against re-entrant hiding and bubble activation.
   bool hiding_ = false;
 
   raw_ptr<WorkspaceExtensionDelegate> workspace_extension_delegate_ = nullptr;

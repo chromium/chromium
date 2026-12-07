@@ -8097,6 +8097,61 @@ TEST_P(WaylandWindowTest, HidingToplevelRejectsBubbleActivation) {
   EXPECT_FALSE(other_bubble->IsVisible());
 }
 
+// Re-entrant Hide() during HideNow() must be a no-op so it cannot clear
+// `hiding_` or reset `xdg_toplevel_` out from under the outer HideNow().
+TEST_P(WaylandWindowTest, ReentrantHideDuringHideRejectsBubbleActivation) {
+  MockWaylandPlatformWindowDelegate bubble_delegate(connection_.get());
+  auto wayland_bubble = CreateWaylandWindowWithParams(
+      PlatformWindowType::kBubble, gfx::Rect(10, 10, 50, 50), &bubble_delegate,
+      window_->GetWidget());
+  ASSERT_TRUE(wayland_bubble);
+  MockWaylandPlatformWindowDelegate other_bubble_delegate(connection_.get());
+  auto other_bubble = CreateWaylandWindowWithParams(
+      PlatformWindowType::kBubble, gfx::Rect(30, 30, 50, 50),
+      &other_bubble_delegate, window_->GetWidget());
+  ASSERT_TRUE(other_bubble);
+  wayland_bubble->Activate();
+  ASSERT_TRUE(wayland_bubble->IsActive());
+
+  EXPECT_CALL(bubble_delegate, OnActivationChanged(false)).WillOnce([&]() {
+    EXPECT_FALSE(window_->IsVisible());
+    window_->Hide();
+    window_->Show(/*inactive=*/false);
+    other_bubble->Show(/*inactive=*/true);
+    other_bubble->Activate();
+  });
+  EXPECT_CALL(other_bubble_delegate, OnActivationChanged(_)).Times(0);
+  EXPECT_CALL(delegate_, OnActivationChanged(true)).Times(0);
+
+  window_->Hide();
+  EXPECT_FALSE(window_->IsVisible());
+  EXPECT_FALSE(other_bubble->IsActive());
+  EXPECT_FALSE(wayland_bubble->IsVisible());
+  EXPECT_FALSE(other_bubble->IsVisible());
+}
+
+// Activating a bubble on an already-hidden toplevel must be rejected.
+TEST_P(WaylandWindowTest, HiddenToplevelRejectsBubbleActivation) {
+  MockWaylandPlatformWindowDelegate bubble_delegate(connection_.get());
+  auto wayland_bubble = CreateWaylandWindowWithParams(
+      PlatformWindowType::kBubble, gfx::Rect(10, 10, 50, 50), &bubble_delegate,
+      window_->GetWidget());
+  ASSERT_TRUE(wayland_bubble);
+
+  window_->Hide();
+  ASSERT_FALSE(window_->IsVisible());
+
+  wayland_bubble->Show(/*inactive=*/true);
+  ASSERT_TRUE(wayland_bubble->IsVisible());
+
+  EXPECT_CALL(bubble_delegate, OnActivationChanged(_)).Times(0);
+  EXPECT_CALL(delegate_, OnActivationChanged(_)).Times(0);
+
+  wayland_bubble->Activate();
+  EXPECT_FALSE(wayland_bubble->IsActive());
+  EXPECT_EQ(window_->AsWaylandToplevelWindow()->active_bubble(), nullptr);
+}
+
 // Verifies that when a WaylandBubble is hidden and destroyed during a
 // compositor-initiated parent state transition (such as exiting fullscreen via
 // a window manager shortcut), its wl_subsurface switches to synchronized mode,

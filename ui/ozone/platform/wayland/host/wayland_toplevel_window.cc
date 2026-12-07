@@ -198,7 +198,7 @@ void WaylandToplevelWindow::Show(bool inactive) {
 }
 
 void WaylandToplevelWindow::Hide() {
-  if (!xdg_toplevel_ || hide_deferred_) {
+  if (!IsVisible()) {
     return;
   }
 
@@ -221,21 +221,20 @@ void WaylandToplevelWindow::Hide() {
 }
 
 void WaylandToplevelWindow::HideNow() {
-  if (!xdg_toplevel_) {
+  if (!xdg_toplevel_ || hiding_) {
     return;
   }
 
   auto weak_this = AsWeakPtr();
-  // Reject bubble activation while hiding so that hiding children runs no
-  // delegate code. Cleared right before `xdg_toplevel_` is reset, which every
-  // early return below with `this` alive implies.
+  // Reject bubble activation and re-entrant hiding while hiding children so
+  // that hiding child bubbles runs no delegate code.
   hiding_ = true;
   SetActiveBubble(nullptr);
-  if (!weak_this || !xdg_toplevel_) {
+  if (!weak_this) {
     return;
   }
   HideChildPopups();
-  if (!weak_this || !xdg_toplevel_) {
+  if (!weak_this) {
     return;
   }
   set_child_popup(nullptr);
@@ -243,6 +242,7 @@ void WaylandToplevelWindow::HideNow() {
     bubble->Hide();
   }
   hiding_ = false;
+  CHECK(xdg_toplevel_);
 
   // Note that the xdg_toplevel object should be destroyed before we touch
   // anything else in order to provide the compositor a good reference point
@@ -287,7 +287,7 @@ void WaylandToplevelWindow::HideNow() {
 bool WaylandToplevelWindow::IsVisible() const {
   // X and Windows return true if the window is minimized. For consistency, do
   // the same.
-  return xdg_toplevel_ && !hide_deferred_;
+  return xdg_toplevel_ && !hide_deferred_ && !hiding_;
 }
 
 void WaylandToplevelWindow::OnDeferredHide() {
@@ -653,7 +653,7 @@ void WaylandToplevelWindow::SetActiveBubble(WaylandBubble* new_bubble) {
   // Like Aura activation, a bubble may become active within an unfocused
   // toplevel (e.g. one shown before the compositor activates the toplevel).
   const auto can_activate = [this]() {
-    return !shutting_down() && !hide_deferred_ && !hiding_;
+    return !shutting_down() && IsVisible();
   };
   if (new_bubble) {
     CHECK(new_bubble->activatable());
