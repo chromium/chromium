@@ -196,8 +196,9 @@ public class CipherFactoryTest {
     @MediumTest
     @UiThreadTest
     public void testIncompleteBundleRestoration() {
-        // Make sure we handle the null case.
+        // Make sure we handle the null and empty cases.
         assertFalse(mCipherFactory.restoreFromBundle(null));
+        assertFalse(mCipherFactory.restoreFromBundle(new Bundle()));
 
         // Try restoring without the key.
         Bundle aBundle = new Bundle();
@@ -216,8 +217,9 @@ public class CipherFactoryTest {
     @Test
     @MediumTest
     public void testIncompletePersistableBundleRestoration() {
-        // Make sure we handle the null case.
+        // Make sure we handle the null and empty cases.
         assertFalse(mCipherFactory.restoreFromPersistableBundle(null));
+        assertFalse(mCipherFactory.restoreFromPersistableBundle(new PersistableBundle()));
 
         // Try restoring without the key.
         PersistableBundle aPersistableBundle = new PersistableBundle();
@@ -420,6 +422,235 @@ public class CipherFactoryTest {
         assertTrue(anotherCipherFactory.restoreFromBundle(legacyBundle));
         assertEquals(differentKey, anotherCipherFactory.getKeyForTabStateStorage());
         assertNotNull(anotherCipherFactory.getCipherData(false));
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testEnsureGcmKeyInitializesKeyBeforeEncrypt() {
+        assertNull(mCipherFactory.getGcmKey(false));
+
+        mCipherFactory.ensureGcmKey();
+        assertNotNull(mCipherFactory.getGcmKey(false));
+
+        Bundle savedBundle = new Bundle();
+        mCipherFactory.saveToBundle(savedBundle);
+        assertTrue(savedBundle.containsKey(CipherFactory.BUNDLE_KEY_GCM));
+
+        // Subsequent ensureGcmKey() and encrypt() calls must keep the same key.
+        mCipherFactory.ensureGcmKey();
+        byte[] ciphertext = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext);
+
+        CipherFactory restoredFactory = new CipherFactory();
+        assertTrue(restoredFactory.restoreFromBundle(savedBundle));
+        assertArrayEquals(INPUT_DATA, restoredFactory.decrypt(ciphertext));
+    }
+
+    @Test
+    @SmallTest
+    public void testGcmEncryptAndDecrypt() {
+        byte[] ciphertext1 = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext1);
+        assertEquals(
+                CipherFactory.GCM_NONCE_LENGTH
+                        + INPUT_DATA.length
+                        + CipherFactory.GCM_TAG_LENGTH_BYTES,
+                ciphertext1.length);
+        assertArrayEquals(INPUT_DATA, mCipherFactory.decrypt(ciphertext1));
+
+        // Repeated encryptions must use fresh random nonces.
+        byte[] ciphertext2 = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext2);
+        assertFalse(Arrays.equals(ciphertext1, ciphertext2));
+        assertArrayEquals(INPUT_DATA, mCipherFactory.decrypt(ciphertext2));
+
+        // Empty plaintext must also round-trip cleanly.
+        byte[] emptyCiphertext = mCipherFactory.encrypt(new byte[0]);
+        assertNotNull(emptyCiphertext);
+        assertEquals(
+                CipherFactory.GCM_NONCE_LENGTH + CipherFactory.GCM_TAG_LENGTH_BYTES,
+                emptyCiphertext.length);
+        assertArrayEquals(new byte[0], mCipherFactory.decrypt(emptyCiphertext));
+    }
+
+    @Test
+    @SmallTest
+    public void testGcmDecryptRejectsTamperedAndTruncated() {
+        byte[] ciphertext = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext);
+
+        // Tamper with nonce, ciphertext body, and authentication tag.
+        int[] tamperedIndices = {0, CipherFactory.GCM_NONCE_LENGTH, ciphertext.length - 1};
+        for (int index : tamperedIndices) {
+            byte[] tampered = Arrays.copyOf(ciphertext, ciphertext.length);
+            tampered[index] ^= 0x01;
+            assertNull(mCipherFactory.decrypt(tampered));
+        }
+
+        // Truncated payloads shorter than nonce + tag must fail closed.
+        assertNull(mCipherFactory.decrypt(new byte[0]));
+        assertNull(
+                mCipherFactory.decrypt(
+                        new byte
+                                [CipherFactory.GCM_NONCE_LENGTH
+                                        + CipherFactory.GCM_TAG_LENGTH_BYTES
+                                        - 1]));
+    }
+
+    @Test
+    @SmallTest
+    public void testGcmDecryptWrongKeyAndUninitialized() {
+        byte[] ciphertext = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext);
+
+        // Uninitialized factory must fail closed without lazily generating a key.
+        CipherFactory uninitializedFactory = new CipherFactory();
+        assertNull(uninitializedFactory.decrypt(ciphertext));
+        assertNull(uninitializedFactory.getGcmKey(false));
+
+        // Different initialized factory must reject the ciphertext.
+        CipherFactory otherFactory = new CipherFactory();
+        assertNotNull(otherFactory.encrypt(INPUT_DATA));
+        assertNull(otherFactory.decrypt(ciphertext));
+    }
+
+    @Test
+    @MediumTest
+    @UiThreadTest
+    public void testGcmSaveAndRestoreBundle() {
+        // Nothing should get saved out before a GCM key exists.
+        Bundle initialBundle = new Bundle();
+        mCipherFactory.saveToBundle(initialBundle);
+        assertFalse(initialBundle.containsKey(CipherFactory.BUNDLE_KEY_GCM));
+
+        byte[] ciphertext = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext);
+
+        Bundle savedBundle = new Bundle();
+        mCipherFactory.saveToBundle(savedBundle);
+        assertTrue(savedBundle.containsKey(CipherFactory.BUNDLE_KEY_GCM));
+        assertFalse(savedBundle.containsKey(CipherFactory.BUNDLE_KEY));
+        assertFalse(savedBundle.containsKey(CipherFactory.BUNDLE_IV));
+
+        // Restoring the same key into the same factory succeeds.
+        assertTrue(mCipherFactory.restoreFromBundle(savedBundle));
+
+        // Restoring into a fresh factory recovers the key and decrypts existing ciphertext.
+        CipherFactory restoredFactory = new CipherFactory();
+        assertNull(restoredFactory.getGcmKey(false));
+        assertTrue(restoredFactory.restoreFromBundle(savedBundle));
+        assertNotNull(restoredFactory.getGcmKey(false));
+        assertArrayEquals(INPUT_DATA, restoredFactory.decrypt(ciphertext));
+    }
+
+    @Test
+    @MediumTest
+    @UiThreadTest
+    public void testGcmBundleRestoration_DifferentInvalidAndMixedConflict() {
+        // Invalid GCM key length must be rejected.
+        Bundle invalidBundle = new Bundle();
+        invalidBundle.putByteArray(CipherFactory.BUNDLE_KEY_GCM, getRandomBytes(16));
+        assertFalse(mCipherFactory.restoreFromBundle(invalidBundle));
+        assertNull(mCipherFactory.getGcmKey(false));
+
+        // Conflicting legacy key must reject atomically without mutating mGcmKey.
+        mCipherFactory.getCipher(Cipher.ENCRYPT_MODE);
+        Bundle conflictingMixedBundle = new Bundle();
+        conflictingMixedBundle.putByteArray(
+                CipherFactory.BUNDLE_IV, getRandomBytes(CipherFactory.NUM_BYTES));
+        conflictingMixedBundle.putByteArray(
+                CipherFactory.BUNDLE_KEY, getRandomBytes(CipherFactory.NUM_BYTES));
+        conflictingMixedBundle.putByteArray(
+                CipherFactory.BUNDLE_KEY_GCM, getRandomBytes(CipherFactory.GCM_KEY_LENGTH));
+        assertFalse(mCipherFactory.restoreFromBundle(conflictingMixedBundle));
+        assertNull(mCipherFactory.getGcmKey(false));
+
+        // Restoring a different GCM key after one is in use must fail and keep the original key.
+        byte[] ciphertext = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext);
+        Bundle differentGcmBundle = new Bundle();
+        differentGcmBundle.putByteArray(
+                CipherFactory.BUNDLE_KEY_GCM, getRandomBytes(CipherFactory.GCM_KEY_LENGTH));
+        assertFalse(mCipherFactory.restoreFromBundle(differentGcmBundle));
+        assertArrayEquals(INPUT_DATA, mCipherFactory.decrypt(ciphertext));
+    }
+
+    @Test
+    @MediumTest
+    public void testGcmSaveRestoreAndClearPersistableBundle() {
+        PersistableBundle initialBundle = new PersistableBundle();
+        mCipherFactory.saveToPersistableBundle(initialBundle);
+        assertFalse(initialBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_KEY_GCM));
+
+        byte[] ciphertext = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(ciphertext);
+
+        PersistableBundle savedBundle = new PersistableBundle();
+        mCipherFactory.saveToPersistableBundle(savedBundle);
+        assertTrue(savedBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_KEY_GCM));
+        assertTrue(mCipherFactory.restoreFromPersistableBundle(savedBundle));
+
+        CipherFactory restoredFactory = new CipherFactory();
+        assertTrue(restoredFactory.restoreFromPersistableBundle(savedBundle));
+        assertArrayEquals(INPUT_DATA, restoredFactory.decrypt(ciphertext));
+
+        // Different GCM key in PersistableBundle must fail and preserve the existing key.
+        PersistableBundle differentBundle = new PersistableBundle();
+        differentBundle.putIntArray(
+                CipherFactory.PERSISTENT_BUNDLE_KEY_GCM,
+                CipherFactory.convertByteToIntArray(getRandomBytes(CipherFactory.GCM_KEY_LENGTH)));
+        assertFalse(restoredFactory.restoreFromPersistableBundle(differentBundle));
+        assertArrayEquals(INPUT_DATA, restoredFactory.decrypt(ciphertext));
+
+        // Clearing persistent state must remove the GCM key.
+        mCipherFactory.clearPersistentIncognitoState(savedBundle);
+        assertFalse(savedBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_KEY_GCM));
+    }
+
+    @Test
+    @MediumTest
+    @UiThreadTest
+    public void testLegacyAndGcmCoexistence_SaveRestoreAndClear() throws Exception {
+        Cipher legacyEncrypt = mCipherFactory.getCipher(Cipher.ENCRYPT_MODE);
+        assertNotNull(legacyEncrypt);
+        byte[] legacyCiphertext = legacyEncrypt.doFinal(INPUT_DATA);
+        byte[] gcmCiphertext = mCipherFactory.encrypt(INPUT_DATA);
+        assertNotNull(gcmCiphertext);
+
+        // Round-trip both keys through Bundle and decrypt both payloads.
+        Bundle savedBundle = new Bundle();
+        mCipherFactory.saveToBundle(savedBundle);
+        assertTrue(savedBundle.containsKey(CipherFactory.BUNDLE_KEY));
+        assertTrue(savedBundle.containsKey(CipherFactory.BUNDLE_IV));
+        assertTrue(savedBundle.containsKey(CipherFactory.BUNDLE_KEY_GCM));
+
+        CipherFactory restoredFromBundle = new CipherFactory();
+        assertTrue(restoredFromBundle.restoreFromBundle(savedBundle));
+        Cipher bundleLegacyDecrypt = restoredFromBundle.getCipher(Cipher.DECRYPT_MODE);
+        assertNotNull(bundleLegacyDecrypt);
+        assertArrayEquals(INPUT_DATA, bundleLegacyDecrypt.doFinal(legacyCiphertext));
+        assertArrayEquals(INPUT_DATA, restoredFromBundle.decrypt(gcmCiphertext));
+
+        // Round-trip both keys through PersistableBundle and decrypt both payloads.
+        PersistableBundle savedPersistableBundle = new PersistableBundle();
+        mCipherFactory.saveToPersistableBundle(savedPersistableBundle);
+        assertTrue(savedPersistableBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_KEY));
+        assertTrue(savedPersistableBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_IV));
+        assertTrue(savedPersistableBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_KEY_GCM));
+
+        CipherFactory restoredFromPersistable = new CipherFactory();
+        assertTrue(restoredFromPersistable.restoreFromPersistableBundle(savedPersistableBundle));
+        Cipher persistableLegacyDecrypt = restoredFromPersistable.getCipher(Cipher.DECRYPT_MODE);
+        assertNotNull(persistableLegacyDecrypt);
+        assertArrayEquals(INPUT_DATA, persistableLegacyDecrypt.doFinal(legacyCiphertext));
+        assertArrayEquals(INPUT_DATA, restoredFromPersistable.decrypt(gcmCiphertext));
+
+        // Clearing persistent state must remove all legacy and GCM keys.
+        mCipherFactory.clearPersistentIncognitoState(savedPersistableBundle);
+        assertFalse(savedPersistableBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_KEY));
+        assertFalse(savedPersistableBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_IV));
+        assertFalse(savedPersistableBundle.containsKey(CipherFactory.PERSISTENT_BUNDLE_KEY_GCM));
     }
 
     @Test
