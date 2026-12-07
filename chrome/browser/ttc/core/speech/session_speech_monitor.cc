@@ -38,7 +38,6 @@ SessionSpeechMonitor::SessionSpeechMonitor(
     WordRetractedCallback on_word_retracted)
     : conversation_(conversation),
       source_(std::move(source)),
-      locale_(locale),
       speech_lag_(speech_lag),
       detector_(locale),
       on_word_detected_(std::move(on_word_detected)),
@@ -46,32 +45,28 @@ SessionSpeechMonitor::SessionSpeechMonitor(
   CHECK(source_);
   CHECK(on_word_detected_);
   CHECK(on_word_retracted_);
-}
-
-SessionSpeechMonitor::~SessionSpeechMonitor() {
-  Stop();
-}
-
-void SessionSpeechMonitor::Start() {
-  if (active_ || !DeicticWordDetector::IsLanguageSupported(locale_)) {
-    return;
-  }
-  active_ = true;
-  total_audio_pushed_ = base::TimeDelta();
-  last_audio_push_time_ = base::TimeTicks();
+  CHECK(DeicticWordDetector::IsLanguageSupported(locale));
 
   // `base::Unretained(this)` is safe: `source_` is owned by `this` and stopped
   // in `Stop()`, and the audio capture tap is cleared in `Stop()`, which the
-  // destructor calls.
+  // destructor calls. The source runs no callback from inside `Start()`, so
+  // none runs before this constructor returns.
   source_->Start(
-      locale_,
+      locale,
       base::BindRepeating(&SessionSpeechMonitor::OnHypothesis,
                           base::Unretained(this)),
       base::BindRepeating(&SessionSpeechMonitor::OnSegmentReset,
                           base::Unretained(this)),
       base::BindOnce(&SessionSpeechMonitor::Stop, base::Unretained(this)));
+  // A source that broke that rule would have stopped the monitor by now, and
+  // nothing would detach a tap that is attached after that.
+  CHECK(active_);
   conversation_->SetAudioCaptureTap(base::BindRepeating(
       &SessionSpeechMonitor::OnCapturedAudio, base::Unretained(this)));
+}
+
+SessionSpeechMonitor::~SessionSpeechMonitor() {
+  Stop();
 }
 
 void SessionSpeechMonitor::Stop() {
@@ -83,7 +78,6 @@ void SessionSpeechMonitor::Stop() {
   weak_factory_.InvalidateWeakPtrs();
   conversation_->SetAudioCaptureTap(base::NullCallback());
   source_->Stop();
-  detector_.Reset();
 }
 
 void SessionSpeechMonitor::OnSpeakerChanged(Speaker speaker) {

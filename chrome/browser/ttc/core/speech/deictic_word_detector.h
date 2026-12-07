@@ -67,8 +67,8 @@ class DeicticWordDetector {
   Update ProcessHypothesis(std::string_view text, bool is_final);
 
   // Clears state for the current unsettled segment (for example, when the
-  // recognizer restarts mid-utterance or monitoring stops). Any unsettled slots
-  // are dropped without being reported in `retracted_slot_ids`.
+  // recognizer restarts mid-utterance). Any unsettled slots are dropped without
+  // being reported in `retracted_slot_ids`.
   void Reset();
 
  private:

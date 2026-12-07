@@ -567,10 +567,13 @@ void SessionControllerImpl::SetSpeechSourceFactoryForTesting(
 }
 
 void SessionControllerImpl::MaybeStartSpeechMonitor() {
+  // A session goes live once, so it makes one monitor.
+  CHECK(!speech_monitor_);
   if (!pointer_snapshot_cache_ || !g_browser_process) {
     return;
   }
   const std::string& locale = g_browser_process->GetApplicationLocale();
+  // `SessionSpeechMonitor` requires a language that the detector supports.
   if (!DeicticWordDetector::IsLanguageSupported(locale)) {
     return;
   }
@@ -594,7 +597,6 @@ void SessionControllerImpl::MaybeStartSpeechMonitor() {
                           base::Unretained(pointer_snapshot_cache_.get())),
       base::BindRepeating(&PointerSnapshotCache::OnWordRetracted,
                           base::Unretained(pointer_snapshot_cache_.get())));
-  speech_monitor_->Start();
 }
 
 content::WebContents* SessionControllerImpl::GetVoiceFocusedWebContents() {

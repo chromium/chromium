@@ -15,6 +15,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/ttc/core/speech/fake_speech_source.h"
@@ -49,6 +50,8 @@ class SessionSpeechMonitorTest : public testing::Test {
         });
   }
 
+  // Creates a monitor, which starts to listen at once, in place of the one
+  // before it, if any.
   void CreateMonitor(std::string_view locale = "en-US",
                      base::TimeDelta speech_lag = base::Milliseconds(400)) {
     source_ = nullptr;
@@ -90,9 +93,8 @@ class SessionSpeechMonitorTest : public testing::Test {
   base::RepeatingClosure on_detected_;
 };
 
-TEST_F(SessionSpeechMonitorTest, StartForwardsAudioAndUsesSpeechLag) {
+TEST_F(SessionSpeechMonitorTest, ForwardsAudioAndUsesSpeechLag) {
   CreateMonitor("en-US", base::Milliseconds(400));
-  monitor_->Start();
   EXPECT_TRUE(source_->is_started());
   EXPECT_EQ(source_->locale(), "en-US");
   ASSERT_TRUE(tap_);
@@ -115,7 +117,6 @@ TEST_F(SessionSpeechMonitorTest, StartForwardsAudioAndUsesSpeechLag) {
 
 TEST_F(SessionSpeechMonitorTest, UsesAudioEndTimeWhenProvided) {
   CreateMonitor("en-US", base::Milliseconds(400));
-  monitor_->Start();
 
   // Push 500 ms of audio; the last chunk arrives at t0 + 500 ms.
   const base::TimeTicks t0 = base::TimeTicks::Now();
@@ -143,7 +144,6 @@ TEST_F(SessionSpeechMonitorTest, UsesAudioEndTimeWhenProvided) {
 
 TEST_F(SessionSpeechMonitorTest, SuppressesCallbacksWhileModelSpeaks) {
   CreateMonitor();
-  monitor_->Start();
 
   source_->EmitHypothesis("look at this", /*is_final=*/false);
   ASSERT_EQ(detected_.size(), 1u);
@@ -174,7 +174,6 @@ TEST_F(SessionSpeechMonitorTest, SuppressesCallbacksWhileModelSpeaks) {
 
 TEST_F(SessionSpeechMonitorTest, SegmentResetClearsDetectorAndAudioClock) {
   CreateMonitor("en-US", base::Milliseconds(400));
-  monitor_->Start();
 
   for (int i = 0; i < 3; ++i) {
     task_environment_.FastForwardBy(base::Milliseconds(100));
@@ -201,54 +200,47 @@ TEST_F(SessionSpeechMonitorTest, SegmentResetClearsDetectorAndAudioClock) {
             (DetectedEvent{2, "this", t_restart + base::Milliseconds(80)}));
 }
 
-TEST_F(SessionSpeechMonitorTest, UnsupportedLocaleDoesNotStart) {
-  CreateMonitor("fr-FR");
-  monitor_->Start();
-  EXPECT_FALSE(source_->is_started());
-  EXPECT_FALSE(tap_);
+// The constructor requires a language that the detector supports. The session
+// makes no monitor for any other.
+TEST_F(SessionSpeechMonitorTest, UnsupportedLocaleIsNotAllowed) {
+  EXPECT_CHECK_DEATH(CreateMonitor("fr-FR"));
 }
 
-TEST_F(SessionSpeechMonitorTest, UnavailableAndStopDetachTap) {
+TEST_F(SessionSpeechMonitorTest, UnavailableSourceDetachesTap) {
   CreateMonitor();
-  monitor_->Start();
   ASSERT_TRUE(tap_);
 
   source_->EmitUnavailable();
   EXPECT_FALSE(source_->is_started());
   EXPECT_FALSE(tap_);
   EXPECT_EQ(source_->stop_count(), 1u);
+}
 
-  // Direct `Stop()` also detaches and stops the source.
-  monitor_->Start();
+TEST_F(SessionSpeechMonitorTest, StopDetachesTapAndStopsSource) {
+  CreateMonitor();
   ASSERT_TRUE(tap_);
+  // Stop with audio pushed and a segment open. The word that was detected in
+  // it is not retracted.
   task_environment_.FastForwardBy(base::Milliseconds(100));
   Push100MsAudio();
   source_->EmitHypothesis("look at this", /*is_final=*/false);
   ASSERT_EQ(detected_.size(), 1u);
+
   monitor_->Stop();
   EXPECT_FALSE(source_->is_started());
   EXPECT_FALSE(tap_);
-  EXPECT_EQ(source_->stop_count(), 2u);
-
-  // Stopping forgot the open segment and the audio pushed: after a restart,
-  // the same words are detected afresh, and timed by the audio pushed since.
-  monitor_->Start();
-  const base::TimeTicks t_restart = base::TimeTicks::Now();
-  task_environment_.FastForwardBy(base::Milliseconds(100));
-  Push100MsAudio();
-  source_->EmitHypothesis("look at this", /*is_final=*/false,
-                          /*audio_end_time=*/base::Milliseconds(80));
+  EXPECT_EQ(source_->stop_count(), 1u);
   EXPECT_THAT(retracted_, IsEmpty());
-  ASSERT_EQ(detected_.size(), 2u);
-  EXPECT_EQ(detected_[1],
-            (DetectedEvent{2, "this", t_restart + base::Milliseconds(80)}));
+
+  // Stopping again, as the destructor does, changes nothing.
+  monitor_->Stop();
+  EXPECT_EQ(source_->stop_count(), 1u);
 }
 
 // A word callback may stop the monitor, or destroy it. The words that are left
 // in the hypothesis are then not reported.
 TEST_F(SessionSpeechMonitorTest, WordCallbackMayStopOrDestroyMonitor) {
   CreateMonitor();
-  monitor_->Start();
   on_detected_ = base::BindLambdaForTesting([this]() { monitor_->Stop(); });
   source_->EmitHypothesis("compare this with that", /*is_final=*/false);
   EXPECT_EQ(detected_.size(), 1u);
@@ -256,7 +248,6 @@ TEST_F(SessionSpeechMonitorTest, WordCallbackMayStopOrDestroyMonitor) {
 
   detected_.clear();
   CreateMonitor();
-  monitor_->Start();
   FakeSpeechSource* const source = source_;
   on_detected_ = base::BindLambdaForTesting([this]() {
     source_ = nullptr;

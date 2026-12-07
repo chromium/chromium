@@ -1212,6 +1212,25 @@ TEST_F(TtcSessionControllerImplTest,
     controller.SetSessionLifecycle(SessionLifecycle::kLive);
     EXPECT_EQ(factory_calls, 1);
   }
+
+  // A language that the word detector does not support: no source is made,
+  // and nothing listens to the microphone.
+  {
+    TestingBrowserProcess::GetGlobal()->SetApplicationLocale("fr-FR");
+    base::ScopedClosureRunner restore_supported_locale(base::BindOnce([]() {
+      TestingBrowserProcess::GetGlobal()->SetApplicationLocale("en-US");
+    }));
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        actor::kActorGetPointerTool, {{"speech_capture", "true"}});
+    SessionControllerImpl controller(*service_);
+    EXPECT_TRUE(controller.pointer_snapshot_cache());
+    EXPECT_CALL(*mock_conversation_, SetAudioCaptureTap).Times(0);
+    raw_ptr<FakeSpeechSource> source = nullptr;
+    controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
+    controller.SetSessionLifecycle(SessionLifecycle::kLive);
+    EXPECT_FALSE(source);
+  }
 }
 
 }  // namespace ttc

@@ -8,7 +8,6 @@
 #include <stdint.h>
 
 #include <memory>
-#include <string>
 #include <string_view>
 
 #include "base/containers/span.h"
@@ -33,16 +32,20 @@ class Conversation;
 // hypotheses, and notifies callbacks with each detected word's estimated spoken
 // time (or retracted slot). Keeps the detector in sync while suppressing
 // callbacks while the model is speaking so playback echo does not trigger
-// detections.
+// detections. Listens from when it is created until it is stopped or
+// destroyed; a stopped monitor is not started again.
 class SessionSpeechMonitor {
  public:
   using WordDetectedCallback = base::RepeatingCallback<
       void(uint64_t slot_id, std::string_view word, base::TimeTicks time)>;
   using WordRetractedCallback = base::RepeatingCallback<void(uint64_t slot_id)>;
 
-  // `conversation` must outlive this monitor. `speech_lag` is subtracted from
-  // arrival time when `source` does not report audio timing. The word callbacks
-  // may stop or destroy the monitor.
+  // Starts `source` for `locale` and attaches to `conversation`'s audio
+  // capture tap. `conversation` must outlive this monitor. `locale`'s language
+  // must be one that `DeicticWordDetector` supports (see
+  // `IsLanguageSupported()`). `speech_lag` is subtracted from arrival time
+  // when `source` does not report audio timing. The word callbacks may stop or
+  // destroy the monitor.
   SessionSpeechMonitor(Conversation& conversation,
                        std::unique_ptr<SpeechSource> source,
                        std::string_view locale,
@@ -53,11 +56,8 @@ class SessionSpeechMonitor {
   SessionSpeechMonitor& operator=(const SessionSpeechMonitor&) = delete;
   ~SessionSpeechMonitor();
 
-  // Starts `source_` and attaches to `conversation_`'s audio capture tap. Does
-  // nothing if `locale_` is unsupported or the monitor is already active.
-  void Start();
-
-  // Stops `source_` and detaches from the audio capture tap.
+  // Stops `source_` and detaches from the audio capture tap. Also runs when
+  // `source_` reports that it is unavailable. Does nothing if already stopped.
   void Stop();
 
   // Updates the current speaker. Hypotheses arriving while the model speaks
@@ -73,13 +73,13 @@ class SessionSpeechMonitor {
 
   const raw_ref<Conversation> conversation_;
   std::unique_ptr<SpeechSource> source_;
-  const std::string locale_;
   const base::TimeDelta speech_lag_;
   DeicticWordDetector detector_;
   WordDetectedCallback on_word_detected_;
   WordRetractedCallback on_word_retracted_;
 
-  bool active_ = false;
+  // False once stopped.
+  bool active_ = true;
   Speaker speaker_ = Speaker::kIdle;
   base::TimeDelta total_audio_pushed_;
   base::TimeTicks last_audio_push_time_;
