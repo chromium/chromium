@@ -626,6 +626,10 @@ void SBProtocolManagerUtil::UrlToFullHashes(
   std::string canon_host, canon_path, canon_query;
   CanonicalizeUrl(url, &canon_host, &canon_path, &canon_query);
 
+  if (canon_host.empty()) {
+    return;
+  }
+
   std::vector<std::string> hosts;
   if (url.HostIsIPAddress()) {
     hosts.push_back(url.GetHost());
@@ -731,8 +735,10 @@ void SBProtocolManagerUtil::CanonicalizeUrl(const GURL& url,
                                             std::string* canonicalized_query) {
   CHECK(url.is_valid(), base::NotFatalUntil::M162);
 
-  // We only canonicalize "normal" URLs.
-  if (!url.IsStandard()) {
+  // We only canonicalize standard URLs with a host, excluding `file:` URLs
+  // (which `url::ParseStandardUrl()` cannot safely parse and Safe Browsing does
+  // not check).
+  if (!url.has_host() || !url.IsStandard() || url.SchemeIsFile()) {
     return;
   }
 
@@ -766,6 +772,14 @@ void SBProtocolManagerUtil::CanonicalizeUrl(const GURL& url,
 
   std::string_view host_without_end_dots =
       base::TrimString(host, ".", base::TrimPositions::TRIM_ALL);
+  if (host_without_end_dots.empty()) {
+    // A hostname consisting solely of dots (e.g., "https://./Foo.Bar/baz") has
+    // no valid host after trimming. Passing an empty host to
+    // `url::ReplaceComponents()` can drop "//" and cause the final
+    // `url::ParseStandardUrl()` call to misparse the first path segment as the
+    // hostname.
+    return;
+  }
 
   // 4. In hostname, replace consecutive dots with a single dot.
   std::string host_without_consecutive_dots(

@@ -362,6 +362,22 @@ TEST_F(SafeBrowsingDatabaseManagerTest_V5,
 }
 
 TEST_F(SafeBrowsingDatabaseManagerTest_V5,
+       CheckNotificationAbuseUrl_V5_DotOnlyHostReturnsTrue) {
+  TestClient client;
+  SetUpV5Client(client);
+
+  EXPECT_TRUE(db_manager_->CheckNotificationAbuseUrl(
+      GURL("https://./Foo.Bar/baz"), &client));
+  EXPECT_FALSE(client.callback_invoked());
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+
+  // Stopping the database manager should not invoke the client callback,
+  // confirming no pending check was left tracked.
+  db_manager_->StopOnUIThread(/*shutdown=*/false);
+  EXPECT_FALSE(client.callback_invoked());
+}
+
+TEST_F(SafeBrowsingDatabaseManagerTest_V5,
        GetNotificationAbuseCheckResponse_V5_ManagerDestroyedReturnsSafe) {
   TestClient client;
   SetUpV5Client(client);

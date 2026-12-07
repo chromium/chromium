@@ -80,6 +80,13 @@ bool SafeBrowsingDatabaseManager::CheckNotificationAbuseUrl(const GURL& url,
       return true;
     }
 
+    std::vector<FullHashStr> full_hashes;
+    SBProtocolManagerUtil::UrlToFullHashes(url::Origin::Create(url).GetURL(),
+                                           &full_hashes);
+    if (full_hashes.empty()) {
+      return true;
+    }
+
     // There can only be one in-progress check for the same client at a time.
     CHECK(FindClientNotificationAbuseCheck(client) ==
           notification_abuse_checks_.end());
@@ -88,9 +95,6 @@ bool SafeBrowsingDatabaseManager::CheckNotificationAbuseUrl(const GURL& url,
         std::make_unique<NotificationAbuseCheck>(url, client);
     notification_abuse_checks_.insert(check.get());
 
-    std::vector<FullHashStr> full_hashes;
-    SBProtocolManagerUtil::UrlToFullHashes(url::Origin::Create(url).GetURL(),
-                                           &full_hashes);
     std::map<FullHashStr, std::vector<SBThreatType>> full_hash_to_threat_types;
     for (FullHashStr& full_hash : full_hashes) {
       full_hash_to_threat_types.emplace(

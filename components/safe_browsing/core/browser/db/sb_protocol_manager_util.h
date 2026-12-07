@@ -423,7 +423,9 @@ class SBProtocolManagerUtil {
   SBProtocolManagerUtil(const SBProtocolManagerUtil&) = delete;
   SBProtocolManagerUtil& operator=(const SBProtocolManagerUtil&) = delete;
 
-  // Canonicalizes url as per Google Safe Browsing Specification.
+  // Canonicalizes `url` as per Google Safe Browsing Specification. Leaves the
+  // output parameters unchanged if `url` cannot be canonicalized (e.g.,
+  // non-standard URLs, `file:` URLs, or URLs without a valid host).
   // For v4, see: https://developers.google.com/safe-browsing/v4/urls-hashing
   // For v5, see:
   // https://developers.google.com/safe-browsing/reference/URLs.and.Hashing
@@ -482,7 +484,8 @@ class SBProtocolManagerUtil {
   static base::TimeDelta GetNextBackOffInterval(size_t* error_count,
                                                 size_t* multiplier);
 
-  // Generate the set of FullHashes to check for `url`.
+  // Generates the set of `FullHashStr`s to check for `url`. Leaves
+  // `full_hashes` unchanged if `url` cannot be canonicalized.
   static void UrlToFullHashes(const GURL& url,
                               std::vector<FullHashStr>* full_hashes);
 

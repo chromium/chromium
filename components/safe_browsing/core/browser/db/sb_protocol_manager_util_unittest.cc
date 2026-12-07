@@ -6,17 +6,20 @@
 
 #include <algorithm>
 #include <array>
+#include <string_view>
 #include <vector>
 
 #include "base/base64.h"
 #include "base/logging.h"
 #include "base/strings/escape.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_config.h"
 #include "components/safe_browsing/core/browser/db/sb_test_util.h"
 #include "components/safe_browsing/core/common/features.h"
+#include "crypto/hash.h"
 #include "net/http/http_request_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -282,6 +285,80 @@ TEST_P(SBProtocolManagerUtilUrlParsingTest, UrlParsing) {
     EXPECT_EQ(hosts[1], "%20b*c.co.uk");
     EXPECT_EQ(hosts[2], "a.%20b*c.co.uk");
   }
+}
+
+TEST_P(SBProtocolManagerUtilUrlParsingTest, NonCanonicalizableUrls) {
+  struct TestCase {
+    std::string_view url;
+    bool expected_is_standard;
+    bool expected_has_host;
+  };
+  static constexpr std::array<TestCase, 10> kTests = {{
+      {"https://./", /*expected_is_standard=*/true, /*expected_has_host=*/true},
+      {"https://./Foo.Bar/baz", /*expected_is_standard=*/true,
+       /*expected_has_host=*/true},
+      {"http://.../Foo.Bar/baz?q=1", /*expected_is_standard=*/true,
+       /*expected_has_host=*/true},
+      {"https://.:8080/Foo.Bar", /*expected_is_standard=*/true,
+       /*expected_has_host=*/true},
+      {"file:///Foo.Bar/baz", /*expected_is_standard=*/true,
+       /*expected_has_host=*/false},
+      {"file://example.com/Foo.Bar/baz", /*expected_is_standard=*/true,
+       /*expected_has_host=*/true},
+      {"file://1.2.3.4/Foo.Bar", /*expected_is_standard=*/true,
+       /*expected_has_host=*/true},
+      {"file://..localhost../C:/Foo.Bar", /*expected_is_standard=*/true,
+       /*expected_has_host=*/true},
+      {"filesystem:https://example.com/temporary/Foo.Bar",
+       /*expected_is_standard=*/true, /*expected_has_host=*/false},
+      {"git://Example.Com/Foo.Bar", /*expected_is_standard=*/false,
+       /*expected_has_host=*/true},
+  }};
+  for (const TestCase& test : kTests) {
+    SCOPED_TRACE(test.url);
+    GURL url(test.url);
+    ASSERT_TRUE(url.is_valid());
+    ASSERT_EQ(url.IsStandard(), test.expected_is_standard);
+    ASSERT_EQ(url.has_host(), test.expected_has_host);
+
+    // Pre-populate outputs to verify they are left unchanged.
+    std::string canonicalized_hostname = "existing_host";
+    std::string canonicalized_path = "/existing_path";
+    std::string canonicalized_query = "existing_query";
+    SBProtocolManagerUtil::CanonicalizeUrl(url, &canonicalized_hostname,
+                                           &canonicalized_path,
+                                           &canonicalized_query);
+    EXPECT_EQ(canonicalized_hostname, "existing_host");
+    EXPECT_EQ(canonicalized_path, "/existing_path");
+    EXPECT_EQ(canonicalized_query, "existing_query");
+
+    std::vector<FullHashStr> full_hashes = {"existing_hash"};
+    SBProtocolManagerUtil::UrlToFullHashes(url, &full_hashes);
+    EXPECT_THAT(full_hashes, testing::ElementsAre("existing_hash"));
+  }
+}
+
+TEST_P(SBProtocolManagerUtilUrlParsingTest,
+       UrlToFullHashes_CanonicalizableEdgeCases) {
+  std::vector<FullHashStr> ip_hashes;
+  SBProtocolManagerUtil::UrlToFullHashes(GURL("http://1.2.3.4/Foo.Bar"),
+                                         &ip_hashes);
+  EXPECT_THAT(
+      ip_hashes,
+      testing::UnorderedElementsAre(
+          std::string(base::as_string_view(crypto::hash::Sha256("1.2.3.4/"))),
+          std::string(
+              base::as_string_view(crypto::hash::Sha256("1.2.3.4/Foo.Bar")))));
+
+  std::vector<FullHashStr> dotted_host_hashes;
+  SBProtocolManagerUtil::UrlToFullHashes(
+      GURL("https://..example.com../Foo.Bar"), &dotted_host_hashes);
+  EXPECT_THAT(dotted_host_hashes,
+              testing::UnorderedElementsAre(
+                  std::string(base::as_string_view(
+                      crypto::hash::Sha256("example.com/"))),
+                  std::string(base::as_string_view(
+                      crypto::hash::Sha256("example.com/Foo.Bar")))));
 }
 
 // Tests the url canonicalization according to the Safe Browsing spec.
