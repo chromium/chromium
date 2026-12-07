@@ -5,17 +5,14 @@
 package org.chromium.chrome.browser.supervised_user;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isClickable;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
-import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 
 import android.os.Build;
-import android.view.View;
 
 import androidx.test.filters.LargeTest;
 
@@ -36,7 +33,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
-import org.chromium.chrome.test.util.BottomBarTestUtils;
+import org.chromium.chrome.test.transit.page.TabSwitcherActionMenuFacility;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.test.EmbeddedTestServer;
@@ -111,17 +108,11 @@ public class SupervisedUserCriticalJourneysIntegrationTest {
     @DisableIf.Build(sdk_equals = Build.VERSION_CODES.S_V2, message = "crbug.com/41485872")
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511288668
     public void incognitoModeIsUnavailableFromTabSwitcherActionMenu() {
-        View tabSwitcherBtn =
-                BottomBarTestUtils.findViewById(
-                        mActivityTestRule.getActivity(), R.id.tab_switcher_button);
-        onView(is(tabSwitcherBtn)).perform(longClick());
-        int incognitoMenuItemStringId =
-                mActivityTestRule.getActivity().getSupportedProfileType()
-                                == SupportedProfileType.REGULAR
-                        ? R.string.menu_new_incognito_window
-                        : R.string.menu_new_incognito_tab;
-        onView(withText(incognitoMenuItemStringId)).check(matches(not(isEnabled())));
-        onView(withText(incognitoMenuItemStringId)).check(matches(not(isClickable())));
+        mNtp.getToolbar()
+                .tabSwitcherButtonElement
+                .longPressTo()
+                .enterFacility(
+                        new TabSwitcherActionMenuFacility(/* expectIncognitoEnabled= */ false));
     }
 
     @Test

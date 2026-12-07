@@ -9,10 +9,13 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import android.view.View;
 
+import androidx.annotation.StringRes;
+
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.transit.ViewElement;
+import org.chromium.base.test.transit.ViewSpec;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
@@ -30,6 +33,20 @@ public class TabSwitcherActionMenuFacility extends Facility<CtaPageStation> {
     public ViewElement<View> newWindowMenuItemElement;
     public ViewElement<View> newIncognitoTabMenuItemElement;
     public ViewElement<View> newIncognitoWindowMenuItemElement;
+    private final boolean mExpectIncognitoEnabled;
+
+    /** Expects the incognito items to be enabled. */
+    public TabSwitcherActionMenuFacility() {
+        this(/* expectIncognitoEnabled= */ true);
+    }
+
+    /**
+     * @param expectIncognitoEnabled Whether to expect the incognito items to be enabled. They are
+     *     disabled when incognito is disabled, e.g. for supervised users.
+     */
+    public TabSwitcherActionMenuFacility(boolean expectIncognitoEnabled) {
+        mExpectIncognitoEnabled = expectIncognitoEnabled;
+    }
 
     @Override
     public void declareExtraElements() {
@@ -43,23 +60,17 @@ public class TabSwitcherActionMenuFacility extends Facility<CtaPageStation> {
             }
             if (mHostStation.isIncognito()) {
                 newIncognitoTabMenuItemElement =
-                        declareView(
-                                appMenuListElement.descendant(
-                                        withText(R.string.menu_new_incognito_tab)));
+                        declareIncognitoMenuItem(R.string.menu_new_incognito_tab);
             }
             newWindowMenuItemElement =
                     declareView(appMenuListElement.descendant(withText(R.string.menu_new_window)));
             newIncognitoWindowMenuItemElement =
-                    declareView(
-                            appMenuListElement.descendant(
-                                    withText(R.string.menu_new_incognito_window)));
+                    declareIncognitoMenuItem(R.string.menu_new_incognito_window);
         } else {
             newTabMenuItemElement =
                     declareView(appMenuListElement.descendant(withText(R.string.menu_new_tab)));
             newIncognitoTabMenuItemElement =
-                    declareView(
-                            appMenuListElement.descendant(
-                                    withText(R.string.menu_new_incognito_tab)));
+                    declareIncognitoMenuItem(R.string.menu_new_incognito_tab);
         }
     }
 
@@ -155,6 +166,13 @@ public class TabSwitcherActionMenuFacility extends Facility<CtaPageStation> {
         } else {
             return selectNewIncognitoWindow();
         }
+    }
+
+    private ViewElement<View> declareIncognitoMenuItem(@StringRes int textId) {
+        ViewSpec<View> item = appMenuListElement.descendant(withText(textId));
+        return mExpectIncognitoEnabled
+                ? declareView(item)
+                : declareView(item, ViewElement.expectDisabledOption());
     }
 
     private Condition createTabCountChangedCondition(boolean incognito, int change) {

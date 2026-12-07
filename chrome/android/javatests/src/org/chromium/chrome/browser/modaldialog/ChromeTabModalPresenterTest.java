@@ -66,7 +66,6 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.BottomBarTestUtils;
 import org.chromium.chrome.test.util.OmniboxTestUtils;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
@@ -261,8 +260,7 @@ public class ChromeTabModalPresenterTest {
 
         // Tab modal dialogs should be suspended on entering tab switcher.
         int callCount = mTestObserver.onTabInteractabilityChangedCallback.getCallCount();
-        View tabSwitcherBtn = BottomBarTestUtils.findViewById(mActivity, R.id.tab_switcher_button);
-        onView(is(tabSwitcherBtn)).perform(click());
+        mPage.openRegularTabSwitcher();
         mTestObserver.onTabInteractabilityChangedCallback.waitForCallback(callCount);
         checkPendingSize(mManager, ModalDialogType.TAB, 2);
         onView(withId(R.id.tab_modal_dialog_container))
