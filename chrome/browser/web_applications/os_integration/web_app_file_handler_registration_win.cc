@@ -8,6 +8,8 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -32,6 +34,47 @@ void RegisterFileHandlersWithOsTask(const webapps::AppId& app_id,
                                     const base::FilePath& profile_path,
                                     const apps::FileHandlers& file_handlers,
                                     const std::wstring& app_name_extension) {
+  const std::wstring app_prog_id = GetProgIdForApp(profile_path, app_id);
+  if (!CanRegisterProgIdForApp(app_prog_id, profile_path, app_id)) {
+    RecordRegistration(RegistrationResult::kFailToAddFileAssociation);
+    return;
+  }
+
+  // Skip file-handler ProgIDs that another app or profile owns. Do this
+  // before any write, so that a blocked registration leaves nothing behind.
+  struct FileHandlerRegistration {
+    std::wstring prog_id;
+    std::set<std::wstring> file_extensions;
+    std::wstring display_name;
+  };
+  std::vector<FileHandlerRegistration> registrations;
+  bool skipped_prog_id = false;
+  for (const auto& file_handler : file_handlers) {
+    std::set<std::string> file_extensions =
+        apps::GetFileExtensionsFromFileHandler(file_handler);
+    std::wstring prog_id =
+        GetProgIdForAppFileHandler(profile_path, app_id, file_extensions);
+    if (!CanRegisterProgIdForApp(prog_id, profile_path, app_id)) {
+      skipped_prog_id = true;
+      continue;
+    }
+    std::set<std::wstring> file_extensions_wide;
+    for (const auto& file_extension : file_extensions) {
+      // The file extensions in apps::FileHandler include a '.' prefix, which
+      // must be removed. GetProgIdForAppFileHandler() above CHECKs the prefix.
+      file_extensions_wide.insert(base::UTF8ToWide(file_extension.substr(1)));
+    }
+    registrations.push_back(
+        {std::move(prog_id), std::move(file_extensions_wide),
+         base::AsWString(std::u16string_view(file_handler.display_name))});
+  }
+  // Callers never pass empty `file_handlers`, so an empty `registrations` means
+  // that another app or profile owns every file-handler ProgID.
+  if (registrations.empty()) {
+    RecordRegistration(RegistrationResult::kFailToAddFileAssociation);
+    return;
+  }
+
   const base::FilePath web_app_path =
       GetOsIntegrationResourcesDirectoryForApp(profile_path, app_id, GURL());
   std::optional<base::FilePath> app_specific_launcher_path =
@@ -51,8 +94,7 @@ void RegisterFileHandlersWithOsTask(const webapps::AppId& app_id,
   // Although this ProgId won't be used to launch web apps with file handlers,
   // it makes it easy to tell if the web app is installed in a profile, and is
   // consistent with the way web apps that handle protocols are registered.
-  ShellUtil::AddApplicationClass(GetProgIdForApp(profile_path, app_id),
-                                 app_specific_launcher_command,
+  ShellUtil::AddApplicationClass(app_prog_id, app_specific_launcher_command,
                                  user_visible_app_name, app_name, icon_path);
 
   // Iterate over the file handlers and add file associations for each
@@ -61,33 +103,23 @@ void RegisterFileHandlersWithOsTask(const webapps::AppId& app_id,
   // separate icons for the file handler in the Open With context menu.
   std::vector<std::wstring> file_handler_progids;
   bool result = true;
-  for (const auto& file_handler : file_handlers) {
-    std::set<std::string> file_extensions =
-        apps::GetFileExtensionsFromFileHandler(file_handler);
-    std::set<std::wstring> file_extensions_wide;
-    for (const auto& file_extension : file_extensions) {
-      // The file extensions in apps::FileHandler include a '.' prefix, which
-      // must be removed.
-      file_extensions_wide.insert(base::UTF8ToWide(file_extension.substr(1)));
-    }
-
-    file_handler_progids.push_back(
-        GetProgIdForAppFileHandler(profile_path, app_id, file_extensions));
+  for (const FileHandlerRegistration& registration : registrations) {
+    file_handler_progids.push_back(registration.prog_id);
     result &= ShellUtil::AddFileAssociations(
-        file_handler_progids.back(), app_specific_launcher_command,
-        user_visible_app_name,
-        base::AsWString(std::u16string_view(file_handler.display_name)),
-        icon_path, file_extensions_wide);
+        registration.prog_id, app_specific_launcher_command,
+        user_visible_app_name, registration.display_name, icon_path,
+        registration.file_extensions);
   }
-  if (!result)
+  if (!result || skipped_prog_id) {
     RecordRegistration(RegistrationResult::kFailToAddFileAssociation);
-  else
+  } else {
     RecordRegistration(RegistrationResult::kSuccess);
+  }
   // Store the app file handler ProgIds in the registry so that we can
   // unregister the app file handler ProgIds at uninstall time. At uninstall
   // time, all we have is the `app_id`.
-  ShellUtil::RegisterFileHandlerProgIdsForAppId(
-      GetProgIdForApp(profile_path, app_id), file_handler_progids);
+  ShellUtil::RegisterFileHandlerProgIdsForAppId(app_prog_id,
+                                                file_handler_progids);
 }
 
 void RegisterFileHandlersWithOs(const webapps::AppId& app_id,

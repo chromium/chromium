@@ -4,6 +4,7 @@
 
 #include "chrome/browser/web_applications/os_integration/web_app_file_handler_registration.h"
 
+#include <algorithm>
 #include <set>
 #include <string>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/test/test_timeouts.h"
 #include "chrome/browser/profiles/profile.h"
@@ -52,7 +54,14 @@ apps::FileHandlers GetFileHandlersWithFileExtensions(
 
 namespace web_app {
 
+namespace {
+
 constexpr char kAppName[] = "app name";
+constexpr char kOtherAppId[] = "other_app_id";
+constexpr char kRegistrationResultHistogram[] =
+    "Apps.FileHandler.Registration.Win.Result";
+
+}  // namespace
 
 class WebAppFileHandlerRegistrationWinTest : public testing::Test {
  protected:
@@ -167,6 +176,27 @@ class WebAppFileHandlerRegistrationWinTest : public testing::Test {
         GetAppSpecificLauncherFilePath(sanitized_app_name);
 
     return web_app_dir.Append(app_specific_launcher_filepath);
+  }
+
+  // Writes `prog_id` with a launch command for `kOtherAppId` in the default
+  // profile, as if that app had registered `prog_id`.
+  void RegisterProgIdForOtherApp(const std::wstring& prog_id) {
+    ASSERT_TRUE(ShellUtil::AddApplicationClass(
+        prog_id,
+        GetAppLauncherCommand(kOtherAppId, base::FilePath(L"C:\\other.exe"),
+                              profile()->GetPath()),
+        L"other app", L"other app", base::FilePath()));
+  }
+
+  void RegisterFileHandlersAndWait(const apps::FileHandlers& file_handlers) {
+    base::RunLoop run_loop;
+    RegisterFileHandlersWithOs(app_id(), kAppName, profile()->GetPath(),
+                               file_handlers,
+                               base::BindLambdaForTesting([&](Result result) {
+                                 EXPECT_EQ(result, Result::kOk);
+                                 run_loop.Quit();
+                               }));
+    run_loop.Run();
   }
 
  private:
@@ -358,6 +388,102 @@ TEST_F(WebAppFileHandlerRegistrationWinTest, UnregisterFileHandlersForWebApp) {
   EXPECT_TRUE(app_name1.empty());
   const std::wstring app_name2(ShellUtil::GetAppName(file_handler2_prog_id()));
   EXPECT_TRUE(app_name2.empty());
+}
+
+// A file-handler ProgID that another app owns is skipped and not listed. The
+// other file handlers are registered.
+TEST_F(WebAppFileHandlerRegistrationWinTest,
+       RegisterSkipsFileHandlerProgIdOwnedByOtherApp) {
+  ASSERT_NO_FATAL_FAILURE(RegisterProgIdForOtherApp(file_handler1_prog_id()));
+  base::HistogramTester histograms;
+  RegisterFileHandlersAndWait(
+      GetFileHandlersWithFileExtensions({".txt", ".doc"}));
+
+  EXPECT_EQ(ShellUtil::GetAppName(file_handler1_prog_id()), L"other app");
+  EXPECT_EQ(GetProgIdOwnership(file_handler1_prog_id(), profile()->GetPath(),
+                               kOtherAppId),
+            ProgIdOwnershipState::kOwnedByApp);
+  EXPECT_TRUE(
+      ProgIdRegisteredForFileExtension(".doc", file_handler2_prog_id()));
+  EXPECT_TRUE(
+      base::PathExists(GetLauncherPathForApp(profile(), app_id(), kAppName)));
+  EXPECT_EQ(GetProgIdOwnership(GetProgIdForApp(profile()->GetPath(), app_id()),
+                               profile()->GetPath(), app_id()),
+            ProgIdOwnershipState::kOwnedByApp);
+  EXPECT_EQ(ShellUtil::GetFileHandlerProgIdsForAppId(
+                GetProgIdForApp(profile()->GetPath(), app_id())),
+            std::vector<std::wstring>{file_handler2_prog_id()});
+  histograms.ExpectUniqueSample(kRegistrationResultHistogram,
+                                RegistrationResult::kFailToAddFileAssociation,
+                                1);
+}
+
+// If another app owns every file-handler ProgID, registration writes nothing.
+TEST_F(WebAppFileHandlerRegistrationWinTest,
+       RegisterWritesNothingIfAllFileHandlerProgIdsOwnedByOtherApp) {
+  ASSERT_NO_FATAL_FAILURE(RegisterProgIdForOtherApp(file_handler1_prog_id()));
+  ASSERT_NO_FATAL_FAILURE(RegisterProgIdForOtherApp(file_handler2_prog_id()));
+  base::HistogramTester histograms;
+  RegisterFileHandlersAndWait(
+      GetFileHandlersWithFileExtensions({".txt", ".doc"}));
+
+  EXPECT_FALSE(
+      base::PathExists(GetLauncherPathForApp(profile(), app_id(), kAppName)));
+  EXPECT_EQ(GetProgIdOwnership(GetProgIdForApp(profile()->GetPath(), app_id()),
+                               profile()->GetPath(), app_id()),
+            ProgIdOwnershipState::kUnregistered);
+  EXPECT_EQ(ShellUtil::GetAppName(file_handler1_prog_id()), L"other app");
+  EXPECT_EQ(ShellUtil::GetAppName(file_handler2_prog_id()), L"other app");
+  histograms.ExpectUniqueSample(kRegistrationResultHistogram,
+                                RegistrationResult::kFailToAddFileAssociation,
+                                1);
+}
+
+// If another app owns the app ProgID, registration writes nothing.
+TEST_F(WebAppFileHandlerRegistrationWinTest,
+       RegisterWritesNothingIfAppProgIdOwnedByOtherApp) {
+  const std::wstring app_prog_id =
+      GetProgIdForApp(profile()->GetPath(), app_id());
+  ASSERT_NO_FATAL_FAILURE(RegisterProgIdForOtherApp(app_prog_id));
+  base::HistogramTester histograms;
+  RegisterFileHandlersAndWait(
+      GetFileHandlersWithFileExtensions({".txt", ".doc"}));
+
+  EXPECT_FALSE(
+      base::PathExists(GetLauncherPathForApp(profile(), app_id(), kAppName)));
+  EXPECT_EQ(ShellUtil::GetAppName(app_prog_id), L"other app");
+  EXPECT_TRUE(ShellUtil::GetFileHandlerProgIdsForAppId(app_prog_id).empty());
+  EXPECT_EQ(GetProgIdOwnership(file_handler1_prog_id(), profile()->GetPath(),
+                               app_id()),
+            ProgIdOwnershipState::kUnregistered);
+  EXPECT_EQ(GetProgIdOwnership(file_handler2_prog_id(), profile()->GetPath(),
+                               app_id()),
+            ProgIdOwnershipState::kUnregistered);
+  histograms.ExpectUniqueSample(kRegistrationResultHistogram,
+                                RegistrationResult::kFailToAddFileAssociation,
+                                1);
+}
+
+// The app can register again over its own existing registration.
+TEST_F(WebAppFileHandlerRegistrationWinTest, RegisterTwiceOverOwnProgIds) {
+  base::HistogramTester histograms;
+  RegisterFileHandlersAndWait(
+      GetFileHandlersWithFileExtensions({".txt", ".doc"}));
+  RegisterFileHandlersAndWait(
+      GetFileHandlersWithFileExtensions({".txt", ".doc"}));
+
+  EXPECT_TRUE(
+      ProgIdRegisteredForFileExtension(".txt", file_handler1_prog_id()));
+  EXPECT_TRUE(
+      ProgIdRegisteredForFileExtension(".doc", file_handler2_prog_id()));
+  const std::vector<std::wstring> listed_prog_ids =
+      ShellUtil::GetFileHandlerProgIdsForAppId(
+          GetProgIdForApp(profile()->GetPath(), app_id()));
+  EXPECT_EQ(listed_prog_ids.size(), 2u);
+  EXPECT_TRUE(std::ranges::contains(listed_prog_ids, file_handler1_prog_id()));
+  EXPECT_TRUE(std::ranges::contains(listed_prog_ids, file_handler2_prog_id()));
+  histograms.ExpectUniqueSample(kRegistrationResultHistogram,
+                                RegistrationResult::kSuccess, 2);
 }
 
 }  // namespace web_app
