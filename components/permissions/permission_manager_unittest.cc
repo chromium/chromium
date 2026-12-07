@@ -8,11 +8,13 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/browser/permission_settings_registry.h"
@@ -29,6 +31,7 @@
 #include "components/permissions/test/permission_test_util.h"
 #include "components/permissions/test/test_permissions_client.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/permission_result.h"
@@ -88,6 +91,50 @@ class ScopedPartitionedOriginBrowserClient
  private:
   url::Origin app_origin_;
   raw_ptr<content::ContentBrowserClient> old_client_;
+};
+
+class CallbackRunningPermissionContext
+    : public ContentSettingPermissionContextBase {
+ public:
+  using RequestHandler =
+      base::RepeatingCallback<void(CallbackRunningPermissionContext*,
+                                   BrowserPermissionCallback)>;
+
+  CallbackRunningPermissionContext(content::BrowserContext* browser_context,
+                                   ContentSettingsType content_settings_type,
+                                   RequestHandler on_request = {})
+      : ContentSettingPermissionContextBase(
+            browser_context,
+            content_settings_type,
+            PermissionsPolicyFeature::kNotFound),
+        on_request_(std::move(on_request)) {}
+
+  void RequestPermission(std::unique_ptr<PermissionRequestData> request_data,
+                         BrowserPermissionCallback callback) override {
+    request_called_ = true;
+    if (on_request_) {
+      // Tail-call without touching `this` afterwards: `on_request_` may call
+      // `PermissionManager::Shutdown()` and destroy this context.
+      on_request_.Run(this, std::move(callback));
+      return;
+    }
+    pending_callback_ = std::move(callback);
+  }
+
+  void SetPendingCallback(BrowserPermissionCallback callback) {
+    pending_callback_ = std::move(callback);
+  }
+
+  BrowserPermissionCallback TakePendingCallback() {
+    return std::move(pending_callback_);
+  }
+
+  bool request_called() const { return request_called_; }
+
+ private:
+  RequestHandler on_request_;
+  bool request_called_ = false;
+  BrowserPermissionCallback pending_callback_;
 };
 
 }  // namespace
@@ -211,6 +258,21 @@ class PermissionManagerTest : public content::RenderViewHostTestHarness {
                            base::Unretained(this))));
   }
 
+  void RequestPermissionsFromCurrentDocument(
+      PermissionManager* manager,
+      content::RenderFrameHost* rfh,
+      const std::vector<PermissionType>& types,
+      base::OnceCallback<void(const std::vector<content::PermissionResult>&)>
+          callback) {
+    manager->RequestPermissionsFromCurrentDocument(
+        rfh,
+        content::PermissionRequestDescription(
+            content::PermissionDescriptorUtil::
+                CreatePermissionDescriptorForPermissionTypes(types),
+            /*user_gesture=*/true),
+        std::move(callback));
+  }
+
   PermissionStatus GetPermissionStatusForCurrentDocument(
       PermissionType permission,
       content::RenderFrameHost* render_frame_host) {
@@ -295,6 +357,10 @@ class PermissionManagerTest : public content::RenderViewHostTestHarness {
 
   bool PendingRequestsEmpty() {
     return GetPermissionManager()->pending_requests_.IsEmpty();
+  }
+
+  bool HasWeakPtrs() {
+    return GetPermissionManager()->weak_factory_.HasWeakPtrs();
   }
 
   // The header policy should only be set once on page load, so we refresh the
@@ -1118,6 +1184,273 @@ TEST_F(PermissionManagerWithGeolocationTest,
 
   // Unsubscribe.
   UnsubscribeFromContentSettingsTypeChange(subscription_id);
+}
+
+TEST_F(PermissionManagerTest, RequestPermissions_FrameDestroyedMidLoop) {
+  content::RenderFrameHost* child_rfh = AddChildRFH(main_rfh(), url());
+
+  auto& contexts = GetPermissionManager()->PermissionContextsForTesting();
+  contexts[ContentSettingsType::MEDIASTREAM_CAMERA] =
+      std::make_unique<CallbackRunningPermissionContext>(
+          browser_context(), ContentSettingsType::MEDIASTREAM_CAMERA,
+          base::BindRepeating(
+              [](content::GlobalRenderFrameHostId rfh_id,
+                 CallbackRunningPermissionContext*,
+                 BrowserPermissionCallback callback) {
+                std::move(callback).Run(content::PermissionResult(
+                    PermissionStatus::GRANTED,
+                    content::PermissionStatusSource::UNSPECIFIED));
+                content::RenderFrameHostTester::For(
+                    content::RenderFrameHost::FromID(rfh_id))
+                    ->Detach();
+              },
+              child_rfh->GetGlobalId()));
+  auto mic_context_owner = std::make_unique<CallbackRunningPermissionContext>(
+      browser_context(), ContentSettingsType::MEDIASTREAM_MIC);
+  CallbackRunningPermissionContext* mic_context = mic_context_owner.get();
+  contexts[ContentSettingsType::MEDIASTREAM_MIC] = std::move(mic_context_owner);
+
+  base::test::TestFuture<const std::vector<content::PermissionResult>&> future;
+  RequestPermissionsFromCurrentDocument(
+      GetPermissionManager(), child_rfh,
+      {PermissionType::VIDEO_CAPTURE, PermissionType::AUDIO_CAPTURE},
+      future.GetCallback());
+
+  EXPECT_FALSE(mic_context->request_called());
+  ASSERT_TRUE(future.IsReady());
+  std::vector<content::PermissionResult> results = future.Take();
+  ASSERT_EQ(2u, results.size());
+  EXPECT_EQ(PermissionStatus::GRANTED, results[0].status);
+  EXPECT_EQ(PermissionStatus::ASK, results[1].status);
+  EXPECT_TRUE(PendingRequestsEmpty());
+}
+
+TEST_F(PermissionManagerTest,
+       RequestPermissions_FrameDestroyedMidLoopWithPendingFirstRequest) {
+  for (bool resolve_pending : {true, false}) {
+    SCOPED_TRACE(resolve_pending ? "resolve_pending" : "drop_pending");
+    content::RenderFrameHost* child_rfh = AddChildRFH(main_rfh(), url());
+    auto& contexts = GetPermissionManager()->PermissionContextsForTesting();
+    auto camera_context_owner =
+        std::make_unique<CallbackRunningPermissionContext>(
+            browser_context(), ContentSettingsType::MEDIASTREAM_CAMERA,
+            base::BindRepeating(
+                [](content::GlobalRenderFrameHostId rfh_id,
+                   CallbackRunningPermissionContext* context,
+                   BrowserPermissionCallback callback) {
+                  context->SetPendingCallback(std::move(callback));
+                  content::RenderFrameHostTester::For(
+                      content::RenderFrameHost::FromID(rfh_id))
+                      ->Detach();
+                },
+                child_rfh->GetGlobalId()));
+    CallbackRunningPermissionContext* camera_context =
+        camera_context_owner.get();
+    contexts[ContentSettingsType::MEDIASTREAM_CAMERA] =
+        std::move(camera_context_owner);
+
+    auto mic_context_owner = std::make_unique<CallbackRunningPermissionContext>(
+        browser_context(), ContentSettingsType::MEDIASTREAM_MIC);
+    CallbackRunningPermissionContext* mic_context = mic_context_owner.get();
+    contexts[ContentSettingsType::MEDIASTREAM_MIC] =
+        std::move(mic_context_owner);
+
+    base::test::TestFuture<const std::vector<content::PermissionResult>&>
+        future;
+    RequestPermissionsFromCurrentDocument(
+        GetPermissionManager(), child_rfh,
+        {PermissionType::VIDEO_CAPTURE, PermissionType::AUDIO_CAPTURE},
+        future.GetCallback());
+
+    EXPECT_FALSE(mic_context->request_called());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_FALSE(PendingRequestsEmpty());
+
+    if (resolve_pending) {
+      camera_context->TakePendingCallback().Run(content::PermissionResult(
+          PermissionStatus::ASK, content::PermissionStatusSource::UNSPECIFIED));
+      ASSERT_TRUE(future.IsReady());
+      std::vector<content::PermissionResult> results = future.Take();
+      ASSERT_EQ(2u, results.size());
+      EXPECT_EQ(PermissionStatus::ASK, results[0].status);
+      EXPECT_EQ(PermissionStatus::ASK, results[1].status);
+    } else {
+      camera_context->TakePendingCallback().Reset();
+      EXPECT_FALSE(future.IsReady());
+    }
+    EXPECT_TRUE(PendingRequestsEmpty());
+  }
+}
+
+TEST_F(PermissionManagerTest,
+       RequestPermissions_CrossDocumentNavigationMidLoop) {
+  auto& contexts = GetPermissionManager()->PermissionContextsForTesting();
+  contexts[ContentSettingsType::MEDIASTREAM_CAMERA] =
+      std::make_unique<CallbackRunningPermissionContext>(
+          browser_context(), ContentSettingsType::MEDIASTREAM_CAMERA,
+          base::BindRepeating(
+              [](PermissionManagerTest* test, const GURL& target_url,
+                 CallbackRunningPermissionContext*,
+                 BrowserPermissionCallback callback) {
+                std::move(callback).Run(content::PermissionResult(
+                    PermissionStatus::GRANTED,
+                    content::PermissionStatusSource::UNSPECIFIED));
+                test->NavigateAndCommit(target_url);
+              },
+              base::Unretained(this), other_url()));
+  auto mic_context_owner = std::make_unique<CallbackRunningPermissionContext>(
+      browser_context(), ContentSettingsType::MEDIASTREAM_MIC);
+  CallbackRunningPermissionContext* mic_context = mic_context_owner.get();
+  contexts[ContentSettingsType::MEDIASTREAM_MIC] = std::move(mic_context_owner);
+
+  base::test::TestFuture<const std::vector<content::PermissionResult>&> future;
+  RequestPermissionsFromCurrentDocument(
+      GetPermissionManager(), main_rfh(),
+      {PermissionType::VIDEO_CAPTURE, PermissionType::AUDIO_CAPTURE},
+      future.GetCallback());
+
+  EXPECT_FALSE(mic_context->request_called());
+  ASSERT_TRUE(future.IsReady());
+  std::vector<content::PermissionResult> results = future.Take();
+  ASSERT_EQ(2u, results.size());
+  EXPECT_EQ(PermissionStatus::GRANTED, results[0].status);
+  EXPECT_EQ(PermissionStatus::ASK, results[1].status);
+  EXPECT_TRUE(PendingRequestsEmpty());
+}
+
+TEST_F(PermissionManagerTest, RequestPermissions_ShutdownMidLoop) {
+  GetPermissionManager()->PermissionContextsForTesting()
+      [ContentSettingsType::MEDIASTREAM_CAMERA] =
+      std::make_unique<CallbackRunningPermissionContext>(
+          browser_context(), ContentSettingsType::MEDIASTREAM_CAMERA,
+          base::BindRepeating(
+              [](PermissionManager* manager, CallbackRunningPermissionContext*,
+                 BrowserPermissionCallback callback) {
+                std::move(callback).Run(content::PermissionResult(
+                    PermissionStatus::GRANTED,
+                    content::PermissionStatusSource::UNSPECIFIED));
+                manager->Shutdown();
+              },
+              base::Unretained(GetPermissionManager())));
+
+  base::test::TestFuture<const std::vector<content::PermissionResult>&> future;
+  RequestPermissionsFromCurrentDocument(
+      GetPermissionManager(), main_rfh(),
+      {PermissionType::VIDEO_CAPTURE, PermissionType::AUDIO_CAPTURE},
+      future.GetCallback());
+
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_TRUE(PendingRequestsEmpty());
+
+  // Calling RequestPermissionsFromCurrentDocument after Shutdown() must be a
+  // no-op.
+  base::test::TestFuture<const std::vector<content::PermissionResult>&>
+      after_shutdown_future;
+  RequestPermissionsFromCurrentDocument(GetPermissionManager(), main_rfh(), {},
+                                        after_shutdown_future.GetCallback());
+  EXPECT_FALSE(after_shutdown_future.IsReady());
+  EXPECT_TRUE(PendingRequestsEmpty());
+}
+
+TEST_F(PermissionManagerTest,
+       RequestPermissions_ShutdownClearsInFlightRequest) {
+  BrowserPermissionCallback in_flight_callback;
+  GetPermissionManager()->PermissionContextsForTesting()
+      [ContentSettingsType::MEDIASTREAM_CAMERA] =
+      std::make_unique<CallbackRunningPermissionContext>(
+          browser_context(), ContentSettingsType::MEDIASTREAM_CAMERA,
+          base::BindRepeating(
+              [](PermissionManager* manager,
+                 BrowserPermissionCallback* out_callback,
+                 CallbackRunningPermissionContext*,
+                 BrowserPermissionCallback callback) {
+                *out_callback = std::move(callback);
+                manager->Shutdown();
+              },
+              base::Unretained(GetPermissionManager()),
+              base::Unretained(&in_flight_callback)));
+
+  base::test::TestFuture<const std::vector<content::PermissionResult>&> future;
+  RequestPermissionsFromCurrentDocument(GetPermissionManager(), main_rfh(),
+                                        {PermissionType::VIDEO_CAPTURE},
+                                        future.GetCallback());
+
+  EXPECT_TRUE(PendingRequestsEmpty());
+  EXPECT_FALSE(HasWeakPtrs());
+  // A stale callback completing after Shutdown() must not fire the caller's
+  // completion callback.
+  ASSERT_TRUE(in_flight_callback);
+  std::move(in_flight_callback)
+      .Run(content::PermissionResult(
+          PermissionStatus::GRANTED,
+          content::PermissionStatusSource::UNSPECIFIED));
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(PermissionManagerTest,
+       RequestPermissions_ManagerDestroyedMidLoopAndInCallback) {
+  // Case 1: PermissionManager is destroyed synchronously mid-loop.
+  {
+    std::unique_ptr<PermissionManager> manager;
+    PermissionManager::PermissionContextMap contexts;
+    contexts[ContentSettingsType::MEDIASTREAM_CAMERA] =
+        std::make_unique<CallbackRunningPermissionContext>(
+            browser_context(), ContentSettingsType::MEDIASTREAM_CAMERA,
+            base::BindRepeating(
+                [](std::unique_ptr<PermissionManager>* manager_ptr,
+                   CallbackRunningPermissionContext*,
+                   BrowserPermissionCallback) {
+                  (*manager_ptr)->Shutdown();
+                  manager_ptr->reset();
+                },
+                base::Unretained(&manager)));
+    manager = std::make_unique<PermissionManager>(browser_context(),
+                                                  std::move(contexts));
+
+    base::test::TestFuture<const std::vector<content::PermissionResult>&>
+        future;
+    RequestPermissionsFromCurrentDocument(
+        manager.get(), main_rfh(),
+        {PermissionType::VIDEO_CAPTURE, PermissionType::AUDIO_CAPTURE},
+        future.GetCallback());
+    EXPECT_EQ(nullptr, manager);
+    EXPECT_FALSE(future.IsReady());
+  }
+
+  // Case 2: PermissionManager is destroyed synchronously inside the completion
+  // callback of OnPermissionsRequestResponse.
+  {
+    std::unique_ptr<PermissionManager> manager;
+    PermissionManager::PermissionContextMap contexts;
+    contexts[ContentSettingsType::MEDIASTREAM_CAMERA] =
+        std::make_unique<CallbackRunningPermissionContext>(
+            browser_context(), ContentSettingsType::MEDIASTREAM_CAMERA,
+            base::BindRepeating([](CallbackRunningPermissionContext*,
+                                   BrowserPermissionCallback callback) {
+              std::move(callback).Run(content::PermissionResult(
+                  PermissionStatus::GRANTED,
+                  content::PermissionStatusSource::UNSPECIFIED));
+            }));
+    manager = std::make_unique<PermissionManager>(browser_context(),
+                                                  std::move(contexts));
+
+    bool callback_ran = false;
+    RequestPermissionsFromCurrentDocument(
+        manager.get(), main_rfh(), {PermissionType::VIDEO_CAPTURE},
+        base::BindOnce(
+            [](std::unique_ptr<PermissionManager>* manager_ptr,
+               bool* callback_ran_ptr,
+               const std::vector<content::PermissionResult>& results) {
+              *callback_ran_ptr = true;
+              ASSERT_EQ(1u, results.size());
+              EXPECT_EQ(PermissionStatus::GRANTED, results[0].status);
+              (*manager_ptr)->Shutdown();
+              manager_ptr->reset();
+            },
+            base::Unretained(&manager), base::Unretained(&callback_ran)));
+    EXPECT_TRUE(callback_ran);
+    EXPECT_EQ(nullptr, manager);
+  }
 }
 
 }  // namespace permissions
