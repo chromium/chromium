@@ -210,7 +210,8 @@ void TestSessionControllerClient::RequestLockScreen() {
 }
 
 void TestSessionControllerClient::RequestSignOut() {
-  Reset();
+  // In production, sign-out restarts the Chrome process, so the user sessions
+  // are never cleared within a process. Only record the request here.
   ++request_sign_out_count_;
 }
 
