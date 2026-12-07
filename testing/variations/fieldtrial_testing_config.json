@@ -22521,6 +22521,24 @@
             ]
         }
     ],
+    "WebViewBackForwardCacheSizeOnMemoryPressure": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_cache_size_1",
+                    "params": {
+                        "cache_size": "1"
+                    },
+                    "enable_features": [
+                        "BackForwardCacheSizeOnMemoryPressure"
+                    ]
+                }
+            ]
+        }
+    ],
     "WebViewBackgroundTracingInit": [
         {
             "platforms": [
