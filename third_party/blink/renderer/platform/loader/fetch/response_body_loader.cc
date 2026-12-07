@@ -680,12 +680,16 @@ void ResponseBodyLoader::EvictFromBackForwardCache(
   back_forward_cache_loader_helper_->EvictFromBackForwardCache(reason);
 }
 
+void ResponseBodyLoader::ResetBackForwardCacheBufferedBytes() {
+  bfcache_buffered_bytes_.Reset();
+}
+
 void ResponseBodyLoader::DidBufferLoadWhileInBackForwardCache(
     size_t num_bytes) {
-  if (!back_forward_cache_loader_helper_)
+  if (!IsSuspendedForBackForwardCache()) {
     return;
-  back_forward_cache_loader_helper_->DidBufferLoadWhileInBackForwardCache(
-      /*update_process_wide_count=*/true, num_bytes);
+  }
+  bfcache_buffered_bytes_.Add(num_bytes);
 }
 
 void ResponseBodyLoader::Start() {
@@ -716,6 +720,7 @@ void ResponseBodyLoader::Abort() {
     return;
 
   aborted_ = true;
+  bfcache_buffered_bytes_.Reset();
 
   if (bytes_consumer_ && !in_two_phase_read_) {
     bytes_consumer_->Cancel();
@@ -733,6 +738,9 @@ void ResponseBodyLoader::Suspend(LoaderFreezeMode mode) {
   bool was_suspended = (suspended_state_ == LoaderFreezeMode::kStrict);
 
   suspended_state_ = mode;
+  if (mode != LoaderFreezeMode::kBufferIncoming) {
+    bfcache_buffered_bytes_.Reset();
+  }
   if (IsSuspendedForBackForwardCache()) {
     DCHECK(IsInflightNetworkRequestBackForwardCacheSupportEnabled());
     // If we're already suspended (but not for back-forward cache), we might've
@@ -762,6 +770,7 @@ void ResponseBodyLoader::Resume() {
 
   DCHECK(IsSuspended());
   suspended_state_ = LoaderFreezeMode::kNone;
+  bfcache_buffered_bytes_.Reset();
 
   if (IsAbortedOrFinished()) {
     return;
