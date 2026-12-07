@@ -16,6 +16,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import expand_m4  # pylint: disable=wrong-import-position
+
 
 def get_default_tools(src_root):
   llvm_bin = os.path.join(
@@ -67,12 +70,30 @@ def generate_headers(liblouis_h_in, configure_ac, out_dir):
 INCLUDE_RE = re.compile(rb'^[ \t]*include[ \t]+([^#\s]+)', re.MULTILINE)
 
 
+def find_table(tables_dir, name):
+  """Returns the path of table name in tables_dir, or None.
+
+  Upstream generates some tables at build time from a <table>.in template with
+  `m4 -G`; for those, this returns the template.
+  """
+  path = os.path.join(tables_dir, name)
+  template = path + '.in'
+  if os.path.isfile(path) and os.path.isfile(template):
+    sys.exit(f'Error: Both {path} and {template} exist')
+  if os.path.isfile(path):
+    return path
+  if os.path.isfile(template):
+    return template
+  return None
+
+
 def pack_tables(tables_json, tables_dir, extra_files, out_file):
   """Packs the braille tables that ChromeVox can load into out_file.
 
   ChromeVox only loads the tables listed in tables.json, together with
   extra_files. Those and the tables they include, transitively, are packed;
-  the other upstream tables are left out.
+  the other upstream tables are left out. Tables generated from a .in template
+  are packed under the name without .in, expanded by expand_m4.
 
   Returns the paths of the packed files.
   """
@@ -90,11 +111,16 @@ def pack_tables(tables_json, tables_dir, extra_files, out_file):
     name, included_by = pending.pop()
     if name in tables:
       continue
-    path = extra_paths.get(name, os.path.join(tables_dir, name))
-    if not os.path.isfile(path):
+    path = extra_paths.get(name) or find_table(tables_dir, name)
+    if not path or not os.path.isfile(path):
       sys.exit(f'Error: Braille table {name} not found (from {included_by})')
     with open(path, 'rb') as f:
       data = f.read()
+    if path.endswith('.in'):
+      try:
+        data = expand_m4.expand_bytes(data)
+      except expand_m4.M4Error as e:
+        sys.exit(f'Error: Could not expand {path}: {e}')
     tables[name] = (path, data)
     pending.extend((include.decode('utf-8'), path)
                    for include in INCLUDE_RE.findall(data))
@@ -177,8 +203,6 @@ def main():
         '-fno-builtin',
         '-O2',
         '-DHAVE_CONFIG_H',
-        # TODO(crbug.com/538004267): Drop once src/ rolls past upstream c4246aefe0.
-        '-Wno-int-conversion',
         f'-isystem{include_dir}',
         f'-I{wasm_dir}',
         f'-I{generated_dir}',

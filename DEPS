@@ -2702,7 +2702,7 @@ deps = {
     Var('chromium_git') + '/chromium/deps/libjpeg_turbo.git' + '@' + '640f254ad0fa03f6b1f29f89b7dd9366f2f6e533',
 
   'src/third_party/liblouis/src': {
-      'url': Var('chromium_git') + '/external/liblouis-github.git' + '@' + '9700847afb92cb35969bdfcbbfbbb74b9c7b3376',
+      'url': Var('chromium_git') + '/external/liblouis-github.git' + '@' + 'de59b54672b1e498a39ae3ca64cc24ec4af9667e',
       'condition': 'checkout_linux',
   },
 

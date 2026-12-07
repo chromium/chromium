@@ -21,6 +21,7 @@ action("build_liblouis_wasm") {
     "src/liblouis/pattern.c",
     "src/liblouis/utils.c",
     "tables.json",
+    "wasm/expand_m4.py",
     "wasm/include/ctype.h",
     "wasm/include/stdio.h",
     "wasm/include/stdlib.h",

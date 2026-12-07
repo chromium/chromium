@@ -8,6 +8,15 @@ import sys
 
 
 def CheckChangeOnUpload(input_api, output_api):
+  results = input_api.canned_checks.RunUnitTests(
+      input_api, output_api, [
+          input_api.os_path.join(input_api.PresubmitLocalPath(), 'wasm',
+                                 'expand_m4_unittest.py')
+      ])
+  return results + _CheckTables(input_api, output_api)
+
+
+def _CheckTables(input_api, output_api):
   if not sys.platform.startswith('linux'):
     return []
   sys.path.insert(0, input_api.os_path.join(

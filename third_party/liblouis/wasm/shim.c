@@ -661,3 +661,10 @@ int fclose(FILE *stream) {
   }
   return 0;
 }
+
+// --- liblouis metadata.c ---
+
+// lou_free() calls this to free the table index of lou_indexTables(). The
+// table index is part of metadata.c, which is not built because it lists
+// table directories on disk, so there is never an index to free.
+void _lou_freeTableIndex(void) {}

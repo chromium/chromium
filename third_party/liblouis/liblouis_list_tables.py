@@ -51,9 +51,21 @@ def LoadTablesFile(filename):
                        (filename, e.message))
 
 
+def TableSourcePath(pathname):
+  """Returns the file that a table is built from.
+
+  Upstream generates some tables at build time from a .in template (see
+  wasm/build_wasm.py).
+  """
+  if not os.path.isfile(ToNativePath(pathname)) and os.path.isfile(
+      ToNativePath(pathname + '.in')):
+    return pathname + '.in'
+  return pathname
+
+
 def FindFile(filename, directories):
   for d in directories:
-    fullname = '/'.join([d, filename])
+    fullname = TableSourcePath('/'.join([d, filename]))
     if os.path.isfile(ToNativePath(fullname)):
       return fullname
   Error('File not found: %s' % filename)
@@ -62,6 +74,8 @@ def FindFile(filename, directories):
 def FindAllTableFiles(directory):
   ret = set()
   for filename in os.listdir(directory):
+    if filename.endswith(".in"):
+      filename = filename[:-len(".in")]
     if filename.endswith(".ctb") or filename.endswith(".utb"):
       ret.add(filename)
   return ret
@@ -80,7 +94,7 @@ def GetIncludeFiles(filename):
 def GetAdditionalFileTableData(filename):
   result = {}
   INCLUDE_RE = re.compile(r"^#[\+-](\S+):\s*(.+)")
-  with open(ToNativePath(filename), 'r') as fh:
+  with open(ToNativePath(TableSourcePath(filename)), 'r') as fh:
     for line in fh.readlines():
       match = INCLUDE_RE.match(line)
       if match:

@@ -48,7 +48,7 @@
     "locale": "et",
     "dots": "6",
     "grade": "1",
-    "fileNames": "et.ctb"
+    "fileNames": "et-g0.utb"
   },
   {
     "id": "tsn-za-g1",
@@ -367,7 +367,7 @@
     "locale": "ru",
     "dots": "6",
     "grade": "1",
-    "fileNames": "ru-compbrl.ctb",
+    "fileNames": "ru-comp6.utb",
     "enDisplayName": "Russian braille for program sources"
   },
   {
@@ -430,7 +430,7 @@
     "locale": "da",
     "dots": "6",
     "grade": "2",
-    "fileNames": "da-dk-g26l.ctb",
+    "fileNames": "da-dk-g26l_1993.ctb",
     "enDisplayName": "Danish 6-dot partially contracted braille"
   },
   {
@@ -467,7 +467,7 @@
     "locale": "da",
     "dots": "6",
     "grade": "1",
-    "fileNames": "da-dk-g16-lit.ctb",
+    "fileNames": "da-dk-g16-lit_1993.ctb",
     "enDisplayName": "Danish 6-dot uncontracted braille"
   },
   {
@@ -635,7 +635,7 @@
     "locale": "ru",
     "dots": "8",
     "grade": "1",
-    "fileNames": "ru.ctb",
+    "fileNames": "ru-comp8.utb",
     "enDisplayName": "Russian computer braille"
   },
   {
@@ -664,7 +664,7 @@
     "locale": "vi",
     "dots": "8",
     "grade": "1",
-    "fileNames": "vi.ctb",
+    "fileNames": "vi-cb8.utb",
     "enDisplayName": "Vietnamese computer braille"
   },
   {
@@ -688,7 +688,7 @@
     "locale": "da",
     "dots": "6",
     "grade": "2",
-    "fileNames": "da-dk-g26l-lit.ctb",
+    "fileNames": "da-dk-g26l-lit_1993.ctb",
     "enDisplayName": "Danish 6-dot partially contracted braille"
   },
   {
@@ -832,7 +832,7 @@
     "locale": "da",
     "dots": "6",
     "grade": "2",
-    "fileNames": "da-dk-g26-lit.ctb",
+    "fileNames": "da-dk-g26-lit_1993.ctb",
     "enDisplayName": "Danish 6-dot contracted braille"
   },
   {
@@ -899,7 +899,7 @@
     "locale": "da",
     "dots": "8",
     "grade": "2",
-    "fileNames": "da-dk-g28l.ctb",
+    "fileNames": "da-dk-g28l_1993.ctb",
     "enDisplayName": "Danish 8-dot partially contracted braille"
   },
   {
@@ -1208,7 +1208,7 @@
     "locale": "Se-Se",
     "dots": "6",
     "grade": "1",
-    "fileNames": "Se-Se-g1.utb"
+    "fileNames": "sv-g0.utb"
   },
   {
     "id": "ar-ar-g2",
@@ -1375,7 +1375,7 @@
     "locale": "ja",
     "dots": "8",
     "grade": "1",
-    "fileNames": "ja-kantenji.utb",
+    "fileNames": "ja-kantenji-ucs2.utb",
     "enDisplayName": "Kantenji"
   },
   {
