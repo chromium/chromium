@@ -22,8 +22,12 @@
 #include "testing/platform_test.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include <KnownFolders.h>
 #include <shlobj.h>
 
+#include "base/win/scoped_co_mem.h"
 #include "base/win/windows_version.h"
 #endif
 
@@ -126,6 +130,15 @@ bool ReturnsInvalidPath(int key) {
   return !result && path.empty();
 }
 
+#if BUILDFLAG(IS_WIN)
+// Returns true if the OneDrive known folder is available on this system.
+bool HasOneDriveFolder() {
+  win::ScopedCoMem<wchar_t> path_buf;
+  return SUCCEEDED(
+      SHGetKnownFolderPath(FOLDERID_OneDrive, 0, nullptr, &path_buf));
+}
+#endif
+
 }  // namespace
 
 // On the Mac this winds up using some autoreleased objects, so we need to
@@ -172,6 +185,10 @@ TEST_F(PathServiceTest, Get) {
     if (key == DIR_SYSTEM_TEMP) {
       EXPECT_PRED1(::IsUserAnAdmin() ? &ReturnsValidPath : &ReturnsInvalidPath,
                    key);
+    } else if (key == DIR_ONE_DRIVE) {
+      // OneDrive may not be installed or configured on all Windows systems.
+      EXPECT_PRED1(
+          HasOneDriveFolder() ? &ReturnsValidPath : &ReturnsInvalidPath, key);
     } else {
       EXPECT_PRED1(ReturnsValidPath, key);
     }
