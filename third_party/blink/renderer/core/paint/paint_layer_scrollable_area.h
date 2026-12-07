@@ -155,6 +155,7 @@ class CORE_EXPORT PaintLayerScrollableArea final
     : public GarbageCollected<PaintLayerScrollableArea>,
       public ScrollableArea {
   friend class Internals;
+  friend class PaintLayerScrollableAreaTest;
 
  private:
   class ScrollbarManager {
@@ -798,10 +799,10 @@ class CORE_EXPORT PaintLayerScrollableArea final
   bool UsedColorSchemeScrollbarsChanged(const ComputedStyle* old_style) const;
   bool IsGlobalRootNonOverlayScroller() const override;
 
-  // Helper function to map element ids to Node* pointers. Used by both event
+  // Helper function to map element ids to Element* pointers. Used by both event
   // dispatching and container queries.
-  Node* GetSnapTargetAlongAxis(cc::TargetSnapAreaElementIds,
-                               cc::SnapAxis) const;
+  Element* GetSnapTargetAlongAxis(cc::TargetSnapAreaElementIds,
+                                  cc::SnapAxis) const;
 
   // Get the current target for a snap event of |type| (either
   // "scrollsnapchange" or scrollsnapchanging) along axis |axis|.
