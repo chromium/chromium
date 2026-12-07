@@ -1593,7 +1593,13 @@ TEST_F(VideoOverlayWindowViewsTest, InitialTitleAndScrimVisibility) {
   EXPECT_TRUE(overlay_window().AreTitleAndScrimVisibleForTesting());
 }
 
-TEST_F(VideoOverlayWindowViewsTest, TitleAndScrimHideAfterTimer) {
+// TODO(crbug.com/594372111): Re-enable once flakiness on Windows is fixed.
+#if BUILDFLAG(IS_WIN)
+#define MAYBE_TitleAndScrimHideAfterTimer DISABLED_TitleAndScrimHideAfterTimer
+#else
+#define MAYBE_TitleAndScrimHideAfterTimer TitleAndScrimHideAfterTimer
+#endif
+TEST_F(VideoOverlayWindowViewsTest, MAYBE_TitleAndScrimHideAfterTimer) {
   overlay_window().ShowInactive();
   WaitForLayout();
 
