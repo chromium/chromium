@@ -4,11 +4,15 @@
 
 #include "ash/public/cpp/accelerator_actions.h"
 
+#include <cstddef>
+#include <optional>
+#include <string>
+
 #include "ash/constants/ash_switches.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "base/command_line.h"
-#include "base/containers/fixed_flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/test/metrics/histogram_enum_reader.h"
 #include "testing/gtest/include/gtest/gtest.h"

@@ -5,6 +5,11 @@
 #include "ash/public/cpp/accelerator_configuration.h"
 
 #include <algorithm>
+#include <map>
+#include <vector>
+
+#include "ash/public/mojom/accelerator_info.mojom.h"
+#include "base/functional/callback.h"
 
 namespace ash {
 

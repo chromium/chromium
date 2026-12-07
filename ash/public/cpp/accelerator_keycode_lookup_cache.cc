@@ -4,11 +4,15 @@
 
 #include "ash/public/cpp/accelerator_keycode_lookup_cache.h"
 
+#include <map>
+#include <optional>
 #include <string>
 
-#include "base/no_destructor.h"
+#include "base/check_op.h"
 #include "ui/base/ime/ash/input_method_manager.h"
-#include "ui/events/keycodes/keyboard_codes_posix.h"
+#include "ui/events/keycodes/dom/dom_code.h"
+#include "ui/events/keycodes/dom/dom_key.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 
 namespace ash {
 namespace {

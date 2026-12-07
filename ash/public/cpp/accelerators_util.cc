@@ -4,18 +4,20 @@
 
 #include "ash/public/cpp/accelerators_util.h"
 
-#include <iterator>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "ash/public/cpp/accelerator_keycode_lookup_cache.h"
+#include "base/check.h"
 #include "base/containers/fixed_flat_set.h"
+#include "base/containers/flat_map.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/accelerators/ash/quick_insert_event_property.h"
-#include "ui/base/ime/ash/input_method_manager.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
@@ -25,7 +27,7 @@
 #include "ui/events/keycodes/dom/keycode_converter.h"
 #include "ui/events/keycodes/dom_us_layout_data.h"
 #include "ui/events/keycodes/keyboard_code_conversion.h"
-#include "ui/events/keycodes/keyboard_codes_posix.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/ozone/layout/keyboard_layout_engine.h"
 #include "ui/events/ozone/layout/keyboard_layout_engine_manager.h"
 

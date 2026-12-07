@@ -4,12 +4,16 @@
 
 #include "ash/public/cpp/accelerators.h"
 
+#include <utility>
+
+#include "ash/public/cpp/accelerator_actions.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/no_destructor.h"
+#include "base/observer_list.h"
 #include "media/base/media_switches.h"
-#include "ui/events/event_constants.h"
-#include "ui/events/keycodes/keyboard_codes_posix.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 
 namespace ash {
 

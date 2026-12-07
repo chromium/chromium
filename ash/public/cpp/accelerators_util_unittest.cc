@@ -5,20 +5,18 @@
 #include "ash/public/cpp/accelerators_util.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "ash/public/cpp/accelerator_keycode_lookup_cache.h"
-#include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
-#include "base/strings/utf_string_conversions.h"
-#include "ui/base/ime/ash/mock_input_method_manager.h"
-#include "ui/events/keycodes/dom/dom_codes_array.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
-#include "ui/events/keycodes/keyboard_codes_posix.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/ozone/layout/keyboard_layout_engine_manager.h"
 #include "ui/events/ozone/layout/stub/stub_keyboard_layout_engine.h"
-
-#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
 

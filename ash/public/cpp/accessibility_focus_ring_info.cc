@@ -4,6 +4,10 @@
 
 #include "ash/public/cpp/accessibility_focus_ring_info.h"
 
+#include <vector>
+
+#include "ui/gfx/geometry/rect.h"
+
 namespace ash {
 
 AccessibilityFocusRingInfo::AccessibilityFocusRingInfo() = default;

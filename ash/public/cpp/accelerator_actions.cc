@@ -4,10 +4,9 @@
 
 #include "ash/public/cpp/accelerator_actions.h"
 
-#include <string>
-
-#include "base/check_op.h"
+#include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
+#include "base/containers/flat_set.h"
 
 namespace ash {
 

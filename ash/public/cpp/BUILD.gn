@@ -385,6 +385,7 @@ component("cpp") {
   deps = [
     "//ash/constants",
     "//ash/public/cpp/ambient/proto",
+    "//ash/public/mojom:accelerator_info",
     "//ash/resources/vector_icons",
     "//ash/strings",
     "//base",
@@ -434,6 +435,7 @@ component("cpp") {
     "//ui/display",
     "//ui/events",
     "//ui/events:dom_keycode_converter",
+    "//ui/events:events_base",
     "//ui/events/devices",
     "//ui/events/ozone/layout",
     "//ui/gfx/geometry",
@@ -539,6 +541,7 @@ source_set("unit_tests") {
     "//ui/decoration",
     "//ui/events",
     "//ui/events:dom_keycode_converter",
+    "//ui/events:events_base",
     "//ui/events/devices",
     "//ui/events/ozone/layout",
     "//ui/gfx",
