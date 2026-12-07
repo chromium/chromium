@@ -283,7 +283,9 @@ try_.orchestrator_builder(
     mirrors = [
         "ci/GPU Mac Builder",
         "ci/Mac Release (Intel)",
-        "ci/Mac Retina Release (AMD)",
+        # TODO(crbug.com/578581697): Re-add AMD coverage to the CQ if load is
+        # able to be reduced to appropriate levels.
+        # "ci/Mac Retina Release (AMD)",
     ],
     gn_args = gn_args.config(
         configs = [

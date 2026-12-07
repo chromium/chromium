@@ -700,6 +700,9 @@ ci.thin_tester(
         browser_config = targets.browser_config.RELEASE,
         os_type = targets.os_type.MAC,
     ),
+    # TODO(crbug.com/578581697): Re-add this if we ever re-add AMD coverage to
+    # the CQ.
+    gardener_rotations = args.ignore_default(None),
     console_view_entry = consoles.console_view_entry(
         category = "Mac|AMD",
         short_name = "rel",
