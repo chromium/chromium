@@ -35,6 +35,7 @@
 #include "third_party/blink/public/common/css/navigation_controls.h"
 #include "third_party/blink/public/common/css/scripting.h"
 #include "third_party/blink/public/mojom/device_posture/device_posture_provider.mojom-blink.h"
+#include "third_party/blink/public/mojom/manifest/application_context.mojom-blink.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-blink.h"
 #include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom-blink.h"
 #include "third_party/blink/renderer/core/css/auto_registration.h"
@@ -394,6 +395,12 @@ static bool DisplayModeMediaFeatureEval(const MediaQueryExpValue& value,
   mojom::blink::DisplayMode mode = media_values.DisplayMode();
 
   switch (value.Id()) {
+    case CSSValueID::kApplication:
+      // `application` is orthogonal to the applied display mode: it reports
+      // whether the top-level browsing context is an application context and
+      // can match alongside the applied mode (e.g. `browser`).
+      return media_values.ApplicationContext() ==
+             mojom::blink::ApplicationContext::kApplication;
     case CSSValueID::kFullscreen:
       return mode == mojom::blink::DisplayMode::kFullscreen;
     case CSSValueID::kStandalone:

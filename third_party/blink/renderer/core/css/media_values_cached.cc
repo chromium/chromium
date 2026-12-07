@@ -69,6 +69,7 @@ MediaValuesCached::MediaValuesCachedData::MediaValuesCachedData(
     three_d_enabled = MediaValues::CalculateThreeDEnabled(frame);
     strict_mode = MediaValues::CalculateStrictMode(frame);
     display_mode = MediaValues::CalculateDisplayMode(frame);
+    application_context = MediaValues::CalculateApplicationContext(frame);
     window_show_state = MediaValues::CalculateWindowShowState(frame);
     resizable = MediaValues::CalculateResizable(frame);
     media_type = MediaValues::CalculateMediaType(frame);
@@ -281,6 +282,10 @@ const String MediaValuesCached::MediaType() const {
 
 blink::mojom::DisplayMode MediaValuesCached::DisplayMode() const {
   return data_.display_mode;
+}
+
+mojom::blink::ApplicationContext MediaValuesCached::ApplicationContext() const {
+  return data_.application_context;
 }
 
 ui::mojom::blink::WindowShowState MediaValuesCached::WindowShowState() const {

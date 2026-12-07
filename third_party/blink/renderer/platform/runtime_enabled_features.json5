@@ -2795,6 +2795,13 @@
       name: "DisplayLockPropagateDirtyBitsWhenAllowed",
       status: "stable",
     },
+    {
+      // Adds the `application` value to the `display-mode` media feature and
+      // allows `display-mode` values to match concurrently, so `application`
+      // can match alongside the applied display mode (e.g. `browser`).
+      name: "DisplayModeApplication",
+      status: "experimental",
+    },
 
     {
       // https://crbug.com/41248621: document.applets must return an

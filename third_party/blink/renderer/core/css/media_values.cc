@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/css/media_values.h"
 
 #include "third_party/blink/public/common/css/scripting.h"
+#include "third_party/blink/public/mojom/manifest/application_context.mojom-blink.h"
 #include "third_party/blink/renderer/core/css/css_resolution_units.h"
 #include "third_party/blink/renderer/core/css/css_to_length_conversion_data.h"
 #include "third_party/blink/renderer/core/css/media_feature_overrides.h"
@@ -27,6 +28,7 @@
 #include "third_party/blink/renderer/core/preferences/preference_overrides.h"
 #include "third_party/blink/renderer/platform/graphics/color_space_gamut.h"
 #include "third_party/blink/renderer/platform/network/network_state_notifier.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/widget/frame_widget.h"
 #include "ui/base/mojom/window_show_state.mojom-blink.h"
 #include "ui/display/screen_info.h"
@@ -293,16 +295,51 @@ mojom::blink::DisplayMode MediaValues::CalculateDisplayMode(LocalFrame* frame) {
 
   blink::mojom::DisplayMode mode =
       frame->GetPage()->GetSettings().GetDisplayModeOverride();
-  if (mode != mojom::blink::DisplayMode::kUndefined) {
-    return mode;
+  if (mode == mojom::blink::DisplayMode::kUndefined) {
+    FrameWidget* widget = frame->GetWidgetForLocalRoot();
+    if (!widget) {  // Is null in non-ordinary Pages.
+      mode = mojom::blink::DisplayMode::kBrowser;
+    } else {
+      mode = widget->DisplayMode();
+    }
+  }
+
+  // Cross-origin children must not observe application context or app-only
+  // display modes.
+  if (RuntimeEnabledFeatures::DisplayModeApplicationEnabled() &&
+      frame->IsCrossOriginToOutermostMainFrame()) {
+    switch (mode) {
+      case mojom::blink::DisplayMode::kStandalone:
+      case mojom::blink::DisplayMode::kMinimalUi:
+      case mojom::blink::DisplayMode::kWindowControlsOverlay:
+      case mojom::blink::DisplayMode::kTabbed:
+      case mojom::blink::DisplayMode::kUnframed:
+        return mojom::blink::DisplayMode::kBrowser;
+      case mojom::blink::DisplayMode::kUndefined:
+      case mojom::blink::DisplayMode::kBrowser:
+      case mojom::blink::DisplayMode::kFullscreen:
+      case mojom::blink::DisplayMode::kPictureInPicture:
+        break;
+    }
+  }
+
+  return mode;
+}
+
+mojom::blink::ApplicationContext MediaValues::CalculateApplicationContext(
+    LocalFrame* frame) {
+  CHECK(frame);
+
+  if (frame->IsCrossOriginToOutermostMainFrame()) {
+    return mojom::blink::ApplicationContext::kNone;
   }
 
   FrameWidget* widget = frame->GetWidgetForLocalRoot();
   if (!widget) {  // Is null in non-ordinary Pages.
-    return mojom::blink::DisplayMode::kBrowser;
+    return mojom::blink::ApplicationContext::kNone;
   }
 
-  return widget->DisplayMode();
+  return widget->ApplicationContext();
 }
 
 ui::mojom::blink::WindowShowState MediaValues::CalculateWindowShowState(

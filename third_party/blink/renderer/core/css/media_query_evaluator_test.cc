@@ -142,6 +142,21 @@ MediaQueryEvaluatorTestCase g_display_state_test_cases[] = {
     {"(display-state: @junk normal)", false},
 };
 
+// Evaluated with an application context whose applied display mode is
+// `browser`. `application` and `browser` match concurrently.
+MediaQueryEvaluatorTestCase g_display_mode_application_match_cases[] = {
+    {"(display-mode: application)", true},
+    {"(display-mode: browser)", true},
+    {"(display-mode: application) and (display-mode: browser)", true},
+    {"(display-mode: standalone)", false},
+};
+
+// Evaluated when the top-level context is not an application context.
+MediaQueryEvaluatorTestCase g_display_mode_application_no_match_cases[] = {
+    {"(display-mode: application)", false},
+    {"(display-mode: browser)", true},
+};
+
 MediaQueryEvaluatorTestCase g_resizable_test_cases[] = {
     {"(resizable)", true},
     {"not (resizable)", false},
@@ -677,6 +692,34 @@ TEST(MediaQueryEvaluatorTest, Cached) {
     MediaQueryEvaluator* media_query_evaluator =
         MakeGarbageCollected<MediaQueryEvaluator>(media_values);
     TestMQEvaluator(g_overflow_with_scrollable_device_test_cases,
+                    media_query_evaluator);
+  }
+}
+
+TEST(MediaQueryEvaluatorTest, CachedDisplayModeApplication) {
+  ScopedDisplayModeApplicationForTest scoped_feature(true);
+
+  MediaValuesCached::MediaValuesCachedData data;
+  data.display_mode = blink::mojom::DisplayMode::kBrowser;
+
+  // Application context whose applied display mode is `browser`: both
+  // `application` and `browser` match (they are not mutually exclusive).
+  {
+    data.application_context = blink::mojom::ApplicationContext::kApplication;
+    MediaValues* media_values = MakeGarbageCollected<MediaValuesCached>(data);
+    MediaQueryEvaluator* media_query_evaluator =
+        MakeGarbageCollected<MediaQueryEvaluator>(media_values);
+    TestMQEvaluator(g_display_mode_application_match_cases,
+                    media_query_evaluator);
+  }
+
+  // Not an application context: `application` does not match.
+  {
+    data.application_context = blink::mojom::ApplicationContext::kNone;
+    MediaValues* media_values = MakeGarbageCollected<MediaValuesCached>(data);
+    MediaQueryEvaluator* media_query_evaluator =
+        MakeGarbageCollected<MediaQueryEvaluator>(media_values);
+    TestMQEvaluator(g_display_mode_application_no_match_cases,
                     media_query_evaluator);
   }
 }

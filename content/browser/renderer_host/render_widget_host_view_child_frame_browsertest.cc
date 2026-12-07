@@ -4,6 +4,7 @@
 
 #include "content/browser/renderer_host/render_widget_host_view_child_frame.h"
 
+#include <memory>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -18,14 +19,22 @@
 #include "build/build_config.h"
 #include "components/viz/common/surfaces/surface_id.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
+#include "content/browser/renderer_host/render_frame_host_manager.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/public/browser/guest_page_holder.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
@@ -33,9 +42,13 @@
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/content_to_visible_time_request.h"
+#include "third_party/blink/public/mojom/manifest/application_context.mojom.h"
+#include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -484,10 +497,484 @@ class DisplayModeControllingWebContentsDelegate : public WebContentsDelegate {
 
   void set_display_mode(blink::mojom::DisplayMode mode) { mode_ = mode; }
 
+  blink::mojom::ApplicationContext GetApplicationContext(
+      const WebContents* web_contents) override {
+    return application_context_;
+  }
+
+  void set_application_context(blink::mojom::ApplicationContext context) {
+    application_context_ = context;
+  }
+
+  PreloadingEligibility IsPrerender2Supported(
+      WebContents& web_contents,
+      PreloadingTriggerType trigger_type) override {
+    return PreloadingEligibility::kEligible;
+  }
+
  private:
   // The is the default value throughout the browser and renderer.
   blink::mojom::DisplayMode mode_ = blink::mojom::DisplayMode::kBrowser;
+  blink::mojom::ApplicationContext application_context_ =
+      blink::mojom::ApplicationContext::kNone;
 };
+
+class MockGuestPageDelegate : public GuestPageHolder::Delegate {
+ public:
+  MOCK_METHOD(void, GuestDidStopLoading, (), (override));
+  MOCK_METHOD(bool,
+              GuestHandleContextMenu,
+              (RenderFrameHost&, const ContextMenuParams&),
+              (override));
+  MOCK_METHOD(JavaScriptDialogManager*,
+              GuestGetJavascriptDialogManager,
+              (),
+              (override));
+  MOCK_METHOD(void,
+              GuestOverrideRendererPreferences,
+              (blink::RendererPreferences&),
+              (override));
+  MOCK_METHOD(void, GuestDocumentOnLoadCompleted, (), (override));
+  MOCK_METHOD(void, GuestDidChangeLoadProgress, (double), (override));
+  MOCK_METHOD(void,
+              GuestMainFrameProcessGone,
+              (base::TerminationStatus),
+              (override));
+  MOCK_METHOD(void, GuestResizeDueToAutoResize, (const gfx::Size&), (override));
+  MOCK_METHOD(void,
+              GuestUpdateWindowPreferredSize,
+              (const gfx::Size&),
+              (override));
+  MOCK_METHOD(RenderFrameHost*, GetProspectiveOuterDocument, (), (override));
+  MOCK_METHOD(GuestPageHolder*,
+              GuestCreateNewWindow,
+              (WindowOpenDisposition,
+               const GURL&,
+               const std::string&,
+               RenderFrameHost*,
+               scoped_refptr<SiteInstance>),
+              (override));
+  MOCK_METHOD(void,
+              GuestOpenURL,
+              (const OpenURLParams&,
+               base::OnceCallback<void(NavigationHandle&)>),
+              (override));
+  MOCK_METHOD(void, GuestClose, (), (override));
+  MOCK_METHOD(void,
+              GuestRequestMediaAccessPermission,
+              (const MediaStreamRequest&, MediaResponseCallback),
+              (override));
+  MOCK_METHOD(bool,
+              GuestCheckMediaAccessPermission,
+              (RenderFrameHost*,
+               const url::Origin&,
+               blink::mojom::MediaStreamType),
+              (override));
+  MOCK_METHOD(bool,
+              GuestShouldAllowRendererInitiatedCrossProcessNavigation,
+              (bool),
+              (override));
+};
+
+class ApplicationVisualPropertiesBrowserTest
+    : public RenderWidgetHostViewChildFrameBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ApplicationVisualPropertiesBrowserTest() {
+    if (GetParam()) {
+      feature_list_.InitWithFeatures({features::kGuestViewMPArch,
+                                      blink::features::kDisplayModeApplication},
+                                     {});
+    } else {
+      feature_list_.InitWithFeatures(
+          {features::kGuestViewMPArch},
+          {blink::features::kDisplayModeApplication});
+    }
+    prerender_helper_ =
+        std::make_unique<test::PrerenderTestHelper>(base::BindRepeating(
+            [](ApplicationVisualPropertiesBrowserTest* test) {
+              return test->shell()->web_contents();
+            },
+            base::Unretained(this)));
+  }
+
+  void SetUpOnMainThread() override {
+    embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+        [](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          if (request.GetURL().path() != "/application-context.html") {
+            return nullptr;
+          }
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_content_type("text/html");
+          response->set_content(R"HTML(
+            <!doctype html>
+            <script>
+              window.initialMatches = [
+                matchMedia('(display-mode: application)').matches,
+                matchMedia('(display-mode: standalone)').matches
+              ];
+            </script>
+          )HTML");
+          return response;
+        }));
+    RenderWidgetHostViewChildFrameBrowserTest::SetUpOnMainThread();
+  }
+
+  void TearDownOnMainThread() override {
+    shell()->web_contents()->SetDelegate(nullptr);
+    RenderWidgetHostViewChildFrameBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  void ExpectProperties(RenderFrameHostImpl* frame,
+                        blink::mojom::DisplayMode mode,
+                        blink::mojom::ApplicationContext context) {
+    auto properties =
+        frame->GetRenderWidgetHost()->LastComputedVisualProperties();
+    ASSERT_TRUE(properties);
+    EXPECT_EQ(mode, properties->display_mode);
+    EXPECT_EQ(context, properties->application_context);
+  }
+
+  void SynchronizeWidgets() {
+    shell()->web_contents()->ForEachRenderFrameHost([](RenderFrameHost* frame) {
+      auto* impl = static_cast<RenderFrameHostImpl*>(frame);
+      if (impl->is_local_root()) {
+        impl->GetRenderWidgetHost()
+            ->SynchronizeVisualPropertiesIgnoringPendingAck();
+      }
+    });
+  }
+
+  DisplayModeControllingWebContentsDelegate delegate_;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+
+ protected:
+  std::unique_ptr<test::PrerenderTestHelper> prerender_helper_;
+};
+
+// Inspect the initial payload already sent to each newly created OOPIF, not
+// just the renderer's filtered matchMedia result.
+class InitialApplicationPropertiesObserver : public WebContentsObserver {
+ public:
+  InitialApplicationPropertiesObserver(WebContents* contents, bool enabled)
+      : WebContentsObserver(contents), enabled_(enabled) {}
+
+  void RenderFrameCreated(RenderFrameHost* frame) override {
+    auto* impl = static_cast<RenderFrameHostImpl*>(frame);
+    if (!impl->is_local_root() || impl->IsOutermostMainFrame()) {
+      return;
+    }
+    const bool shares_main_process =
+        impl->GetProcess() == impl->GetOutermostMainFrame()->GetProcess();
+    auto properties =
+        impl->GetRenderWidgetHost()->LastComputedVisualProperties();
+    ASSERT_TRUE(properties);
+    EXPECT_EQ(shares_main_process
+                  ? blink::mojom::ApplicationContext::kApplication
+                  : blink::mojom::ApplicationContext::kNone,
+              properties->application_context);
+    EXPECT_EQ(enabled_ && !shares_main_process
+                  ? blink::mojom::DisplayMode::kBrowser
+                  : blink::mojom::DisplayMode::kStandalone,
+              properties->display_mode);
+    ++observed_widgets_;
+  }
+
+  size_t observed_widgets() const { return observed_widgets_; }
+
+ private:
+  const bool enabled_;
+  size_t observed_widgets_ = 0;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ApplicationVisualPropertiesBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Enabled" : "Disabled";
+                         });
+
+IN_PROC_BROWSER_TEST_P(ApplicationVisualPropertiesBrowserTest,
+                       GuestDoesNotReceiveApplicationMetadata) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+  auto* contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  delegate_.set_display_mode(blink::mojom::DisplayMode::kStandalone);
+  delegate_.set_application_context(
+      blink::mojom::ApplicationContext::kApplication);
+  contents->SetDelegate(&delegate_);
+  testing::NiceMock<MockGuestPageDelegate> guest_delegate;
+  base::WeakPtrFactory<GuestPageHolder::Delegate> weak_factory(&guest_delegate);
+  auto guest = GuestPageHolder::Create(
+      contents, SiteInstance::Create(contents->GetBrowserContext()),
+      weak_factory.GetWeakPtr());
+  auto* guest_main_frame =
+      static_cast<RenderFrameHostImpl*>(guest->GetGuestMainFrame());
+  ASSERT_TRUE(guest_main_frame->frame_tree()->is_guest());
+  ASSERT_EQ(contents, guest_main_frame->GetRenderWidgetHost()->delegate());
+  base::RunLoop loaded;
+  EXPECT_CALL(guest_delegate, GuestDidStopLoading).WillOnce([&]() {
+    loaded.Quit();
+  });
+  guest->GetController().LoadURL(
+      embedded_test_server()->GetURL("b.com", "/title1.html"), Referrer(),
+      ui::PAGE_TRANSITION_TYPED, std::string());
+  loaded.Run();
+  guest_main_frame =
+      static_cast<RenderFrameHostImpl*>(guest->GetGuestMainFrame());
+  ExpectProperties(guest_main_frame,
+                   GetParam() ? blink::mojom::DisplayMode::kBrowser
+                              : blink::mojom::DisplayMode::kStandalone,
+                   blink::mojom::ApplicationContext::kNone);
+}
+
+IN_PROC_BROWSER_TEST_P(ApplicationVisualPropertiesBrowserTest,
+                       PendingMainNavigationDoesNotExposeApplicationMetadata) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL(
+                   "a.com", "/cross_site_iframe_factory.html?a(b)")));
+  // Keep the BrowsingInstance alive so the navigation reuses the OOPIF process.
+  ASSERT_TRUE(OpenPopup(shell(),
+                        embedded_test_server()->GetURL("a.com", "/title1.html"),
+                        "keepalive"));
+  auto* contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  auto* root = contents->GetPrimaryFrameTree().root();
+  auto* child = root->child_at(0)->current_frame_host();
+  delegate_.set_display_mode(blink::mojom::DisplayMode::kStandalone);
+  delegate_.set_application_context(
+      blink::mojom::ApplicationContext::kApplication);
+  contents->SetDelegate(&delegate_);
+  SynchronizeWidgets();
+  const auto filtered_mode = GetParam()
+                                 ? blink::mojom::DisplayMode::kBrowser
+                                 : blink::mojom::DisplayMode::kStandalone;
+  ExpectProperties(child, filtered_mode,
+                   blink::mojom::ApplicationContext::kNone);
+
+  const GURL destination =
+      embedded_test_server()->GetURL("b.com", "/title2.html");
+  TestNavigationManager navigation(contents, destination);
+  ASSERT_TRUE(ExecJs(child, JsReplace("top.location.href = $1;", destination)));
+  ASSERT_TRUE(navigation.WaitForResponse());
+  auto* speculative = root->render_manager()->speculative_frame_host();
+  ASSERT_TRUE(speculative);
+  ASSERT_EQ(child->GetProcess(), speculative->GetProcess());
+  SynchronizeWidgets();
+  ExpectProperties(child, filtered_mode,
+                   blink::mojom::ApplicationContext::kNone);
+
+  contents->Stop();
+  ASSERT_TRUE(navigation.WaitForNavigationFinished());
+  EXPECT_FALSE(navigation.was_committed());
+  EXPECT_FALSE(root->render_manager()->speculative_frame_host());
+  ExpectProperties(child, filtered_mode,
+                   blink::mojom::ApplicationContext::kNone);
+}
+
+IN_PROC_BROWSER_TEST_P(ApplicationVisualPropertiesBrowserTest,
+                       PrerenderPreservesApplicationMetadata) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+  delegate_.set_display_mode(blink::mojom::DisplayMode::kStandalone);
+  delegate_.set_application_context(
+      blink::mojom::ApplicationContext::kApplication);
+  shell()->web_contents()->SetDelegate(&delegate_);
+  const GURL destination =
+      embedded_test_server()->GetURL("a.com", "/application-context.html");
+  auto host_id = prerender_helper_->AddPrerender(destination);
+  auto* prerender_frame = static_cast<RenderFrameHostImpl*>(
+      prerender_helper_->GetPrerenderedMainFrameHost(host_id));
+  ASSERT_TRUE(prerender_frame);
+  ASSERT_TRUE(prerender_frame->frame_tree()->is_prerendering());
+  ExpectProperties(prerender_frame, blink::mojom::DisplayMode::kStandalone,
+                   blink::mojom::ApplicationContext::kApplication);
+  EXPECT_EQ(GetParam(), EvalJs(prerender_frame, "initialMatches[0]"));
+  EXPECT_EQ(true, EvalJs(prerender_frame, "initialMatches[1]"));
+  prerender_helper_->NavigatePrimaryPage(destination);
+  ExpectProperties(static_cast<WebContentsImpl*>(shell()->web_contents())
+                       ->GetPrimaryMainFrame(),
+                   blink::mojom::DisplayMode::kStandalone,
+                   blink::mojom::ApplicationContext::kApplication);
+}
+
+IN_PROC_BROWSER_TEST_P(ApplicationVisualPropertiesBrowserTest,
+                       SharedWidgetPreservesSameOriginDescendant) {
+  delegate_.set_display_mode(blink::mojom::DisplayMode::kStandalone);
+  delegate_.set_application_context(
+      blink::mojom::ApplicationContext::kApplication);
+  shell()->web_contents()->SetDelegate(&delegate_);
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      embedded_test_server()->GetURL(
+          "a.com", "/cross_site_iframe_factory.html?a(b(sub.a.com(a)))")));
+  auto* contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = contents->GetPrimaryFrameTree().root();
+  FrameTreeNode* cross_origin_root = root->child_at(0)->child_at(0);
+  FrameTreeNode* same_origin = cross_origin_root->child_at(0);
+  ASSERT_EQ(root->current_frame_host()->GetProcess(),
+            cross_origin_root->current_frame_host()->GetProcess());
+  ASSERT_EQ(cross_origin_root->current_frame_host()->GetRenderWidgetHost(),
+            same_origin->current_frame_host()->GetRenderWidgetHost());
+  ExpectProperties(cross_origin_root->current_frame_host(),
+                   blink::mojom::DisplayMode::kStandalone,
+                   blink::mojom::ApplicationContext::kApplication);
+  EXPECT_EQ(
+      GetParam(),
+      EvalJs(same_origin, "matchMedia('(display-mode: application)').matches"));
+  EXPECT_EQ(true, EvalJs(same_origin,
+                         "matchMedia('(display-mode: standalone)').matches"));
+  EXPECT_EQ(false, EvalJs(cross_origin_root,
+                          "matchMedia('(display-mode: application)').matches"));
+  EXPECT_EQ(!GetParam(),
+            EvalJs(cross_origin_root,
+                   "matchMedia('(display-mode: standalone)').matches"));
+}
+
+IN_PROC_BROWSER_TEST_P(ApplicationVisualPropertiesBrowserTest,
+                       HiddenSameOriginFrameHasInitialApplicationContext) {
+  delegate_.set_display_mode(blink::mojom::DisplayMode::kStandalone);
+  delegate_.set_application_context(
+      blink::mojom::ApplicationContext::kApplication);
+  shell()->web_contents()->SetDelegate(&delegate_);
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL(
+                   "a.com", "/cross_site_iframe_factory.html?a(b)")));
+  auto* contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = contents->GetPrimaryFrameTree().root();
+  FrameTreeNode* parent = root->child_at(0);
+  ASSERT_TRUE(
+      ExecJs(parent, JsReplace(R"JS(
+    const child = document.createElement('iframe');
+    child.style.display = 'none';
+    child.src = $1;
+    document.body.appendChild(child);
+  )JS",
+                               embedded_test_server()->GetURL(
+                                   "a.com", "/application-context.html"))));
+  ASSERT_TRUE(WaitForLoadStop(contents));
+  FrameTreeNode* child = parent->child_at(0);
+  ASSERT_EQ(root->current_frame_host()->GetProcess(),
+            child->current_frame_host()->GetProcess());
+  EXPECT_EQ(GetParam(), EvalJs(child, "initialMatches[0]"));
+  EXPECT_EQ(true, EvalJs(child, "initialMatches[1]"));
+
+  // Repeat without relying on a resize, visibility change, or explicit sync.
+  ASSERT_TRUE(NavigateToURLFromRenderer(
+      child, embedded_test_server()->GetURL(
+                 "a.com", "/application-context.html?again")));
+  EXPECT_EQ(GetParam(), EvalJs(child, "initialMatches[0]"));
+  EXPECT_EQ(true, EvalJs(child, "initialMatches[1]"));
+
+  // The new outermost main-frame process also needs metadata before commit.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      embedded_test_server()->GetURL("b.com", "/application-context.html")));
+  EXPECT_EQ(GetParam(), EvalJs(contents, "initialMatches[0]"));
+  EXPECT_EQ(true, EvalJs(contents, "initialMatches[1]"));
+}
+
+IN_PROC_BROWSER_TEST_P(ApplicationVisualPropertiesBrowserTest,
+                       CrossOriginInitialPropertiesAndNavigation) {
+  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
+                           std::vector<std::string>{"sub.a.com"});
+  delegate_.set_display_mode(blink::mojom::DisplayMode::kStandalone);
+  delegate_.set_application_context(
+      blink::mojom::ApplicationContext::kApplication);
+  shell()->web_contents()->SetDelegate(&delegate_);
+  InitialApplicationPropertiesObserver observer(shell()->web_contents(),
+                                                GetParam());
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL(
+                   "a.com", "/cross_site_iframe_factory.html?a(b(a),b)")));
+  auto* contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = contents->GetPrimaryFrameTree().root();
+  FrameTreeNode* child = root->child_at(0);
+  const auto filtered_mode = GetParam()
+                                 ? blink::mojom::DisplayMode::kBrowser
+                                 : blink::mojom::DisplayMode::kStandalone;
+  ExpectProperties(root->current_frame_host(),
+                   blink::mojom::DisplayMode::kStandalone,
+                   blink::mojom::ApplicationContext::kApplication);
+  ExpectProperties(child->current_frame_host(), filtered_mode,
+                   blink::mojom::ApplicationContext::kNone);
+  ExpectProperties(child->child_at(0)->current_frame_host(),
+                   blink::mojom::DisplayMode::kStandalone,
+                   blink::mojom::ApplicationContext::kApplication);
+  EXPECT_GE(observer.observed_widgets(), 2u);
+
+  // Check a same-site cross-origin OOPIF, then reuse the b.com process.
+  ASSERT_TRUE(NavigateToURLFromRenderer(
+      child, embedded_test_server()->GetURL("sub.a.com", "/title2.html")));
+  ASSERT_NE(root->current_frame_host()->GetProcess(),
+            child->current_frame_host()->GetProcess());
+  ExpectProperties(child->current_frame_host(), filtered_mode,
+                   blink::mojom::ApplicationContext::kNone);
+  ASSERT_TRUE(NavigateToURLFromRenderer(
+      child, embedded_test_server()->GetURL("b.com", "/title2.html")));
+  ExpectProperties(child->current_frame_host(), filtered_mode,
+                   blink::mojom::ApplicationContext::kNone);
+  EXPECT_GE(observer.observed_widgets(), 4u);
+
+  // Returning to the top-level origin must restore the application context.
+  ASSERT_TRUE(NavigateToURLFromRenderer(
+      child, embedded_test_server()->GetURL("a.com", "/title2.html")));
+  ExpectProperties(child->current_frame_host(),
+                   blink::mojom::DisplayMode::kStandalone,
+                   blink::mojom::ApplicationContext::kApplication);
+}
+
+IN_PROC_BROWSER_TEST_P(ApplicationVisualPropertiesBrowserTest,
+                       CrossOriginPropertyUpdates) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL(
+                   "a.com", "/cross_site_iframe_factory.html?a(b(a))")));
+  shell()->web_contents()->SetDelegate(&delegate_);
+  auto* contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = contents->GetPrimaryFrameTree().root();
+  FrameTreeNode* cross_origin = root->child_at(0);
+  FrameTreeNode* same_origin = cross_origin->child_at(0);
+  delegate_.set_application_context(
+      blink::mojom::ApplicationContext::kApplication);
+
+  for (auto mode : {blink::mojom::DisplayMode::kStandalone,
+                    blink::mojom::DisplayMode::kMinimalUi,
+                    blink::mojom::DisplayMode::kWindowControlsOverlay,
+                    blink::mojom::DisplayMode::kTabbed,
+                    blink::mojom::DisplayMode::kUnframed,
+                    blink::mojom::DisplayMode::kBrowser,
+                    blink::mojom::DisplayMode::kFullscreen,
+                    blink::mojom::DisplayMode::kPictureInPicture}) {
+    SCOPED_TRACE(testing::PrintToString(mode));
+    delegate_.set_display_mode(mode);
+    SynchronizeWidgets();
+    ExpectProperties(root->current_frame_host(), mode,
+                     blink::mojom::ApplicationContext::kApplication);
+    ExpectProperties(same_origin->current_frame_host(), mode,
+                     blink::mojom::ApplicationContext::kApplication);
+    const bool hide_mode = GetParam() &&
+                           mode != blink::mojom::DisplayMode::kBrowser &&
+                           mode != blink::mojom::DisplayMode::kFullscreen &&
+                           mode != blink::mojom::DisplayMode::kPictureInPicture;
+    ExpectProperties(cross_origin->current_frame_host(),
+                     hide_mode ? blink::mojom::DisplayMode::kBrowser : mode,
+                     blink::mojom::ApplicationContext::kNone);
+  }
+
+  delegate_.set_application_context(blink::mojom::ApplicationContext::kNone);
+  SynchronizeWidgets();
+  ExpectProperties(root->current_frame_host(),
+                   blink::mojom::DisplayMode::kPictureInPicture,
+                   blink::mojom::ApplicationContext::kNone);
+  ExpectProperties(same_origin->current_frame_host(),
+                   blink::mojom::DisplayMode::kPictureInPicture,
+                   blink::mojom::ApplicationContext::kNone);
+}
 
 // TODO(crbug.com/40121997): Unlike most VisualProperties, the DisplayMode does
 // not propagate down the tree of RenderWidgets, but is sent independently to

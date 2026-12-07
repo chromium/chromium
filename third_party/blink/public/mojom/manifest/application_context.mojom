@@ -4,14 +4,14 @@
 
 module blink.mojom;
 
-// Identifies how a widget's top-level browsing context is presented to the
-// user. This is surfaced to web content through the enumerated
-// `application-context` CSS media feature, whose keyword values map directly
-// onto this enum.
+// Identifies whether a widget's top-level browsing context is an application
+// context (a top-level context to which a web app manifest has been applied).
+// This is surfaced to web content through the `application` value of the
+// `display-mode` CSS media feature.
 enum ApplicationContext {
-  // The context is presented as ordinary browser UI (e.g. a tab).
+  // The context is not an application context (e.g. an ordinary browser tab).
   kNone,
 
-  // The context is presented as a standalone web application window.
+  // The context is an application context (e.g. an installed web app window).
   kApplication,
 };

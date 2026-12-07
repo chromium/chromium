@@ -259,6 +259,25 @@ class RenderWidgetHostIteratorImpl : public RenderWidgetHostIterator,
   size_t current_index_ = 0;
 };
 
+bool IsWidgetInOutermostMainFrameProcess(RenderWidgetHostImpl& widget) {
+  auto* frame_tree = widget.frame_tree();
+  if (!frame_tree ||
+      (!frame_tree->is_primary() && !frame_tree->is_prerendering())) {
+    return false;
+  }
+  auto* main_frame = frame_tree->GetMainFrame();
+  if (!main_frame) {
+    return false;
+  }
+  // Include new main-frame widgets before they become the current main frame.
+  if (widget.owner_delegate()) {
+    return true;
+  }
+  // This process already receives the metadata. Blink filters individual frames
+  // so shared widgets retain it for same-origin descendants.
+  return widget.GetProcess() == main_frame->GetProcess();
+}
+
 std::vector<DropData::Metadata> DropDataToMetaData(const DropData& drop_data) {
   std::vector<DropData::Metadata> metadata;
   if (drop_data.text) {
@@ -1175,6 +1194,32 @@ blink::VisualProperties RenderWidgetHostImpl::GetVisualProperties() {
   if (is_frame_widget) {
     visual_properties.display_mode = delegate_->GetDisplayMode();
     visual_properties.application_context = delegate_->GetApplicationContext();
+    if ((visual_properties.application_context !=
+             blink::mojom::ApplicationContext::kNone ||
+         visual_properties.display_mode !=
+             blink::mojom::DisplayMode::kBrowser) &&
+        !IsWidgetInOutermostMainFrameProcess(*this)) {
+      visual_properties.application_context =
+          blink::mojom::ApplicationContext::kNone;
+      if (base::FeatureList::IsEnabled(
+              blink::features::kDisplayModeApplication)) {
+        switch (visual_properties.display_mode) {
+          case blink::mojom::DisplayMode::kStandalone:
+          case blink::mojom::DisplayMode::kMinimalUi:
+          case blink::mojom::DisplayMode::kWindowControlsOverlay:
+          case blink::mojom::DisplayMode::kTabbed:
+          case blink::mojom::DisplayMode::kUnframed:
+            visual_properties.display_mode =
+                blink::mojom::DisplayMode::kBrowser;
+            break;
+          case blink::mojom::DisplayMode::kUndefined:
+          case blink::mojom::DisplayMode::kBrowser:
+          case blink::mojom::DisplayMode::kFullscreen:
+          case blink::mojom::DisplayMode::kPictureInPicture:
+            break;
+        }
+      }
+    }
   } else {
     visual_properties.display_mode = blink::mojom::DisplayMode::kBrowser;
   }

@@ -104,6 +104,7 @@
 #include "third_party/blink/public/common/security/protocol_handler_security_level.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
+#include "third_party/blink/public/mojom/manifest/application_context.mojom.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/base_window.h"
@@ -1343,6 +1344,18 @@ blink::mojom::DisplayMode BrowserWebContentsDelegate::GetDisplayMode(
   }
 
   return blink::mojom::DisplayMode::kBrowser;
+}
+
+blink::mojom::ApplicationContext
+BrowserWebContentsDelegate::GetApplicationContext(
+    const content::WebContents* /*web_contents*/) {
+  // An application context is a top-level browsing context to which a web app
+  // manifest has been applied, i.e. a web-app window. Unlike the applied
+  // display mode, this signal is independent of presentation state such as
+  // fullscreen or picture-in-picture.
+  return app_browser_controller_
+             ? blink::mojom::ApplicationContext::kApplication
+             : blink::mojom::ApplicationContext::kNone;
 }
 
 namespace {

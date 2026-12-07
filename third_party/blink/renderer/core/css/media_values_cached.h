@@ -11,6 +11,7 @@
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom-blink.h"
 #include "third_party/blink/public/mojom/css/preferred_contrast.mojom-blink.h"
 #include "third_party/blink/public/mojom/device_posture/device_posture_provider.mojom-blink.h"
+#include "third_party/blink/public/mojom/manifest/application_context.mojom-shared.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-blink.h"
 #include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -65,6 +66,8 @@ class CORE_EXPORT MediaValuesCached final : public MediaValues {
     String media_type;
     mojom::blink::DisplayMode display_mode =
         mojom::blink::DisplayMode::kBrowser;
+    mojom::blink::ApplicationContext application_context =
+        mojom::blink::ApplicationContext::kNone;
     ui::mojom::blink::WindowShowState window_show_state =
         ui::mojom::blink::WindowShowState::kDefault;
     bool resizable = true;
@@ -114,6 +117,7 @@ class CORE_EXPORT MediaValuesCached final : public MediaValues {
   bool HasValues() const override;
   const String MediaType() const override;
   blink::mojom::DisplayMode DisplayMode() const override;
+  mojom::blink::ApplicationContext ApplicationContext() const override;
   ui::mojom::blink::WindowShowState WindowShowState() const override;
   bool Resizable() const override;
   ColorSpaceGamut ColorGamut() const override;

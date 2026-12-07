@@ -1185,6 +1185,7 @@
     "tabbed",
     "picture-in-picture",
     "unframed",
+    "application",
 
     // (display-state:) media feature
     // normal
