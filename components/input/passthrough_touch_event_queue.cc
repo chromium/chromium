@@ -4,6 +4,7 @@
 
 #include "components/input/passthrough_touch_event_queue.h"
 
+#include <cmath>
 #include <memory>
 #include <string>
 #include <utility>
@@ -29,6 +30,12 @@ using ui::LatencyInfo;
 namespace input {
 namespace {
 
+// Returns whether two touch forces are equal, treating two NaN forces (force
+// unsupported by the hardware) as equal.
+bool ForcesEqual(float force_1, float force_2) {
+  return force_1 == force_2 || (std::isnan(force_1) && std::isnan(force_2));
+}
+
 // Compare all properties of touch points to determine the state.
 bool HasPointChanged(const WebTouchPoint& point_1,
                      const WebTouchPoint& point_2) {
@@ -38,8 +45,8 @@ bool HasPointChanged(const WebTouchPoint& point_1,
       point_1.radius_x != point_2.radius_x ||
       point_1.radius_y != point_2.radius_y ||
       point_1.rotation_angle != point_2.rotation_angle ||
-      point_1.force != point_2.force || point_1.tilt_x != point_2.tilt_x ||
-      point_1.tilt_y != point_2.tilt_y) {
+      !ForcesEqual(point_1.force, point_2.force) ||
+      point_1.tilt_x != point_2.tilt_x || point_1.tilt_y != point_2.tilt_y) {
     return true;
   }
   return false;
