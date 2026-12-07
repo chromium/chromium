@@ -4498,6 +4498,14 @@ TEST_P(ChildProcessSecurityPolicyTest, Shards) {
   EXPECT_FALSE(p->CanAccessDataForOrigin(
       kDefaultId, kIsolatedOrigin.DeriveNewOpaqueOrigin()));
 
+  // A trailing dot doesn't move a URL out of its shard, so a process in the
+  // default shard can't commit content from the embedder shard by appending
+  // one.
+  EXPECT_FALSE(p->CanCommitURL(kDefaultId, GURL("http://isolated.com./")));
+  EXPECT_FALSE(p->CanCommitURL(kDefaultId, GURL("http://sub.isolated.com./")));
+  EXPECT_FALSE(
+      p->CanCommitURL(kDefaultId, GURL("blob:http://isolated.com./1234")));
+
   // Changing the shard of a used process, or assigning a non-default shard to
   // a process that is locked to a site, indicates a bug in process selection
   // and is fatal.
