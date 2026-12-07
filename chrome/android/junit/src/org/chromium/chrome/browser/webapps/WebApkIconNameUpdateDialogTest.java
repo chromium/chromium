@@ -298,6 +298,8 @@ public class WebApkIconNameUpdateDialogTest {
 
         // Test only short name changing.
         dialogParams = DialogParams.createDefault();
+        dialogParams.bitmapBefore = blue;
+        dialogParams.bitmapAfter = blue;
         dialogParams.shortNameChanged = true;
         dialogParams.shortNameBefore = "short1";
         dialogParams.shortNameAfter = "short2";
@@ -309,6 +311,8 @@ public class WebApkIconNameUpdateDialogTest {
 
         // Test only long name changing.
         dialogParams = DialogParams.createDefault();
+        dialogParams.bitmapBefore = blue;
+        dialogParams.bitmapAfter = blue;
         dialogParams.nameChanged = true;
         dialogParams.nameBefore = "name1";
         dialogParams.nameAfter = "name2";
@@ -425,5 +429,39 @@ public class WebApkIconNameUpdateDialogTest {
         Assert.assertEquals(
                 UiUtils.PROMPT_INPUT_PROTECTION_SHORT_DELAY_MS,
                 (long) model.get(ModalDialogProperties.BUTTON_TAP_PROTECTION_PERIOD_MS));
+    }
+
+    @Test
+    @Feature({"Webapps"})
+    public void testNullAdaptiveIcons() {
+        Context context =
+                new ContextThemeWrapper(
+                        ApplicationProvider.getApplicationContext(),
+                        R.style.Theme_BrowserUI_DayNight);
+
+        new WebApkIconNameUpdateDialog()
+                .show(
+                        context,
+                        mDialogManager,
+                        /* packageName= */ "",
+                        /* iconChanging= */ false,
+                        /* shortNameChanging= */ true,
+                        /* nameChanging= */ false,
+                        /* oldAppShortName= */ "short1",
+                        /* newAppShortName= */ "short2",
+                        /* oldAppName= */ "",
+                        /* newAppName= */ "",
+                        /* currentAppIcon= */ null,
+                        /* updatedAppIcon= */ null,
+                        /* oldIconAdaptive= */ true,
+                        /* newIconAdaptive= */ true,
+                        this::onUpdateDialogResult);
+
+        Assert.assertEquals(
+                View.GONE, getDialogCustomView().findViewById(R.id.app_icon_old).getVisibility());
+        Assert.assertEquals(
+                View.GONE, getDialogCustomView().findViewById(R.id.app_icon_new).getVisibility());
+        Assert.assertEquals("short1", getUpdateDialogAppNameLabel(R.id.short_app_name_old));
+        Assert.assertEquals("short2", getUpdateDialogAppNameLabel(R.id.short_app_name_new));
     }
 }

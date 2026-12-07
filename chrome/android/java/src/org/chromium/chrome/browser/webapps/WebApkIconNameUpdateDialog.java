@@ -82,8 +82,8 @@ public class WebApkIconNameUpdateDialog implements ModalDialogProperties.Control
             @Nullable String newAppShortName,
             @Nullable String oldAppName,
             @Nullable String newAppName,
-            Bitmap currentAppIcon,
-            Bitmap updatedAppIcon,
+            @Nullable Bitmap currentAppIcon,
+            @Nullable Bitmap updatedAppIcon,
             boolean oldIconAdaptive,
             boolean newIconAdaptive,
             Callback<Integer> callback) {
@@ -121,8 +121,8 @@ public class WebApkIconNameUpdateDialog implements ModalDialogProperties.Control
                 (WebApkIconNameUpdateCustomView)
                         LayoutInflaterUtils.inflate(
                                 activityContext, R.layout.webapk_icon_name_update_dialog, null);
-        // Always show the icon, because the dialog looks weird if only WebappInfo#shortname or
-        // WebappInfo#name is changing.
+        // Show the icons when available (null bitmaps are omitted), because the dialog looks weird
+        // if only WebappInfo#shortname or WebappInfo#name is changing.
         dialogCustomView.configureIcons(
                 currentAppIcon, updatedAppIcon, oldIconAdaptive, newIconAdaptive);
         if (nameChanging) {

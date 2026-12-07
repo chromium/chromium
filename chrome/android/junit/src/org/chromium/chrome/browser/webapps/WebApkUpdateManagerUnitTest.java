@@ -207,6 +207,7 @@ public class WebApkUpdateManagerUnitTest {
         private String mUpdateName;
         private String mAppKey;
         private boolean mDestroyedFetcher;
+        private Boolean mLastDialogIconChanging;
 
         public TestWebApkUpdateManager(Activity activity) {
             super(
@@ -252,9 +253,14 @@ public class WebApkUpdateManagerUnitTest {
             return mStoreUpdateRequestCallback;
         }
 
+        public Boolean lastDialogIconChanging() {
+            return mLastDialogIconChanging;
+        }
+
         @Override
         protected void showIconOrNameUpdateDialog(
                 boolean iconChanging, boolean shortNameChanging, boolean nameChanging) {
+            mLastDialogIconChanging = iconChanging;
             // This function is overridden because the parent class can't show the dialog (since
             // WindowAndroid is null in this test) so there not much to do besides auto-approving
             // the update.
@@ -326,6 +332,7 @@ public class WebApkUpdateManagerUnitTest {
         public Map<String, String> iconUrlToMurmur2HashMap;
         public String primaryIconUrl;
         public Bitmap primaryIcon;
+        public boolean isPrimaryIconMaskable;
         public @DisplayMode.EnumType int displayMode;
         public int orientation;
         public long themeColor;
@@ -543,7 +550,7 @@ public class WebApkUpdateManagerUnitTest {
                 manifestData.darkThemeColor,
                 manifestData.darkBackgroundColor,
                 manifestData.defaultBackgroundColor,
-                /* isPrimaryIconMaskable= */ false,
+                manifestData.isPrimaryIconMaskable,
                 /* isSplashIconMaskable= */ false,
                 kPackageName,
                 -1,
@@ -1789,5 +1796,40 @@ public class WebApkUpdateManagerUnitTest {
         onGotDifferentData(updateManager);
         assertTrue(updateManager.updateRequested());
         assertEquals(androidData.name, updateManager.requestedUpdateName());
+    }
+
+    @Test
+    public void testMaskableIconChangeWithNullBitmapDoesNotShowIconDialog() {
+        ManifestData androidData = defaultManifestData();
+        registerWebApk(WEBAPK_PACKAGE_NAME, androidData, REQUEST_UPDATE_FOR_SHELL_APK_VERSION);
+        mClockRule.advanceMillis(WebappDataStorage.UPDATE_INTERVAL);
+
+        TestWebApkUpdateManager updateManager = new TestWebApkUpdateManager(mActivity);
+        updateIfNeeded(WEBAPK_PACKAGE_NAME, updateManager);
+        assertTrue(updateManager.updateCheckStarted());
+
+        ManifestData fetchedData = defaultManifestData();
+        fetchedData.isPrimaryIconMaskable = true;
+        onGotManifestData(updateManager, fetchedData);
+
+        assertTrue(updateManager.updateRequested());
+        assertNull(updateManager.lastDialogIconChanging());
+        verifyHistograms(HISTOGRAM_SHOWING, 0);
+        verifyHistograms(HISTOGRAM_NOT_SHOWING, 1);
+
+        // When shortName also changes alongside isPrimaryIconMaskable with null bitmap, the dialog
+        // should be shown without icons (iconChanging == false).
+        mClockRule.advanceMillis(WebappDataStorage.UPDATE_INTERVAL);
+        TestWebApkUpdateManager nameChangeUpdateManager = new TestWebApkUpdateManager(mActivity);
+        updateIfNeeded(WEBAPK_PACKAGE_NAME, nameChangeUpdateManager);
+        assertTrue(nameChangeUpdateManager.updateCheckStarted());
+
+        fetchedData.shortName = "New Short Name";
+        onGotManifestData(nameChangeUpdateManager, fetchedData);
+
+        assertTrue(nameChangeUpdateManager.updateRequested());
+        assertEquals(Boolean.FALSE, nameChangeUpdateManager.lastDialogIconChanging());
+        verifyHistograms(HISTOGRAM_SHOWING, 1);
+        verifyHistograms(HISTOGRAM_NOT_SHOWING, 1);
     }
 }

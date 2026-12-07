@@ -37,21 +37,23 @@ public class WebApkIconNameUpdateCustomView extends LinearLayout {
      * @param newIconAdaptive Wheter the updated icon is adaptive.
      */
     public void configureIcons(
-            Bitmap oldIcon, Bitmap newIcon, boolean oldIconAdaptive, boolean newIconAdaptive) {
-        ImageView oldIconView = findViewById(R.id.app_icon_old);
-        ImageView newIconView = findViewById(R.id.app_icon_new);
-        if (oldIconAdaptive) {
-            oldIconView.setImageIcon(Icon.createWithAdaptiveBitmap(oldIcon));
+            @Nullable Bitmap oldIcon,
+            @Nullable Bitmap newIcon,
+            boolean oldIconAdaptive,
+            boolean newIconAdaptive) {
+        configureIcon(findViewById(R.id.app_icon_old), oldIcon, oldIconAdaptive);
+        configureIcon(findViewById(R.id.app_icon_new), newIcon, newIconAdaptive);
+    }
+
+    private static void configureIcon(
+            ImageView iconView, @Nullable Bitmap icon, boolean isAdaptive) {
+        if (icon == null) return;
+        if (isAdaptive) {
+            iconView.setImageIcon(Icon.createWithAdaptiveBitmap(icon));
         } else {
-            oldIconView.setImageBitmap(oldIcon);
+            iconView.setImageBitmap(icon);
         }
-        if (newIconAdaptive) {
-            newIconView.setImageIcon(Icon.createWithAdaptiveBitmap(newIcon));
-        } else {
-            newIconView.setImageBitmap(newIcon);
-        }
-        oldIconView.setVisibility(View.VISIBLE);
-        newIconView.setVisibility(View.VISIBLE);
+        iconView.setVisibility(View.VISIBLE);
     }
 
     /**

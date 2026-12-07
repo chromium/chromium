@@ -358,14 +358,20 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
         boolean alreadyUserApproved =
                 !hash.isEmpty()
                         && TextUtils.equals(hash, mStorage.getLastWebApkUpdateHashAccepted());
-        boolean showDialogForName = nameChanging || shortNameChanging;
-        boolean showDialogForIcon = iconChanging && !iconChangeBelowThreshold;
-
-        if ((showDialogForName || showDialogForIcon) && !alreadyUserApproved) {
-            RecordHistogram.recordEnumeratedHistogram(
-                    "Webapp.AppIdentityDialog.Showing", histogramAction, HISTOGRAM_SCOPE);
-            showIconOrNameUpdateDialog(iconChanging, shortNameChanging, nameChanging);
-            return;
+        if (!alreadyUserApproved) {
+            boolean showDialogForName = nameChanging || shortNameChanging;
+            boolean showIconChange =
+                    iconChanging
+                            && mInfo.icon().bitmap() != null
+                            && mFetchedInfo != null
+                            && mFetchedInfo.icon().bitmap() != null;
+            boolean showDialogForIcon = showIconChange && !iconChangeBelowThreshold;
+            if (showDialogForName || showDialogForIcon) {
+                RecordHistogram.recordEnumeratedHistogram(
+                        "Webapp.AppIdentityDialog.Showing", histogramAction, HISTOGRAM_SCOPE);
+                showIconOrNameUpdateDialog(showIconChange, shortNameChanging, nameChanging);
+                return;
+            }
         }
 
         if (alreadyUserApproved) {
@@ -415,11 +421,6 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
         assert mInfo != null;
         assert mFetchedInfo != null;
 
-        Bitmap oldIcon = mInfo.icon().bitmap();
-        assert oldIcon != null;
-        Bitmap newIcon = mFetchedInfo.icon().bitmap();
-        assert newIcon != null;
-
         dialog.show(
                 mContext,
                 dialogManager,
@@ -431,8 +432,8 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
                 mFetchedInfo.shortName(),
                 mInfo.name(),
                 mFetchedInfo.name(),
-                oldIcon,
-                newIcon,
+                mInfo.icon().bitmap(),
+                mFetchedInfo.icon().bitmap(),
                 mInfo.isIconAdaptive(),
                 mFetchedInfo.isIconAdaptive(),
                 this::onUserApprovedUpdate);
