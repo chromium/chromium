@@ -63,10 +63,18 @@ class MODULES_EXPORT PresentationController
       const std::vector<blink::WebURL>& presentation_urls,
       const WebString& presentation_id);
 
+  // Returns true if the associated ExecutionContext has been destroyed.
+  bool IsContextDestroyed() const;
+
   // Returns a reference to the PresentationService remote, requesting the
   // remote service if needed. May return an invalid remote if the associated
   // Document is detached.
   HeapMojoRemote<mojom::blink::PresentationService>& GetPresentationService();
+
+  // Returns a pointer to the PresentationService remote, requesting the remote
+  // service if needed. Returns nullptr if the associated ExecutionContext is
+  // detached. Marked virtual for testing.
+  virtual mojom::blink::PresentationService* GetPresentationServicePtr();
 
   // Returns the PresentationAvailabilityState owned by |this|, creating it if
   // needed. Always non-null.
