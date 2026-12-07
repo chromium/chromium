@@ -1,0 +1,315 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/browser_actuator/colocation/colocation_proof_service.h"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/check.h"
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/lazy_thread_pool_task_runner.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/task_traits.h"
+#include "base/time/clock.h"
+#include "base/time/time.h"
+#include "chrome/browser/browser_actuator/colocation/colocation_proof_keychain_store_mac.h"
+#include "components/browser_actuator/colocation/colocation_proof_builder.h"
+#include "components/browser_actuator/colocation/colocation_time_source.h"
+#include "components/network_time/network_time_tracker.h"
+#include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/device_info_sync_service.h"
+#include "components/sync_device_info/local_device_info_provider.h"
+
+namespace browser_actuator {
+namespace {
+
+// One sequence for all `ColocationProofService` instances. Queued Keychain
+// tasks outlive the service that posted them, so with a sequence per instance
+// a reloaded profile's write or delete could run out of order with an older
+// instance's write.
+base::LazyThreadPoolSequencedTaskRunner g_keychain_task_runner =
+    LAZY_THREAD_POOL_SEQUENCED_TASK_RUNNER_INITIALIZER(
+        base::TaskTraits({base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+                          base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
+
+base::span<const uint8_t> GetPublishedKeyset(
+    const syncer::DeviceInfo& device_info) {
+  const std::optional<syncer::DeviceInfo::BrowserActuatorInfo>& info =
+      device_info.browser_actuator_info();
+  if (!info.has_value()) {
+    return {};
+  }
+  return info->colocation_serialized_tink_keyset;
+}
+
+bool WriteProof(const std::string& account,
+                const std::string& serialized_proof) {
+  return WriteColocationProofToKeychain(account,
+                                        base::as_byte_span(serialized_proof));
+}
+
+}  // namespace
+
+class ColocationProofService::NetworkTimeObserverImpl
+    : public network_time::NetworkTimeTracker::NetworkTimeObserver {
+ public:
+  NetworkTimeObserverImpl(network_time::NetworkTimeTracker* tracker,
+                          ColocationProofService* service)
+      : NetworkTimeObserver(tracker), service_(service) {}
+  ~NetworkTimeObserverImpl() override = default;
+
+  void OnNetworkTimeChanged(
+      network_time::TimeTracker::TimeTrackerState state) override {}
+
+  void OnNetworkTimeTrackerDestroyed(
+      network_time::NetworkTimeTracker* tracker) override {
+    NetworkTimeObserver::OnNetworkTimeTrackerDestroyed(tracker);
+    service_->OnNetworkTimeTrackerDestroyed();
+  }
+
+ private:
+  const raw_ptr<ColocationProofService> service_;
+};
+
+ColocationProofService::DeviceKeyState::DeviceKeyState(
+    std::string guid,
+    std::vector<uint8_t> public_keyset)
+    : guid(std::move(guid)), public_keyset(std::move(public_keyset)) {}
+
+ColocationProofService::DeviceKeyState::DeviceKeyState(const DeviceKeyState&) =
+    default;
+
+ColocationProofService::DeviceKeyState&
+ColocationProofService::DeviceKeyState::operator=(const DeviceKeyState&) =
+    default;
+
+ColocationProofService::DeviceKeyState::DeviceKeyState(
+    DeviceKeyState&&) noexcept = default;
+
+ColocationProofService::DeviceKeyState&
+ColocationProofService::DeviceKeyState::operator=(DeviceKeyState&&) noexcept =
+    default;
+
+ColocationProofService::DeviceKeyState::~DeviceKeyState() = default;
+
+ColocationProofService::ColocationProofService(
+    std::string keychain_account,
+    syncer::DeviceInfoSyncService* device_info_sync_service,
+    network_time::NetworkTimeTracker* network_time_tracker,
+    std::unique_ptr<ColocationProofSigner> signer,
+    const base::Clock* clock)
+    : keychain_account_(std::move(keychain_account)),
+      device_info_sync_service_(device_info_sync_service),
+      network_time_tracker_(network_time_tracker),
+      signer_(std::move(signer)),
+      clock_(clock) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!keychain_account_.empty());
+  CHECK(device_info_sync_service_);
+  CHECK(signer_);
+  CHECK(clock_);
+
+  // The tracker is destroyed before profile services at shutdown. Observing it
+  // lets `OnNetworkTimeTrackerDestroyed()` clear the pointer.
+  if (network_time_tracker_) {
+    network_time_observer_ =
+        std::make_unique<NetworkTimeObserverImpl>(network_time_tracker_, this);
+  }
+
+  if (syncer::DeviceInfoTracker* tracker =
+          device_info_sync_service_->GetDeviceInfoTracker()) {
+    device_info_observation_.Observe(tracker);
+  }
+
+  syncer::LocalDeviceInfoProvider* local_provider =
+      device_info_sync_service_->GetLocalDeviceInfoProvider();
+  CHECK(local_provider);
+  if (local_provider->GetLocalDeviceInfo()) {
+    StartWrite();
+  } else {
+    local_device_info_ready_subscription_ =
+        local_provider->RegisterOnInitializedCallback(
+            base::BindRepeating(&ColocationProofService::OnLocalDeviceInfoReady,
+                                weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+ColocationProofService::~ColocationProofService() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
+
+void ColocationProofService::Shutdown() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  network_time_observer_.reset();
+  network_time_tracker_ = nullptr;
+  local_device_info_ready_subscription_ = {};
+  device_info_observation_.Reset();
+  device_info_sync_service_ = nullptr;
+  signing_state_.reset();
+  writing_state_.reset();
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  // The signer may hold pointers to other profile services, which shut down
+  // before this service is destroyed.
+  signer_.reset();
+}
+
+void ColocationProofService::OnDeviceInfoChange() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const syncer::DeviceInfo* local = GetLocalDeviceInfo();
+  if (!local || local->guid().empty()) {
+    // A pending sign was for device info that is gone. Drop it so the next
+    // change is not compared against it.
+    if (signing_state_) {
+      ++sign_generation_;
+      signing_state_.reset();
+    }
+    return;
+  }
+  base::span<const uint8_t> published = GetPublishedKeyset(*local);
+  if (published.empty()) {
+    StartWrite();
+    return;
+  }
+  const DeviceKeyState current(local->guid(), base::ToVector(published));
+  const DeviceKeyState* target = GetTargetState();
+  if (target && *target == current) {
+    return;
+  }
+  StartWrite();
+}
+
+void ColocationProofService::PostKeychainTaskForTesting(
+    base::OnceClosure task) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  g_keychain_task_runner.Get()->PostTask(FROM_HERE, std::move(task));
+}
+
+void ColocationProofService::OnNetworkTimeTrackerDestroyed() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  network_time_tracker_ = nullptr;
+}
+
+const syncer::DeviceInfo* ColocationProofService::GetLocalDeviceInfo() const {
+  if (!device_info_sync_service_) {
+    return nullptr;
+  }
+  const syncer::LocalDeviceInfoProvider* provider =
+      device_info_sync_service_->GetLocalDeviceInfoProvider();
+  return provider ? provider->GetLocalDeviceInfo() : nullptr;
+}
+
+const ColocationProofService::DeviceKeyState*
+ColocationProofService::GetTargetState() const {
+  if (signing_state_) {
+    return &*signing_state_;
+  }
+  if (writing_state_) {
+    return &*writing_state_;
+  }
+  return last_written_state_ ? &*last_written_state_ : nullptr;
+}
+
+void ColocationProofService::OnLocalDeviceInfoReady() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  local_device_info_ready_subscription_ = {};
+  OnDeviceInfoChange();
+}
+
+void ColocationProofService::StartWrite() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const syncer::DeviceInfo* local = GetLocalDeviceInfo();
+  if (!local || local->guid().empty()) {
+    return;
+  }
+  base::span<const uint8_t> published_span = GetPublishedKeyset(*local);
+  if (published_span.empty()) {
+    if (signing_state_) {
+      ++sign_generation_;
+      signing_state_.reset();
+    }
+    signer_->EnsureKeyPublished();
+    return;
+  }
+
+  std::string guid = local->guid();
+  std::vector<uint8_t> published = base::ToVector(published_span);
+
+  const int64_t seconds =
+      GetColocationProofTime(network_time_tracker_, clock_).ToTimeT();
+  const std::array<uint8_t, kColocationProofPayloadSize> payload =
+      ColocationProofPayload(seconds);
+
+  const uint64_t sign_generation = ++sign_generation_;
+  signing_state_.emplace(guid, published);
+
+  signer_->Sign(payload,
+                base::BindOnce(&ColocationProofService::OnPayloadSigned,
+                               weak_ptr_factory_.GetWeakPtr(), sign_generation,
+                               std::move(guid), std::move(published), seconds));
+}
+
+void ColocationProofService::OnPayloadSigned(
+    uint64_t sign_generation,
+    std::string guid,
+    std::vector<uint8_t> published_at_start,
+    int64_t seconds,
+    std::optional<ColocationSignature> signature) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (sign_generation != sign_generation_) {
+    return;
+  }
+  signing_state_.reset();
+
+  if (!signature.has_value()) {
+    return;
+  }
+  const syncer::DeviceInfo* local = GetLocalDeviceInfo();
+  if (!local || local->guid() != guid ||
+      signature->public_keyset != published_at_start ||
+      GetPublishedKeyset(*local) != base::span(published_at_start)) {
+    return;
+  }
+
+  std::string serialized_proof =
+      SerializeColocationProofAsAny(signature->der_signature, seconds);
+  const uint64_t keychain_write_generation = ++keychain_write_generation_;
+  writing_state_.emplace(guid, signature->public_keyset);
+
+  g_keychain_task_runner.Get()->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&WriteProof, keychain_account_,
+                     std::move(serialized_proof)),
+      base::BindOnce(&ColocationProofService::OnKeychainWriteComplete,
+                     weak_ptr_factory_.GetWeakPtr(), keychain_write_generation,
+                     DeviceKeyState(std::move(guid),
+                                    std::move(signature->public_keyset))));
+}
+
+void ColocationProofService::OnKeychainWriteComplete(
+    uint64_t keychain_write_generation,
+    DeviceKeyState written_state,
+    bool wrote) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Writes run in order on one sequence and their replies arrive in order, so
+  // the latest successful write is what the Keychain holds, even when a newer
+  // write is still pending or goes on to fail.
+  if (wrote) {
+    last_written_state_ = std::move(written_state);
+  }
+  // Only the reply to the newest write settles `writing_state_`.
+  if (keychain_write_generation == keychain_write_generation_) {
+    writing_state_.reset();
+  }
+}
+
+}  // namespace browser_actuator

@@ -1,0 +1,11 @@
+include_rules = [
+  "+components/browser_actuator/colocation",
+  "+components/network_time",
+  "+components/sync_device_info",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.mm": [
+    "+google/protobuf/any.pb.h",
+  ],
+}

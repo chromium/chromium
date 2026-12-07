@@ -8,13 +8,22 @@ source_set("colocation") {
   sources = [
     "colocation_proof_keychain_store_mac.h",
     "colocation_proof_keychain_store_mac.mm",
+    "colocation_proof_service.cc",
+    "colocation_proof_service.h",
     "colocation_proof_signer.cc",
     "colocation_proof_signer.h",
   ]
 
-  deps = [
+  public_deps = [
     "//base",
+    "//components/keyed_service/core",
+    "//components/sync_device_info",
+  ]
+
+  deps = [
     "//chrome/browser/browser_actuator/local_actuation:names",
+    "//components/browser_actuator/colocation",
+    "//components/network_time",
     "//crypto",
   ]
 
@@ -41,16 +50,29 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "colocation_proof_keychain_store_mac_unittest.mm" ]
+  sources = [
+    "colocation_proof_keychain_store_mac_unittest.mm",
+    "colocation_proof_service_unittest.mm",
+  ]
 
   deps = [
     ":colocation",
     ":test_support",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser/browser_actuator/local_actuation:names",
+    "//components/browser_actuator/colocation",
+    "//components/browser_actuator/colocation/proto",
+    "//components/network_time",
+    "//components/prefs:test_support",
+    "//components/sync",
+    "//components/sync_device_info:test_support",
+    "//content/test:test_support",
     "//crypto:test_support",
+    "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/protobuf:any_proto",
   ]
 
   frameworks = [
