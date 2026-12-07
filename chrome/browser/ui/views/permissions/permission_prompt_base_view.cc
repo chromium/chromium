@@ -176,6 +176,11 @@ bool PermissionPromptBaseView::ShouldIgnoreButtonPressedEventHandling(
   return occluded_by_picture_in_picture_;
 }
 
+bool PermissionPromptBaseView::ShouldAllowKeyEventsDuringInputProtection()
+    const {
+  return false;
+}
+
 void PermissionPromptBaseView::OnOcclusionStateChanged(bool occluded) {
   // Protect from immediate input if the dialog has just become unoccluded.
   if (occluded_by_picture_in_picture_ && !occluded) {
@@ -269,7 +274,8 @@ void PermissionPromptBaseView::FilterUnintenedEventsAndRunCallbacks(
     int button_id,
     const ui::Event& event) {
   if (GetDialogClientView()->IsPossiblyUnintendedInteraction(
-          event, /*allow_key_events=*/false)) {
+          event,
+          /*allow_key_events=*/ShouldAllowKeyEventsDuringInputProtection())) {
     return;
   }
 

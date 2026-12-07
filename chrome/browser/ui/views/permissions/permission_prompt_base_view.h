@@ -57,6 +57,7 @@ class PermissionPromptBaseView : public views::BubbleDialogDelegateView,
   bool ShouldIgnoreButtonPressedEventHandling(
       View* button,
       const ui::Event& event) const override;
+  bool ShouldAllowKeyEventsDuringInputProtection() const override;
 
   // PictureInPictureOcclusionObserver:
   void OnOcclusionStateChanged(bool occluded) override;

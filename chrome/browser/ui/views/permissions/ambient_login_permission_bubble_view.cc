@@ -559,7 +559,8 @@ AmbientLoginPermissionBubbleView::GetAmbientRequest() {
 void AmbientLoginPermissionBubbleView::OnSignInButtonClicked(
     const ui::Event& event) {
   if (GetDialogClientView()->IsPossiblyUnintendedInteraction(
-          event, /*allow_key_events=*/false)) {
+          event,
+          /*allow_key_events=*/ShouldAllowKeyEventsDuringInputProtection())) {
     return;
   }
   if (ShouldIgnoreButtonPressedEventHandling(sign_in_button_, event)) {
@@ -579,7 +580,8 @@ void AmbientLoginPermissionBubbleView::OnSignInButtonClicked(
 void AmbientLoginPermissionBubbleView::OnExpandButtonClicked(
     const ui::Event& event) {
   if (GetDialogClientView()->IsPossiblyUnintendedInteraction(
-          event, /*allow_key_events=*/false) ||
+          event,
+          /*allow_key_events=*/ShouldAllowKeyEventsDuringInputProtection()) ||
       ShouldIgnoreButtonPressedEventHandling(nullptr, event)) {
     return;
   }
@@ -658,7 +660,8 @@ void AmbientLoginPermissionBubbleView::OnCredentialClicked(
     size_t index,
     const ui::Event& event) {
   if (GetDialogClientView()->IsPossiblyUnintendedInteraction(
-          event, /*allow_key_events=*/false) ||
+          event,
+          /*allow_key_events=*/ShouldAllowKeyEventsDuringInputProtection()) ||
       ShouldIgnoreButtonPressedEventHandling(nullptr, event)) {
     return;
   }
@@ -673,7 +676,8 @@ void AmbientLoginPermissionBubbleView::OnFederatedCredentialClicked(
     size_t index,
     const ui::Event& event) {
   if (GetDialogClientView()->IsPossiblyUnintendedInteraction(
-          event, /*allow_key_events=*/false) ||
+          event,
+          /*allow_key_events=*/ShouldAllowKeyEventsDuringInputProtection()) ||
       ShouldIgnoreButtonPressedEventHandling(nullptr, event)) {
     return;
   }

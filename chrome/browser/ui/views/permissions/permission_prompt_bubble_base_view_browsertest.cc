@@ -13,6 +13,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
@@ -45,6 +46,7 @@
 #include "components/permissions/constants.h"
 #include "components/permissions/permission_request.h"
 #include "components/permissions/permission_request_manager.h"
+#include "components/permissions/permission_uma_constants.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
@@ -74,18 +76,25 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
+#include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/views/controls/button/button.h"
+#include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/button/radio_button.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/metrics.h"
 #include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/views_switches.h"
 #include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "ui/views/window/dialog_client_view.h"
+#include "ui/views/window/dialog_delegate.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -863,6 +872,102 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
               permissions::PermissionPromptDisposition::
                   LOCATION_BAR_LEFT_QUIET_ABUSIVE_CHIP);
   }
+}
+
+// Regression test for crbug.com/502721924: non-one-time permission prompts use
+// standard `DialogDelegate` OK/Cancel buttons and must reject rapid or repeated
+// key events during the input protection window while still allowing Escape
+// dismissal.
+IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
+                       KeyEventsProtectedDuringInputProtectionWindow) {
+  base::HistogramTester histograms;
+
+  // First prompt: verify Cancel/Block rejects key activation during the initial
+  // show-cooldown window, while Escape still dismisses immediately. Using a
+  // timestamp captured before `ShowUi()` avoids flakes if `ShowUi()` is slow on
+  // CI while still verifying that `DefaultInputProtectionPolicy` started.
+  const base::TimeTicks first_before_show = ui::EventTimeForNow();
+  ShowUi("notifications");
+
+  views::Widget* first_prompt_widget = GetTestApi().GetPromptWindow();
+  ASSERT_NE(first_prompt_widget, nullptr);
+  ASSERT_TRUE(first_prompt_widget->IsVisible());
+
+  views::DialogDelegate* first_dialog_delegate =
+      first_prompt_widget->widget_delegate()->AsDialogDelegate();
+  ASSERT_NE(first_dialog_delegate, nullptr);
+  EXPECT_FALSE(
+      first_dialog_delegate->ShouldAllowKeyEventsDuringInputProtection());
+
+  views::MdTextButton* cancel_button = first_dialog_delegate->GetCancelButton();
+  ASSERT_NE(cancel_button, nullptr);
+
+  // Enter activates buttons on `kKeyPressed`; on a fresh prompt this directly
+  // exercises the initial show-cooldown guard on Cancel/Block.
+  views::test::ButtonTestApi(cancel_button)
+      .NotifyClick(ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_RETURN,
+                                ui::EF_NONE, first_before_show));
+  ASSERT_FALSE(first_prompt_widget->IsClosed());
+
+  // Escape dismissal must continue to work immediately during the cooldown.
+  ui::KeyEvent escape_event(ui::EventType::kKeyPressed, ui::VKEY_ESCAPE,
+                            ui::EF_NONE, first_before_show);
+  first_prompt_widget->OnKeyEvent(&escape_event);
+  ASSERT_TRUE(first_prompt_widget->IsClosed());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !GetTestApi().manager()->IsRequestInProgress(); }));
+
+  // Second prompt: verify Allow rejects initial show-cooldown and held-key
+  // repeat events, then accepts a fresh key activation after the cooldown.
+  const base::TimeTicks second_before_show = ui::EventTimeForNow();
+  ShowUi("notifications");
+
+  views::Widget* prompt_widget = GetTestApi().GetPromptWindow();
+  ASSERT_NE(prompt_widget, nullptr);
+  ASSERT_TRUE(prompt_widget->IsVisible());
+
+  views::DialogDelegate* dialog_delegate =
+      prompt_widget->widget_delegate()->AsDialogDelegate();
+  ASSERT_NE(dialog_delegate, nullptr);
+
+  views::MdTextButton* ok_button = dialog_delegate->GetOkButton();
+  ASSERT_NE(ok_button, nullptr);
+
+  const base::TimeTicks after_cooldown = ui::EventTimeForNow() +
+                                         views::GetDoubleClickInterval() +
+                                         base::Milliseconds(100);
+
+  // Space activates buttons on `kKeyReleased`; within the initial show-cooldown
+  // window it must be ignored on Allow.
+  views::test::ButtonTestApi(ok_button).NotifyClick(
+      ui::KeyEvent(ui::EventType::kKeyReleased, ui::VKEY_SPACE, ui::EF_NONE,
+                   second_before_show));
+  ASSERT_FALSE(prompt_widget->IsClosed());
+
+  // Repeated Enter key events (held key) must still be ignored after the
+  // cooldown window.
+  views::test::ButtonTestApi(ok_button).NotifyClick(
+      ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_RETURN,
+                   ui::EF_IS_REPEAT, after_cooldown));
+  ASSERT_FALSE(prompt_widget->IsClosed());
+
+  // A fresh Space key release after the cooldown window must accept and grant.
+  views::test::ButtonTestApi(ok_button).NotifyClick(
+      ui::KeyEvent(ui::EventType::kKeyReleased, ui::VKEY_SPACE, ui::EF_NONE,
+                   after_cooldown));
+  EXPECT_TRUE(prompt_widget->IsClosed());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !GetTestApi().manager()->IsRequestInProgress(); }));
+
+  histograms.ExpectBucketCount(
+      "Permissions.Prompt.Notifications.LocationBarLeftChipAutoBubble.Action",
+      static_cast<int>(permissions::PermissionAction::DISMISSED), 1);
+  histograms.ExpectBucketCount(
+      "Permissions.Prompt.Notifications.LocationBarLeftChipAutoBubble.Action",
+      static_cast<int>(permissions::PermissionAction::GRANTED), 1);
+  histograms.ExpectTotalCount(
+      "Permissions.Prompt.Notifications.LocationBarLeftChipAutoBubble.Action",
+      2);
 }
 
 class LongOriginPermissionPromptBubbleBaseViewBrowserTest
