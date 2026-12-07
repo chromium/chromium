@@ -10191,14 +10191,12 @@ void RenderFrameHostImpl::TextSelectionChanged(const std::u16string& text,
     }
   }
 
-  // Don't broadcast password selections.
+  // Don't broadcast password selections. Check the sending view's state rather
+  // than the active view, which another frame can change.
   bool is_password = false;
   if (auto* view = GetView()) {
     if (auto* text_input_manager = view->GetTextInputManager()) {
-      if (const ui::mojom::TextInputState* state =
-              text_input_manager->GetTextInputState()) {
-        is_password = TextInputManager::IsPasswordLike(*state);
-      }
+      is_password = text_input_manager->IsViewPasswordLike(view);
     }
   }
 

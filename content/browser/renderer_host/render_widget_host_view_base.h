@@ -119,6 +119,11 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   // Returns the focused RenderWidgetHost inside this |view|'s RWH.
   RenderWidgetHostImpl* GetFocusedWidget() const;
 
+  // Returns the length of this view's selected text. Unlike GetSelectedText(),
+  // this also counts a masked password selection, for UI that only needs to
+  // know whether and how much text is selected.
+  size_t GetSelectedTextLength();
+
   // Create a platform specific SyntheticGestureTarget implementation that will
   // be used to inject synthetic input events.
   virtual std::unique_ptr<SyntheticGestureTarget>

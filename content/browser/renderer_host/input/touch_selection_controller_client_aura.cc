@@ -581,7 +581,8 @@ bool TouchSelectionControllerClientAura::IsCommandIdEnabled(
   }
   bool editable = rwhva_->GetTextInputType() != ui::TEXT_INPUT_TYPE_NONE;
   bool readable = rwhva_->GetTextInputType() != ui::TEXT_INPUT_TYPE_PASSWORD;
-  bool has_selection = !rwhva_->GetSelectedText().empty();
+  // Use the length, which also counts a masked password selection.
+  bool has_selection = rwhva_->GetSelectedTextLength() > 0;
   switch (command_id) {
     case std::to_underlying(ui::TouchEditable::MenuCommands::kCut):
       return editable && readable && has_selection;
@@ -593,7 +594,7 @@ bool TouchSelectionControllerClientAura::IsCommandIdEnabled(
     case std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll): {
       gfx::Range text_range;
       if (rwhva_->GetTextRange(&text_range)) {
-        return text_range.length() > rwhva_->GetSelectedText().length();
+        return text_range.length() > rwhva_->GetSelectedTextLength();
       }
       return true;
     }

@@ -7,6 +7,7 @@
 #include "base/command_line.h"
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "build/build_config.h"
@@ -17,6 +18,7 @@
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/site_instance_group.h"
 #include "content/browser/site_instance_impl.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
@@ -951,6 +953,111 @@ TEST_F(TextInputManagerTest, IsPasswordLike) {
   state.type = ui::TEXT_INPUT_TYPE_CONTENT_EDITABLE;
   state.flags = ui::TEXT_INPUT_FLAG_HAS_BEEN_CUSTOM_PASSWORD;
   EXPECT_TRUE(TextInputManager::IsPasswordLike(state));
+}
+
+// Test that a password field's selection is cached as same-length bullets and
+// not exported.
+TEST_F(TextInputManagerTest, PasswordSelectionIsMasked) {
+  auto* view =
+      static_cast<RenderWidgetHostViewBase*>(rvh()->GetWidget()->GetView());
+  TextInputManager* manager = view->GetTextInputManager();
+  ASSERT_TRUE(manager);
+
+  ui::mojom::TextInputState state;
+  state.type = ui::TEXT_INPUT_TYPE_PASSWORD;
+  manager->UpdateTextInputState(view, state);
+  EXPECT_FALSE(manager->IsViewSelectionMasked(view));
+  manager->SelectionChanged(view, u"secret", 0u, gfx::Range(0, 6));
+
+  EXPECT_TRUE(manager->IsViewSelectionMasked(view));
+  EXPECT_EQ(manager->GetTextSelection(view)->selected_text(),
+            std::u16string(6, u'\u2022'));
+  EXPECT_TRUE(view->GetSelectedText().empty());
+  EXPECT_EQ(view->GetSelectedTextLength(), 6u);
+}
+
+// Test that a selection cached before the password state arrives is masked,
+// observers are re-notified, and it stays masked after the field stops being
+// a password.
+TEST_F(TextInputManagerTest, SelectionBeforePasswordStateIsMasked) {
+  auto* view =
+      static_cast<RenderWidgetHostViewBase*>(rvh()->GetWidget()->GetView());
+  TextInputManager* manager = view->GetTextInputManager();
+  ASSERT_TRUE(manager);
+
+  class SelectionObserver : public TextInputManager::Observer {
+   public:
+    void OnTextSelectionChanged(
+        TextInputManager* text_input_manager,
+        RenderWidgetHostViewBase* updated_view) override {
+      ++call_count;
+    }
+    int call_count = 0;
+  } observer;
+  base::ScopedObservation<TextInputManager, TextInputManager::Observer>
+      observation(&observer);
+  observation.Observe(manager);
+
+  manager->SelectionChanged(view, u"secret", 0u, gfx::Range(0, 6));
+  EXPECT_EQ(view->GetSelectedText(), u"secret");
+
+  ui::mojom::TextInputState state;
+  state.type = ui::TEXT_INPUT_TYPE_PASSWORD;
+  manager->UpdateTextInputState(view, state);
+  EXPECT_TRUE(view->GetSelectedText().empty());
+  EXPECT_EQ(observer.call_count, 2);
+
+  state.type = ui::TEXT_INPUT_TYPE_TEXT;
+  manager->UpdateTextInputState(view, state);
+  EXPECT_TRUE(view->GetSelectedText().empty());
+}
+
+// Regression test for crbug.com/513787983: a password selection in a frame
+// that is not the active view is still masked.
+TEST_F(TextInputManagerTest, OtherActiveViewDoesNotUnmaskSelection) {
+  NavigationSimulator::CreateRendererInitiated(GURL("https://a.test/"),
+                                               main_rfh())
+      ->Commit();
+  auto* child_rfh = static_cast<RenderFrameHostImpl*>(
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("https://b.test/"),
+          RenderFrameHostTester::For(main_rfh())->AppendChild("child")));
+  auto* main_rfh_impl = static_cast<RenderFrameHostImpl*>(main_rfh());
+  auto* main_view = static_cast<RenderWidgetHostViewBase*>(
+      main_rfh()->GetRenderWidgetHost()->GetView());
+  auto* child_view = static_cast<RenderWidgetHostViewBase*>(
+      child_rfh->GetRenderWidgetHost()->GetView());
+  TextInputManager* manager = main_view->GetTextInputManager();
+  ASSERT_TRUE(manager);
+
+  // Focus a password field in the child, then move focus to a text field in
+  // the main frame.
+  child_rfh->frame_tree_node()->frame_tree().SetFocusedFrame(
+      child_rfh->frame_tree_node(), nullptr);
+  ui::mojom::TextInputState state;
+  state.type = ui::TEXT_INPUT_TYPE_PASSWORD;
+  manager->UpdateTextInputState(child_view, state);
+  main_rfh_impl->frame_tree_node()->frame_tree().SetFocusedFrame(
+      main_rfh_impl->frame_tree_node(), nullptr);
+  state.type = ui::TEXT_INPUT_TYPE_TEXT;
+  manager->UpdateTextInputState(main_view, state);
+  ASSERT_EQ(manager->active_view_for_testing(), main_view);
+
+  class BroadcastObserver : public WebContentsObserver {
+   public:
+    explicit BroadcastObserver(WebContents* web_contents)
+        : WebContentsObserver(web_contents) {}
+    void OnTextSelectionChanged(RenderFrameHost* rfh,
+                                std::u16string_view selected_text) override {
+      last_selected_text = std::u16string(selected_text);
+    }
+    std::u16string last_selected_text = u"unset";
+  } observer(web_contents());
+
+  static_cast<blink::mojom::LocalFrameHost*>(child_rfh)->TextSelectionChanged(
+      u"secret", 0u, gfx::Range(0, 6), /*has_selection=*/true);
+  EXPECT_TRUE(child_view->GetSelectedText().empty());
+  EXPECT_TRUE(observer.last_selected_text.empty());
 }
 
 }  // namespace content

@@ -522,7 +522,8 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
 
 - (NSString*)selectedText {
   auto* selection = [self textSelection];
-  if (!selection || !selection->selected_text().length()) {
+  if (!selection || selection->is_masked() ||
+      !selection->selected_text().length()) {
     return nil;
   }
 

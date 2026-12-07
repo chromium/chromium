@@ -23,7 +23,6 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom.h"
-#include "ui/base/ime/text_input_flags.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/gfx/android/android_surface_control_compat.h"
@@ -312,14 +311,12 @@ bool SelectionPopupController::ShowSelectionMenu(
       !!(params.edit_flags & blink::ContextMenuDataEditFlags::kCanEditRichly);
   bool is_password_type =
       params.form_control_type == blink::mojom::FormControlType::kInputPassword;
-  if (rwhva_) {
-    TextInputManager* text_input_manager = rwhva_->GetTextInputManager();
-    if (text_input_manager) {
-      const ui::mojom::TextInputState* state =
-          text_input_manager->GetTextInputState();
-      if (state &&
-          (state->flags & (ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD |
-                           ui::TEXT_INPUT_FLAG_HAS_BEEN_CUSTOM_PASSWORD))) {
+  if (!is_password_type && rwhva_) {
+    if (TextInputManager* text_input_manager = rwhva_->GetTextInputManager()) {
+      auto* view =
+          static_cast<RenderWidgetHostViewBase*>(render_frame_host->GetView());
+      if (text_input_manager->IsViewPasswordLike(view) ||
+          text_input_manager->IsViewSelectionMasked(view)) {
         is_password_type = true;
       }
     }

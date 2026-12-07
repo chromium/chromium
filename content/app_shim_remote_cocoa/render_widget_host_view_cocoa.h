@@ -53,7 +53,8 @@ CONTENT_EXPORT
                        RenderWidgetHostNSViewHostOwner,
                        NSCandidateListTouchBarItemDelegate,
                        NSTextInputClient,
-                       NSAccessibility>
+                       NSAccessibility,
+                       NSServicesMenuRequestor>
 
 @property(nonatomic, assign) NSRange markedRange;
 @property(nonatomic, assign) ui::TextInputType textInputType;

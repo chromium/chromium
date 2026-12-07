@@ -2631,6 +2631,53 @@ TEST_F(InputMethodMacTest, SecureHasBeenAPasswordInput) {
   EXPECT_FALSE(ui::ScopedPasswordInputEnabler::IsPasswordInputEnabled());
 }
 
+TEST_F(InputMethodMacTest, MaskedPasswordSelectionNotExposedToCocoa) {
+  RenderWidgetHostViewCocoa* cocoa_view = tab_GetInProcessNSView();
+  NSArray* types = @[ NSPasteboardTypeString ];
+  auto write_to_pasteboard = [&]() {
+    NSPasteboard* pboard = [NSPasteboard pasteboardWithUniqueName];
+    return [cocoa_view writeSelectionToPasteboard:pboard types:types];
+  };
+
+  // Positive control: normal selection is exposed to Cocoa and Services.
+  SetTextInputType(tab_view(), ui::TEXT_INPUT_TYPE_TEXT);
+  tab_view()->SelectionChanged(u"public", 0, gfx::Range(0, 6));
+  EXPECT_EQ(u"public", [cocoa_view selectedText]);
+  EXPECT_NSEQ(cocoa_view,
+              [cocoa_view validRequestorForSendType:NSPasteboardTypeString
+                                         returnType:nil]);
+  EXPECT_TRUE(write_to_pasteboard());
+
+  // Focused password field: range is preserved, text and Services are blocked.
+  SetTextInputType(tab_view(), ui::TEXT_INPUT_TYPE_PASSWORD);
+  tab_view()->SelectionChanged(u"secret", 0, gfx::Range(0, 6));
+  EXPECT_TRUE([cocoa_view selectedText].empty());
+  EXPECT_NSEQ(NSMakeRange(0, 6), cocoa_view.selectedRange);
+  EXPECT_NSEQ(nil, [cocoa_view validRequestorForSendType:NSPasteboardTypeString
+                                              returnType:nil]);
+  EXPECT_FALSE(write_to_pasteboard());
+
+  // Blurred password field (TEXT_INPUT_TYPE_NONE): remains blocked.
+  SetTextInputType(tab_view(), ui::TEXT_INPUT_TYPE_NONE);
+  EXPECT_TRUE([cocoa_view selectedText].empty());
+  EXPECT_NSEQ(nil, [cocoa_view validRequestorForSendType:NSPasteboardTypeString
+                                              returnType:nil]);
+  EXPECT_FALSE(write_to_pasteboard());
+
+  // Non-active OOPIF masked selection while tab_view() holds active_view_ with
+  // TEXT_INPUT_TYPE_TEXT (so cocoa_view is not password-like).
+  SetTextInputType(child_view_, ui::TEXT_INPUT_TYPE_PASSWORD);
+  SetTextInputType(tab_view(), ui::TEXT_INPUT_TYPE_TEXT);
+  delegate_.set_focused_widget(child_widget_.get());
+  child_view_->SelectionChanged(u"secret", 0, gfx::Range(0, 6));
+  EXPECT_EQ(ui::TEXT_INPUT_TYPE_TEXT, cocoa_view.textInputType);
+  EXPECT_TRUE([cocoa_view selectedText].empty());
+  EXPECT_NSEQ(NSMakeRange(0, 6), cocoa_view.selectedRange);
+  EXPECT_NSEQ(nil, [cocoa_view validRequestorForSendType:NSPasteboardTypeString
+                                              returnType:nil]);
+  EXPECT_FALSE(write_to_pasteboard());
+}
+
 // This test creates a test view to mimic a child frame's view and verifies that
 // calling ImeCancelComposition on either the child view or the tab's view will
 // always lead to a call to cancelComposition on the cocoa view.

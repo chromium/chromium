@@ -237,7 +237,8 @@ bool TouchSelectionControllerClientChildFrame::IsCommandIdEnabled(
     bool can_paste) const {
   bool editable = rwhv_->GetTextInputType() != ui::TEXT_INPUT_TYPE_NONE;
   bool readable = rwhv_->GetTextInputType() != ui::TEXT_INPUT_TYPE_PASSWORD;
-  bool has_selection = !rwhv_->GetSelectedText().empty();
+  // Use the length, which also counts a masked password selection.
+  bool has_selection = rwhv_->GetSelectedTextLength() > 0;
   switch (command_id) {
     case std::to_underlying(ui::TouchEditable::MenuCommands::kCut):
       return editable && readable && has_selection;
@@ -249,7 +250,7 @@ bool TouchSelectionControllerClientChildFrame::IsCommandIdEnabled(
     case std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll): {
       gfx::Range text_range;
       if (rwhv_->GetTextRange(&text_range)) {
-        return text_range.length() > rwhv_->GetSelectedText().length();
+        return text_range.length() > rwhv_->GetSelectedTextLength();
       }
       return true;
     }

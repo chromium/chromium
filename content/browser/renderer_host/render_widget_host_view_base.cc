@@ -406,9 +406,27 @@ RenderWidgetHostViewBase::CreateVideoCapturer() {
 }
 
 std::u16string RenderWidgetHostViewBase::GetSelectedText() {
-  if (!GetTextInputManager())
+  TextInputManager* text_input_manager = GetTextInputManager();
+  if (!text_input_manager) {
     return std::u16string();
-  return GetTextInputManager()->GetTextSelection(this)->selected_text();
+  }
+  const TextInputManager::TextSelection* selection =
+      text_input_manager->GetTextSelection(this);
+  // Don't export the text of a password-like selection.
+  if (!selection || selection->is_masked()) {
+    return std::u16string();
+  }
+  return selection->selected_text();
+}
+
+size_t RenderWidgetHostViewBase::GetSelectedTextLength() {
+  TextInputManager* text_input_manager = GetTextInputManager();
+  if (!text_input_manager) {
+    return 0;
+  }
+  const TextInputManager::TextSelection* selection =
+      text_input_manager->GetTextSelection(this);
+  return selection ? selection->selected_text().length() : 0;
 }
 
 void RenderWidgetHostViewBase::SetBackgroundColor(SkColor color) {

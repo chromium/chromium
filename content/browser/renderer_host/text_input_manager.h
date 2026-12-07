@@ -119,12 +119,23 @@ class CONTENT_EXPORT TextInputManager {
                       size_t offset,
                       const gfx::Range& range);
 
+    // Replaces every UTF-16 unit of the text with a mask character, keeping
+    // the offset and range. Used for password-like fields.
+    void MaskText();
+
+    // When is_masked() is true, selected_text() and text() hold U+2022
+    // placeholders of the original length (for range/IME bookkeeping). Callers
+    // that should not export placeholders must check is_masked().
     const std::u16string& selected_text() const { return selected_text_; }
     size_t offset() const { return offset_; }
     const gfx::Range& range() const { return range_; }
     const std::u16string& text() const { return text_; }
+    bool is_masked() const { return is_masked_; }
 
    private:
+    // Whether the text was masked by MaskText(). Reset by SetSelection().
+    bool is_masked_ = false;
+
     // The offset of the text stored in |text| relative to the start of the web
     // page.
     size_t offset_;
@@ -299,6 +310,15 @@ class CONTENT_EXPORT TextInputManager {
   // Returns true if |view| is already registered.
   bool IsRegistered(RenderWidgetHostViewBase* view) const;
 
+  // Returns true if the last TextInputState that |view| itself reported was
+  // password-like. Unlike GetTextInputState(), this does not depend on which
+  // view is active. Returns false for an unregistered view.
+  bool IsViewPasswordLike(RenderWidgetHostViewBase* view) const;
+
+  // Returns true if |view|'s cached TextSelection is currently masked. Returns
+  // false for an unregistered view.
+  bool IsViewSelectionMasked(RenderWidgetHostViewBase* view) const;
+
   // Returns true if |view| is currently the focused view. For popup widgets,
   // popups do not hold frame focus directly, so this check is performed
   // against the focus state of the frame that created the popup. Views whose
@@ -335,6 +355,9 @@ class CONTENT_EXPORT TextInputManager {
     std::optional<SelectionRegion> edit_context_selection_region;
     CompositionRangeInfo composition_range_info;
     TextSelection text_selection;
+    // Set from each TextInputState this view reports. Kept apart from
+    // |text_input_state|, which is also modified on behalf of other views.
+    bool is_password_like = false;
 #if BUILDFLAG(IS_WIN)
     blink::mojom::ProximateCharacterRangeBoundsPtr proximate_character_bounds;
 #endif  // BUILDFLAG(IS_WIN)
@@ -348,6 +371,7 @@ class CONTENT_EXPORT TextInputManager {
 
   void NotifyObserversAboutInputStateUpdate(RenderWidgetHostViewBase* view,
                                             bool did_update_state);
+  void NotifyTextSelectionChanged(RenderWidgetHostViewBase* view);
 
   // The view with active text input state, i.e., a focused <input> element.
   // It will be nullptr if no such view exists. Note that the active view

@@ -243,6 +243,7 @@ void ExtractUnderlines(NSAttributedString* string,
 - (void)didGetRect:(const std::optional<gfx::Rect>&)rect
     forTextCheckingResult:(NSTextCheckingResult*)result;
 - (BOOL)isPendingCorrectionTextUnchanged;
+- (BOOL)isPasswordLike;
 - (void)requestTextSuggestions;
 - (void)sendWindowFrameInScreenToHost;
 - (bool)hostIsDisconnected;
@@ -700,9 +701,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
   }
   [touchBarItem
       updateWithInsertionPointVisibility:_textSelectionRange.is_empty()];
-  if (_textInputType == ui::TEXT_INPUT_TYPE_PASSWORD ||
-      _textInputFlags & ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD ||
-      _textInputFlags & ui::TEXT_INPUT_FLAG_HAS_BEEN_CUSTOM_PASSWORD) {
+  if ([self isPasswordLike]) {
     return;
   }
   if (!touchBarItem.candidateListVisible) {
@@ -746,7 +745,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
   if (_textInputType == ui::TEXT_INPUT_TYPE_NONE) {
     return 0;
   }
-  if (_textInputType == ui::TEXT_INPUT_TYPE_PASSWORD) {
+  if ([self isPasswordLike]) {
     return 0;
   }
   if (_textInputFlags & ui::TEXT_INPUT_FLAG_AUTOCORRECT_OFF) {
@@ -777,13 +776,21 @@ static NSWindow* __weak _deferredResignKeyWindow;
   [NSSpellChecker.sharedSpellChecker.substitutionsPanel orderFront:sender];
 }
 
+- (BOOL)isPasswordLike {
+  return _textInputType == ui::TEXT_INPUT_TYPE_PASSWORD ||
+         (_textInputFlags & (ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD |
+                             ui::TEXT_INPUT_FLAG_HAS_BEEN_CUSTOM_PASSWORD)) !=
+             0;
+}
+
 - (bool)canTransformText {
   if (_textInputType == ui::TEXT_INPUT_TYPE_NONE) {
     return NO;
   }
-  if (_textInputType == ui::TEXT_INPUT_TYPE_PASSWORD ||
-      _textInputFlags & ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD ||
-      _textInputFlags & ui::TEXT_INPUT_FLAG_HAS_BEEN_CUSTOM_PASSWORD) {
+  if ([self isPasswordLike]) {
+    return NO;
+  }
+  if (!_textSelectionRange.is_empty() && [self selectedText].empty()) {
     return NO;
   }
 
@@ -3267,7 +3274,9 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
   UTType* acceptUTType = ui::UTTypeForServicesType(returnType);
 
   const BOOL canSendText = [sendUTType isEqual:UTTypeUTF8PlainText] &&
-                           !_textSelectionRange.is_empty();
+                           !_textSelectionRange.is_empty() &&
+                           ![self isPasswordLike] &&
+                           ![self selectedText].empty();
   const BOOL canAcceptText = [acceptUTType isEqual:UTTypeUTF8PlainText] &&
                              _textInputType != ui::TEXT_INPUT_TYPE_NONE;
 
@@ -3370,8 +3379,7 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
 // Supporting application services
 //
 
-@interface RenderWidgetHostViewCocoa (
-    NSServicesRequests)<NSServicesMenuRequestor>
+@interface RenderWidgetHostViewCocoa (NSServicesRequests)
 @end
 
 @implementation RenderWidgetHostViewCocoa (NSServicesRequests)
@@ -3381,9 +3389,11 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
 
   bool wasAbleToWriteAtLeastOneType = false;
 
+  const std::u16string selected_text = [self selectedText];
   if ([typeSet containsObject:UTTypeUTF8PlainText] &&
-      !_textSelectionRange.is_empty()) {
-    NSString* text = base::SysUTF16ToNSString([self selectedText]);
+      !_textSelectionRange.is_empty() && ![self isPasswordLike] &&
+      !selected_text.empty()) {
+    NSString* text = base::SysUTF16ToNSString(selected_text);
     wasAbleToWriteAtLeastOneType |= [pboard writeObjects:@[ text ]];
   }
 

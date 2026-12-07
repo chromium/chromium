@@ -9006,6 +9006,32 @@ TEST_F(InputMethodStateAuraTest, SelectedTextCopiedToClipboard) {
   }
 }
 
+// Verifies that a password-like selection is not written to the selection
+// clipboard.
+TEST_F(InputMethodStateAuraTest, PasswordSelectionNotCopiedToClipboard) {
+  if (!ui::Clipboard::IsSupportedClipboardBuffer(
+          ui::ClipboardBuffer::kSelection)) {
+    return;
+  }
+
+  // Avoid the X11 selection, which is shared with concurrent test processes.
+  ui::Clipboard* clipboard = ui::TestClipboard::CreateForCurrentThread();
+  absl::Cleanup destroy_clipboard = [] {
+    ui::Clipboard::DestroyClipboardForCurrentThread();
+  };
+  render_widget_host_delegate()->set_focused_widget(
+      RenderWidgetHostImpl::From(views_[0]->GetRenderWidgetHost()));
+
+  ui::mojom::TextInputState password_state;
+  password_state.type = ui::TEXT_INPUT_TYPE_PASSWORD;
+  views_[0]->TextInputStateChanged(password_state);
+  views_[0]->SelectionChanged(u"secret", 0U, gfx::Range(0, 6));
+  EXPECT_TRUE(ui::clipboard_test_util::ReadText(clipboard,
+                                                ui::ClipboardBuffer::kSelection,
+                                                /*data_dst=*/nullptr)
+                  .empty());
+}
+
 // Verifies that a selection made during a mouse drag captured by the view is
 // only written to the selection clipboard on mouse release or capture loss.
 TEST_F(InputMethodStateAuraTest, SelectedTextCopiedToClipboardOnMouseRelease) {

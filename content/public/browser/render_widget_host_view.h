@@ -166,7 +166,7 @@ class CONTENT_EXPORT RenderWidgetHostView {
   virtual gfx::Rect GetViewBounds() = 0;
 
   // Returns the currently selected text in both of editable text fields and
-  // non-editable texts.
+  // non-editable texts. Returns empty for password-like selections.
   virtual std::u16string GetSelectedText() = 0;
 
   // This only returns non-null on platforms that implement touch

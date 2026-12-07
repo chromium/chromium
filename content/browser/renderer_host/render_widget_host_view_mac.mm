@@ -897,8 +897,11 @@ void RenderWidgetHostViewMac::OnTextSelectionChanged(
   if (!selection)
     return;
 
-  ns_view_->SetTextSelection(selection->text(), selection->offset(),
-                             selection->range());
+  // Omit masked password text so AppKit and app shims never receive it,
+  // while keeping the offset and range intact.
+  ns_view_->SetTextSelection(
+      selection->is_masked() ? std::u16string() : selection->text(),
+      selection->offset(), selection->range());
 }
 
 void RenderWidgetHostViewMac::OnGestureEvent(
@@ -1152,7 +1155,9 @@ void RenderWidgetHostViewMac::GetPageTextForSpeech(SpeechCallback callback) {
 void RenderWidgetHostViewMac::SpeakSelection() {
   const TextInputManager::TextSelection* selection = GetTextSelection();
   if (selection && !selection->selected_text().empty()) {
-    ui::TextServicesContextMenu::SpeakText(selection->selected_text());
+    if (!selection->is_masked()) {
+      ui::TextServicesContextMenu::SpeakText(selection->selected_text());
+    }
     return;
   }
 
@@ -2768,6 +2773,9 @@ void RenderWidgetHostViewMac::OnGotStringForDictionaryOverlay(
     // selected.
     // https://crbug.com/830906
     if (auto* selection = GetTextSelection()) {
+      if (selection->is_masked()) {
+        return;
+      }
       const std::u16string& selected_text = selection->selected_text();
       NSString* ns_selected_text = base::SysUTF16ToNSString(selected_text);
       if ([ns_selected_text length] == 0)

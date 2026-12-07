@@ -253,7 +253,9 @@ void WriteSelectionClipboard(TextInputManager* text_input_manager,
   }
   const TextInputManager::TextSelection* selection =
       text_input_manager->GetTextSelection(view);
-  if (selection && selection->selected_text().length()) {
+  // Don't publish the text of a password-like selection.
+  if (selection && !selection->is_masked() &&
+      selection->selected_text().length()) {
     ui::ScopedClipboardWriter clipboard_writer(ui::ClipboardBuffer::kSelection);
     clipboard_writer.WriteText(selection->selected_text());
   }
