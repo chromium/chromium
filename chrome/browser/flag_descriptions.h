@@ -7394,6 +7394,12 @@ inline constexpr char kCrossFadeBoundsChangeAnimationDescription[] =
     "Uses cross-fade animation instead of bounds animation when animating a "
     "window to a different size.";
 
+inline constexpr char kDeprecateQuickOfficeName[] =
+    "Deprecate QuickOffice extension";
+inline constexpr char kDeprecateQuickOfficeDescription[] =
+    "When enabled, disables the built-in QuickOffice component extension on "
+    "ChromeOS.";
+
 inline constexpr char kDesksTemplatesName[] = "Desk Templates";
 inline constexpr char kDesksTemplatesDescription[] =
     "Streamline workflows by saving a group of applications and windows as a "

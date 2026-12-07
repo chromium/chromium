@@ -2924,6 +2924,11 @@
     "expiry_milestone": 172
   },
   {
+    "name": "deprecate-quick-office",
+    "owners": [ "renkens@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "deprecate-unload",
     "owners": [ "fergal@chromium.org", "bfcache-dev@chromium.org"],
     // The schedule for unload events being fully removed is unknown. We expect

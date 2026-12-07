@@ -14622,6 +14622,7 @@ from previous Chrome versions.
   <int value="-136485076" label="NtpModules:disabled"/>
   <int value="-136054398" label="TabsFromOtherDevicesSidePanel:enabled"/>
   <int value="-135705229" label="SyncAutofillValuableMetadata:enabled"/>
+  <int value="-135625554" label="DeprecateQuickOffice:enabled"/>
   <int value="-135584721"
       label="OmniboxUIExperimentBoldUserTextOnSearchSuggestions:disabled"/>
   <int value="-135584175" label="EnableAggregatedMlAppRanking:enabled"/>
@@ -18726,6 +18727,7 @@ from previous Chrome versions.
   <int value="1088915385" label="new-password-form-parsing:enabled"/>
   <int value="1089014363" label="ArcAttestation:disabled"/>
   <int value="1089106835" label="ContextMenuPopupStyle:enabled"/>
+  <int value="1089209693" label="DeprecateQuickOffice:disabled"/>
   <int value="1089279056"
       label="OverlayScrollbarFlashOnlyOnceVisibleOnViewport:disabled"/>
   <int value="1089913432" label="VirtualDesksGestures:disabled"/>
