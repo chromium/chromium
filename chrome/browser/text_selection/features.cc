@@ -8,4 +8,6 @@ namespace text_selection::features {
 
 BASE_FEATURE(kTextSelectionActions, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE_PARAM(int, kMaxExtraSelectionChars, &kTextSelectionActions, 15);
+
 }  // namespace text_selection::features

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_TEXT_SELECTION_FEATURES_H_
 
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 
 namespace text_selection::features {
 
@@ -13,6 +14,11 @@ namespace text_selection::features {
 // contextual actions (such as timezone/unit conversion and maps lookup) on
 // Desktop Chrome.
 BASE_DECLARE_FEATURE(kTextSelectionActions);
+
+// Maximum number of non-whitespace, non-punctuation UTF-16 code units allowed
+// inside a user's highlight outside the matched entity (after stripping an
+// immediately preceding whole-word label prefix).
+BASE_DECLARE_FEATURE_PARAM(int, kMaxExtraSelectionChars);
 
 }  // namespace text_selection::features
 

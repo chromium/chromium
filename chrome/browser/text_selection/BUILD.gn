@@ -11,3 +11,43 @@ source_set("features") {
 
   public_deps = [ "//base" ]
 }
+
+source_set("classifier") {
+  public = [
+    "composite_selection_classifier.h",
+    "selection_classifier.h",
+    "selection_span_selector.h",
+  ]
+
+  sources = [
+    "composite_selection_classifier.cc",
+    "selection_classifier.cc",
+    "selection_span_selector.cc",
+  ]
+
+  public_deps = [
+    "//base",
+    "//ui/gfx/range",
+  ]
+
+  deps = [ ":features" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+
+  sources = [
+    "composite_selection_classifier_unittest.cc",
+    "selection_span_selector_unittest.cc",
+  ]
+
+  deps = [
+    ":classifier",
+    ":features",
+    "//base",
+    "//base/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/gfx/range",
+  ]
+}
