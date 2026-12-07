@@ -22,7 +22,6 @@ import static org.junit.Assert.assertNull;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForNoView;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
 
 import android.text.format.DateUtils;
 import android.widget.TextView;
@@ -31,7 +30,6 @@ import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.filters.MediumTest;
 
 import org.hamcrest.Matchers;
-import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -58,14 +56,13 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.educational_tip.EducationalTipModuleUtils;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
-import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.signin_promo.NtpSigninPromoDelegate;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.chrome.test.util.browser.signin.SigninTestUtil;
 import org.chromium.components.externalauth.ExternalAuthUtils;
@@ -97,7 +94,7 @@ public class NewTabPageSigninPromoTest {
                     new ParameterSet().value(true).name("IdentityManagerMigrationEnabled"),
                     new ParameterSet().value(false).name("IdentityManagerMigrationDisabled"));
 
-    private boolean mIsActivityStarted;
+    private CtaPageStation mPage;
 
     public NewTabPageSigninPromoTest(boolean isIdentityManagerMigrationEnabled) {
         FeatureOverrides.overrideFlag(
@@ -138,17 +135,11 @@ public class NewTabPageSigninPromoTest {
                 .thenReturn(false);
     }
 
-
     private void openNewTabPage() {
-        if (!mIsActivityStarted) {
-            mActivityTestRule.startOnBlankPage();
-            mIsActivityStarted = true;
+        if (mPage == null) {
+            mPage = mActivityTestRule.startOnBlankPage();
         }
-        mActivityTestRule.loadUrlInNewTab(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
-
-        Assert.assertTrue(tab.getNativePage() instanceof NewTabPage);
+        mPage = mPage.openNativeNtpInNewTabFast();
     }
 
     @Test

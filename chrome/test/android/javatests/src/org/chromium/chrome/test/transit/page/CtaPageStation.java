@@ -235,6 +235,16 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
     }
 
     /**
+     * Shortcut to open the native NTP in a new tab programmatically, even with the WebUI NTP
+     * override.
+     */
+    public RegularNewTabPageStation openNativeNtpInNewTabFast() {
+        assert !mIsIncognito : "Opens the regular native NTP, so start from a regular tab.";
+        return openFakeLink(
+                getOriginalNativeNtpUrl(), RegularNewTabPageStation.newNativeNtpBuilder());
+    }
+
+    /**
      * Shortcut to open a new incognito tab programmatically as if selecting "New Incognito Tab"
      * from the app menu.
      */
