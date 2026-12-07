@@ -1,7 +1,7 @@
 Name: hashbrown
 URL: https://crates.io/crates/hashbrown
-Version: 0.17.1
-Revision: c62a63a61b7caf2de8f9ecb7b06a66b0ab6bdf3d
+Version: 0.17.2
+Revision: 838464314d0fac9e797c9dc1da99e5a4c07c54ae
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/hashbrown-v0_17/LICENSE-APACHE
