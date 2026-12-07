@@ -97,6 +97,7 @@ build_webui("build") {
     "content_setting_icon.css",
     "content_settings_icons.css",
     "extension.css",
+    "overflow_button.css",
     "overflowable_action.css",
     "glic_actor_task_icon.css",
     "glic_button.css",

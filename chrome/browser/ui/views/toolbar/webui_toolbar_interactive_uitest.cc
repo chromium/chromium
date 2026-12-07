@@ -5188,6 +5188,96 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledInteractiveUiTest,
   overflow_menu->root_menu_item()->Cancel();
 }
 
+// Test that WebUIPinnedToolbarActions::GetBubbleAnchorAsync() resolves to an
+// anchor matching the overflow button's bounds when pinned toolbar actions are
+// overflowed, including when multiple actions are overflowed simultaneously.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledInteractiveUiTest,
+                       OverflowedPinnedActionBubbleAnchor) {
+  // Wait for the WebUI toolbar to finish initializing before forcing overflow.
+  ASSERT_TRUE(WaitForTrackedElements({kToolbarForwardButtonElementId}));
+
+  // Set the spacer width to the full width of the window and wait for the
+  // overflow button to appear (and the forward button to hide) so pinned
+  // toolbar actions will immediately overflow when pinned.
+  gfx::Rect window_bounds = browser()->GetWindow()->GetBounds();
+  ASSERT_EQ(SetSpacerWidth(window_bounds.width()), true);
+  ASSERT_TRUE(WaitForTrackedElements({kToolbarOverflowButtonElementId},
+                                     {kToolbarForwardButtonElementId}));
+
+  // Pin two actions while the toolbar is too narrow to display them.
+  PinnedToolbarActionsModel* pinned_actions_model =
+      PinnedToolbarActionsModel::Get(browser()->GetProfile());
+  pinned_actions_model->UpdatePinnedState(kActionShowDownloads, true);
+  pinned_actions_model->UpdatePinnedState(kActionSidePanelShowBookmarks, true);
+
+  auto* pinned_actions = GetWebUIToolbar()->GetPinnedToolbarActions();
+  ASSERT_TRUE(pinned_actions);
+
+  // Request bubble anchors asynchronously for both overflowed actions. Neither
+  // should hang, and both should resolve to TrackedElements with the overflow
+  // button's screen bounds.
+  views::BubbleAnchor downloads_anchor;
+  views::BubbleAnchor bookmarks_anchor;
+  base::RunLoop downloads_run_loop;
+  base::RunLoop bookmarks_run_loop;
+
+  pinned_actions->GetBubbleAnchorAsync(
+      kActionShowDownloads,
+      base::BindLambdaForTesting([&](BubbleAnchorResult result) {
+        downloads_run_loop.Quit();
+        ASSERT_TRUE(result.has_value());
+        downloads_anchor = result.value();
+      }));
+  pinned_actions->GetBubbleAnchorAsync(
+      kActionSidePanelShowBookmarks,
+      base::BindLambdaForTesting([&](BubbleAnchorResult result) {
+        bookmarks_run_loop.Quit();
+        ASSERT_TRUE(result.has_value());
+        bookmarks_anchor = result.value();
+      }));
+
+  downloads_run_loop.Run();
+  bookmarks_run_loop.Run();
+
+  ui::TrackedElement* overflow_element =
+      GetTrackedElement(kToolbarOverflowButtonElementId);
+  ASSERT_TRUE(overflow_element);
+
+  ASSERT_TRUE(downloads_anchor.GetIfElement());
+  ASSERT_TRUE(bookmarks_anchor.GetIfElement());
+  EXPECT_EQ(downloads_anchor.GetIfElement()->GetScreenBounds(),
+            bookmarks_anchor.GetIfElement()->GetScreenBounds());
+
+  // Pinning actions unhides #pinnedToolbarActions (even when all of its
+  // children are overflowed), which shifts the overflow button by a flex gap.
+  // Wait for the overflow button's own TrackedElement to receive its debounced
+  // bounds update so it matches the newly registered overflow anchors.
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return downloads_anchor.GetIfElement()->GetScreenBounds() ==
+           overflow_element->GetScreenBounds();
+  }));
+  EXPECT_EQ(bookmarks_anchor.GetIfElement()->GetScreenBounds(),
+            overflow_element->GetScreenBounds());
+
+  // Synchronous GetBubbleAnchor() should also return the overflow button's
+  // bounds.
+  views::BubbleAnchor sync_downloads_anchor =
+      pinned_actions->GetBubbleAnchor(kActionShowDownloads);
+  ASSERT_TRUE(sync_downloads_anchor.GetIfElement());
+  EXPECT_EQ(sync_downloads_anchor.GetIfElement()->GetScreenBounds(),
+            overflow_element->GetScreenBounds());
+
+  // Unpinning an overflowed action should unregister its tracked element.
+  const ui::ElementIdentifier bookmarks_element_id =
+      bookmarks_anchor.GetIfElement()->identifier();
+  // Release `bookmarks_anchor` before unpinning so its
+  // `raw_ptr<TrackedElement>` does not dangle when the tracked element is
+  // destroyed.
+  bookmarks_anchor = views::BubbleAnchor();
+  pinned_actions_model->UpdatePinnedState(kActionSidePanelShowBookmarks, false);
+  EXPECT_TRUE(WaitForTrackedElementHidden(bookmarks_element_id));
+}
+
 #if !BUILDFLAG(IS_CHROMEOS)
 // Test clicking the avatar button when it appears on the overflow menu.
 // ChromeOS doesn't show the avatar button for normal profiles, so it's covered

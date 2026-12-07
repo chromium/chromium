@@ -31,6 +31,13 @@ export interface OverflowableToolbarActionMixinInterface {
    * menu, even if hidden due to overflow.
    */
   getOverflowMenuItem(): OverflowMenuItem|null;
+
+  /**
+   * Returns the ElementIdentifier name to register on the overflow button when
+   * this action is hidden due to overflow, or undefined if none should be
+   * registered.
+   */
+  getOverflowedElementId(): string|undefined;
 }
 
 // Elements within an OverflowableToolbarActionContainer. They must all use
@@ -90,6 +97,11 @@ export const OverflowableToolbarActionMixin =
           assertNotReached(
               'getOverflowMenuItem() must be overridden by non-divider ' +
               'actions, and never called on dividers');
+        }
+
+        // See documentation in OverflowableToolbarActionMixinInterface, above.
+        getOverflowedElementId(): string|undefined {
+          return undefined;
         }
       }
 

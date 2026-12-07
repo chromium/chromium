@@ -41,4 +41,11 @@ export interface ResponsiveControl extends EventTarget {
    * no such controls managed by this ResponsiveControl.
    */
   controlsToAddToOverflowMenu(): OverflowMenuItem[];
+
+  /**
+   * Returns element identifiers of overflowed controls that should be tracked
+   * on the overflow button while they are hidden due to overflow (for example,
+   * pinned toolbar actions so bubbles can anchor to the overflow button).
+   */
+  getOverflowedElementIds?(): string[];
 }

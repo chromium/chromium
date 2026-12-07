@@ -69,6 +69,10 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
     };
   }
 
+  override getOverflowedElementId(): string|undefined {
+    return this.getElementId(this.state);
+  }
+
   static override get properties() {
     return {
       poppedOut: {type: Boolean},

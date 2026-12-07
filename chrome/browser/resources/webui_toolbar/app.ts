@@ -1140,6 +1140,21 @@ export class ToolbarAppElement extends AppElementBase {
   }
 
   /**
+   * Returns element identifiers of overflowed controls that should be tracked
+   * on the overflow button while they are hidden due to overflow.
+   */
+  private getOverflowedElementIds_(responsiveControls: ResponsiveControl[]):
+      string[] {
+    const elementIds: string[] = [];
+    for (const control of responsiveControls) {
+      if (control.getOverflowedElementIds) {
+        elementIds.push(...control.getOverflowedElementIds());
+      }
+    }
+    return elementIds;
+  }
+
+  /**
    * Resizes / shows / hides responsive controls based on available space in the
    * toolbar.
    *
@@ -1204,6 +1219,13 @@ export class ToolbarAppElement extends AppElementBase {
       this.runLayoutPass(
           responsiveControls, locationBar, /*failOnOverflow=*/ false);
     }
+    // Passing `[]` when the overflow button is hidden is solely an
+    // optimization: no controls overflowed, so `getOverflowedElementIds_()`
+    // would return `[]` anyway.
+    overflowButton.setOverflowedElementIds(
+        overflowButton.hasAttribute('hidden') ?
+            [] :
+            this.getOverflowedElementIds_(responsiveControls));
   }
 
   private onDragOver_(e: DragEvent) {

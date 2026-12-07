@@ -23,6 +23,7 @@ class DummyIconElement extends DummyActionElementBase {
       action: {type: Number},
       enabled: {type: Boolean},
       hasOverflowMenuItem: {type: Boolean},
+      overflowedElementId: {type: String},
     };
   }
 
@@ -30,6 +31,7 @@ class DummyIconElement extends DummyActionElementBase {
   accessor enabled: boolean = true;
   // If false, getOverflowMenuItem() returns null.
   accessor hasOverflowMenuItem: boolean = true;
+  accessor overflowedElementId: string|undefined = undefined;
 
   override getOverflowMenuItem(): OverflowMenuItem|null {
     if (!this.hasOverflowMenuItem) {
@@ -41,6 +43,10 @@ class DummyIconElement extends DummyActionElementBase {
       },
       isEnabled: this.enabled,
     };
+  }
+
+  override getOverflowedElementId(): string|undefined {
+    return this.overflowedElementId;
   }
 }
 customElements.define(DummyIconElement.is, DummyIconElement);
@@ -482,5 +488,34 @@ suite('OverflowableToolbarActionContainerMixinTest', () => {
     emptyControl.setToMinWidth();
     assertTrue(icon.classList.contains('overflow-display-none'));
     assertEquals(1, emptyControl.controlsToAddToOverflowMenu().length);
+  });
+
+  test('getOverflowedElementIds', () => {
+    const actions = control.getActions();
+    const icon1 = actions[0]! as DummyIconElement;
+    const icon2 = actions[1]! as DummyIconElement;
+    const icon3 = actions[3]! as DummyIconElement;
+
+    icon1.overflowedElementId = 'kIcon1ElementId';
+    icon2.overflowedElementId = undefined;
+    icon3.overflowedElementId = 'kIcon3ElementId';
+
+    // None overflowed initially.
+    assertEquals(0, control.getOverflowedElementIds().length);
+
+    // Overflow all actions; only overflowed non-divider actions with IDs are
+    // returned.
+    control.setToMinWidth();
+    const overflowedIds = control.getOverflowedElementIds();
+    assertEquals(2, overflowedIds.length);
+    assertEquals('kIcon1ElementId', overflowedIds[0]);
+    assertEquals('kIcon3ElementId', overflowedIds[1]);
+
+    // When icon3 is not overflowed, only icon1's ID is returned.
+    icon3.preventOverflow = true;
+    control.setToMinWidth();
+    const remainingIds = control.getOverflowedElementIds();
+    assertEquals(1, remainingIds.length);
+    assertEquals('kIcon1ElementId', remainingIds[0]);
   });
 });

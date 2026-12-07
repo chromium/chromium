@@ -13,7 +13,9 @@ export function getHtml(this: OverflowButtonElement) {
     @pointerdown="${this.onPointerdown_}" @click="${this.onClick_}"
     title="${this.getTooltip_()}" aria-label="${this.getLabel_()}"
     aria-haspopup="menu" aria-expanded="${this.state.isContextMenuVisible}"
-    ?is-menu-open="${this.state.isContextMenuVisible}">
+    ?is-menu-open="${
+        this.state.isContextMenuVisible || this.hasHighlightedOverflowAnchor_}">
 </cr-icon-button>
+<div id="overflowAnchors"></div>
 <!--_html_template_end_-->`;
 }

@@ -51,6 +51,12 @@ export interface OverflowableToolbarActionContainer extends ResponsiveControl {
    * icons changed, but never have their size changed.
    */
   getActions(): OverflowableToolbarActionElement[];
+
+  /**
+   * Returns element identifiers of overflowed non-divider actions that should
+   * be tracked on the overflow button while hidden due to overflow.
+   */
+  getOverflowedElementIds(): string[];
 }
 
 /**
@@ -190,6 +196,20 @@ export const OverflowableToolbarActionContainerMixin =
             }
           }
           return overflowItems;
+        }
+
+        getOverflowedElementIds(): string[] {
+          const elementIds: string[] = [];
+          for (const action of this.getActions()) {
+            if (action.isDivider || !this.isOverflowed_(action)) {
+              continue;
+            }
+            const id = action.getOverflowedElementId();
+            if (id) {
+              elementIds.push(id);
+            }
+          }
+          return elementIds;
         }
 
         private isOverflowed_(action: OverflowableToolbarActionElement):
