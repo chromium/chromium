@@ -27,6 +27,7 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 #include "chrome/browser/ui/passwords/remote_actor_selection_dialog_controller.h"
+#include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
@@ -282,9 +283,10 @@ class RemoteActorCredentialSharingImplTest
     base::test::TestFuture<bool> result;
     base::test::TestFuture<void> dialog_shown_future;
     dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
-    remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                       "example.com", "actor_id",
-                                       result.GetCallback());
+    remote->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "actor_id",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        result.GetCallback());
     dialog_shown_future.Get();
     ASSERT_EQ(last_dialog_credentials_.size(), 1u);
     EXPECT_CALL(*mock_sharing_service_, SharePassword)
@@ -339,10 +341,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   // Call RequestAgentAuthentication (expected false because not signed in).
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
 }
 
@@ -365,10 +369,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   // Call RequestAgentAuthentication (expected false).
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
 }
 
@@ -397,10 +403,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
         bad_message_future.SetValue(error);
       });
 
-  remote->RequestAgentAuthentication(/*gaia_id=*/long_string,
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/long_string,
-                                     base::DoNothing());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/long_string,
+      /*domain=*/"example.com",
+      /*task_id=*/long_string,
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      base::DoNothing());
   EXPECT_THAT(
       bad_message_future.Get(),
       testing::HasSubstr(
@@ -423,10 +431,12 @@ TEST_F(RemoteActorCredentialSharingImplTest, RequestWithSpecialCharacters) {
 
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"gaia\0id",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor\nhack",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"gaia\0id",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor\nhack",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
 }
 
@@ -462,9 +472,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
         bad_message_future.SetValue(error);
       });
 
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id", base::DoNothing());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      base::DoNothing());
   EXPECT_THAT(bad_message_future.Get(),
               testing::HasSubstr(
                   "RemoteActorCredentialSharing: Request from subframe"));
@@ -488,10 +501,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   impl->Bind(remote.BindNewEndpointAndPassDedicatedReceiver());
 
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectTotalCount(
       "PasswordManager.RemoteActorCredentialSharing.Result", 0);
@@ -533,10 +548,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   // First request in the popup without transient activation passes precondition
   // validation (and returns false because not signed in).
   base::test::TestFuture<bool> first_result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     first_result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      first_result.GetCallback());
   EXPECT_FALSE(first_result.Get());
   histograms.ExpectUniqueSample(
       "PasswordManager.RemoteActorCredentialSharing.Result",
@@ -545,10 +562,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   // Second request in the same document without transient activation fails
   // precondition validation because the one-time popup activation was consumed.
   base::test::TestFuture<bool> second_result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     second_result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      second_result.GetCallback());
   EXPECT_FALSE(second_result.Get());
   histograms.ExpectTotalCount(
       "PasswordManager.RemoteActorCredentialSharing.Result", 1);
@@ -586,10 +605,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   impl->Bind(remote.BindNewEndpointAndPassDedicatedReceiver());
 
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectTotalCount(
       "PasswordManager.RemoteActorCredentialSharing.Result", 0);
@@ -627,10 +648,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   impl->Bind(remote.BindNewEndpointAndPassDedicatedReceiver());
 
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectTotalCount(
       "PasswordManager.RemoteActorCredentialSharing.Result", 0);
@@ -668,10 +691,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   impl->Bind(remote.BindNewEndpointAndPassDedicatedReceiver());
 
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"example.com",
-                                     /*task_id=*/"actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectTotalCount(
       "PasswordManager.RemoteActorCredentialSharing.Result", 0);
@@ -707,6 +732,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   remote->RequestAgentAuthentication(
       /*gaia_id=*/account_info_.GetGaiaId().ToString(),
       /*domain=*/"example.com", /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
       first_result.GetCallback());
 
   dialog_shown_future.Get();
@@ -718,6 +744,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   remote->RequestAgentAuthentication(
       /*gaia_id=*/account_info_.GetGaiaId().ToString(),
       /*domain=*/"example.com", /*task_id=*/"actor_id_2",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
       second_result.GetCallback());
 
   EXPECT_FALSE(second_result.Get());
@@ -775,6 +802,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   remote->RequestAgentAuthentication(
       /*gaia_id=*/account_info_.GetGaiaId().ToString(),
       /*domain=*/"example.com", /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
       result_future.GetCallback());
 
   dialog_shown_future.Get();
@@ -802,9 +830,10 @@ TEST_F(RemoteActorCredentialSharingImplTest, PolicyDisabled_RequestRejected) {
   base::HistogramTester histograms;
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "example.com", "actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
       "PasswordManager.RemoteActorCredentialSharing.Result",
@@ -859,9 +888,10 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::HistogramTester histograms;
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "example.com", "actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
       "PasswordManager.RemoteActorCredentialSharing.Result",
@@ -890,9 +920,10 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::HistogramTester histograms;
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "example.com", "search_task_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "search_task_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
       "PasswordManager.RemoteActorCredentialSharing.Result",
@@ -940,9 +971,10 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::HistogramTester histograms;
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "example.com", "actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
       "PasswordManager.RemoteActorCredentialSharing.Result",
@@ -985,9 +1017,10 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::test::TestFuture<bool> result;
   base::test::TestFuture<void> dialog_shown_future;
   dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
-  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "example.com", "actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   dialog_shown_future.Get();
 
   ASSERT_NE(last_dialog_controller_, nullptr);
@@ -1039,9 +1072,10 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::test::TestFuture<bool> result;
   base::test::TestFuture<void> dialog_shown_future;
   dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
-  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "example.com", "search_task_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "search_task_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   dialog_shown_future.Get();
 
   ASSERT_NE(last_dialog_controller_, nullptr);
@@ -1082,9 +1116,10 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       SetUpAndBindFlow(GURL("https://example.com"));
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
-  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "example.com", "actor_id",
-                                     result.GetCallback());
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectUniqueSample(
       "PasswordManager.RemoteActorCredentialSharing.Result",

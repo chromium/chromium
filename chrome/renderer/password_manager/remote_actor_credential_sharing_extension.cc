@@ -9,12 +9,15 @@
 
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
+#include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/renderer/chrome_object_extensions_utils.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_thread.h"
 #include "gin/arguments.h"
+#include "gin/converter.h"
 #include "gin/function_template.h"
 #include "net/base/schemeful_site.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
@@ -122,13 +125,89 @@ void RemoteActorCredentialSharingExtension::Install(
 }
 
 void RemoteActorCredentialSharingExtension::RequestAgentAuthentication(
-    const std::string& gaia_id,
-    const std::string& domain,
-    const std::string& task_id,
-    v8::Local<v8::Function> callback_function) {
-  blink::WebLocalFrame* web_frame = render_frame()->GetWebFrame();
-  v8::Isolate* isolate = web_frame->GetAgentGroupScheduler()->Isolate();
+    gin::Arguments* args) {
+  v8::Isolate* isolate = args->isolate();
   v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> context = isolate->GetCurrentContext();
+  blink::WebLocalFrame* web_frame = render_frame()->GetWebFrame();
+  if (!web_frame || context.IsEmpty() ||
+      context != web_frame->MainWorldScriptContext()) {
+    if (!context.IsEmpty()) {
+      args->ThrowTypeError("Invalid execution context.");
+    }
+    return;
+  }
+
+  // Parse and validate all arguments before consuming transient or popup user
+  // activation so malformed calls throw without burning activation.
+  const int arg_count = args->Length();
+  if (arg_count != 4 && arg_count != 5) {
+    args->ThrowTypeError("Invalid number of arguments.");
+    return;
+  }
+
+  std::string gaia_id;
+  std::string domain;
+  std::string task_id;
+  if (!args->GetNext(&gaia_id) || !args->GetNext(&domain) ||
+      !args->GetNext(&task_id)) {
+    args->ThrowTypeError("gaiaId, domain, and taskId must be strings.");
+    return;
+  }
+
+  v8::Local<v8::Object> options_obj;
+  if (arg_count == 5 && (!args->GetNext(&options_obj) ||
+                         options_obj->IsArray() || options_obj->IsFunction())) {
+    args->ThrowTypeError("options must be an object.");
+    return;
+  }
+
+  v8::Local<v8::Function> callback_function;
+  if (!args->GetNext(&callback_function)) {
+    args->ThrowTypeError("callback must be a function.");
+    return;
+  }
+
+  auto options = chrome::mojom::RequestAgentAuthenticationOptions::New();
+  // Query `kRemoteActorCredentialSharingAlreadyConsented` only when an options
+  // object is provided so 4-arg calls do not activate the field trial
+  // prematurely. When disabled, 5-arg calls still succeed as 4-arg calls with
+  // default options (i.e., `options` fields are ignored).
+  if (!options_obj.IsEmpty() &&
+      password_manager::features::
+          RemoteActorCredentialSharingAlreadyConsentedEnabled()) {
+    base::WeakPtr<RemoteActorCredentialSharingExtension> weak_self =
+        weak_ptr_factory_.GetWeakPtr();
+    v8::Local<v8::Value> user_has_already_consented_val;
+    if (!options_obj
+             ->Get(context, gin::StringToV8(isolate, "userHasAlreadyConsented"))
+             .ToLocal(&user_has_already_consented_val)) {
+      // Property getter threw a JS exception; let V8 propagate it.
+      return;
+    }
+
+    // Re-verify extension, frame, and context liveness in case a JS getter or
+    // Proxy trap synchronously detached or navigated the frame.
+    if (!weak_self || !render_frame()) {
+      args->ThrowTypeError("Invalid execution context.");
+      return;
+    }
+    web_frame = render_frame()->GetWebFrame();
+    if (!web_frame || web_frame->MainWorldScriptContext() != context) {
+      args->ThrowTypeError("Invalid execution context.");
+      return;
+    }
+
+    if (!user_has_already_consented_val->IsUndefined()) {
+      if (!user_has_already_consented_val->IsBoolean()) {
+        args->ThrowTypeError(
+            "options.userHasAlreadyConsented must be a boolean.");
+        return;
+      }
+      options->user_has_already_consented =
+          user_has_already_consented_val.As<v8::Boolean>()->Value();
+    }
+  }
 
   auto global_callback =
       std::make_unique<v8::Global<v8::Function>>(isolate, callback_function);
@@ -148,7 +227,7 @@ void RemoteActorCredentialSharingExtension::RequestAgentAuthentication(
   }
 
   GetRemoteInterface().RequestAgentAuthentication(
-      gaia_id, domain, task_id,
+      gaia_id, domain, task_id, std::move(options),
       base::BindOnce(
           &RemoteActorCredentialSharingExtension::RunCompletionCallback,
           weak_ptr_factory_.GetWeakPtr(), std::move(global_callback)));

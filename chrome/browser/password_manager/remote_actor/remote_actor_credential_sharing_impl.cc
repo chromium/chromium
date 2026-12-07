@@ -22,6 +22,7 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/passwords/remote_actor_selection_dialog_controller.h"
+#include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -144,6 +145,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     const std::string& gaia_id,
     const std::string& domain,
     const std::string& task_id,
+    chrome::mojom::RequestAgentAuthenticationOptionsPtr /*options*/,
     RequestAgentAuthenticationCallback callback) {
   if (!ValidateRequestPreconditions(gaia_id, domain, task_id)) {
     RespondWithError(std::move(callback));

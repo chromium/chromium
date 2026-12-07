@@ -65,6 +65,7 @@ class RemoteActorCredentialSharingImpl
       const std::string& gaia_id,
       const std::string& domain,
       const std::string& task_id,
+      chrome::mojom::RequestAgentAuthenticationOptionsPtr options,
       RequestAgentAuthenticationCallback callback) override;
 
  private:
