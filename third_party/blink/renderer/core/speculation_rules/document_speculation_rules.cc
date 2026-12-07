@@ -1022,7 +1022,7 @@ void DocumentSpeculationRules::AddLinkBasedSpeculationCandidates(
   CHECK(!document.NeedsLayoutTreeUpdate());
   ScriptForbiddenScope forbid_script;
 
-  // Match all the unmatched
+  // Match all pending links against the current document rules.
   if (!pending_links_.empty()) {
     ExecutionContext* execution_context = document.GetExecutionContext();
     CHECK(execution_context);
