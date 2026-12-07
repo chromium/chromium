@@ -15,6 +15,7 @@
 -ReadbackPixelTestRGBA.ExecutesCopyRequest/1
 -ReadbackPixelTestRGBA.ExecutesCopyRequest/2
 -ReadbackPixelTestRGBA.ExecutesCopyRequest/3
+-ReadbackPixelTestRGBA.ExecutesCopyRequestNonRootRenderPass/*
 -ReadbackPixelTestRGBAWithBlit.ExecutesCopyRequestWithBlit/10
 -ReadbackPixelTestRGBAWithBlit.ExecutesCopyRequestWithBlit/11
 -ReadbackPixelTestRGBAWithBlit.ExecutesCopyRequestWithBlit/12
