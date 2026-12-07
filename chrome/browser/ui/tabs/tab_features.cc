@@ -226,9 +226,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_tab_navigation_observer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_tab_visit_tracker.h"
 #include "chrome/browser/contextual_tasks/search_journey_tab_feature.h"
-#include "chrome/browser/record_replay/chrome_record_replay_client.h"
 #include "chrome/browser/wallet/chrome_walletable_pass_client.h"
-#include "components/record_replay/core/common/record_replay_features.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -1037,12 +1035,6 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
 
   tab_alert_controller_ =
       GetUserDataFactory().CreateInstance<TabAlertController>(tab, tab);
-
-  if (base::FeatureList::IsEnabled(
-          record_replay::features::kRecordReplayBase)) {
-    record_replay_client_ =
-        GetUserDataFactory().CreateInstance<ChromeRecordReplayClient>(tab, tab);
-  }
 
   tab_contextualization_controller_ =
       GetUserDataFactory().CreateInstance<lens::TabContextualizationController>(

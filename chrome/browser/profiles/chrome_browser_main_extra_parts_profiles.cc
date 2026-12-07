@@ -394,9 +394,6 @@
 #include "chrome/browser/picture_in_picture/hats/auto_picture_in_picture_hats_service_factory.h"
 #include "chrome/browser/prefs/persistent_renderer_prefs_manager_factory.h"
 #include "chrome/browser/profile_resetter/reset_report_uploader_factory.h"
-#include "chrome/browser/record_replay/task_parameters_extractor_factory.h"
-#include "chrome/browser/record_replay/task_service_factory.h"
-#include "chrome/browser/record_replay/task_store_factory.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service_factory.h"
 #include "chrome/browser/speech/speech_recognition_client_browser_interface_factory.h"
 #include "chrome/browser/speech/speech_recognition_service_factory.h"
@@ -1384,9 +1381,6 @@ void ChromeBrowserMainExtraPartsProfiles::
   ReadingListModelFactory::GetInstance();
 #if !BUILDFLAG(IS_ANDROID)
   context_hub::RecordReplaySidePanelCoordinatorFactory::GetInstance();
-  record_replay::TaskStoreFactory::GetInstance();
-  record_replay::TaskParametersExtractorFactory::GetInstance();
-  record_replay::TaskServiceFactory::GetInstance();
 #endif
   RendererUpdaterFactory::GetInstance();
   regional_capabilities::RegionalCapabilitiesServiceFactory::GetInstance();

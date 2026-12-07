@@ -76,7 +76,6 @@ source_set("impl") {
     "//chrome/browser/ui/webui_browser:headers",
     "//components/autofill/core/browser",
     "//components/data_sharing/public:features",
-    "//components/record_replay/core/common",
     "//components/safe_browsing/core/common:features",
     "//components/safe_browsing/core/common:safe_browsing_prefs",
     "//components/vector_icons",

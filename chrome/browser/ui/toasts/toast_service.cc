@@ -423,12 +423,6 @@ void ToastService::RegisterToasts() {
           .Build());
 
   toast_registry_->RegisterToast(
-      ToastId::kRecordReplay,
-      ToastSpecification::Builder(
-          features::IsRoundedIconsEnabled() ? kInfoIcon : kInfoOldIcon)
-          .Build());
-
-  toast_registry_->RegisterToast(
       ToastId::kAutoSignIn,
       ToastSpecification::Builder(features::IsRoundedIconsEnabled()
                                       ? vector_icons::kPasswordManagerIcon

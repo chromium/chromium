@@ -88,7 +88,7 @@ chromium-metrics-reviews@google.com.
   <int value="28"
       label="Showed Autofill AI Wallet error message (update or migrate
              failed)"/>
-  <int value="29" label="Showed Record / Replay progress"/>
+  <int value="29" label="(Deprecated) Showed Record / Replay progress"/>
   <int value="30" label="Auto Sign-in Toast"/>
   <int value="31" label="(Deprecated) Filter Suggestion"/>
   <int value="32" label="(Deprecated) Filter Suggestion Recent"/>

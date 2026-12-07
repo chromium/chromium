@@ -49,7 +49,7 @@ enum class ToastId {
   kAutofillAiFetchEntityErrorMessage = 26,
   kTranslate = 27,
   kAutofillAiSaveToWalletErrorMessage = 28,
-  kRecordReplay = 29,
+  // kRecordReplay = 29,
   kAutoSignIn = 30,
   kMultistepFilterSuggestion = 31,        // Deprecated: Feature removed.
   kMultistepFilterSuggestionRecent = 32,  // Deprecated: Feature removed.

@@ -3079,7 +3079,6 @@ test("unit_tests") {
       "//chrome/browser/page_info:unit_tests",
       "//chrome/browser/password_manager/password_change:unit_tests",
       "//chrome/browser/password_manager/remote_actor:unit_tests",
-      "//chrome/browser/record_replay:unit_tests",
       "//chrome/browser/renderer_context_menu:unit_tests",
       "//chrome/browser/resource_coordinator:unit_tests",
       "//chrome/browser/selection:unit_tests",

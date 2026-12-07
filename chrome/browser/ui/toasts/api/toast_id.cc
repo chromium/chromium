@@ -62,8 +62,6 @@ std::string_view GetToastName(ToastId toast_id) {
       return "Translate";
     case ToastId::kAutofillAiSaveToWalletErrorMessage:
       return "AutofillAiSaveToWalletErrorMessage";
-    case ToastId::kRecordReplay:
-      return "RecordReplay";
     case ToastId::kAutoSignIn:
       return "AutoSignIn";
     case ToastId::kMultistepFilterSuggestion:

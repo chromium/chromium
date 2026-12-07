@@ -970,8 +970,6 @@ source_set("profiles_extra_parts_impl") {
       "//chrome/browser/metrics/critical_user_journeys",
       "//chrome/browser/new_tab_page",
       "//chrome/browser/profile_resetter",
-      "//chrome/browser/record_replay",
-      "//chrome/browser/record_replay:impl",
       "//chrome/browser/search",
       "//chrome/browser/search_engine_choice",
       "//chrome/browser/sharing_hub",

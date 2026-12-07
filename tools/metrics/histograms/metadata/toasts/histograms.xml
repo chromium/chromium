@@ -67,7 +67,6 @@ found in the LICENSE file.
   <variant name="MultistepFilterSuggestionRecent"
       summary="recent filter suggestion"/>
   <variant name="NonMilestoneUpdate" summary="non-milestone update"/>
-  <variant name="RecordReplay" summary="record / replay progress"/>
   <variant name="ReportUnsafeSiteConfirmation"
       summary="unsafe site report confirmation"/>
   <variant name="ScheduledRestartOnIdle" summary="scheduled restart on idle"/>

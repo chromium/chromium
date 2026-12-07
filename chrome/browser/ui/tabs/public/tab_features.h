@@ -326,12 +326,6 @@ namespace tasks {
 class TaskTabHelper;
 }  // namespace tasks
 
-#if !BUILDFLAG(IS_ANDROID)
-namespace record_replay {
-class RecordReplayClient;
-}  // namespace record_replay
-#endif
-
 namespace lens {
 class GoogleSearchSuggestionTool;
 class LensSuggestionTool;
@@ -718,10 +712,6 @@ class TabFeatures {
       ask_before_http_dialog_controller_;
 
   std::unique_ptr<actor::ActorSurfaceTabHelper> actor_surface_tab_helper_;
-
-#if !BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<record_replay::RecordReplayClient> record_replay_client_;
-#endif
 
   std::unique_ptr<lens::TabContextualizationController>
       tab_contextualization_controller_;
