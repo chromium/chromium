@@ -156,7 +156,9 @@ void DisplayAndroidManager::DoUpdateDisplay(display::Display* display,
     // The color space for HDR is scaled to reach the maximum luminance ratio.
     gfx::ColorSpace cs_for_hdr = cs_for_wcg;
     if (base::FeatureList::IsEnabled(kAndroidHDR)) {
-      if (hdr_max_luminance_ratio > 1.f) {
+      if (is_hdr) {
+        // Scale the transfer function by the ratio that the display reported.
+        // This makes `cs_for_hdr.IsHDR()` return true even if the ratio is 1.
         skcms_TransferFunction trfn;
         cs_for_hdr.GetTransferFunction(&trfn);
         trfn = skia::ScaleTransferFunction(trfn, hdr_max_luminance_ratio);
@@ -164,8 +166,6 @@ void DisplayAndroidManager::DoUpdateDisplay(display::Display* display,
             cs_for_hdr.GetPrimaryID(), gfx::ColorSpace::TransferID::CUSTOM_HDR,
             gfx::ColorSpace::MatrixID::RGB, gfx::ColorSpace::RangeID::FULL,
             nullptr, &trfn);
-      }
-      if (is_hdr) {
         hdr_max_luminance_ratio =
             std::max(hdr_max_luminance_ratio,
                      display::kMinHDRCapableMaxLuminanceRelative);
