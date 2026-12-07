@@ -2130,7 +2130,12 @@ class TabImpl implements Tab {
             String downloadUrl = PdfUtils.getPdfReDownloadUrlForNavigation(url, isPdf);
             if (downloadUrl != null) {
                 // When the download url is not null, we are navigating to a pdf native page which
-                // requires re-download. Load the download url to trigger the re-download.
+                // requires re-download. Dismiss any attached native page so stale content (e.g. a
+                // previously viewed PDF after history traversal) is not shown under the new omnibox
+                // URL while re-downloading.
+                showRenderedPage();
+                if (isDestroyed()) return;
+                // Load the download url to trigger the re-download.
                 var param = new LoadUrlParams(downloadUrl);
                 // To avoid a SameSite=strict cookie bypass, it is important to preserve whether the
                 // navigation was renderer initiated and what its initiator origin was.

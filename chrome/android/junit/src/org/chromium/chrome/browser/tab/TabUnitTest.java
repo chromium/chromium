@@ -2099,6 +2099,86 @@ public class TabUnitTest {
                                                 && params.getInitiatorOrigin() == null));
     }
 
+    private void showMockNativePage(String url, String title, boolean isPdf, boolean isFrozen) {
+        doReturn(isPdf).when(mNativePage).isPdf();
+        doReturn(isFrozen).when(mNativePage).isFrozen();
+        doReturn(url).when(mNativePage).getUrl();
+        doReturn(title).when(mNativePage).getTitle();
+        if (!isFrozen) {
+            doReturn(new View(mActivity)).when(mNativePage).getView();
+        }
+        mTab.getNativePageControllerForTesting().showNativePage(mNativePage);
+    }
+
+    @Test
+    public void testHandleDidFinishNavigation_PdfRedownload_DismissesMismatchedPdfNativePage() {
+        setUpTabWithWebContents();
+
+        String previousPdfUrl = "https://other.example/first.pdf";
+        String previousEncodedUrl = PdfUtils.encodePdfPageUrl(previousPdfUrl);
+        showMockNativePage(
+                previousEncodedUrl, "first.pdf", /* isPdf= */ true, /* isFrozen= */ false);
+        clearInvocations(mObserver);
+
+        String targetPdfUrl = "https://target.example/second.pdf";
+        String targetEncodedUrl = PdfUtils.encodePdfPageUrl(targetPdfUrl);
+        handleDidFinishNavigation(mTab, new GURL(targetEncodedUrl));
+
+        assertNull(mTab.getNativePage());
+        InOrder inOrder = inOrder(mObserver, mNativePage, mNavigationController);
+        inOrder.verify(mObserver).onContentChanged(mTab);
+        inOrder.verify(mNativePage).destroy();
+        inOrder.verify(mNavigationController)
+                .loadUrl(argThat(params -> targetPdfUrl.equals(params.getUrl())));
+    }
+
+    @Test
+    public void testHandleDidFinishNavigation_PdfRedownload_DismissesNonPdfNativePage() {
+        setUpTabWithWebContents();
+
+        showMockNativePage(
+                "chrome-native://newtab/", "New tab", /* isPdf= */ false, /* isFrozen= */ false);
+
+        String targetPdfUrl = "https://target.example/second.pdf";
+        String targetEncodedUrl = PdfUtils.encodePdfPageUrl(targetPdfUrl);
+        handleDidFinishNavigation(mTab, new GURL(targetEncodedUrl));
+
+        assertNull(mTab.getNativePage());
+        verify(mNativePage).destroy();
+        verify(mNavigationController)
+                .loadUrl(argThat(params -> targetPdfUrl.equals(params.getUrl())));
+    }
+
+    @Test
+    public void testHandleDidFinishNavigation_PdfRedownload_DismissesMatchingLivePdfNativePage() {
+        setUpTabWithWebContents();
+
+        String pdfUrl = "https://example.com/test.pdf";
+        String encodedUrl = PdfUtils.encodePdfPageUrl(pdfUrl);
+        showMockNativePage(encodedUrl, "test.pdf", /* isPdf= */ true, /* isFrozen= */ false);
+
+        handleDidFinishNavigation(mTab, new GURL(encodedUrl));
+
+        assertNull(mTab.getNativePage());
+        verify(mNativePage).destroy();
+        verify(mNavigationController).loadUrl(argThat(params -> pdfUrl.equals(params.getUrl())));
+    }
+
+    @Test
+    public void testHandleDidFinishNavigation_PdfRedownload_DismissesFrozenMatchingPdfNativePage() {
+        setUpTabWithWebContents();
+
+        String pdfUrl = "https://example.com/test.pdf";
+        String encodedUrl = PdfUtils.encodePdfPageUrl(pdfUrl);
+        showMockNativePage(encodedUrl, "test.pdf", /* isPdf= */ true, /* isFrozen= */ true);
+
+        handleDidFinishNavigation(mTab, new GURL(encodedUrl));
+
+        assertNull(mTab.getNativePage());
+        verify(mNativePage).destroy();
+        verify(mNavigationController).loadUrl(argThat(params -> pdfUrl.equals(params.getUrl())));
+    }
+
     @Test
     @Config(sdk = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     public void testLoadUrl_SetsIsPdfWhenNativePageCommitPending() {
