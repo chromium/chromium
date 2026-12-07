@@ -7369,13 +7369,18 @@ bool AXObject::ShouldDestroyWhenDetachingFromParent() const {
     return true;
   }
 
-  // Image map children are entirely dependent on the parent image.
+  // Image map children are entirely dependent on the parent image, so they are
+  // destroyed when detached from it. They are kept when they are aria-owned,
+  // because their owner adopts them, or when the image is still their natural
+  // parent, so that they can be re-added to it when its children are rebuilt.
   // Use ParentObjectIfPresent() because during detachment the parent may
   // already be detached, and we should not destroy the child in that case
   // since the parent's destruction will handle cleanup.
   AXObject* parent = ParentObjectIfPresent();
   if (parent && !parent->IsDetached() &&
-      IsA<HTMLImageElement>(parent->GetNode())) {
+      IsA<HTMLImageElement>(parent->GetNode()) &&
+      !AXObjectCache().IsAriaOwned(this, /*checks=*/false) &&
+      ComputeNonARIAParent(AXObjectCache(), GetNode()) != parent) {
     return true;
   }
 

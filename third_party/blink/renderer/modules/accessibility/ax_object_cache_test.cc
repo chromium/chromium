@@ -428,6 +428,53 @@ TEST_F(AccessibilityTest, SnapshotWithValidAriaOwnsInOwnedSubtree) {
   EXPECT_TRUE(inner_target_is_owned);
 }
 
+// A snapshot keeps the aria-owns relations of image map children.
+TEST_F(AccessibilityTest, SnapshotWithAriaOwnsInImageMap) {
+  SetBodyInnerHTML(R"HTML(
+    <map name="m"><a id="owner" href="#" aria-owns="target">Link</a></map>
+    <img usemap="#m">
+    <div id="target">Target</div>
+  )HTML");
+
+  AXID owner_id = GetElementById("owner")->GetDomNodeId();
+  AXID target_id = GetElementById("target")->GetDomNodeId();
+  Member<AXObjectCache> snapshot_cache = AXObjectCache::CreateSnapshotter(
+      GetDocument(), ui::AXMode(ui::AXMode::kPDFPrinting));
+  ui::AXTreeUpdate response;
+  ui::AXSerializationErrorFlagSet out_error;
+  snapshot_cache->SerializeEntireTreeAndDispose(
+      /*max_nodes=*/1000, base::TimeDelta::FiniteMax(), &response, &out_error);
+
+  EXPECT_TRUE(out_error.empty());
+  auto owner = std::ranges::find(response.nodes, owner_id, &ui::AXNodeData::id);
+  ASSERT_NE(owner, response.nodes.end());
+  EXPECT_NE(std::ranges::find(owner->child_ids, target_id),
+            owner->child_ids.end());
+}
+
+// A snapshot serializes an <area> with aria-owns as a child of its image.
+TEST_F(AccessibilityTest, SnapshotWithAriaOwnsOnImageMapArea) {
+  SetBodyInnerHTML(R"HTML(
+    <map name="m"><area id="area" href="#" aria-owns="target"></map>
+    <img id="img" usemap="#m">
+    <div id="target">Target</div>
+  )HTML");
+
+  AXID img_id = GetElementById("img")->GetDomNodeId();
+  AXID area_id = GetElementById("area")->GetDomNodeId();
+  Member<AXObjectCache> snapshot_cache = AXObjectCache::CreateSnapshotter(
+      GetDocument(), ui::AXMode(ui::AXMode::kPDFPrinting));
+  ui::AXTreeUpdate response;
+  ui::AXSerializationErrorFlagSet out_error;
+  snapshot_cache->SerializeEntireTreeAndDispose(
+      /*max_nodes=*/1000, base::TimeDelta::FiniteMax(), &response, &out_error);
+
+  EXPECT_TRUE(out_error.empty());
+  auto img = std::ranges::find(response.nodes, img_id, &ui::AXNodeData::id);
+  ASSERT_NE(img, response.nodes.end());
+  EXPECT_NE(std::ranges::find(img->child_ids, area_id), img->child_ids.end());
+}
+
 TEST_F(AccessibilityTest, SnapshotAccessibilityTreeRecordsHistograms) {
   SetBodyInnerHTML(R"HTML(
     <div>
