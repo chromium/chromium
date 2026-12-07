@@ -88,10 +88,10 @@ if (enable_resource_allowlist_generation) {
 #      for an executable, rather than using no extension; targets will
 #      still be able to override the extension using the output_extension
 #      variable.
-#  - shlib_extension
+#  - default_shlib_extension
 #      If this string is specified it will be used for the file extension
-#      for a shared library, rather than default value specified in
-#      toolchain.gni
+#      for a shared library, rather than the default for the toolchain's
+#      `current_os`.
 #  - strip
 #      Location of the strip executable. When specified, strip will be run on
 #      all shared libraries and executables as they are built. The pre-stripped
@@ -239,10 +239,15 @@ template("single_gcc_toolchain") {
       nm = "nm"
     }
 
-    if (defined(invoker.shlib_extension)) {
-      default_shlib_extension = invoker.shlib_extension
+    # Toolchain definitions are evaluated in the context of the default
+    # toolchain, so the global `shlib_extension` from `toolchain.gni`
+    # describes the default toolchain's OS rather than this toolchain's.
+    if (defined(invoker.default_shlib_extension)) {
+      default_shlib_extension = invoker.default_shlib_extension
+    } else if (invoker_toolchain_args.current_os == "emscripten") {
+      default_shlib_extension = ".wasm"
     } else {
-      default_shlib_extension = shlib_extension
+      default_shlib_extension = ".so"
     }
 
     if (defined(invoker.default_shlib_subdir)) {
@@ -936,7 +941,7 @@ template("gcc_rust_host_build_tools_toolchain") {
 
     # When cross-compiling we don't want to use the target platform's file
     # extensions.
-    shlib_extension = host_shlib_extension
+    default_shlib_extension = host_shlib_extension
   }
 }
 
