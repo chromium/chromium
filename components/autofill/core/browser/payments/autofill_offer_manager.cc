@@ -18,6 +18,15 @@ AutofillOfferManager::AutofillOfferManager(
 
 AutofillOfferManager::~AutofillOfferManager() = default;
 
+bool AutofillOfferManager::IsUrlEligible(
+    const GURL& last_committed_primary_main_frame_url) {
+  return !payments_data_manager_
+              ->GetActiveAutofillPromoCodeOffersForOrigin(
+                  last_committed_primary_main_frame_url
+                      .DeprecatedGetOriginAsURL())
+              .empty();
+}
+
 const AutofillOfferData* AutofillOfferManager::GetOfferForUrl(
     const GURL& last_committed_primary_main_frame_url) const {
   // `GetActiveAutofillPromoCodeOffersForOrigin()` returns the most recently

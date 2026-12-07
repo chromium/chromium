@@ -9,6 +9,7 @@
 #include "base/scoped_observation.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "url/gurl.h"
 
 namespace content {
 class NavigationHandle;
@@ -49,6 +50,8 @@ class OfferNotificationHandler : public content::WebContentsObserver,
  private:
   // Dismisses or updates the offer notification for the current page.
   void UpdateOfferNotificationVisibility();
+
+  bool ValidOfferExistsForUrl(const GURL& url) const;
 
   // Returns the browser context's offer manager. The handler is only created
   // if there is one.
