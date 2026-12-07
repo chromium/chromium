@@ -30,7 +30,7 @@ export function getHtml(this: TabSearchGroupItemElement) {
     <tab-group-dot id="groupDot" .color="${this.data.tabGroup.color}">
     </tab-group-dot>
     <div id="secondaryText">${this.tabCountText_()}</div>
-    <div class="separator">•</div>
+    <div class="separator">&#x2022;</div>
     <div id="timestamp">${this.data.tabGroup.lastActiveElapsedText}</div>
   </div>
 </div>

@@ -141,7 +141,7 @@ export function getHtml(this: MemoryBanksPaletteElement) {
             ${this.isHttpOrHttpsUrl(item.url) ? html`
               <span class="source-url" title="Open source page: ${item.url}"
                   data-url="${item.url}" @click="${this.onOpenSourceClick}">
-                ${this.getHostname(item.url)} ↗
+                ${this.getHostname(item.url)} &#x2197;
               </span>
             ` : ''}
             ${item.relativeTime ? html`
@@ -190,7 +190,7 @@ export function getHtml(this: MemoryBanksPaletteElement) {
 
   <cr-toast id="toast" .duration="${this.toastDuration}">
     ${!this.toastIsError ? html`
-      <span class="toast-check" aria-hidden="true">✓</span>
+      <span class="toast-check" aria-hidden="true">&#x2713;</span>
     ` : ''}
     <div class="toast-content">
       <div class="toast-title">${this.toastMessage}</div>

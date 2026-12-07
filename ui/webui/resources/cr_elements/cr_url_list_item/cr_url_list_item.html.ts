@@ -60,7 +60,7 @@ export function getHtml(this: CrUrlListItemElement) {
           <bdi>${this.description}</bdi>
         </span>
         <span class="description-meta" ?hidden="${!this.descriptionMeta}">
-          · ${this.descriptionMeta}
+          &#xb7; ${this.descriptionMeta}
         </span>
       </div>
       <div id="badgesContainer" class="badges">

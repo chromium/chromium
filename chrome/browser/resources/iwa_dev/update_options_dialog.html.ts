@@ -12,7 +12,7 @@ export function getHtml(this: IwaDevUpdateOptionsDialogElement) {
   <div slot="title">
     <img id="app-icon" draggable="false"
         src="chrome://app-icon/${this.app.appId}/20" alt="">
-    <span>${this.app.name} • Update Options</span>
+    <span>${this.app.name} &#x2022; Update Options</span>
   </div>
   <div slot="body">
     <iwa-dev-combobox id="channelCombobox" label="Update Channel"

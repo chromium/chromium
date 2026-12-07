@@ -25,14 +25,14 @@ export function getHtml(this: TabSearchItemElement) {
     </tab-group-dot>
     ${this.data.tabGroup?.title ? html`
       <div id="groupTitle"></div>
-      <div class="separator">•</div>
+      <div class="separator">&#x2022;</div>
     ` : ''}
     <div id="secondaryText" ?hidden="${this.hideUrl}">
       <bdi id="secondaryTextInner"></bdi>
     </div>
     ${!this.hideTimestamp ? html`
       <div class="separator" ?hidden="${!this.data.hostname || this.hideUrl}">
-        •
+        &#x2022;
       </div>
       <div id="secondaryTimestamp">${this.data.tab.lastActiveElapsedText}</div>
     ` : ''}

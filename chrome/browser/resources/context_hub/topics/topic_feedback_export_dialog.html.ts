@@ -32,7 +32,7 @@ export function getHtml(this: TopicFeedbackExportDialogElement) {
           <h2>Browsing history to share</h2>
           ${this.previewState_ === 'loading' ? html`
             <div id="previewLoading" class="caption" role="status">
-              Loading…
+              Loading&#x2026;
             </div>
           ` : ''}
           ${this.previewState_ === 'error' ? html`

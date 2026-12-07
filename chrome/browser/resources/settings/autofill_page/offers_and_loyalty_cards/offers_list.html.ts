@@ -24,7 +24,9 @@ export function getHtml(this: SettingsOffersListElement) {
         </div>
         <div class="ellipses cr-secondary-text code-and-expiration">
           <span class="promo-code">${this.getPromoCodeLabel_(item)}</span>
-          <span class="code-expiration-separator" aria-hidden="true">•</span>
+          <span class="code-expiration-separator" aria-hidden="true">
+            &#x2022;
+          </span>
           <span class="expiration">${this.getExpirationLabel_(item)}</span>
         </div>
       </div>

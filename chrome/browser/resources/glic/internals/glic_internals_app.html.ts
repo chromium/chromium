@@ -476,7 +476,7 @@ export function getHtml(this: GlicInternalsAppElement) {
         </a>
       </div>
       <div class="warning-banner">
-        <span>⚠️</span>
+        <span>&#x26a0;&#xfe0f;</span>
         <span>
           These settings are not dynamically observed. Click Refresh to get the latest settings.
         </span>
@@ -557,7 +557,7 @@ export function getHtml(this: GlicInternalsAppElement) {
                 aria-controls="uiLocaleListbox"
                 @mousedown="${this.onUiLocaleToggleMousedown_}"
                 @click="${this.onUiLocaleToggleClick_}">
-              ▾
+              &#x25be;
             </button>
             ${this.uiLocaleDropdownOpen_ ? html`
               <div id="uiLocaleListbox" class="ui-locale-listbox" role="listbox"
@@ -600,7 +600,7 @@ export function getHtml(this: GlicInternalsAppElement) {
         ${this.getOverridingGuestUrlHl_() ? html`
           <div id="uiLocaleIgnoredBanner"
               class="warning-banner language-warning-banner">
-            <span>⚠️</span>
+            <span>&#x26a0;&#xfe0f;</span>
             <span>
               Glic UI Language already overridden in guest URL
               <code>(${'hl=' + this.getOverridingGuestUrlHl_()})</code>.
@@ -611,7 +611,7 @@ export function getHtml(this: GlicInternalsAppElement) {
             html`
           <div id="uiLocaleReloadBanner"
               class="warning-banner language-warning-banner">
-            <span>⚠️</span>
+            <span>&#x26a0;&#xfe0f;</span>
             <span>
               Reload any existing conversations for it to take effect.
             </span>
@@ -619,7 +619,7 @@ export function getHtml(this: GlicInternalsAppElement) {
                 class="banner-dismiss-button" type="button"
                 aria-label="Dismiss reload warning"
                 @click="${this.onDismissUiLocaleReloadClick_}">
-              ✕
+              &#x2715;
             </button>
           </div>
         ` : ''}

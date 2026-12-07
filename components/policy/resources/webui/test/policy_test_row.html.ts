@@ -30,7 +30,7 @@ export function getHtml(this: PolicyTestRowElement) {
         aria-label="$i18n{testNameSelect}"
         aria-expanded="${this.nameDropdownOpen ? 'true' : 'false'}"
         @click="${this.onNameDropdownClick}">
-      ▾
+      &#x25be;
     </button>
     <datalist id="policy-name-list">
       ${this.policyNames.map(item => html`
@@ -170,7 +170,7 @@ export function getHtml(this: PolicyTestRowElement) {
   </select>
 </div>
 <div role="cell" class="row-remove-btn-cell">
-  <button class="remove-btn" @click="${this.onRemoveClick}">–</button>
+  <button class="remove-btn" @click="${this.onRemoveClick}">&#x2013;</button>
 </div>
 <!--_html_template_end_-->`;
 }

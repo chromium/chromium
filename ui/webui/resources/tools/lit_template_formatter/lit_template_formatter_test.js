@@ -387,4 +387,40 @@ After blank line</textarea>
     assert.strictEqual(
         serializeHtmlAst(secondAst, secondMap, false), expectedRcdata);
   });
+
+  test('escapeNonAscii', () => {
+    const htmlInput = [
+      '<div>',
+      '  <!-- Comment • -->',
+      '  <span>\u00a0• ⚠️ 🔒</span>',
+      '  <input placeholder="• item">',
+      '  <textarea>• line</textarea>',
+      '  <style>.bullet::after { content: \'•\'; }</style>',
+      '  <!-- lit-template-format-off -->',
+      '  <a>link</a><span> • </span><style>.a::after { content: \'•\'; }</style>',
+      '  <!-- lit-template-format-on -->',
+      '</div>',
+    ].join('\n');
+    const htmlMap = new Map();
+    const ast = prepareHtmlAst(htmlInput, htmlMap);
+    const serialized = serializeHtmlAst(ast, htmlMap, false);
+    const expectedHtml = `
+<div>
+  <!-- Comment &#x2022; -->
+  <span>&nbsp;&#x2022; &#x26a0;&#xfe0f; &#x1f512;</span>
+  <input placeholder="&#x2022; item">
+  <textarea>&#x2022; line</textarea>
+  <style>.bullet::after { content: '•'; }</style>
+  <!-- lit-template-format-off -->
+  <a>link</a><span> &#x2022; </span><style>.a::after { content: '•'; }</style>
+  <!-- lit-template-format-on -->
+</div>`;
+    assert.strictEqual(serialized, expectedHtml);
+
+    // Verify second-pass idempotency.
+    const secondMap = new Map();
+    const secondAst = prepareHtmlAst(expectedHtml, secondMap);
+    assert.strictEqual(
+        serializeHtmlAst(secondAst, secondMap, false), expectedHtml);
+  });
 });

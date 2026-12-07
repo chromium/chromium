@@ -139,7 +139,7 @@ export function getHtml(this: ItemElement) {
               </a>
               <a is="action-link" ?hidden="${this.computeExtraViewsHidden_()}"
                   @click="${this.onExtraInspectClick_}">
-                 ${this.computeExtraInspectLabel_()}
+                &nbsp;${this.computeExtraInspectLabel_()}
               </a>
             </div>
           </div>

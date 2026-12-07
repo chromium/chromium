@@ -134,13 +134,13 @@ export function getHtml(this: SettingsAppearanceFontsPageElement) {
           <msqrt>
             <mrow>
               <munderover>
-                <mo>∑</mo>
+                <mo>&#x2211;</mo>
                 <mrow>
                   <mi>n</mi>
                   <mo>=</mo>
                   <mn>1</mn>
                 </mrow>
-                <mn>∞</mn>
+                <mn>&#x221e;</mn>
               </munderover>
               <mfrac>
                 <mn>10</mn>
@@ -154,9 +154,9 @@ export function getHtml(this: SettingsAppearanceFontsPageElement) {
           <mo>=</mo>
           <mrow>
             <msubsup>
-              <mo>∫</mo>
+              <mo>&#x222b;</mo>
               <mn>0</mn>
-              <mn>∞</mn>
+              <mn>&#x221e;</mn>
             </msubsup>
             <mfrac>
               <mrow>
@@ -172,7 +172,7 @@ export function getHtml(this: SettingsAppearanceFontsPageElement) {
                   <mi>e</mi>
                   <mi>x</mi>
                 </msup>
-                <mo>−</mo>
+                <mo>&#x2212;</mo>
                 <mn>1</mn>
               </mrow>
             </mfrac>
@@ -180,13 +180,13 @@ export function getHtml(this: SettingsAppearanceFontsPageElement) {
           <mo>=</mo>
           <mfrac>
             <msup>
-              <mi>π</mi>
+              <mi>&#x3c0;</mi>
               <mn>2</mn>
             </msup>
             <mn>3</mn>
           </mfrac>
-          <mo>∊</mo>
-          <mi>ℝ</mi>
+          <mo>&#x220a;</mo>
+          <mi>&#x211d;</mi>
         </mrow>
       </math>
     </div>

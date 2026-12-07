@@ -96,10 +96,10 @@ ${partitions.map(partition => html`
                   <div class="snapshots" hidden>
                     <div class="message"></div>
                     <div class="controls">
-                      <button class="prev">←</button>
+                      <button class="prev">&#x2190;</button>
                       <input type="range" min="0" max="100" value="50"
                           class="slider">
-                      <button class="next">→</button>
+                      <button class="next">&#x2192;</button>
                       <span>
                         Snapshot:
                         <span class="current-snapshot"></span> /

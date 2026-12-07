@@ -40,13 +40,13 @@ export function getHtml(this: TabSearchSplitItemElement) {
     </tab-group-dot>
     ${this.domainTexts_.slice(0, 2).map((item, index) => html`
       ${index > 0 ? html`
-        <div class="separator">•</div>
+        <div class="separator">&#x2022;</div>
       ` : ''}
       <div class="domain-text" title="${item}">
         <bdi>${item}</bdi>
       </div>
     `)}
-    <div class="separator">•</div>
+    <div class="separator">&#x2022;</div>
     <div id="timestamp">${this.data.lastActiveElapsedText}</div>
   </div>
 </div>

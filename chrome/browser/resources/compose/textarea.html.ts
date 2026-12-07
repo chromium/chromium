@@ -11,9 +11,9 @@ export function getHtml(this: ComposeTextareaElement) {
 <div id="inputContainer" ?hidden="${this.readonly}">
   <textarea id="input"
       placeholder="$i18n{inputPlaceholderTitle}
- • $i18n{inputPlaceholderLine1}
- • $i18n{inputPlaceholderLine2}
- • $i18n{inputPlaceholderLine3}"
+ &#x2022; $i18n{inputPlaceholderLine1}
+ &#x2022; $i18n{inputPlaceholderLine2}
+ &#x2022; $i18n{inputPlaceholderLine3}"
       .value="${this.value}" @input="${this.onInput_}" required autofocus
       aria-invalid="${this.invalidInput_}" aria-errormessage="error"
       @change="${this.onTextAreaChange_}"></textarea>

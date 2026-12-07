@@ -17,7 +17,7 @@ export function getHtml(this: TopicVisitsPanelElement) {
   </span>
 </div>
 <p id="instructions">
-  Mark any visit that doesn't belong to this topic with ✕.
+  Mark any visit that doesn't belong to this topic with &#x2715;.
 </p>
 <ul id="visitList">
   ${this.visits_.map((item, index) => html`
@@ -29,7 +29,7 @@ export function getHtml(this: TopicVisitsPanelElement) {
         <div class="visit-title">${item.title || item.domain}</div>
         <div class="visit-details">
           <span class="visit-url" title="${item.url}">${item.domain}</span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true">&#xb7;</span>
           <span class="visit-time">${item.time}</span>
         </div>
       </div>

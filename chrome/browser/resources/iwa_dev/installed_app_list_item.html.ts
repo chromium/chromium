@@ -25,7 +25,7 @@ export function getHtml(this: InstalledAppListItemElement) {
         <cr-icon class="icon-16" icon="cr:open-in-new"></cr-icon>
       </span>
       <span id="version">v${this.app.installedVersion}</span>
-      <span id="source-text">• ${this.sourceMetadata.label}</span>
+      <span id="source-text">&#x2022; ${this.sourceMetadata.label}</span>
     </div>
     <div id="id">ID: ${this.app.webBundleId}</div>
     <div id="source">

@@ -180,6 +180,9 @@ class LitTemplateFormatterTest(unittest.TestCase):
       "test_rcdata_elements.html.ts", "test_rcdata_elements.html.ts"
     )
 
+  def testNonAscii(self):
+    self._run_test("test_non_ascii.html.ts", "test_non_ascii.html.ts")
+
   def testDryRunModeFormatted(self):
     filename = "test_basic_expressions.html.ts"
     expected_path = os.path.join(

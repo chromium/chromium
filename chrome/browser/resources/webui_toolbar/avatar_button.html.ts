@@ -40,7 +40,7 @@ export function getHtml(this: AvatarButtonElement) {
   <span id="text" ?visible="${!!this.state.text}"
       .textContent="${this.state.text || ''}">
   </span>
-  <span id="ellipsis" aria-hidden="true">…</span>
+  <span id="ellipsis" aria-hidden="true">&#x2026;</span>
 </toolbar-chip-button>
 <!--_html_template_end_-->`;
 }

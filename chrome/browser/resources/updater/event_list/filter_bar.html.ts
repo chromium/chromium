@@ -40,7 +40,7 @@ export function getHtml(this: FilterBarElement) {
   ${this.filterOrder.length > 0 ? html`
     <button id="clear-filters-button" @click="${this.onClearFiltersClick}"
         aria-label="$i18n{clearAllFilters}">
-      ×
+      &#xd7;
     </button>
   ` : ''}
 

@@ -133,7 +133,7 @@ ${this.webContentsDebugStates_.map(wc => html`
               </span>
             </div>
             <div class="kv-item">
-              <span class="kv-label">TabHandle ↔ SessionID</span>
+              <span class="kv-label">TabHandle &#x2194; SessionID</span>
               <span class="mono-value">
                 ${wc.userDataState.tabIdMappings.length > 0 ?
                     wc.userDataState.tabIdMappings

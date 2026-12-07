@@ -28,13 +28,13 @@ export function getHtml(this: EventListElement) {
 <div class="event-count">
   <span>${this.getNumDisplayedEventsLabel()}</span>
   ${this.eventsWithoutDatesLabel ? html`
-    <span>•</span>
+    <span>&#x2022;</span>
     <span class="events-without-dates-label">
       ${this.eventsWithoutDatesLabel}
     </span>
   ` : ''}
   ${this.eventsWithParseErrorsLabel ? html`
-    <span>•</span>
+    <span>&#x2022;</span>
     <span class="events-with-parse-errors-label">
       ${this.eventsWithParseErrorsLabel}
     </span>

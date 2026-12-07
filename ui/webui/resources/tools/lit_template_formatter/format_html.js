@@ -10,6 +10,25 @@ import {EXPR_PREFIX, FALSE_TEMPLATE_PREFIX, FORMAT_OFF_PREFIX, getChildDepthForN
 
 const COMMENT_OR_ENTITY_REGEX =
     /(<!--[\s\S]*?-->)|(&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)/g;
+const NON_ASCII_REGEX = /[^\x00-\x7f]/gu;
+const RAW_TEXT_OR_NON_ASCII_REGEX = new RegExp(
+    '(?:<[sS][tT][yY][lL][eE]\\b[^>]*>[\\s\\S]*?<\\/[sS][tT][yY][lL][eE]>|' +
+        '<[sS][cC][rR][iI][pP][tT]\\b[^>]*>[\\s\\S]*?' +
+        '<\\/[sS][cC][rR][iI][pP][tT]>)|([^\\x00-\\x7f])',
+    'gu');
+
+function escapeNonAsciiHtml(str) {
+  return str.replace(NON_ASCII_REGEX, ch => {
+    const cp = ch.codePointAt(0);
+    return cp === 0xa0 ? '&nbsp;' : `&#x${cp.toString(16)};`;
+  });
+}
+
+function escapeFormatOffNonAscii(str) {
+  return str.replace(
+      RAW_TEXT_OR_NON_ASCII_REGEX,
+      (match, nonAscii) => nonAscii ? escapeNonAsciiHtml(nonAscii) : match);
+}
 
 /**
  * Adds the correct newline and indentation before a child node.
@@ -132,6 +151,7 @@ function formatRcdataElement(node, depth, placeholderMap, rawHtml) {
     // lines are preserved idempotently.
     textChild.value = '\n' + textChild.value;
   }
+  textChild.value = escapeNonAsciiHtml(textChild.value);
   const matches = textChild.value.match(new RegExp(`${EXPR_PREFIX}-\\d+`, 'g'));
   if (matches) {
     for (const match of matches) {
@@ -161,6 +181,16 @@ function format(node, depth, placeholderMap, rawHtml = '') {
   if (isRcdataElement(node)) {
     formatRcdataElement(node, depth, placeholderMap, rawHtml);
     return;
+  }
+
+  // HTML character references are not decoded inside raw-text elements.
+  const isRawText = node.tagName === 'style' || node.tagName === 'script';
+  for (const child of node.childNodes) {
+    if (child.nodeName === '#text' && !isRawText) {
+      child.value = escapeNonAsciiHtml(child.value);
+    } else if (child.nodeName === '#comment') {
+      child.data = escapeNonAsciiHtml(child.data);
+    }
   }
 
   const nonEmptyChildren = node.childNodes.filter(
@@ -245,6 +275,7 @@ function format(node, depth, placeholderMap, rawHtml = '') {
     // Record metadata for attribute values.
     if (child.attrs) {
       for (const attr of child.attrs) {
+        attr.value = escapeNonAsciiHtml(attr.value);
         const valueMatches =
             attr.value.match(new RegExp(`${EXPR_PREFIX}-\\d+`, 'g'));
         if (!valueMatches) {
@@ -329,7 +360,7 @@ function preprocessHtml(html, placeholderMap) {
       }
     }
     const placeholder = `${FORMAT_OFF_PREFIX}-${placeholderMap.size}`;
-    placeholderMap.set(placeholder, {code: match});
+    placeholderMap.set(placeholder, {code: escapeFormatOffNonAscii(match)});
     return `<${FORMAT_OFF_PREFIX} id="${placeholder}"></${FORMAT_OFF_PREFIX}>`;
   });
 

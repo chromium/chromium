@@ -26,7 +26,7 @@ export function getHtml(this: LogDetailsElement) {
 </div>
 <div class="row">
   <span class="label">Duration</span>
-  <span>${this.log.duration.microseconds} μs</span>
+  <span>${this.log.duration.microseconds} &#x3bc;s</span>
 </div>
 <h3>Fields</h3>
 ${this.log.fieldPredictions.map((field: MlFieldPredictionLog) => html`

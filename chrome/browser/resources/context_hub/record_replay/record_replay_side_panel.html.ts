@@ -42,7 +42,7 @@ ${this.recordReplayEnabled_ ? html`
     <div id="live-feed" class="sp-body">
       <div class="prompt turn">
         <div class="prompt-inner">
-          <div class="bubble">Let’s go</div>
+          <div class="bubble">Let's go</div>
         </div>
       </div>
 
@@ -111,7 +111,7 @@ ${this.recordReplayEnabled_ ? html`
                 <div class="wl-steps">
                   ${!this.hasRecordedContent_() ? html`
                     <p class="rl-empty">
-                      Do the task the way you normally would. I’ll list
+                      Do the task the way you normally would. I'll list
                       each step here as you go.
                     </p>
                   ` : ''}
@@ -121,16 +121,17 @@ ${this.recordReplayEnabled_ ? html`
                       <div class="wl-dot"></div>
                       <div class="rl-step-main">
                         <span class="rl-transcript">
-                          “${this.preStepTranscriptText_}”
+                          "${this.preStepTranscriptText_}"
                         </span>
                       </div>
                     </div>
                   ` : ''}
 
                   ${this.renderedSteps_.map(item => html`
-                    <div class="wl-step rl-step ${
-                        item.isCurrent ? 'is-current' : ''} ${
-                        item.isOpen ? 'is-open' : ''}">
+                    <div
+                        class="wl-step rl-step ${
+                            item.isCurrent ? 'is-current' : ''} ${
+                            item.isOpen ? 'is-open' : ''}">
                       <div class="wl-dot"></div>
                       <div class="rl-step-main">
                         ${item.hasScreenshotContent ? html`
@@ -153,7 +154,7 @@ ${this.recordReplayEnabled_ ? html`
                         `}
                         ${item.hasTranscript ? html`
                           <span class="rl-transcript">
-                            “${item.transcriptText}”
+                            "${item.transcriptText}"
                           </span>
                         ` : ''}
                         ${item.hasScreenshotContent ? html`
@@ -162,8 +163,7 @@ ${this.recordReplayEnabled_ ? html`
                               ${item.screenshotDataUrl ? html`
                                 <div class="rl-snap">
                                   <img src="${item.screenshotDataUrl}"
-                                      alt="${item.description}"
-                                      loading="lazy">
+                                      alt="${item.description}" loading="lazy">
                                 </div>
                               ` : ''}
                               ${item.isLoadingScreenshot ? html`
@@ -203,8 +203,8 @@ ${this.recordReplayEnabled_ ? html`
                 reusable Gemini skill.
               </p>
               <div class="sp-compiled-data">
-                <button id="toggle-compiled-prompt"
-                    type="button" aria-expanded="${this.showCompiledPrompt_}"
+                <button id="toggle-compiled-prompt" type="button"
+                    aria-expanded="${this.showCompiledPrompt_}"
                     @click="${this.onToggleCompiledPromptClick_}">
                   <span>Compiled Context Prompt</span>
                   <span class="toggle-label">
@@ -214,17 +214,16 @@ ${this.recordReplayEnabled_ ? html`
                 ${this.showCompiledPrompt_ ? html`
                   <textarea class="sp-compiled-prompt" readonly
                       aria-label="Compiled Context Prompt"
-                      .value="${this.sessionData_?.compiledPromptPreview ?? ''}"
-                      ></textarea>
+                      .value="${
+                          this.sessionData_?.compiledPromptPreview ?? ''}"></textarea>
                 ` : ''}
               </div>
               <div class="dialog-footer">
                 <button id="create-skill" class="btn tonal full" type="button"
                     ?disabled="${this.isCompiling_}"
                     @click="${this.onCreateSkillClick_}">
-                  ${this.isCompiling_ ?
-                      'Compiling Skill...' :
-                      'Create Skill with Gemini'}
+                  ${this.isCompiling_ ? 'Compiling Skill...' :
+                                      'Create Skill with Gemini'}
                 </button>
               </div>
               ${this.mesResponse_ ? html`
@@ -262,19 +261,14 @@ ${this.recordReplayEnabled_ ? html`
             </button>
             <button id="record-toggle"
                 class="send-btn ${this.isRecording_ ? 'is-live' : ''}"
-                type="button"
-                ?disabled="${this.isCompiling_}"
-                aria-label="${this.isRecording_ ?
-                    'Stop recording' :
-                    'Start recording'}"
-                title="${this.isRecording_ ?
-                    'Stop recording' :
-                    'Start recording'}"
+                type="button" ?disabled="${this.isCompiling_}" aria-label="${
+                    this.isRecording_ ? 'Stop recording' : 'Start recording'}"
+                title="${
+                    this.isRecording_ ? 'Stop recording' : 'Start recording'}"
                 @click="${this.onRecordToggleClick_}">
               <cr-icon class="g-icon"
-                  icon="${this.isRecording_ ?
-                      'context-hub:stop' :
-                      'context-hub:graphic-eq'}"
+                  icon="${this.isRecording_ ? 'context-hub:stop' :
+                                              'context-hub:graphic-eq'}"
                   aria-hidden="true">
               </cr-icon>
             </button>

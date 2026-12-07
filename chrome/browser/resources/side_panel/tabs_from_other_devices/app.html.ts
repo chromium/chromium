@@ -60,7 +60,7 @@ export function getHtml(this: TabsFromOtherDevicesAppElement) {
             ${!this.showScreenshots_ ? html`
               <div class="tab-details">
                 <span class="tab-url">${this.getHostname_(item.url)}</span>
-                <span class="tab-timestamp-separator">•</span>
+                <span class="tab-timestamp-separator">&#x2022;</span>
                 <span class="tab-timestamp">${item.timestampDisplayStr}</span>
               </div>
             ` : ''}

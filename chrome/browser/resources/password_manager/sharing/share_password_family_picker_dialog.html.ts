@@ -46,7 +46,7 @@ export function getHtml(this: SharePasswordFamilyPickerDialogElement) {
       <!-- lit-template-format-off -->
       <a href="$i18n{familyGroupViewURL}" target="_blank" id="viewFamily"
           @click="${this.onViewFamilyClick_}">
-        $i18n{sharePasswordViewFamily}</a><span> • </span><span>${this.accountEmail}</span>
+        $i18n{sharePasswordViewFamily}</a><span> &#x2022; </span><span>${this.accountEmail}</span>
       <!-- lit-template-format-on -->
     </div>
   </div>

@@ -318,7 +318,7 @@ ${this.feedbackDialogOpen_ ? html`
       <div class="feedback-section">
         <div class="feedback-section-header">
           <span class="feedback-section-label">
-            Quality Score (1–10)
+            Quality Score (1-10)
           </span>
           <span
               class="rating-grade-pill ${
@@ -391,7 +391,7 @@ ${this.feedbackDialogOpen_ ? html`
     <div slot="button-container">
       ${this.copiedRowSuccess_ ? html`
         <span class="copy-success-pill">
-          ✓ Copied row for Sheet!
+          &#x2713; Copied row for Sheet!
         </span>
       ` : ''}
       <cr-button class="cancel-button"

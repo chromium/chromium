@@ -21,7 +21,7 @@ export function getHtml(this: LogsAppElement) {
             <span>Tag</span>
             <button data-filter="tag" ?disabled="${this.uniqueTags_.size <= 1}"
                 @click="${this.onDropdownToggleClick_}">
-              ▼
+              &#x25bc;
             </button>
             ${this.openFilterDropdown_ === 'tag' ?
                 renderDropdown(
@@ -36,7 +36,7 @@ export function getHtml(this: LogsAppElement) {
             <button data-filter="source"
                 ?disabled="${this.uniqueSources_.size <= 1}"
                 @click="${this.onDropdownToggleClick_}">
-              ▼
+              &#x25bc;
             </button>
             ${this.openFilterDropdown_ === 'source' ?
                 renderDropdown(
@@ -52,7 +52,7 @@ export function getHtml(this: LogsAppElement) {
             <button data-filter="proto"
                 ?disabled="${this.uniqueProtos_.size <= 1}"
                 @click="${this.onDropdownToggleClick_}">
-              ▼
+              &#x25bc;
             </button>
             ${this.openFilterDropdown_ === 'proto' ?
                 renderDropdown(

@@ -12,7 +12,7 @@ export function getHtml(this: OrganizerListSectionItemDescriptionElement) {
 <div id="descriptionParts" class="description-parts">
   ${this.descriptionParts.map((item, index) => html`
     ${index > 0 ? html`
-      <div class="separator">•</div>
+      <div class="separator">&#x2022;</div>
     ` : ''}
     <div class="description-part" title="${item.text}">
       ${item.prefixElement ? html`

@@ -18,7 +18,7 @@ export function getHtml(this: ExperimentElement) {
           <!-- intentionally empty -->
         </h2>
         <p class="body clone" part="body">
-          <span class="description"><!-- intentionally empty --></span> –
+          <span class="description"><!-- intentionally empty --></span> &#x2013;
           <span class="platforms"><!-- intentionally empty --></span>
         </p>
       ` : html`
@@ -28,7 +28,7 @@ export function getHtml(this: ExperimentElement) {
           ${this.feature_.name}
         </h2>
         <p class="body" part="body">
-          <span class="description">${this.feature_.description}</span> –
+          <span class="description">${this.feature_.description}</span> &#x2013;
           <span class="platforms">${this.getPlatforms_()}</span>
         </p>
       `}
