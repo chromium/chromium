@@ -16,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/observer_list.h"
 #include "base/timer/elapsed_timer.h"
@@ -40,6 +41,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/shared_worker_instance.h"
 #include "content/public/browser/site_isolation_policy.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -153,7 +155,7 @@ void SharedWorkerServiceImpl::ConnectToWorker(
     blink::mojom::SharedWorkerCreationContextType creation_context_type,
     const blink::MessagePortChannel& message_port,
     scoped_refptr<network::SharedURLLoaderFactory> blob_url_loader_factory,
-    const std::optional<blink::StorageKey>& storage_key_override) {
+    std::optional<blink::StorageKey> storage_key_override) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 
   RenderFrameHostImpl* render_frame_host =
@@ -204,8 +206,11 @@ void SharedWorkerServiceImpl::ConnectToWorker(
         (storage_key_override->IsFirstPartyContext() &&
          (storage_key_override->origin() ==
           render_frame_host->GetStorageKey().origin())));
+  std::optional<blink::StorageKey> fallback_storage_key;
   const blink::StorageKey& storage_key =
-      storage_key_override.value_or(render_frame_host->GetStorageKey());
+      storage_key_override
+          ? *storage_key_override
+          : fallback_storage_key.emplace(render_frame_host->GetStorageKey());
 
   // Ensure that the requesting process can access data for the storage key's
   // origin before connecting to or creating a shared worker.
@@ -277,15 +282,34 @@ void SharedWorkerServiceImpl::ConnectToWorker(
     }
   }
 
-  RenderFrameHost* main_frame = render_frame_host->frame_tree()->GetMainFrame();
+  const base::WeakPtr<SharedWorkerServiceImpl> weak_this =
+      weak_factory_.GetWeakPtr();
+  const WeakDocumentPtr weak_document = render_frame_host->GetWeakDocumentPtr();
+
   // TODO(crbug.com/379869738) Remove GetUnsafeValue.
-  if (!GetContentClient()->browser()->AllowSharedWorker(
+  const bool allow_shared_worker =
+      GetContentClient()->browser()->AllowSharedWorker(
           info->url, render_frame_host->ComputeSiteForCookies(),
-          main_frame->GetLastCommittedOrigin(), info->options->name,
-          storage_key, info->same_site_cookies,
+          render_frame_host->frame_tree()
+              ->GetMainFrame()
+              ->GetLastCommittedOrigin(),
+          info->options->name, storage_key, info->same_site_cookies,
           render_frame_host->GetBrowserContext(),
           client_render_frame_host_id.child_id.GetUnsafeValue(),
-          client_render_frame_host_id.frame_routing_id)) {
+          client_render_frame_host_id.frame_routing_id);
+  // `AllowSharedWorker()` may synchronously trigger UI updates, navigation, or
+  // frame/service teardown. Re-verify that both this service and the requesting
+  // document are still valid before continuing.
+  if (!allow_shared_worker || !weak_this) {
+    ScriptLoadFailed(std::move(client), /*error_message=*/"");
+    return;
+  }
+
+  render_frame_host =
+      RenderFrameHostImpl::From(weak_document.AsRenderFrameHostIfValid());
+  if (!render_frame_host ||
+      RenderFrameHostImpl::FromID(client_render_frame_host_id) !=
+          render_frame_host) {
     ScriptLoadFailed(std::move(client), /*error_message=*/"");
     return;
   }
@@ -744,6 +768,7 @@ SharedWorkerHost* SharedWorkerServiceImpl::FindMatchingSharedWorkerHost(
   return nullptr;
 }
 
+// static
 void SharedWorkerServiceImpl::ScriptLoadFailed(
     mojo::PendingRemote<blink::mojom::SharedWorkerClient> client,
     const std::string& error_message) {
