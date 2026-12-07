@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -42,6 +43,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/schemeful_site.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
@@ -113,6 +115,43 @@ class GetAIPageContentTimeoutHelper {
             weak_ptr_factory_.GetWeakPtr()));
   }
 
+  static bool HasValidRangeData(const blink::mojom::AIPageContent& content) {
+    std::vector<const blink::mojom::AIPageContentNode*> stack;
+    if (content.root_node) {
+      stack.push_back(content.root_node.get());
+    }
+    if (content.frame_data && content.frame_data->popup &&
+        content.frame_data->popup->root_node) {
+      stack.push_back(content.frame_data->popup->root_node.get());
+    }
+    while (!stack.empty()) {
+      const blink::mojom::AIPageContentNode* node = stack.back();
+      stack.pop_back();
+      if (node->content_attributes) {
+        if (node->content_attributes->range_data &&
+            !IsValidRangeData(*node->content_attributes->range_data)) {
+          return false;
+        }
+        const auto& iframe_data = node->content_attributes->iframe_data;
+        if (iframe_data && iframe_data->content &&
+            iframe_data->content->is_local_frame_data()) {
+          const auto& local_frame =
+              iframe_data->content->get_local_frame_data();
+          if (local_frame && local_frame->popup &&
+              local_frame->popup->root_node) {
+            stack.push_back(local_frame->popup->root_node.get());
+          }
+        }
+      }
+      for (const auto& child : node->children_nodes) {
+        if (child) {
+          stack.push_back(child.get());
+        }
+      }
+    }
+    return true;
+  }
+
   void OnGotAIPageContentForFrame(
       content::GlobalRenderFrameHostToken frame_token,
       mojo::Remote<blink::mojom::AIPageContentAgent> remote_interface,
@@ -121,6 +160,11 @@ class GetAIPageContentTimeoutHelper {
     CHECK(page_content_map_->find(frame_token) == page_content_map_->end());
 
     if (result) {
+      if (!HasValidRangeData(*result)) {
+        mojo::ReportBadMessage("Invalid AIPageContentRangeData");
+        std::move(continue_callback).Run();
+        return;
+      }
       (*page_content_map_)[frame_token] = std::move(result);
     }
     std::move(continue_callback).Run();

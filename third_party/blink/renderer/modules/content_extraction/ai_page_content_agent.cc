@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/content_extraction/ai_page_content_agent.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <ranges>
@@ -60,6 +61,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_option_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/option_list.h"
+#include "third_party/blink/renderer/core/html/forms/step_range.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
 #include "third_party/blink/renderer/core/html/html_details_element.h"
@@ -125,10 +127,12 @@
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/widget/frame_widget.h"
+#include "third_party/blink/renderer/platform/wtf/decimal.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "ui/accessibility/ax_role_properties.h"
@@ -1948,6 +1952,130 @@ std::optional<mojom::blink::AIPageContentAriaAutocomplete> GetAriaAutocomplete(
   return std::nullopt;
 }
 
+bool IsAriaRangeRole(ax::mojom::blink::Role role) {
+  using ax::mojom::blink::Role;
+  switch (role) {
+    case Role::kMeter:
+    case Role::kProgressIndicator:
+    case Role::kScrollBar:
+    case Role::kSlider:
+    case Role::kSpinButton:
+      return true;
+    default:
+      return false;
+  }
+}
+
+bool IsNativeRangeControlType(mojom::blink::FormControlType form_control_type) {
+  return form_control_type == mojom::blink::FormControlType::kInputRange ||
+         form_control_type == mojom::blink::FormControlType::kInputNumber;
+}
+
+std::optional<double> ParseFiniteDouble(const StringView& value) {
+  const StringView stripped = value.StripWhiteSpace();
+  if (stripped.empty()) {
+    return std::nullopt;
+  }
+  const std::optional<double> parsed = StringToDouble(stripped);
+  if (!parsed.has_value() || !std::isfinite(*parsed)) {
+    return std::nullopt;
+  }
+  return parsed;
+}
+
+std::optional<double> ParseAriaNumberAttribute(const Element& element,
+                                               const QualifiedName& attribute) {
+  return ParseFiniteDouble(AXObject::AriaAttribute(element, attribute));
+}
+
+bool HasAnyRangeData(const mojom::blink::AIPageContentRangeData& data) {
+  return data.min_value.has_value() || data.max_value.has_value() ||
+         data.current_value.has_value() || data.step.has_value();
+}
+
+void PopulateNativeInputRangeData(
+    const HTMLInputElement& input_element,
+    mojom::blink::AIPageContentAttributes& attributes) {
+  if (!IsNativeRangeControlType(input_element.FormControlType())) {
+    return;
+  }
+
+  auto range_data = mojom::blink::AIPageContentRangeData::New();
+  const StepRange step_range = input_element.CreateStepRange(kRejectAny);
+  if (step_range.HasMin()) {
+    const double min_val = step_range.Minimum().ToDouble();
+    if (std::isfinite(min_val)) {
+      range_data->min_value = min_val;
+    }
+  }
+  if (step_range.HasMax()) {
+    const double max_val = step_range.Maximum().ToDouble();
+    if (std::isfinite(max_val)) {
+      range_data->max_value = max_val;
+    }
+  }
+  if (range_data->min_value.has_value() && range_data->max_value.has_value() &&
+      *range_data->max_value < *range_data->min_value) {
+    range_data->max_value = range_data->min_value;
+  }
+  if (step_range.HasStep()) {
+    const double step_val = step_range.Step().ToDouble();
+    // `blink::Decimal` has a wider exponent range than `double`, so extreme
+    // values (e.g. `step="1e-400"`) can underflow to `0.0` or overflow to
+    // `Inf`. Fall back to the HTML default step of `1.0` rather than omitting
+    // `step` (which signals `step="any"`).
+    range_data->step =
+        (std::isfinite(step_val) && step_val > 0.0) ? step_val : 1.0;
+  }
+  if (!ShouldRedactSubtree(attributes.redaction_decision)) {
+    const double current_val = input_element.valueAsNumber();
+    if (std::isfinite(current_val)) {
+      range_data->current_value = current_val;
+    }
+  }
+  if (HasAnyRangeData(*range_data)) {
+    attributes.range_data = std::move(range_data);
+  }
+}
+
+void PopulateAriaRangeData(const Element* element,
+                           ax::mojom::blink::Role aria_role,
+                           mojom::blink::AIPageContentAttributes& attributes) {
+  if (!element || !IsAriaRangeRole(aria_role) || attributes.range_data ||
+      attributes.redaction_decision !=
+          mojom::blink::AIPageContentRedactionDecision::kNoRedactionNecessary) {
+    return;
+  }
+  // Native `<input type="range">` / `<input type="number">` inputs already used
+  // authoritative HTML bounds in `PopulateNativeInputRangeData()`.
+  if (const auto* input_element = DynamicTo<HTMLInputElement>(element);
+      input_element &&
+      IsNativeRangeControlType(input_element->FormControlType())) {
+    return;
+  }
+
+  const std::optional<double> min_value =
+      ParseAriaNumberAttribute(*element, html_names::kAriaValueminAttr);
+  std::optional<double> max_value =
+      ParseAriaNumberAttribute(*element, html_names::kAriaValuemaxAttr);
+  if (min_value.has_value() && max_value.has_value() &&
+      *max_value < *min_value) {
+    max_value = min_value;
+  }
+  const std::optional<double> current_value =
+      ParseAriaNumberAttribute(*element, html_names::kAriaValuenowAttr);
+  if (!min_value.has_value() && !max_value.has_value() &&
+      !current_value.has_value()) {
+    return;
+  }
+
+  auto range_data = mojom::blink::AIPageContentRangeData::New();
+  range_data->min_value = min_value;
+  range_data->max_value = max_value;
+  range_data->current_value = current_value;
+  attributes.range_data = std::move(range_data);
+}
+
 // Maps ARIA roles to a FormControlType where the semantics are clear enough to
 // surface APC form control data.
 bool FormControlTypeForAriaRole(ax::mojom::blink::Role role,
@@ -2179,8 +2307,27 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
     const bool is_checkable_input =
         input_element && input_element->IsCheckable();
     if (!is_checkable_input && !should_redact_value) {
-      form_control_data->field_value =
-          ReplaceUnpairedSurrogates(text_control_element->Value());
+      String field_value = text_control_element->Value();
+      // Surface human-readable `aria-valuetext` in `field_value` for native
+      // range/number inputs while `range_data->current_value` holds the numeric
+      // value. Require `kNoRedactionNecessary` so empty password-like inputs
+      // (`kUnredacted_EmptyPassword` / `kUnredacted_EmptyCustomPassword`) do
+      // not leak `aria-valuetext`.
+      if (input_element &&
+          attributes.redaction_decision ==
+              mojom::blink::AIPageContentRedactionDecision::
+                  kNoRedactionNecessary &&
+          IsNativeRangeControlType(form_control_data->form_control_type)) {
+        const AtomicString& aria_valuetext = AXObject::AriaAttribute(
+            *input_element, html_names::kAriaValuetextAttr);
+        if (!aria_valuetext.empty()) {
+          field_value = aria_valuetext;
+        }
+      }
+      form_control_data->field_value = ReplaceUnpairedSurrogates(field_value);
+    }
+    if (input_element) {
+      PopulateNativeInputRangeData(*input_element, attributes);
     }
     String placeholder_value = text_control_element->GetPlaceholderValue();
     if (placeholder_value.empty()) {
@@ -3430,6 +3577,11 @@ AIPageContentAgent::ContentBuilder::MaybeGenerateContentNodeImpl(
     // No attribute type set and we should skip -> don't create a content node.
     return nullptr;
   }
+
+  // Extract explicit ARIA range values after `ProcessFormControlNode()` so
+  // `<input type="text" role="spinbutton">` gets ARIA `range_data` while
+  // `<input type="password" role="slider">` still respects redaction.
+  PopulateAriaRangeData(element, aria_role, attributes);
 
   // Resolve and allocate DOM ids only when output policy needs them.
   if (ShouldEmitNodeIdForOutput(object, attributes)) {

@@ -133,6 +133,11 @@ void ComputeContentNodeMetrics(
     const optimization_guide::proto::ContentNode& content_node,
     ContentNodeMetrics* metrics);
 
+// Returns true if `range_data` from the renderer contains at least one
+// populated field, all present values are finite, `step` (if present) is
+// strictly positive, and `max_value >= min_value` when both are present.
+bool IsValidRangeData(const blink::mojom::AIPageContentRangeData& range_data);
+
 // Converts the mojom data structure for AIPageContent to its equivalent proto
 // mapping. If conversion fails, the returned base::expected contains the
 // extraction status and a descriptive error message.
