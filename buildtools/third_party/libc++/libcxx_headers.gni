@@ -11,7 +11,7 @@
 import("//buildtools/deps_revisions.gni")
 
 assert(
-    libcxx_revision == "0b2639570f95c55377a156b4787549316352296e",
+    libcxx_revision == "e5ef221cfdeef79aa417e98792d61df33671eab3",
     "libcxx_headers.gni and third_party/libc++ are out of sync.$0x0A$0x0AIf you were messing around with the libc++ repository, run:$0x0A`buildtools/third_party/libc++/generate_libcxx_headers.py`$0x0A$0x0AIf the script doesn't resolve the error, file a bug to msta@ with reproduction details.$0x0A")
 
 libcxx_headers = [
@@ -781,6 +781,7 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__ranges/adjacent_view.h",
   "//third_party/libc++/src/include/__ranges/all.h",
   "//third_party/libc++/src/include/__ranges/as_rvalue_view.h",
+  "//third_party/libc++/src/include/__ranges/cartesian_product_view.h",
   "//third_party/libc++/src/include/__ranges/chunk_by_view.h",
   "//third_party/libc++/src/include/__ranges/common_view.h",
   "//third_party/libc++/src/include/__ranges/concat_view.h",
@@ -827,6 +828,8 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__ranges/views.h",
   "//third_party/libc++/src/include/__ranges/zip_transform_view.h",
   "//third_party/libc++/src/include/__ranges/zip_view.h",
+  "//third_party/libc++/src/include/__rcu/rcu_domain.h",
+  "//third_party/libc++/src/include/__rcu/rcu_obj_base.h",
   "//third_party/libc++/src/include/__split_buffer",
   "//third_party/libc++/src/include/__std_mbstate_t.h",
   "//third_party/libc++/src/include/__stop_token/atomic_unique_lock.h",
@@ -1133,6 +1136,7 @@ libcxx_headers = [
   "//third_party/libc++/src/include/random",
   "//third_party/libc++/src/include/ranges",
   "//third_party/libc++/src/include/ratio",
+  "//third_party/libc++/src/include/rcu",
   "//third_party/libc++/src/include/regex",
   "//third_party/libc++/src/include/scoped_allocator",
   "//third_party/libc++/src/include/semaphore",
