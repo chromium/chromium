@@ -151,6 +151,7 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
 
     private int mNumberOfRetries;
     private boolean mDidAccountFetchSucceed;
+    private boolean mDidAccountListFetchSucceed;
 
     private int mPendingTokenRequests;
     private @Nullable Runnable mTokenRequestsCompletedCallback;
@@ -680,6 +681,8 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
         assert !AccountManagerDelegate.isAccountManagerDelegateMigrationEnabled();
         ThreadUtils.assertOnUiThread();
         new AsyncTask<@Nullable List<Account>>() {
+            private volatile boolean mHasSecurityException;
+
             @Override
             protected @Nullable List<Account> doInBackground() {
                 try {
@@ -688,15 +691,23 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
                 } catch (AccountManagerDelegateException delegateException) {
                     Log.e(TAG, "Error fetching accounts from the delegate.", delegateException);
                     return null;
+                } catch (SecurityException e) {
+                    // Fail fast without retrying: GMSCore SecurityExceptions (e.g.
+                    // MasqueradeException on Xiaomi/Redmi/POCO MIUI/HyperOS Dual Apps
+                    // user 999) are terminal for the user profile, so retrying only delays
+                    // startup. https://crbug.com/591092693
+                    Log.w(TAG, "SecurityException fetching accounts from the delegate.", e);
+                    mHasSecurityException = true;
+                    return null;
                 }
             }
 
             @Override
             protected void onPostExecute(@Nullable List<Account> allAccounts) {
-                mDidAccountFetchSucceed = true;
+                mDidAccountListFetchSucceed = true;
                 if (allAccounts == null) {
-                    mDidAccountFetchSucceed = false;
-                    if (shouldRetry()) {
+                    mDidAccountListFetchSucceed = false;
+                    if (!mHasSecurityException && shouldRetry()) {
                         // Wait for a fixed amount of time then try to fetch the accounts again.
                         PostTask.postDelayedTask(
                                 TaskTraits.UI_USER_VISIBLE,
@@ -714,8 +725,8 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
                 }
                 if (mNumberOfRetries != 0) {
                     RecordHistogram.recordBooleanHistogram(
-                            "Signin.GetAccountsBackoffSuccess", mDidAccountFetchSucceed);
-                    if (mDidAccountFetchSucceed) {
+                            "Signin.GetAccountsBackoffSuccess", mDidAccountListFetchSucceed);
+                    if (mDidAccountListFetchSucceed) {
                         RecordHistogram.recordExactLinearHistogram(
                                 "Signin.GetAccountsBackoffRetries",
                                 mNumberOfRetries,
@@ -734,12 +745,23 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
         assert AccountManagerDelegate.isAccountManagerDelegateMigrationEnabled();
         ThreadUtils.assertOnUiThread();
         new AsyncTask<@Nullable List<PlatformAccount>>() {
+            private volatile boolean mHasSecurityException;
+
             @Override
             protected @Nullable List<PlatformAccount> doInBackground() {
                 try {
                     return mDelegate.getPlatformAccountsSynchronous();
                 } catch (AccountManagerDelegateException delegateException) {
                     Log.e(TAG, "Error fetching accounts from the delegate.", delegateException);
+                    return null;
+                } catch (SecurityException e) {
+                    // Fail fast without retrying if a delegate throws SecurityException
+                    // directly (matching onAccountsUpdated). GMS-backed delegates using
+                    // Tasks.await currently wrap Task failures in
+                    // AccountManagerDelegateException unless unwrapped in the delegate.
+                    // https://crbug.com/591092693
+                    Log.w(TAG, "SecurityException fetching accounts from the delegate.", e);
+                    mHasSecurityException = true;
                     return null;
                 }
             }
@@ -749,7 +771,7 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
                 mDidAccountFetchSucceed = true;
                 if (allAccounts == null) {
                     mDidAccountFetchSucceed = false;
-                    if (shouldRetry()) {
+                    if (!mHasSecurityException && shouldRetry()) {
                         // Wait for a fixed amount of time then try to fetch the accounts again.
                         PostTask.postDelayedTask(
                                 TaskTraits.UI_USER_VISIBLE,
@@ -981,11 +1003,14 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
     private class GetAccountAsyncTask extends AsyncTask<@Nullable List<GaiaId>> {
         private final List<String> mEmails;
         private final @Nullable Runnable mCallback;
+        private final boolean mAccountListFetchSucceeded;
+        private volatile boolean mHasSecurityException;
 
         GetAccountAsyncTask(List<String> emails, @Nullable Runnable callback) {
             assert !AccountManagerDelegate.isAccountManagerDelegateMigrationEnabled();
             mEmails = emails;
             mCallback = callback;
+            mAccountListFetchSucceeded = mDidAccountListFetchSucceed;
         }
 
         @Override
@@ -998,6 +1023,14 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
                     gaiaId = mDelegate.getAccountGaiaId(email);
                 } catch (OutOfMemoryError e) {
                     // https://crbug.com/540644097
+                    return null;
+                } catch (SecurityException e) {
+                    // Fail fast without retrying: GMSCore SecurityExceptions (e.g.
+                    // MasqueradeException on Xiaomi/Redmi/POCO MIUI/HyperOS Dual Apps
+                    // user 999) are terminal for the user profile, and retrying would loop
+                    // indefinitely. https://crbug.com/591092693
+                    Log.w(TAG, "SecurityException fetching gaia id from the delegate.", e);
+                    mHasSecurityException = true;
                     return null;
                 }
                 if (gaiaId == null) {
@@ -1015,15 +1048,22 @@ public class AccountManagerFacadeImpl implements AccountManagerFacade {
 
         @Override
         public void onPostExecute(@Nullable List<GaiaId> gaiaIds) {
-            if (gaiaIds == null) {
+            final List<AccountInfo> accounts;
+            if (mHasSecurityException) {
+                mDidAccountFetchSucceed = false;
+                accounts =
+                        mAccountsPromise.isFulfilled() ? mAccountsPromise.getResult() : List.of();
+            } else if (gaiaIds == null) {
                 fetchGaiaIdsAndUpdateCoreAccountInfos(mCallback);
                 return;
-            }
-            List<AccountInfo> accounts = new ArrayList<>();
-            for (int index = 0; index < mEmails.size(); index++) {
-                String email = mEmails.get(index);
-                GaiaId gaiaId = gaiaIds.get(index);
-                accounts.add(new AccountInfo.Builder(email, gaiaId).build());
+            } else {
+                accounts = new ArrayList<>();
+                for (int index = 0; index < mEmails.size(); index++) {
+                    String email = mEmails.get(index);
+                    GaiaId gaiaId = gaiaIds.get(index);
+                    accounts.add(new AccountInfo.Builder(email, gaiaId).build());
+                }
+                mDidAccountFetchSucceed = mAccountListFetchSucceeded;
             }
             if (mAccountsPromise.isFulfilled()) {
                 mAccountsPromise = Promise.fulfilled(accounts);

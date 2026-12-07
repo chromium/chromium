@@ -490,6 +490,84 @@ public class AccountManagerFacadeImplTest {
         assertEquals(mFacade.getAccounts().getResult(), List.of(TEST_ACCOUNT));
     }
 
+    @Test
+    @Features.DisableFeatures(SigninFeatures.MIGRATE_ACCOUNT_MANAGER_DELEGATE)
+    public void testErrorFetchingAccounts_securityExceptionFailsFast() throws Exception {
+        doThrow(SecurityException.class).when(mDelegate).getAccountsSynchronous();
+
+        mDelegate.callOnAccountsChanged();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        // Called once on AccountManagerFacade creation and a second time when
+        // onAccountsChanged is called, with no retries.
+        verify(mDelegate, times(2)).getAccountsSynchronous();
+        assertFalse(mFacade.didAccountFetchSucceed());
+        assertEquals(List.of(), mFacade.getAccounts().getResult());
+    }
+
+    @Test
+    @Features.DisableFeatures(SigninFeatures.MIGRATE_ACCOUNT_MANAGER_DELEGATE)
+    public void testErrorFetchingGaiaId_securityExceptionFailsFast() {
+        mFacade.addObserver(mObserverMock);
+        doThrow(SecurityException.class).when(mDelegate).getAccountGaiaId(TEST_ACCOUNT.getEmail());
+
+        mDelegate.addAccount(TEST_ACCOUNT);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        verify(mDelegate, times(1)).getAccountGaiaId(TEST_ACCOUNT.getEmail());
+        assertFalse(mFacade.didAccountFetchSucceed());
+        assertEquals(List.of(), mFacade.getAccounts().getResult());
+        verify(mObserverMock).onAccountsChanged();
+    }
+
+    @Test
+    @Features.DisableFeatures(SigninFeatures.MIGRATE_ACCOUNT_MANAGER_DELEGATE)
+    public void testErrorFetchingGaiaId_securityExceptionPreservesPreviousAccounts() {
+        CoreAccountInfo accountA = addTestAccount("test1@gmail.com");
+        AccountInfo accountB =
+                new AccountInfo.Builder(
+                                "test2@gmail.com",
+                                FakeAccountManagerDelegate.toGaiaId("test2@gmail.com"))
+                        .build();
+        lenient()
+                .doThrow(SecurityException.class)
+                .when(mDelegate)
+                .getAccountGaiaId(accountB.getEmail());
+
+        mDelegate.addAccount(accountB);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        verify(mDelegate, times(1)).getAccountGaiaId(accountB.getEmail());
+        assertFalse(mFacade.didAccountFetchSucceed());
+        assertEquals(List.of(accountA), mFacade.getAccounts().getResult());
+    }
+
+    @Test
+    @Features.DisableFeatures(SigninFeatures.MIGRATE_ACCOUNT_MANAGER_DELEGATE)
+    public void testErrorFetchingGaiaId_didAccountFetchSucceedStaysFalseWhileGaiaFetchInFlight() {
+        AtomicBoolean didSucceedWhileInFlight = new AtomicBoolean(true);
+        doThrow(SecurityException.class)
+                .doAnswer(
+                        invocation -> {
+                            didSucceedWhileInFlight.set(mFacade.didAccountFetchSucceed());
+                            return TEST_ACCOUNT.getGaiaId();
+                        })
+                .when(mDelegate)
+                .getAccountGaiaId(TEST_ACCOUNT.getEmail());
+
+        mDelegate.addAccount(TEST_ACCOUNT);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertFalse(mFacade.didAccountFetchSucceed());
+        assertEquals(List.of(), mFacade.getAccounts().getResult());
+
+        mDelegate.callOnAccountsChanged();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        assertFalse(didSucceedWhileInFlight.get());
+        assertTrue(mFacade.didAccountFetchSucceed());
+        assertEquals(List.of(TEST_ACCOUNT), mFacade.getAccounts().getResult());
+    }
+
     // If this test starts flaking, please re-open crbug.com/568636 and make sure there is some sort
     // of stack trace or error message in that bug BEFORE disabling the test.
     @Test
@@ -965,6 +1043,21 @@ public class AccountManagerFacadeImplTest {
         assertEquals(mFacade.getAccounts().getResult(), List.of());
         retriesHistogram.assertExpected();
         successHistogram.assertExpected();
+    }
+
+    @Test
+    @Features.EnableFeatures(SigninFeatures.MIGRATE_ACCOUNT_MANAGER_DELEGATE)
+    public void testErrorFetchingPlatformAccounts_securityExceptionFailsFast() throws Exception {
+        doThrow(SecurityException.class).when(mDelegate).getPlatformAccountsSynchronous();
+
+        mDelegate.callOnAccountsChanged();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        // Called once on AccountManagerFacade creation and a second time when
+        // onAccountsChanged is called, with no retries.
+        verify(mDelegate, times(2)).getPlatformAccountsSynchronous();
+        assertFalse(mFacade.didAccountFetchSucceed());
+        assertEquals(List.of(), mFacade.getAccounts().getResult());
     }
 
     @Test
