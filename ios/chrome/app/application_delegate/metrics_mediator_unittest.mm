@@ -6,10 +6,12 @@
 
 #import <Foundation/Foundation.h>
 
+#import <limits>
 #import <optional>
 #import <string>
 
 #import "base/metrics/histogram_functions.h"
+#import "base/metrics/statistics_recorder.h"
 #import "base/scoped_environment_variable_override.h"
 #import "base/strings/strcat.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -216,6 +218,61 @@ TEST_F(MetricsMediatorTest, BrowserAssistedLoginTypeHistogramRecorded) {
   EXPECT_EQ([sharedDefaults integerForKey:keyBucket], 0);
 
   [sharedDefaults removeObjectForKey:keyBucket];
+}
+
+// Tests that large counts stored in shared `NSUserDefaults` are emitted in O(1)
+// via `AddCount()` without looping and saturate to `INT_MAX`.
+TEST_F(MetricsMediatorTest, WidgetHistogramLargeCountsSaturateWithoutLooping) {
+  auto statistics_recorder =
+      base::StatisticsRecorder::CreateTemporaryForTesting();
+  base::HistogramTester tester;
+  NSUserDefaults* sharedDefaults = app_group::GetGroupUserDefaults();
+
+  NSString* intMaxHistogram = @"Test.LargeCountIntMax";
+  NSString* intMaxKey = app_group::HistogramCountKey(intMaxHistogram, 1);
+  [sharedDefaults setInteger:std::numeric_limits<int>::max() forKey:intMaxKey];
+
+  NSString* nsIntegerMaxHistogram = @"Test.LargeCountNSIntegerMax";
+  NSString* nsIntegerMaxKey =
+      app_group::HistogramCountKey(nsIntegerMaxHistogram, 2);
+  [sharedDefaults setInteger:NSIntegerMax forKey:nsIntegerMaxKey];
+
+  metrics_mediator::RecordWidgetUsage({
+      {intMaxHistogram, 3},
+      {nsIntegerMaxHistogram, 3},
+  });
+
+  tester.ExpectUniqueSample("Test.LargeCountIntMax", 1,
+                            std::numeric_limits<int>::max());
+  tester.ExpectUniqueSample("Test.LargeCountNSIntegerMax", 2,
+                            std::numeric_limits<int>::max());
+  EXPECT_EQ([sharedDefaults integerForKey:intMaxKey], 0);
+  EXPECT_EQ([sharedDefaults integerForKey:nsIntegerMaxKey], 0);
+
+  [sharedDefaults removeObjectForKey:intMaxKey];
+  [sharedDefaults removeObjectForKey:nsIntegerMaxKey];
+}
+
+// Tests that negative counts stored in shared `NSUserDefaults` are cleared
+// without recording histogram samples or crashing.
+TEST_F(MetricsMediatorTest, WidgetHistogramNegativeCountsIgnoredAndCleared) {
+  base::HistogramTester tester;
+  NSUserDefaults* sharedDefaults = app_group::GetGroupUserDefaults();
+
+  NSString* histogram = @"Test.NegativeCount";
+  NSString* keyBucket0 = app_group::HistogramCountKey(histogram, 0);
+  NSString* keyBucket1 = app_group::HistogramCountKey(histogram, 1);
+  [sharedDefaults setInteger:-5 forKey:keyBucket0];
+  [sharedDefaults setInteger:NSIntegerMin forKey:keyBucket1];
+
+  metrics_mediator::RecordWidgetUsage({{histogram, 2}});
+
+  tester.ExpectTotalCount("Test.NegativeCount", 0);
+  EXPECT_EQ([sharedDefaults integerForKey:keyBucket0], 0);
+  EXPECT_EQ([sharedDefaults integerForKey:keyBucket1], 0);
+
+  [sharedDefaults removeObjectForKey:keyBucket0];
+  [sharedDefaults removeObjectForKey:keyBucket1];
 }
 
 #pragma mark - logLaunchMetrics tests.

@@ -7,6 +7,7 @@
 #import <mach/mach.h>
 #import <sys/sysctl.h>
 
+#import <cstddef>
 #import <optional>
 #import <set>
 #import <vector>
@@ -15,10 +16,13 @@
 #import "base/functional/bind.h"
 #import "base/ios/device_util.h"
 #import "base/ios/ios_util.h"
+#import "base/metrics/histogram.h"
+#import "base/metrics/histogram_base.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/notreached.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/thread_pool.h"
@@ -264,17 +268,25 @@ void RecordWidgetUsage(base::span<const HistogramNameCountPair> histograms) {
 
   for (const HistogramNameCountPair& pair : histograms) {
     int bucket_count = pair.bucket_count;
+    base::HistogramBase* histogram = nullptr;
     // Check each possible bucket to see if it has any events to emit.
     for (int bucket = 0; bucket < bucket_count; ++bucket) {
       NSString* key = app_group::HistogramCountKey(pair.name, bucket);
-      int count = [shared_defaults integerForKey:key];
-      if (count != 0) {
-        [shared_defaults setInteger:0 forKey:key];
-        std::string histogramName = SysNSStringToUTF8(pair.name);
-        for (int emitCount = 0; emitCount < count; ++emitCount) {
-          base::UmaHistogramExactLinear(histogramName, bucket, bucket_count);
-        }
+      NSInteger count = [shared_defaults integerForKey:key];
+      if (count == 0) {
+        continue;
       }
+      [shared_defaults setInteger:0 forKey:key];
+      if (count < 0) {
+        continue;
+      }
+      if (!histogram) {
+        histogram = base::LinearHistogram::FactoryGet(
+            SysNSStringToUTF8(pair.name), 1, bucket_count,
+            static_cast<size_t>(bucket_count + 1),
+            base::HistogramBase::kUmaTargetedHistogramFlag);
+      }
+      histogram->AddCount(bucket, base::saturated_cast<int>(count));
     }
   }
 }
