@@ -64,6 +64,11 @@ namespace {
 BASE_FEATURE(kVideoFrameRetainSharedImageOwnership,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+BASE_FEATURE(kVideoFrameAuxiliaryPixmapPlanes,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
+
 VideoFrame::ID GetNextID() {
   static std::atomic_uint64_t counter(1u);
   return VideoFrame::ID::FromUnsafeValue(
@@ -533,7 +538,17 @@ scoped_refptr<VideoFrame> VideoFrame::WrapMappableSharedImage(
     }
     const gfx::NativePixmapHandle& native_pixmap_handle =
         gmb_handle.native_pixmap_handle();
-    if (native_pixmap_handle.planes.size() != num_planes) {
+    // Buffers with a format modifier may have auxiliary planes after the
+    // format's planes, e.g. for compression metadata. They stay in the handle
+    // for consumers that import the buffer, but aren't part of the layout.
+    const bool has_auxiliary_planes =
+        base::FeatureList::IsEnabled(kVideoFrameAuxiliaryPixmapPlanes) &&
+        native_pixmap_handle.planes.size() > num_planes &&
+        native_pixmap_handle.modifier != gfx::NativePixmapHandle::kNoModifier &&
+        native_pixmap_handle.modifier !=
+            gfx::NativePixmapHandle::kLinearModifier;
+    if (native_pixmap_handle.planes.size() != num_planes &&
+        !has_auxiliary_planes) {
       DLOG(ERROR) << "Invalid number of planes="
                   << native_pixmap_handle.planes.size()
                   << ", expected num_planes=" << num_planes;

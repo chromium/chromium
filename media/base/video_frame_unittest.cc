@@ -30,6 +30,10 @@
 #include "third_party/libyuv/include/libyuv.h"
 #include "third_party/skia/include/core/SkYUVAPixmaps.h"
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#include <sys/mman.h>
+#endif
+
 namespace {
 // Creates the backing storage for a frame suitable for WrapExternalData. Note
 // that this is currently used only to test frame creation and tear-down, and so
@@ -632,6 +636,78 @@ TEST(VideoFrame, WrapExternalDmabufs) {
   ASSERT_EQ(wrapped_frame->NumDmabufFds(), wrapped_frame2->NumDmabufFds());
   for (size_t i = 0; i < wrapped_frame2->NumDmabufFds(); ++i) {
     ASSERT_EQ(wrapped_frame->GetDmabufFd(i), wrapped_frame2->GetDmabufFd(i));
+  }
+}
+
+namespace {
+
+// An AMD DCC modifier, whose BGRA buffers have compression metadata planes
+// after the color plane.
+constexpr uint64_t kDccModifier = 0x020000001046bb04;
+
+scoped_refptr<gpu::ClientSharedImage> CreateScanoutSharedImage(
+    gpu::TestSharedImageInterface& sii,
+    const gfx::Size& size,
+    size_t num_handle_planes,
+    uint64_t modifier) {
+  const uint32_t stride = size.width() * 4;
+  const uint64_t plane_size = stride * size.height();
+  gfx::NativePixmapHandle handle;
+  handle.modifier = modifier;
+  for (size_t i = 0; i < num_handle_planes; ++i) {
+    base::ScopedFD fd(memfd_create("VideoFrameTest", MFD_CLOEXEC));
+    CHECK(fd.is_valid());
+    handle.planes.emplace_back(stride, i * plane_size, plane_size,
+                               std::move(fd));
+  }
+  return sii.CreateSharedImage(
+      {viz::SinglePlaneFormat::kBGRA_8888, size, gfx::ColorSpace(),
+       gpu::SharedImageUsageSet(gpu::SHARED_IMAGE_USAGE_SCANOUT |
+                                gpu::SHARED_IMAGE_USAGE_DISPLAY_READ),
+       "VideoFrameTest"},
+      gpu::kNullSurfaceHandle, gfx::BufferUsage::SCANOUT,
+      gfx::GpuMemoryBufferHandle(std::move(handle)));
+}
+
+}  // namespace
+
+TEST(VideoFrame, WrapMappableSharedImageWithAuxiliaryPlanes) {
+  const gfx::Size coded_size(256, 256);
+  auto test_sii = base::MakeRefCounted<gpu::TestSharedImageInterface>();
+
+  auto frame = VideoFrame::WrapMappableSharedImage(
+      CreateScanoutSharedImage(*test_sii, coded_size, /*num_handle_planes=*/3,
+                               kDccModifier),
+      test_sii->GenVerifiedSyncToken(), base::DoNothing(),
+      gfx::Rect(coded_size), coded_size, base::Milliseconds(1));
+
+  ASSERT_TRUE(frame);
+  EXPECT_EQ(frame->format(), PIXEL_FORMAT_ARGB);
+  EXPECT_EQ(frame->layout().num_planes(), 1u);
+  EXPECT_EQ(frame->layout().planes()[0].stride,
+            static_cast<size_t>(coded_size.width() * 4));
+  EXPECT_EQ(frame->layout().modifier(), kDccModifier);
+
+  const gfx::GpuMemoryBufferHandle handle = frame->GetGpuMemoryBufferHandle();
+  EXPECT_EQ(handle.native_pixmap_handle().planes.size(), 3u);
+  EXPECT_EQ(handle.native_pixmap_handle().modifier, kDccModifier);
+}
+
+TEST(VideoFrame,
+     WrapMappableSharedImageRejectsExtraPlanesWithoutTiledModifier) {
+  const gfx::Size coded_size(256, 256);
+  auto test_sii = base::MakeRefCounted<gpu::TestSharedImageInterface>();
+
+  for (uint64_t modifier :
+       std::to_array<uint64_t>({gfx::NativePixmapHandle::kNoModifier,
+                                gfx::NativePixmapHandle::kLinearModifier})) {
+    auto frame = VideoFrame::WrapMappableSharedImage(
+        CreateScanoutSharedImage(*test_sii, coded_size,
+                                 /*num_handle_planes=*/3, modifier),
+        test_sii->GenVerifiedSyncToken(), base::DoNothing(),
+        gfx::Rect(coded_size), coded_size, base::Milliseconds(1));
+
+    EXPECT_FALSE(frame) << "modifier=" << modifier;
   }
 }
 #endif
