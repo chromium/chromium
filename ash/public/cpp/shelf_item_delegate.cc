@@ -4,6 +4,16 @@
 
 #include "ash/public/cpp/shelf_item_delegate.h"
 
+#include <stdint.h>
+
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "ash/public/cpp/shelf_types.h"
+#include "base/functional/callback.h"
+#include "base/types/expected.h"
+#include "ui/events/event.h"
 #include "ui/menus/simple_menu_model.h"
 
 namespace ash {

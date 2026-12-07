@@ -4,12 +4,17 @@
 
 #include "ash/public/cpp/shelf_prefs.h"
 
-#include <memory>
+#include <stdint.h>
+
+#include <string>
 #include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
+#include "ash/public/cpp/shelf_types.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
 #include "components/prefs/pref_service.h"

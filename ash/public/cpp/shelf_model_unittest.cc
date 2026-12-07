@@ -9,7 +9,10 @@
 #include <string>
 #include <string_view>
 
+#include "ash/public/cpp/shelf_item.h"
+#include "ash/public/cpp/shelf_item_delegate.h"
 #include "ash/public/cpp/shelf_model_observer.h"
+#include "ash/public/cpp/shelf_types.h"
 #include "ash/public/cpp/test/test_shelf_item_delegate.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"

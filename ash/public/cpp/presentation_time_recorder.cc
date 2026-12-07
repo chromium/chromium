@@ -5,6 +5,7 @@
 #include "ash/public/cpp/presentation_time_recorder.h"
 
 #include <memory>
+#include <optional>
 
 #include "ui/aura/window.h"
 #include "ui/compositor/layer.h"

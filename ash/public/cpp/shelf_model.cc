@@ -4,15 +4,23 @@
 
 #include "ash/public/cpp/shelf_model.h"
 
+#include <stddef.h>
+
 #include <algorithm>
+#include <map>
+#include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "ash/public/cpp/shelf_item.h"
 #include "ash/public/cpp/shelf_item_delegate.h"
 #include "ash/public/cpp/shelf_model_observer.h"
 #include "ash/public/cpp/shelf_types.h"
-#include "base/check.h"
-#include "base/strings/string_util.h"
+#include "base/check_op.h"
+#include "base/notreached.h"
+#include "base/observer_list.h"
 
 namespace ash {
 

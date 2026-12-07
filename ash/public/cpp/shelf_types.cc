@@ -4,8 +4,14 @@
 
 #include "ash/public/cpp/shelf_types.h"
 
+#include <stdint.h>
+
+#include <ostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include "base/check_op.h"
-#include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/string_split.h"
 
