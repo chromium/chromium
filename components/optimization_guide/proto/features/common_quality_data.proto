@@ -899,6 +899,8 @@ message Selection {
 }
 
 // Directs the action to a specific Document in a frame in Chrome.
+// Note: the MES server rejects DocumentIdentifier messages whose serialized
+// size exceeds 160 bytes; revisit that cap before adding new fields.
 // Next ID: 3
 message DocumentIdentifier {
   // A unique identifier for a Document loaded in the browser. This ID is
