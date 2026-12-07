@@ -339,6 +339,7 @@ void OmniboxPopupPresenterBase::Hide() {
   if (ShouldPreserveRequestedFocus()) {
     focus_requested_ = false;
   }
+  const bool was_deferred = is_deferred_;
   is_deferred_ = false;
   // Drop stale visual state callbacks.
   visual_state_weak_factory_.InvalidateWeakPtrs();
@@ -370,7 +371,7 @@ void OmniboxPopupPresenterBase::Hide() {
       ReleaseWidget();
     }
 
-    if (was_open && pool_client_) {
+    if ((was_open || was_deferred) && pool_client_) {
       pool_client_->OnPopupHidden();
     }
   }
