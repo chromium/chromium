@@ -31,6 +31,20 @@ source_set("ui") {
   frameworks = [ "UIKit.framework" ]
 }
 
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "tab_group_indicator_view_unittest.mm" ]
+  deps = [
+    ":ui",
+    "//base",
+    "//components/tab_groups",
+    "//ios/chrome/browser/share_kit/model:constants",
+    "//ios/chrome/browser/toolbar/ui:height_delegate",
+    "//testing/gtest",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
 source_set("constants") {
   sources = [
     "tab_group_indicator_constants.h",

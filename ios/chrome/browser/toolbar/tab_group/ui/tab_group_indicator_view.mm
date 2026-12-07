@@ -93,6 +93,10 @@ NSString* const kDestructiveActionsMenuIdentifier =
     [self addSubview:_separatorView];
 
     [self setContraints];
+
+    // Starts hidden, as there is no group title yet.
+    self.hidden = YES;
+    [self configureMenuButton];
   }
   return self;
 }
@@ -104,21 +108,13 @@ NSString* const kDestructiveActionsMenuIdentifier =
     return;
   }
   _tabGroupID = groupID;
-  [_menuButton.contextMenuInteraction dismissMenu];
-  [self configureMenuButton];
+  [self menuInputsDidChange];
 }
 
 - (void)setTabGroupTitle:(NSString*)groupTitle
     tabGroupColorPalette:(TabGroupColorPalette*)tabGroupColorPalette {
-  if (groupTitle == _groupTitle &&
-      tabGroupColorPalette == _tabGroupColorPalette) {
-    [self updateVisibility];
-    return;
-  }
-
   [self setGroupTitle:groupTitle];
   [self setTabGroupColor:tabGroupColorPalette];
-  [self updateVisibility];
 }
 
 - (void)setShareAvailable:(BOOL)shareAvailable {
@@ -126,16 +122,15 @@ NSString* const kDestructiveActionsMenuIdentifier =
     return;
   }
   _shareAvailable = shareAvailable;
-  [_menuButton.contextMenuInteraction dismissMenu];
-  [self configureMenuButton];
+  [self menuInputsDidChange];
 }
 
 - (void)setSharingState:(SharingState)state {
-  if (_sharingState != state) {
-    [_menuButton.contextMenuInteraction dismissMenu];
+  if (_sharingState == state) {
+    return;
   }
   _sharingState = state;
-  [self configureMenuButton];
+  [self menuInputsDidChange];
 }
 
 - (void)setFacePileProvider:(id<FacePileProviding>)facePileProvider {
@@ -159,8 +154,16 @@ NSString* const kDestructiveActionsMenuIdentifier =
 
 #pragma mark - Private
 
-// Updates the view's visibility.
-- (void)updateVisibility {
+// Dismisses any presented menu, as it may be stale, and rebuilds it from the
+// current inputs.
+- (void)menuInputsDidChange {
+  [_menuButton.contextMenuInteraction dismissMenu];
+  [self configureMenuButton];
+}
+
+// Updates `hidden` from the current inputs and notifies the delegates if it
+// changed.
+- (void)visibilityInputsDidChange {
   BOOL hidden = _groupTitle == nil || !_available;
   if (hidden == self.hidden) {
     return;
@@ -372,13 +375,27 @@ NSString* const kDestructiveActionsMenuIdentifier =
 #pragma mark - Setters
 
 - (void)setAvailable:(BOOL)available {
+  if (_available == available) {
+    return;
+  }
   _available = available;
-  [self updateVisibility];
+  [self visibilityInputsDidChange];
 }
 
 - (void)setIncognito:(BOOL)incognito {
+  if (_incognito == incognito) {
+    return;
+  }
   _incognito = incognito;
-  [self configureMenuButton];
+  [self menuInputsDidChange];
+}
+
+- (void)setDisplayedOnNTP:(BOOL)displayedOnNTP {
+  if (_displayedOnNTP == displayedOnNTP) {
+    return;
+  }
+  _displayedOnNTP = displayedOnNTP;
+  [self menuInputsDidChange];
 }
 
 - (void)setShowSeparator:(BOOL)showSeparator {
@@ -387,15 +404,22 @@ NSString* const kDestructiveActionsMenuIdentifier =
 }
 
 - (void)setGroupTitle:(NSString*)title {
+  if (title == _groupTitle || [title isEqualToString:_groupTitle]) {
+    return;
+  }
   _groupTitle = [title copy];
   _titleView.text = title;
 
   self.accessibilityLabel =
       l10n_util::GetNSStringF(IDS_IOS_TAB_GROUP_INDICATOR_ACCESSIBILITY_TITLE,
                               base::SysNSStringToUTF16(title));
+  [self visibilityInputsDidChange];
 }
 
 - (void)setTabGroupColor:(TabGroupColorPalette*)tabGroupColorPalette {
+  if (_tabGroupColorPalette == tabGroupColorPalette) {
+    return;
+  }
   _tabGroupColorPalette = tabGroupColorPalette;
   _coloredDotView.backgroundColor = tabGroupColorPalette.commonColor;
 }

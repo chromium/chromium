@@ -1410,7 +1410,6 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
 // Sets tabgroupIndicatorView.
 - (void)setTabGroupIndicatorView:(TabGroupIndicatorView*)view {
   _tabGroupIndicatorView = view;
-  _tabGroupIndicatorView.hidden = YES;
   _tabGroupIndicatorView.translatesAutoresizingMaskIntoConstraints = NO;
   _tabGroupIndicatorView.showSeparator = YES;
   _tabGroupIndicatorView.delegate = self;
