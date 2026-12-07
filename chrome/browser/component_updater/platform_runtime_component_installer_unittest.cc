@@ -7,18 +7,25 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/native_library.h"
+#include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/scoped_path_override.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/component_updater/component_updater_paths.h"
 #include "components/component_updater/mock_component_updater_service.h"
 #include "components/crx_file/id_util.h"
 #include "components/prefs/testing_pref_service.h"
@@ -36,12 +43,8 @@
 
 #include "base/base_paths.h"
 #include "base/command_line.h"
-#include "base/files/file_util.h"
-#include "base/native_library.h"
-#include "base/path_service.h"
 #include "base/process/kill.h"
 #include "base/process/launch.h"
-#include "base/test/scoped_path_override.h"
 #include "base/test/test_reg_util_win.h"
 #include "chrome/install_static/install_util.h"
 #include "chrome/install_static/test/scoped_install_details.h"
@@ -80,7 +83,36 @@ class PlatformRuntimeComponentInstallerTest : public testing::Test {
     local_state->ClearPref(kPlatformRuntimeLastInstalledVersion);
   }
 
+  // Points DIR_COMPONENT_PREINSTALLED at a temporary directory and returns the
+  // directory that holds the copy bundled with the Chrome installer. When
+  // `with_library` is true, a dummy library is written to it.
+  base::FilePath SetUpPreinstalledDir(bool with_library) {
+    EXPECT_TRUE(preinstalled_root_.CreateUniqueTempDir());
+    preinstalled_root_override_.emplace(DIR_COMPONENT_PREINSTALLED,
+                                        preinstalled_root_.GetPath());
+    // Derive the directory from PathService, like the component installer
+    // does: the override is made absolute, which resolves symbolic links in the
+    // temp directory path on some platforms (e.g. Android).
+    base::FilePath dir =
+        base::PathService::CheckedGet(DIR_COMPONENT_PREINSTALLED)
+            .Append(FILE_PATH_LITERAL("PlatformRuntime"));
+    EXPECT_TRUE(base::CreateDirectory(dir));
+    EXPECT_TRUE(
+        base::WriteFile(dir.Append(FILE_PATH_LITERAL("manifest.json")), "{}"));
+    if (with_library) {
+      EXPECT_TRUE(base::WriteFile(GetLibraryPath(dir), "dummy dll"));
+    }
+    return dir;
+  }
+
+  static base::FilePath GetLibraryPath(const base::FilePath& dir) {
+    return dir.AppendASCII(
+        base::GetNativeLibraryName("chrome_platform_runtime"));
+  }
+
   base::ScopedTempDir component_install_dir_;
+  base::ScopedTempDir preinstalled_root_;
+  std::optional<base::ScopedPathOverride> preinstalled_root_override_;
   content::BrowserTaskEnvironment env_;
 };
 
@@ -360,6 +392,113 @@ TEST_F(PlatformRuntimeComponentInstallerTest,
       });
   EXPECT_TRUE(
       policy.ShouldTriggerInstallOrUpdate(service.get(), local_state, crx_id));
+}
+
+TEST_F(PlatformRuntimeComponentInstallerTest,
+       ComponentReady_Preinstalled_DoesNotRecordInstall) {
+  auto* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  base::FilePath preinstalled_dir =
+      SetUpPreinstalledDir(/*with_library=*/false);
+
+  PlatformRuntimeComponentInstallerPolicy policy;
+  base::HistogramTester histogram_tester;
+  policy.ComponentReadyForTesting(base::Version("2026.0.1.0"), preinstalled_dir,
+                                  base::DictValue());
+
+  // The bundled copy is never recorded as installed in Local State, so that it
+  // is never considered fresh.
+  EXPECT_EQ(local_state->GetString(kPlatformRuntimeLastInstalledVersion), "");
+  EXPECT_TRUE(local_state->GetTime(kPlatformRuntimeLastReleaseTime).is_null());
+  histogram_tester.ExpectTotalCount(
+      "ComponentUpdater.PlatformRuntime.InstallTrigger", 0);
+}
+
+TEST_F(PlatformRuntimeComponentInstallerTest,
+       ShouldTriggerInstallOrUpdate_Preinstalled_TriggersUpdate) {
+  auto* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  base::FilePath preinstalled_dir =
+      SetUpPreinstalledDir(/*with_library=*/false);
+  // A recent release time must not prevent replacing the bundled copy.
+  local_state->SetTime(kPlatformRuntimeLastReleaseTime, base::Time::Now());
+
+  PlatformRuntimeComponentInstallerPolicy policy;
+  base::HistogramTester histogram_tester;
+  const base::Version bundled_version("2026.0.1.0");
+  policy.ComponentReadyForTesting(bundled_version, preinstalled_dir,
+                                  base::DictValue());
+
+  auto service =
+      std::make_unique<component_updater::MockComponentUpdateService>();
+  const std::string crx_id = "test_crx_id";
+  EXPECT_CALL(*service, GetComponentDetails(crx_id, _))
+      .WillOnce([&](const std::string& id, update_client::CrxUpdateItem* item) {
+        item->component =
+            update_client::CrxComponent{.version = bundled_version};
+        return true;
+      });
+  EXPECT_TRUE(
+      policy.ShouldTriggerInstallOrUpdate(service.get(), local_state, crx_id));
+
+  // The downloaded version replaces the bundled copy and is attributed to it.
+  policy.ComponentReadyForTesting(base::Version("2026.11.30.1"),
+                                  component_install_dir_.GetPath(),
+                                  base::DictValue());
+  EXPECT_EQ(local_state->GetString(kPlatformRuntimeLastInstalledVersion),
+            "2026.11.30.1");
+  histogram_tester.ExpectUniqueSample(
+      "ComponentUpdater.PlatformRuntime.InstallTrigger",
+      PlatformRuntimeInstallTrigger::kPreinstalled, 1);
+}
+
+TEST_F(PlatformRuntimeComponentInstallerTest,
+       ShouldTriggerInstallOrUpdate_Preinstalled_ReplacedBySameVersion) {
+  auto* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  base::FilePath preinstalled_dir =
+      SetUpPreinstalledDir(/*with_library=*/false);
+  // Chrome was uninstalled and reinstalled, keeping local state, before a
+  // newer version of the component was released.
+  const base::Version latest_version("2026.11.30.1");
+  local_state->SetString(kPlatformRuntimeLastInstalledVersion,
+                         latest_version.GetString());
+
+  PlatformRuntimeComponentInstallerPolicy policy;
+  base::HistogramTester histogram_tester;
+  const base::Version bundled_version("2026.0.1.0");
+  policy.ComponentReadyForTesting(bundled_version, preinstalled_dir,
+                                  base::DictValue());
+
+  auto service =
+      std::make_unique<component_updater::MockComponentUpdateService>();
+  const std::string crx_id = "test_crx_id";
+  EXPECT_CALL(*service, GetComponentDetails(crx_id, _))
+      .WillOnce([&](const std::string& id, update_client::CrxUpdateItem* item) {
+        item->component =
+            update_client::CrxComponent{.version = bundled_version};
+        return true;
+      });
+  EXPECT_TRUE(
+      policy.ShouldTriggerInstallOrUpdate(service.get(), local_state, crx_id));
+
+  // Replacing the bundled copy with the last installed version is attributed
+  // to the bundled copy.
+  policy.ComponentReadyForTesting(
+      latest_version, component_install_dir_.GetPath(), base::DictValue());
+  EXPECT_EQ(local_state->GetString(kPlatformRuntimeLastInstalledVersion),
+            latest_version.GetString());
+  histogram_tester.ExpectUniqueSample(
+      "ComponentUpdater.PlatformRuntime.InstallTrigger",
+      PlatformRuntimeInstallTrigger::kPreinstalled, 1);
+
+  // The next update is attributed to the background updater.
+  policy.ComponentReadyForTesting(base::Version("2026.12.7.1"),
+                                  component_install_dir_.GetPath(),
+                                  base::DictValue());
+  histogram_tester.ExpectBucketCount(
+      "ComponentUpdater.PlatformRuntime.InstallTrigger",
+      PlatformRuntimeInstallTrigger::kBackground, 1);
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -942,8 +1081,7 @@ TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
       base::DictValue(), component_install_dir_.GetPath());
   EXPECT_EQ(result.result.category, update_client::ErrorCategory::kInstaller);
   EXPECT_EQ(result.result.code, static_cast<int>(Step::kInstallerExited));
-  EXPECT_EQ(result.result.extra,
-            static_cast<int>(installer::OS_ERROR));
+  EXPECT_EQ(result.result.extra, static_cast<int>(installer::OS_ERROR));
   EXPECT_FALSE(base::PathExists(inner_crx));
 
   histogram_tester.ExpectUniqueSample(
@@ -1112,8 +1250,7 @@ TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
           [](const base::CommandLine&, const base::LaunchOptions& options) {
             base::CommandLine cmd(base::FilePath(FILE_PATH_LITERAL("cmd.exe")));
             cmd.AppendArg("/c");
-            cmd.AppendArg(absl::StrFormat(
-                "exit %d", installer::OS_ERROR));
+            cmd.AppendArg(absl::StrFormat("exit %d", installer::OS_ERROR));
             return base::LaunchProcess(cmd, options);
           });
 
@@ -1123,8 +1260,7 @@ TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
   auto result = policy.OnCustomInstallForTesting(
       base::DictValue(), component_install_dir_.GetPath());
   EXPECT_EQ(result.result.code, static_cast<int>(Step::kInstallerExited));
-  EXPECT_EQ(result.result.extra,
-            static_cast<int>(installer::OS_ERROR));
+  EXPECT_EQ(result.result.extra, static_cast<int>(installer::OS_ERROR));
   EXPECT_FALSE(base::PathExists(inner_crx));
 
   histogram_tester.ExpectUniqueSample(
@@ -1374,6 +1510,144 @@ TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
       base::Time::FromUTCExploded(expected_exploded, &expected_release_time));
   EXPECT_EQ(local_state->GetTime(kPlatformRuntimeLastReleaseTime),
             expected_release_time);
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       VerifyInstallation_PreinstalledDir) {
+  base::FilePath preinstalled_dir =
+      SetUpPreinstalledDir(/*with_library=*/false);
+  PlatformRuntimeComponentInstallerPolicy policy;
+  base::DictValue manifest;
+  manifest.Set("version", "2026.0.1.0");
+
+  // No library in the bundled copy -> returns false.
+  EXPECT_FALSE(policy.VerifyInstallationForTesting(manifest, preinstalled_dir));
+
+  // The bundled copy is accepted without any copy in the application dir.
+  ASSERT_TRUE(base::WriteFile(GetLibraryPath(preinstalled_dir), "dummy dll"));
+  EXPECT_TRUE(policy.VerifyInstallationForTesting(manifest, preinstalled_dir));
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       VerifyInstallation_LibraryInComponentDirIsNotTrusted) {
+  SetUpPreinstalledDir(/*with_library=*/true);
+  PlatformRuntimeComponentInstallerPolicy policy;
+
+  // A library in the user-writable component dir is never trusted.
+  ASSERT_TRUE(base::WriteFile(GetLibraryPath(component_install_dir_.GetPath()),
+                              "dummy dll"));
+  EXPECT_FALSE(policy.VerifyInstallationForTesting(
+      base::DictValue(), component_install_dir_.GetPath()));
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       GetLibraryPath_FallsBackToPreinstalledCopy) {
+  base::FilePath preinstalled_dir = SetUpPreinstalledDir(/*with_library=*/true);
+  base::HistogramTester histogram_tester;
+
+  EXPECT_EQ(PlatformRuntimeComponentInstallerPolicy::GetLibraryPathForTesting(
+                base::Version("2026.0.1.0"), preinstalled_dir),
+            GetLibraryPath(preinstalled_dir));
+  histogram_tester.ExpectUniqueSample(
+      "ComponentUpdater.PlatformRuntime.LoadedFromPreinstall", true, 1);
+}
+
+namespace {
+
+// Creates a copy of the component in the application directory, as installed
+// by the component updater, and returns its directory.
+base::FilePath CreateApplicationDirCopy(const base::FilePath& crx_dir,
+                                        const char* version) {
+  base::FilePath version_dir = crx_dir.AppendASCII(version);
+  EXPECT_TRUE(base::CreateDirectory(version_dir));
+  // Only version directories with a manifest are considered installed.
+  EXPECT_TRUE(base::WriteFile(
+      version_dir.Append(FILE_PATH_LITERAL("manifest.json")), "{}"));
+  EXPECT_TRUE(base::WriteFile(
+      version_dir.AppendASCII(
+          base::GetNativeLibraryName("chrome_platform_runtime")),
+      "dummy dll"));
+  return version_dir;
+}
+
+base::FilePath GetApplicationCrxDir() {
+  std::vector<uint8_t> hash;
+  PlatformRuntimeComponentInstallerPolicy policy;
+  policy.GetHash(&hash);
+  return base::PathService::CheckedGet(base::DIR_EXE)
+      .AppendASCII(crx_file::id_util::GenerateIdFromHash(hash));
+}
+
+}  // namespace
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       GetLibraryPath_PrefersApplicationDirOverPreinstalledCopy) {
+  base::FilePath preinstalled_dir = SetUpPreinstalledDir(/*with_library=*/true);
+  base::FilePath crx_dir = GetApplicationCrxDir();
+  base::FilePath version_dir =
+      CreateApplicationDirCopy(crx_dir, "2026.11.30.1");
+  base::HistogramTester histogram_tester;
+
+  EXPECT_EQ(PlatformRuntimeComponentInstallerPolicy::GetLibraryPathForTesting(
+                base::Version("2026.0.1.0"), preinstalled_dir),
+            GetLibraryPath(version_dir));
+  histogram_tester.ExpectUniqueSample(
+      "ComponentUpdater.PlatformRuntime.LoadedFromPreinstall", false, 1);
+
+  base::DeletePathRecursively(crx_dir);
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       GetLibraryPath_FallsBackToPreinstalledCopyWhenLibraryMissing) {
+  base::FilePath preinstalled_dir = SetUpPreinstalledDir(/*with_library=*/true);
+  // A copy installed by the component updater whose library has since been
+  // deleted (e.g., quarantined by antivirus software).
+  base::FilePath crx_dir = GetApplicationCrxDir();
+  base::FilePath version_dir =
+      CreateApplicationDirCopy(crx_dir, "2026.11.30.1");
+  ASSERT_TRUE(base::DeleteFile(GetLibraryPath(version_dir)));
+  base::HistogramTester histogram_tester;
+
+  EXPECT_EQ(PlatformRuntimeComponentInstallerPolicy::GetLibraryPathForTesting(
+                base::Version("2026.0.1.0"), preinstalled_dir),
+            GetLibraryPath(preinstalled_dir));
+  histogram_tester.ExpectUniqueSample(
+      "ComponentUpdater.PlatformRuntime.LoadedFromPreinstall", true, 1);
+
+  base::DeletePathRecursively(crx_dir);
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       GetLibraryPath_PrefersNewerPreinstalledCopy) {
+  base::FilePath preinstalled_dir = SetUpPreinstalledDir(/*with_library=*/true);
+  // A copy installed by the component updater before Chrome was updated to a
+  // version bundling a newer copy.
+  base::FilePath crx_dir = GetApplicationCrxDir();
+  CreateApplicationDirCopy(crx_dir, "2026.11.30.1");
+  base::HistogramTester histogram_tester;
+
+  EXPECT_EQ(PlatformRuntimeComponentInstallerPolicy::GetLibraryPathForTesting(
+                base::Version("2027.0.1.0"), preinstalled_dir),
+            GetLibraryPath(preinstalled_dir));
+  histogram_tester.ExpectUniqueSample(
+      "ComponentUpdater.PlatformRuntime.LoadedFromPreinstall", true, 1);
+
+  base::DeletePathRecursively(crx_dir);
+}
+
+TEST_F(PlatformRuntimeComponentInstallerWindowsTest,
+       GetLibraryPath_NoApplicationCopy_ReturnsEmpty) {
+  SetUpPreinstalledDir(/*with_library=*/true);
+  ASSERT_TRUE(base::WriteFile(GetLibraryPath(component_install_dir_.GetPath()),
+                              "dummy dll"));
+  base::HistogramTester histogram_tester;
+
+  EXPECT_TRUE(
+      PlatformRuntimeComponentInstallerPolicy::GetLibraryPathForTesting(
+          base::Version("2026.11.30.1"), component_install_dir_.GetPath())
+          .empty());
+  histogram_tester.ExpectTotalCount(
+      "ComponentUpdater.PlatformRuntime.LoadedFromPreinstall", 0);
 }
 
 #endif  // BUILDFLAG(IS_WIN)

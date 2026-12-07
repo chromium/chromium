@@ -19,6 +19,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/native_library.h"
+#include "base/path_service.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/common/request_header_integrity/buildflags.h"
+#include "components/component_updater/component_updater_paths.h"
 #include "components/crx_file/id_util.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -57,10 +59,76 @@ static_assert(std::size(kPlatformRuntimePublicKeySHA256) ==
               crypto::hash::kSha256Size);
 constexpr char kPlatformRuntimeManifestName[] = "Platform Runtime";
 constexpr base::TimeDelta kPlatformRuntimeStalenessThreshold = base::Days(7);
+constexpr base::FilePath::CharType kPlatformRuntimeRelativeInstallDir[] =
+    FILE_PATH_LITERAL("PlatformRuntime");
 
 base::FilePath GetBinaryPath(const base::FilePath& install_dir) {
   return install_dir.AppendASCII(
       base::GetNativeLibraryName("chrome_platform_runtime"));
+}
+
+// Returns true if `install_dir` holds the copy of the component that is bundled
+// with the Chrome installer. That copy lives next to the browser binaries (in
+// the version directory on Windows), so it is as protected as chrome.dll.
+bool IsPreinstalledDir(const base::FilePath& install_dir) {
+  base::FilePath preinstalled_root;
+  return base::PathService::Get(component_updater::DIR_COMPONENT_PREINSTALLED,
+                                &preinstalled_root) &&
+         install_dir ==
+             preinstalled_root.Append(kPlatformRuntimeRelativeInstallDir);
+}
+
+// Returns the path of the library to load for the component `version`
+// registered at `install_dir`, or an empty path if there is none.
+base::FilePath GetLibraryPath(const base::Version& version,
+                              const base::FilePath& install_dir) {
+  const bool is_preinstalled = IsPreinstalledDir(install_dir);
+  base::FilePath dll_path = GetBinaryPath(install_dir);
+  base::Version loaded_version = version;
+#if BUILDFLAG(IS_WIN)
+  // Copies installed by the component updater live in the application
+  // directory, in a directory named after the component id. Load the latest
+  // of these unless the component updater selected the copy bundled with the
+  // Chrome installer because it is newer, so that the loaded library matches
+  // the version known to the component updater.
+  bool use_app_dir_copy = false;
+  base::FilePath app_dir =
+      installer::GetInstalledDirectory(install_static::IsSystemInstall());
+  if (!app_dir.empty()) {
+    base::Version disk_version;
+    base::FilePath latest_dir = InstallUtil::GetLatestInstalledComponentDir(
+        app_dir,
+        crx_file::id_util::GenerateIdFromHash(kPlatformRuntimePublicKeySHA256),
+        &disk_version);
+    if (!latest_dir.empty() &&
+        (!is_preinstalled || !version.IsValid() ||
+         (disk_version.IsValid() && disk_version >= version))) {
+      // If the library is missing (e.g., quarantined by antivirus software),
+      // VerifyInstallation() rejects this copy, so fall back to the bundled
+      // one.
+      if (base::FilePath candidate = GetBinaryPath(latest_dir);
+          base::PathExists(candidate)) {
+        use_app_dir_copy = true;
+        dll_path = std::move(candidate);
+        loaded_version = disk_version;
+      }
+    }
+  }
+  if (!use_app_dir_copy && !is_preinstalled) {
+    return base::FilePath();
+  }
+#else
+  constexpr bool use_app_dir_copy = false;
+#endif
+  if (!use_app_dir_copy && !base::PathExists(dll_path)) {
+    return base::FilePath();
+  }
+  VLOG(1) << "Platform Runtime component ready, version "
+          << loaded_version.GetString() << " in " << dll_path.value();
+  base::UmaHistogramBoolean(
+      "ComponentUpdater.PlatformRuntime.LoadedFromPreinstall",
+      is_preinstalled && !use_app_dir_copy);
+  return dll_path;
 }
 
 // Extracts the release time from the version.
@@ -99,8 +167,7 @@ PlatformRuntimeComponentInstallerPolicy::
 PlatformRuntimeComponentInstallerPolicy::
     ~PlatformRuntimeComponentInstallerPolicy() = default;
 
-BASE_FEATURE(kEnablePlatformRuntimeComponent,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kEnablePlatformRuntimeComponent, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool PlatformRuntimeComponentInstallerPolicy::
     SupportsGroupPolicyEnabledComponentUpdates() const {
@@ -157,6 +224,11 @@ bool PlatformRuntimeComponentInstallerPolicy::VerifyInstallation(
     const base::DictValue& manifest,
     const base::FilePath& install_dir) const {
 #if BUILDFLAG(IS_WIN)
+  // The copy bundled with the Chrome installer holds the library itself.
+  if (IsPreinstalledDir(install_dir)) {
+    return base::PathExists(GetBinaryPath(install_dir));
+  }
+
   base::FilePath app_dir =
       installer::GetInstalledDirectory(install_static::IsSystemInstall());
   if (app_dir.empty()) {
@@ -183,26 +255,36 @@ void PlatformRuntimeComponentInstallerPolicy::ComponentReady(
     const base::Version& version,
     const base::FilePath& install_dir,
     base::DictValue manifest) {
-  PrefService* local_state = g_browser_process->local_state();
-  CHECK(local_state);
-  base::Version last_version(
-      local_state->GetString(kPlatformRuntimeLastInstalledVersion));
-  // Component update detected, or first install.
-  if ((last_version.IsValid() && last_version != version) ||
-      !last_version.IsValid()) {
-    local_state->SetString(kPlatformRuntimeLastInstalledVersion,
-                           version.GetString());
-    // Persist the release date of the newly installed component version.
-    // If the version does not encode a date, fall back to base::Time::Now().
-    base::Time release_time = GetReleaseTimeFromVersion(version);
-    local_state->SetTime(
-        kPlatformRuntimeLastReleaseTime,
-        release_time.is_null() ? base::Time::Now() : release_time);
+  const bool was_preinstalled =
+      std::exchange(is_preinstalled_, IsPreinstalledDir(install_dir));
 
-    base::UmaHistogramEnumeration(
-        "ComponentUpdater.PlatformRuntime.InstallTrigger", install_trigger_);
-    // Reset trigger to background for any future updates.
-    install_trigger_ = PlatformRuntimeInstallTrigger::kBackground;
+  // The copy bundled with the Chrome installer is not recorded as installed in
+  // Local State, so that it is never considered fresh and is replaced as soon
+  // as possible.
+  if (!is_preinstalled_) {
+    PrefService* local_state = g_browser_process->local_state();
+    CHECK(local_state);
+    base::Version last_version(
+        local_state->GetString(kPlatformRuntimeLastInstalledVersion));
+    // Component update detected, first install, or replacement of the copy
+    // bundled with the Chrome installer. The latter may install the version
+    // recorded before Chrome was uninstalled and reinstalled.
+    if (was_preinstalled || !last_version.IsValid() ||
+        last_version != version) {
+      local_state->SetString(kPlatformRuntimeLastInstalledVersion,
+                             version.GetString());
+      // Persist the release date of the newly installed component version.
+      // If the version does not encode a date, fall back to base::Time::Now().
+      base::Time release_time = GetReleaseTimeFromVersion(version);
+      local_state->SetTime(
+          kPlatformRuntimeLastReleaseTime,
+          release_time.is_null() ? base::Time::Now() : release_time);
+
+      base::UmaHistogramEnumeration(
+          "ComponentUpdater.PlatformRuntime.InstallTrigger", install_trigger_);
+      // Reset trigger to background for any future updates.
+      install_trigger_ = PlatformRuntimeInstallTrigger::kBackground;
+    }
   }
 
   // Offload blocking path resolution to a background thread.
@@ -210,41 +292,7 @@ void PlatformRuntimeComponentInstallerPolicy::ComponentReady(
   // blocking I/O which is disallowed on the UI thread.
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      base::BindOnce(
-          [](const base::Version& version,
-             const base::FilePath& install_dir) -> base::FilePath {
-            base::FilePath dll_path;
-#if BUILDFLAG(IS_WIN)
-            base::FilePath app_dir = installer::GetInstalledDirectory(
-                install_static::IsSystemInstall());
-            if (app_dir.empty()) {
-              return base::FilePath();
-            }
-            base::Version disk_version;
-            base::FilePath latest_dir =
-                InstallUtil::GetLatestInstalledComponentDir(
-                    app_dir,
-                    crx_file::id_util::GenerateIdFromHash(
-                        kPlatformRuntimePublicKeySHA256),
-                    &disk_version);
-            if (latest_dir.empty()) {
-              return base::FilePath();
-            }
-            dll_path = GetBinaryPath(latest_dir);
-            const base::Version& loaded_version =
-                disk_version.IsValid() ? disk_version : version;
-#else
-            dll_path = GetBinaryPath(install_dir);
-            const base::Version& loaded_version = version;
-#endif
-            if (!base::PathExists(dll_path)) {
-              return base::FilePath();
-            }
-            VLOG(1) << "Platform Runtime component ready, version "
-                    << loaded_version.GetString() << " in " << dll_path.value();
-            return dll_path;
-          },
-          version, install_dir),
+      base::BindOnce(&GetLibraryPath, version, install_dir),
       base::BindOnce([](const base::FilePath& dll_path) {
         if (dll_path.empty()) {
           return;
@@ -264,7 +312,7 @@ void PlatformRuntimeComponentInstallerPolicy::ComponentReady(
 
 base::FilePath PlatformRuntimeComponentInstallerPolicy::GetRelativeInstallDir()
     const {
-  return base::FilePath(FILE_PATH_LITERAL("PlatformRuntime"));
+  return base::FilePath(kPlatformRuntimeRelativeInstallDir);
 }
 
 void PlatformRuntimeComponentInstallerPolicy::GetHash(
@@ -279,6 +327,14 @@ std::string PlatformRuntimeComponentInstallerPolicy::GetName() const {
 update_client::InstallerAttributes
 PlatformRuntimeComponentInstallerPolicy::GetInstallerAttributes() const {
   return update_client::InstallerAttributes();
+}
+
+// static
+base::FilePath
+PlatformRuntimeComponentInstallerPolicy::GetLibraryPathForTesting(
+    const base::Version& version,
+    const base::FilePath& install_dir) {
+  return GetLibraryPath(version, install_dir);
 }
 
 // static
@@ -323,6 +379,13 @@ bool PlatformRuntimeComponentInstallerPolicy::ShouldTriggerInstallOrUpdate(
 
   if (!installed_version.IsValid()) {
     SetInstallTrigger(PlatformRuntimeInstallTrigger::kMissing);
+    return true;
+  }
+
+  // Only the copy bundled with the Chrome installer is available: replace it
+  // with the current version right away.
+  if (is_preinstalled_) {
+    SetInstallTrigger(PlatformRuntimeInstallTrigger::kPreinstalled);
     return true;
   }
 

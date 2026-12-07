@@ -750,7 +750,20 @@ chromium-metrics-reviews@google.com.
   <summary>
     Counts the different reasons/ways the platform runtime component got
     installed: either on startup due to being missing, or on startup due to
-    being stale, or via the background updater process.
+    being stale, or on startup because only the copy bundled with the Chrome
+    installer was available, or via the background updater process.
+  </summary>
+</histogram>
+
+<histogram name="ComponentUpdater.PlatformRuntime.LoadedFromPreinstall"
+    enum="Boolean" expires_after="2027-05-09">
+  <owner>quarz@chromium.org</owner>
+  <owner>src/chrome/browser/component_updater/OWNERS</owner>
+  <summary>
+    Records, each time the platform runtime component is ready and its library
+    is found, whether the library is the copy bundled with the Chrome installer
+    (true) or one installed by the component updater (false). Recorded on
+    Windows, at startup and after each component update.
   </summary>
 </histogram>
 
