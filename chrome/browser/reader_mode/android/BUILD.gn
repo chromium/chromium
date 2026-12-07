@@ -111,3 +111,68 @@ android_library("java") {
 
   resources_package = "org.chromium.chrome.browser.reader_mode"
 }
+
+robolectric_library("junit") {
+  resources_package = "org.chromium.chrome.browser.reader_mode"
+
+  sources = [
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeActionRateLimiterTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetCoordinatorTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetManagerTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeIphControllerTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeManagerTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeMetricsTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModePrefsViewUnitTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeServiceFactoryUnitTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonControllerTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/TabDistillabilityProviderTest.java",
+  ]
+
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
+
+  deps = [
+    ":java",
+    ":java_resources",
+    "//base:base_java",
+    "//base:base_java_test_support",
+    "//base:base_junit_test_support",
+    "//cc:cc_java",
+    "//chrome/browser/actor/android:java",
+    "//chrome/browser/browser_controls/android:java",
+    "//chrome/browser/flags:java",
+    "//chrome/browser/fullscreen/android:java",
+    "//chrome/browser/glic:public_java",
+    "//chrome/browser/preferences:java",
+    "//chrome/browser/preferences:pref_service_java",
+    "//chrome/browser/profiles/android:java",
+    "//chrome/browser/profiles/android:test_support_java",
+    "//chrome/browser/tab:java",
+    "//chrome/browser/ui/android/appmenu:java",
+    "//chrome/browser/ui/android/theme:java",
+    "//chrome/browser/ui/android/toolbar:adaptive_features_java",
+    "//chrome/browser/ui/android/toolbar:optional_button_java",
+    "//chrome/browser/ui/messages/android:java",
+    "//chrome/browser/user_education:java",
+    "//components/browser_ui/bottomsheet/android:factory_java",
+    "//components/browser_ui/bottomsheet/android:java",
+    "//components/browser_ui/bottomsheet/android:manager_java",
+    "//components/browser_ui/theme/android:java_resources",
+    "//components/messages/android:java",
+    "//components/prefs/android:java",
+    "//components/ukm/android:java",
+    "//components/user_prefs/android:java",
+    "//components/web_distiller/content/browser/android:web_distiller_content_java",
+    "//components/web_distiller/core/android:web_distiller_core_java",
+    "//components/web_distiller/core/mojom:mojom_java",
+    "//content/public/android:content_full_java",
+    "//content/public/test/android:content_java_test_support",
+    "//third_party/android_deps:material_design_java",
+    "//third_party/androidx:androidx_core_core_java",
+    "//third_party/androidx:androidx_test_core_java",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+    "//ui/android:ui_java",
+    "//url:gurl_junit_test_support",
+    "//url:url_java",
+  ]
+}

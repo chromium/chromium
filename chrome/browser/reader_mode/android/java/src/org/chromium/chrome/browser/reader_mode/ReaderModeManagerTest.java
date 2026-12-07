@@ -480,7 +480,7 @@ public class ReaderModeManagerTest {
                 .enqueueMessage(any(), any(), eq(MessageScopeType.NAVIGATION), anyBoolean());
 
         // Verify the histogram for fallback UI is NOT recorded when button gets shown.
-        var watcher =
+        HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords("CustomTab.AdaptiveToolbarButton.FallbackUi")
                         .build();
@@ -507,7 +507,7 @@ public class ReaderModeManagerTest {
                 .enqueueMessage(any(), any(), eq(MessageScopeType.NAVIGATION), anyBoolean());
 
         // Verify the histogram for fallback UI is NOT recorded when button gets shown.
-        var watcher =
+        HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords("CustomTab.AdaptiveToolbarButton.FallbackUi")
                         .build();
@@ -533,7 +533,7 @@ public class ReaderModeManagerTest {
                         any(), eq(mWebContents), eq(MessageScopeType.NAVIGATION), eq(false));
 
         // Verify the histogram for fallback UI is recorded when activating the reader mode page.
-        var watcher =
+        HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "CustomTab.AdaptiveToolbarButton.FallbackUi",
                         AdaptiveToolbarButtonVariant.READER_MODE);
@@ -562,7 +562,7 @@ public class ReaderModeManagerTest {
                         any(), eq(mWebContents), eq(MessageScopeType.NAVIGATION), eq(false));
 
         // Verify the histogram for fallback UI is recorded when activating the reader mode page.
-        var watcher =
+        HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "CustomTab.AdaptiveToolbarButton.FallbackUi",
                         AdaptiveToolbarButtonVariant.READER_MODE);
