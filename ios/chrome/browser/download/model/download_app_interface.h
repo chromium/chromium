@@ -24,6 +24,9 @@
 // Returns the number of files in the downloads directory.
 + (int)fileCountInDownloadsDirectory;
 
+// Returns the number of files currently scheduled for automatic deletion.
++ (int)scheduledAutoDeletionFileCount;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_DOWNLOAD_MODEL_DOWNLOAD_APP_INTERFACE_H_

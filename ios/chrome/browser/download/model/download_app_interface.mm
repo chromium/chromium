@@ -10,10 +10,15 @@
 #import "base/files/file_util.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/thread_pool.h"
 #import "base/threading/thread_restrictions.h"
+#import "base/values.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/download/model/download_directory_util.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 
 @implementation DownloadAppInterface
 
@@ -67,6 +72,14 @@
     }
   }
   return fileCount;
+}
+
++ (int)scheduledAutoDeletionFileCount {
+  return base::checked_cast<int>(
+      GetApplicationContext()
+          ->GetLocalState()
+          ->GetList(prefs::kDownloadAutoDeletionScheduledFiles)
+          .size());
 }
 
 @end

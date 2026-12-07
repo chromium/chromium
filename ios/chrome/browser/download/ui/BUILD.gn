@@ -63,6 +63,7 @@ source_set("eg2_tests") {
 
   sources = [
     "ar_quick_look_egtest.mm",
+    "auto_deletion_egtest.mm",
     "download_manager_egtest.mm",
     "pass_kit_egtest.mm",
     "safari_download_egtest.mm",
@@ -73,7 +74,9 @@ source_set("eg2_tests") {
     ":constants",
     ":features",
     ":test_util",
+    "//base",
     "//base:i18n",
+    "//base/test:test_support",
     "//components/enterprise/connectors/core:cloud_content_scanning_test_support",
     "//components/policy/core/common:common_constants",
     "//components/safe_browsing/core/common",
@@ -86,6 +89,7 @@ source_set("eg2_tests") {
     "//ios/chrome/browser/enterprise/connectors/analysis/test:eg_test_support+eg2",
     "//ios/chrome/browser/infobars/ui_bundled/banners:public",
     "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
+    "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/browser/shared/model/utils",
     "//ios/chrome/browser/shared/public/features",
