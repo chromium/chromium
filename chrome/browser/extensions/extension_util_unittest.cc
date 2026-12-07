@@ -53,6 +53,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chromeos/constants/pref_names.h"
+#endif
+
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
@@ -494,7 +498,7 @@ class ExtensionUtilIsolatedModeUnittest : public ExtensionServiceTestBase {
 // Verifies that syncing the Incognito pref while Isolated Mode is active
 // updates only the Incognito pref and does not reload the extension.
 TEST_F(ExtensionUtilIsolatedModeUnittest, SetIsIncognitoEnabledForSync) {
-  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_TRUE(util::IsIncognitoEnabled(extension_id(), profile()));
   EXPECT_FALSE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
 
   // Simulates update coming from sync.
@@ -502,7 +506,7 @@ TEST_F(ExtensionUtilIsolatedModeUnittest, SetIsIncognitoEnabledForSync) {
 
   // Only the incognito pref should be updated.
   EXPECT_TRUE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
-  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_TRUE(util::IsIncognitoEnabled(extension_id(), profile()));
   EXPECT_TRUE(
       ExtensionPrefs::Get(profile())->IsIncognitoEnabled(extension_id()));
   EXPECT_EQ(ExtensionPrefs::Get(profile())->GetIsolatedModeEnabledPref(
@@ -513,21 +517,21 @@ TEST_F(ExtensionUtilIsolatedModeUnittest, SetIsIncognitoEnabledForSync) {
             registry()->enabled_extensions().GetByID(extension_id()));
 }
 
-// Verifies that enabling Isolated Mode access while Isolated Mode is active
+// Verifies that disabling Isolated Mode access while Isolated Mode is active
 // updates only the Isolated Mode pref and reloads the extension.
 TEST_F(ExtensionUtilIsolatedModeUnittest, SetIsIncognitoEnabled) {
-  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_TRUE(util::IsIncognitoEnabled(extension_id(), profile()));
   EXPECT_FALSE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
 
-  // Simulates user enabling isolated mode in the extension settings page.
-  util::SetIsIncognitoEnabled(extension_id(), profile(), true);
+  // Simulates user disabling isolated mode in the extension settings page.
+  util::SetIsIncognitoEnabled(extension_id(), profile(), false);
 
   // Only the isolated mode pref should be updated.
-  EXPECT_TRUE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
   EXPECT_FALSE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
   EXPECT_EQ(ExtensionPrefs::Get(profile())->GetIsolatedModeEnabledPref(
                 extension_id()),
-            true);
+            false);
   EXPECT_FALSE(
       ExtensionPrefs::Get(profile())->IsIncognitoEnabled(extension_id()));
   // Pointers should differ as the extension was reloaded.
@@ -535,14 +539,34 @@ TEST_F(ExtensionUtilIsolatedModeUnittest, SetIsIncognitoEnabled) {
             registry()->enabled_extensions().GetByID(extension_id()));
 }
 
-// Verifies that `util::IsIsolatedModePrefEnabled()` falls back to the default
-// (true for force-installed extensions, false otherwise) when the preference is
-// unset, and returns the stored preference once set.
-TEST_F(ExtensionUtilIsolatedModeUnittest, IsIsolatedModePrefEnabled) {
-  // User-installed extensions are not enabled by default.
-  EXPECT_FALSE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+// Verifies that when `IsolatedModeUserInstalledExtensionsSettings` is
+// `kDisabledByDefault`, a user-installed extension starts disabled in Isolated
+// Mode and can be enabled via `SetIsIncognitoEnabled()`, without affecting
+// `IsIncognitoEnabledForSync()`.
+TEST_F(ExtensionUtilIsolatedModeUnittest,
+       SetIsIncognitoEnabled_UserInstalledDisabledByDefault) {
+  // With `kDisabledByDefault`, the extension starts disabled in Isolated Mode.
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kDisabledByDefault)));
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_FALSE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
 
-  // Policy-recommended extensions are not enabled by default.
+  // Enabling the extension updates Isolated Mode without affecting sync.
+  util::SetIsIncognitoEnabled(extension_id(), profile(), true);
+  EXPECT_TRUE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_FALSE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
+}
+
+// Verifies that `util::IsIsolatedModePrefEnabled()` defaults to true across
+// installation modes when no policy or per-extension preference is set, and
+// returns the stored preference once set.
+TEST_F(ExtensionUtilIsolatedModeUnittest, IsIsolatedModePrefEnabled) {
+  // User-installed extensions are enabled by default.
+  EXPECT_TRUE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+
+  // Policy-recommended extensions are enabled by default.
   {
     ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
         pref_updater(testing_pref_service());
@@ -550,7 +574,7 @@ TEST_F(ExtensionUtilIsolatedModeUnittest, IsIsolatedModePrefEnabled) {
         extension_id(), extension_urls::kChromeWebstoreUpdateURL,
         /*forced=*/false);
   }
-  EXPECT_FALSE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+  EXPECT_TRUE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
 
   // Force-installed extensions are enabled by default.
   {
@@ -567,6 +591,59 @@ TEST_F(ExtensionUtilIsolatedModeUnittest, IsIsolatedModePrefEnabled) {
                                                            false);
   EXPECT_FALSE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
 
+  ExtensionPrefs::Get(profile())->SetIsIsolatedModeEnabled(extension_id(),
+                                                           true);
+  EXPECT_TRUE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+}
+
+// Verifies that `util::IsIsolatedModePrefEnabled()` applies
+// `IsolatedModeUserInstalledExtensionsSettings` to user-installed and
+// recommended extensions, does not apply it to force-installed extensions, and
+// prioritizes stored preferences over the policy default.
+TEST_F(ExtensionUtilIsolatedModeUnittest,
+       IsIsolatedModePrefEnabled_UserInstalledPolicy) {
+  // User-installed extensions follow
+  // `IsolatedModeUserInstalledExtensionsSettings`.
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault)));
+  EXPECT_TRUE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kBlocked)));
+  EXPECT_FALSE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kDisabledByDefault)));
+  EXPECT_FALSE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+
+  // Force-installed extensions remain enabled by default under
+  // `kDisabledByDefault`.
+  {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(testing_pref_service());
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        extension_id(), extension_urls::kChromeWebstoreUpdateURL,
+        /*forced=*/true);
+  }
+  EXPECT_TRUE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+
+  // Policy-recommended extensions follow `kDisabledByDefault`.
+  {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(testing_pref_service());
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        extension_id(), extension_urls::kChromeWebstoreUpdateURL,
+        /*forced=*/false);
+  }
+  EXPECT_FALSE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
+
+  // A stored preference takes precedence over `kDisabledByDefault`.
   ExtensionPrefs::Get(profile())->SetIsIsolatedModeEnabled(extension_id(),
                                                            true);
   EXPECT_TRUE(util::IsIsolatedModePrefEnabled(extension_id(), profile()));
@@ -701,5 +778,97 @@ TEST_F(ExtensionUtilMustRemainIsolatedModeEnabledUnittest,
   EXPECT_FALSE(prefs->IsIncognitoEnabled(extension_id()));
   EXPECT_EQ(prefs->GetIsolatedModeEnabledPref(extension_id()), std::nullopt);
 }
+
+class ExtensionUtilMustRemainIsolatedModeDisabledUnittest
+    : public ExtensionUtilIsolatedModeUnittest {
+ public:
+  void TearDown() override {
+    ExtensionSystem::Get(profile())->management_policy()->UnregisterProvider(
+        &policy_provider_);
+    ExtensionUtilIsolatedModeUnittest::TearDown();
+  }
+
+ protected:
+  void RegisterPolicyProviders() override {
+    ExtensionSystem::Get(profile())->management_policy()->RegisterProvider(
+        &policy_provider_);
+  }
+
+ private:
+  TestManagementPolicyProvider policy_provider_{
+      TestManagementPolicyProvider::MUST_REMAIN_ISOLATED_MODE_DISABLED};
+};
+
+// Verifies that when Enterprise Isolated Mode is enabled and the extension must
+// remain disabled in Isolated Mode, IsIncognitoEnabled returns false even if
+// the stored isolated_mode pref is true, and ExtensionPrefValueMap reflects the
+// disabled state on load.
+TEST_F(ExtensionUtilMustRemainIsolatedModeDisabledUnittest,
+       IsIncognitoEnabled) {
+  ExtensionPrefs* prefs = ExtensionPrefs::Get(profile());
+  ASSERT_EQ(prefs->GetIsolatedModeEnabledPref(extension_id()), std::nullopt);
+
+  // The extension should start disabled in Isolated Mode and
+  // ExtensionPrefValueMap.
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_FALSE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
+  EXPECT_FALSE(ExtensionPrefValueMapFactory::GetForBrowserContext(profile())
+                   ->CanExtensionControlPref(extension_id(), "some_pref",
+                                             /*incognito=*/true));
+
+  // Even when the stored isolated_mode pref is true, it remains disabled.
+  prefs->SetIsIsolatedModeEnabled(extension_id(), true);
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+}
+
+// Verifies that when Enterprise Isolated Mode is enabled and the extension must
+// remain disabled in Isolated Mode, SetIsIncognitoEnabled is a no-op while
+// SetIsIncognitoEnabledForSync still updates the incognito pref.
+TEST_F(ExtensionUtilMustRemainIsolatedModeDisabledUnittest,
+       SetIsIncognitoEnabled) {
+  ExtensionPrefs* prefs = ExtensionPrefs::Get(profile());
+  ASSERT_EQ(prefs->GetIsolatedModeEnabledPref(extension_id()), std::nullopt);
+
+  // Attempt to enable the extension in Isolated Mode when the stored pref is
+  // unset; the pref should remain unset and the extension should not reload.
+  util::SetIsIncognitoEnabled(extension_id(), profile(), true);
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_EQ(prefs->GetIsolatedModeEnabledPref(extension_id()), std::nullopt);
+  EXPECT_EQ(extension(),
+            registry()->enabled_extensions().GetByID(extension_id()));
+
+  // Set the stored isolated_mode pref to true and attempt to disable the
+  // extension; the stored pref should be preserved and no reload should occur.
+  prefs->SetIsIsolatedModeEnabled(extension_id(), true);
+  util::SetIsIncognitoEnabled(extension_id(), profile(), false);
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_EQ(prefs->GetIsolatedModeEnabledPref(extension_id()), true);
+  EXPECT_EQ(extension(),
+            registry()->enabled_extensions().GetByID(extension_id()));
+
+  // Syncing the incognito pref should still update it while Isolated Mode
+  // remains disabled.
+  util::SetIsIncognitoEnabledForSync(extension_id(), profile(), true);
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+  EXPECT_TRUE(util::IsIncognitoEnabledForSync(extension_id(), profile()));
+  EXPECT_TRUE(prefs->IsIncognitoEnabled(extension_id()));
+  EXPECT_EQ(prefs->GetIsolatedModeEnabledPref(extension_id()), true);
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Verifies that captive portal signin profiles keep extensions enabled even
+// when MustRemainIsolatedModeDisabled is active.
+TEST_F(ExtensionUtilMustRemainIsolatedModeDisabledUnittest,
+       CaptivePortalSignin) {
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension(), profile()));
+  EXPECT_FALSE(util::IsIncognitoEnabled(extension_id(), profile()));
+
+  testing_pref_service()->SetBoolean(chromeos::prefs::kCaptivePortalSignin,
+                                     true);
+
+  EXPECT_TRUE(util::IsIncognitoEnabled(extension(), profile()));
+  EXPECT_TRUE(util::IsIncognitoEnabled(extension_id(), profile()));
+}
+#endif
 
 }  // namespace extensions

@@ -34,6 +34,12 @@ enum class IsolatedModeForceInstalledExtensionsSetting {
   kMaxValue = kEnabledByDefault,
 };
 
+// Returns the policy setting controlling user-installed extension behavior in
+// Enterprise Isolated Mode. Returns `kEnabledByDefault` if the preference is
+// unset or not managed by policy.
+IsolatedModeUserInstalledExtensionsSetting
+GetIsolatedModeUserInstalledExtensionsSetting(content::BrowserContext* context);
+
 // Returns the policy setting controlling force-installed extension behavior in
 // Enterprise Isolated Mode. Returns `kAlwaysEnabled` if the preference is unset
 // or not managed by policy.

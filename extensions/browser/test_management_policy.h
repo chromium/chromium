@@ -23,6 +23,7 @@ class TestManagementPolicyProvider : public ManagementPolicy::Provider {
     MUST_REMAIN_DISABLED = 1 << 3,
     MUST_REMAIN_INSTALLED = 1 << 4,
     MUST_REMAIN_ISOLATED_MODE_ENABLED = 1 << 5,
+    MUST_REMAIN_ISOLATED_MODE_DISABLED = 1 << 6,
   };
 
   static std::string expected_error() {
@@ -59,6 +60,9 @@ class TestManagementPolicyProvider : public ManagementPolicy::Provider {
   bool MustRemainIsolatedModeEnabled(const Extension* extension,
                                      std::u16string* error) const override;
 
+  bool MustRemainIsolatedModeDisabled(const Extension* extension,
+                                      std::u16string* error) const override;
+
  private:
   bool may_load_;
   bool may_modify_status_;
@@ -66,6 +70,7 @@ class TestManagementPolicyProvider : public ManagementPolicy::Provider {
   bool must_remain_disabled_;
   bool must_remain_installed_;
   bool must_remain_isolated_mode_enabled_;
+  bool must_remain_isolated_mode_disabled_;
   disable_reason::DisableReason disable_reason_;
 
   std::u16string error_message_;

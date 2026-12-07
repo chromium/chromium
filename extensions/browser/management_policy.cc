@@ -120,6 +120,12 @@ bool ManagementPolicy::Provider::MustRemainIsolatedModeEnabled(
   return false;
 }
 
+bool ManagementPolicy::Provider::MustRemainIsolatedModeDisabled(
+    const Extension* extension,
+    std::u16string* error) const {
+  return false;
+}
+
 void ManagementPolicy::RegisterProvider(Provider* provider) {
   providers_.insert(provider);
 }
@@ -224,6 +230,13 @@ bool ManagementPolicy::MustRemainIsolatedModeEnabled(
     const Extension* extension) const {
   return ApplyToProviderList(&Provider::MustRemainIsolatedModeEnabled,
                              "Disabling in Isolated Mode", false, extension,
+                             /*error=*/nullptr);
+}
+
+bool ManagementPolicy::MustRemainIsolatedModeDisabled(
+    const Extension* extension) const {
+  return ApplyToProviderList(&Provider::MustRemainIsolatedModeDisabled,
+                             "Enabling in Isolated Mode", false, extension,
                              /*error=*/nullptr);
 }
 

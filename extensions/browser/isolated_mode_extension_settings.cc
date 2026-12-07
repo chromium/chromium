@@ -11,6 +11,20 @@
 
 namespace extensions {
 
+IsolatedModeUserInstalledExtensionsSetting
+GetIsolatedModeUserInstalledExtensionsSetting(
+    content::BrowserContext* context) {
+  const PrefService* prefs = user_prefs::UserPrefs::Get(context);
+  if (!prefs ||
+      !prefs->IsManagedPreference(
+          pref_names::kIsolatedModeUserInstalledExtensionsSettings)) {
+    return IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault;
+  }
+  return static_cast<IsolatedModeUserInstalledExtensionsSetting>(
+      prefs->GetInteger(
+          pref_names::kIsolatedModeUserInstalledExtensionsSettings));
+}
+
 IsolatedModeForceInstalledExtensionsSetting
 GetIsolatedModeForceInstalledExtensionsSetting(
     content::BrowserContext* context) {

@@ -27,6 +27,8 @@ class ManagementPolicyTest : public testing::Test {
         TestProvider::MUST_REMAIN_INSTALLED);
     must_remain_isolated_mode_enabled_.SetProhibitedActions(
         TestProvider::MUST_REMAIN_ISOLATED_MODE_ENABLED);
+    must_remain_isolated_mode_disabled_.SetProhibitedActions(
+        TestProvider::MUST_REMAIN_ISOLATED_MODE_DISABLED);
     restrict_all_.SetProhibitedActions(TestProvider::PROHIBIT_MODIFY_STATUS |
                                        TestProvider::PROHIBIT_LOAD |
                                        TestProvider::MUST_REMAIN_ENABLED);
@@ -42,6 +44,7 @@ class ManagementPolicyTest : public testing::Test {
   TestProvider must_remain_disabled_;
   TestProvider must_remain_installed_;
   TestProvider must_remain_isolated_mode_enabled_;
+  TestProvider must_remain_isolated_mode_disabled_;
   TestProvider restrict_all_;
 };
 
@@ -222,6 +225,27 @@ TEST_F(ManagementPolicyTest, MustRemainIsolatedModeEnabled) {
   // Remove the restriction.
   policy_.UnregisterProvider(&must_remain_isolated_mode_enabled_);
   EXPECT_FALSE(policy_.MustRemainIsolatedModeEnabled(nullptr));
+}
+
+TEST_F(ManagementPolicyTest, MustRemainIsolatedModeDisabled) {
+  // No providers registered.
+  EXPECT_FALSE(policy_.MustRemainIsolatedModeDisabled(nullptr));
+
+  // One provider, no relevant restriction.
+  policy_.RegisterProvider(&allow_all_);
+  EXPECT_FALSE(policy_.MustRemainIsolatedModeDisabled(nullptr));
+
+  // Two providers, no relevant restrictions.
+  policy_.RegisterProvider(&no_modify_status_);
+  EXPECT_FALSE(policy_.MustRemainIsolatedModeDisabled(nullptr));
+
+  // Three providers, one with a relevant restriction.
+  policy_.RegisterProvider(&must_remain_isolated_mode_disabled_);
+  EXPECT_TRUE(policy_.MustRemainIsolatedModeDisabled(nullptr));
+
+  // Remove the restriction.
+  policy_.UnregisterProvider(&must_remain_isolated_mode_disabled_);
+  EXPECT_FALSE(policy_.MustRemainIsolatedModeDisabled(nullptr));
 }
 
 // Tests error handling in the ManagementPolicy.

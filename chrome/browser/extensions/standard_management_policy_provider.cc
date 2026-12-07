@@ -353,6 +353,24 @@ bool StandardManagementPolicyProvider::MustRemainIsolatedModeEnabled(
          ManagedInstallationMode::kForced;
 }
 
+bool StandardManagementPolicyProvider::MustRemainIsolatedModeDisabled(
+    const Extension* extension,
+    std::u16string* error) const {
+  if (!util::CanBeIncognitoEnabled(extension) ||
+      util::IsAlwaysIncognitoEnabled(extension)) {
+    return false;
+  }
+  if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
+    return false;
+  }
+  if (GetIsolatedModeUserInstalledExtensionsSetting(profile_) !=
+      IsolatedModeUserInstalledExtensionsSetting::kBlocked) {
+    return false;
+  }
+  return settings_->GetInstallationMode(extension) !=
+         ManagedInstallationMode::kForced;
+}
+
 std::u16string StandardManagementPolicyProvider::GetLoadErrorMessage(
     const extensions::Extension* extension) const {
   return l10n_util::GetStringFUTF16(

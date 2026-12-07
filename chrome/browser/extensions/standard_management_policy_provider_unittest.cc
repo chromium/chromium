@@ -633,4 +633,76 @@ TEST_P(StandardManagementPolicyProviderIsolatedModeTest,
       provider_.MustRemainIsolatedModeEnabled(forced_extension.get(), nullptr));
 }
 
+// Tests that when `IsolatedModeUserInstalledExtensionsSettings` is set to
+// `kBlocked`, incognito-capable non-force-installed extensions (excluding
+// component extensions) must remain disabled in Enterprise Isolated Mode.
+TEST_P(StandardManagementPolicyProviderIsolatedModeTest,
+       MustRemainIsolatedModeDisabled) {
+  auto forced_extension =
+      ExtensionBuilder("forced")
+          .SetLocation(ManifestLocation::kExternalPolicyDownload)
+          .Build();
+  auto recommended_extension =
+      ExtensionBuilder("recommended")
+          .SetLocation(ManifestLocation::kExternalPrefDownload)
+          .Build();
+  auto internal_extension = ExtensionBuilder("internal")
+                                .SetLocation(ManifestLocation::kInternal)
+                                .Build();
+  auto component_extension = ExtensionBuilder("component")
+                                 .SetLocation(ManifestLocation::kComponent)
+                                 .Build();
+  auto not_allowed_internal_extension =
+      ExtensionBuilder("not_allowed")
+          .SetLocation(ManifestLocation::kInternal)
+          .SetManifestKey("incognito", "not_allowed")
+          .Build();
+
+  {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(profile_.GetTestingPrefService());
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        forced_extension->id(), extension_urls::kChromeWebstoreUpdateURL,
+        /*forced=*/true);
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        recommended_extension->id(), extension_urls::kChromeWebstoreUpdateURL,
+        /*forced=*/false);
+  }
+
+  // Unset (`kEnabledByDefault`) and `kDisabledByDefault` do not lock
+  // extensions as disabled.
+  EXPECT_FALSE(provider_.MustRemainIsolatedModeDisabled(
+      internal_extension.get(), nullptr));
+  EXPECT_FALSE(provider_.MustRemainIsolatedModeDisabled(
+      recommended_extension.get(), nullptr));
+
+  profile_.GetTestingPrefService()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kDisabledByDefault)));
+  EXPECT_FALSE(provider_.MustRemainIsolatedModeDisabled(
+      internal_extension.get(), nullptr));
+  EXPECT_FALSE(provider_.MustRemainIsolatedModeDisabled(
+      recommended_extension.get(), nullptr));
+
+  // `kBlocked` locks non-force-installed, incognito-capable extensions
+  // (excluding component extensions) as disabled when Isolated Mode is active.
+  profile_.GetTestingPrefService()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kBlocked)));
+  EXPECT_EQ(provider_.MustRemainIsolatedModeDisabled(internal_extension.get(),
+                                                     nullptr),
+            IsIsolatedMode());
+  EXPECT_EQ(provider_.MustRemainIsolatedModeDisabled(
+                recommended_extension.get(), nullptr),
+            IsIsolatedMode());
+  EXPECT_FALSE(provider_.MustRemainIsolatedModeDisabled(forced_extension.get(),
+                                                        nullptr));
+  EXPECT_FALSE(provider_.MustRemainIsolatedModeDisabled(
+      component_extension.get(), nullptr));
+  EXPECT_FALSE(provider_.MustRemainIsolatedModeDisabled(
+      not_allowed_internal_extension.get(), nullptr));
+}
+
 }  // namespace extensions

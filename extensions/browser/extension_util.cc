@@ -30,6 +30,7 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/extensions_browser_client.h"
+#include "extensions/browser/isolated_mode_extension_settings.h"
 #include "extensions/browser/managed_installation_mode.h"
 #include "extensions/browser/management_policy.h"
 #include "extensions/browser/process_manager.h"
@@ -77,6 +78,21 @@ bool IsSigninProfileTestExtensionOnTestImage(const Extension* extension) {
   base::SysInfo::CrashIfChromeOSNonTestImage();
   return true;
 }
+
+bool IsCaptivePortalSignin(content::BrowserContext* context) {
+  // An OTR Profile is used for captive portal signin to hide PII from
+  // captive portals (which require HTTP redirects to function).
+  // However, for captive portal signin we do not want want to disable
+  // extensions by default. (Proxies are explicitly disabled elsewhere).
+  // See b/261727502 for details.
+  PrefService* prefs = user_prefs::UserPrefs::Get(context);
+  if (!prefs) {
+    return false;
+  }
+  const PrefService::Preference* captive_portal_pref =
+      prefs->FindPreference(chromeos::prefs::kCaptivePortalSignin);
+  return captive_portal_pref && captive_portal_pref->GetValue()->GetBool();
+}
 #endif
 
 // Returns `true` if `extension` was installed from the webstore, otherwise
@@ -101,10 +117,8 @@ bool IsEnabledInIsolatedModeByDefault(const ExtensionId& extension_id,
           ManagedInstallationMode::kForced) {
     return true;
   }
-  // TODO(crbug.com/572802941): Respect the
-  // IsolatedModeUserInstalledExtensionsSettings policy for non-force-installed
-  // extensions.
-  return false;
+  return GetIsolatedModeUserInstalledExtensionsSetting(context) ==
+         IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault;
 }
 
 // Handles logic that only requires the ExtensionId and the BrowserContext.
@@ -113,18 +127,8 @@ bool IsIncognitoEnabledForIdAndContext(const ExtensionId& extension_id,
                                        content::BrowserContext* context,
                                        bool isolated_mode) {
 #if BUILDFLAG(IS_CHROMEOS)
-  // An OTR Profile is used for captive portal signin to hide PII from
-  // captive portals (which require HTTP redirects to function).
-  // However, for captive portal signin we do not want want to disable
-  // extensions by default. (Proxies are explicitly disabled elsewhere).
-  // See b/261727502 for details.
-  PrefService* prefs = user_prefs::UserPrefs::Get(context);
-  if (prefs) {
-    const PrefService::Preference* captive_portal_pref =
-        prefs->FindPreference(chromeos::prefs::kCaptivePortalSignin);
-    if (captive_portal_pref && captive_portal_pref->GetValue()->GetBool()) {
-      return true;
-    }
+  if (IsCaptivePortalSignin(context)) {
+    return true;
   }
 #endif
 
@@ -138,24 +142,23 @@ bool IsIncognitoEnabledForIdAndContext(const ExtensionId& extension_id,
 bool IsIncognitoEnabledImpl(const Extension* extension,
                             content::BrowserContext* context,
                             bool isolated_mode) {
-  if (extension) {
-    if (!CanBeIncognitoEnabled(extension)) {
+  CHECK(extension);
+  if (!CanBeIncognitoEnabled(extension)) {
+    return false;
+  }
+  if (IsAlwaysIncognitoEnabled(extension)) {
+    return true;
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (IsCaptivePortalSignin(context)) {
+    return true;
+  }
+#endif
+  if (isolated_mode) {
+    if (MustRemainIsolatedModeDisabled(extension, context)) {
       return false;
     }
-    // If this is an existing component extension we always allow it to
-    // work in incognito mode.
-    if (Manifest::IsComponentLocation(extension->location())) {
-      return true;
-    }
-    if (extension->is_login_screen_extension()) {
-      return true;
-    }
-#if BUILDFLAG(IS_CHROMEOS)
-    if (IsSigninProfileTestExtensionOnTestImage(extension)) {
-      return true;
-    }
-#endif
-    if (isolated_mode && MustRemainIsolatedModeEnabled(extension, context)) {
+    if (MustRemainIsolatedModeEnabled(extension, context)) {
       return true;
     }
   }
@@ -188,6 +191,26 @@ bool CanBeIncognitoEnabled(const Extension* extension) {
           extension->location() == mojom::ManifestLocation::kComponent);
 }
 
+bool IsAlwaysIncognitoEnabled(const Extension* extension) {
+  if (!CanBeIncognitoEnabled(extension)) {
+    return false;
+  }
+  // If this is an existing component extension we always allow it to
+  // work in incognito mode.
+  if (Manifest::IsComponentLocation(extension->location())) {
+    return true;
+  }
+  if (extension->is_login_screen_extension()) {
+    return true;
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (IsSigninProfileTestExtensionOnTestImage(extension)) {
+    return true;
+  }
+#endif
+  return false;
+}
+
 bool IsIncognitoEnabled(const Extension* extension,
                         content::BrowserContext* context) {
   return IsIncognitoEnabledImpl(
@@ -217,6 +240,17 @@ bool MustRemainIsolatedModeEnabled(const Extension* extension,
   }
 
   return extension_system->management_policy()->MustRemainIsolatedModeEnabled(
+      extension);
+}
+
+bool MustRemainIsolatedModeDisabled(const Extension* extension,
+                                    content::BrowserContext* context) {
+  auto* extension_system = ExtensionSystem::Get(context);
+  if (!extension_system) {
+    return false;
+  }
+
+  return extension_system->management_policy()->MustRemainIsolatedModeDisabled(
       extension);
 }
 

@@ -72,6 +72,56 @@ TEST_F(IsolatedModeExtensionSettingsTest, IgnoresUserPref) {
             IsolatedModeForceInstalledExtensionsSetting::kAlwaysEnabled);
 }
 
+// Verifies that the user-installed setting defaults to `kEnabledByDefault`
+// when the preference is unset.
+TEST_F(IsolatedModeExtensionSettingsTest,
+       UserInstalledDefaultsToEnabledByDefaultWhenUnset) {
+  EXPECT_EQ(GetIsolatedModeUserInstalledExtensionsSetting(&browser_context_),
+            IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault);
+}
+
+// Verifies that managed policy values for user-installed extensions are
+// respected and removing the managed preference falls back to
+// `kEnabledByDefault`.
+TEST_F(IsolatedModeExtensionSettingsTest, UserInstalledRespectsManagedPref) {
+  pref_service_.SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault)));
+  EXPECT_EQ(GetIsolatedModeUserInstalledExtensionsSetting(&browser_context_),
+            IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault);
+
+  pref_service_.SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kDisabledByDefault)));
+  EXPECT_EQ(GetIsolatedModeUserInstalledExtensionsSetting(&browser_context_),
+            IsolatedModeUserInstalledExtensionsSetting::kDisabledByDefault);
+
+  pref_service_.SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kBlocked)));
+  EXPECT_EQ(GetIsolatedModeUserInstalledExtensionsSetting(&browser_context_),
+            IsolatedModeUserInstalledExtensionsSetting::kBlocked);
+
+  pref_service_.RemoveManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings);
+  EXPECT_EQ(GetIsolatedModeUserInstalledExtensionsSetting(&browser_context_),
+            IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault);
+}
+
+// Verifies that an unmanaged user preference for user-installed extensions is
+// ignored and falls back to `kEnabledByDefault`.
+TEST_F(IsolatedModeExtensionSettingsTest, UserInstalledIgnoresUserPref) {
+  pref_service_.SetUserPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kBlocked)));
+  EXPECT_EQ(GetIsolatedModeUserInstalledExtensionsSetting(&browser_context_),
+            IsolatedModeUserInstalledExtensionsSetting::kEnabledByDefault);
+}
+
 }  // namespace
 
 }  // namespace extensions

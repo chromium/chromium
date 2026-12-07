@@ -156,7 +156,8 @@ void SetIsIncognitoEnabledImpl(const ExtensionId& extension_id,
     if (!util::CanBeIncognitoEnabled(extension)) {
       return;
     }
-    if (isolated_mode && MustRemainIsolatedModeEnabled(extension, context)) {
+    if (isolated_mode && (MustRemainIsolatedModeEnabled(extension, context) ||
+                          MustRemainIsolatedModeDisabled(extension, context))) {
       return;
     }
 

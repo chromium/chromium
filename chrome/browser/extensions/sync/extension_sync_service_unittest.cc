@@ -1251,7 +1251,8 @@ TEST_P(ExtensionSyncServiceIsolatedModeTest, ProcessSyncDataSettings) {
 
   InstallCRX(data_dir().AppendASCII("good.crx"), INSTALL_NEW);
   EXPECT_TRUE(registrar()->IsExtensionEnabled(kGoodCrx));
-  EXPECT_FALSE(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()));
+  EXPECT_EQ(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()),
+            IsIsolatedMode());
   EXPECT_FALSE(
       extensions::util::IsIncognitoEnabledForSync(kGoodCrx, profile()));
 
@@ -1268,7 +1269,8 @@ TEST_P(ExtensionSyncServiceIsolatedModeTest, ProcessSyncDataSettings) {
 
     extension_sync_service()->ProcessSyncChanges(FROM_HERE, list);
     EXPECT_FALSE(registrar()->IsExtensionEnabled(kGoodCrx));
-    EXPECT_FALSE(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()));
+    EXPECT_EQ(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()),
+              IsIsolatedMode());
     EXPECT_FALSE(
         extensions::util::IsIncognitoEnabledForSync(kGoodCrx, profile()));
   }
@@ -1282,10 +1284,12 @@ TEST_P(ExtensionSyncServiceIsolatedModeTest, ProcessSyncDataSettings) {
 
     extension_sync_service()->ProcessSyncChanges(FROM_HERE, list);
     EXPECT_TRUE(registrar()->IsExtensionEnabled(kGoodCrx));
-    EXPECT_EQ(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()),
-              !IsIsolatedMode());
+    EXPECT_TRUE(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()));
     EXPECT_TRUE(
         extensions::util::IsIncognitoEnabledForSync(kGoodCrx, profile()));
+    EXPECT_EQ(extensions::ExtensionPrefs::Get(profile())
+                  ->GetIsolatedModeEnabledPref(kGoodCrx),
+              std::nullopt);
   }
 
   {
@@ -1297,10 +1301,12 @@ TEST_P(ExtensionSyncServiceIsolatedModeTest, ProcessSyncDataSettings) {
 
     extension_sync_service()->ProcessSyncChanges(FROM_HERE, list);
     EXPECT_FALSE(registrar()->IsExtensionEnabled(kGoodCrx));
-    EXPECT_EQ(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()),
-              !IsIsolatedMode());
+    EXPECT_TRUE(extensions::util::IsIncognitoEnabled(kGoodCrx, profile()));
     EXPECT_TRUE(
         extensions::util::IsIncognitoEnabledForSync(kGoodCrx, profile()));
+    EXPECT_EQ(extensions::ExtensionPrefs::Get(profile())
+                  ->GetIsolatedModeEnabledPref(kGoodCrx),
+              std::nullopt);
   }
 
   {

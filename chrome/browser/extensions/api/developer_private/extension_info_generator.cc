@@ -740,7 +740,8 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
   info.incognito_access.is_active =
       util::IsIncognitoEnabled(&extension, browser_context_);
   info.isolated_mode_access_controlled_by_policy =
-      management_policy->MustRemainIsolatedModeEnabled(&extension);
+      management_policy->MustRemainIsolatedModeEnabled(&extension) ||
+      management_policy->MustRemainIsolatedModeDisabled(&extension);
 #if BUILDFLAG(IS_CHROMEOS)
   // TODO(crbug.com/573504328): Add isolated mode support.
   info.incognito_access_pending_change =

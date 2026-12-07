@@ -1836,8 +1836,9 @@ TEST_P(ExtensionInfoGeneratorIsolatedModeUnitTest,
   EXPECT_FALSE(info->isolated_mode_access_controlled_by_policy);
 }
 
-// Tests that an internal extension defaults to inactive in both Incognito and
-// Isolated Mode and is not marked as controlled by policy.
+// Tests that an internal extension defaults to active in Isolated Mode (under
+// the default `kEnabledByDefault` policy) and inactive in Incognito, and is not
+// marked as controlled by policy.
 TEST_P(ExtensionInfoGeneratorIsolatedModeUnitTest, InternalExtension) {
   const scoped_refptr<const Extension> internal_extension =
       ExtensionBuilder("internal")
@@ -1848,7 +1849,7 @@ TEST_P(ExtensionInfoGeneratorIsolatedModeUnitTest, InternalExtension) {
   std::unique_ptr<developer::ExtensionInfo> info =
       GenerateExtensionInfo(internal_extension->id());
   ASSERT_TRUE(info);
-  EXPECT_FALSE(info->incognito_access.is_active);
+  EXPECT_EQ(info->incognito_access.is_active, IsIsolatedMode());
   EXPECT_FALSE(info->isolated_mode_access_controlled_by_policy);
 }
 
@@ -1906,6 +1907,61 @@ TEST_P(ExtensionInfoGeneratorIsolatedModeUnitTest,
   ASSERT_TRUE(forced_info);
   EXPECT_FALSE(forced_info->incognito_access.is_active);
   EXPECT_FALSE(forced_info->isolated_mode_access_controlled_by_policy);
+}
+
+// Tests that when `IsolatedModeUserInstalledExtensionsSettings` is set to
+// `kDisabledByDefault`, user-installed extensions default to inactive in
+// Enterprise Isolated Mode, can be enabled by the user, and are not marked as
+// controlled by policy.
+TEST_P(ExtensionInfoGeneratorIsolatedModeUnitTest,
+       IsolatedModeUserInstalledExtensionsSettingsDisabledByDefault) {
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kDisabledByDefault)));
+
+  const scoped_refptr<const Extension> internal_extension =
+      ExtensionBuilder("internal")
+          .SetLocation(ManifestLocation::kInternal)
+          .Build();
+  registrar()->AddExtension(internal_extension.get());
+
+  std::unique_ptr<developer::ExtensionInfo> info =
+      GenerateExtensionInfo(internal_extension->id());
+  ASSERT_TRUE(info);
+  EXPECT_FALSE(info->incognito_access.is_active);
+  EXPECT_FALSE(info->isolated_mode_access_controlled_by_policy);
+
+  SetIsIncognitoEnabledPref(internal_extension->id(), true);
+  info = GenerateExtensionInfo(internal_extension->id());
+  ASSERT_TRUE(info);
+  EXPECT_TRUE(info->incognito_access.is_active);
+  EXPECT_FALSE(info->isolated_mode_access_controlled_by_policy);
+}
+
+// Tests that when `IsolatedModeUserInstalledExtensionsSettings` is set to
+// `kBlocked`, user-installed extensions are inactive and locked by policy in
+// Enterprise Isolated Mode even if the stored pref is true.
+TEST_P(ExtensionInfoGeneratorIsolatedModeUnitTest,
+       IsolatedModeUserInstalledExtensionsSettingsBlocked) {
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kBlocked)));
+
+  const scoped_refptr<const Extension> internal_extension =
+      ExtensionBuilder("internal")
+          .SetLocation(ManifestLocation::kInternal)
+          .Build();
+  registrar()->AddExtension(internal_extension.get());
+  SetIsIncognitoEnabledPref(internal_extension->id(), true);
+
+  std::unique_ptr<developer::ExtensionInfo> internal_info =
+      GenerateExtensionInfo(internal_extension->id());
+  ASSERT_TRUE(internal_info);
+  EXPECT_EQ(internal_info->incognito_access.is_active, !IsIsolatedMode());
+  EXPECT_EQ(internal_info->isolated_mode_access_controlled_by_policy,
+            IsIsolatedMode());
 }
 
 }  // namespace extensions

@@ -8,6 +8,7 @@
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "build/android_buildflags.h"
+#include "build/build_config.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
@@ -25,6 +26,10 @@
 #include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "extensions/common/constants.h"
+#endif
 
 namespace extensions {
 namespace {
@@ -202,6 +207,58 @@ TEST_F(ExtensionsTest, GetURLForExtensionPermissionCheck_Subframe) {
   // of the failed child navigation target URL.
   EXPECT_TRUE(
       util::GetURLForExtensionPermissionCheck(error_child_rfh).is_empty());
+}
+
+TEST(ExtensionUtilTest, IsAlwaysIncognitoEnabled) {
+  scoped_refptr<const Extension> internal_extension =
+      ExtensionBuilder("internal")
+          .SetLocation(mojom::ManifestLocation::kInternal)
+          .Build();
+  EXPECT_FALSE(util::IsAlwaysIncognitoEnabled(internal_extension.get()));
+
+  scoped_refptr<const Extension> policy_extension =
+      ExtensionBuilder("policy")
+          .SetLocation(mojom::ManifestLocation::kExternalPolicyDownload)
+          .Build();
+  EXPECT_FALSE(util::IsAlwaysIncognitoEnabled(policy_extension.get()));
+
+  scoped_refptr<const Extension> component_extension =
+      ExtensionBuilder("component")
+          .SetLocation(mojom::ManifestLocation::kComponent)
+          .Build();
+  EXPECT_TRUE(util::IsAlwaysIncognitoEnabled(component_extension.get()));
+
+  scoped_refptr<const Extension> external_component_extension =
+      ExtensionBuilder("external_component")
+          .SetLocation(mojom::ManifestLocation::kExternalComponent)
+          .Build();
+  EXPECT_TRUE(
+      util::IsAlwaysIncognitoEnabled(external_component_extension.get()));
+
+  scoped_refptr<const Extension> not_allowed_component_extension =
+      ExtensionBuilder("not_allowed_component")
+          .SetLocation(mojom::ManifestLocation::kComponent)
+          .SetManifestKey("incognito", "not_allowed")
+          .Build();
+  EXPECT_FALSE(
+      util::IsAlwaysIncognitoEnabled(not_allowed_component_extension.get()));
+
+  scoped_refptr<const Extension> login_screen_extension =
+      ExtensionBuilder("login_screen")
+          .SetLocation(mojom::ManifestLocation::kExternalPolicyDownload)
+          .AddFlags(Extension::FOR_LOGIN_SCREEN)
+          .Build();
+  EXPECT_TRUE(util::IsAlwaysIncognitoEnabled(login_screen_extension.get()));
+
+#if BUILDFLAG(IS_CHROMEOS)
+  scoped_refptr<const Extension> signin_profile_test_extension =
+      ExtensionBuilder("signin_profile_test")
+          .SetID(extension_misc::kSigninProfileTestExtensionId)
+          .SetLocation(mojom::ManifestLocation::kInternal)
+          .Build();
+  EXPECT_TRUE(
+      util::IsAlwaysIncognitoEnabled(signin_profile_test_extension.get()));
+#endif
 }
 
 }  // namespace extensions
