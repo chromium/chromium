@@ -1,7 +1,7 @@
 Name: bytes
 URL: https://crates.io/crates/bytes
-Version: 1.12.1
-Revision: 76c0fbb54ed4336caf9d2311658a2f4a5627c21d
+Version: 1.12.2
+Revision: 67edc2b999d669eb4f471aff576e213dbcb58871
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: MIT
 License File: //third_party/rust/chromium_crates_io/vendor/bytes-v1/LICENSE
