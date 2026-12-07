@@ -605,14 +605,11 @@ TEST_F(WorkerThreadTest, MAYBE_TerminateFrozenScript) {
 
   FreezeAndWaitForNestedLoop(false /* is_in_back_forward_cache */);
 
-  // Terminate() schedules a forcible termination task.
+  // The interrupted script is terminated right away, without the forcible
+  // termination task, which doesn't run here.
   worker_thread_->Terminate();
-  EXPECT_TRUE(IsForcibleTerminationTaskScheduled());
-  EXPECT_EQ(ExitCode::kNotTerminated, GetExitCode());
-
-  test::RunDelayedTasks(kDelay);
   worker_thread_->WaitForShutdownForTesting();
-  EXPECT_EQ(ExitCode::kAsyncForciblyTerminated, GetExitCode());
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
 }
 
 // TODO(crbug.com/1508694): The test is flaky on Linux TSan
@@ -742,40 +739,30 @@ TEST_F(WorkerThreadTest, MAYBE_FreezeClosingScript) {
 
   FreezeAndWaitForNestedLoop(true /* is_in_back_forward_cache */);
 
-  // Terminate() schedules a forcible termination task.
+  // The interrupted script is terminated right away, without the forcible
+  // termination task, which doesn't run here.
   worker_thread_->Terminate();
-  EXPECT_TRUE(IsForcibleTerminationTaskScheduled());
-  EXPECT_EQ(ExitCode::kNotTerminated, GetExitCode());
-
-  test::RunDelayedTasks(kDelay);
   worker_thread_->WaitForShutdownForTesting();
-  EXPECT_EQ(ExitCode::kAsyncForciblyTerminated, GetExitCode());
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
 }
 
-// After shutdown is deferred, the interrupted script may finish on its own
-// before forcible termination. DidProcessTask() of that task must then run the
-// deferred shutdown.
+// After shutdown is deferred, DidProcessTask() of the interrupted task must run
+// it without running microtasks first.
 // Like the other frozen worker tests, this is disabled on Linux TSan.
 #if BUILDFLAG(IS_LINUX) && defined(THREAD_SANITIZER)
-#define MAYBE_TerminateFrozenScriptThatFinishes \
-  DISABLED_TerminateFrozenScriptThatFinishes
+#define MAYBE_TerminateFrozenScriptSkipsMicrotasks \
+  DISABLED_TerminateFrozenScriptSkipsMicrotasks
 #else
-#define MAYBE_TerminateFrozenScriptThatFinishes \
-  TerminateFrozenScriptThatFinishes
+#define MAYBE_TerminateFrozenScriptSkipsMicrotasks \
+  TerminateFrozenScriptSkipsMicrotasks
 #endif
-TEST_F(WorkerThreadTest, MAYBE_TerminateFrozenScriptThatFinishes) {
-  constexpr base::TimeDelta kDelay = base::Milliseconds(10);
-  SetForcibleTerminationDelay(kDelay);
-
+TEST_F(WorkerThreadTest, MAYBE_TerminateFrozenScriptSkipsMicrotasks) {
   {
     testing::InSequence s;
-    ExpectReportingCalls();
+    ExpectReportingCallsForWorkerForciblyTerminated();
   }
-  ON_CALL(*reporting_proxy_, WillEvaluateScriptMock()).WillByDefault([this] {
-    InstallShouldStop();
-  });
-  // A microtask queued after the script finishes must not run once shutdown
-  // has been deferred.
+  // A microtask queued after the script stops must not run once shutdown has
+  // been deferred.
   std::atomic<bool> microtask_ran{false};
   ON_CALL(*reporting_proxy_, DidEvaluateTopLevelScriptMock(_, _))
       .WillByDefault([this, &microtask_ran] {
@@ -786,19 +773,12 @@ TEST_F(WorkerThreadTest, MAYBE_TerminateFrozenScriptThatFinishes) {
                 base::BindOnce([](std::atomic<bool>* ran) { *ran = true; },
                                base::Unretained(&microtask_ran)));
       });
-  worker_thread_->StartWithSourceCode(security_origin_.get(),
-                                      "while (!shouldStop()) {}");
+  StartWithSourceCodeNotToFinish();
   reporting_proxy_->WaitUntilWillEvaluateScript();
 
   FreezeAndWaitForNestedLoop(true /* is_in_back_forward_cache */);
 
-  // Terminate() schedules a forcible termination task, but it doesn't run
-  // until RunDelayedTasks(). Let the script finish on its own instead.
   worker_thread_->Terminate();
-  EXPECT_TRUE(IsForcibleTerminationTaskScheduled());
-  EXPECT_EQ(ExitCode::kNotTerminated, GetExitCode());
-  should_stop_ = true;
-
   worker_thread_->WaitForShutdownForTesting();
   EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
   EXPECT_FALSE(microtask_ran);
