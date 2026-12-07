@@ -259,6 +259,10 @@ class RenderWidgetTargeter final {
       RenderWidgetHostViewInput* target,
       TargetingRequest* request) const;
 
+  // Ends the autoscroll that is in progress and tells the delegate, so that
+  // the widget that started the autoscroll ends it as well.
+  void EndAutoscroll();
+
   base::TimeDelta async_hit_test_timeout_delay() {
     return async_hit_test_timeout_delay_;
   }
@@ -270,10 +274,15 @@ class RenderWidgetTargeter final {
 
   std::unordered_set<raw_ptr<RenderWidgetHostViewInput>> unresponsive_views_;
 
-  // Target to send events to if autoscroll is in progress
+  // The target of the most recent middle click. This view can start
+  // autoscroll until the next mouse press. While autoscroll is in progress,
+  // this is the target that events are sent to.
   RenderWidgetTargetResult middle_click_result_;
 
-  // True when the user middle click's mouse for autoscroll
+  // True while middle click autoscroll is in progress. It ends when the view
+  // that started it says so, when that view is destroyed, or at the next mouse
+  // press, whichever is first. This is only true while
+  // `middle_click_result_` has a view to send events to.
   bool is_autoscroll_in_progress_ = false;
 
   // View that speculatively started autoscroll, pending async target

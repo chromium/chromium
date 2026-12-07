@@ -145,6 +145,13 @@ input::TouchEmulator* MockRenderWidgetHostDelegate::GetTouchEmulator(
 }
 
 void MockRenderWidgetHostDelegate::CancelAutoscroll(
-    input::RenderWidgetHostViewInput* view) {}
+    input::RenderWidgetHostViewInput* view) {
+  // Matches what WebContentsImpl does.
+  auto* view_base = static_cast<RenderWidgetHostViewBase*>(view);
+  if (auto* rwhi =
+          RenderWidgetHostImpl::From(view_base->GetRenderWidgetHost())) {
+    rwhi->AutoscrollEnd();
+  }
+}
 
 }  // namespace content

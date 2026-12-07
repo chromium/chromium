@@ -131,8 +131,15 @@ class CORE_EXPORT AutoscrollController final
 #endif  // BUILDFLAG(IS_IOS)
 
   // Middle-click autoscroll.
+  // Returns the frame to end the middle click autoscroll in progress through,
+  // or null if there is none.
+  LocalFrame* MiddleClickAutoscrollLocalRoot() const;
   Member<LayoutBox> horizontal_autoscroll_layout_box_ = nullptr;
   Member<LayoutBox> vertical_autoscroll_layout_box_ = nullptr;
+  // The local root of the frame that middle click autoscroll started in. The
+  // browser is told about the start and the end of the autoscroll through the
+  // widget of this frame.
+  Member<LocalFrame> middle_click_autoscroll_local_root_;
   gfx::PointF middle_click_autoscroll_start_pos_global_;
   gfx::Vector2dF last_velocity_;
   MiddleClickMode middle_click_mode_ = kMiddleClickInitial;

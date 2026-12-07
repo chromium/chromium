@@ -5078,6 +5078,220 @@ TEST_F(RenderWidgetHostInputEventRouterTest,
   rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
 }
 
+// A view without a parent can start autoscroll without a targeted middle
+// click. There is then no view to send every event to, so events keep being
+// hit tested.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AutoscrollWithoutMiddleClickKeepsHitTesting) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+
+  static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get())
+      ->AutoscrollStart(gfx::PointF(10, 10));
+  ASSERT_TRUE(widget_host_root_->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  blink::WebMouseEvent left_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  left_down_event.button = blink::WebPointerProperties::Button::kLeft;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &left_down_event,
+                            ui::LatencyInfo());
+  EXPECT_EQ(child.view.get(), last_mouse_down_target());
+
+  widget_host_root_->AutoscrollEnd();
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// While middle click autoscroll is in progress, every event is sent to the
+// autoscrolling view. The browser ends the autoscroll at the next mouse press
+// without waiting for the renderer to end it.
+TEST_F(RenderWidgetHostInputEventRouterTest, AutoscrollEndsOnNextMouseDown) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get())
+      ->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+  ASSERT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  // The next press is over the root view. It still goes to the autoscrolling
+  // view, and it ends the autoscroll in the targeter and in the widget.
+  blink::WebMouseEvent left_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  left_down_event.button = blink::WebPointerProperties::Button::kLeft;
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &left_down_event,
+                            ui::LatencyInfo());
+  EXPECT_EQ(child.view.get(), last_mouse_down_target());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  // The press after that is hit tested.
+  rwhier()->RouteMouseEvent(view_root_.get(), &left_down_event,
+                            ui::LatencyInfo());
+  EXPECT_EQ(view_root_.get(), last_mouse_down_target());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// The press that ends an autoscroll goes to the autoscrolling view. When it is
+// a middle click, it does not let that view start another autoscroll.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       MouseDownThatEndsAutoscrollDoesNotAllowAnother) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  ASSERT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// A middle click lets the view that it was targeted to start autoscroll, but
+// only until the next mouse press.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       MiddleClickAllowsAutoscrollUntilNextMouseDown) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+
+  blink::WebMouseEvent left_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  left_down_event.button = blink::WebPointerProperties::Button::kLeft;
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &left_down_event,
+                            ui::LatencyInfo());
+  ASSERT_EQ(view_root_.get(), last_mouse_down_target());
+
+  static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get())
+      ->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Only the view that an autoscroll belongs to can end it.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AutoscrollEndFromAnotherViewIsIgnored) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  ChildViewState other_child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get())
+      ->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->SetAutoScrollInProgress(other_child.view.get(), false);
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  child.widget_host->AutoscrollEnd();
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(other_child.view.get());
+}
+
+// When the browser ends an autoscroll at a mouse press, the renderer reports
+// the end of that autoscroll later. If a new middle click was targeted to the
+// same view in between, the late report must not stop that view from starting
+// the next autoscroll.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       LateAutoscrollEndDoesNotClearNewerMiddleClick) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  // This press ends the autoscroll in the browser.
+  blink::WebMouseEvent left_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  left_down_event.button = blink::WebPointerProperties::Button::kLeft;
+  rwhier()->RouteMouseEvent(view_root_.get(), &left_down_event,
+                            ui::LatencyInfo());
+  ASSERT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  // A new middle click, then the renderer's report for the first autoscroll.
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollEnd();
+
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  child.widget_host->AutoscrollEnd();
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
 // Autoscroll uses the browser-targeted middle-click location when available,
 // clamps renderer-supplied positions in the no-middle-click fallback, and
 // clamps finite fling velocities to prevent downstream float overflow.

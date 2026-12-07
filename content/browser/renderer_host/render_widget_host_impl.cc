@@ -3666,6 +3666,8 @@ void RenderWidgetHostImpl::AutoscrollFling(const gfx::Vector2dF& velocity) {
 }
 
 void RenderWidgetHostImpl::AutoscrollEnd() {
+  const bool had_autoscroll =
+      autoscroll_in_progress_ || autoscroll_targeting_pending_;
   autoscroll_in_progress_ = false;
   // An autoscroll that was still waiting for its middle click to be targeted
   // ends here too. Otherwise the pending state would outlive it and swallow
@@ -3673,8 +3675,11 @@ void RenderWidgetHostImpl::AutoscrollEnd() {
   autoscroll_targeting_pending_ = false;
   pending_autoscroll_fling_velocity_.reset();
 
-  if (auto* router = GetInputEventRouter()) {
-    router->SetAutoScrollInProgress(GetView(), autoscroll_in_progress_);
+  // The renderer also reports the end of an autoscroll that the browser
+  // rejected or has already ended. That report is about an earlier middle
+  // click, so it must not change what the router knows about a newer one.
+  if (auto* router = GetInputEventRouter(); router && had_autoscroll) {
+    router->SetAutoScrollInProgress(GetView(), false);
   }
   // Don't send a GFC if no GSB is sent.
   if (!sent_autoscroll_scroll_begin_) {

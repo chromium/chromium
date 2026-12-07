@@ -268,6 +268,8 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
   }
 
   if (request.IsWebInputEventRequest()) {
+    const bool is_mouse_down =
+        request.GetEvent()->GetType() == blink::WebInputEvent::Type::kMouseDown;
     result = is_autoscroll_in_progress_
                  ? middle_click_result_
                  : delegate_->FindTargetSynchronously(request_target,
@@ -292,12 +294,41 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
         // RenderWidgetHostInputEventRouter::FindMouseEventTarget).
         result = RenderWidgetTargetResult();
       }
-    }
 
-    if (!is_autoscroll_in_progress_ &&
-        IsMouseMiddleClick(*request.GetEvent())) {
+      if (is_mouse_down) {
+        // The renderer leaves middle click autoscroll at the next mouse press.
+        // Do not wait for it to report that: until autoscroll ends, every
+        // event in the tab is sent to this one view. End the autoscroll now.
+        // This press still goes to the autoscrolling view, so that its
+        // renderer leaves autoscroll too, and later events are hit tested.
+        base::WeakPtr<RenderWidgetTargeter> weak_this =
+            weak_ptr_factory_.GetWeakPtr();
+        base::WeakPtr<RenderWidgetHostViewInput> target =
+            result.view ? result.view->GetInputWeakPtr() : nullptr;
+        result.view = nullptr;
+        {
+          base::WeakAutoReset<RenderWidgetTargeter, bool> prevent_nested_flush =
+              MaybePreventNestedFlush();
+          EndAutoscroll();
+        }
+        if (!weak_this) {
+          return;
+        }
+        if (!IsRegisteredTargetView(request.GetRootView())) {
+          request.ResetRootView();
+        }
+        if (IsRegisteredTargetView(target.get())) {
+          result.view = target.get();
+        } else {
+          result = RenderWidgetTargetResult();
+        }
+      }
+    } else if (is_mouse_down) {
+      // A middle click lets its target start autoscroll, but only until the
+      // next mouse press.
       middle_click_result_ = RenderWidgetTargetResult();
-      if (!result.should_query_view &&
+      if (IsMouseMiddleClick(*request.GetEvent()) &&
+          !result.should_query_view &&
           (!result.view || IsRegisteredTargetView(result.view))) {
         middle_click_result_ = result;
       }
@@ -396,18 +427,31 @@ RenderWidgetTargeter::SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
       if (!IsRegisteredTargetView(view) || view->GetRootView() != view) {
         return AutoscrollStatus::kFailed;
       }
-      is_autoscroll_in_progress_ = autoscroll_in_progress;
+      // There is no middle click target to send every event to, so events
+      // keep being hit tested during this autoscroll.
       return AutoscrollStatus::kProcessed;
     }
     return AutoscrollStatus::kFailed;
   }
-  is_autoscroll_in_progress_ = autoscroll_in_progress;
 
-  // If middle click autoscroll ends, reset |middle_click_result_|.
-  if (!autoscroll_in_progress) {
-    middle_click_result_ = RenderWidgetTargetResult();
+  if (autoscroll_in_progress) {
+    is_autoscroll_in_progress_ = true;
+    return AutoscrollStatus::kProcessed;
+  }
+
+  if (pending_autoscroll_view_ == view) {
     pending_autoscroll_view_ = nullptr;
   }
+  // Only the view that an autoscroll belongs to can end it. A renderer also
+  // reports the end of an autoscroll that the browser rejected or has already
+  // ended. That must not clear a more recent middle click, or the autoscroll
+  // of another view.
+  if (!is_autoscroll_in_progress_ || !view ||
+      view != middle_click_result_.view) {
+    return AutoscrollStatus::kProcessed;
+  }
+  is_autoscroll_in_progress_ = false;
+  middle_click_result_ = RenderWidgetTargetResult();
   return AutoscrollStatus::kProcessed;
 }
 
@@ -417,6 +461,15 @@ std::optional<gfx::PointF> RenderWidgetTargeter::GetMiddleClickTargetLocation(
     return std::nullopt;
   }
   return middle_click_result_.target_location;
+}
+
+void RenderWidgetTargeter::EndAutoscroll() {
+  RenderWidgetHostViewInput* view = middle_click_result_.view;
+  is_autoscroll_in_progress_ = false;
+  middle_click_result_ = RenderWidgetTargetResult();
+  if (view) {
+    delegate_->CancelAutoscroll(view);
+  }
 }
 
 void RenderWidgetTargeter::QueryClient(
@@ -651,6 +704,8 @@ void RenderWidgetTargeter::FoundTarget(
       target ? target->GetInputWeakPtr() : nullptr;
   const bool is_middle_click = request->IsWebInputEventRequest() &&
                                IsMouseMiddleClick(*request->GetEvent());
+  const bool was_middle_click_pending =
+      is_middle_click && middle_click_targeting_pending_;
   if (is_middle_click) {
     middle_click_targeting_pending_ = false;
     if (pending_autoscroll_view_ && flush_queue_on_dropped_request_) {
@@ -692,7 +747,7 @@ void RenderWidgetTargeter::FoundTarget(
     return;
   }
 
-  if (is_middle_click && !is_autoscroll_in_progress_ &&
+  if (was_middle_click_pending && !is_autoscroll_in_progress_ &&
       !middle_click_result_.view &&
       IsRegisteredTargetView(request->GetRootView()) &&
       IsRegisteredTargetView(target)) {

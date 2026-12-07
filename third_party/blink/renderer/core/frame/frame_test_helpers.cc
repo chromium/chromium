@@ -1259,7 +1259,9 @@ void TestWebFrameWidgetHost::AutoscrollStart(const gfx::PointF& position) {}
 
 void TestWebFrameWidgetHost::AutoscrollFling(const gfx::Vector2dF& position) {}
 
-void TestWebFrameWidgetHost::AutoscrollEnd() {}
+void TestWebFrameWidgetHost::AutoscrollEnd() {
+  ++autoscroll_end_count_;
+}
 
 void TestWebFrameWidgetHost::BindWidgetHost(
     mojo::PendingAssociatedReceiver<mojom::blink::WidgetHost> receiver,

@@ -102,6 +102,7 @@ void AutoscrollController::Trace(Visitor* visitor) const {
   visitor->Trace(pressed_layout_object_);
   visitor->Trace(horizontal_autoscroll_layout_box_);
   visitor->Trace(vertical_autoscroll_layout_box_);
+  visitor->Trace(middle_click_autoscroll_local_root_);
 }
 
 bool AutoscrollController::SelectionAutoscrollInProgress() const {
@@ -139,6 +140,10 @@ void AutoscrollController::StartAutoscrollForSelection(
 }
 
 void AutoscrollController::StopAutoscroll() {
+  // The browser has to be told when middle click autoscroll ends, so end it
+  // through the path that does that (even if its local root detached, so
+  // cursor override and layout boxes are still cleared).
+  StopMiddleClickAutoscroll(nullptr);
   if (pressed_layout_object_) {
     if (pressed_layout_object_->GetNode())
       pressed_layout_object_->GetNode()->StopAutoscroll();
@@ -147,6 +152,7 @@ void AutoscrollController::StopAutoscroll() {
   UpdateCachedAutoscrollForSelectionState(false);
   autoscroll_layout_object_ = nullptr;
   autoscroll_type_ = kNoAutoscroll;
+  middle_click_autoscroll_local_root_ = nullptr;
 }
 
 void AutoscrollController::StopAutoscrollIfNeeded(LayoutObject* layout_object) {
@@ -161,8 +167,11 @@ void AutoscrollController::StopAutoscrollIfNeeded(LayoutObject* layout_object) {
 
   if (MiddleClickAutoscrollInProgress() && !horizontal_autoscroll_layout_box_ &&
       !vertical_autoscroll_layout_box_) {
-    page_->GetChromeClient().AutoscrollEnd(layout_object->GetFrame());
+    if (LocalFrame* local_root = MiddleClickAutoscrollLocalRoot()) {
+      page_->GetChromeClient().AutoscrollEnd(local_root);
+    }
     autoscroll_type_ = kNoAutoscroll;
+    middle_click_autoscroll_local_root_ = nullptr;
   }
 
   if (autoscroll_layout_object_ != layout_object)
@@ -175,6 +184,8 @@ void AutoscrollController::StopAutoscrollIfNeeded(LayoutObject* layout_object) {
 void AutoscrollController::UpdateDragAndDrop(Node* drop_target_node,
                                              const gfx::PointF& event_position,
                                              base::TimeTicks event_time) {
+  StopMiddleClickAutoscroll(nullptr);
+
   if (!drop_target_node || !drop_target_node->GetLayoutObject()) {
     StopAutoscroll();
     return;
@@ -358,16 +369,38 @@ void AutoscrollController::StopMiddleClickAutoscroll(LocalFrame* frame) {
   if (!MiddleClickAutoscrollInProgress())
     return;
 
-  page_->GetChromeClient().AutoscrollEnd(frame);
+  // The browser was told about the start of this autoscroll through the local
+  // root that it started in, so it has to be told about the end the same way.
+  // If that local root has already detached, do not fall back to another frame
+  // (which could belong to a different local root or also be detached).
+  LocalFrame* local_root = MiddleClickAutoscrollLocalRoot();
+  if (local_root) {
+    page_->GetChromeClient().AutoscrollEnd(local_root);
+  }
   autoscroll_type_ = kNoAutoscroll;
+  middle_click_autoscroll_local_root_ = nullptr;
   page_->GetChromeClient().SetCursorOverridden(false);
-  frame->LocalFrameRoot().GetEventHandler().UpdateCursor();
+  LocalFrame* cursor_frame =
+      local_root ? local_root
+                 : (frame && frame->IsAttached() ? frame : nullptr);
+  if (cursor_frame) {
+    cursor_frame->LocalFrameRoot().GetEventHandler().UpdateCursor();
+  }
   horizontal_autoscroll_layout_box_ = nullptr;
   vertical_autoscroll_layout_box_ = nullptr;
 }
 
 bool AutoscrollController::MiddleClickAutoscrollInProgress() const {
   return autoscroll_type_ == kAutoscrollForMiddleClick;
+}
+
+LocalFrame* AutoscrollController::MiddleClickAutoscrollLocalRoot() const {
+  if (!MiddleClickAutoscrollInProgress() ||
+      !middle_click_autoscroll_local_root_ ||
+      !middle_click_autoscroll_local_root_->IsAttached()) {
+    return nullptr;
+  }
+  return middle_click_autoscroll_local_root_.Get();
 }
 
 void AutoscrollController::StartMiddleClickAutoscroll(
@@ -384,6 +417,7 @@ void AutoscrollController::StartMiddleClickAutoscroll(
 
   autoscroll_type_ = kAutoscrollForMiddleClick;
   middle_click_mode_ = kMiddleClickInitial;
+  middle_click_autoscroll_local_root_ = &frame->LocalFrameRoot();
   middle_click_autoscroll_start_pos_global_ = position_global;
 
   bool can_scroll_vertically = false;

@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
 
+#include "base/run_loop.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_evaluation_result.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
@@ -14,6 +15,11 @@
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_controller.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
+#include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
+#include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+#include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/page/page.h"
@@ -492,5 +498,87 @@ TEST_F(AutoscrollControllerTest, PageLoadCancelsAutoscroll) {
   request_2.Complete(kAutoscrollHTML);
 
   EXPECT_FALSE(controller.IsAutoscrolling());
+}
+
+// Drag and drop ends the autoscroll that is in progress. When that is a middle
+// click autoscroll, the browser has to be told that it ended.
+TEST_F(AutoscrollControllerTest, DragAndDropEndsMiddleClickAutoscroll) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html, body { margin: 0; }
+      .spacer { height: 10000px; }
+    </style>
+    <div class=spacer></div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  AutoscrollController& controller = GetAutoscrollController();
+  LocalFrame* frame = GetDocument().GetFrame();
+  controller.StartMiddleClickAutoscroll(frame, GetDocument().GetLayoutView(),
+                                        gfx::PointF(), gfx::PointF());
+  ASSERT_TRUE(controller.MiddleClickAutoscrollInProgress());
+
+  frame_test_helpers::TestWebFrameWidgetHost& widget_host =
+      GetWebFrameWidget().WidgetHost();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(0u, widget_host.AutoscrollEndCount());
+
+  // A drag over the middle of the page, away from the edges where a drag
+  // starts its own autoscroll.
+  controller.UpdateDragAndDrop(GetDocument().body(), gfx::PointF(400, 300),
+                               base::TimeTicks::Now());
+  EXPECT_FALSE(controller.MiddleClickAutoscrollInProgress());
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(1u, widget_host.AutoscrollEndCount());
+}
+
+// A page can have more than one local root in a process. The browser is told
+// that a middle click autoscroll ended through the local root that it started
+// in, whichever frame the request to stop it comes from.
+TEST_F(AutoscrollControllerTest,
+       MiddleClickAutoscrollEndGoesThroughLocalRootItStartedIn) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <iframe></iframe>
+  )HTML");
+  Compositor().BeginFrame();
+
+  // Replace the iframe with a remote frame that has a local child. The child
+  // is a second local root, with its own widget.
+  WebRemoteFrameImpl* remote_frame = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(MainFrame().FirstChild(), remote_frame);
+  WebLocalFrameImpl* local_child =
+      WebViewHelper().CreateLocalChild(*remote_frame);
+  LocalFrame* child_frame = local_child->GetFrame();
+  ASSERT_TRUE(child_frame->IsLocalRoot());
+  child_frame->View()->UpdateAllLifecyclePhasesForTest();
+
+  AutoscrollController& controller = GetAutoscrollController();
+  controller.StartMiddleClickAutoscroll(
+      child_frame, child_frame->GetDocument()->GetLayoutView(), gfx::PointF(),
+      gfx::PointF());
+  ASSERT_TRUE(controller.MiddleClickAutoscrollInProgress());
+
+  frame_test_helpers::TestWebFrameWidgetHost& main_widget_host =
+      GetWebFrameWidget().WidgetHost();
+  frame_test_helpers::TestWebFrameWidgetHost& child_widget_host =
+      static_cast<frame_test_helpers::TestWebFrameWidget*>(
+          local_child->FrameWidgetImpl())
+          ->WidgetHost();
+
+  controller.StopMiddleClickAutoscroll(GetDocument().GetFrame());
+  EXPECT_FALSE(controller.MiddleClickAutoscrollInProgress());
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(0u, main_widget_host.AutoscrollEndCount());
+  EXPECT_EQ(1u, child_widget_host.AutoscrollEndCount());
 }
 }  // namespace blink
