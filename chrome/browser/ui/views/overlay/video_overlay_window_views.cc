@@ -1098,7 +1098,7 @@ void VideoOverlayWindowViews::SetUpViews() {
 
   auto controls_scrim_view = std::make_unique<views::View>();
   controls_scrim_view->SetBackground(
-      views::CreateSolidBackground(kColorPipWindowScrimFull));
+      views::CreateLayerBasedSolidBackground(kColorPipWindowScrimFull));
 
   auto controls_container_view = std::make_unique<views::View>();
   auto title_view = std::make_unique<views::View>();
@@ -1321,8 +1321,7 @@ void VideoOverlayWindowViews::SetUpViews() {
   video_view->layer()->SetName("VideoOverlayWindowViews:VideoView");
 
   // views::View that holds the scrim, which appears with the controls. -------
-  controls_scrim_view->SetPaintToLayer(ui::LAYER_TEXTURED);
-  controls_scrim_view->layer()->SetFillsBoundsOpaquely(false);
+  controls_scrim_view->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
   controls_scrim_view->layer()->SetName(
       "VideoOverlayWindowViews:ControlsScrimView");
 

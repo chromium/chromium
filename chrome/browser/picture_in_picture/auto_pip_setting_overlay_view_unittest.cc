@@ -110,6 +110,7 @@ class AutoPipSettingOverlayViewTest : public views::ViewsTestBase {
 
 TEST_F(AutoPipSettingOverlayViewTest, TestViewInitialization) {
   EXPECT_TRUE(widget()->IsVisible());
+  EXPECT_EQ(ui::LAYER_SOLID_COLOR, background()->layer()->type());
   EXPECT_EQ(kColorPipWindowBackground, background()->GetBackground()->color());
   EXPECT_EQ(4.0f, blur_view()->layer()->background_blur());
 }
