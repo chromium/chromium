@@ -49,9 +49,9 @@ and should in general behave in a similar way.
 should result in the same behaviour wrt printing a task trace, crash keys,
 communicating the crash to the test harness, etc.
 
-TODO(https://crbug.com/343218479): Static linking of Rust standard library
-means that Chromium's custom panic hook is only active in `//base` component
-and not in other binaries.
+TODO(https://crbug.com/498216362): In component builds on platforms other than
+Linux, static linking of Rust standard library means that Chromium's custom
+panic hook is only active in `//base` component and not in other binaries.
 
 ## `#if`, `BUILDFLAG`
 
