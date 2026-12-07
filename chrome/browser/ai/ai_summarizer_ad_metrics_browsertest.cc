@@ -40,6 +40,7 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/on_device_model/public/cpp/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "url/gurl.h"
@@ -180,6 +181,9 @@ class AISummarizerAdMetricsBrowserTest
   void SetUp() override {
     scoped_feature_list_.InitWithFeatureStates({
         {blink::features::kAISummarizationAPI, true},
+        // Use the fake ChromeML backend on branded builds so the real
+        // internal library does not try to load FakeBaseModelAsset.
+        {on_device_model::features::kUseFakeChromeML, true},
         {optimization_guide::features::kOptimizationGuideModelExecution, true},
         {optimization_guide::kOptimizationGuideManifestBroker, true},
         {optimization_guide::kLogOnDeviceMetricsOnStartup, false},
