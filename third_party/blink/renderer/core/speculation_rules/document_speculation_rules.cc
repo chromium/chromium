@@ -559,6 +559,15 @@ void DocumentSpeculationRules::DisplayLockedRootsForceUpdateEnded(
 }
 
 void DocumentSpeculationRules::ChildStyleRecalcBlocked(Element* root) {
+  SetChildStyleRecalcBlocked(root, /*blocked=*/true);
+}
+
+void DocumentSpeculationRules::DidStyleChildren(Element* root) {
+  SetChildStyleRecalcBlocked(root, /*blocked=*/false);
+}
+
+void DocumentSpeculationRules::SetChildStyleRecalcBlocked(Element* root,
+                                                          bool blocked) {
   if (!initialized_) {
     return;
   }
@@ -566,7 +575,11 @@ void DocumentSpeculationRules::ChildStyleRecalcBlocked(Element* root) {
   CHECK(!GetSupplementable()->IsSlotAssignmentDirty());
   ScriptForbiddenScope forbid_script;
 
-  if (!elements_blocking_child_style_recalc_.insert(root).is_new_entry) {
+  const bool root_state_changed =
+      blocked
+          ? elements_blocking_child_style_recalc_.insert(root).is_new_entry
+          : static_cast<bool>(elements_blocking_child_style_recalc_.Take(root));
+  if (!root_state_changed) {
     return;
   }
 
@@ -577,7 +590,10 @@ void DocumentSpeculationRules::ChildStyleRecalcBlocked(Element* root) {
     if (node->IsLink() && (node->HasTagName(html_names::kATag) ||
                            node->HasTagName(html_names::kAreaTag))) {
       HTMLAnchorElementBase* anchor = To<HTMLAnchorElementBase>(node);
-      if (stale_links_.insert(anchor).is_new_entry) {
+      const bool changed = blocked
+                               ? stale_links_.insert(anchor).is_new_entry
+                               : static_cast<bool>(stale_links_.Take(anchor));
+      if (changed) {
         InvalidateLink(anchor);
         queue_update = true;
       }
@@ -586,48 +602,6 @@ void DocumentSpeculationRules::ChildStyleRecalcBlocked(Element* root) {
     // If |node| is an element that is already marked as blocking child style
     // recalc, we don't need to traverse its subtree (all of its children should
     // already be accounted for).
-    if (auto* element = DynamicTo<Element>(node);
-        element && elements_blocking_child_style_recalc_.Contains(element)) {
-      node = FlatTreeTraversal::NextSkippingChildren(*node, root);
-      continue;
-    }
-
-    node = FlatTreeTraversal::Next(*node, root);
-  }
-
-  if (queue_update) {
-    QueueUpdateSpeculationCandidates();
-  }
-}
-
-void DocumentSpeculationRules::DidStyleChildren(Element* root) {
-  if (!initialized_) {
-    return;
-  }
-
-  CHECK(!GetSupplementable()->IsSlotAssignmentDirty());
-  ScriptForbiddenScope forbid_script;
-
-  if (!elements_blocking_child_style_recalc_.Take(root)) {
-    return;
-  }
-
-  bool queue_update = false;
-
-  Node* node = FlatTreeTraversal::Next(*root, root);
-  while (node) {
-    if (node->IsLink() && (node->HasTagName(html_names::kATag) ||
-                           node->HasTagName(html_names::kAreaTag))) {
-      HTMLAnchorElementBase* anchor = To<HTMLAnchorElementBase>(node);
-      if (auto it = stale_links_.find(anchor); it != stale_links_.end()) {
-        stale_links_.erase(it);
-        InvalidateLink(anchor);
-        queue_update = true;
-      }
-    }
-
-    // If |node| is a display-locked element that is already marked as blocking
-    // child style recalc, we don't need to traverse its children.
     if (auto* element = DynamicTo<Element>(node);
         element && elements_blocking_child_style_recalc_.Contains(element)) {
       node = FlatTreeTraversal::NextSkippingChildren(*node, root);

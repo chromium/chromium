@@ -161,6 +161,13 @@ class CORE_EXPORT DocumentSpeculationRules final
   void InvalidateLink(HTMLAnchorElementBase* link);
   void InvalidateAllLinks();
 
+  // Updates whether display-locked |root| blocks child style recalc in
+  // |elements_blocking_child_style_recalc_| and traverses its flat-tree
+  // descendants (skipping nested elements already blocking child style recalc)
+  // to add or remove descendant links in |stale_links_|, invalidating changed
+  // links.
+  void SetChildStyleRecalcBlocked(Element* root, bool blocked);
+
   // Populates |selectors_| and notifies the StyleEngine.
   void UpdateSelectors();
 
