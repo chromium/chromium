@@ -16,7 +16,6 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
-#include "ui/views/widget/widget.h"
 
 DefaultBrowserBubbleDialogManager::DefaultBrowserBubbleDialogManager() =
     default;
@@ -39,17 +38,15 @@ void DefaultBrowserBubbleDialogManager::ShowForBrowser(
   views::BubbleAnchor anchor =
       control ? control->GetAnchor() : views::BubbleAnchor();
 
-  std::unique_ptr<views::Widget> dialog_widget =
-      default_browser::ShowDefaultBrowserBubbleDialog(
-          anchor, can_pin_to_taskbar(),
-          base::BindOnce(&DefaultBrowserBubbleDialogManager::OnAccept,
-                         base::Unretained(this)),
-          base::BindOnce(&DefaultBrowserBubbleDialogManager::OnDismiss,
-                         base::Unretained(this)));
-  dialog_widget->MakeCloseSynchronous(base::BindOnce(
-      &DefaultBrowserBubbleDialogManager::OnDialogWidgetCloseRequested,
-      weak_ptr_factory_.GetWeakPtr(), browser));
-  dialog_widgets_[browser] = std::move(dialog_widget);
+  dialog_widgets_[browser] = default_browser::ShowDefaultBrowserBubbleDialog(
+      anchor, can_pin_to_taskbar(),
+      base::BindOnce(&DefaultBrowserBubbleDialogManager::OnAccept,
+                     base::Unretained(this)),
+      base::BindOnce(&DefaultBrowserBubbleDialogManager::OnDismiss,
+                     base::Unretained(this)),
+      base::BindOnce(
+          &DefaultBrowserBubbleDialogManager::OnDialogWidgetCloseRequested,
+          weak_ptr_factory_.GetWeakPtr(), browser));
 }
 
 void DefaultBrowserBubbleDialogManager::CloseForBrowser(

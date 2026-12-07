@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_UI_STARTUP_DEFAULT_BROWSER_PROMPT_DEFAULT_BROWSER_BUBBLE_DIALOG_MANAGER_H_
 
 #include <map>
-#include <memory>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -15,7 +14,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_surface_manager.h"
-#include "ui/views/widget/widget.h"
+#include "ui/views/widget/scoped_widget.h"
 
 class BrowserWindowInterface;
 
@@ -46,8 +45,7 @@ class DefaultBrowserBubbleDialogManager : public DefaultBrowserSurfaceManager {
   void OnDismiss();
 
   // A map of browser windows to the dialog widgets that are shown for them.
-  // The widget is owned by the browser window.
-  std::map<raw_ptr<BrowserWindowInterface>, std::unique_ptr<views::Widget>>
+  std::map<raw_ptr<BrowserWindowInterface>, views::ScopedWidget>
       dialog_widgets_;
 
   base::WeakPtrFactory<DefaultBrowserBubbleDialogManager> weak_ptr_factory_{

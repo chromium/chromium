@@ -20,6 +20,7 @@
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/scoped_widget.h"
 
 namespace {
 
@@ -161,12 +162,12 @@ DEFINE_ELEMENT_IDENTIFIER_VALUE(kBubbleDialogSetLaterButtonId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kBubbleDialogOpenSettingsButtonId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kBubbleDialogId);
 
-// Static.
-std::unique_ptr<views::Widget> ShowDefaultBrowserBubbleDialog(
+views::ScopedWidget ShowDefaultBrowserBubbleDialog(
     views::BubbleAnchor anchor,
     bool can_pin_to_taskbar,
     base::OnceClosure on_accept,
-    base::OnceClosure on_dismiss) {
+    base::OnceClosure on_dismiss,
+    views::ScopedWidget::OnCloseCallback on_close) {
   std::unique_ptr<ui::DialogModel> dialog_model =
       ui::DialogModel::Builder()
           .AddCustomField(
@@ -186,11 +187,9 @@ std::unique_ptr<views::Widget> ShowDefaultBrowserBubbleDialog(
           .DisableCloseOnDeactivate()
           .Build();
 
-  auto bubble = std::make_unique<views::BubbleDialogModelHost>(
-      std::move(dialog_model), anchor, views::BubbleBorder::TOP_RIGHT);
-
-  std::unique_ptr<views::Widget> widget =
-      views::BubbleDialogDelegate::CreateBubble(std::move(bubble).release());
+  views::ScopedWidget widget = views::BubbleDialogModelHost::CreateScopedBubble(
+      std::move(dialog_model), anchor, views::BubbleBorder::TOP_RIGHT,
+      std::move(on_close));
 
   widget->Show();
 

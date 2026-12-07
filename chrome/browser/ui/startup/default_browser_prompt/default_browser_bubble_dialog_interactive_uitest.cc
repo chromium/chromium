@@ -25,6 +25,7 @@
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/widget/scoped_widget.h"
 
 namespace {
 
@@ -48,13 +49,15 @@ class DefaultBrowserBubbleDialogInteractiveTest
         on_dismiss_.GetCallback());
   }
 
-  void TearDownOnMainThread() override { dialog_widget_.reset(); }
+  void TearDownOnMainThread() override {
+    dialog_widget_ = views::ScopedWidget();
+  }
 
   base::test::TestFuture<void> on_accept_;
   base::test::TestFuture<void> on_dismiss_;
 
  private:
-  std::unique_ptr<views::Widget> dialog_widget_;
+  views::ScopedWidget dialog_widget_;
 };
 
 IN_PROC_BROWSER_TEST_F(DefaultBrowserBubbleDialogInteractiveTest, ShowDialog) {
@@ -180,21 +183,15 @@ IN_PROC_BROWSER_TEST_F(DefaultBrowserDialogManagerInteractiveTest,
       VerifyHistogram("DefaultBrowser.BubbleDialog.ShellIntegration.Shown", 1,
                       1),
       SendAccelerator(default_browser::kBubbleDialogId, esc_accelerator),
+      // ScopedWidget reaps the closed bubble automatically even when `manager_`
+      // is not registered with `DefaultBrowserPromptManager`.
+      WaitForHide(default_browser::kBubbleDialogId),
       VerifyHistogram(
           "DefaultBrowser.BubbleDialog.ShellIntegration.Interaction",
           std::to_underlying(
               default_browser::DefaultBrowserInteractionType::kDismissed),
           1),
-      // In this test fixture, `manager_` is a standalone instance and is not
-      // managed by `DefaultBrowserPromptManager::GetInstance()`. Because
-      // MakeCloseSynchronous intercepts the ESC key and delegates closing to
-      // DefaultBrowserPromptManager, we must manually call `CloseDialogs()`
-      // here on the standalone `manager_` to close the widget before waiting
-      // for hide.
-      // Verifying the interaction histogram should serve as a proxy
-      //  for the dialog being dismissed.
-      Do([this]() { CloseDialogs(); }),
-      WaitForHide(default_browser::kBubbleDialogId));
+      Do([this]() { CloseDialogs(); }));
 }
 
 IN_PROC_BROWSER_TEST_F(DefaultBrowserDialogManagerInteractiveTest,
