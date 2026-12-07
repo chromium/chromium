@@ -403,6 +403,14 @@ chromium-metrics-reviews@google.com.
                proxy"/>
 </variants>
 
+<variants name="EnterpriseSecureGatewayRuleCacheState">
+  <variant name="CachedRules"
+      summary="all active Provisioning Domains had cached rules at startup"/>
+  <variant name="NoCachedRules"
+      summary="not all active Provisioning Domains had cached rules at
+               startup"/>
+</variants>
+
 <!-- LINT.IfChange(EnterpriseSignals) -->
 
 <variants name="EnterpriseSignals">
@@ -5323,6 +5331,56 @@ chromium-metrics-reviews@google.com.
     lists DIRECT isn't left out: it connects directly instead. Recorded with
     Enterprise.SecureGateway.Routing.RuleCount. Only recorded on iOS.
   </summary>
+</histogram>
+
+<histogram name="Enterprise.SecureGateway.StartupGate.OpenReason"
+    enum="EnterpriseSecureGatewayStartupGateOpenReason"
+    expires_after="2027-11-17">
+  <owner>eic@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <owner>chrome-enterprise-networking-core@google.com</owner>
+  <summary>
+    Records why the iOS 18.1+ enterprise proxy startup gate opened: either a
+    complete rule set was applied to WebKit (including an empty rule set after a
+    permanent Provisioning Domain failure or policy removal), or the startup
+    deadline timer fired (fail open). Recorded once per profile startup gate
+    when it opens (only created for profiles with at least one valid
+    Provisioning Domain refreshing at startup).
+  </summary>
+</histogram>
+
+<histogram
+    name="Enterprise.SecureGateway.StartupGate.TimeToOpen.{RuleCacheState}"
+    units="ms" expires_after="2027-11-17">
+  <owner>eic@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <owner>chrome-enterprise-networking-core@google.com</owner>
+  <summary>
+    Records how long the iOS 18.1+ enterprise proxy startup gate stayed closed
+    from creation until it opened (either when a complete rule set was applied
+    or when the startup deadline timer fired; samples may exceed the nominal
+    deadline if the UI thread or app was suspended), when {RuleCacheState}.
+    Recorded once per profile startup gate when it opens.
+  </summary>
+  <token key="RuleCacheState" variants="EnterpriseSecureGatewayRuleCacheState"/>
+</histogram>
+
+<histogram
+    name="Enterprise.SecureGateway.StartupGate.TimeToRulesApplied.{RuleCacheState}"
+    units="ms" expires_after="2027-11-17">
+  <owner>eic@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <owner>chrome-enterprise-networking-core@google.com</owner>
+  <summary>
+    Records the elapsed time on iOS 18.1+ from startup gate creation until the
+    first complete enterprise proxy rule set (including an empty rule set after
+    a permanent Provisioning Domain failure or policy removal) was applied to
+    WebKit, when {RuleCacheState}. Recorded once per profile startup gate when
+    that rule set is applied, including after the gate has already failed open
+    at its deadline. Not recorded if no complete rule set is applied before
+    shutdown.
+  </summary>
+  <token key="RuleCacheState" variants="EnterpriseSecureGatewayRuleCacheState"/>
 </histogram>
 
 <histogram name="Enterprise.SecureGateway.StaticErrorPageRedirectOutcome"
