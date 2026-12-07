@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,9 +38,12 @@
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/toolbar/bookmark_sub_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/app_menu/action_app_menu.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_search_bar_view.h"
 #include "chrome/browser/ui/views/find_bar_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/browser_app_menu_button.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/grit/generated_resources.h"
@@ -68,6 +72,7 @@
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "components/sync/test/mock_commit_queue.h"
 #include "components/sync_device_info/device_info.h"
+#include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_store.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "content/public/browser/web_contents.h"
@@ -88,8 +93,10 @@
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
+#include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
@@ -97,6 +104,22 @@
 #include "ui/views/view_utils.h"
 
 namespace {
+
+using ::testing::ElementsAre;
+
+std::u16string GetSessionName(RecentTabsBuilderTestHelper& helper,
+                              size_t session_index) {
+  return u"session_name" +
+         base::NumberToString16(helper.GetSessionID(session_index).id());
+}
+
+std::vector<std::u16string> GetSubmenuItemTitles(views::MenuItemView* parent) {
+  std::vector<std::u16string> titles;
+  for (views::MenuItemView* item : parent->GetSubmenu()->GetMenuItems()) {
+    titles.push_back(item->title());
+  }
+  return titles;
+}
 
 views::MenuItemView* FindMenuItemWithTitle(views::View* root,
                                            std::u16string title) {
@@ -731,27 +754,7 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
     header->set_device_form_factor(
         sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET);
     header->set_client_name("Tablet");
-
-    syncer::EntityData entity;
-    *entity.specifics.mutable_session() = specifics;
-    entity.creation_time = tablet_time;
-    entity.modification_time = tablet_time;
-    entity.client_tag_hash = syncer::ClientTagHash::FromUnhashed(
-        syncer::SESSIONS, sync_sessions::SessionStore::GetClientTag(specifics));
-    entity.id = entity.client_tag_hash.value();
-
-    syncer::UpdateResponseData update;
-    update.entity = std::move(entity);
-    update.response_version = 1;
-    syncer::UpdateResponseDataList updates;
-    updates.push_back(std::move(update));
-
-    sync_pb::DataTypeState data_type_state;
-    data_type_state.set_initial_sync_state(
-        sync_pb::DataTypeState_InitialSyncState_INITIAL_SYNC_DONE);
-    sync_processor_->OnUpdateReceived(data_type_state, std::move(updates),
-                                      /*gc_directive=*/std::nullopt);
-    base::RunLoop().RunUntilIdle();
+    SendSessionSpecifics({specifics}, tablet_time);
   }
 
   // Opens the top-level app menu while signed out, verifies "Other device
@@ -878,9 +881,78 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
          {features::kAppMenuGlowUp, glow_up}});
   }
 
+  void SendSessionSpecifics(
+      const std::vector<sync_pb::SessionSpecifics>& specifics_list,
+      base::Time timestamp) {
+    syncer::UpdateResponseDataList updates;
+    for (const auto& specifics : specifics_list) {
+      syncer::EntityData entity;
+      *entity.specifics.mutable_session() = specifics;
+      entity.creation_time = timestamp;
+      entity.modification_time = timestamp;
+      entity.client_tag_hash = syncer::ClientTagHash::FromUnhashed(
+          syncer::SESSIONS,
+          sync_sessions::SessionStore::GetClientTag(specifics));
+      entity.id = entity.client_tag_hash.value();
+
+      syncer::UpdateResponseData update;
+      update.entity = std::move(entity);
+      update.response_version = next_response_version_++;
+      updates.push_back(std::move(update));
+    }
+
+    sync_pb::DataTypeState data_type_state;
+    data_type_state.set_initial_sync_state(
+        sync_pb::DataTypeState_InitialSyncState_INITIAL_SYNC_DONE);
+    sync_processor_->OnUpdateReceived(data_type_state, std::move(updates),
+                                      /*gc_directive=*/std::nullopt);
+    base::RunLoop().RunUntilIdle();
+  }
+
+  void SendEmptyOrSingleTabSession(const std::string& session_tag,
+                                   const std::string& session_name,
+                                   std::optional<std::string> tab_title,
+                                   base::Time timestamp) {
+    sync_pb::SessionSpecifics header_specifics;
+    header_specifics.set_session_tag(session_tag);
+    sync_pb::SessionHeader* header = header_specifics.mutable_header();
+    header->set_device_type(sync_pb::SyncEnums_DeviceType_TYPE_CROS);
+    header->set_device_form_factor(
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP);
+    header->set_client_name(session_name);
+
+    if (!tab_title.has_value()) {
+      SendSessionSpecifics({header_specifics}, timestamp);
+      return;
+    }
+
+    sync_pb::SessionWindow* window = header->add_window();
+    window->set_window_id(1);
+    window->set_selected_tab_index(0);
+    window->set_browser_type(sync_pb::SyncEnums_BrowserType_TYPE_TABBED);
+    window->add_tab(2);
+
+    sync_pb::SessionSpecifics tab_specifics;
+    tab_specifics.set_session_tag(session_tag);
+    tab_specifics.set_tab_node_id(1);
+    sync_pb::SessionTab* tab = tab_specifics.mutable_tab();
+    tab->set_window_id(1);
+    tab->set_tab_id(2);
+    tab->set_current_navigation_index(0);
+    sync_pb::TabNavigation* navigation = tab->add_navigation();
+    navigation->set_virtual_url("https://example.com");
+    navigation->set_title(*tab_title);
+    navigation->set_page_transition(sync_pb::SyncEnums_PageTransition_TYPED);
+
+    SendSessionSpecifics({tab_specifics, header_specifics}, timestamp);
+  }
+
+  syncer::DataTypeProcessor* sync_processor() { return sync_processor_.get(); }
+
  private:
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<syncer::DataTypeProcessor> sync_processor_;
+  int next_response_version_ = 1;
 };
 
 class AppMenuOtherDeviceTabsGlowUpInteractiveTest
@@ -980,4 +1052,96 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
 IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
                        HidesMenuItemWhenSignedOut) {
   RunTestSequence(ShowAppMenuSignedOutAndScreenshot());
+}
+
+// Separate fixture name so this non-pixel test is not matched by
+// `AppMenuOtherDeviceTabs*.*` in pixel_tests.filter.
+using ActionAppMenuOtherDeviceTabsInteractiveTest =
+    AppMenuOtherDeviceTabsGlowUpInteractiveTest;
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
+                       OtherDeviceTabsSubmenuUpdatesWhenDevicesChange) {
+  SignInAndStartSessionSync();
+
+  AppMenuControl* menu_control =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->toolbar_button_provider()
+          ->GetAppMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* root = action_menu->root_menu_item_for_testing();
+  ASSERT_TRUE(root);
+
+  views::MenuItemView* other_device_tabs_item =
+      root->GetMenuItemByID(kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  other_device_tabs_item->GetMenuController()->SelectItemAndOpenSubmenu(
+      other_device_tabs_item);
+  ASSERT_TRUE(other_device_tabs_item->GetSubmenu()->IsShowing());
+
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(10), u"Old");
+  helper.ExportToSessionSync(sync_processor());
+  ASSERT_TRUE(
+      FindMenuItemWithTitle(other_device_tabs_item->GetSubmenu(), u"Old"));
+
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(5), u"New");
+  helper.ExportToSessionSync(sync_processor());
+
+  ASSERT_THAT(GetSubmenuItemTitles(other_device_tabs_item),
+              ElementsAre(GetSessionName(helper, 0), u"New", u"Old"));
+
+  // Add a 0-tab device, open a tab on it, close its last tab, then delete it
+  // while the submenu remains open.
+  const std::u16string empty_state_label = l10n_util::GetStringFUTF16(
+      IDS_OTHER_DEVICE_TABS_NO_OPEN_TABS, u"Empty Device");
+  SendEmptyOrSingleTabSession("empty_tag", "Empty Device", std::nullopt, now);
+  ASSERT_THAT(GetSubmenuItemTitles(other_device_tabs_item),
+              ElementsAre(empty_state_label, GetSessionName(helper, 0), u"New",
+                          u"Old"));
+
+  SendEmptyOrSingleTabSession("empty_tag", "Empty Device", "Empty Device Tab",
+                              now);
+  ASSERT_THAT(GetSubmenuItemTitles(other_device_tabs_item),
+              ElementsAre(u"Empty Device", u"Empty Device Tab",
+                          GetSessionName(helper, 0), u"New", u"Old"));
+
+  SendEmptyOrSingleTabSession("empty_tag", "Empty Device", std::nullopt, now);
+  ASSERT_THAT(GetSubmenuItemTitles(other_device_tabs_item),
+              ElementsAre(empty_state_label, GetSessionName(helper, 0), u"New",
+                          u"Old"));
+  views::MenuItemView* empty_item = FindMenuItemWithTitle(
+      other_device_tabs_item->GetSubmenu(), empty_state_label);
+  ASSERT_TRUE(empty_item);
+  EXPECT_EQ(views::MenuItemView::Type::kTitle, empty_item->GetType());
+  EXPECT_FALSE(empty_item->GetEnabled());
+
+  SessionSyncServiceFactory::GetForProfile(browser()->GetProfile())
+      ->GetOpenTabsUIDelegate()
+      ->DeleteForeignSession("empty_tag");
+  ASSERT_THAT(GetSubmenuItemTitles(other_device_tabs_item),
+              ElementsAre(GetSessionName(helper, 0), u"New", u"Old"));
+
+  views::MenuItemView* tab_item =
+      FindMenuItemWithTitle(other_device_tabs_item->GetSubmenu(), u"New");
+  ASSERT_TRUE(tab_item);
+  const std::vector<RecentTabItem> items =
+      RecentTabsBuilder::BuildOtherDeviceTabs(browser()->GetProfile());
+  ASSERT_EQ(3u, items.size());
+  const GURL expected_url = items[1].url();
+
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+  action_menu->ExecuteCommand(tab_item->GetCommand(), 0);
+  EXPECT_EQ(initial_tab_count + 1, browser()->GetTabStripModel()->count());
+  EXPECT_EQ(
+      expected_url,
+      browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL());
+
+  menu_control->CloseMenu();
 }
