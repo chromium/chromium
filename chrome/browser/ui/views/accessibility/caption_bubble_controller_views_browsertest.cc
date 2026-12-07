@@ -15,6 +15,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
 #include "build/build_config.h"
@@ -1582,7 +1583,9 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
 
   content::TestNavigationObserver reload_observer(first_tab);
   ClickButton(GetBackToTabButton());
-  EXPECT_FALSE(weak_doc_context);
+  // The reload of the crashed tab is posted, and its early swap destroys the
+  // old document.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_doc_context; }));
   EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
   EXPECT_FALSE(IsWidgetVisible());
 

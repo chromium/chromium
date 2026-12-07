@@ -619,6 +619,11 @@ BASE_FEATURE(kPointerLockRestoreScreenPosition,
 BASE_FEATURE(kPopupWidgetRequiresFocusedCreator,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// If enabled, NavigationControllerImpl::SetActive() posts the load of a tab
+// that needs a reload (e.g., a discarded or crashed tab becoming visible)
+// instead of starting it synchronously. See https://crbug.com/592511776.
+BASE_FEATURE(kPostLoadIfNecessaryOnSetActive, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // If enabled, responses with an operative Cookie-Indices will not be used
 // if the relevant cookie values have changed.
 BASE_FEATURE(kPrefetchCookieIndices, base::FEATURE_DISABLED_BY_DEFAULT);

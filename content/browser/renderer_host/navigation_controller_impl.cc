@@ -91,6 +91,7 @@
 #include "content/common/trace_utils.h"
 #include "content/public/browser/back_forward_transition_animation_manager.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/disallow_activation_reason.h"
 #include "content/public/browser/invalidate_type.h"
@@ -5315,7 +5316,30 @@ size_t NavigationControllerImpl::max_entry_count() {
 
 void NavigationControllerImpl::SetActive(bool is_active) {
   if (is_active && needs_reload_) {
-    LoadIfNecessary();
+    // We can become active in the middle of arbitrary UI or content code
+    // (e.g., a visibility change caused by a window being shown, hidden or
+    // moved). Starting a navigation there can synchronously destroy objects
+    // that are still on the stack, e.g., when the early swap of a crashed
+    // RenderFrameHost deletes it. Post the load instead. See
+    // https://crbug.com/592511776.
+    //
+    // Tabs that haven't committed anything yet (e.g., duplicated or restored
+    // tabs) only have an initial empty document, so keep loading those
+    // synchronously, since some callers (e.g., chrome.tabs.duplicate) expect
+    // the load to have started.
+    if (base::FeatureList::IsEnabled(
+            features::kPostLoadIfNecessaryOnSetActive) &&
+        !IsInitialNavigation()) {
+      if (!load_if_necessary_posted_) {
+        load_if_necessary_posted_ = true;
+        GetUIThreadTaskRunner()->PostTask(
+            FROM_HERE,
+            base::BindOnce(&NavigationControllerImpl::RunPostedLoadIfNecessary,
+                           weak_factory_.GetWeakPtr()));
+      }
+    } else {
+      LoadIfNecessary();
+    }
   }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -5324,6 +5348,17 @@ void NavigationControllerImpl::SetActive(bool is_active) {
     cache->SetVisible(is_active);
   }
 #endif  // BUILDFLAG(IS_ANDROID)
+}
+
+void NavigationControllerImpl::RunPostedLoadIfNecessary() {
+  load_if_necessary_posted_ = false;
+  // Note that this intentionally doesn't check whether the controller is still
+  // active. This turns out to be important when activating a crashed tab: this
+  // shows the sad tab, which hides the WebContents' view, so SetActive(false)
+  // is called right after SetActive(true), in the same task and before this
+  // task runs. The reload still needs to happen in that case.
+  // LoadIfNecessary() returns early if a reload is no longer needed.
+  LoadIfNecessary();
 }
 
 void NavigationControllerImpl::LoadIfNecessary() {
