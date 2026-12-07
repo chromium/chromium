@@ -1,0 +1,5 @@
+Tests that Emulation.setDisabledImageTypes bypasses MemoryCache on reload.
+Initial (avif enabled): http://127.0.0.1:8000/inspector-protocol/emulation/resources/test.avif
+Baseline reload (avif enabled): currentSrc=http://127.0.0.1:8000/inspector-protocol/emulation/resources/test.avif, avifRequested=true, avifServedFromCache=true
+Reload (avif disabled): currentSrc=http://127.0.0.1:8000/inspector-protocol/emulation/resources/test.png, avifRequested=true, avifServedFromCache=false
+

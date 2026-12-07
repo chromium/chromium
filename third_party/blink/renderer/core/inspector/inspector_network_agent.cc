@@ -2977,6 +2977,14 @@ void InspectorNetworkAgent::IsCacheDisabled(bool* is_cache_disabled) const {
     *is_cache_disabled = true;
 }
 
+void InspectorNetworkAgent::ShouldUpgradeResourceRequestForLoader(
+    bool* should_upgrade) const {
+  if (cache_disabled_.Get() || bypass_service_worker_.Get() ||
+      !extra_request_headers_.empty()) {
+    *should_upgrade = true;
+  }
+}
+
 void InspectorNetworkAgent::ShouldApplyDevtoolsCookieSettingOverrides(
     bool* should_apply_devtools_overrides) const {
   if (enabled_.Get()) {

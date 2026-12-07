@@ -128,6 +128,11 @@ class CORE_EXPORT InspectorEmulationAgent final
                       ResourceRequest&,
                       ResourceLoaderOptions&,
                       ResourceType);
+
+  // Sets `*should_upgrade` to `true` if any active emulation override affects
+  // request headers or cache handling before `MemoryCache` lookup/revalidation.
+  // Callers must initialize `*should_upgrade` to `false`.
+  void ShouldUpgradeResourceRequestForLoader(bool* should_upgrade) const;
   void GetDisabledImageTypes(HashSet<String>* result);
   void WillCommitLoad(LocalFrame*, DocumentLoader*);
   void WillCreateDocumentParser(bool& force_sync_parsing);

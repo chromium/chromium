@@ -237,6 +237,7 @@ interface CoreProbes {
   void GetDisabledImageTypes(ExecutionContext*, HashSet<String>* result);
   void OnContentSecurityPolicyViolation(ExecutionContext* context, const blink::ContentSecurityPolicyViolationType violationType);
   void IsCacheDisabled(ExecutionContext*, bool* is_cache_disabled);
+  void ShouldUpgradeResourceRequestForLoader(CoreProbeSink*, bool* should_upgrade);
   void ShouldApplyDevtoolsCookieSettingOverrides(ExecutionContext*, bool* is_network_enabled);
   void PerformanceEntryAdded([Keep] ExecutionContext*, PerformanceEntry*);
   void ApplyAutomationOverride(ExecutionContext*, bool& enabled);

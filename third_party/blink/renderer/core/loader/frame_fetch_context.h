@@ -247,10 +247,8 @@ class CORE_EXPORT FrameFetchContext final : public BaseFetchContext,
   std::optional<AtomicString> last_ua_serialized_brand_major_version_list_;
   std::optional<AtomicString> last_ua_serialized_platform_;
 
-  // Killswitch for a feature that disables the logic that would upgrade
-  // requests with "RequiresUpgradeForLoader" when DevTools is attached
-  // just for devtools to show full request headers (that aren't used) for
-  // resources that are served from memory cache.
+  // Killswitch for skipping eager `RequiresUpgradeForLoader` when DevTools is
+  // attached without active request-modifying overrides.
   // https://crbug.com/512514655
   bool is_fast_memory_cache_with_devtools_enabled_ = false;
 };

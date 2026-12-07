@@ -947,10 +947,15 @@ void FrameFetchContext::PopulateResourceRequestBeforeCacheAccess(
   }
 
   SetFirstPartyCookie(request);
-  if (!is_fast_memory_cache_with_devtools_enabled_ &&
-      CoreProbeSink::HasAgentsGlobal(CoreProbeSink::kInspectorEmulationAgent |
+  if (CoreProbeSink::HasAgentsGlobal(CoreProbeSink::kInspectorEmulationAgent |
                                      CoreProbeSink::kInspectorNetworkAgent)) {
-    request.SetRequiresUpgradeForLoader();
+    bool requires_upgrade = !is_fast_memory_cache_with_devtools_enabled_;
+    if (!requires_upgrade && !GetResourceFetcherProperties().IsDetached()) {
+      probe::ShouldUpgradeResourceRequestForLoader(Probe(), &requires_upgrade);
+    }
+    if (requires_upgrade) {
+      request.SetRequiresUpgradeForLoader();
+    }
   }
   if (document_loader_->ForceFetchCacheMode()) {
     request.SetCacheMode(*document_loader_->ForceFetchCacheMode());

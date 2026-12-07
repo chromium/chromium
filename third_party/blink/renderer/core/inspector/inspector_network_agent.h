@@ -280,6 +280,11 @@ class CORE_EXPORT InspectorNetworkAgent final
 
   void SetDevToolsIds(ResourceRequest& request, const FetchInitiatorInfo&);
   void IsCacheDisabled(bool* is_cache_disabled) const;
+
+  // Sets `*should_upgrade` to `true` if any active network override affects
+  // request headers, cache mode, or service-worker bypass before `MemoryCache`
+  // lookup/revalidation. Callers must initialize `*should_upgrade` to `false`.
+  void ShouldUpgradeResourceRequestForLoader(bool* should_upgrade) const;
   void ShouldApplyDevtoolsCookieSettingOverrides(
       bool* should_apply_devtools_overrides) const;
 

@@ -1,0 +1,6 @@
+Tests that Network.setCacheDisabled bypasses MemoryCache across repeated iframe reloads.
+Initial load (cache disabled): status=200, servedFromCache=false, fromDiskCache=false
+First iframe reload (cache disabled): status=200, servedFromCache=false, fromDiskCache=false
+Second iframe reload (cache disabled): status=200, servedFromCache=false, fromDiskCache=false
+Third iframe reload (cache re-enabled): status=200, servedFromCache=true, fromDiskCache=false
+

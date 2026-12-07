@@ -681,6 +681,16 @@ void InspectorEmulationAgent::PrepareRequest(DocumentLoader* loader,
   request.SetCacheMode(mojom::blink::FetchCacheMode::kBypassCache);
 }
 
+void InspectorEmulationAgent::ShouldUpgradeResourceRequestForLoader(
+    bool* should_upgrade) const {
+  if (!accept_language_override_.Get().empty() ||
+      !disabled_image_types_.IsEmpty() ||
+      data_saver_override_.Get() != DataSaverOverride::Unset ||
+      ua_metadata_override_.has_value()) {
+    *should_upgrade = true;
+  }
+}
+
 protocol::Response InspectorEmulationAgent::setNavigatorOverrides(
     const String& platform) {
   protocol::Response response = AssertPage();

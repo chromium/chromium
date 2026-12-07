@@ -46,6 +46,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/device_memory/approximated_device_memory.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/devtools/devtools_agent.mojom-blink.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
 #include "third_party/blink/public/mojom/loader/request_context_frame_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/permissions_policy/document_policy_feature.mojom-blink.h"
@@ -63,6 +64,11 @@
 #include "third_party/blink/renderer/core/frame/navigator.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
+#include "third_party/blink/renderer/core/inspector/inspected_frames.h"
+#include "third_party/blink/renderer/core/inspector/inspector_emulation_agent.h"
+#include "third_party/blink/renderer/core/inspector/inspector_network_agent.h"
+#include "third_party/blink/renderer/core/inspector/inspector_session_state.h"
+#include "third_party/blink/renderer/core/inspector/protocol/protocol.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/loader/frame_resource_fetcher_properties.h"
@@ -83,6 +89,7 @@
 #include "third_party/blink/renderer/platform/loader/testing/mock_resource.h"
 #include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/network/network_state_notifier.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -1755,6 +1762,174 @@ TEST_P(FrameFetchContextTest, SetTopFrameOriginBeforeCacheAccess) {
           *GetFetchContext(), fetch_parameters);
   EXPECT_EQ(std::nullopt, block_reason);
   EXPECT_EQ(origin, fetch_parameters.GetResourceRequest().TopFrameOrigin());
+}
+
+class FrameFetchContextDevToolsTest : public FrameFetchContextTest {
+ protected:
+  class DummyFrontendChannel : public protocol::FrontendChannel {
+   public:
+    void SendProtocolResponse(int, std::unique_ptr<protocol::Serializable>)
+        override {}
+    void SendProtocolNotification(
+        std::unique_ptr<protocol::Serializable>) override {}
+    void FlushProtocolNotifications() override {}
+  };
+
+  void AttachDevToolsAgents() {
+    const KURL document_url("https://www2.example.com/foo/bar");
+    RecreateFetchContext(document_url);
+    LocalFrame* frame = document->GetFrame();
+
+    dispatcher_ = std::make_unique<protocol::UberDispatcher>(&channel_);
+    session_state_ = std::make_unique<InspectorSessionState>(
+        mojom::blink::DevToolsSessionState::New());
+
+    auto* inspected_frames = MakeGarbageCollected<InspectedFrames>(frame);
+    network_agent_ = MakeGarbageCollected<InspectorNetworkAgent>(
+        inspected_frames, /*worker_or_worklet_global_scope=*/nullptr,
+        /*client_is_trusted=*/true);
+    network_agent_->Init(frame->GetProbeSink(), dispatcher_.get(),
+                         session_state_.get(), V8SessionHolder());
+    network_agent_->enable(std::nullopt, std::nullopt, std::nullopt,
+                           std::nullopt, std::nullopt);
+
+    emulation_agent_ = MakeGarbageCollected<InspectorEmulationAgent>(
+        /*web_local_frame_impl=*/nullptr,
+        *document->GetPage()->GetPageScheduler()->GetVirtualTimeController());
+    emulation_agent_->Init(frame->GetProbeSink(), dispatcher_.get(),
+                           session_state_.get(), V8SessionHolder());
+    emulation_agent_->setAutomationOverride(true);
+  }
+
+  void TearDown() override {
+    if (emulation_agent_) {
+      emulation_agent_->disable();
+      emulation_agent_->Dispose();
+      emulation_agent_ = nullptr;
+    }
+    if (network_agent_) {
+      network_agent_->disable();
+      network_agent_->Dispose();
+      network_agent_ = nullptr;
+    }
+    FrameFetchContextTest::TearDown();
+  }
+
+  bool CheckRequiresUpgrade() {
+    ResourceRequest request(KURL("https://www.example.com/script.js"));
+    ResourceLoaderOptions options(/*world_for_csp=*/nullptr);
+    GetFetchContext()->PopulateResourceRequestBeforeCacheAccess(options,
+                                                                request);
+    return request.RequiresUpgradeForLoader();
+  }
+
+  DummyFrontendChannel channel_;
+  std::unique_ptr<protocol::UberDispatcher> dispatcher_;
+  std::unique_ptr<InspectorSessionState> session_state_;
+  Persistent<InspectorNetworkAgent> network_agent_;
+  Persistent<InspectorEmulationAgent> emulation_agent_;
+};
+
+INSTANTIATE_TEST_SUITE_P(FrameFetchContextDevToolsTest,
+                         FrameFetchContextDevToolsTest,
+                         testing::Bool());
+
+TEST_P(FrameFetchContextDevToolsTest, NoActiveOverridesSkipsEagerUpgrade) {
+  AttachDevToolsAgents();
+  // Attached DevTools / automation agents without active request overrides
+  // should not force an eager upgrade before `MemoryCache` lookup.
+  EXPECT_FALSE(CheckRequiresUpgrade());
+}
+
+TEST_P(FrameFetchContextDevToolsTest, NetworkOverridesRequireEagerUpgrade) {
+  AttachDevToolsAgents();
+
+  // `Network.setCacheDisabled`
+  network_agent_->setCacheDisabled(true);
+  EXPECT_TRUE(CheckRequiresUpgrade());
+  network_agent_->setCacheDisabled(false);
+  EXPECT_FALSE(CheckRequiresUpgrade());
+
+  // `Network.setBypassServiceWorker`
+  network_agent_->setBypassServiceWorker(true);
+  EXPECT_TRUE(CheckRequiresUpgrade());
+  network_agent_->setBypassServiceWorker(false);
+  EXPECT_FALSE(CheckRequiresUpgrade());
+
+  // `Network.setExtraHTTPHeaders`
+  std::unique_ptr<protocol::DictionaryValue> headers_dict =
+      protocol::DictionaryValue::create();
+  headers_dict->setString("X-Test", "1");
+  protocol::ErrorSupport errors;
+  network_agent_->setExtraHTTPHeaders(
+      protocol::Network::Headers::fromValue(headers_dict.get(), &errors));
+  EXPECT_TRUE(errors.Errors().empty());
+  EXPECT_TRUE(CheckRequiresUpgrade());
+
+  std::unique_ptr<protocol::DictionaryValue> empty_dict =
+      protocol::DictionaryValue::create();
+  network_agent_->setExtraHTTPHeaders(
+      protocol::Network::Headers::fromValue(empty_dict.get(), &errors));
+  EXPECT_TRUE(errors.Errors().empty());
+  EXPECT_FALSE(CheckRequiresUpgrade());
+}
+
+TEST_P(FrameFetchContextDevToolsTest, EmulationOverridesRequireEagerUpgrade) {
+  AttachDevToolsAgents();
+
+  // `Emulation.setDisabledImageTypes`
+  auto disabled_types = std::make_unique<
+      protocol::Array<protocol::Emulation::DisabledImageType>>();
+  disabled_types->push_back(protocol::Emulation::DisabledImageTypeEnum::Avif);
+  emulation_agent_->setDisabledImageTypes(std::move(disabled_types));
+  EXPECT_TRUE(CheckRequiresUpgrade());
+
+  emulation_agent_->setDisabledImageTypes(
+      std::make_unique<
+          protocol::Array<protocol::Emulation::DisabledImageType>>());
+  EXPECT_FALSE(CheckRequiresUpgrade());
+
+  // `Emulation.setUserAgentOverride` (`acceptLanguage`)
+  emulation_agent_->setUserAgentOverride("CustomUA", "fr-FR", std::nullopt,
+                                         nullptr);
+  EXPECT_TRUE(CheckRequiresUpgrade());
+  emulation_agent_->setUserAgentOverride("CustomUA", std::nullopt, std::nullopt,
+                                         nullptr);
+  EXPECT_FALSE(CheckRequiresUpgrade());
+
+  // `Emulation.setUserAgentOverride` (`userAgentMetadata` without
+  // `acceptLanguage`)
+  std::unique_ptr<protocol::Emulation::UserAgentMetadata> ua_metadata =
+      protocol::Emulation::UserAgentMetadata::create()
+          .setPlatform("Linux")
+          .setPlatformVersion("1.0")
+          .setArchitecture("x86")
+          .setModel("")
+          .setMobile(false)
+          .build();
+  emulation_agent_->setUserAgentOverride("CustomUA", std::nullopt, std::nullopt,
+                                         std::move(ua_metadata));
+  EXPECT_TRUE(CheckRequiresUpgrade());
+  emulation_agent_->setUserAgentOverride("CustomUA", std::nullopt, std::nullopt,
+                                         nullptr);
+  EXPECT_FALSE(CheckRequiresUpgrade());
+
+  // `Emulation.setDataSaverOverride` (`Enabled`, `Disabled`, `Unset`)
+  emulation_agent_->setDataSaverOverride(true);
+  EXPECT_TRUE(CheckRequiresUpgrade());
+  emulation_agent_->setDataSaverOverride(false);
+  EXPECT_TRUE(CheckRequiresUpgrade());
+  emulation_agent_->setDataSaverOverride(std::nullopt);
+  EXPECT_FALSE(CheckRequiresUpgrade());
+}
+
+TEST_P(FrameFetchContextDevToolsTest, KillswitchDisabledAlwaysRequiresUpgrade) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitFromCommandLine(
+      /*enable_features=*/"",
+      /*disable_features=*/"FastMemoryCacheWithDevTools");
+  AttachDevToolsAgents();
+  EXPECT_TRUE(CheckRequiresUpgrade());
 }
 
 // Tests that CanRequestCanRequestBasedOnSubresourceFilterOnly will block ads
