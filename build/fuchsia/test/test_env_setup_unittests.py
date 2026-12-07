@@ -69,13 +69,36 @@ class TestEnvSetupTests(unittest.TestCase):
                 )
 
     def test_wait_for_env_setup_returns_false_on_proc_exit(self) -> None:
-        with tempfile.TemporaryDirectory() as logs_dir:
+        for returncode in (0, 1):
+            with self.subTest(
+                returncode=returncode
+            ), tempfile.TemporaryDirectory() as logs_dir, mock.patch(
+                'time.sleep', side_effect=AssertionError('unexpected sleep')
+            ):
+                mock_proc = mock.MagicMock()
+                mock_proc.pid = 5678
+                mock_proc.returncode = returncode
+                self.assertFalse(
+                    test_env_setup.wait_for_env_setup(mock_proc, logs_dir)
+                )
+
+    def test_wait_for_env_setup_polls_while_running(self) -> None:
+        with tempfile.TemporaryDirectory() as logs_dir, mock.patch(
+            'time.sleep', side_effect=[None]
+        ) as mock_sleep:
             mock_proc = mock.MagicMock()
             mock_proc.pid = 5678
-            mock_proc.returncode = 1
+            mock_proc.returncode = None
+
+            def finish_on_second_poll() -> None:
+                if mock_proc.poll.call_count == 2:
+                    mock_proc.returncode = 0
+
+            mock_proc.poll.side_effect = finish_on_second_poll
             self.assertFalse(
                 test_env_setup.wait_for_env_setup(mock_proc, logs_dir)
             )
+            mock_sleep.assert_called_once_with(1)
 
     def test_load_exposed_env_loads_pid_file(self) -> None:
         with tempfile.TemporaryDirectory() as logs_dir:

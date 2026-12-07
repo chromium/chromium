@@ -122,7 +122,7 @@ def wait_for_env_setup(proc: Popen, logs_dir: str) -> bool:
     the process terminated unexpected."""
     while not load_exposed_env(logs_dir, proc.pid):
         proc.poll()
-        if proc.returncode:
+        if proc.returncode is not None:
             return False
         time.sleep(1)
     return True
