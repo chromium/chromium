@@ -20,6 +20,11 @@ class LinkPrefetchResource final : public Resource {
   LinkPrefetchResource(const ResourceRequest&, const ResourceLoaderOptions&);
   ~LinkPrefetchResource() override;
 
+  // Per the HTML specification, <link rel="prefetch"> fires `load` for HTTP
+  // error responses (only network errors fire `error`):
+  // https://html.spec.whatwg.org/multipage/links.html#link-type-prefetch
+  bool ShouldIgnoreHTTPStatusCodeErrors() const override;
+
  private:
   class Factory final : public NonTextResourceFactory {
    public:

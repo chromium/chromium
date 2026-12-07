@@ -7,6 +7,7 @@
 #include "third_party/blink/public/mojom/loader/request_context_frame_type.mojom-blink.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -20,6 +21,10 @@ LinkPrefetchResource::LinkPrefetchResource(const ResourceRequest& request,
     : Resource(request, ResourceType::kLinkPrefetch, options) {}
 
 LinkPrefetchResource::~LinkPrefetchResource() = default;
+
+bool LinkPrefetchResource::ShouldIgnoreHTTPStatusCodeErrors() const {
+  return RuntimeEnabledFeatures::LinkPrefetchLoadEventsOnHttpErrorEnabled();
+}
 
 LinkPrefetchResource::Factory::Factory()
     : NonTextResourceFactory(ResourceType::kLinkPrefetch) {}

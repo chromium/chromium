@@ -4549,6 +4549,15 @@
       status: "stable",
     },
     {
+      // Kill switch for firing `load` instead of `error` events on
+      // <link rel="prefetch"> when receiving HTTP 4xx/5xx responses, matching
+      // the HTML specification
+      // (https://html.spec.whatwg.org/multipage/links.html#link-type-prefetch).
+      // See https://crbug.com/581608762.
+      name: "LinkPrefetchLoadEventsOnHttpError",
+      status: "stable",
+    },
+    {
       // CHECKs that LocalFrameView::plugins_ is not mutated during iteration.
       // When disabled, falls back to iterating a snapshot.
       // https://crbug.com/591965513

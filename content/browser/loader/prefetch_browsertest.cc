@@ -1886,7 +1886,7 @@ IN_PROC_BROWSER_TEST_P(
   SetBlockThirdPartyCookies(block_third_party_cookies());
   ASSERT_TRUE(NavigateToURL(shell(), initiator_page_url));
 
-  EXPECT_EQ("error", Prefetch(probe_url));
+  EXPECT_EQ("load", Prefetch(probe_url));
   EXPECT_EQ(block_third_party_cookies() ? "" : "unpart=1",
             TakeObservedCookieHeader("/probe"));
   EXPECT_EQ("1p_part=1; 3p_part=1; unpart=1",
@@ -1905,7 +1905,7 @@ IN_PROC_BROWSER_TEST_F(
   SetBlockThirdPartyCookies(false);
   ASSERT_TRUE(NavigateToURL(shell(), initiator_page_url));
 
-  EXPECT_EQ("error", Prefetch(redirect_to_probe_url));
+  EXPECT_EQ("load", Prefetch(redirect_to_probe_url));
   EXPECT_EQ("unpart=1", TakeObservedCookieHeader("/probe"));
   EXPECT_EQ("1p_part=1; 3p_part=1; unpart=1",
             GetCookies(browser_context(), destination_origin_url));
@@ -1920,8 +1920,43 @@ IN_PROC_BROWSER_TEST_F(
   SetBlockThirdPartyCookies(true);
   ASSERT_TRUE(NavigateToURL(shell(), initiator_page_url));
 
-  EXPECT_EQ("error", Prefetch(probe_url, /*as_document=*/false));
+  EXPECT_EQ("load", Prefetch(probe_url, /*as_document=*/false));
   EXPECT_EQ("3p_part=1", TakeObservedCookieHeader("/probe"));
+}
+
+IN_PROC_BROWSER_TEST_F(PrefetchPartitionedCookiesBrowserTest,
+                       CrossOriginDocumentPrefetchCorsErrorFiresErrorEvent) {
+  const GURL initiator_page_url = https_server_.GetURL("a.test", "/empty.html");
+  const GURL probe_url = https_server_.GetURL("c.test", "/probe");
+  ASSERT_TRUE(NavigateToURL(shell(), initiator_page_url));
+
+  // `/probe` does not send CORS headers, so a `crossorigin="anonymous"`
+  // prefetch fails with a CORS network error and must still fire `error`.
+  EXPECT_EQ("error", Prefetch(probe_url, /*as_document=*/true,
+                              /*cross_origin=*/"anonymous"));
+}
+
+class PrefetchLoadEventsOnHttpErrorDisabledBrowserTest
+    : public PrefetchPartitionedCookiesBrowserTest {
+ public:
+  PrefetchLoadEventsOnHttpErrorDisabledBrowserTest() {
+    killswitch_feature_list_.InitAndDisableFeature(
+        blink::features::kLinkPrefetchLoadEventsOnHttpError);
+  }
+
+ private:
+  base::test::ScopedFeatureList killswitch_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(PrefetchLoadEventsOnHttpErrorDisabledBrowserTest,
+                       HttpErrorFiresErrorEventWhenKillswitchDisabled) {
+  const GURL initiator_page_url = https_server_.GetURL("a.test", "/empty.html");
+  const GURL probe_url = https_server_.GetURL("c.test", "/probe");
+  ASSERT_TRUE(NavigateToURL(shell(), initiator_page_url));
+
+  // `/probe` returns HTTP 404 without `1p_part=1`, which fires `error` when
+  // `kLinkPrefetchLoadEventsOnHttpError` is disabled.
+  EXPECT_EQ("error", Prefetch(probe_url));
 }
 
 IN_PROC_BROWSER_TEST_F(

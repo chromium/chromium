@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/loader/link_loader.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "base/task/single_thread_task_runner.h"
@@ -39,10 +40,12 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/exported/wrapped_resource_response.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_load_priority.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -68,11 +71,16 @@ class MockLinkLoaderClient final
   bool ShouldLoadLink() override { return should_load_; }
   bool IsLinkCreatedByParser() override { return true; }
 
-  void LinkLoaded() override {}
-  void LinkLoadingErrored() override {}
+  void LinkLoaded() override { did_load_ = true; }
+  void LinkLoadingErrored() override { did_error_ = true; }
+
+  bool DidLoad() const { return did_load_; }
+  bool DidError() const { return did_error_; }
 
  private:
   const bool should_load_;
+  bool did_load_ = false;
+  bool did_error_ = false;
 };
 
 class NetworkHintsMock : public WebPrescientNetworking {
@@ -588,6 +596,49 @@ INSTANTIATE_TEST_SUITE_P(LinkLoaderModulePreloadTest,
 class LinkLoaderTest : public testing::Test,
                        private ScopedMockOverlayScrollbars {
  protected:
+  static constexpr int kHttpErrorStatusCodes[] = {400, 401, 403, 404,
+                                                  500, 502, 503};
+
+  void TestPrefetch(std::optional<int> http_status_code, bool expect_load) {
+    auto dummy_page_holder =
+        std::make_unique<DummyPageHolder>(gfx::Size(500, 500));
+    dummy_page_holder->GetFrame().GetSettings()->SetScriptEnabled(true);
+    Persistent<MockLinkLoaderClient> loader_client =
+        MakeGarbageCollected<MockLinkLoaderClient>(true);
+    auto* loader = MakeGarbageCollected<LinkLoader>(loader_client.Get());
+    KURL href_url(NullUrl(), "http://example.test/prefetch");
+
+    if (http_status_code.has_value()) {
+      ResourceResponse response(href_url);
+      response.SetHttpStatusCode(*http_status_code);
+      url_test_helpers::RegisterMockedURLLoadWithCustomResponse(
+          href_url, "", WrappedResourceResponse(response));
+    } else {
+      url_test_helpers::RegisterMockedErrorURLLoad(href_url);
+    }
+
+    LinkLoadParameters params(LinkRelAttribute("prefetch"),
+                              kCrossOriginAttributeNotSet, String(), String(),
+                              String(), String(), String(), String(),
+                              network::mojom::ReferrerPolicy::kDefault,
+                              href_url, String(), String(), String());
+    loader->LoadLink(params, dummy_page_holder->GetDocument());
+    URLLoaderMockFactory::GetSingletonInstance()->ServeAsynchronousRequests();
+
+    if (http_status_code.has_value()) {
+      EXPECT_EQ(expect_load, loader_client->DidLoad())
+          << "status_code=" << *http_status_code;
+      EXPECT_EQ(!expect_load, loader_client->DidError())
+          << "status_code=" << *http_status_code;
+    } else {
+      EXPECT_EQ(expect_load, loader_client->DidLoad());
+      EXPECT_EQ(!expect_load, loader_client->DidError());
+    }
+
+    URLLoaderMockFactory::GetSingletonInstance()
+        ->UnregisterAllURLsAndClearMemoryCache();
+  }
+
   test::TaskEnvironment task_environment_;
   ScopedTestingPlatformSupport<TestingPlatformSupport> platform_;
 };
@@ -650,6 +701,23 @@ TEST_F(LinkLoaderTest, Prefetch) {
     }
     URLLoaderMockFactory::GetSingletonInstance()
         ->UnregisterAllURLsAndClearMemoryCache();
+  }
+}
+
+TEST_F(LinkLoaderTest, PrefetchHttpErrorFiresLoadEvent) {
+  for (int status_code : kHttpErrorStatusCodes) {
+    TestPrefetch(status_code, /*expect_load=*/true);
+  }
+}
+
+TEST_F(LinkLoaderTest, PrefetchNetworkErrorFiresErrorEvent) {
+  TestPrefetch(/*http_status_code=*/std::nullopt, /*expect_load=*/false);
+}
+
+TEST_F(LinkLoaderTest, PrefetchHttpErrorFiresErrorEventWhenFeatureDisabled) {
+  ScopedLinkPrefetchLoadEventsOnHttpErrorForTest feature_disabled(false);
+  for (int status_code : kHttpErrorStatusCodes) {
+    TestPrefetch(status_code, /*expect_load=*/false);
   }
 }
 
