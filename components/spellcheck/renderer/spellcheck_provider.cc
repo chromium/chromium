@@ -274,24 +274,7 @@ void SpellCheckProvider::DidCreateNewDocument() {
 }
 
 void SpellCheckProvider::FocusedElementChanged(
-    const blink::WebElement& element) {
-  if (!element.IsNull() && spellcheck_ &&
-      base::FeatureList::IsEnabled(
-          spellcheck::kOnDemandSpellcheckInitialization)) {
-    base::WeakPtr<SpellCheckProvider> weak_this = weak_factory_.GetWeakPtr();
-    // `IsEditable()` updates style and layout, which can synchronously detach
-    // the frame and destroy `this` via `OnDestruct()`.
-    // TODO(crbug.com/592852212): Avoid hidden synchronous style/layout updates
-    // behind `WebElement::IsEditable()`.
-    const bool is_editable = element.IsEditable();
-    if (!weak_this) {
-      return;
-    }
-    if (is_editable) {
-      spellcheck_->InitializeIfNeeded();
-    }
-  }
-
+    const blink::WebElement& unused) {
 #if BUILDFLAG(IS_ANDROID)
   if (!spell_check_host_.is_bound())
     return;
