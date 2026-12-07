@@ -119,6 +119,17 @@ POLICY_EXPORT BASE_DECLARE_FEATURE(kPolicyUserInfoFetcherUseOmitBugWorkaround);
 // `DeviceManagementErrorDetail` in the response body.
 POLICY_EXPORT BASE_DECLARE_FEATURE(kCbcmRequireErrorDetailForUnenrollment);
 
+// When enabled, a secure remote command whose signature does not match the
+// policy key does not make the client send an ignored result with command id
+// -1 and fetch remote commands again right away. Instead, a policy refresh is
+// requested when the client starts waiting for a change of the rejected policy
+// key, and remote commands are fetched again once the policy key changes.
+// Enabled by default; kept as a kill switch. When disabled, the client behaves
+// as before.
+// TODO(crbug.com/591898752): Remove once this has been enabled on Stable for a
+// milestone without issues.
+POLICY_EXPORT BASE_DECLARE_FEATURE(kRemoteCommandsRetryOnPolicyKeyChange);
+
 }  // namespace policy::features
 
 #endif  // COMPONENTS_POLICY_CORE_COMMON_FEATURES_H_

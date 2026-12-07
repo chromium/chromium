@@ -6,9 +6,11 @@
 
 #include <stddef.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -21,6 +23,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
@@ -212,6 +215,22 @@ class TestingCloudPolicyClientForRemoteCommands : public CloudPolicyClient {
 
   ~TestingCloudPolicyClientForRemoteCommands() override = default;
 
+  // Reasons of the remote command fetch requests sent so far.
+  const std::vector<RemoteCommandsFetchReason>& fetch_reasons() const {
+    return fetch_reasons_;
+  }
+
+  // All command results sent to the server.
+  const std::vector<em::RemoteCommandResult>& sent_results() const {
+    return sent_results_;
+  }
+
+  void set_server(TestingRemoteCommandsServer* server) { server_ = server; }
+
+  void SetNextFetchStatus(DeviceManagementStatus status) {
+    next_fetch_status_ = status;
+  }
+
  private:
   void FetchRemoteCommands(
       std::unique_ptr<RemoteCommandJob::UniqueIDType> last_command_id,
@@ -220,19 +239,30 @@ class TestingCloudPolicyClientForRemoteCommands : public CloudPolicyClient {
       const std::string& request_type,
       RemoteCommandsFetchReason reason,
       RemoteCommandCallback callback) override {
-    std::vector<em::SignedData> commands =
-        server_->FetchCommands(std::move(last_command_id), command_results);
+    fetch_reasons_.push_back(reason);
+    sent_results_.insert(sent_results_.end(), command_results.begin(),
+                         command_results.end());
 
     EXPECT_EQ(RemoteCommandsService::GetRequestType(scope_), request_type);
 
+    const DeviceManagementStatus status = next_fetch_status_;
+    next_fetch_status_ = DM_STATUS_SUCCESS;
+    std::vector<em::SignedData> commands =
+        status == DM_STATUS_SUCCESS
+            ? server_->FetchCommands(std::move(last_command_id),
+                                     command_results)
+            : std::vector<em::SignedData>();
+
     // Asynchronously send the response from the DMServer back to client.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(callback), DM_STATUS_SUCCESS, commands));
+        FROM_HERE, base::BindOnce(std::move(callback), status, commands));
   }
 
   raw_ptr<TestingRemoteCommandsServer> server_;
   PolicyInvalidationScope scope_;
+  DeviceManagementStatus next_fetch_status_ = DM_STATUS_SUCCESS;
+  std::vector<RemoteCommandsFetchReason> fetch_reasons_;
+  std::vector<em::RemoteCommandResult> sent_results_;
 };
 
 }  // namespace
@@ -503,6 +533,10 @@ TEST_P(RemoteCommandsServiceTest, AckedCallback) {
 }
 
 TEST_P(RemoteCommandsServiceTest, ShouldRejectCommandWithInvalidSignature) {
+  // See `RemoteCommandsServiceKeyRotationTest` for the enabled feature.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kRemoteCommandsRetryOnPolicyKeyChange);
   auto& job_factory = StartServiceWith<MockJobFactory>();
   ServerResponseFuture response_future;
 
@@ -602,6 +636,529 @@ TEST_P(RemoteCommandsServiceTest, ShouldRejectCommandWithoutTopic) {
   }
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+// Tests for `features::kRemoteCommandsRetryOnPolicyKeyChange`. Commands are
+// signed with `PolicyBuilder::CreateTestSigningKey()`, so a store holding
+// `PolicyBuilder::GetPublicTestOtherKey()` simulates a client that has not
+// received the rotated policy key yet.
+class RemoteCommandsServiceKeyRotationTest : public RemoteCommandsServiceTest {
+ protected:
+  void SetUp() override {
+    RemoteCommandsServiceTest::SetUp();
+    SetStorePolicyKey(PolicyBuilder::GetPublicTestOtherKey());
+  }
+
+  void TearDown() override {
+    // The service holds `request_policy_refresh_`'s callback.
+    remote_commands_service_.reset();
+    RemoteCommandsServiceTest::TearDown();
+  }
+
+  template <typename FactoryType>
+  FactoryType& StartService() {
+    auto& factory = StartServiceWith<FactoryType>();
+    remote_commands_service_->SetRequestPolicyRefreshCallback(
+        request_policy_refresh_.Get());
+    return factory;
+  }
+
+  void SetStorePolicyKey(const std::vector<uint8_t>& key) {
+    store_.policy_signature_public_key_.assign(key.begin(), key.end());
+  }
+
+  // Simulates the store loading policy signed with the rotated key.
+  void InstallRotatedPolicyKey() {
+    SetStorePolicyKey(PolicyBuilder::GetPublicTestKey());
+    store_.NotifyStoreLoaded();
+  }
+
+  // Runs the tasks that are due without advancing the mock time.
+  void RunPendingTasks() { FastForwardBy(base::TimeDelta()); }
+
+  void FastForwardBy(base::TimeDelta delta) {
+    mock_task_runner_->FastForwardBy(delta);
+  }
+
+  size_t FetchCount() const {
+    return cloud_policy_client_.fetch_reasons().size();
+  }
+
+  std::unique_ptr<MockCloudPolicyStore> CreateLocalStoreWithKey(
+      const std::vector<uint8_t>& key) {
+    auto local_store = std::make_unique<MockCloudPolicyStore>(
+        dm_protocol::GetChromeUserPolicyType());
+    local_store->policy_signature_public_key_.assign(key.begin(), key.end());
+    auto policy_data = std::make_unique<em::PolicyData>();
+    policy_data->set_device_id(kDeviceId);
+    policy_data->set_cec_enabled(true);
+    policy_data->set_command_invalidation_topic("test_topic");
+    local_store->set_policy_data_for_testing(std::move(policy_data));
+    return local_store;
+  }
+
+  std::unique_ptr<RemoteCommandsService> CreateServiceWithStore(
+      std::unique_ptr<RemoteCommandsFactory> factory,
+      CloudPolicyStore* store) {
+    auto service = std::make_unique<RemoteCommandsService>(
+        std::move(factory), &cloud_policy_client_, store, GetScope());
+    service->SetClocksForTesting(mock_task_runner_->GetMockClock(),
+                                 mock_task_runner_->GetMockTickClock());
+    service->SetRequestPolicyRefreshCallback(request_policy_refresh_.Get());
+    return service;
+  }
+
+  void ExpectInvalidSignatureCount(int count) {
+    histogram_tester_.ExpectBucketCount(
+        RemoteCommandsService::GetMetricNameReceivedRemoteCommand(GetScope()),
+        RemoteCommandsService::MetricReceivedRemoteCommand::kInvalidSignature,
+        count);
+  }
+
+  // Upper bound of the random delay before a policy refresh is requested.
+  static constexpr base::TimeDelta kMaxRefreshDelay = base::Seconds(10);
+
+  base::test::ScopedFeatureList feature_list_{
+      features::kRemoteCommandsRetryOnPolicyKeyChange};
+  base::HistogramTester histogram_tester_;
+  base::MockRepeatingClosure request_policy_refresh_;
+};
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       BadSignatureRequestsOnePolicyRefreshAndDoesNotFetchAgain) {
+  auto& job_factory = StartService<MockJobFactory>();
+  server_.IssueCommand(Command().Build(), {});
+
+  EXPECT_NO_CALLS(job_factory, BuildJobForType);
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  RunPendingTasks();
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ExpectInvalidSignatureCount(1);
+
+  // The policy refresh is requested once within the maximum jitter delay.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+
+  // While the policy key does not change, remote commands are not fetched
+  // again and no result is sent. The command stays pending on the server.
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  FastForwardBy(base::Days(1));
+  EXPECT_EQ(FetchCount(), 1u);
+  EXPECT_TRUE(cloud_policy_client_.sent_results().empty());
+  EXPECT_EQ(server_.NumberOfCommandsPendingResult(), 1u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       StoreLoadFetchesOnlyForNewNonEmptyKey) {
+  // The store has no key yet when the command is rejected.
+  SetStorePolicyKey({});
+  StartService<NiceMock<MockJobFactory>>();
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_CALL(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+
+  // Loading the empty key again does not fetch.
+  store_.NotifyStoreLoaded();
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 1u);
+
+  // The first non-empty key fetches. The command does not verify against this
+  // key either, which requests a refresh for it.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  SetStorePolicyKey(PolicyBuilder::GetPublicTestOtherKey());
+  store_.NotifyStoreLoaded();
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ASSERT_EQ(FetchCount(), 2u);
+  EXPECT_EQ(cloud_policy_client_.fetch_reasons()[1],
+            RemoteCommandsFetchReason::kPolicyKeyChanged);
+
+  // Loading the unchanged or an empty key does not fetch.
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  store_.NotifyStoreLoaded();
+  RunPendingTasks();
+  SetStorePolicyKey({});
+  store_.NotifyStoreLoaded();
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 2u);
+
+  // A rejection while the store has no key does not request another refresh:
+  // the service still waits for the rejected key to change.
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_EQ(FetchCount(), 3u);
+
+  // So the rejected key coming back does not fetch either.
+  SetStorePolicyKey(PolicyBuilder::GetPublicTestOtherKey());
+  store_.NotifyStoreLoaded();
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 3u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       NewPolicyKeyFetchesAndRunsCommand) {
+  auto& job_factory = StartService<MockJobFactory>();
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_TRUE(FetchRemoteCommands());
+  RunPendingTasks();
+  ASSERT_EQ(FetchCount(), 1u);
+
+  // The command verifies against the new key and runs. The key changed before
+  // the policy refresh was due, so the refresh is not requested.
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_CALL(job_factory, BuildJobForType);
+  InstallRotatedPolicyKey();
+  RunPendingTasks();
+  ASSERT_EQ(FetchCount(), 2u);
+  EXPECT_EQ(cloud_policy_client_.fetch_reasons()[1],
+            RemoteCommandsFetchReason::kPolicyKeyChanged);
+
+  // Its result is uploaded.
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_EQ(FetchCount(), 3u);
+  EXPECT_EQ(server_.NumberOfCommandsPendingResult(), 0u);
+  ExpectInvalidSignatureCount(1);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest, ValidCommandRunsBesideBadOne) {
+  SetStorePolicyKey(PolicyBuilder::GetPublicTestKey());
+  StartService<NiceMock<MockJobFactory>>();
+  server_.IssueCommand(Command().SetSignature("random-signature").Build(), {});
+  ServerResponseFuture valid_result;
+  server_.IssueCommand(Command().Build(), valid_result.GetCallback());
+
+  // The valid command runs, and its result is uploaded with one more fetch.
+  // That fetch returns the bad command again, without another refresh.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  ASSERT_TRUE(valid_result.IsReady());
+  EXPECT_EQ(valid_result.Get().result(),
+            em::RemoteCommandResult_ResultType_RESULT_SUCCESS);
+  EXPECT_EQ(FetchCount(), 2u);
+  ExpectInvalidSignatureCount(2);
+
+  // Then nothing is fetched while the key does not change.
+  FastForwardBy(base::Days(1));
+  EXPECT_EQ(FetchCount(), 2u);
+  EXPECT_EQ(server_.NumberOfCommandsPendingResult(), 1u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       OnePolicyRefreshPerRejectedPolicyKey) {
+  StartService<NiceMock<MockJobFactory>>();
+  // Signed with neither test key, so these fail before and after the change.
+  server_.IssueCommand(Command().SetSignature("random-signature").Build(), {});
+  server_.IssueCommand(Command().SetSignature("random-signature").Build(), {});
+
+  // Two rejected commands in one response request one refresh.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ExpectInvalidSignatureCount(2);
+
+  // Another fetch rejects them against the same key: no further refresh.
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ExpectInvalidSignatureCount(4);
+
+  // They are rejected against the new key too, which requests one refresh.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  InstallRotatedPolicyKey();
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  EXPECT_EQ(FetchCount(), 3u);
+  ExpectInvalidSignatureCount(6);
+  EXPECT_TRUE(cloud_policy_client_.sent_results().empty());
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       KeyChangeDuringBadSignatureFetchTriggersFollowUpFetch) {
+  auto& job_factory = StartService<MockJobFactory>();
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_CALL(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ExpectInvalidSignatureCount(1);
+
+  // Start another fetch, and load a different (still non-matching) key while
+  // it is in flight. The in-flight fetch finishes with a bad signature, yet
+  // the enqueued fetch from `OnStoreLoaded()` still runs afterwards.
+  EXPECT_NO_CALLS(job_factory, BuildJobForType);
+  EXPECT_TRUE(FetchRemoteCommands());
+  SetStorePolicyKey({'n', 'e', 'w', '_', 'k', 'e', 'y'});
+  store_.NotifyStoreLoaded();
+  EXPECT_CALL(request_policy_refresh_, Run());
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 3u);
+  ExpectInvalidSignatureCount(3);
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+
+  // Once the rotated key arrives, the command runs.
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_CALL(job_factory, BuildJobForType);
+  InstallRotatedPolicyKey();
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_EQ(server_.NumberOfCommandsPendingResult(), 0u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       KeyChangeDuringNonEmptyFetchRunsCommandWithoutLooping) {
+  auto& job_factory = StartService<MockJobFactory>();
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_CALL(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ASSERT_EQ(FetchCount(), 1u);
+
+  // Start a fetch that returns the pending command while the rotated key loads.
+  // The in-flight fetch verifies and starts the command against the rotated
+  // key, and the enqueued follow-up fetch receives the same in-progress command
+  // as a duplicate without looping.
+  EXPECT_TRUE(FetchRemoteCommands());
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_CALL(job_factory, BuildJobForType).Times(1);
+  InstallRotatedPolicyKey();
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 3u);
+  histogram_tester_.ExpectBucketCount(
+      RemoteCommandsService::GetMetricNameReceivedRemoteCommand(GetScope()),
+      RemoteCommandsService::MetricReceivedRemoteCommand::kDuplicated, 1);
+
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_EQ(FetchCount(), 4u);
+  EXPECT_EQ(server_.NumberOfCommandsPendingResult(), 0u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       ResponseWithoutBadCommandEndsWaitAndStopsRefreshTimer) {
+  StartService<NiceMock<MockJobFactory>>();
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_TRUE(FetchRemoteCommands());
+  RunPendingTasks();
+
+  // The server returns no command before the policy refresh timer fires, e.g.
+  // because the command expired. This stops the pending policy refresh and
+  // ends the wait.
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  server_.OnNextFetchCommandsCallReturnNothing();
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+
+  // A later rejection against the same key is a new incident.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  EXPECT_EQ(FetchCount(), 3u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       StoreDestructionStopsRefreshTimerAndUnsubscribes) {
+  auto local_store =
+      CreateLocalStoreWithKey(PolicyBuilder::GetPublicTestOtherKey());
+  auto service = CreateServiceWithStore(
+      std::make_unique<NiceMock<MockJobFactory>>(), local_store.get());
+
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_TRUE(service->FetchRemoteCommands(RemoteCommandsFetchReason::kTest));
+  RunPendingTasks();
+  ExpectInvalidSignatureCount(1);
+
+  // Destroying the store resets wait state, stops `policy_refresh_timer_`,
+  // unsubscribes cleanly, and prevents further fetches.
+  local_store.reset();
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_FALSE(service->FetchRemoteCommands(RemoteCommandsFetchReason::kTest));
+  EXPECT_EQ(FetchCount(), 1u);
+  service.reset();
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       StoreDestructionDuringInFlightFetch) {
+  auto local_store = CreateLocalStoreWithKey(PolicyBuilder::GetPublicTestKey());
+  auto job_factory = std::make_unique<MockJobFactory>();
+  auto* job_factory_ptr = job_factory.get();
+  auto service =
+      CreateServiceWithStore(std::move(job_factory), local_store.get());
+
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_CALL(*job_factory_ptr, BuildJobForType).Times(0);
+  EXPECT_TRUE(service->FetchRemoteCommands(RemoteCommandsFetchReason::kTest));
+  EXPECT_FALSE(
+      service->FetchRemoteCommands(RemoteCommandsFetchReason::kInvalidation));
+
+  // Destroy the store while the fetch is in flight and another fetch is
+  // enqueued. Completing the in-flight fetch ignores returned commands cleanly
+  // and does not start the enqueued fetch.
+  local_store.reset();
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 1u);
+  service.reset();
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       FailedFetchDuringWaitPreservesStateAndTimer) {
+  auto& job_factory = StartService<MockJobFactory>();
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_TRUE(FetchRemoteCommands());
+  RunPendingTasks();
+
+  // A failed fetch does not end the wait or stop the pending refresh timer.
+  cloud_policy_client_.SetNextFetchStatus(DM_STATUS_REQUEST_FAILED);
+  EXPECT_TRUE(FetchRemoteCommands());
+  RunPendingTasks();
+
+  EXPECT_CALL(request_policy_refresh_, Run());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+
+  // A subsequent key rotation still recovers and runs the command.
+  EXPECT_CALL(job_factory, BuildJobForType);
+  InstallRotatedPolicyKey();
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_EQ(server_.NumberOfCommandsPendingResult(), 0u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       CleanResponseEndsWaitAndStopsRefreshTimer) {
+  SetStorePolicyKey(PolicyBuilder::GetPublicTestKey());
+  StartService<NiceMock<MockJobFactory>>();
+
+  auto trigger_bad_signature = [&]() {
+    TestingRemoteCommandsServer bad_server;
+    bad_server.SetClock(mock_task_runner_->GetMockTickClock());
+    bad_server.IssueCommand(Command().SetSignature("random-signature").Build(),
+                            {});
+    cloud_policy_client_.set_server(&bad_server);
+    EXPECT_TRUE(FetchRemoteCommands());
+    RunPendingTasks();
+    cloud_policy_client_.set_server(&server_);
+  };
+
+  // A clean response containing a valid command (with the bad command no longer
+  // returned) ends the wait and cancels the pending policy refresh.
+  trigger_bad_signature();
+  ServerResponseFuture valid_result;
+  server_.IssueCommand(Command().Build(), valid_result.GetCallback());
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ASSERT_TRUE(valid_result.IsReady());
+  EXPECT_EQ(valid_result.Get().result(),
+            em::RemoteCommandResult_ResultType_RESULT_SUCCESS);
+
+  // A later rejection against the same key is treated as a new incident.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  trigger_bad_signature();
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+
+  // Reset the wait via an empty response, then verify a non-signature
+  // rejection (wrong target device id) also ends the wait and stops the timer.
+  // (`TestingRemoteCommandsServer` enforces `commands_.size() == 1` for
+  // `command_id == -1` results, so this cannot share a response with the valid
+  // command above.)
+  EXPECT_TRUE(FetchRemoteCommands());
+  RunPendingTasks();
+  trigger_bad_signature();
+  ServerResponseFuture wrong_target_result;
+  server_.IssueCommand(Command().SetTargetDeviceId("wrong-device-id").Build(),
+                       wrong_target_result.GetCallback());
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ASSERT_TRUE(wrong_target_result.IsReady());
+  EXPECT_EQ(wrong_target_result.Get().result(),
+            em::RemoteCommandResult_ResultType_RESULT_IGNORED);
+
+  // A later signature failure against the same key is treated as a new
+  // incident.
+  EXPECT_CALL(request_policy_refresh_, Run());
+  trigger_bad_signature();
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       FailedPostKeyChangeFetchDoesNotRetryAndLaterFetchRecovers) {
+  auto& job_factory = StartService<MockJobFactory>();
+  server_.IssueCommand(Command().Build(), {});
+  EXPECT_CALL(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+  FastForwardBy(kMaxRefreshDelay);
+  testing::Mock::VerifyAndClearExpectations(&request_policy_refresh_);
+  ASSERT_EQ(FetchCount(), 1u);
+
+  // When the policy key changes, the service exits the wait and fetches once.
+  // If that fetch fails, it does not retry and a further key change does not
+  // re-fetch.
+  cloud_policy_client_.SetNextFetchStatus(DM_STATUS_REQUEST_FAILED);
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_NO_CALLS(job_factory, BuildJobForType);
+  InstallRotatedPolicyKey();
+  FastForwardBy(base::Days(1));
+  ASSERT_EQ(FetchCount(), 2u);
+  EXPECT_EQ(cloud_policy_client_.fetch_reasons()[1],
+            RemoteCommandsFetchReason::kPolicyKeyChanged);
+
+  SetStorePolicyKey({'o', 't', 'h', 'e', 'r', '_', 'k', 'e', 'y'});
+  store_.NotifyStoreLoaded();
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 2u);
+
+  // A later unrelated fetch recovers and runs the command against the rotated
+  // key.
+  SetStorePolicyKey(PolicyBuilder::GetPublicTestKey());
+  store_.NotifyStoreLoaded();
+  EXPECT_CALL(job_factory, BuildJobForType);
+  EXPECT_TRUE(remote_commands_service_->FetchRemoteCommands(
+      RemoteCommandsFetchReason::kInvalidation));
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_EQ(server_.NumberOfCommandsPendingResult(), 0u);
+}
+
+TEST_P(RemoteCommandsServiceKeyRotationTest,
+       FeatureDisabledSendsIgnoredResultAndFetchesAgain) {
+  feature_list_.Reset();
+  feature_list_.InitAndDisableFeature(
+      features::kRemoteCommandsRetryOnPolicyKeyChange);
+  auto& job_factory = StartService<MockJobFactory>();
+  ServerResponseFuture response_future;
+  server_.IssueCommand(Command().Build(), response_future.GetCallback());
+
+  EXPECT_NO_CALLS(job_factory, BuildJobForType);
+  EXPECT_NO_CALLS(request_policy_refresh_, Run());
+  EXPECT_TRUE(FetchRemoteCommands());
+
+  // Sent right away, with a fetch of its own.
+  RunPendingTasks();
+  EXPECT_EQ(FetchCount(), 2u);
+  ASSERT_TRUE(response_future.IsReady());
+  EXPECT_EQ(response_future.Get().result(),
+            em::RemoteCommandResult_ResultType_RESULT_IGNORED);
+  EXPECT_EQ(response_future.Get().command_id(), -1);
+  EXPECT_EQ(cloud_policy_client_.fetch_reasons()[1],
+            RemoteCommandsFetchReason::kUploadExecutionResults);
+
+  // A key change does not fetch.
+  InstallRotatedPolicyKey();
+  FastForwardBy(kMaxRefreshDelay);
+  EXPECT_EQ(FetchCount(), 2u);
+}
 
 class RemoteCommandsServiceHistogramTest : public RemoteCommandsServiceTest {
  protected:
@@ -752,6 +1309,12 @@ TEST_P(RemoteCommandsServiceHistogramTest, WhenReceivedValidCommandRecordType) {
 
 INSTANTIATE_TEST_SUITE_P(RemoteCommandsServiceTestInstance,
                          RemoteCommandsServiceTest,
+                         testing::Values(PolicyInvalidationScope::kUser,
+                                         PolicyInvalidationScope::kDevice,
+                                         PolicyInvalidationScope::kCBCM));
+
+INSTANTIATE_TEST_SUITE_P(RemoteCommandsServiceKeyRotationTestInstance,
+                         RemoteCommandsServiceKeyRotationTest,
                          testing::Values(PolicyInvalidationScope::kUser,
                                          PolicyInvalidationScope::kDevice,
                                          PolicyInvalidationScope::kCBCM));

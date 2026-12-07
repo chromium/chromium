@@ -13,6 +13,9 @@ enum class RemoteCommandsFetchReason {
   kUploadExecutionResults,
   kUserRequest,
   kInvalidation,
+  // Fetch after the policy key changed while a secure remote command was
+  // waiting for it because its signature did not verify.
+  kPolicyKeyChanged,
 };
 }
 

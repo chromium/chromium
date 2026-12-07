@@ -17,6 +17,7 @@
 #include "components/policy/core/common/cloud/cloud_policy_service.h"
 #include "components/policy/core/common/cloud/cloud_policy_store.h"
 #include "components/policy/core/common/cloud/policy_invalidation_scope.h"
+#include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/remote_commands/remote_commands_factory.h"
 #include "components/policy/core/common/remote_commands/remote_commands_fetch_reason.h"
 #include "components/policy/core/common/remote_commands/remote_commands_service.h"
@@ -85,6 +86,10 @@ void CloudPolicyCore::StartRemoteCommandsService(
 
   remote_commands_service_ = std::make_unique<RemoteCommandsService>(
       std::move(factory), client_.get(), store_, scope);
+  // `this` owns `remote_commands_service_`, so it outlives the callback.
+  remote_commands_service_->SetRequestPolicyRefreshCallback(
+      base::BindRepeating(&CloudPolicyCore::RefreshSoon, base::Unretained(this),
+                          PolicyFetchReason::kRemoteCommandBadSignature));
 
   // Do an initial remote commands fetch immediately.
   remote_commands_service_->FetchRemoteCommands(

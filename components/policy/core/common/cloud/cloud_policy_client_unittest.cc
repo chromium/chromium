@@ -899,7 +899,10 @@ INSTANTIATE_TEST_SUITE_P(
                    enterprise_management::DevicePolicyRequest::USER_REQUEST),
         std::tuple(
             PolicyFetchReason::kDmTokenRenewal,
-            enterprise_management::DevicePolicyRequest::DM_TOKEN_RENEWAL)));
+            enterprise_management::DevicePolicyRequest::DM_TOKEN_RENEWAL),
+        std::tuple(PolicyFetchReason::kRemoteCommandBadSignature,
+                   enterprise_management::DevicePolicyRequest::
+                       REMOTE_COMMAND_BAD_SIGNATURE)));
 
 class CloudPolicyClientFetchPolicyCriticalTest
     : public CloudPolicyClientTest,
@@ -971,7 +974,8 @@ INSTANTIATE_TEST_SUITE_P(
         std::tuple(PolicyFetchReason::kSignin, false),
         std::tuple(PolicyFetchReason::kTest, false),
         std::tuple(PolicyFetchReason::kUserRequest, false),
-        std::tuple(PolicyFetchReason::kDmTokenRenewal, false)));
+        std::tuple(PolicyFetchReason::kDmTokenRenewal, false),
+        std::tuple(PolicyFetchReason::kRemoteCommandBadSignature, false)));
 
 class CloudPolicyClientWithRemoteCommandsFetchReasonTest
     : public CloudPolicyClientTest,
@@ -1017,7 +1021,9 @@ INSTANTIATE_TEST_SUITE_P(
         std::tuple{RemoteCommandsFetchReason::kUserRequest,
                    em::DeviceRemoteCommandRequest::REASON_USER_REQUEST},
         std::tuple{RemoteCommandsFetchReason::kInvalidation,
-                   em::DeviceRemoteCommandRequest::REASON_INVALIDATION}));
+                   em::DeviceRemoteCommandRequest::REASON_INVALIDATION},
+        std::tuple{RemoteCommandsFetchReason::kPolicyKeyChanged,
+                   em::DeviceRemoteCommandRequest::REASON_POLICY_KEY_CHANGED}));
 
 TEST_F(CloudPolicyClientTest, SetupRegistrationAndPolicyFetchWithOAuthToken) {
   const em::DeviceManagementResponse policy_response = GetPolicyResponse();

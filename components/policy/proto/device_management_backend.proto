@@ -1175,6 +1175,9 @@ message DevicePolicyRequest {
     USER_REQUEST = 21;
     // Policy fetches triggered by the Chrome Remote Desktop policy watcher.
     CRD_HOST_POLICY_WATCHER = 22;
+    // Policy fetch requested because a secure remote command failed signature
+    // verification, in case the policy signing key was rotated.
+    REMOTE_COMMAND_BAD_SIGNATURE = 23;
     // Fetch policy request when we shouldn't.
     UNNECESSARY = 100;
     // Fetch policy request when we disconnect from cloud management.
@@ -3511,6 +3514,9 @@ message DeviceRemoteCommandRequest {
     REASON_USER_REQUEST = 4;
     // Fetch due to an invalidation.
     REASON_INVALIDATION = 5;
+    // Fetch after the policy signing key changed, because a secure remote
+    // command did not verify against the previous key.
+    REASON_POLICY_KEY_CHANGED = 6;
   }
 
   // The command ID of the last command received from the server until

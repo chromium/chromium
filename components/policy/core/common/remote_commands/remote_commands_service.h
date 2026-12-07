@@ -6,15 +6,18 @@
 #define COMPONENTS_POLICY_CORE_COMMON_REMOTE_COMMANDS_REMOTE_COMMANDS_SERVICE_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/containers/circular_deque.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/timer/timer.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
+#include "components/policy/core/common/cloud/cloud_policy_store.h"
 #include "components/policy/core/common/cloud/policy_invalidation_scope.h"
 #include "components/policy/core/common/remote_commands/remote_command_job.h"
 #include "components/policy/core/common/remote_commands/remote_commands_queue.h"
@@ -29,7 +32,6 @@ class TickClock;
 namespace policy {
 
 class CloudPolicyClient;
-class CloudPolicyStore;
 class RemoteCommandsFactory;
 enum class RemoteCommandsFetchReason;
 
@@ -37,7 +39,8 @@ enum class RemoteCommandsFetchReason;
 // remote commands from DMServer and send results for executed commands
 // back to the server.
 class POLICY_EXPORT RemoteCommandsService
-    : public RemoteCommandsQueue::Observer {
+    : public RemoteCommandsQueue::Observer,
+      public CloudPolicyStore::Observer {
  public:
   // Represents received remote command status to be recorded.
   // This enum is used to define the buckets for an enumerated UMA histogram.
@@ -125,21 +128,44 @@ class POLICY_EXPORT RemoteCommandsService
   // from the server.
   virtual void SetOnCommandAckedCallback(base::OnceClosure callback);
 
+  // Sets the callback that requests a policy refresh. With
+  // `features::kRemoteCommandsRetryOnPolicyKeyChange` enabled, it is run after
+  // a random delay when a secure remote command fails signature verification
+  // and the service is not already waiting for a change of that policy key.
+  void SetRequestPolicyRefreshCallback(base::RepeatingClosure callback);
+
  private:
+  // CloudPolicyStore::Observer:
+  void OnStoreLoaded(CloudPolicyStore* store) override;
+  void OnStoreError(CloudPolicyStore* store) override;
+  void OnStoreDestruction(CloudPolicyStore* store) override;
+
   // Helper functions to enqueue a command which we get from server.
-  // |VerifyAndEnqueueSignedCommand| is used for the case of secure remote
-  // commands; it verifies the command, decodes it, and passes it onto
+  // |VerifySignatureAndMaybeEnqueueCommand| is used for the case of secure
+  // remote commands; it verifies the command, decodes it, and passes it onto
   // |EnqueueCommand|.  The latter one does some additional checks and then
   // creates the correct job for the particular remote command (it also takes
   // the original |signed_command| so it can pass it to the job for caching in
   // case the particular job needs to do additional signature verification).
-  void VerifyAndEnqueueSignedCommand(
+  // |VerifySignatureAndMaybeEnqueueCommand| returns false only if the
+  // signature of |signed_command| does not verify against the current policy
+  // key; commands rejected for other reasons return true.
+  bool VerifySignatureAndMaybeEnqueueCommand(
       const enterprise_management::SignedData& signed_command);
   void EnqueueCommand(const enterprise_management::RemoteCommand& command,
                       const enterprise_management::SignedData& signed_command);
 
+  // Handles a secure remote command that failed signature verification against
+  // `policy_key` when `features::kRemoteCommandsRetryOnPolicyKeyChange` is
+  // enabled. The command may be signed with a rotated policy key that this
+  // client does not have yet. Instead of fetching remote commands again right
+  // away, waits for the key to change, and requests a policy refresh when the
+  // wait starts.
+  void OnCommandWithBadSignature(const std::string& policy_key);
+
   // Returns true if we can fetch remote commands.
   // We can't fetch remote command for many reasons, such as
+  // - the policy store is not available.
   // - the client is not registered.
   // - there is a command fetch on going.
   // - CEC is not enabled.
@@ -188,7 +214,7 @@ class POLICY_EXPORT RemoteCommandsService
   RemoteCommandsQueue queue_;
   std::unique_ptr<RemoteCommandsFactory> factory_;
   const raw_ptr<CloudPolicyClient> client_;
-  const raw_ptr<CloudPolicyStore> store_;
+  raw_ptr<CloudPolicyStore> store_;
 
   // Callback which gets called after the last command got ACK'd to the server
   // as executed.
@@ -199,6 +225,23 @@ class POLICY_EXPORT RemoteCommandsService
 
   base::ScopedObservation<RemoteCommandsQueue, RemoteCommandsQueue::Observer>
       remote_commands_queue_observation{this};
+
+  base::ScopedObservation<CloudPolicyStore, CloudPolicyStore::Observer>
+      store_observation_{this};
+
+  // The following members are only used if
+  // `features::kRemoteCommandsRetryOnPolicyKeyChange` is enabled.
+
+  // Requests a policy refresh for this scope. May be null.
+  base::RepeatingClosure request_policy_refresh_callback_;
+
+  // The policy key that a secure remote command failed to verify against when
+  // the wait started (an empty key does not replace it). Set while waiting for
+  // the policy key to change; `std::nullopt` otherwise.
+  std::optional<std::string> rejected_policy_key_;
+
+  // Runs `request_policy_refresh_callback_` after a random delay.
+  base::OneShotTimer policy_refresh_timer_;
 
   base::WeakPtrFactory<RemoteCommandsService> weak_factory_{this};
 };

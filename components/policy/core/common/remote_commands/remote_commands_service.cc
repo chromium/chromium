@@ -9,12 +9,16 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/rand_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
@@ -32,6 +36,14 @@ namespace policy {
 namespace em = enterprise_management;
 
 namespace {
+
+// After a secure remote command failed signature verification, a policy
+// refresh is requested after a random delay in this range, like
+// `PolicyInvalidator` does for invalidation-driven policy fetches, so that the
+// devices of a customer do not all fetch policy at the same time. Only used if
+// `features::kRemoteCommandsRetryOnPolicyKeyChange` is enabled.
+constexpr base::TimeDelta kMinPolicyRefreshDelay = base::Milliseconds(20);
+constexpr base::TimeDelta kMaxPolicyRefreshDelay = base::Seconds(10);
 
 RemoteCommandsService::MetricReceivedRemoteCommand RemoteCommandMetricFromType(
     em::RemoteCommand_Type type) {
@@ -218,6 +230,9 @@ RemoteCommandsService::RemoteCommandsService(
   if (!factory_) {
     CHECK_IS_TEST();
   }
+  if (store_) {
+    store_observation_.Observe(store_);
+  }
 }
 
 RemoteCommandsService::~RemoteCommandsService() = default;
@@ -270,11 +285,74 @@ void RemoteCommandsService::SetOnCommandAckedCallback(
   on_command_acked_callback_ = std::move(callback);
 }
 
-void RemoteCommandsService::VerifyAndEnqueueSignedCommand(
+void RemoteCommandsService::SetRequestPolicyRefreshCallback(
+    base::RepeatingClosure callback) {
+  request_policy_refresh_callback_ = std::move(callback);
+}
+
+void RemoteCommandsService::OnStoreLoaded(CloudPolicyStore* store) {
+  if (!rejected_policy_key_.has_value()) {
+    return;
+  }
+  const std::string& policy_key = store_->policy_signature_public_key();
+  if (policy_key.empty() || policy_key == *rejected_policy_key_) {
+    return;
+  }
+
+  LOG_POLICY(INFO, REMOTE_COMMANDS)
+      << "Policy key changed, fetching remote commands again";
+  // If a command still fails verification against the new key,
+  // `OnCommandWithBadSignature()` starts waiting for that key to change.
+  rejected_policy_key_.reset();
+  policy_refresh_timer_.Stop();
+  FetchRemoteCommands(RemoteCommandsFetchReason::kPolicyKeyChanged);
+}
+
+void RemoteCommandsService::OnStoreError(CloudPolicyStore* store) {}
+
+void RemoteCommandsService::OnStoreDestruction(CloudPolicyStore* store) {
+  has_enqueued_fetch_request_ = false;
+  rejected_policy_key_.reset();
+  policy_refresh_timer_.Stop();
+  store_observation_.Reset();
+  store_ = nullptr;
+}
+
+void RemoteCommandsService::OnCommandWithBadSignature(
+    const std::string& policy_key) {
+  LOG_POLICY(ERROR, REMOTE_COMMANDS)
+      << "Secure remote command signature verification failed, waiting for a "
+         "policy key change";
+  RecordReceivedRemoteCommand(MetricReceivedRemoteCommand::kInvalidSignature);
+  // No result is sent for the command: its command id cannot be trusted, so
+  // the server keeps it pending and sends it again after the key changed.
+
+  if (rejected_policy_key_ == policy_key ||
+      (rejected_policy_key_.has_value() && policy_key.empty())) {
+    // A policy refresh was already requested for this key. An empty key is
+    // not a new key: keep waiting for a change of the rejected one.
+    return;
+  }
+  rejected_policy_key_ = policy_key;
+  if (request_policy_refresh_callback_) {
+    policy_refresh_timer_.Start(
+        FROM_HERE,
+        base::RandTimeDelta(kMinPolicyRefreshDelay, kMaxPolicyRefreshDelay),
+        request_policy_refresh_callback_);
+  }
+}
+
+bool RemoteCommandsService::VerifySignatureAndMaybeEnqueueCommand(
     const em::SignedData& signed_command) {
+  if (!store_) {
+    LOG_POLICY(WARNING, REMOTE_COMMANDS)
+        << "Policy store destroyed, ignoring fetched remote command";
+    return true;
+  }
+  const std::string& policy_key = store_->policy_signature_public_key();
   const bool valid_signature = CloudPolicyValidatorBase::VerifySignature(
-      signed_command.data(), store_->policy_signature_public_key(),
-      signed_command.signature(), GetSignatureType());
+      signed_command.data(), policy_key, signed_command.signature(),
+      GetSignatureType());
 
   auto ignore_result = base::BindOnce(
       [](RemoteCommandsService* self, const char* error_msg,
@@ -292,10 +370,15 @@ void RemoteCommandsService::VerifyAndEnqueueSignedCommand(
       base::Unretained(this));
 
   if (!valid_signature) {
+    if (base::FeatureList::IsEnabled(
+            features::kRemoteCommandsRetryOnPolicyKeyChange)) {
+      OnCommandWithBadSignature(policy_key);
+      return false;
+    }
     std::move(ignore_result)
         .Run("Secure remote command signature verification failed",
              MetricReceivedRemoteCommand::kInvalidSignature);
-    return;
+    return false;
   }
 
   em::PolicyData policy_data;
@@ -306,7 +389,7 @@ void RemoteCommandsService::VerifyAndEnqueueSignedCommand(
     std::move(ignore_result)
         .Run("Secure remote command with wrong PolicyData type",
              MetricReceivedRemoteCommand::kInvalid);
-    return;
+    return true;
   }
 
   em::RemoteCommand command;
@@ -315,7 +398,7 @@ void RemoteCommandsService::VerifyAndEnqueueSignedCommand(
     std::move(ignore_result)
         .Run("Secure remote command invalid RemoteCommand data",
              MetricReceivedRemoteCommand::kInvalid);
-    return;
+    return true;
   }
 
   const em::PolicyData* const policy = store_->policy();
@@ -323,11 +406,12 @@ void RemoteCommandsService::VerifyAndEnqueueSignedCommand(
     std::move(ignore_result)
         .Run("Secure remote command wrong target device id",
              MetricReceivedRemoteCommand::kInvalid);
-    return;
+    return true;
   }
 
   // Signature verification passed.
   EnqueueCommand(command, signed_command);
+  return true;
 }
 
 void RemoteCommandsService::EnqueueCommand(
@@ -376,6 +460,11 @@ void RemoteCommandsService::EnqueueCommand(
 }
 
 bool RemoteCommandsService::CanFetchRemoteCommands() {
+  if (!store_) {
+    LOG_POLICY(WARNING, REMOTE_COMMANDS) << "Policy store is not available.";
+    return false;
+  }
+
   if (!client_->is_registered()) {
     LOG_POLICY(WARNING, REMOTE_COMMANDS) << "Client is not registered.";
     return false;
@@ -458,13 +547,23 @@ void RemoteCommandsService::OnRemoteCommandsFetched(
   // No retry is implemented for errors. If you want to change that, please
   // consider using exponential backoff.
   if (status == DM_STATUS_SUCCESS) {
+    bool had_bad_signature = false;
     for (const auto& command : commands) {
-      VerifyAndEnqueueSignedCommand(command);
+      if (!VerifySignatureAndMaybeEnqueueCommand(command)) {
+        had_bad_signature = true;
+      }
+    }
+    // No command failed signature verification, e.g. because the server
+    // dropped the command. End the wait and cancel any pending policy refresh,
+    // so a later failure is treated as a new incident.
+    if (!had_bad_signature) {
+      rejected_policy_key_.reset();
+      policy_refresh_timer_.Stop();
     }
   }
 
   // Start another fetch request job immediately if there are unsent command
-  // results or enqueued fetch requests.
+  // results or an enqueued fetch request.
   if (!unsent_results_.empty() || has_enqueued_fetch_request_) {
     FetchRemoteCommands(RemoteCommandsFetchReason::kUploadExecutionResults);
   }

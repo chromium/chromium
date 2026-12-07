@@ -166,6 +166,9 @@ enum class PolicyFetchReason {
   kExtensionInstallInitialization,
   // Policy fetch triggered by DM token renewal.
   kDmTokenRenewal,
+  // Policy fetch requested because a secure remote command failed signature
+  // verification, in case the policy key was rotated.
+  kRemoteCommandBadSignature,
 };
 
 }  // namespace policy
