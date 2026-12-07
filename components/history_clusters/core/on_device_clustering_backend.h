@@ -119,8 +119,8 @@ class OnDeviceClusteringBackend : public ClusteringBackend {
   raw_ptr<site_engagement::SiteEngagementScoreProvider>
       engagement_score_provider_ = nullptr;
 
-  // Used to get page load metadata. Can be null if feature not enabled. Not
-  // owned. Must outlive `this`.
+  // Used to get page load metadata. Can be null. Not owned. Must outlive
+  // `this`.
   raw_ptr<optimization_guide::OptimizationGuideDecider>
       optimization_guide_decider_ = nullptr;
 

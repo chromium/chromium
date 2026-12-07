@@ -21,7 +21,6 @@
 #include "components/history_clusters/core/cluster_processor.h"
 #include "components/history_clusters/core/cluster_similarity_heuristics_processor.h"
 #include "components/history_clusters/core/clusterer.h"
-#include "components/history_clusters/core/config.h"
 #include "components/history_clusters/core/content_visibility_cluster_finalizer.h"
 #include "components/history_clusters/core/features.h"
 #include "components/history_clusters/core/filter_cluster_processor.h"
@@ -69,8 +68,7 @@ OnDeviceClusteringBackend::OnDeviceClusteringBackend(
               continue_on_shutdown_best_effort_task_traits_)),
       engagement_score_cache_last_refresh_timestamp_(base::TimeTicks::Now()),
       engagement_score_cache_(kEngagementScoreCacheSize) {
-  if (GetConfig().should_check_hosts_to_skip_clustering_for &&
-      optimization_guide_decider) {
+  if (optimization_guide_decider) {
     optimization_guide_decider_ = optimization_guide_decider;
     optimization_guide_decider_->RegisterOptimizationTypes(
         {optimization_guide::proto::HISTORY_CLUSTERS});

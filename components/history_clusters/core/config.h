@@ -203,9 +203,6 @@ struct Config {
   // Enables the history clusters internals page.
   bool history_clusters_internals_page = false;
 
-  // Whether to check if all visits for a host should be in resulting clusters.
-  bool should_check_hosts_to_skip_clustering_for = false;
-
   // Whether to show all clusters on prominent UI surfaces unconditionally. This
   // should only be set to true via command line.
   bool should_show_all_clusters_unconditionally_on_prominent_ui_surfaces =

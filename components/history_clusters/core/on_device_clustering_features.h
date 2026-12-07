@@ -13,9 +13,6 @@ namespace features {
 
 // Params & helpers functions
 
-// Specifies various blocklists for on-device clustering backend.
-BASE_DECLARE_FEATURE(kOnDeviceClusteringBlocklists);
-
 // Specifies how keywords get filtered and added to a cluster.
 BASE_DECLARE_FEATURE(kOnDeviceClusteringKeywordFiltering);
 

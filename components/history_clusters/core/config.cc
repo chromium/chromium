@@ -113,9 +113,6 @@ Config::Config() {
     history_clusters_internals_page =
         base::FeatureList::IsEnabled(internal::kHistoryClustersInternalsPage);
 
-    should_check_hosts_to_skip_clustering_for =
-        base::FeatureList::IsEnabled(features::kOnDeviceClusteringBlocklists);
-
     should_show_all_clusters_unconditionally_on_prominent_ui_surfaces =
         base::CommandLine::ForCurrentProcess()->HasSwitch(
             switches::kShouldShowAllClustersOnProminentUiSurfaces);

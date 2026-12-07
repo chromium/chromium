@@ -77,7 +77,6 @@ class OnDeviceClusteringWithoutContentBackendTest : public ::testing::Test {
  public:
   OnDeviceClusteringWithoutContentBackendTest() {
     config_.keyword_filter_on_noisy_visits = true;
-    config_.should_check_hosts_to_skip_clustering_for = true;
     SetConfigForTesting(config_);
   }
 
