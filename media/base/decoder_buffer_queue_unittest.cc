@@ -4,6 +4,8 @@
 
 #include "media/base/decoder_buffer_queue.h"
 
+#include <utility>
+
 #include "base/memory/scoped_refptr.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/timestamp_constants.h"
@@ -176,6 +178,49 @@ TEST(DecoderBufferQueueTest, MemoryUsage) {
 
   queue.Push(CreateBuffer(5, 1400u));
   EXPECT_EQ(queue.memory_usage_in_bytes(), GetExpectedMemoryUsage(1, 1400));
+}
+
+TEST(DecoderBufferQueueTest, MoveConstructorAndAssignment) {
+  DecoderBufferQueue src;
+  src.Push(CreateBuffer(2, 500));
+  src.Push(CreateBuffer(5, 700));
+  const size_t expected_mem = GetExpectedMemoryUsage(2, 1200);
+  ASSERT_EQ(src.memory_usage_in_bytes(), expected_mem);
+  ASSERT_EQ(src.Duration().InSeconds(), 3);
+
+  DecoderBufferQueue moved_ctor(std::move(src));
+  EXPECT_TRUE(src.IsEmpty());
+  EXPECT_EQ(src.queue_size(), 0u);
+  EXPECT_EQ(src.memory_usage_in_bytes(), 0u);
+  EXPECT_EQ(src.Duration().InSeconds(), 0);
+  EXPECT_EQ(moved_ctor.queue_size(), 2u);
+  EXPECT_EQ(moved_ctor.memory_usage_in_bytes(), expected_mem);
+  EXPECT_EQ(moved_ctor.Duration().InSeconds(), 3);
+
+  // Moved-from queue resets `earliest_valid_timestamp_` and remains reusable
+  // with timestamps earlier than the moved buffers (2s, 5s).
+  src.Push(CreateBuffer(1, 100));
+  src.Push(CreateBuffer(3, 100));
+  EXPECT_EQ(src.queue_size(), 2u);
+  EXPECT_EQ(src.Duration().InSeconds(), 2);
+
+  DecoderBufferQueue moved_assign;
+  moved_assign.Push(CreateBuffer(0, 50));
+  moved_assign = std::move(moved_ctor);
+  EXPECT_TRUE(moved_ctor.IsEmpty());
+  EXPECT_EQ(moved_ctor.memory_usage_in_bytes(), 0u);
+  EXPECT_EQ(moved_assign.queue_size(), 2u);
+  EXPECT_EQ(moved_assign.memory_usage_in_bytes(), expected_mem);
+  EXPECT_EQ(moved_assign.Duration().InSeconds(), 3);
+
+  moved_ctor.Push(CreateBuffer(1, 100));
+  moved_ctor.Push(CreateBuffer(4, 100));
+  EXPECT_EQ(moved_ctor.Duration().InSeconds(), 3);
+
+  EXPECT_EQ(moved_assign.Pop()->timestamp().InSeconds(), 2);
+  EXPECT_EQ(moved_assign.Pop()->timestamp().InSeconds(), 5);
+  EXPECT_TRUE(moved_assign.IsEmpty());
+  EXPECT_EQ(moved_assign.memory_usage_in_bytes(), 0u);
 }
 
 }  // namespace media

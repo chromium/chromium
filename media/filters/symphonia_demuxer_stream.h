@@ -7,8 +7,6 @@
 
 #include <stdint.h>
 
-#include <memory>
-
 #include "base/containers/circular_deque.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
@@ -127,6 +125,8 @@ class MEDIA_EXPORT SymphoniaDemuxerStream : public DemuxerStream {
  private:
   struct PendingConfigSegment {
     explicit PendingConfigSegment(AudioDecoderConfig config);
+    PendingConfigSegment(PendingConfigSegment&&);
+    PendingConfigSegment& operator=(PendingConfigSegment&&);
     ~PendingConfigSegment();
 
     AudioDecoderConfig config;
@@ -164,7 +164,7 @@ class MEDIA_EXPORT SymphoniaDemuxerStream : public DemuxerStream {
   // Chained stream segments queued by `ChangeConfig()`. Each segment holds its
   // config and packets until earlier queues drain, then a read returns
   // `kConfigChanged` and promotes the front segment into `buffer_queue_`.
-  base::circular_deque<std::unique_ptr<PendingConfigSegment>> pending_segments_;
+  base::circular_deque<PendingConfigSegment> pending_segments_;
 
   bool end_of_stream_ = false;
   bool is_enabled_ = true;

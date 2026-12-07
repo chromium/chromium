@@ -27,6 +27,9 @@ class MEDIA_EXPORT DecoderBufferQueue {
  public:
   DecoderBufferQueue();
 
+  DecoderBufferQueue(DecoderBufferQueue&& other) noexcept;
+  DecoderBufferQueue& operator=(DecoderBufferQueue&& other) noexcept;
+
   DecoderBufferQueue(const DecoderBufferQueue&) = delete;
   DecoderBufferQueue& operator=(const DecoderBufferQueue&) = delete;
 

@@ -31,6 +31,13 @@ SymphoniaDemuxerStream::PendingConfigSegment::PendingConfigSegment(
     AudioDecoderConfig config)
     : config(std::move(config)) {}
 
+SymphoniaDemuxerStream::PendingConfigSegment::PendingConfigSegment(
+    PendingConfigSegment&&) = default;
+
+SymphoniaDemuxerStream::PendingConfigSegment&
+SymphoniaDemuxerStream::PendingConfigSegment::operator=(
+    PendingConfigSegment&&) = default;
+
 SymphoniaDemuxerStream::PendingConfigSegment::~PendingConfigSegment() = default;
 
 SymphoniaDemuxerStream::SymphoniaDemuxerStream(
@@ -104,11 +111,10 @@ void SymphoniaDemuxerStream::ChangeConfig(AudioDecoderConfig audio_config) {
   // its overlap/pre-skip state. If a trailing segment never received any
   // packets, replace it instead of emitting two empty resets in a row.
   if (!pending_segments_.empty() &&
-      pending_segments_.back()->buffers.IsEmpty()) {
-    pending_segments_.back()->config = std::move(audio_config);
+      pending_segments_.back().buffers.IsEmpty()) {
+    pending_segments_.back().config = std::move(audio_config);
   } else {
-    pending_segments_.push_back(
-        std::make_unique<PendingConfigSegment>(std::move(audio_config)));
+    pending_segments_.emplace_back(std::move(audio_config));
   }
   SatisfyPendingRead();
 }
@@ -144,7 +150,7 @@ void SymphoniaDemuxerStream::EnqueueBuffer(
   UpdateEstimatedDuration(*buffer);
   // Packets for a pending segment are held back until earlier segments drain.
   if (!pending_segments_.empty()) {
-    pending_segments_.back()->buffers.Push(std::move(buffer));
+    pending_segments_.back().buffers.Push(std::move(buffer));
   } else {
     buffer_queue_.Push(std::move(buffer));
   }
@@ -208,7 +214,7 @@ int64_t SymphoniaDemuxerStream::GetMemoryUsage() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   size_t total = buffer_queue_.memory_usage_in_bytes();
   for (const auto& segment : pending_segments_) {
-    total += segment->buffers.memory_usage_in_bytes();
+    total += segment.buffers.memory_usage_in_bytes();
   }
   return static_cast<int64_t>(total);
 }
@@ -221,13 +227,10 @@ void SymphoniaDemuxerStream::SatisfyPendingRead() {
   // All packets for the current segment have been read, so switch to the next
   // queued segment before returning any of its packets.
   if (buffer_queue_.IsEmpty() && !pending_segments_.empty()) {
-    std::unique_ptr<PendingConfigSegment> next =
-        std::move(pending_segments_.front());
+    PendingConfigSegment next = std::move(pending_segments_.front());
     pending_segments_.pop_front();
-    audio_config_ = std::move(next->config);
-    while (!next->buffers.IsEmpty()) {
-      buffer_queue_.Push(next->buffers.Pop());
-    }
+    audio_config_ = std::move(next.config);
+    buffer_queue_ = std::move(next.buffers);
     std::move(read_cb_).Run(kConfigChanged, {});
     return;
   }
@@ -261,9 +264,8 @@ void SymphoniaDemuxerStream::SatisfyPendingReadWithEndOfStream() {
 void SymphoniaDemuxerStream::DropQueuedPackets() {
   buffer_queue_.Clear();
   if (!pending_segments_.empty()) {
-    std::unique_ptr<PendingConfigSegment> latest =
-        std::move(pending_segments_.back());
-    latest->buffers.Clear();
+    PendingConfigSegment latest = std::move(pending_segments_.back());
+    latest.buffers.Clear();
     pending_segments_.clear();
     pending_segments_.push_back(std::move(latest));
   }
@@ -272,7 +274,7 @@ void SymphoniaDemuxerStream::DropQueuedPackets() {
 size_t SymphoniaDemuxerStream::TotalQueuedPackets() const {
   size_t total = buffer_queue_.queue_size();
   for (const auto& segment : pending_segments_) {
-    total += segment->buffers.queue_size();
+    total += segment.buffers.queue_size();
   }
   return total;
 }

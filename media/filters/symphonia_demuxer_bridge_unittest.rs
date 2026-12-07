@@ -444,3 +444,162 @@ fn test_trimmed_packet_dur_works_around_mp3_bug() {
         .build();
     expect_eq!(trimmed_packet_dur("ogg", &ogg_packet), 384);
 }
+
+#[gtest(SymphoniaDemuxerBridgeTest, ChainedResetDrainsMetadataAndShiftsSplicedTimestamps)]
+fn test_chained_reset_drains_metadata_and_shifts_spliced_timestamps() {
+    use std::collections::VecDeque;
+    use symphonia::core::errors::{Error, Result, SeekErrorKind};
+    use symphonia::core::formats::well_known::FORMAT_ID_OGG;
+    use symphonia::core::formats::{FormatInfo, FormatReader, MediaInfo, SeekedTo};
+    use symphonia::core::meta::well_known::METADATA_ID_VORBIS_COMMENT;
+    use symphonia::core::meta::{Metadata, MetadataBuilder, MetadataInfo, MetadataLog};
+    use symphonia::core::packet::Packet;
+    use symphonia::core::units::Timestamp;
+    use symphonia_demuxer_bridge::SymphoniaDemuxerBridge;
+
+    const FAKE_FORMAT_INFO: FormatInfo =
+        FormatInfo { format: FORMAT_ID_OGG, short_name: "ogg", long_name: "Ogg" };
+    const FAKE_META_INFO: MetadataInfo = MetadataInfo {
+        metadata: METADATA_ID_VORBIS_COMMENT,
+        short_name: "vorbis",
+        long_name: "Vorbis Comment",
+    };
+
+    enum Step {
+        EmitPacket { track_id: u32, pts_us: i64, dur_us: u64, data_len: usize },
+        ResetStream { new_track_id: u32 },
+    }
+
+    struct FakeChainedReader {
+        media_info: MediaInfo,
+        tracks: Vec<Track>,
+        metadata: MetadataLog,
+        steps: VecDeque<Step>,
+    }
+
+    fn make_track(id: u32) -> Track {
+        let mut params = audio::AudioCodecParameters::new();
+        params.for_codec(audio::well_known::CODEC_ID_VORBIS).with_sample_rate(48_000);
+        let mut track = Track::new(id);
+        track
+            .with_codec_params(CodecParameters::Audio(params))
+            .with_time_base(TimeBase::try_from_recip(1_000_000).unwrap());
+        track
+    }
+
+    impl FormatReader for FakeChainedReader {
+        fn format_info(&self) -> &FormatInfo {
+            &FAKE_FORMAT_INFO
+        }
+        fn media_info(&self) -> &MediaInfo {
+            &self.media_info
+        }
+        fn metadata(&mut self) -> Metadata<'_> {
+            self.metadata.metadata()
+        }
+        fn seek(&mut self, _mode: SeekMode, _to: SeekTo) -> Result<SeekedTo> {
+            Err(Error::SeekError(SeekErrorKind::Unseekable))
+        }
+        fn tracks(&self) -> &[Track] {
+            &self.tracks
+        }
+        fn next_packet(&mut self) -> Result<Option<Packet>> {
+            match self.steps.pop_front() {
+                Some(Step::EmitPacket { track_id, pts_us, dur_us, data_len }) => {
+                    Ok(Some(Packet::new(
+                        track_id,
+                        Timestamp::new(pts_us),
+                        Duration::new(dur_us),
+                        vec![1u8; data_len],
+                    )))
+                }
+                Some(Step::ResetStream { new_track_id }) => {
+                    self.tracks = vec![make_track(new_track_id)];
+                    self.metadata.push(MetadataBuilder::new(FAKE_META_INFO).build());
+                    Err(Error::ResetRequired)
+                }
+                None => Ok(None),
+            }
+        }
+        fn into_inner<'s>(self: Box<Self>) -> MediaSourceStream<'s>
+        where
+            Self: 's,
+        {
+            MediaSourceStream::new(
+                Box::new(std::io::Cursor::new(Vec::<u8>::new())),
+                MediaSourceStreamOptions::default(),
+            )
+        }
+    }
+
+    let mut metadata = MetadataLog::default();
+    metadata.push(MetadataBuilder::new(FAKE_META_INFO).build());
+
+    let reader = FakeChainedReader {
+        media_info: MediaInfo::default(),
+        tracks: vec![make_track(1)],
+        metadata,
+        steps: VecDeque::from([
+            // Link 1: [0, 350_000 us)
+            Step::EmitPacket { track_id: 1, pts_us: 0, dur_us: 350_000, data_len: 4 },
+            // Link 2: leading empty packet must not anchor `ts_offset_us`, then
+            // a spliced excerpt starting at 10s (10_000_000 us > 350_000 us).
+            Step::ResetStream { new_track_id: 2 },
+            Step::EmitPacket { track_id: 2, pts_us: 99_000_000, dur_us: 0, data_len: 0 },
+            Step::EmitPacket { track_id: 2, pts_us: 10_000_000, dur_us: 20_000, data_len: 4 },
+            Step::EmitPacket { track_id: 2, pts_us: 10_020_000, dur_us: 20_000, data_len: 4 },
+            // Link 3: sentinel i64::MAX timestamp must pass through unshifted,
+            // then a standard stream restarting at 0 (< 390_000 us).
+            Step::ResetStream { new_track_id: 3 },
+            Step::EmitPacket { track_id: 3, pts_us: i64::MAX, dur_us: 20_000, data_len: 4 },
+            Step::EmitPacket { track_id: 3, pts_us: 0, dur_us: 20_000, data_len: 4 },
+        ]),
+    };
+
+    let mut bridge = SymphoniaDemuxerBridge::from_reader_for_testing(Box::new(reader));
+    expect_true!(bridge.is_metadata_latest_for_testing());
+
+    let pkt1 = bridge.read_packet_for_testing();
+    expect_eq!(pkt1.status, ffi::SymphoniaReadPacketStatus::Ok);
+    expect_eq!(pkt1.packet.pts_us, 0);
+    expect_eq!(pkt1.packet.dts_us, 0);
+
+    // Transition to Link 2: older metadata revision must be drained.
+    let reset1 = bridge.read_packet_for_testing();
+    expect_eq!(reset1.status, ffi::SymphoniaReadPacketStatus::ResetRequired);
+    expect_true!(bridge.is_metadata_latest_for_testing());
+    bridge.acknowledge_reset_required();
+
+    // Leading empty packet does not consume `pending_chain_offset`.
+    let empty_pkt = bridge.read_packet_for_testing();
+    expect_eq!(empty_pkt.status, ffi::SymphoniaReadPacketStatus::Ok);
+    expect_true!(empty_pkt.packet.data.is_empty());
+
+    // Spliced 10s timestamp is shifted negatively to start seamlessly at
+    // 350_000 us.
+    let pkt2 = bridge.read_packet_for_testing();
+    expect_eq!(pkt2.status, ffi::SymphoniaReadPacketStatus::Ok);
+    expect_eq!(pkt2.packet.pts_us, 350_000);
+    expect_eq!(pkt2.packet.dts_us, 350_000);
+    let pkt3 = bridge.read_packet_for_testing();
+    expect_eq!(pkt3.status, ffi::SymphoniaReadPacketStatus::Ok);
+    expect_eq!(pkt3.packet.pts_us, 370_000);
+    expect_eq!(pkt3.packet.dts_us, 370_000);
+
+    // Transition to Link 3: metadata stays bounded, invalid sentinel timestamp
+    // stays i64::MAX so C++ can reject it, and 0 shifts forward to 390_000 us.
+    let reset2 = bridge.read_packet_for_testing();
+    expect_eq!(reset2.status, ffi::SymphoniaReadPacketStatus::ResetRequired);
+    expect_true!(bridge.is_metadata_latest_for_testing());
+    bridge.acknowledge_reset_required();
+
+    let sentinel_pkt = bridge.read_packet_for_testing();
+    expect_eq!(sentinel_pkt.status, ffi::SymphoniaReadPacketStatus::Ok);
+    expect_eq!(sentinel_pkt.packet.pts_us, i64::MAX);
+    expect_eq!(sentinel_pkt.packet.dts_us, i64::MAX);
+
+    let pkt4 = bridge.read_packet_for_testing();
+    expect_eq!(pkt4.status, ffi::SymphoniaReadPacketStatus::Ok);
+    expect_eq!(pkt4.packet.pts_us, 390_000);
+    expect_eq!(pkt4.packet.dts_us, 390_000);
+}

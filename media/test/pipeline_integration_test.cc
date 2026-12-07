@@ -40,6 +40,7 @@
 #include "media/base/timestamp_constants.h"
 #include "media/cdm/aes_decryptor.h"
 #include "media/cdm/json_web_key.h"
+#include "media/filters/memory_data_source.h"
 #include "media/media_buildflags.h"
 #include "media/renderers/renderer_impl.h"
 #include "media/test/fake_encrypted_media.h"
@@ -734,6 +735,36 @@ INSTANTIATE_TEST_SUITE_P(All,
                          [](const testing::TestParamInfo<AudioBackend>& info) {
                            return std::string(AudioBackendName(info.param));
                          });
+
+#if BUILDFLAG(ENABLE_SYMPHONIA_DEMUXER)
+// Chains 44.1 kHz mono Vorbis (`sfx.ogg`, ~350 ms) with 48 kHz stereo Opus
+// (`bear-opus.ogg`, ~2.7 s) end-to-end, exercising mid-stream decoder
+// re-selection (`SymphoniaAudioDecoder` -> `OpusAudioDecoder`) and
+// `AudioBufferConverter` resampling and channel mixing. Symphonia-only because
+// `FFmpegDemuxer` rejects mid-stream codec changes in chained Ogg.
+TEST_F(PipelineIntegrationTest, ChainedOggSwitchesCodecAndSampleRate) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  ConfigureAudioBackend(AudioBackend::kSymphoniaDemuxer, scoped_feature_list);
+
+  scoped_refptr<DecoderBuffer> vorbis = ReadTestDataFile("sfx.ogg");
+  scoped_refptr<DecoderBuffer> opus = ReadTestDataFile("bear-opus.ogg");
+  ASSERT_NE(vorbis, nullptr);
+  ASSERT_NE(opus, nullptr);
+  std::string chained;
+  chained.reserve(vorbis->size() + opus->size());
+  chained.append(vorbis->begin(), vorbis->end());
+  chained.append(opus->begin(), opus->end());
+
+  ASSERT_EQ(
+      PIPELINE_OK,
+      StartInternal(std::make_unique<MemoryDataSource>(std::move(chained)),
+                    nullptr, kUnreliableDuration));
+  EXPECT_EQ(demuxer_->GetDemuxerType(), DemuxerType::kSymphoniaDemuxer);
+  Play();
+  ASSERT_TRUE(WaitUntilOnEnded());
+  EXPECT_GT(pipeline_->GetMediaTime(), base::Seconds(2));
+}
+#endif  // BUILDFLAG(ENABLE_SYMPHONIA_DEMUXER)
 
 struct MSEChangeTypeTestData {
   const MSEPlaybackTestData file_one;

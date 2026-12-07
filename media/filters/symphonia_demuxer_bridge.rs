@@ -536,9 +536,9 @@ pub struct SymphoniaDemuxerBridge {
     duration_us: i64,
     tracks: Vec<ffi::SymphoniaTrackInfo>,
     timebases: HashMap<u32, TimeBase>,
-    /// Offset added to every packet timestamp so that timestamps keep
-    /// increasing across chained streams (e.g. chained Ogg), whose timestamps
-    /// restart from zero.
+    /// Offset (positive or negative) added to every packet timestamp so that
+    /// timestamps stay contiguous across chained streams (e.g. chained Ogg)
+    /// whether a new link restarts at zero or splices in at a later timestamp.
     ts_offset_us: i64,
     /// The latest packet end time emitted so far, including `ts_offset_us`.
     max_end_us: i64,
@@ -725,12 +725,42 @@ impl SymphoniaDemuxerBridge {
         self.pending_reset_required = false;
     }
 
+    /// Constructs a bridge around an in-memory `FormatReader` for unit tests.
+    pub fn from_reader_for_testing(reader: Box<dyn FormatReader>) -> Self {
+        let container_name = reader.format_info().short_name.to_string();
+        let mut bridge = Self {
+            reader: Some(reader),
+            source_handle: None,
+            container_name,
+            duration_us: 0,
+            tracks: Vec::new(),
+            timebases: HashMap::new(),
+            ts_offset_us: 0,
+            max_end_us: 0,
+            pending_reset_required: false,
+            pending_chain_offset: false,
+        };
+        bridge.refresh_tracks();
+        bridge
+    }
+
+    /// Returns whether the underlying reader's `MetadataLog` has no unconsumed
+    /// older revisions queued ahead of the latest one.
+    pub fn is_metadata_latest_for_testing(&mut self) -> bool {
+        self.reader.as_mut().is_none_or(|r| r.metadata().is_latest())
+    }
+
     /// Rebuilds the track list and time bases from the reader, e.g. after a
     /// chained stream starts.
     fn refresh_tracks(&mut self) {
-        let Some(reader) = self.reader.as_ref() else {
+        let Some(reader) = self.reader.as_mut() else {
             return;
         };
+        // Chained streams (such as Ogg Icecast broadcasts) append each link's
+        // tags and cover art onto `MetadataLog`. Discard older revisions on
+        // reset so metadata does not grow without bound on long-running
+        // streams.
+        reader.metadata().skip_to_latest();
         self.timebases.clear();
         self.tracks.clear();
         for track in reader.tracks() {
@@ -760,9 +790,24 @@ impl SymphoniaDemuxerBridge {
         if self.pending_reset_required {
             return ffi::SymphoniaReadPacketResult::reset_required(self.tracks.clone());
         }
-
         let _source_guard = self.source_handle.as_ref().map(|h| h.bind(source));
+        self.read_next_packet()
+    }
 
+    /// Reads the next packet from a test bridge created with
+    /// `from_reader_for_testing()`.
+    pub fn read_packet_for_testing(&mut self) -> ffi::SymphoniaReadPacketResult {
+        assert!(
+            self.source_handle.is_none(),
+            "read_packet_for_testing() requires a bridge without a C++ source"
+        );
+        if self.pending_reset_required {
+            return ffi::SymphoniaReadPacketResult::reset_required(self.tracks.clone());
+        }
+        self.read_next_packet()
+    }
+
+    fn read_next_packet(&mut self) -> ffi::SymphoniaReadPacketResult {
         let reader = match self.reader.as_mut() {
             Some(r) => r,
             None => {
@@ -789,15 +834,39 @@ impl SymphoniaDemuxerBridge {
                 let trim_start_us = calc_duration_us(timebase, packet.trim_start.get());
                 let trim_end_us = calc_duration_us(timebase, packet.trim_end.get());
 
-                // A chained stream restarts its timestamps. Shift them so that
-                // the new stream starts where the previous one ended.
-                if self.pending_chain_offset {
+                let is_sentinel_pts = raw_pts_us == i64::MIN || raw_pts_us == i64::MAX;
+                let is_sentinel_dts = raw_dts_us == i64::MIN || raw_dts_us == i64::MAX;
+
+                // A chained stream restarts or splices its timestamps. Shift
+                // them (positively or negatively, assuming monotonic PTS within
+                // each audio link) so the new stream starts seamlessly where
+                // the previous one ended. Skip empty packets (which C++ drops)
+                // and sentinel timestamps so they neither poison the offset nor
+                // hide an invalid timestamp from C++ validation.
+                if self.pending_chain_offset && !packet.data.is_empty() && !is_sentinel_pts {
                     self.pending_chain_offset = false;
-                    self.ts_offset_us = self.max_end_us.saturating_sub(raw_pts_us).max(0);
+                    self.ts_offset_us = self.max_end_us.saturating_sub(raw_pts_us);
                 }
-                let pts_us = raw_pts_us.saturating_add(self.ts_offset_us);
-                let dts_us = raw_dts_us.saturating_add(self.ts_offset_us);
-                self.max_end_us = self.max_end_us.max(pts_us.saturating_add(duration_us));
+                let pts_us = if is_sentinel_pts {
+                    raw_pts_us
+                } else {
+                    raw_pts_us.saturating_add(self.ts_offset_us)
+                };
+                let dts_us = if is_sentinel_dts {
+                    raw_dts_us
+                } else {
+                    raw_dts_us.saturating_add(self.ts_offset_us)
+                };
+                if !packet.data.is_empty() && pts_us != i64::MIN && pts_us != i64::MAX {
+                    let end_us = if duration_us > 0 && duration_us != i64::MAX {
+                        pts_us.saturating_add(duration_us)
+                    } else {
+                        pts_us
+                    };
+                    if end_us != i64::MAX {
+                        self.max_end_us = self.max_end_us.max(end_us);
+                    }
+                }
 
                 // Audio frames are always random access points (keyframe =
                 // true). TODO(crbug.com/550619039): Inspect
@@ -930,35 +999,27 @@ pub fn init_symphonia_demuxer(
     match probe.probe(&hint, mss, format_opts, meta_opts) {
         Ok(reader) => {
             let container_name = reader.format_info().short_name.to_string();
-
-            let mut timebases = HashMap::new();
-            let mut tracks = Vec::new();
-
-            for track in reader.tracks() {
-                if let Some(tb) = track.time_base {
-                    timebases.insert(track.id, tb);
-                }
-                tracks.push(convert_track_info(track));
-            }
-
             let media_info = reader.media_info();
-            let duration_us = media_info
-                .duration
-                .map(|dur| calc_duration_us(media_info.time_base, dur.get()))
-                .unwrap_or_else(|| tracks.iter().map(|t| t.duration_us).max().unwrap_or(0));
+            let media_duration_us =
+                media_info.duration.map(|dur| calc_duration_us(media_info.time_base, dur.get()));
 
-            let bridge = SymphoniaDemuxerBridge {
+            let mut bridge = SymphoniaDemuxerBridge {
                 reader: Some(reader),
                 source_handle: Some(source_handle),
                 container_name: container_name.clone(),
-                duration_us,
-                tracks: tracks.clone(),
-                timebases,
+                duration_us: 0,
+                tracks: Vec::new(),
+                timebases: HashMap::new(),
                 ts_offset_us: 0,
                 max_end_us: 0,
                 pending_reset_required: false,
                 pending_chain_offset: false,
             };
+            bridge.refresh_tracks();
+            let duration_us = media_duration_us
+                .unwrap_or_else(|| bridge.tracks.iter().map(|t| t.duration_us).max().unwrap_or(0));
+            bridge.duration_us = duration_us;
+            let tracks = bridge.tracks.clone();
 
             ffi::SymphoniaDemuxerInitResult::ok(
                 container_name,

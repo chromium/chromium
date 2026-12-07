@@ -4,6 +4,8 @@
 
 #include "media/base/decoder_buffer_queue.h"
 
+#include <utility>
+
 #include "base/logging.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/timestamp_constants.h"
@@ -12,6 +14,25 @@ namespace media {
 
 DecoderBufferQueue::DecoderBufferQueue()
     : earliest_valid_timestamp_(kNoTimestamp) {}
+
+DecoderBufferQueue::DecoderBufferQueue(DecoderBufferQueue&& other) noexcept
+    : queue_(std::move(other.queue_)),
+      in_order_queue_(std::move(other.in_order_queue_)),
+      earliest_valid_timestamp_(
+          std::exchange(other.earliest_valid_timestamp_, kNoTimestamp)),
+      memory_usage_in_bytes_(std::exchange(other.memory_usage_in_bytes_, 0)) {}
+
+DecoderBufferQueue& DecoderBufferQueue::operator=(
+    DecoderBufferQueue&& other) noexcept {
+  if (this != &other) {
+    queue_ = std::move(other.queue_);
+    in_order_queue_ = std::move(other.in_order_queue_);
+    earliest_valid_timestamp_ =
+        std::exchange(other.earliest_valid_timestamp_, kNoTimestamp);
+    memory_usage_in_bytes_ = std::exchange(other.memory_usage_in_bytes_, 0);
+  }
+  return *this;
+}
 
 DecoderBufferQueue::~DecoderBufferQueue() = default;
 
