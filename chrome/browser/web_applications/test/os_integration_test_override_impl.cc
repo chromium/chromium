@@ -5,11 +5,13 @@
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "base/base_paths.h"
@@ -58,7 +60,12 @@
 
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
+#include "base/command_line.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/process/kill.h"
+#include "base/process/launch.h"
+#include "base/process/process.h"
+#include "base/time/time.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
 #include "chrome/browser/web_applications/os_integration/mac/bundle_info_plist.h"
@@ -320,6 +327,37 @@ bool OsIntegrationTestOverrideImpl::SimulateDeleteShortcutsByUser(
 }
 
 #if BUILDFLAG(IS_MAC)
+namespace {
+
+// Best-effort cleanup of LaunchServices registrations created inside
+// `canonical_dir` during tests (including app shims already uninstalled and
+// deleted from disk prior to teardown). Without this, stale test shim entries
+// accumulate in LaunchServices across test runs (crbug.com/593547331).
+void UnregisterAppsInDirFromLaunchServices(
+    const base::FilePath& canonical_dir) {
+  base::CommandLine cmd(base::FilePath(
+      "/System/Library/Frameworks/CoreServices.framework/Versions/A/"
+      "Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"));
+  cmd.AppendArg("-bulkunreg");
+  cmd.AppendArgPath(canonical_dir);
+  base::Process process = base::LaunchProcess(cmd, base::LaunchOptions());
+  if (!process.IsValid()) {
+    return;
+  }
+  base::ScopedAllowBaseSyncPrimitivesForTesting allow_base_sync_primitives;
+  int exit_code = 0;
+  if (!process.WaitForExitWithTimeout(base::Seconds(10), &exit_code)) {
+    process.Terminate(/*exit_code=*/1, /*wait=*/false);
+    base::EnsureProcessTerminated(std::move(process));
+    DVLOG(1) << "lsregister -bulkunreg timed out for " << canonical_dir;
+  } else if (exit_code != 0) {
+    DVLOG(1) << "lsregister -bulkunreg failed (" << exit_code << ") for "
+             << canonical_dir;
+  }
+}
+
+}  // namespace
+
 bool OsIntegrationTestOverrideImpl::DeleteChromeAppsDir() {
   if (chrome_apps_folder_.IsValid()) {
     bool success = chrome_apps_folder_.Delete();
@@ -329,6 +367,11 @@ bool OsIntegrationTestOverrideImpl::DeleteChromeAppsDir() {
       // the above Delete() call deletion might fail. If that is the case, a
       // single retry should be enough to be able to delete the folder anyway.
       success = chrome_apps_folder_.Delete();
+    }
+
+    if (chrome_apps_folder_accessed_.exchange(false,
+                                              std::memory_order_relaxed)) {
+      UnregisterAppsInDirFromLaunchServices(canonical_chrome_apps_folder_);
     }
     return success;
   } else {
@@ -776,6 +819,7 @@ bool OsIntegrationTestOverrideImpl::IsChromeAppsValid() {
   return chrome_apps_folder_.IsValid();
 }
 base::FilePath OsIntegrationTestOverrideImpl::chrome_apps_folder() {
+  chrome_apps_folder_accessed_.store(true, std::memory_order_relaxed);
   return chrome_apps_folder_.GetPath();
 }
 void OsIntegrationTestOverrideImpl::EnableOrDisablePathOnLogin(
@@ -836,6 +880,14 @@ OsIntegrationTestOverrideImpl::OsIntegrationTestOverrideImpl(
   success = chrome_apps_folder_.CreateUniqueTempDirUnderPath(
       outer_temp_dir_.GetPath());
   CHECK(success);
+  // Resolve canonical realpath while the directory exists because
+  // LaunchServices stores canonical paths and cannot resolve symlinks for
+  // non-existent paths.
+  canonical_chrome_apps_folder_ =
+      base::MakeAbsoluteFilePath(chrome_apps_folder_.GetPath());
+  if (canonical_chrome_apps_folder_.empty()) {
+    canonical_chrome_apps_folder_ = chrome_apps_folder_.GetPath();
+  }
 #elif BUILDFLAG(IS_LINUX)
   success = desktop_.CreateUniqueTempDirUnderPath(outer_temp_dir_.GetPath());
   CHECK(success);
@@ -921,6 +973,9 @@ OsIntegrationTestOverrideImpl::~OsIntegrationTestOverrideImpl() {
   EXPECT_TRUE(!startup_.IsValid() || startup_.Delete());
 #elif BUILDFLAG(IS_MAC)
   EXPECT_TRUE(!chrome_apps_folder_.IsValid() || DeleteChromeAppsDir());
+  if (chrome_apps_folder_accessed_.exchange(false, std::memory_order_relaxed)) {
+    UnregisterAppsInDirFromLaunchServices(canonical_chrome_apps_folder_);
+  }
 #elif BUILDFLAG(IS_LINUX)
   EXPECT_TRUE(!desktop_.IsValid() || desktop_.Delete());
   EXPECT_TRUE(!startup_.IsValid() || startup_.Delete());

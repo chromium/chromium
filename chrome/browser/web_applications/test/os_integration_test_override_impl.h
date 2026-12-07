@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_WEB_APPLICATIONS_TEST_OS_INTEGRATION_TEST_OVERRIDE_IMPL_H_
 #define CHROME_BROWSER_WEB_APPLICATIONS_TEST_OS_INTEGRATION_TEST_OVERRIDE_IMPL_H_
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <optional>
@@ -347,6 +348,8 @@ class OsIntegrationTestOverrideImpl : public OsIntegrationTestOverride {
 
 #elif BUILDFLAG(IS_MAC)
   base::ScopedTempDir chrome_apps_folder_;
+  base::FilePath canonical_chrome_apps_folder_;
+  std::atomic<bool> chrome_apps_folder_accessed_{false};
   std::map<base::FilePath, bool> startup_enabled_;
 
 #elif BUILDFLAG(IS_LINUX)

@@ -18,10 +18,12 @@
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/process/launch.h"
 #include "base/strings/strcat.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_path_override.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/version.h"
 #include "chrome/browser/web_applications/os_integration/mac/apps_folder_support.h"
 #import "chrome/browser/web_applications/os_integration/mac/bundle_info_plist.h"
@@ -1234,6 +1236,49 @@ TEST_F(WebAppShortcutCreatorTest, BundleInfoPlistIsPathInTrash) {
   const base::FilePath active_bundle = destination_dir_.Append("Active.app");
   ASSERT_TRUE(base::CreateDirectory(active_bundle));
   EXPECT_FALSE(BundleInfoPlist::IsPathInTrash(active_bundle));
+}
+
+TEST_F(WebAppShortcutCreatorTest,
+       DeleteChromeAppsDirUnregistersFromLaunchServices) {
+  NiceMock<WebAppShortcutCreatorMock> shortcut_creator(app_data_dir_,
+                                                       info_.get());
+  ASSERT_TRUE(shortcut_creator.CreateShortcuts(SHORTCUT_CREATION_AUTOMATED,
+                                               ShortcutLocations()));
+  ASSERT_TRUE(base::PathExists(shim_path_));
+  const base::FilePath canonical_shim_path =
+      base::MakeAbsoluteFilePath(shim_path_);
+  ASSERT_FALSE(canonical_shim_path.empty());
+
+  const std::string bundle_id = BundleInfoPlist(shim_path_).GetBundleId();
+  ASSERT_FALSE(bundle_id.empty());
+  std::vector<base::FilePath> registered_paths;
+  for (NSURL* url in [NSWorkspace.sharedWorkspace
+           URLsForApplicationsWithBundleIdentifier:base::SysUTF8ToNSString(
+                                                       bundle_id)]) {
+    registered_paths.push_back(base::apple::NSURLToFilePath(url));
+  }
+  EXPECT_THAT(registered_paths, testing::Contains(canonical_shim_path));
+
+  // Simulate app uninstallation deleting the bundle from disk prior to
+  // `DeleteChromeAppsDir()` running in teardown; LaunchServices retains the
+  // stale entry until explicitly unregistered.
+  ASSERT_TRUE(base::DeletePathRecursively(shim_path_));
+  {
+    base::ScopedDisallowBaseSyncPrimitives disallow_base_sync_primitives;
+    ASSERT_TRUE(override_registration_->test_override().DeleteChromeAppsDir());
+  }
+
+  // `lsregister -u` exits 0 when it removes a registered (even deleted) bundle
+  // and exits non-zero (-10814 / kLSApplicationNotFoundErr) when absent.
+  base::CommandLine cmd(base::FilePath(
+      "/System/Library/Frameworks/CoreServices.framework/Versions/A/"
+      "Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"));
+  cmd.AppendArg("-u");
+  cmd.AppendArgPath(canonical_shim_path);
+  int exit_code = 0;
+  std::string output;
+  ASSERT_TRUE(base::GetAppOutputWithExitCode(cmd, &output, &exit_code));
+  EXPECT_NE(exit_code, 0);
 }
 
 }  // namespace web_app
