@@ -423,6 +423,25 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
   EXPECT_FALSE(PageInfoBubbleView::IsShowing(web_contents()));
 }
 
+IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
+                       StopShowingBubbleWhenPrimaryMainFrameCrashes) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  OpenPageInfoBubble(browser());
+  EXPECT_TRUE(PageInfoBubbleView::IsShowing(web_contents()));
+
+  views::BubbleDialogDelegateView* bubble =
+      PageInfoBubbleView::GetPageInfoBubbleForTesting(web_contents());
+  ASSERT_NE(nullptr, bubble);
+  views::Widget* bubble_widget = bubble->GetWidget();
+  ASSERT_NE(nullptr, bubble_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+
+  content::CrashTab(web_contents());
+  destroyed_waiter.Wait();
+  EXPECT_FALSE(PageInfoBubbleView::IsShowing(web_contents()));
+}
+
 // Regression test for crbug.com/587263538: clicking "Site settings" posts an
 // asynchronous task while closing the tab destroys WebContents synchronously.
 // Verify that WebContents destruction synchronously closes and destroys the

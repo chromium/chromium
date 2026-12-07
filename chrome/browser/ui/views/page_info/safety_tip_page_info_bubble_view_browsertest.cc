@@ -1373,6 +1373,37 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
   test_helper()->CheckInterstitialUkmCount(0);
 }
 
+// Tests that crashing the primary main frame closes the Safety Tip without
+// recording kCloseTab, and switching back to the crashed tab does not re-show
+// the bubble while the frame is not live.
+IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
+                       CloseOnPrimaryMainFrameCrash) {
+  base::HistogramTester histogram_tester;
+
+  const GURL kNavigatedUrl = GetURL("accounts-google.com");
+  SetEngagementScore(browser(), kNavigatedUrl, kLowEngagement);
+  NavigateToURL(browser(), kNavigatedUrl,
+                ui::mojom::WindowOpenDisposition::kCurrentTab);
+  ASSERT_TRUE(IsUIShowing());
+
+  views::test::WidgetDestroyedWaiter waiter(
+      PageInfoBubbleViewBase::GetPageInfoBubbleForTesting(web_contents())
+          ->GetWidget());
+  content::CrashTab(web_contents());
+  waiter.Wait();
+
+  EXPECT_FALSE(IsUIShowing());
+  histogram_tester.ExpectUniqueSample(
+      GetInteractionHistogram("SafetyTip_Lookalike"),
+      SafetyTipInteraction::kNoAction, 1);
+
+  NavigateToURL(browser(), GURL("about:blank"),
+                ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(IsUIShowing());
+}
+
 // Ensure that a metrics-only heuristic doesn't show up in PageInfo. Also
 // a regression test for crbug.com/40122365.
 IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,

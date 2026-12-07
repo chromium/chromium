@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ui/views/page_info/safety_tip_page_info_bubble_view.h"
 
-#include "base/functional/callback_helpers.h"
+#include <optional>
+
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/test/base/testing_profile.h"
@@ -33,6 +35,12 @@ class ScopedWebContentsTestHelper {
 
   Profile* profile() { return &profile_; }
   content::WebContents* web_contents() { return web_contents_; }
+
+  void DestroyWebContents() {
+    if (web_contents_) {
+      factory_.DestroyWebContents(web_contents_.ExtractAsDangling());
+    }
+  }
 
  private:
   content::BrowserTaskEnvironment task_environment_;
@@ -66,7 +74,11 @@ class SafetyTipPageInfoBubbleViewTest : public testing::Test {
     bubble_ = CreateSafetyTipBubbleForTesting(
         parent_window_->GetNativeView(), web_contents,
         security_state::SafetyTipStatus::kLookalike,
-        GURL("https://www.google.tld"), base::DoNothing());
+        GURL("https://www.google.tld"),
+        base::BindOnce(
+            [](std::optional<SafetyTipInteraction>* out,
+               SafetyTipInteraction interaction) { *out = interaction; },
+            &close_interaction_));
   }
 
   void TearDown() override { parent_window_->CloseNow(); }
@@ -79,10 +91,18 @@ class SafetyTipPageInfoBubbleViewTest : public testing::Test {
   raw_ptr<PageInfoBubbleViewBase, DanglingUntriaged> bubble_ = nullptr;
   raw_ptr<views::Widget, DanglingUntriaged> parent_window_ =
       nullptr;  // Weak. Owned by the NativeWidget.
+  std::optional<SafetyTipInteraction> close_interaction_;
 };
 
 }  // namespace
 
 TEST_F(SafetyTipPageInfoBubbleViewTest, OpenAndClose) {
   // This test just opens and closes the bubble.
+}
+
+TEST_F(SafetyTipPageInfoBubbleViewTest,
+       RecordsCloseTabOnWebContentsDestroyed) {
+  bubble_ = nullptr;
+  web_contents_helper_.DestroyWebContents();
+  EXPECT_EQ(close_interaction_, SafetyTipInteraction::kCloseTab);
 }

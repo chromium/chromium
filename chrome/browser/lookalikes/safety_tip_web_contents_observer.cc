@@ -20,6 +20,7 @@
 #include "components/security_state/core/security_state.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/common/page_visibility_state.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -168,8 +169,9 @@ void SafetyTipWebContentsObserver::MaybeShowSafetyTip(
     ukm::SourceId navigation_source_id,
     bool called_from_visibility_check,
     bool record_ukm_if_tip_not_shown) {
-  if (web_contents()->GetPrimaryMainFrame()->GetVisibilityState() !=
-      content::PageVisibilityState::kVisible) {
+  if (!web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive() ||
+      web_contents()->GetPrimaryMainFrame()->GetVisibilityState() !=
+          content::PageVisibilityState::kVisible) {
     MaybeCallSafetyTipCheckCallback(false);
     return;
   }
