@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -40,14 +41,14 @@ GetPointerTool::GetPointerTool(TaskId task_id,
                                std::vector<PointerLocation> locations,
                                GetPointerResultOptions options,
                                base::TimeDelta capture_timeout,
-                               std::vector<PointerSnapshot> snapshots)
+                               PointerSnapshotSource snapshot_source)
     : Tool(task_id, tool_delegate),
       actor_surface_handle_(actor_surface.GetHandle()),
       target_page_(std::move(target_page)),
       locations_(std::move(locations)),
       options_(options),
-      snapshots_(std::move(snapshots)),
-      capturer_(capture_timeout) {}
+      capture_timeout_(capture_timeout),
+      snapshot_source_(std::move(snapshot_source)) {}
 
 GetPointerTool::~GetPointerTool() = default;
 
@@ -67,29 +68,95 @@ mojom::ActionResultPtr GetPointerTool::TimeOfUseValidation(
           CheckCaptureTargetPage(actor_surface_handle_, target_page_)) {
     return MakeResult(*error);
   }
-  for (const PointerSnapshot& snapshot : snapshots_) {
-    if (!snapshot.page || snapshot.page.get() != target_page_.get()) {
-      return MakeResult(mojom::ActionResultCode::kScreenshotCapturePageChanged);
-    }
-  }
   return MakeOkResult();
 }
 
 void GetPointerTool::Invoke(ToolResultCallback callback) {
-  if (!snapshots_.empty()) {
+  if (!snapshot_source_) {
+    CapturePage(capture_timeout_, std::move(callback));
+    return;
+  }
+  // The source may answer before `Run()` returns, so all is set up first.
+  snapshot_wait_callback_ = std::move(callback);
+  snapshot_wait_start_ = base::TimeTicks::Now();
+  // A source answers within the capture timeout, with what it has by then.
+  // The timer only guards against one that never does, so it allows as long
+  // again, rather than race the source to the same deadline.
+  snapshot_wait_timer_.Start(FROM_HERE, 2 * capture_timeout_, this,
+                             &GetPointerTool::OnSnapshotWaitTimedOut);
+  snapshot_source_.Run(base::BindOnce(&GetPointerTool::OnSnapshotsFetched,
+                                      weak_ptr_factory_.GetWeakPtr()));
+}
+
+void GetPointerTool::OnSnapshotWaitTimedOut() {
+  // An answer that still comes finds no callback and is ignored.
+  std::move(snapshot_wait_callback_)
+      .Run(
+          ToolResult(ToolError(mojom::ActionResultCode::kToolTimeout,
+                               "Timed out waiting for the pointer snapshots")));
+}
+
+void GetPointerTool::OnSnapshotsFetched(
+    std::optional<std::vector<PointerSnapshot>> snapshots) {
+  if (!snapshot_wait_callback_) {
+    // The source answered after the tool had given up on it.
+    return;
+  }
+  snapshot_wait_timer_.Stop();
+  ToolResultCallback callback = std::move(snapshot_wait_callback_);
+
+  // The source may have called this synchronously, from inside its `Run()` in
+  // `Invoke()`. The answers given directly below are posted, so that `callback`
+  // never runs before `Invoke()` returns.
+  if (!snapshots) {
+    PostResponseTask(
+        std::move(callback),
+        ToolResult(ToolError(mojom::ActionResultCode::kActionsCancelled)));
+    return;
+  }
+  // The tab may have crashed or gone to another page during the wait.
+  if (std::optional<mojom::ActionResultCode> error =
+          CheckCaptureTargetPage(actor_surface_handle_, target_page_)) {
+    PostResponseTask(std::move(callback), ToolResult(ToolError(*error)));
+    return;
+  }
+  // A snapshot of another page says nothing about this one.
+  for (const PointerSnapshot& snapshot : *snapshots) {
+    if (!snapshot.page || snapshot.page.get() != target_page_.get()) {
+      PostResponseTask(
+          std::move(callback),
+          ToolResult(ToolError(
+              mojom::ActionResultCode::kScreenshotCapturePageChanged)));
+      return;
+    }
+  }
+  // Without snapshots, pointer locations or a selection to look for, the
+  // answer is that the user is not pointing, which takes no capture.
+  if (!snapshots->empty() || (locations_.empty() && !options_.use_selection)) {
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::TaskPriority::USER_BLOCKING},
         base::BindOnce(&BuildGetPointerResultFromSnapshots,
-                       std::move(snapshots_)),
+                       std::move(*snapshots)),
         base::BindOnce(&GetPointerTool::OnResultBuilt,
                        weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
     return;
   }
+  // The wait for the snapshots and the capture share one timeout, so that the
+  // call takes no longer for having waited.
+  CapturePage(
+      std::max(base::TimeDelta(), capture_timeout_ - (base::TimeTicks::Now() -
+                                                      snapshot_wait_start_)),
+      std::move(callback));
+}
+
+void GetPointerTool::CapturePage(base::TimeDelta timeout,
+                                 ToolResultCallback callback) {
+  capturer_.emplace(timeout);
   // The tab was found to be there just before this was called.
-  capturer_.Capture(actor_surface_handle_.Get()->GetWebContents(),
-                    base::BindOnce(&GetPointerTool::OnCaptured,
-                                   weak_ptr_factory_.GetWeakPtr(),
-                                   base::ElapsedTimer(), std::move(callback)));
+  capturer_->Capture(actor_surface_handle_.Get()->GetWebContents(),
+                     base::BindOnce(&GetPointerTool::OnCaptured,
+                                    weak_ptr_factory_.GetWeakPtr(),
+                                    base::ElapsedTimer(), std::move(callback)));
 }
 
 void GetPointerTool::OnCaptured(base::ElapsedTimer capture_timer,

@@ -82,6 +82,23 @@ struct PointerSnapshot {
   base::WeakPtr<content::Page> page;
 };
 
+// What a `PointerSnapshotSource` answers with: the snapshots made as the user
+// spoke their current request, in the order to report them in. There may be
+// none. Or `std::nullopt` if the get_pointer tool is to give up rather than
+// capture the page itself, e.g. because the caller's session has ended; the
+// tool then fails with `kActionsCancelled`.
+using PointerSnapshotsCallback =
+    base::OnceCallback<void(std::optional<std::vector<PointerSnapshot>>)>;
+
+// Where the get_pointer tool gets its snapshots when it runs. The snapshots
+// are made and kept by the tool's caller, which hears the user speak. A source
+// may answer before it returns or later, e.g. once a capture that is under way
+// has finished, and answers once. It must answer within the tool's capture
+// timeout, with the snapshots that it has by then: the tool fails if it has to
+// give up on a source.
+using PointerSnapshotSource =
+    base::RepeatingCallback<void(PointerSnapshotsCallback)>;
+
 // Captures a tab's page and builds `PointerSnapshot`s for spots on that page on
 // a worker thread. Callers that request another spot on the same page while a
 // capture is already in flight share that capture.

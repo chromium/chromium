@@ -6,13 +6,16 @@
 #define CHROME_BROWSER_ACTOR_TOOLS_GET_POINTER_GET_POINTER_TOOL_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context_capturer.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "components/actor/core/actor_surface_handle.h"
@@ -30,7 +33,6 @@ class Page;
 namespace actor {
 
 class ActorSurface;
-struct PointerSnapshot;
 
 // The histograms that `GetPointerTool` records.
 inline constexpr char kGetPointerCaptureLatencyHistogram[] =
@@ -38,8 +40,9 @@ inline constexpr char kGetPointerCaptureLatencyHistogram[] =
 inline constexpr char kGetPointerImageBytesHistogram[] =
     "Actor.Tools.GetPointer.ImageBytes";
 
-// Tells what the user pointed at in a tab: answers directly from pre-captured
-// snapshots when supplied, or captures the tab's page and answers with what
+// Tells what the user pointed at in a tab. If the request has a snapshot
+// source and it has snapshots made as the user spoke, the tool answers from
+// those. Otherwise it captures the tab's page and answers with what
 // `BuildGetPointerResult()` makes of it.
 class GetPointerTool : public Tool {
  public:
@@ -52,7 +55,7 @@ class GetPointerTool : public Tool {
                  std::vector<PointerLocation> locations,
                  GetPointerResultOptions options,
                  base::TimeDelta capture_timeout,
-                 std::vector<PointerSnapshot> snapshots);
+                 PointerSnapshotSource snapshot_source);
   ~GetPointerTool() override;
 
   // Tool:
@@ -70,6 +73,16 @@ class GetPointerTool : public Tool {
   ActorSurfaceHandle GetTargetActorSurface() const override;
 
  private:
+  // Answers the call from `snapshots`, which the snapshot source gave, or by
+  // capturing the page if there are none. Does nothing if the wait for the
+  // source is over.
+  void OnSnapshotsFetched(
+      std::optional<std::vector<PointerSnapshot>> snapshots);
+  // Fails the call: the snapshot source did not answer.
+  void OnSnapshotWaitTimedOut();
+  // Captures the page, giving up after `timeout`, and answers `callback` from
+  // the capture.
+  void CapturePage(base::TimeDelta timeout, ToolResultCallback callback);
   void OnCaptured(base::ElapsedTimer capture_timer,
                   ToolResultCallback callback,
                   PointerContextCapturer::Result context);
@@ -79,8 +92,14 @@ class GetPointerTool : public Tool {
   const base::WeakPtr<content::Page> target_page_;
   const std::vector<PointerLocation> locations_;
   const GetPointerResultOptions options_;
-  std::vector<PointerSnapshot> snapshots_;
-  PointerContextCapturer capturer_;
+  const base::TimeDelta capture_timeout_;
+  const PointerSnapshotSource snapshot_source_;
+  // Set while the tool waits for `snapshot_source_` to answer.
+  ToolResultCallback snapshot_wait_callback_;
+  base::TimeTicks snapshot_wait_start_;
+  base::OneShotTimer snapshot_wait_timer_;
+  // Set once the tool captures the page.
+  std::optional<PointerContextCapturer> capturer_;
   base::WeakPtrFactory<GetPointerTool> weak_ptr_factory_{this};
 };
 

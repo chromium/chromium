@@ -126,6 +126,9 @@ class PointerSnapshotCache : public content::WebContentsObserver {
   void PrimaryPageChanged(content::Page& page) override;
   void WebContentsDestroyed() override;
 
+  // Whether no word has a snapshot, made or under way.
+  bool empty() const { return entries_.empty(); }
+
   size_t snapshot_count_for_testing() const { return CompletedSnapshotCount(); }
   size_t pending_count_for_testing() const { return PendingEntryCount(); }
   // How many TakeSnapshots() callers are waiting.

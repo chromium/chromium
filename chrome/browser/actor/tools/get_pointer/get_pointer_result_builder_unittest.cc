@@ -530,7 +530,7 @@ TEST(GetPointerResultBuilderTest, BuildPointerSnapshotsBatchAndCopy) {
   ASSERT_TRUE(snapshots[1]->node.has_value());
   EXPECT_EQ(snapshots[1]->node->FindInt("dom_node_id"), 57);
 
-  // Copy clones the node dict cleanly (required by GetPointerToolRequest).
+  // Copy clones the node dict cleanly.
   PointerSnapshot copy = *snapshots[1];
   EXPECT_EQ(copy.word, "that");
   ASSERT_TRUE(copy.node.has_value());

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ttc/core/tool_controller.h"
 
-#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -756,25 +755,7 @@ void ToolController::GetPointer(ToolResponseCallback callback) {
   callback = base::BindOnce(&ToolController::OnGetPointerDone,
                             weak_factory_.GetWeakPtr(), base::ElapsedTimer(),
                             std::move(callback));
-  if (PointerSnapshotCache* cache =
-          session_controller_->pointer_snapshot_cache()) {
-    // This waits for the captures of words just spoken, if any are under way.
-    cache->TakeSnapshots(base::BindOnce(
-        &ToolController::OnPointerSnapshotsReady, weak_factory_.GetWeakPtr(),
-        base::ElapsedTimer(), std::move(callback)));
-    return;
-  }
-  OnPointerSnapshotsReady(base::ElapsedTimer(), std::move(callback),
-                          /*snapshots=*/{});
-}
-
-void ToolController::OnPointerSnapshotsReady(
-    base::ElapsedTimer timer,
-    ToolResponseCallback callback,
-    std::vector<actor::PointerSnapshot> snapshots) {
-  // Ending the session clears the snapshot cache, which answers a call that
-  // was waiting on it with no snapshots. Nothing is captured for a session
-  // that has ended.
+  // Nothing is captured for a session that has ended.
   if (session_controller_->GetSessionLifecycle() ==
       SessionLifecycle::kFinished) {
     std::move(callback).Run(
@@ -784,32 +765,62 @@ void ToolController::OnPointerSnapshotsReady(
   // The tool's description follows the same param.
   const actor::GetPointerResultOptions options{
       .use_selection = actor::kActorGetPointerToolUseSelection.Get()};
-  std::vector<actor::PointerLocation> locations;
-  if (snapshots.empty()) {
-    locations = ResolvePointerLocations(*session_controller_);
-    // Whether the user has selected something is only known once the page is
-    // captured.
-    if (locations.empty() && !options.use_selection) {
-      std::move(callback).Run(ToolResponse::Success(
-          base::DictValue().Set("status", "no_active_pointer")));
-      return;
-    }
+  std::vector<actor::PointerLocation> locations =
+      ResolvePointerLocations(*session_controller_);
+  const PointerSnapshotCache* cache =
+      session_controller_->pointer_snapshot_cache();
+  // Whether the user has selected something is only known once the page is
+  // captured, and whether a word they spoke has a snapshot only once its
+  // capture has finished.
+  if (locations.empty() && !options.use_selection &&
+      (!cache || cache->empty())) {
+    std::move(callback).Run(ToolResponse::Success(
+        base::DictValue().Set("status", "no_active_pointer")));
+    return;
   }
-  // The wait for the snapshots and the capture of the page, which is made if
-  // there are none, share one timeout: the call takes no longer for having
-  // waited.
-  const base::TimeDelta capture_timeout = std::max(
-      base::TimeDelta(),
-      actor::kActorGetPointerToolCaptureTimeout.Get() - timer.Elapsed());
+  // The tool asks for the snapshots made as the user spoke when it runs, and
+  // answers from where the pointer is if there are none.
+  actor::PointerSnapshotSource snapshot_source;
+  if (cache) {
+    snapshot_source = base::BindRepeating(&ToolController::TakePointerSnapshots,
+                                          weak_factory_.GetWeakPtr());
+  }
   PerformActionOnTrackedContents(
-      [&locations, &options, &snapshots,
-       capture_timeout](actor::ActorSurfaceHandle actor_surface_handle)
+      [&locations, &options,
+       &snapshot_source](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::GetPointerToolRequest>(
             actor_surface_handle, std::move(locations), options,
-            capture_timeout, std::move(snapshots));
+            actor::kActorGetPointerToolCaptureTimeout.Get(),
+            std::move(snapshot_source));
       },
       std::move(callback));
+}
+
+void ToolController::TakePointerSnapshots(
+    actor::PointerSnapshotsCallback callback) {
+  // The cache lives as long as the session, and so as long as this.
+  PointerSnapshotCache* cache = session_controller_->pointer_snapshot_cache();
+  CHECK(cache);
+  // This waits for the captures of words just spoken, if any are under way.
+  cache->TakeSnapshots(base::BindOnce(&ToolController::OnPointerSnapshotsTaken,
+                                      weak_factory_.GetWeakPtr(),
+                                      std::move(callback)));
+}
+
+void ToolController::OnPointerSnapshotsTaken(
+    actor::PointerSnapshotsCallback callback,
+    std::vector<actor::PointerSnapshot> snapshots) {
+  // Ending the session clears the snapshot cache, which answers a call that
+  // was waiting on it with no snapshots. Nothing is captured for a session
+  // that has ended, so the tool is told to give up rather than capture the
+  // page.
+  if (session_controller_->GetSessionLifecycle() ==
+      SessionLifecycle::kFinished) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  std::move(callback).Run(std::move(snapshots));
 }
 
 void ToolController::OnGetPointerDone(base::ElapsedTimer timer,

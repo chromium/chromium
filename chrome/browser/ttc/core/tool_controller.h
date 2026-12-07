@@ -18,6 +18,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom-forward.h"
 #include "components/tabs/public/tab_interface.h"
@@ -27,7 +28,6 @@
 class Profile;
 
 namespace actor {
-struct PointerSnapshot;
 class ToolRequest;
 }  // namespace actor
 
@@ -97,11 +97,10 @@ class ToolController {
                         ToolResponseCallback callback);
   // Only called if the get_pointer tool is enabled.
   void GetPointer(ToolResponseCallback callback);
-  // Answers a get_pointer call from `snapshots`, the ones made as the user
-  // spoke, or if there are none, from where the pointer is. `timer` was started
-  // when the call was.
-  void OnPointerSnapshotsReady(base::ElapsedTimer timer,
-                               ToolResponseCallback callback,
+  // Gives the get_pointer tool the snapshots made as the user spoke, once the
+  // captures under way have finished.
+  void TakePointerSnapshots(actor::PointerSnapshotsCallback callback);
+  void OnPointerSnapshotsTaken(actor::PointerSnapshotsCallback callback,
                                std::vector<actor::PointerSnapshot> snapshots);
   // Answers a get_pointer call with `response`. `timer` was started when the
   // call was.

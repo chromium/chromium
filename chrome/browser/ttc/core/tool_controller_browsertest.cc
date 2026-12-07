@@ -3854,10 +3854,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
 }
 
-// Ending the session while a get_pointer call waits for a capture cancels the
-// call. It does not go on to capture the page for a session that has ended.
+// A session that finishes after get_pointer was called, while the capture for
+// a word is under way, cancels the call. The tool does not go on to capture
+// the page for a session that has ended.
 IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
-                       EndingSessionCancelsWaitingCall) {
+                       FinishedSessionCancelsCall) {
   raw_ptr<FakeSpeechSource> source = nullptr;
   SessionControllerImpl* controller = StartSpeechSession(&source);
   ASSERT_TRUE(controller);
@@ -3875,31 +3876,31 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   base::test::TestFuture<ToolResponse> future;
   CallGetPointer(*controller, future);
 
-  // The session is destroyed soon after it ends, and the source and the cache
-  // with it.
-  source = nullptr;
-
-  // The tool call runs in a task that is posted by now, and the capture takes
-  // several more tasks to finish, so a task posted behind the tool call finds
-  // the call waiting for the capture. Waiting for that with `RunUntil()` could
-  // miss it: the wait may be over by the time the thread is next idle.
-  base::test::TestFuture<size_t> waiting_calls;
+  // The tool call starts in a task that is posted by now, and the tool asks
+  // for the snapshots when it runs, some tasks later. The session finishes in
+  // a task posted behind the tool call, so after the call has started and
+  // before the tool can have its snapshots: when the tool asks for them, it is
+  // told to give up. The session is not destroyed yet: once it is, nothing is
+  // left to take the tool's answer.
+  base::test::TestFuture<void> session_finished;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(
-          [](SessionControllerImpl* controller, PointerSnapshotCache* cache,
-             base::OnceCallback<void(size_t)> report_waiting_calls) {
-            std::move(report_waiting_calls)
-                .Run(cache->waiting_take_count_for_testing());
-            controller->EndSessionAsync();
+          [](SessionControllerImpl* controller) {
+            controller->SetSessionLifecycle(SessionLifecycle::kFinished);
           },
-          controller, cache, waiting_calls.GetCallback()));
-  cache = nullptr;
-  EXPECT_EQ(waiting_calls.Get(), 1u);
+          controller)
+          .Then(session_finished.GetCallback()));
+  ASSERT_TRUE(session_finished.Wait());
   ToolResponse response = future.Take();
   EXPECT_TOOL_ERROR(response,
                     actor::mojom::ActionResultCode::kActionsCancelled);
   histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
+
+  // The source and the cache are destroyed with the session.
+  source = nullptr;
+  cache = nullptr;
+  controller->EndSessionAsync();
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return !ttc_service().is_session_active(); }));
 }

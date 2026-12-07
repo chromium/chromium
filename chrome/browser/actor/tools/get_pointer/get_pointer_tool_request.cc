@@ -31,12 +31,12 @@ GetPointerToolRequest::GetPointerToolRequest(
     std::vector<PointerLocation> locations,
     GetPointerResultOptions options,
     base::TimeDelta capture_timeout,
-    std::vector<PointerSnapshot> snapshots)
+    PointerSnapshotSource snapshot_source)
     : TabToolRequest(actor_surface_handle),
       locations_(std::move(locations)),
       options_(options),
       capture_timeout_(capture_timeout),
-      snapshots_(std::move(snapshots)) {
+      snapshot_source_(std::move(snapshot_source)) {
   if (ActorSurface* actor_surface = actor_surface_handle.Get();
       actor_surface && actor_surface->GetWebContents()) {
     target_page_ =
@@ -89,7 +89,7 @@ ToolRequest::CreateToolResult GetPointerToolRequest::CreateTool(
   }
   return {std::make_unique<GetPointerTool>(
               task_id, tool_delegate, *actor_surface, target_page_, locations_,
-              options_, capture_timeout_, snapshots_),
+              options_, capture_timeout_, snapshot_source_),
           MakeOkResult()};
 }
 
