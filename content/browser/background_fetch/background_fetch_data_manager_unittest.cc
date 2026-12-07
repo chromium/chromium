@@ -4,6 +4,8 @@
 
 #include "content/browser/background_fetch/background_fetch_data_manager.h"
 
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -958,6 +960,35 @@ TEST_F(BackgroundFetchDataManagerTest, ExceedingQuotaFailsCreation) {
   CreateRegistration(registration_id, std::move(requests), std::move(options),
                      SkBitmap(), &error);
   ASSERT_EQ(error, blink::mojom::BackgroundFetchError::QUOTA_EXCEEDED);
+}
+
+TEST_F(BackgroundFetchDataManagerTest, HugeDownloadTotalFailsCreation) {
+  // Tests that a download total that does not fit in an int64_t, which web
+  // content can provide (e.g. `downloadTotal: -1`), is treated as exceeding
+  // the available quota.
+
+  int64_t service_worker_registration_id = RegisterServiceWorker();
+  ASSERT_NE(blink::mojom::kInvalidServiceWorkerRegistrationId,
+            service_worker_registration_id);
+
+  BackgroundFetchRegistrationId registration_id(
+      service_worker_registration_id, storage_key(), kExampleDeveloperId,
+      kExampleUniqueId);
+
+  for (uint64_t download_total :
+       {static_cast<uint64_t>(std::numeric_limits<int64_t>::max()),
+        static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) + 1,
+        std::numeric_limits<uint64_t>::max()}) {
+    SCOPED_TRACE(download_total);
+    auto options = blink::mojom::BackgroundFetchOptions::New();
+    options->download_total = download_total;
+
+    blink::mojom::BackgroundFetchError error;
+    CreateRegistration(registration_id,
+                       CreateValidRequests(storage_key().origin()),
+                       std::move(options), SkBitmap(), &error);
+    EXPECT_EQ(error, blink::mojom::BackgroundFetchError::QUOTA_EXCEEDED);
+  }
 }
 
 TEST_F(BackgroundFetchDataManagerTest, RegistrationLimitIsEnforced) {

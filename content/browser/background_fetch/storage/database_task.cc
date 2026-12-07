@@ -10,6 +10,7 @@
 
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/checked_math.h"
 #include "base/observer_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -28,12 +29,14 @@ namespace background_fetch {
 namespace {
 
 void DidGetUsageAndQuota(DatabaseTask::IsQuotaAvailableCallback callback,
-                         int64_t size,
+                         uint64_t size,
                          blink::mojom::QuotaStatusCode status,
                          int64_t usage,
                          int64_t quota) {
-  bool is_available =
-      status == blink::mojom::QuotaStatusCode::kOk && (usage + size) <= quota;
+  int64_t required = 0;
+  bool is_available = status == blink::mojom::QuotaStatusCode::kOk &&
+                      base::CheckAdd(usage, size).AssignIfValid(&required) &&
+                      required <= quota;
 
   std::move(callback).Run(is_available);
 }
@@ -85,10 +88,10 @@ void DatabaseTask::AbandonFetches(int64_t service_worker_registration_id) {
 }
 
 void DatabaseTask::IsQuotaAvailable(const blink::StorageKey& storage_key,
-                                    int64_t size,
+                                    uint64_t size,
                                     IsQuotaAvailableCallback callback) {
   CHECK(quota_manager_proxy(), base::NotFatalUntil::M158);
-  CHECK_GT(size, 0, base::NotFatalUntil::M158);
+  CHECK_GT(size, 0u, base::NotFatalUntil::M158);
 
   quota_manager_proxy()->GetUsageAndQuota(
       storage_key,
