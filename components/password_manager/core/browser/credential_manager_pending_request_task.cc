@@ -234,7 +234,6 @@ void CredentialManagerPendingRequestTask::ProcessForms(
       !password_bubble_experiment::ShouldShowAutoSignInPromptFirstRunExperience(
           delegate_->client()->GetPrefs())) {
     auto info = PasswordFormToCredentialInfo(*results[0]);
-    delegate_->client()->NotifyUserAutoSignin(std::move(results), origin_);
     base::RecordAction(base::UserMetricsAction("CredentialManager_Autosignin"));
     LogCredentialManagerGetResult(
         metrics_util::CredentialManagerGetResult::kAutoSignIn, mediation_);
@@ -243,7 +242,14 @@ void CredentialManagerPendingRequestTask::ProcessForms(
           metrics_util::CredentialManagerFederatedCredentialGet::
               kReturnedViaAutoSignIn);
     }
+    // `SendCredential()` deletes `this`, and showing the auto sign-in
+    // notification may synchronously destroy the client's owner (e.g. the tab).
+    // Notify last, using only local state, and do not touch anything
+    // afterwards.
+    PasswordManagerClient* client = delegate_->client();
+    const url::Origin origin = origin_;
     delegate_->SendCredential(std::move(send_callback_), info);
+    client->NotifyUserAutoSignin(std::move(results), origin);
     return;
   }
 
