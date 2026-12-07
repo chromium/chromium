@@ -147,6 +147,10 @@ class FakeSchedulerClient : public SchedulerClient,
     EXPECT_FALSE(inside_action_);
     base::AutoReset<bool> mark_inside(&inside_action_, true);
     inside_begin_impl_frame_ = false;
+    if (did_finish_impl_frame_calls_did_prepare_tiles_) {
+      did_finish_impl_frame_calls_did_prepare_tiles_ = false;
+      scheduler_->DidPrepareTiles();
+    }
   }
   void DidNotProduceFrame(const viz::BeginFrameAck& ack,
                           FrameSkippedReason reason) override {
@@ -172,6 +176,9 @@ class FakeSchedulerClient : public SchedulerClient,
   void OnBeginImplFrameDeadline() override {}
   void set_next_commit_has_save_directive_for_snapshot(bool has_save) {
     next_commit_has_save_directive_for_snapshot_ = has_save;
+  }
+  void set_did_finish_impl_frame_calls_did_prepare_tiles(bool enable) {
+    did_finish_impl_frame_calls_did_prepare_tiles_ = enable;
   }
   void DidChangeBeginFrameSourcePaused(bool paused) override {}
 
@@ -313,6 +320,7 @@ class FakeSchedulerClient : public SchedulerClient,
   base::TimeDelta frame_interval_;
   std::optional<FrameSkippedReason> last_frame_skipped_reason_;
   bool next_commit_has_save_directive_for_snapshot_ = false;
+  bool did_finish_impl_frame_calls_did_prepare_tiles_ = false;
 };
 
 enum BeginFrameSourceType {
@@ -4680,6 +4688,177 @@ TEST_P(SchedulerTest,
   client_->Reset();
   task_runner_->RunPendingTasks();
   EXPECT_NO_ACTION();
+}
+
+// If a ViewTransition snapshot `kSave` tree activates while `IDLE` and an
+// expired `MISSED` BeginFrame is sitting in `pending_begin_frame_args_`,
+// `MaybeIssueBeginFrameForSnapshotSave()` initially defers to that pending
+// frame. When `HandlePendingBeginFrame()` -> `BeginImplFrameWithDeadline()`
+// subsequently drops the expired `MISSED` frame, it must re-run
+// `ProcessScheduledActions()` so the manual `kSave` BeginFrame is issued
+// instead of stranding the snapshot frame.
+TEST_P(SchedulerTest,
+       ViewTransitionSaveDrawsAfterExpiredMissedPendingBeginFrameDropped) {
+  SetUpScheduler(EXTERNAL_BFS);
+  const base::TimeDelta interval = viz::BeginFrameArgs::DefaultInterval();
+
+  // 1. Start a BeginImplFrame and commit a snapshot `kSave` frame onto
+  // `pending_tree_` while still `INSIDE_BEGIN_FRAME`.
+  scheduler_->SetNeedsBeginMainFrame();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("AddObserver(this)", "WillBeginImplFrame",
+                 "ScheduledActionSendBeginMainFrame");
+  const viz::BeginFrameArgs active_args = client_->last_begin_impl_frame_args();
+  client_->Reset();
+
+  client_->set_next_commit_has_save_directive_for_snapshot(true);
+  scheduler_->NotifyBeginMainFrameStarted(task_runner_->NowTicks());
+  scheduler_->NotifyReadyToCommit(nullptr);
+  EXPECT_ACTIONS("ScheduledActionCommit", "ScheduledActionPostCommit");
+  client_->Reset();
+
+  // 2. Receive a MISSED BeginFrame while busy inside the impl frame so it is
+  // queued in `pending_begin_frame_args_`.
+  const base::TimeTicks missed_frame_time = active_args.frame_time + interval;
+  const base::TimeTicks missed_deadline =
+      missed_frame_time + interval - base::Microseconds(1);
+  viz::BeginFrameArgs pending_missed_args = viz::BeginFrameArgs::Create(
+      BEGINFRAME_FROM_HERE, fake_external_begin_frame_source_->source_id(),
+      active_args.frame_id.sequence_number + 1, missed_frame_time,
+      missed_deadline, interval, viz::BeginFrameArgs::MISSED);
+  scheduler_->OnBeginFrame(pending_missed_args);
+  client_->Reset();
+
+  // 3. Finish the active impl frame (entering `IDLE` and posting
+  // `HandlePendingBeginFrame`), pause the external BeginFrameSource, and
+  // activate the `kSave` tree while `pending_begin_frame_args_` is still valid.
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  EXPECT_NO_ACTION();
+  scheduler_->OnBeginFrameSourcePausedChanged(true);
+  scheduler_->NotifyReadyToActivate();
+  EXPECT_ACTIONS("ScheduledActionActivateSyncTree");
+  EXPECT_TRUE(scheduler_->view_transition_snapshot_state().IsCapturing());
+  client_->Reset();
+
+  // 4. Advance past the pending MISSED frame's deadline and run the queued
+  // `HandlePendingBeginFrame` task. Dropping the expired MISSED frame must
+  // re-run `ProcessScheduledActions()` and trigger a manual BeginFrame so the
+  // `kSave` frame draws.
+  task_runner_->AdvanceMockTickClock(missed_deadline + base::Microseconds(10) -
+                                     task_runner_->NowTicks());
+  task_runner_->RunPendingTasks();
+  EXPECT_NO_ACTION();
+
+  // Run the manual BeginFrame posted by `MaybeIssueBeginFrameForSnapshotSave`.
+  task_runner_->RunPendingTasks();
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  client_->Reset();
+
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  EXPECT_ACTIONS("ScheduledActionDrawIfPossible");
+  EXPECT_FALSE(scheduler_->view_transition_snapshot_state().IsCapturing());
+}
+
+// For synchronous compositors, `OnDrawForLayerTreeFrameSink()` called while
+// `INSIDE_BEGIN_FRAME` finishes the impl frame via
+// `OnBeginImplFrameDeadline()` -> `FinishImplFrameSynchronous()`. It must not
+// call `OnBeginImplFrameIdle()` / `ProcessScheduledActions()` a second time
+// (which would reset `did_prepare_tiles_` set after `OnBeginImplFrameIdle()`),
+// while an `IDLE` draw must still transition back to `IDLE`.
+TEST_P(SchedulerTest, SynchronousCompositorOnDrawDoesNotDoubleIdle) {
+  scheduler_settings_.using_synchronous_renderer_compositor = true;
+  SetUpScheduler(EXTERNAL_BFS);
+
+  scheduler_->SetNeedsRedraw();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("AddObserver(this)", "WillBeginImplFrame",
+                 "ScheduledActionInvalidateLayerTreeFrameSink");
+  client_->Reset();
+
+  // Simulate tiles being prepared during `DidFinishImplFrame()` (after
+  // `FinishImplFrame()`'s `OnBeginImplFrameIdle()`). A duplicate
+  // `OnBeginImplFrameIdle()` at the end of `OnDrawForLayerTreeFrameSink()`
+  // would clear `did_prepare_tiles_` back to false.
+  client_->set_did_finish_impl_frame_calls_did_prepare_tiles(true);
+  scheduler_->OnDrawForLayerTreeFrameSink(/*resourceless_software_draw=*/false,
+                                          /*skip_draw=*/false);
+  EXPECT_ACTIONS("ScheduledActionDrawIfPossible");
+  EXPECT_EQ(scheduler_->state_machine().begin_impl_frame_state(),
+            SchedulerStateMachine::BeginImplFrameState::IDLE);
+  client_->Reset();
+
+  // Because `did_prepare_tiles_` was preserved, an `IDLE` draw without redraw
+  // must not run a redundant `ScheduledActionPrepareTiles`, and must still
+  // finish in `IDLE`.
+  scheduler_->SetNeedsPrepareTiles();
+  scheduler_->OnDrawForLayerTreeFrameSink(/*resourceless_software_draw=*/true,
+                                          /*skip_draw=*/false);
+  EXPECT_NO_ACTION();
+  EXPECT_EQ(scheduler_->state_machine().begin_impl_frame_state(),
+            SchedulerStateMachine::BeginImplFrameState::IDLE);
+}
+
+// Clearing `SetViewTransitionSnapshotCapturing(false)` outside
+// `ProcessScheduledActions()` must immediately process scheduled actions (e.g.
+// sending a suppressed BeginMainFrame).
+TEST_P(SchedulerTest,
+       SetViewTransitionSnapshotCapturingFalseProcessesScheduledActions) {
+  scheduler_settings_.main_frame_before_activation_enabled = true;
+  SetUpScheduler(EXTERNAL_BFS);
+
+  // Commit a snapshot `kSave` frame onto `pending_tree_`.
+  scheduler_->SetNeedsBeginMainFrame();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("AddObserver(this)", "WillBeginImplFrame",
+                 "ScheduledActionSendBeginMainFrame");
+  client_->Reset();
+
+  client_->set_next_commit_has_save_directive_for_snapshot(true);
+  scheduler_->NotifyBeginMainFrameStarted(task_runner_->NowTicks());
+  scheduler_->NotifyReadyToCommit(nullptr);
+  EXPECT_ACTIONS("ScheduledActionCommit", "ScheduledActionPostCommit");
+  EXPECT_TRUE(scheduler_->view_transition_snapshot_state().IsCapturing());
+  client_->Reset();
+
+  // Finish the current frame, request a new BeginMainFrame (suppressed while
+  // capturing), and start a new impl frame.
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  client_->Reset();
+  scheduler_->SetNeedsBeginMainFrame();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  client_->Reset();
+
+  // Clearing capturing outside ProcessScheduledActions() must immediately send
+  // the previously suppressed BeginMainFrame.
+  scheduler_->SetViewTransitionSnapshotCapturing(false);
+  EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
+}
+
+// If `SendEarlyFinalBeginMainFrame()` finishes an active impl frame and the
+// scheduler no longer needs a BeginFrame (e.g. it became invisible mid-frame),
+// it must not synthesize a manual BeginFrame that gets dropped with a spurious
+// `DidNotProduceFrame` ack.
+TEST_P(SchedulerTest,
+       SendEarlyFinalBeginMainFrame_SkipsManualFrameWhenNotNeeded) {
+  SetUpScheduler(EXTERNAL_BFS);
+
+  scheduler_->SetNeedsRedraw();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("AddObserver(this)", "WillBeginImplFrame");
+  const viz::BeginFrameArgs active_args = client_->last_begin_impl_frame_args();
+  client_->Reset();
+
+  // Become invisible while still INSIDE_BEGIN_FRAME so
+  // `observing_begin_frame_source_` remains true until `FinishImplFrame()`.
+  scheduler_->SetVisible(false);
+  client_->Reset();
+
+  scheduler_->SendEarlyFinalBeginMainFrame();
+  EXPECT_ACTIONS("RemoveObserver(this)");
+  EXPECT_EQ(client_->last_begin_frame_ack().frame_id, active_args.frame_id);
+  EXPECT_NE(client_->last_begin_frame_ack().frame_id.source_id,
+            viz::BeginFrameArgs::kManualSourceId);
 }
 
 INSTANTIATE_TEST_SUITE_P(,

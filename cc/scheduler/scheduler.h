@@ -297,9 +297,7 @@ class CC_EXPORT Scheduler : public viz::BeginFrameObserverBase {
     return state_machine_->consecutive_no_damage_main_frames();
   }
 
-  void SetViewTransitionSnapshotCapturing(bool capturing) {
-    state_machine_->SetViewTransitionSnapshotCapturing(capturing);
-  }
+  void SetViewTransitionSnapshotCapturing(bool capturing);
   ViewTransitionSnapshotState& view_transition_snapshot_state() {
     return state_machine_->view_transition_snapshot_state();
   }
