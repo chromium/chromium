@@ -481,11 +481,20 @@ TEST_F(LockStateControllerLegacyTest, HonorPowerButtonInDockedMode) {
   ReleasePowerButton();
 }
 
-// Test the basic operation of the lock button (not logged in).
-TEST_F(LockStateControllerTest, LockButtonBasicNotLoggedIn) {
-  // The lock button shouldn't do anything if we aren't logged in.
-  ClearLogin();
+// Same as LockStateControllerTest, but starts at the login screen, i.e. no
+// user is logged in.
+class LockStateControllerNoSessionTest : public LockStateControllerTest {
+ protected:
+  // LockStateControllerTest:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    LockStateControllerTest::SetUpInitParams(init_params);
+    init_params.users.clear();
+  }
+};
 
+// Test the basic operation of the lock button (not logged in).
+TEST_F(LockStateControllerNoSessionTest, LockButtonBasicNotLoggedIn) {
+  // The lock button shouldn't do anything if we aren't logged in.
   PressLockButton();
   EXPECT_FALSE(lock_state_test_api_->is_animating_lock());
   ReleaseLockButton();
@@ -695,10 +704,26 @@ TEST_F(LockStateControllerTest, ShutdownWithoutButton) {
   EXPECT_TRUE(IsDefaultValueLoginShutdownTimestamp());
 }
 
+// Same as LockStateControllerAnimationTest, but starts at the login screen,
+// i.e. no user is logged in.
+class LockStateControllerAnimationNoSessionTest
+    : public LockStateControllerAnimationTest {
+ protected:
+  // LockStateControllerAnimationTest:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    LockStateControllerAnimationTest::SetUpInitParams(init_params);
+    init_params.users.clear();
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(LockStateControllerAnimation,
+                         LockStateControllerAnimationNoSessionTest,
+                         /*complete or abort=*/::testing::Bool());
+
 // Test that we display the fast-close animation and shut down when we get an
 // outside request to shut down (e.g. from the login or lock screen).
-TEST_P(LockStateControllerAnimationTest, RequestShutdownFromLoginScreen) {
-  ClearLogin();
+TEST_P(LockStateControllerAnimationNoSessionTest,
+       RequestShutdownFromLoginScreen) {
   EXPECT_TRUE(IsDefaultValueLoginShutdownTimestamp());
 
   lock_state_controller_->RequestShutdown(
@@ -744,8 +769,8 @@ TEST_P(LockStateControllerAnimationTest, RequestShutdownFromLockScreen) {
 
 // Test that histogram of time delta was recorded if a previous shutdown was
 // initiated from login/lock screen.
-TEST_F(LockStateControllerTest, RequestShutdownFromLoginScreenThenRestart) {
-  ClearLogin();
+TEST_F(LockStateControllerNoSessionTest,
+       RequestShutdownFromLoginScreenThenRestart) {
   EXPECT_TRUE(IsDefaultValueLoginShutdownTimestamp());
 
   lock_state_controller_->RequestShutdown(

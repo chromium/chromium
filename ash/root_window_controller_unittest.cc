@@ -427,13 +427,23 @@ TEST_F(RootWindowControllerTest, ModalContainer) {
   GetSessionControllerClient()->UnlockScreen();
 }
 
-TEST_F(RootWindowControllerTest, ModalContainerNotLoggedInLoggedIn) {
+// Same as RootWindowControllerTest, but starts at the login screen, i.e. no
+// user is logged in.
+class RootWindowControllerNoSessionTest : public RootWindowControllerTest {
+ protected:
+  // RootWindowControllerTest:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    RootWindowControllerTest::SetUpInitParams(init_params);
+    init_params.users.clear();
+  }
+};
+
+TEST_F(RootWindowControllerNoSessionTest, ModalContainerNotLoggedInLoggedIn) {
   UpdateDisplay("600x500");
 
-  // Configure login screen environment.
+  // Login screen environment.
   SessionControllerImpl* session_controller =
       Shell::Get()->session_controller();
-  ClearLogin();
   EXPECT_EQ(0, session_controller->NumberOfLoggedInUsers());
   EXPECT_FALSE(session_controller->IsActiveUserSessionStarted());
 

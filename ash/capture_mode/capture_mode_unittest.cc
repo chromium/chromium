@@ -6690,10 +6690,31 @@ TEST_P(CaptureModeSettingsTest, SettingsMenuCenteredWithCaptureBar) {
               /*abs_error=*/1);
 }
 
+// Same as CaptureModeSettingsTest, but starts at the login screen, i.e. no user
+// is logged in.
+class CaptureModeSettingsNoSessionTest : public CaptureModeSettingsTest {
+ protected:
+  // CaptureModeSettingsTest:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    CaptureModeSettingsTest::SetUpInitParams(init_params);
+    init_params.users.clear();
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    CaptureModeSettingsNoSessionTest,
+    testing::Combine(testing::Bool(), testing::Bool()),
+    [](const testing::TestParamInfo<
+        CaptureModeSettingsNoSessionTest::ParamType>& info) {
+      bool sunfish_enabled = std::get<0>(info.param);
+      bool scanner_enabled = std::get<1>(info.param);
+      return SunfishScannerTestName(sunfish_enabled, scanner_enabled);
+    });
+
 // Tests that it's possbile to take a screenshot using the keyboard shortcut at
 // the login screen without any crashes. https://crbug.com/1266728.
-TEST_P(CaptureModeSettingsTest, TakeScreenshotAtLoginScreen) {
-  ClearLogin();
+TEST_P(CaptureModeSettingsNoSessionTest, TakeScreenshotAtLoginScreen) {
   PressAndReleaseKey(ui::VKEY_MEDIA_LAUNCH_APP1, ui::EF_CONTROL_DOWN);
   WaitForCaptureFileToBeSaved();
 }
