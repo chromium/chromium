@@ -299,15 +299,6 @@ void RecordCallToJsSetClientEncryptionKeysWithSecurityDomainToUma(
       domain_for_uma);
 }
 
-void RecordTrustedVaultListSecurityDomainMembersPinStatus(
-    SecurityDomainId security_domain_id,
-    TrustedVaultListSecurityDomainMembersPinStatus status) {
-  base::UmaHistogramEnumeration(
-      "TrustedVault.ListSecurityDomainMembersPinStatus." +
-          GetSecurityDomainNameForUma(security_domain_id),
-      status);
-}
-
 std::string GetLocalRecoveryFactorNameForUma(
     LocalRecoveryFactorType local_recovery_factor_type) {
   // These strings get embedded in histogram names and so should not be

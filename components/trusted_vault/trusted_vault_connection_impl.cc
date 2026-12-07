@@ -480,8 +480,6 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
                                       MEMBER_TYPE_GOOGLE_PASSWORD_MANAGER_PIN) {
         if (member.member_metadata()
                 .has_google_password_manager_pin_metadata()) {
-          pin_status_ = TrustedVaultListSecurityDomainMembersPinStatus::
-              kPinPresentAndUsableForRecovery;
           const auto& pin_metadata =
               member.member_metadata().google_password_manager_pin_metadata();
           result_.gpm_pin_metadata = GpmPinMetadata(
@@ -491,8 +489,6 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
         } else {
           result_.gpm_pin_metadata = GpmPinMetadata(
               member.public_key(), /*pin_metadata=*/std::nullopt);
-          pin_status_ = TrustedVaultListSecurityDomainMembersPinStatus::
-              kPinPresentButUnusableForRecovery;
         }
       } else if (member.member_type() ==
                  trusted_vault_pb::SecurityDomainMember::
@@ -541,8 +537,6 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
             {"TrustedVault.DownloadAuthenticationFactorsRegistrationState.",
              GetSecurityDomainNameForUma(security_domain_)}),
         result_.state);
-    RecordTrustedVaultListSecurityDomainMembersPinStatus(security_domain_,
-                                                         pin_status_);
     std::move(callback_).Run(std::move(result_));
   }
 
@@ -558,8 +552,6 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
   base::RepeatingClosure keep_alive_callback_;
   std::unique_ptr<TrustedVaultRequest> request_;
   DownloadAuthenticationFactorsRegistrationStateResult result_;
-  TrustedVaultListSecurityDomainMembersPinStatus pin_status_ =
-      TrustedVaultListSecurityDomainMembersPinStatus::kNoPinPresent;
 };
 
 TrustedVaultURLFetchReasonForUMA

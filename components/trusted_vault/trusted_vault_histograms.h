@@ -175,17 +175,6 @@ enum class TrustedVaultLocalDomainsMigrationStatusForUMA {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
-// LINT.IfChange(TrustedVaultListSecurityDomainMembersPinStatus)
-enum class TrustedVaultListSecurityDomainMembersPinStatus {
-  kPinPresentAndUsableForRecovery = 0,
-  kPinPresentButUnusableForRecovery = 1,
-  kNoPinPresent = 2,
-  kMaxValue = kNoPinPresent
-};
-// LINT.ThenChange(/tools/metrics/histograms/metadata/trusted_vault/enums.xml:TrustedVaultListSecurityDomainMembersPinStatus)
-
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
 // LINT.IfChange(TrustedVaultRecoveryFlowEndpoint)
 enum class TrustedVaultRecoveryFlowEndpoint {
   kDesktop = 0,
@@ -331,10 +320,6 @@ void RecordTrustedVaultSetEncryptionKeysForSecurityDomain(
 // client.
 void RecordCallToJsSetClientEncryptionKeysWithSecurityDomainToUma(
     std::optional<SecurityDomainId> security_domain);
-
-void RecordTrustedVaultListSecurityDomainMembersPinStatus(
-    SecurityDomainId security_domain_id,
-    TrustedVaultListSecurityDomainMembersPinStatus status);
 
 // Returns a recovery factor name suitable for using in histograms. When
 // including this in a histogram, its name in the XML should have
