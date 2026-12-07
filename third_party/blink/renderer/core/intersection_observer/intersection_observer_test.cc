@@ -3721,4 +3721,109 @@ TEST_F(IntersectionObserverTest,
   EXPECT_TRUE(shadow_root->NeedsSlotAssignmentRecalc());
 }
 
+namespace {
+
+class PostLayoutTestIntersectionObserverDelegate final
+    : public TestIntersectionObserverDelegate {
+ public:
+  explicit PostLayoutTestIntersectionObserverDelegate(Document& document)
+      : TestIntersectionObserverDelegate(document) {}
+
+  IntersectionObserver::DeliveryBehavior GetDeliveryBehavior() const override {
+    return IntersectionObserver::kDeliverDuringPostLayoutSteps;
+  }
+};
+
+}  // namespace
+
+// Regression test for https://crbug.com/589824264:
+// Even when ComputeIntersections() runs without kUpdateTracking (e.g. during
+// post-layout intersection updates), it must prune tracked explicit-root
+// observers and implicit-root observations whose root or target has moved to
+// another frame, rather than inspecting another frame's dirty flat tree.
+TEST_F(IntersectionObserverTest,
+       PostLayoutComputePrunesMovedCrossFrameObservers) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <div id="root"><div id="target">Hello</div></div>
+    <div id="implicit-target">Implicit</div>
+  )HTML");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  // Create a second page, like a popup, whose lifecycle does not run with the
+  // main frame's BeginFrame.
+  auto other_page = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+  Document& other_document = other_page->GetDocument();
+  other_document.body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <div id="host"><div id="wrap"></div></div>
+  )HTML");
+  Element* host = other_document.getElementById(AtomicString("host"));
+  Element* wrap = other_document.getElementById(AtomicString("wrap"));
+  ASSERT_TRUE(host);
+  ASSERT_TRUE(wrap);
+  ShadowRoot& shadow_root =
+      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.SetInnerHTMLWithoutTrustedTypes("<slot></slot>");
+  other_page->GetFrameView().UpdateAllLifecyclePhasesForTest();
+
+  Element* root = GetDocument().getElementById(AtomicString("root"));
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  Element* implicit_target =
+      GetDocument().getElementById(AtomicString("implicit-target"));
+  ASSERT_TRUE(root);
+  ASSERT_TRUE(target);
+  ASSERT_TRUE(implicit_target);
+
+  // Track both an explicit-root observer and an implicit-root observation with
+  // post-layout delivery on the main document.
+  auto* explicit_delegate =
+      MakeGarbageCollected<PostLayoutTestIntersectionObserverDelegate>(
+          GetDocument());
+  IntersectionObserver* explicit_observer =
+      MakeGarbageCollected<IntersectionObserver>(
+          *explicit_delegate, std::nullopt,
+          IntersectionObserver::Params{.root = root, .thresholds = {0}});
+  explicit_observer->observe(target);
+
+  auto* implicit_delegate =
+      MakeGarbageCollected<PostLayoutTestIntersectionObserverDelegate>(
+          GetDocument());
+  IntersectionObserver* implicit_observer =
+      MakeGarbageCollected<IntersectionObserver>(
+          *implicit_delegate, std::nullopt,
+          IntersectionObserver::Params{.thresholds = {0}});
+  implicit_observer->observe(implicit_target);
+
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  EXPECT_EQ(explicit_delegate->CallCount(), 1);
+  EXPECT_EQ(implicit_delegate->CallCount(), 1);
+
+  // Move the explicit root (with its target) and the implicit target into the
+  // other document, force layout there so they have LayoutObjects, and then
+  // dirty slot assignment in the other document.
+  other_document.body()->AppendChild(root);
+  other_document.body()->AppendChild(implicit_target);
+  other_document.UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  EXPECT_TRUE(target->GetLayoutObject());
+  EXPECT_TRUE(implicit_target->GetLayoutObject());
+
+  wrap->setAttribute(html_names::kSlotAttr, AtomicString("x"));
+  EXPECT_TRUE(shadow_root.NeedsSlotAssignmentRecalc());
+
+  // Trigger a main-frame lifecycle update so post-layout intersection updates
+  // run ComputeIntersections() without kUpdateTracking while the other
+  // document still has dirty slot assignment.
+  GetDocument().body()->SetInlineStyleProperty(CSSPropertyID::kWidth, "100px");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  EXPECT_TRUE(shadow_root.NeedsSlotAssignmentRecalc());
+  EXPECT_EQ(explicit_delegate->CallCount(), 1);
+  EXPECT_EQ(implicit_delegate->CallCount(), 1);
+}
+
 }  // namespace blink
