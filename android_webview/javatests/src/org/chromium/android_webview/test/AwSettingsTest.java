@@ -1029,22 +1029,21 @@ public class AwSettingsTest {
             final float actualFontSize = getActualFontSize();
             // Ensure that actual vs. initial font size ratio is similar to actual vs. initial
             // text zoom values ratio.
-            final float ratiosDelta =
-                    Math.abs(
-                            (actualFontSize / mInitialActualFontSize)
-                                    - (value / (float) INITIAL_TEXT_ZOOM));
-            Assert.assertTrue(
-                    "|("
+            final float actualRatio = actualFontSize / mInitialActualFontSize;
+            final float expectedRatio = value / (float) INITIAL_TEXT_ZOOM;
+            Assert.assertEquals(
+                    "Font size ratio ("
                             + actualFontSize
                             + " / "
                             + mInitialActualFontSize
-                            + ") - ("
+                            + ") should match text zoom ratio ("
                             + value
                             + " / "
                             + INITIAL_TEXT_ZOOM
-                            + ")| = "
-                            + ratiosDelta,
-                    ratiosDelta <= 0.2f);
+                            + ") within 0.2",
+                    expectedRatio,
+                    actualRatio,
+                    /* delta= */ 0.2f);
         }
     }
 
@@ -1097,10 +1096,20 @@ public class AwSettingsTest {
                                 : POPUP_BLOCKED.equals(title);
                     });
             String title = getTitleOnUiThread();
-            Assert.assertTrue(
-                    value
-                            ? (POPUP_ENABLED.equals(title) || "about:blank".equals(title))
-                            : POPUP_BLOCKED.equals(title));
+            if (value) {
+                Assert.assertTrue(
+                        "Expected title to be \""
+                                + POPUP_ENABLED
+                                + "\" or \"about:blank\" when popups are enabled, but was: \""
+                                + title
+                                + "\"",
+                        POPUP_ENABLED.equals(title) || "about:blank".equals(title));
+            } else {
+                Assert.assertEquals(
+                        "Title should indicate popup was blocked when popups are disabled",
+                        POPUP_BLOCKED,
+                        title);
+            }
         }
 
         private String getData() {
@@ -1229,9 +1238,17 @@ public class AwSettingsTest {
             loadDataSync(getData());
             final String bodyWidth = getTitleOnUiThread();
             if (value) {
-                Assert.assertTrue(bodyWidth, VIEWPORT_TAG_LAYOUT_WIDTH.equals(bodyWidth));
+                Assert.assertEquals(
+                        "Body width should match the meta viewport width when UseWideViewPort is"
+                                + " enabled",
+                        VIEWPORT_TAG_LAYOUT_WIDTH,
+                        bodyWidth);
             } else {
-                Assert.assertFalse(bodyWidth, VIEWPORT_TAG_LAYOUT_WIDTH.equals(bodyWidth));
+                Assert.assertNotEquals(
+                        "Body width should not match the meta viewport width when UseWideViewPort"
+                                + " is disabled",
+                        VIEWPORT_TAG_LAYOUT_WIDTH,
+                        bodyWidth);
             }
         }
 
@@ -1789,7 +1806,7 @@ public class AwSettingsTest {
                         patternString, actualUserAgentString),
                 patternMatcher.find());
         // No country-language code token.
-        Assert.assertEquals(null, patternMatcher.group(3));
+        Assert.assertNull("Expected no country-language code token", patternMatcher.group(3));
         if ("REL".equals(Build.VERSION.CODENAME)) {
             // Model is only added in release builds
             Assert.assertEquals(Build.MODEL, patternMatcher.group(6));
@@ -1971,13 +1988,24 @@ public class AwSettingsTest {
         // Here we can't directly validate the exact value for the client hints: Sec-CH-UA and
         // Sec-CH-UA-Platform since they change over release version. Try best to validate the value
         // ends with platform string and user-agent string.
+        String expectedSuffix =
+                /* sec-ch-ua-platform= */ "\"Android\" " + /* user-agent= */ customUserAgentString;
         Assert.assertTrue(
-                actualTitleContent.endsWith(
-                        /* sec-ch-ua-platform= */ "\"Android\" "
-                                +
-                                /* user-agent= */ customUserAgentString));
+                "Expected title to end with <"
+                        + expectedSuffix
+                        + ">, actual: <"
+                        + actualTitleContent
+                        + ">",
+                actualTitleContent.endsWith(expectedSuffix));
         // Sec-ch-ua value has brand AndroidWebview.
-        Assert.assertTrue(actualTitleContent.indexOf("\"Android WebView\";v=\"") != -1);
+        String expectedBrand = "\"Android WebView\";v=\"";
+        Assert.assertTrue(
+                "Expected title to contain <"
+                        + expectedBrand
+                        + ">, actual: <"
+                        + actualTitleContent
+                        + ">",
+                actualTitleContent.contains(expectedBrand));
     }
 
     @Test
@@ -3210,22 +3238,31 @@ public class AwSettingsTest {
         mActivityTestRule.loadDataSync(
                 awContents, onPageFinishedHelper, pageNoViewport, "text/html", false);
         int actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
-        // Avoid rounding errors.
-        Assert.assertTrue(
-                "Expected: " + displayWidth + ", Actual: " + actualWidth,
-                Math.abs(displayWidth - actualWidth) <= 1);
+        Assert.assertEquals(
+                "Body width should match display width with no viewport tag when UseWideViewPort"
+                        + " is disabled",
+                displayWidth,
+                actualWidth,
+                /* delta= */ 1.0);
         mActivityTestRule.loadDataSync(
                 awContents, onPageFinishedHelper, pageViewportDeviceWidth, "text/html", false);
         actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
-        Assert.assertTrue(
-                "Expected: " + displayWidth + ", Actual: " + actualWidth,
-                Math.abs(displayWidth - actualWidth) <= 1);
+        Assert.assertEquals(
+                "Body width should match display width with width=device-width when"
+                        + " UseWideViewPort is disabled",
+                displayWidth,
+                actualWidth,
+                /* delta= */ 1.0);
         mActivityTestRule.loadDataSync(
                 awContents, onPageFinishedHelper, pageViewportSpecifiedWidth, "text/html", false);
         actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
-        Assert.assertTrue(
-                "Expected: " + displayWidth + ", Actual: " + actualWidth,
-                Math.abs(displayWidth - actualWidth) <= 1);
+        Assert.assertEquals(
+                "Body width should match display width with width="
+                        + viewportTagSpecifiedWidth
+                        + " when UseWideViewPort is disabled",
+                displayWidth,
+                actualWidth,
+                /* delta= */ 1.0);
 
         settings.setUseWideViewPort(true);
         // When UseWideViewPort is on, "meta viewport" tag is used.
@@ -3236,22 +3273,34 @@ public class AwSettingsTest {
         actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
         if (isTablet()) {
             // On tablets, viewport width will default to device width without viewport tag.
-            Assert.assertTrue(
-                    "Expected: " + displayWidth + ", Actual: " + actualWidth,
-                    Math.abs(displayWidth - actualWidth) <= 1);
+            Assert.assertEquals(
+                    "Body width should match display width on tablets with no viewport tag when"
+                            + " UseWideViewPort is enabled",
+                    displayWidth,
+                    actualWidth,
+                    /* delta= */ 1.0);
         } else {
-            Assert.assertTrue("Expected: >= 980 , Actual: " + actualWidth, actualWidth >= 980);
+            Assert.assertTrue(
+                    "Body width should be at least 980 with no viewport tag when UseWideViewPort"
+                            + " is enabled, actual: "
+                            + actualWidth,
+                    actualWidth >= 980);
         }
         mActivityTestRule.loadDataSync(
                 awContents, onPageFinishedHelper, pageViewportDeviceWidth, "text/html", false);
         actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
-        Assert.assertTrue(
-                "Expected: " + displayWidth + ", Actual: " + actualWidth,
-                Math.abs(displayWidth - actualWidth) <= 1);
+        Assert.assertEquals(
+                "Body width should match display width with width=device-width when"
+                        + " UseWideViewPort is enabled",
+                displayWidth,
+                actualWidth,
+                /* delta= */ 1.0);
         mActivityTestRule.loadDataSync(
                 awContents, onPageFinishedHelper, pageViewportSpecifiedWidth, "text/html", false);
         Assert.assertEquals(
-                viewportTagSpecifiedWidth, mActivityTestRule.getTitleOnUiThread(awContents));
+                "Body width should match the meta viewport width when UseWideViewPort is enabled",
+                viewportTagSpecifiedWidth,
+                mActivityTestRule.getTitleOnUiThread(awContents));
     }
 
     @Test
@@ -3661,7 +3710,9 @@ public class AwSettingsTest {
             mActivityTestRule.loadUrlAsync(awContents, url);
             doUpdateVisitedHistoryHelper.waitForCallback(callCount);
             Assert.assertEquals(url, doUpdateVisitedHistoryHelper.getUrl());
-            Assert.assertEquals(true, doUpdateVisitedHistoryHelper.getIsReload());
+            Assert.assertTrue(
+                    "Updating user agent while loading should cause a reload",
+                    doUpdateVisitedHistoryHelper.getIsReload());
         } finally {
             if (httpServer != null) {
                 httpServer.shutdown();
@@ -4125,20 +4176,21 @@ public class AwSettingsTest {
             final float actualFontSize = getActualFontSize();
             // With OR without the meta tag, setTextZoom should scale the default font size of
             // medium.
+            float actualRatio = actualFontSize / mInitialActualFontSize;
             float expectedRatio = value / (float) INITIAL_TEXT_ZOOM;
-
-            final float ratiosDelta =
-                    Math.abs((actualFontSize / mInitialActualFontSize) - expectedRatio);
-            Assert.assertTrue(
-                    "|("
+            Assert.assertEquals(
+                    "Font size ratio ("
                             + actualFontSize
                             + " / "
                             + mInitialActualFontSize
-                            + ") - ("
-                            + expectedRatio
-                            + ")| = "
-                            + ratiosDelta,
-                    ratiosDelta <= 0.2f);
+                            + ") should match text zoom ratio ("
+                            + value
+                            + " / "
+                            + INITIAL_TEXT_ZOOM
+                            + ") within 0.2",
+                    expectedRatio,
+                    actualRatio,
+                    /* delta= */ 0.2f);
 
             // Retrieve the size of the text that had a fixed font size.
             String fixedSizeStr =
