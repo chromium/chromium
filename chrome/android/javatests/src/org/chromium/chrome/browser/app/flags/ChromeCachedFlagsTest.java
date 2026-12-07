@@ -17,7 +17,7 @@ import org.chromium.base.CommandLine;
 import org.chromium.base.FeatureMap;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
-import org.chromium.base.test.util.DisableIf;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -25,6 +25,7 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.components.cached_flags.CachedFlag;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -117,10 +118,17 @@ public class ChromeCachedFlagsTest {
     /**
      * Tests that the default value in tests in the sFlagsDefaultValuesInTests map matches the
      * fieldtrial_testing_config.json.
+     *
+     * <p>Restricted to phones because java_flag_generator assumes form_factor="phone" for
+     * non-desktop Android builds.
      */
     @Test
     @MediumTest
-    @DisableIf.Device(DeviceFormFactor.DESKTOP)
+    @Restriction({
+        DeviceFormFactor.PHONE,
+        DeviceRestriction.RESTRICTION_TYPE_NON_AUTO,
+        DeviceRestriction.RESTRICTION_TYPE_NON_FOLDABLE,
+    })
     public void testFlagsDefaultValuesInTestsAreConsistentWithFieldTrialTestingConfig() {
         // In Chrome-branded builds, the fieldtrial_testing_config.json isn't applied, so
         // flag values may differ.
@@ -164,10 +172,17 @@ public class ChromeCachedFlagsTest {
     /**
      * Tests that the default value in tests in the sParamsDefaultValuesInTests map matches the
      * fieldtrial_testing_config.json.
+     *
+     * <p>Restricted to phones because java_flag_generator assumes form_factor="phone" for
+     * non-desktop Android builds.
      */
     @Test
     @MediumTest
-    @DisableIf.Device(DeviceFormFactor.DESKTOP)
+    @Restriction({
+        DeviceFormFactor.PHONE,
+        DeviceRestriction.RESTRICTION_TYPE_NON_AUTO,
+        DeviceRestriction.RESTRICTION_TYPE_NON_FOLDABLE,
+    })
     public void testParamsDefaultValuesInTestsAreConsistentWithFieldTrialTestingConfig() {
         // In Chrome-branded builds, the fieldtrial_testing_config.json isn't applied, so
         // param values may differ.

@@ -769,12 +769,37 @@
     "AndroidDownloadImprovements": [
         {
             "platforms": [
-                "android",
-                "android_desktop"
+                "android"
+            ],
+            "form_factors": [
+                "phone"
             ],
             "experiments": [
                 {
-                    "name": "Enabled",
+                    "name": "EnabledAllAndroid",
+                    "enable_features": [
+                        "OpenDownloadInFilesAppIfNoHandlerFound",
+                        "OpenDownloadInPreferredApp"
+                    ],
+                    "disable_features": [
+                        "EnableDownloadSaveAsContextMenu",
+                        "OpenDownloadInNewTab"
+                    ]
+                }
+            ]
+        },
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "form_factors": [
+                "desktop",
+                "tablet"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledLFF",
                     "enable_features": [
                         "EnableDownloadSaveAsContextMenu",
                         "OpenDownloadInFilesAppIfNoHandlerFound",
