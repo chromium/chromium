@@ -310,6 +310,17 @@ void CardboardRenderLoop::CleanUp() {
   // parent.
   weak_ptr_factory_.InvalidateWeakPtrs();
 
+  // Wait for the last frame's distortion draws to finish before deleting.
+  // Destroying `cardboard_image_transport_` deletes the SDK's vertex/uv/index
+  // VBOs, which may be unsafe on some drivers. (See crbug.com/558870371).
+  if (webxr_ && webxr_->HaveRenderingFrame() &&
+      webxr_->GetRenderingFrame()->render_completion_fence) {
+    webxr_->GetRenderingFrame()->render_completion_fence->ClientWait();
+  }
+  if (context_ && context_->IsCurrent(surface_.get())) {
+    glFinish();
+  }
+
   fence_helper_.reset();
   cardboard_image_transport_->DestroySharedBuffers(webxr_.get());
   cardboard_image_transport_.reset();
