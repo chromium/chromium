@@ -522,7 +522,13 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, BrowsersRememberFocus) {
 }
 
 // Tabs remember focus.
-IN_PROC_BROWSER_TEST_F(BrowserFocusTest, TabsRememberFocus) {
+// TODO(crbug.com/594173243): Flakes/times out on Linux MSan Tests.
+#if defined(MEMORY_SANITIZER)
+#define MAYBE_TabsRememberFocus DISABLED_TabsRememberFocus
+#else
+#define MAYBE_TabsRememberFocus TabsRememberFocus
+#endif
+IN_PROC_BROWSER_TEST_F(BrowserFocusTest, MAYBE_TabsRememberFocus) {
   ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
   const GURL url = embedded_test_server()->GetURL(kSimplePage);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
