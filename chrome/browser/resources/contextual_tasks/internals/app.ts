@@ -17,7 +17,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
 import {browserProxyFactory} from '../contextual_tasks_internals.mojom-webui.js';
-import type {BrowserProxy, EligibilityState, Tab} from '../contextual_tasks_internals.mojom-webui.js';
+import type {BrowserProxy, EligibilityState, QueryParam, Tab} from '../contextual_tasks_internals.mojom-webui.js';
 import {TabSelectionMode} from '../contextual_tasks_types.mojom-webui.js';
 
 import {getCss} from './app.css.js';
@@ -122,6 +122,23 @@ function isInputEmptyOrAllSelected(input: HTMLInputElement): boolean {
       (input.selectionStart === 0 && input.selectionEnd === input.value.length);
 }
 
+// LINT.IfChange(ForcedParamValidation)
+function hasAsciiControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; ++i) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isValidForcedParam(key: string, value: string): boolean {
+  return key.length > 0 && !key.includes('\'') && !hasAsciiControlChar(key) &&
+      !hasAsciiControlChar(value);
+}
+// LINT.ThenChange(//components/contextual_tasks/public/features.cc:ForcedParamValidation)
+
 export interface ContextualTasksInternalsAppElement {
   $: {
     tabSelectionModeSelect: HTMLSelectElement,
@@ -181,7 +198,7 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
   protected accessor forcedHostError_: string = '';
   protected accessor paramKey_: string = '';
   protected accessor paramValue_: string = '';
-  private accessor currentParams_: {[key: string]: string} = {};
+  private accessor currentParams_: Map<string, string> = new Map();
   protected accessor forcedParamsError_: string = '';
   protected accessor eligibilityState_: EligibilityState|null = null;
 
@@ -195,6 +212,7 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
         this.onLogMessageAdded_.bind(this));
     document.addEventListener('keydown', this.keydownListener_);
     this.refreshCurrentHost_();
+    this.refreshCurrentParams_();
     this.refreshEligibility_();
     this.syncTabsWithUrlHash_();
   }
@@ -206,6 +224,7 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
 
   private refreshAll_() {
     this.refreshCurrentHost_();
+    this.refreshCurrentParams_();
     this.refreshEligibility_();
     this.$.sessionStateTab.refresh();
   }
@@ -276,8 +295,17 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     }
   }
 
+  private async refreshCurrentParams_() {
+    const response = await this.proxy_.handler.getForcedEmbeddedPageParams();
+    const nextParams = new Map<string, string>();
+    for (const {key, value} of response.params) {
+      nextParams.set(key, value);
+    }
+    this.currentParams_ = nextParams;
+  }
+
   protected getForcedParamEntries_(): Array<[string, string]> {
-    return Object.entries(this.currentParams_)
+    return Array.from(this.currentParams_.entries())
         .sort(([a], [b]) => a.localeCompare(b));
   }
 
@@ -460,10 +488,15 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
       return;
     }
 
-    const nextParams: {[key: string]: string} = {
-      ...this.currentParams_,
-      [rawKey]: rawValue,
-    };
+    if (!isValidForcedParam(rawKey, rawValue)) {
+      this.forcedParamsError_ =
+          'Error: Parameter keys cannot contain single quotes, and keys or ' +
+          'values cannot contain control characters.';
+      return;
+    }
+
+    const nextParams = new Map(this.currentParams_);
+    nextParams.set(rawKey, rawValue);
     this.paramKey_ = '';
     this.paramValue_ = '';
     this.forcedParamsError_ = '';
@@ -473,9 +506,15 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
   }
 
   private async mergeAndSaveParsedParams_(parsed: Array<[string, string]>) {
-    const nextParams: {[key: string]: string} = {...this.currentParams_};
+    if (parsed.some(([key, value]) => !isValidForcedParam(key, value))) {
+      this.forcedParamsError_ =
+          'Error: Parameter keys cannot contain single quotes, and keys or ' +
+          'values cannot contain control characters.';
+      return;
+    }
+    const nextParams = new Map(this.currentParams_);
     for (const [key, value] of parsed) {
-      nextParams[key] = value;
+      nextParams.set(key, value);
     }
     this.paramKey_ = '';
     this.paramValue_ = '';
@@ -504,8 +543,8 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     if (!key) {
       return;
     }
-    const nextParams: {[key: string]: string} = {...this.currentParams_};
-    delete nextParams[key];
+    const nextParams = new Map(this.currentParams_);
+    nextParams.delete(key);
     this.forcedParamsError_ = '';
     await this.saveForcedParams_(nextParams);
   }
@@ -516,13 +555,19 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     this.paramKey_ = '';
     this.paramValue_ = '';
     this.forcedParamsError_ = '';
-    this.saveForcedParams_({});
     await this.proxy_.handler.setForcedEmbeddedPageHost('');
-    await this.refreshCurrentHost_();
+    await this.proxy_.handler.resetForcedEmbeddedPageParams();
+    await Promise.all([
+      this.refreshCurrentHost_(),
+      this.refreshCurrentParams_(),
+    ]);
   }
 
-  private saveForcedParams_(params: {[key: string]: string}) {
-    this.currentParams_ = params;
+  private async saveForcedParams_(params: Map<string, string>) {
+    const serialized: QueryParam[] =
+        Array.from(params.entries(), ([key, value]) => ({key, value}));
+    await this.proxy_.handler.setForcedEmbeddedPageParams(serialized);
+    await this.refreshCurrentParams_();
   }
 
   protected async onSubmitClick_() {

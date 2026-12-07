@@ -335,6 +335,12 @@ struct WebContentsDebugState {
   SessionHandleDebugState? session_handle_state;
 };
 
+// Represents a forced URL query parameter key/value pair for debugging.
+struct QueryParam {
+  string key;
+  string value;
+};
+
 // PageHandler for ContextualTasksInternals page.
 interface ContextualTasksInternalsPageHandler {
   // Returns the relevant context for the given request.
@@ -345,6 +351,23 @@ interface ContextualTasksInternalsPageHandler {
   SetForcedEmbeddedPageHost(url.mojom.Url host);
   // Gets the forced embedded page host.
   GetForcedEmbeddedPageHost() => (url.mojom.Url host);
+
+  // Sets profile-scoped debug overrides for the embedded Contextual Tasks side
+  // panel URL query parameters, superseding any command-line feature param
+  // overrides. Passing an empty array explicitly suppresses all forced
+  // parameters for the profile. Entries with empty keys, single quotes in keys,
+  // or ASCII control characters are ignored. Ignored for off-the-record and
+  // Guest profiles.
+  SetForcedEmbeddedPageParams(array<QueryParam> params);
+  // Clears the profile-scoped runtime forced URL query parameter override so
+  // the profile falls back to any command-line feature param default. Ignored
+  // for off-the-record and Guest profiles.
+  ResetForcedEmbeddedPageParams();
+  // Returns the active forced embedded page URL query parameters for the
+  // current profile, reflecting the profile's runtime override if set or the
+  // feature param default otherwise. Off-the-record and Guest profiles only
+  // receive the feature param default.
+  GetForcedEmbeddedPageParams() => (array<QueryParam> params);
 
   // Gets the current eligibility state for entering AI mode / cobrowsing.
   GetEligibilityState() => (EligibilityState state);

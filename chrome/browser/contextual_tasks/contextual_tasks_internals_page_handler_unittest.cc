@@ -4,9 +4,12 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_internals_page_handler.h"
 
+#include <initializer_list>
 #include <memory>
+#include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
@@ -567,6 +570,164 @@ TEST_F(ContextualTasksInternalsPageHandlerTest,
   EXPECT_TRUE(state->is_rearchitected_side_panel_eligible);
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+std::vector<contextual_tasks_internals::mojom::QueryParamPtr> MakeQueryParams(
+    std::initializer_list<std::pair<std::string, std::string>> entries) {
+  std::vector<contextual_tasks_internals::mojom::QueryParamPtr> result;
+  result.reserve(entries.size());
+  for (const auto& [key, value] : entries) {
+    result.push_back(
+        contextual_tasks_internals::mojom::QueryParam::New(key, value));
+  }
+  return result;
+}
+
+base::flat_map<std::string, std::string> ToParamMap(
+    const std::vector<contextual_tasks_internals::mojom::QueryParamPtr>&
+        params) {
+  base::flat_map<std::string, std::string> result;
+  for (const auto& param : params) {
+    result.insert_or_assign(param->key, param->value);
+  }
+  return result;
+}
+
+TEST_F(ContextualTasksInternalsPageHandlerTest,
+       ForcedEmbeddedPageParams_SetAndGet) {
+  handler_->SetForcedEmbeddedPageParams(
+      MakeQueryParams({{"deb", "0"}, {"gl", "us"}, {"__proto__", "1"}}));
+
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      future;
+  handler_->GetForcedEmbeddedPageParams(future.GetCallback());
+  const base::flat_map<std::string, std::string> expected = {
+      {"__proto__", "1"}, {"deb", "0"}, {"gl", "us"}};
+  EXPECT_EQ(expected, ToParamMap(future.Take()));
+
+  handler_->SetForcedEmbeddedPageParams({});
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      cleared_future;
+  handler_->GetForcedEmbeddedPageParams(cleared_future.GetCallback());
+  EXPECT_TRUE(cleared_future.Take().empty());
+}
+
+TEST_F(ContextualTasksInternalsPageHandlerTest,
+       ForcedEmbeddedPageParams_EmptySuppressesAndResetFallsBack) {
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitAndEnableFeatureWithParameters(
+      kContextualTasks,
+      {{"contextual-tasks-forced-embedded-page-params", "hl=ja&cs=1"}});
+
+  handler_->SetForcedEmbeddedPageParams(MakeQueryParams({{"deb", "0"}}));
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      override_future;
+  handler_->GetForcedEmbeddedPageParams(override_future.GetCallback());
+  EXPECT_EQ((base::flat_map<std::string, std::string>{{"deb", "0"}}),
+            ToParamMap(override_future.Take()));
+
+  // Setting an empty list suppresses feature param defaults.
+  handler_->SetForcedEmbeddedPageParams({});
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      suppressed_future;
+  handler_->GetForcedEmbeddedPageParams(suppressed_future.GetCallback());
+  EXPECT_TRUE(suppressed_future.Take().empty());
+
+  // Passing only invalid entries produces the same suppressed empty override.
+  handler_->SetForcedEmbeddedPageParams(
+      MakeQueryParams({{"", "x"}, {"a'b", "1"}, {"k", "v\t"}}));
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      invalid_only_future;
+  handler_->GetForcedEmbeddedPageParams(invalid_only_future.GetCallback());
+  EXPECT_TRUE(invalid_only_future.Take().empty());
+
+  // Resetting clears the runtime override and restores the feature param
+  // fallback.
+  handler_->ResetForcedEmbeddedPageParams();
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      fallback_future;
+  handler_->GetForcedEmbeddedPageParams(fallback_future.GetCallback());
+  const base::flat_map<std::string, std::string> expected_default = {
+      {"cs", "1"}, {"hl", "ja"}};
+  EXPECT_EQ(expected_default, ToParamMap(fallback_future.Take()));
+}
+
+TEST_F(ContextualTasksInternalsPageHandlerTest,
+       ForcedEmbeddedPageParams_IsolatedAcrossProfilesAndOtr) {
+  handler_->SetForcedEmbeddedPageParams(MakeQueryParams({{"deb", "0"}}));
+
+  // A second regular profile cannot read or overwrite `profile_`'s params.
+  TestingProfile other_profile;
+  mojo::PendingRemote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      other_page_remote;
+  mojo::Receiver<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      other_page_receiver(&fake_page_,
+                          other_page_remote.InitWithNewPipeAndPassReceiver());
+  mojo::Remote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPageHandler>
+      other_handler_remote;
+  ContextualTasksInternalsPageHandler other_handler(
+      &other_profile, /*context_service=*/nullptr,
+      /*optimization_guide_keyed_service=*/nullptr,
+      other_handler_remote.BindNewPipeAndPassReceiver(),
+      std::move(other_page_remote));
+
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      other_future;
+  other_handler.GetForcedEmbeddedPageParams(other_future.GetCallback());
+  EXPECT_TRUE(other_future.Take().empty());
+
+  other_handler.SetForcedEmbeddedPageParams(MakeQueryParams({{"gl", "fr"}}));
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      primary_future;
+  handler_->GetForcedEmbeddedPageParams(primary_future.GetCallback());
+  EXPECT_EQ((base::flat_map<std::string, std::string>{{"deb", "0"}}),
+            ToParamMap(primary_future.Take()));
+
+  // Off-the-record profile cannot read `profile_`'s runtime override and
+  // ignores writes and resets.
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  mojo::PendingRemote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      otr_page_remote;
+  mojo::Receiver<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      otr_page_receiver(&fake_page_,
+                        otr_page_remote.InitWithNewPipeAndPassReceiver());
+  mojo::Remote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPageHandler>
+      otr_handler_remote;
+  ContextualTasksInternalsPageHandler otr_handler(
+      otr_profile, /*context_service=*/nullptr,
+      /*optimization_guide_keyed_service=*/nullptr,
+      otr_handler_remote.BindNewPipeAndPassReceiver(),
+      std::move(otr_page_remote));
+
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      otr_get_future;
+  otr_handler.GetForcedEmbeddedPageParams(otr_get_future.GetCallback());
+  EXPECT_TRUE(otr_get_future.Take().empty());
+
+  otr_handler.SetForcedEmbeddedPageParams(MakeQueryParams({{"gl", "de"}}));
+  otr_handler.ResetForcedEmbeddedPageParams();
+  base::test::TestFuture<
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr>>
+      primary_after_otr_future;
+  handler_->GetForcedEmbeddedPageParams(primary_after_otr_future.GetCallback());
+  EXPECT_EQ((base::flat_map<std::string, std::string>{{"deb", "0"}}),
+            ToParamMap(primary_after_otr_future.Take()));
+}
 
 }  // namespace
 }  // namespace contextual_tasks

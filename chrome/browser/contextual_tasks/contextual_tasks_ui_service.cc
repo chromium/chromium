@@ -22,6 +22,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/supports_user_data.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
@@ -125,6 +126,52 @@ namespace contextual_tasks {
 
 namespace {
 
+const void* const kForcedEmbeddedPageParamsUserDataKey =
+    &kForcedEmbeddedPageParamsUserDataKey;
+
+class ForcedEmbeddedPageParamsUserData : public base::SupportsUserData::Data {
+ public:
+  explicit ForcedEmbeddedPageParamsUserData(
+      base::flat_map<std::string, std::string> params)
+      : params_(std::move(params)) {}
+  ~ForcedEmbeddedPageParamsUserData() override = default;
+
+  const base::flat_map<std::string, std::string>& params() const {
+    return params_;
+  }
+
+ private:
+  base::flat_map<std::string, std::string> params_;
+};
+
+bool CanUseForcedEmbeddedPageParamsOverride(const Profile* profile) {
+  return profile && !profile->IsOffTheRecord() && !profile->IsGuestSession();
+}
+
+// Checks whether `url` already contains `key` with `value`, matching either the
+// GURL-canonicalized raw query value (needed for code points that
+// `base::UnescapeURLComponent()` leaves encoded, such as `\u00A0`) or the
+// unescaped value (so equivalent encodings like `%20` vs `+` match).
+bool HasForcedQueryParam(const GURL& url,
+                         std::string_view key,
+                         std::string_view value) {
+  const GURL expected_url = net::AppendOrReplaceQueryParameter(
+      GURL("https://example.invalid/"), key, value);
+  net::QueryIterator expected_it(expected_url);
+  if (expected_it.IsAtEnd()) {
+    return false;
+  }
+  const std::string_view expected_key = expected_it.GetKey();
+  const std::string_view expected_raw_value = expected_it.GetValue();
+  for (net::QueryIterator it(url); !it.IsAtEnd(); it.Advance()) {
+    if (it.GetKey() == expected_key) {
+      return it.GetValue() == expected_raw_value ||
+             it.GetUnescapedValue() == value;
+    }
+  }
+  return false;
+}
+
 // An allowlist of origins to allow account linking features to work with
 // Contextual Tasks. This list should only contain trusted domains, defined as:
 // must be a google first-party domain, strictly require postMessaging without a
@@ -221,6 +268,12 @@ bool IsSignInDomain(const GURL& url) {
     }
   }
   return false;
+}
+
+bool IsProtectedAuthUrl(const GURL& url) {
+  return IsSignInDomain(url) ||
+         GaiaUrls::GetInstance()->gaia_origin().IsSameOriginWith(url) ||
+         net::IsSubdomainOf(url.host(), "accounts.google.com");
 }
 
 // LINT.IfChange(EntrypointSource)
@@ -1610,9 +1663,11 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
     return false;
   }
 
+  const bool is_protected_auth_url = IsProtectedAuthUrl(url);
+
   // Check if host override is set and needs to be applied.
   std::optional<HostOverride> forced_host = GetForcedEmbeddedPageHost();
-  if (forced_host && !forced_host->Matches(url) && !IsSignInDomain(url)) {
+  if (forced_host && !forced_host->Matches(url) && !is_protected_auth_url) {
     OMNIBOX_LOG("nav_trace")
         << "ShouldAddRequiredSidePanelUrlChanges: host mismatch: "
         << std::string(url.host()) << " vs forced " << forced_host->ToString();
@@ -1621,15 +1676,15 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
 
   // Check if any forced URL parameter override is missing or has a different
   // value.
-  const base::flat_map<std::string, std::string>& forced_params =
-      GetForcedEmbeddedPageParams();
-  if (!IsSignInDomain(url)) {
+  Profile* source_profile =
+      source_contents
+          ? Profile::FromBrowserContext(source_contents->GetBrowserContext())
+          : profile_.get();
+  const base::flat_map<std::string, std::string> forced_params =
+      GetForcedEmbeddedPageParamsForProfile(source_profile);
+  if (!is_protected_auth_url) {
     for (const auto& [key, value] : forced_params) {
-      std::string current_val;
-      if (!net::GetValueForKeyInQuery(
-              url, base::EscapeQueryParamValue(key, /*use_plus=*/true),
-              &current_val) ||
-          current_val != value) {
+      if (!HasForcedQueryParam(url, key, value)) {
         OMNIBOX_LOG("nav_trace")
             << "ShouldAddRequiredSidePanelUrlChanges: forced param mismatch "
             << key;
@@ -1681,6 +1736,9 @@ bool ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
 
   GURL new_url =
       AddRequiredSidePanelUrlChanges(url_params.url, source_contents);
+  if (new_url == url_params.url) {
+    return false;
+  }
 
   OMNIBOX_LOG("nav_trace")
       << "AddRequiredSidePanelUrlChanges: loading parameterized URL: "
@@ -1710,10 +1768,8 @@ bool ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
 GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
     const GURL& url,
     content::WebContents* source_contents) {
-  if (!source_contents || !url.SchemeIsHTTPOrHTTPS() || IsSignInDomain(url) ||
-      GaiaUrls::GetInstance()->gaia_origin().IsSameOriginWith(url) ||
-      net::IsSubdomainOf(url.host(), "accounts.google.com") ||
-      base::StartsWith(url.path(), "/sorry/")) {
+  if (!source_contents || !url.SchemeIsHTTPOrHTTPS() ||
+      IsProtectedAuthUrl(url) || base::StartsWith(url.path(), "/sorry/")) {
     return url;
   }
 
@@ -1740,16 +1796,54 @@ GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
     }
   }
 
-  for (const auto& [key, value] : GetForcedEmbeddedPageParams()) {
+  Profile* profile =
+      Profile::FromBrowserContext(source_contents->GetBrowserContext());
+  for (const auto& [key, value] :
+       GetForcedEmbeddedPageParamsForProfile(profile)) {
     new_url = net::AppendOrReplaceQueryParameter(new_url, key, value);
   }
 
   std::optional<HostOverride> forced_host = GetForcedEmbeddedPageHost();
-  if (forced_host && !IsSignInDomain(new_url)) {
+  if (forced_host && !IsProtectedAuthUrl(new_url)) {
     new_url = forced_host->ApplyToUrl(new_url);
   }
 
   return new_url;
+}
+
+// static
+base::flat_map<std::string, std::string>
+ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+    const Profile* profile) {
+  if (CanUseForcedEmbeddedPageParamsOverride(profile)) {
+    if (auto* user_data = static_cast<ForcedEmbeddedPageParamsUserData*>(
+            profile->GetUserData(kForcedEmbeddedPageParamsUserDataKey))) {
+      return user_data->params();
+    }
+  }
+  return GetForcedEmbeddedPageParams();
+}
+
+// static
+void ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+    Profile* profile,
+    std::optional<base::flat_map<std::string, std::string>> params) {
+  if (!CanUseForcedEmbeddedPageParamsOverride(profile)) {
+    return;
+  }
+  if (!params.has_value()) {
+    profile->RemoveUserData(kForcedEmbeddedPageParamsUserDataKey);
+    return;
+  }
+  base::flat_map<std::string, std::string> sanitized;
+  for (auto& [key, value] : *params) {
+    if (IsValidForcedEmbeddedPageParam(key, value)) {
+      sanitized.insert_or_assign(std::move(key), std::move(value));
+    }
+  }
+  profile->SetUserData(
+      kForcedEmbeddedPageParamsUserDataKey,
+      std::make_unique<ForcedEmbeddedPageParamsUserData>(std::move(sanitized)));
 }
 
 bool ContextualTasksUiService::IsWebContentsInSidePanel(

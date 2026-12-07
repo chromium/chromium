@@ -167,6 +167,7 @@ class MockUiServiceForUrlIntercept : public ContextualTasksUiService {
     is_web_contents_in_side_panel_override_ = in_side_panel;
   }
 
+  using ContextualTasksUiService::AddRequiredSidePanelUrlChanges;
   using ContextualTasksUiService::HandleCitationClick;
   using ContextualTasksUiService::HandleLensNavigation;
   using ContextualTasksUiService::HandleNavigationImpl;

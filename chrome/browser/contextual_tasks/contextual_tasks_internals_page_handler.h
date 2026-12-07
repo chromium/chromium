@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_INTERNALS_PAGE_HANDLER_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_INTERNALS_PAGE_HANDLER_H_
 
+#include <string>
+#include <vector>
+
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_internals.mojom.h"
@@ -59,6 +62,12 @@ class ContextualTasksInternalsPageHandler
   void SetForcedEmbeddedPageHost(const GURL& host) override;
   void GetForcedEmbeddedPageHost(
       GetForcedEmbeddedPageHostCallback callback) override;
+  void SetForcedEmbeddedPageParams(
+      std::vector<contextual_tasks_internals::mojom::QueryParamPtr> params)
+      override;
+  void ResetForcedEmbeddedPageParams() override;
+  void GetForcedEmbeddedPageParams(
+      GetForcedEmbeddedPageParamsCallback callback) override;
   void GetEligibilityState(GetEligibilityStateCallback callback) override;
   void GetSessionAndUserDataState(
       GetSessionAndUserDataStateCallback callback) override;

@@ -4,6 +4,7 @@
 
 #include "components/contextual_tasks/public/features.h"
 
+#include <algorithm>
 #include <limits>
 #include <optional>
 #include <string>
@@ -35,15 +36,6 @@ GetForcedEmbeddedPageHostOverride() {
   return *override_host;
 }
 
-// Allow runtime override of the forced embedded page URL query parameters.
-std::optional<base::flat_map<std::string, std::string>>&
-GetForcedEmbeddedPageParamsOverride() {
-  static base::NoDestructor<
-      std::optional<base::flat_map<std::string, std::string>>>
-      override_params;
-  return *override_params;
-}
-
 struct CachedForcedEmbeddedPageParams {
   std::string raw_params;
   base::flat_map<std::string, std::string> parsed_params;
@@ -52,6 +44,13 @@ struct CachedForcedEmbeddedPageParams {
 CachedForcedEmbeddedPageParams& GetCachedForcedEmbeddedPageParams() {
   static base::NoDestructor<CachedForcedEmbeddedPageParams> cached_params;
   return *cached_params;
+}
+
+bool HasAsciiControlChar(std::string_view value) {
+  return std::ranges::any_of(value, [](char c) {
+    const auto byte = static_cast<unsigned char>(c);
+    return byte < 0x20 || byte == 0x7F;
+  });
 }
 
 base::flat_map<std::string, std::string> ParseForcedEmbeddedPageParams(
@@ -72,10 +71,11 @@ base::flat_map<std::string, std::string> ParseForcedEmbeddedPageParams(
         base::UnescapeRule::SPACES | base::UnescapeRule::PATH_SEPARATORS |
             base::UnescapeRule::URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS |
             base::UnescapeRule::REPLACE_PLUS_WITH_SPACE);
-    if (key.empty()) {
+    std::string value = it.GetUnescapedValue();
+    if (!contextual_tasks::IsValidForcedEmbeddedPageParam(key, value)) {
       continue;
     }
-    params[std::move(key)] = it.GetUnescapedValue();
+    params[std::move(key)] = std::move(value);
   }
   return params;
 }
@@ -1203,10 +1203,15 @@ void SetForcedEmbeddedPageHostOverride(
   GetForcedEmbeddedPageHostOverride() = std::move(host_override);
 }
 
+bool IsValidForcedEmbeddedPageParam(std::string_view key,
+                                    std::string_view value) {
+  // LINT.IfChange(ForcedParamValidation)
+  return !key.empty() && key.find('\'') == std::string_view::npos &&
+         !HasAsciiControlChar(key) && !HasAsciiControlChar(value);
+  // LINT.ThenChange(//chrome/browser/resources/contextual_tasks/internals/app.ts:ForcedParamValidation)
+}
+
 const base::flat_map<std::string, std::string>& GetForcedEmbeddedPageParams() {
-  if (GetForcedEmbeddedPageParamsOverride().has_value()) {
-    return *GetForcedEmbeddedPageParamsOverride();
-  }
   CachedForcedEmbeddedPageParams& cache = GetCachedForcedEmbeddedPageParams();
   std::string raw_params = kContextualTasksForcedEmbeddedPageParams.Get();
   if (raw_params != cache.raw_params) {
@@ -1214,14 +1219,6 @@ const base::flat_map<std::string, std::string>& GetForcedEmbeddedPageParams() {
     cache.raw_params = std::move(raw_params);
   }
   return cache.parsed_params;
-}
-
-void SetForcedEmbeddedPageParamsOverride(
-    std::optional<base::flat_map<std::string, std::string>> params) {
-  if (params.has_value()) {
-    params->erase("");
-  }
-  GetForcedEmbeddedPageParamsOverride() = std::move(params);
 }
 
 std::vector<std::string> GetContextualTasksSignInDomains() {

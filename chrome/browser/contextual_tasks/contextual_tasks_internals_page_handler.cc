@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -690,6 +691,47 @@ void ContextualTasksInternalsPageHandler::GetForcedEmbeddedPageHost(
     std::move(callback).Run(GURL(base::StrCat(
         {url::kHttpsScheme, url::kStandardSchemeSeparator, host->ToString()})));
   }
+}
+
+void ContextualTasksInternalsPageHandler::SetForcedEmbeddedPageParams(
+    std::vector<contextual_tasks_internals::mojom::QueryParamPtr> params) {
+  if (!profile_ || profile_->IsOffTheRecord() || profile_->IsGuestSession()) {
+    return;
+  }
+
+  base::flat_map<std::string, std::string> param_map;
+  for (const auto& param : params) {
+    if (contextual_tasks::IsValidForcedEmbeddedPageParam(param->key,
+                                                         param->value)) {
+      param_map.insert_or_assign(param->key, param->value);
+    }
+  }
+
+  contextual_tasks::ContextualTasksUiService::
+      SetForcedEmbeddedPageParamsOverrideForProfile(profile_,
+                                                    std::move(param_map));
+}
+
+void ContextualTasksInternalsPageHandler::ResetForcedEmbeddedPageParams() {
+  if (!profile_ || profile_->IsOffTheRecord() || profile_->IsGuestSession()) {
+    return;
+  }
+
+  contextual_tasks::ContextualTasksUiService::
+      SetForcedEmbeddedPageParamsOverrideForProfile(profile_, std::nullopt);
+}
+
+void ContextualTasksInternalsPageHandler::GetForcedEmbeddedPageParams(
+    GetForcedEmbeddedPageParamsCallback callback) {
+  base::flat_map<std::string, std::string> params = contextual_tasks::
+      ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(profile_);
+  std::vector<contextual_tasks_internals::mojom::QueryParamPtr> result;
+  result.reserve(params.size());
+  for (auto& [key, value] : params) {
+    result.push_back(contextual_tasks_internals::mojom::QueryParam::New(
+        std::move(key), std::move(value)));
+  }
+  std::move(callback).Run(std::move(result));
 }
 
 void ContextualTasksInternalsPageHandler::GetEligibilityState(

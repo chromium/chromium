@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -597,18 +598,18 @@ extern std::optional<HostOverride> GetForcedEmbeddedPageHost();
 extern void SetForcedEmbeddedPageHostOverride(
     std::optional<HostOverride> host_override);
 
-// Returns the URL query parameters forced onto embedded pages in the Contextual
-// Tasks side panel. Runtime overrides take precedence over the
+// Returns true if `key` and `value` are valid as a forced embedded page URL
+// query parameter. Rejects empty keys, single quotes in keys (which GURL
+// canonicalizes to `%27`, preventing replacement by
+// `net::AppendOrReplaceQueryParameter()`), and ASCII control characters in keys
+// or values.
+extern bool IsValidForcedEmbeddedPageParam(std::string_view key,
+                                           std::string_view value);
+
+// Returns the URL query parameters configured via the
 // `contextual-tasks-forced-embedded-page-params` feature param.
 extern const base::flat_map<std::string, std::string>&
 GetForcedEmbeddedPageParams();
-
-// Allows overriding the forced embedded page URL query parameters at runtime
-// for debugging. Passing `std::nullopt` clears the runtime override and falls
-// back to the feature param; passing an empty map explicitly clears all forced
-// parameters. Entries with empty keys are ignored.
-extern void SetForcedEmbeddedPageParamsOverride(
-    std::optional<base::flat_map<std::string, std::string>> params);
 
 // Returns the domains for the sign in page.
 extern std::vector<std::string> GetContextualTasksSignInDomains();

@@ -3259,22 +3259,17 @@ TEST_F(ContextualTasksUiServiceTest,
 
 TEST_F(ContextualTasksUiServiceTest,
        AddRequiredSidePanelUrlChanges_WithForcedParams) {
-  base::ScopedClosureRunner reset(base::BindOnce(
-      &contextual_tasks::SetForcedEmbeddedPageParamsOverride, std::nullopt));
-
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
   service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(Return(true));
 
-  base::flat_map<std::string, std::string> forced_params = {{"deb", "0"},
-                                                            {"flag", ""},
-                                                            {"gsc", "1"},
-                                                            {"my param", "1"},
-                                                            {"note", "a'b c"}};
-  contextual_tasks::SetForcedEmbeddedPageParamsOverride(
-      std::move(forced_params));
+  base::flat_map<std::string, std::string> forced_params = {
+      {"deb", "0"},      {"flag", ""},      {"gsc", "1"},
+      {"my param", "1"}, {"note", "a'b c"}, {"nbsp", "\xC2\xA0"}};
+  ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+      profile_.get(), std::move(forced_params));
 
   GURL url("https://www.google.com/search?udm=50&q=test&deb=1");
   EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
@@ -3295,11 +3290,13 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_EQ("1", val);
   EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "note", &val));
   EXPECT_EQ("a'b c", val);
+  EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "nbsp", &val));
+  EXPECT_EQ("%C2%A0", val);
   EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "q", &val));
   EXPECT_EQ("test", val);
 
   // Already-rewritten URL requires no further changes even when overriding a
-  // common search param like `gsc`.
+  // common search param like `gsc` or an unescape-blocked Unicode value.
   EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
       CreateOpenUrlParams(new_url, /*is_renderer_initiated=*/true),
       web_contents.get()));
@@ -3318,6 +3315,117 @@ TEST_F(ContextualTasksUiServiceTest,
   const GURL webui_url("chrome://contextual-tasks/?chrome_task_id=123");
   EXPECT_EQ(webui_url, ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
                            webui_url, web_contents.get()));
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       ForcedEmbeddedPageParams_ScopedPerProfileAndExcludesOtrAndGuest) {
+  ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+      profile_.get(), base::flat_map<std::string, std::string>{{"deb", "0"}});
+
+  // A second regular profile does not inherit `profile_`'s runtime override.
+  TestingProfile other_profile;
+  EXPECT_TRUE(ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                  &other_profile)
+                  .empty());
+  auto other_wc = content::WebContentsTester::CreateTestWebContents(
+      &other_profile, content::SiteInstance::Create(&other_profile));
+  GURL other_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+      GURL("https://www.google.com/search?q=test"), other_wc.get());
+  std::string val;
+  EXPECT_FALSE(net::GetValueForKeyInQuery(other_url, "deb", &val));
+
+  // Off-the-record profiles ignore writes and do not read regular profile
+  // runtime overrides.
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  EXPECT_TRUE(ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                  otr_profile)
+                  .empty());
+  ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+      otr_profile, base::flat_map<std::string, std::string>{{"gl", "fr"}});
+  EXPECT_TRUE(ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                  otr_profile)
+                  .empty());
+  auto otr_wc = content::WebContentsTester::CreateTestWebContents(
+      otr_profile, content::SiteInstance::Create(otr_profile));
+  GURL otr_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+      GURL("https://www.google.com/search?q=test"), otr_wc.get());
+  EXPECT_FALSE(net::GetValueForKeyInQuery(otr_url, "deb", &val));
+  EXPECT_FALSE(net::GetValueForKeyInQuery(otr_url, "gl", &val));
+
+  // Guest profiles ignore writes and do not read regular profile runtime
+  // overrides.
+  std::unique_ptr<TestingProfile> guest_profile =
+      TestingProfile::Builder().SetGuestSession().Build();
+  EXPECT_TRUE(ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                  guest_profile.get())
+                  .empty());
+  ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+      guest_profile.get(),
+      base::flat_map<std::string, std::string>{{"gl", "de"}});
+  EXPECT_TRUE(ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                  guest_profile.get())
+                  .empty());
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       ForcedEmbeddedPageParams_InvalidEntriesFilteredAndNoLoop) {
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(true));
+
+  ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+      profile_.get(),
+      base::flat_map<std::string, std::string>{{"", "ignored"},
+                                               {"a'b", "1"},
+                                               {"ctrl_key\t", "1"},
+                                               {"ctrl_val", "v\t"},
+                                               {"valid", "ok"}});
+
+  const base::flat_map<std::string, std::string> expected = {{"valid", "ok"}};
+  EXPECT_EQ(expected,
+            ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                profile_.get()));
+
+  GURL url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+      GURL("https://www.google.com/search?q=test"), web_contents.get());
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+  EXPECT_FALSE(service_for_nav_->AddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+}
+
+TEST_F(
+    ContextualTasksUiServiceTest,
+    ForcedEmbeddedPageParams_EmptyMapSuppressesFeatureParamAndNulloptResets) {
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitAndEnableFeatureWithParameters(
+      contextual_tasks::kContextualTasks,
+      {{"contextual-tasks-forced-embedded-page-params", "hl=ja&cs=1"}});
+
+  const base::flat_map<std::string, std::string> expected_from_flag = {
+      {"cs", "1"}, {"hl", "ja"}};
+  EXPECT_EQ(expected_from_flag,
+            ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                profile_.get()));
+
+  // An explicit empty map suppresses feature param defaults.
+  ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+      profile_.get(), base::flat_map<std::string, std::string>{});
+  EXPECT_TRUE(ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                  profile_.get())
+                  .empty());
+
+  // Passing `std::nullopt` restores the feature param fallback.
+  ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
+      profile_.get(), std::nullopt);
+  EXPECT_EQ(expected_from_flag,
+            ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
+                profile_.get()));
 }
 
 TEST_F(ContextualTasksUiServiceTest,

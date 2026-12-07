@@ -5,7 +5,7 @@
 import 'chrome://contextual-tasks/internals/app.js';
 
 import {browserProxyFactory} from 'chrome://contextual-tasks/contextual_tasks_internals.mojom-webui.js';
-import type {ContextualTasksInternalsPageHandlerInterface, EligibilityState, GetRelevantContextRequest} from 'chrome://contextual-tasks/contextual_tasks_internals.mojom-webui.js';
+import type {ContextualTasksInternalsPageHandlerInterface, EligibilityState, GetRelevantContextRequest, QueryParam} from 'chrome://contextual-tasks/contextual_tasks_internals.mojom-webui.js';
 import type {ContextualTasksInternalsAppElement} from 'chrome://contextual-tasks/internals/app.js';
 import {parseQueryParams} from 'chrome://contextual-tasks/internals/app.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
@@ -16,12 +16,16 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
     implements ContextualTasksInternalsPageHandlerInterface {
   private host_: string = '';
+  private params_: QueryParam[] = [];
 
   constructor() {
     super([
       'getRelevantContext',
       'setForcedEmbeddedPageHost',
       'getForcedEmbeddedPageHost',
+      'setForcedEmbeddedPageParams',
+      'resetForcedEmbeddedPageParams',
+      'getForcedEmbeddedPageParams',
       'getEligibilityState',
       'getSessionAndUserDataState',
     ]);
@@ -40,6 +44,22 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
   getForcedEmbeddedPageHost() {
     this.methodCalled('getForcedEmbeddedPageHost');
     return Promise.resolve({host: this.host_});
+  }
+
+  setForcedEmbeddedPageParams(params: QueryParam[]) {
+    this.methodCalled('setForcedEmbeddedPageParams', params);
+    this.params_ = params.map(p => ({key: p.key, value: p.value}));
+  }
+
+  resetForcedEmbeddedPageParams() {
+    this.methodCalled('resetForcedEmbeddedPageParams');
+    this.params_ = [];
+  }
+
+  getForcedEmbeddedPageParams() {
+    this.methodCalled('getForcedEmbeddedPageParams');
+    return Promise.resolve(
+        {params: this.params_.map(p => ({key: p.key, value: p.value}))});
   }
 
   getEligibilityState() {
@@ -102,6 +122,7 @@ suite('ContextualTasksInternalsAppTest', () => {
     app = document.createElement('contextual-tasks-internals-app');
     document.body.appendChild(app);
     await handler.whenCalled('getForcedEmbeddedPageHost');
+    await handler.whenCalled('getForcedEmbeddedPageParams');
     await microtasksFinished();
   });
 
@@ -136,16 +157,22 @@ suite('ContextualTasksInternalsAppTest', () => {
         await setInputValue(app.$.paramKeyInput, 'gl');
         await setInputValue(app.$.paramValueInput, 'us');
         app.$.addForcedParamButton.click();
+        const saved1 = await handler.whenCalled('setForcedEmbeddedPageParams');
         await microtasksFinished();
+        assertDeepEquals([{key: 'gl', value: 'us'}], saved1);
         assertEquals(
             'https://www.google.com/search?...&gl=us',
             app.$.effectiveUrlDisplay.textContent?.trim());
 
         // Type `key=value` directly into the key box and click Add.
+        handler.resetResolver('setForcedEmbeddedPageParams');
         await setInputValue(app.$.paramKeyInput, 'deb=0');
         await setInputValue(app.$.paramValueInput, '');
         app.$.addForcedParamButton.click();
+        const saved2 = await handler.whenCalled('setForcedEmbeddedPageParams');
         await microtasksFinished();
+        assertDeepEquals(
+            [{key: 'gl', value: 'us'}, {key: 'deb', value: '0'}], saved2);
         assertEquals(
             'https://www.google.com/search?...&deb=0&gl=us',
             app.$.effectiveUrlDisplay.textContent?.trim());
@@ -160,15 +187,62 @@ suite('ContextualTasksInternalsAppTest', () => {
         assertEquals('0', app.$.paramValueInput.value);
 
         // Remove a single chip.
+        handler.resetResolver('setForcedEmbeddedPageParams');
         const removeButtons =
             app.shadowRoot.querySelectorAll<HTMLButtonElement>(
                 '.param-chip-remove');
         removeButtons[0]!.click();
+        const saved3 = await handler.whenCalled('setForcedEmbeddedPageParams');
         await microtasksFinished();
+        assertDeepEquals([{key: 'gl', value: 'us'}], saved3);
         assertEquals(
             'https://www.google.com/search?...&gl=us',
             app.$.effectiveUrlDisplay.textContent?.trim());
+
+        // Removing the last chip sends an empty array to suppress defaults.
+        handler.resetResolver('setForcedEmbeddedPageParams');
+        app.shadowRoot.querySelector<HTMLButtonElement>(
+                          '.param-chip-remove')!.click();
+        const saved4 = await handler.whenCalled('setForcedEmbeddedPageParams');
+        await microtasksFinished();
+        assertDeepEquals([], saved4);
+        assertEquals(0, handler.getCallCount('resetForcedEmbeddedPageParams'));
       });
+
+  test('rejects invalid forced param keys and control characters', async () => {
+    await setInputValue(app.$.paramKeyInput, 'a\'b');
+    await setInputValue(app.$.paramValueInput, '1');
+    app.$.addForcedParamButton.click();
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('setForcedEmbeddedPageParams'));
+    assertTrue(
+        !!app.shadowRoot.querySelector('.override-error')?.textContent?.trim());
+
+    await setInputValue(app.$.paramKeyInput, 'k');
+    await setInputValue(app.$.paramValueInput, 'v\t1');
+    app.$.addForcedParamButton.click();
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('setForcedEmbeddedPageParams'));
+  });
+
+  test('handles __proto__ parameter key without dropping it', async () => {
+    await setInputValue(app.$.paramKeyInput, '__proto__');
+    await setInputValue(app.$.paramValueInput, '1');
+    app.$.addForcedParamButton.click();
+    const saved = await handler.whenCalled('setForcedEmbeddedPageParams');
+    await microtasksFinished();
+    assertDeepEquals([{key: '__proto__', value: '1'}], saved);
+    assertEquals(
+        'https://www.google.com/search?...&__proto__=1',
+        app.$.effectiveUrlDisplay.textContent?.trim());
+
+    handler.resetResolver('setForcedEmbeddedPageParams');
+    app.shadowRoot.querySelector<HTMLButtonElement>(
+                      '.param-chip-remove')!.click();
+    const afterRemove = await handler.whenCalled('setForcedEmbeddedPageParams');
+    await microtasksFinished();
+    assertDeepEquals([], afterRemove);
+  });
 
   test('auto-parses pasted single key=value into both inputs', async () => {
     const pasteEvent = dispatchPaste(app.$.paramKeyInput, 'udm=50');
@@ -176,9 +250,7 @@ suite('ContextualTasksInternalsAppTest', () => {
     assertTrue(pasteEvent.defaultPrevented);
     assertEquals('udm', app.$.paramKeyInput.value);
     assertEquals('50', app.$.paramValueInput.value);
-    assertEquals(
-        'https://www.google.com/search?...',
-        app.$.effectiveUrlDisplay.textContent?.trim());
+    assertEquals(0, handler.getCallCount('setForcedEmbeddedPageParams'));
   });
 
   test(
@@ -187,13 +259,18 @@ suite('ContextualTasksInternalsAppTest', () => {
         const pasteEvent = dispatchPaste(
             app.$.paramKeyInput,
             'https://www.google.com/search?udm=50&deb=0&gl=fr');
+        const saved = await handler.whenCalled('setForcedEmbeddedPageParams');
         await microtasksFinished();
         assertTrue(pasteEvent.defaultPrevented);
+        assertDeepEquals(
+            [
+              {key: 'udm', value: '50'},
+              {key: 'deb', value: '0'},
+              {key: 'gl', value: 'fr'},
+            ],
+            saved);
         assertEquals('', app.$.paramKeyInput.value);
         assertEquals('', app.$.paramValueInput.value);
-        assertEquals(
-            'https://www.google.com/search?...&deb=0&gl=fr&udm=50',
-            app.$.effectiveUrlDisplay.textContent?.trim());
       });
 
   test('does not intercept value paste when key is already set', async () => {
@@ -216,15 +293,18 @@ suite('ContextualTasksInternalsAppTest', () => {
 
         await setInputValue(app.$.paramKeyInput, 'deb=0');
         app.$.addForcedParamButton.click();
+        await handler.whenCalled('setForcedEmbeddedPageParams');
         await microtasksFinished();
         assertEquals(
             'https://gws-prod.corp.google.com/search?...&deb=0',
             app.$.effectiveUrlDisplay.textContent?.trim());
 
-        // Reset All clears both host and params.
+        // Reset All resets both host and params back to defaults.
         handler.resetResolver('setForcedEmbeddedPageHost');
+        handler.resetResolver('resetForcedEmbeddedPageParams');
         app.$.resetAllOverridesButton.click();
         const resetHost = await handler.whenCalled('setForcedEmbeddedPageHost');
+        await handler.whenCalled('resetForcedEmbeddedPageParams');
         await microtasksFinished();
         assertEquals('', resetHost);
         assertTrue(app.$.clearForcedHostButton.hidden);

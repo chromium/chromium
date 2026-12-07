@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/weak_ptr.h"
@@ -505,6 +506,24 @@ class ContextualTasksUiService : public KeyedService {
   static GURL AddRequiredSidePanelUrlChanges(
       const GURL& url,
       content::WebContents* source_contents);
+
+  // Returns the active forced embedded page URL query parameters for `profile`.
+  // Regular profiles use their profile-scoped runtime override if set, falling
+  // back to the `contextual-tasks-forced-embedded-page-params` feature param.
+  // Null, off-the-record, and Guest profiles only return the feature param
+  // default.
+  static base::flat_map<std::string, std::string>
+  GetForcedEmbeddedPageParamsForProfile(const Profile* profile);
+
+  // Sets or clears the profile-scoped runtime override for forced embedded page
+  // URL query parameters. Passing `std::nullopt` clears the runtime override
+  // and falls back to the feature param; passing an empty map explicitly
+  // suppresses all forced parameters for `profile`. Entries failing
+  // `IsValidForcedEmbeddedPageParam()` are ignored. Ignored for null,
+  // off-the-record, and Guest profiles.
+  static void SetForcedEmbeddedPageParamsOverrideForProfile(
+      Profile* profile,
+      std::optional<base::flat_map<std::string, std::string>> params);
 
  protected:
   friend class ContextualTasksUiServiceTest;
