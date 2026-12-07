@@ -157,15 +157,22 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
 @implementation ActuationInterventionAction
 
 - (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
-                             title:(NSString*)title {
+                             title:(NSString*)title
+                              icon:(UIImage*)icon {
   CHECK(title);
 
   self = [super init];
   if (self) {
     _identifier = identifier;
     _title = [title copy];
+    _icon = icon;
   }
   return self;
+}
+
+- (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
+                             title:(NSString*)title {
+  return [self initWithIdentifier:identifier title:title icon:nil];
 }
 
 @end

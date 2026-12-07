@@ -38,6 +38,9 @@ inline constexpr NSString* const
 // Mandatory action button title text.
 @property(nonatomic, copy) NSString* buttonTitle;
 
+// Optional icon leading the action button title.
+@property(nonatomic, strong) UIImage* buttonIcon;
+
 // Optional top-left header icon image.
 @property(nonatomic, strong) UIImage* headerIcon;
 

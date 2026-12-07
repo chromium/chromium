@@ -7,6 +7,7 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_task_card_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/util/chrome_button.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
@@ -49,11 +50,17 @@ class ActuationInterventionViewTest : public PlatformTest {
     view_.delegate = delegate_;
   }
 
-  // Returns an action with `title`.
-  ActuationInterventionAction* Action(NSString* title) {
+  // Returns an action with `title` and optional `icon`.
+  ActuationInterventionAction* Action(NSString* title, UIImage* icon = nil) {
     return [[ActuationInterventionAction alloc]
         initWithIdentifier:kActionIdentifier
-                     title:title];
+                     title:title
+                      icon:icon];
+  }
+
+  // Returns an arbitrary icon for the test actions.
+  UIImage* Icon() {
+    return SymbolWithPointSize(SymbolSquareAndPencil, kSymbolActionPointSize);
   }
 
   // Returns the card view inside `view_`.
@@ -121,6 +128,56 @@ TEST_F(ActuationInterventionViewTest, TestCardLayout) {
 
   [action_button sendActionsForControlEvents:UIControlEventTouchUpInside];
   EXPECT_EQ(delegate_.triggeredAction, action);
+}
+
+// Tests that the card displays the icon of its action, and clears it when
+// reconfigured with an action without icon.
+TEST_F(ActuationInterventionViewTest, TestCardActionIcon) {
+  [view_ configureWithData:[ActuationInterventionData
+                               cardItemWithTitle:@"Title"
+                                        subtitle:nil
+                                          action:Action(@"Answer", Icon())]];
+
+  ChromeButton* action_button = CardActionButton();
+  ASSERT_NE(action_button, nil);
+  EXPECT_NE(action_button.configuration.image, nil);
+  EXPECT_EQ(action_button.primaryButtonImage, PrimaryButtonImageCustom);
+
+  [view_ configureWithData:[ActuationInterventionData
+                               cardItemWithTitle:@"Title"
+                                        subtitle:nil
+                                          action:Action(@"Continue")]];
+
+  EXPECT_EQ(action_button.configuration.image, nil);
+  EXPECT_EQ(action_button.primaryButtonImage, PrimaryButtonImageNone);
+}
+
+// Tests that a lone primary action displays its icon.
+TEST_F(ActuationInterventionViewTest, TestLoneActionIcon) {
+  [view_ configureWithData:[ActuationInterventionData
+                               rowItemWithActions:@[ Action(@"Take over task",
+                                                            Icon()) ]]];
+
+  ChromeButton* button = ActionButton(0);
+  ASSERT_NE(button, nil);
+  EXPECT_EQ(button.style, ChromeButtonStylePrimary);
+  EXPECT_NE(button.configuration.image, nil);
+  EXPECT_EQ(button.primaryButtonImage, PrimaryButtonImageCustom);
+}
+
+// Tests that the icons of tertiary actions are not displayed.
+TEST_F(ActuationInterventionViewTest, TestTertiaryActionsIgnoreIcons) {
+  [view_ configureWithData:[ActuationInterventionData rowItemWithActions:@[
+           Action(@"Cancel", Icon()), Action(@"Confirm", Icon())
+         ]]];
+
+  for (NSUInteger index = 0; index < 2; ++index) {
+    SCOPED_TRACE(index);
+    ChromeButton* button = ActionButton(index);
+    ASSERT_NE(button, nil);
+    EXPECT_EQ(button.style, ChromeButtonStyleTertiary);
+    EXPECT_EQ(button.configuration.image, nil);
+  }
 }
 
 // Tests that a two-action row presents the actions in order with equal

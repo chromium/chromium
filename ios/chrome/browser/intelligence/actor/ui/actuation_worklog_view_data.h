@@ -187,11 +187,17 @@ enum class InterventionActionIdentifier : NSInteger {
 // Title of the button triggering the action.
 @property(nonatomic, copy, readonly) NSString* title;
 
-// TODO(crbug.com/573964938): Add an optional `icon` for `columnItem`.
+// Optional icon leading `title`, only displayed on primary buttons.
+@property(nonatomic, strong, readonly) UIImage* icon;
 
 // Designated initializer.
 - (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
-                             title:(NSString*)title NS_DESIGNATED_INITIALIZER;
+                             title:(NSString*)title
+                              icon:(UIImage*)icon NS_DESIGNATED_INITIALIZER;
+
+// Convenience initializer for an action without icon.
+- (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
+                             title:(NSString*)title;
 
 - (instancetype)init NS_UNAVAILABLE;
 

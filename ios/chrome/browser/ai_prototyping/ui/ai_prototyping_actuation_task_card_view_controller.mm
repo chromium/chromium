@@ -164,6 +164,15 @@ UIColor* ColorWithAlpha(NSString* name, CGFloat alpha) {
   _showcaseCardView.enabled = sender.on;
 }
 
+// Toggles `_showcaseCardView` action button icon.
+- (void)buttonIconSwitchChanged:(UISwitch*)sender {
+  [self dismissKeyboard];
+  _showcaseCardView.buttonIcon =
+      sender.on
+          ? SymbolWithPointSize(SymbolSquareAndPencil, kSymbolActionPointSize)
+          : nil;
+}
+
 #pragma mark - Private
 
 // Configures Auto Layout constraints for `_scrollView` and `_mainStack`.
@@ -229,6 +238,9 @@ UIColor* ColorWithAlpha(NSString* name, CGFloat alpha) {
       [self addSwitchRowWithLabel:@"Button Enabled"
                            action:@selector(enabledSwitchChanged:)];
   _enabledSwitch.on = YES;
+
+  [self addSwitchRowWithLabel:@"Button Icon"
+                       action:@selector(buttonIconSwitchChanged:)];
 }
 
 // Factory helper to construct section caption labels.

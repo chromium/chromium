@@ -8,6 +8,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_intervention_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 
@@ -109,6 +110,7 @@ NSString* LayoutName(ActuationInterventionType layout) {
   UITextField* _titleField;
   UITextField* _subtitleField;
   UITextField* _primaryButtonField;
+  UISwitch* _primaryButtonIconSwitch;
   UITextField* _secondaryButtonField;
   UITextField* _tertiaryButtonField;
 
@@ -213,6 +215,11 @@ NSString* LayoutName(ActuationInterventionType layout) {
                                     titled:@"Primary button"];
   [_mainStack addArrangedSubview:_primaryButtonRow];
 
+  // Only displayed by primary styled buttons, e.g. not in a two-action row.
+  _primaryButtonIconSwitch = [[UISwitch alloc] init];
+  [_mainStack addArrangedSubview:[self rowWithControl:_primaryButtonIconSwitch
+                                               titled:@"Primary button icon"]];
+
   _secondaryButtonField = TextField(kDefaultSecondaryButtonText);
   _secondaryButtonField.placeholder = kOptionalButtonPlaceholder;
   _secondaryButtonRow = [self rowWithControl:_secondaryButtonField
@@ -228,7 +235,7 @@ NSString* LayoutName(ActuationInterventionType layout) {
   // Any control missing here would not refresh `_interventionView`.
   NSArray<UIControl*>* controls = @[
     _layoutSegment, _titleField, _subtitleField, _primaryButtonField,
-    _secondaryButtonField, _tertiaryButtonField
+    _primaryButtonIconSwitch, _secondaryButtonField, _tertiaryButtonField
   ];
   for (UIControl* control in controls) {
     [control addTarget:self
@@ -257,10 +264,15 @@ NSString* LayoutName(ActuationInterventionType layout) {
 // Returns the intervention data for `layout`, filled from the text fields.
 - (ActuationInterventionData*)interventionDataForLayout:
     (ActuationInterventionType)layout {
+  UIImage* primaryIcon =
+      _primaryButtonIconSwitch.on
+          ? SymbolWithPointSize(SymbolSquareAndPencil, kSymbolActionPointSize)
+          : nil;
   ActuationInterventionAction* primaryAction =
       [[ActuationInterventionAction alloc]
           initWithIdentifier:kPrimaryActionIdentifier
-                       title:_primaryButtonField.text];
+                       title:_primaryButtonField.text
+                        icon:primaryIcon];
   switch (layout) {
     case ActuationInterventionType::kCard: {
       NSString* subtitle =
