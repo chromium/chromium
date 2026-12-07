@@ -865,4 +865,35 @@ TEST_F(WebGLRenderingContextBaseTest,
   EXPECT_EQ(SK_ColorBLUE, pixmap.getColor(0, 1));
 }
 
+TEST_F(WebGLRenderingContextBaseTest,
+       GetResourceForPushFrameExportsAfterReshapeAndTransferToImageBitmap) {
+  auto* offscreen = MakeGarbageCollected<OffscreenCanvas>(
+      page_holder_->GetDocument().GetExecutionContext(), gfx::Size(10, 20), 0,
+      0, canvas_->GetDomNodeId());
+  CanvasContextCreationAttributesCore attrs;
+  auto* gl_ctx =
+      DynamicTo<WebGLRenderingContextBase>(offscreen->GetCanvasRenderingContext(
+          page_holder_->GetDocument().GetExecutionContext(),
+          CanvasRenderingContext::CanvasRenderingAPI::kWebgl, attrs));
+  ASSERT_NE(gl_ctx, nullptr);
+
+  // Resize the OffscreenCanvas and immediately call transferToImageBitmap() in
+  // the same task (as in offscreencanvas.resize.html). transferToImageBitmap()
+  // clears DrawingBuffer::contents_changed_, but GetResourceForPushFrame() must
+  // still export the resized, cleared back buffer so the placeholder updates.
+  offscreen->setWidth(30);
+  offscreen->setHeight(40);
+  EXPECT_TRUE(offscreen->IsPendingFrame());
+  ASSERT_NE(gl_ctx->GetDrawingBuffer()->TransferToStaticBitmapImage(), nullptr);
+  gl_ctx->GetDrawingBuffer()->RequireExplicitBufferClear();
+
+  bool should_call_push_frame = false;
+  scoped_refptr<ExportedCanvasResource> resource =
+      static_cast<CanvasRenderingContext*>(gl_ctx)->GetResourceForPushFrame(
+          should_call_push_frame);
+  ASSERT_NE(resource, nullptr);
+  EXPECT_TRUE(should_call_push_frame);
+  EXPECT_EQ(resource->Size(), gfx::Size(30, 40));
+}
+
 }  // namespace blink

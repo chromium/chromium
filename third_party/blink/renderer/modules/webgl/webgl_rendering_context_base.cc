@@ -207,6 +207,9 @@ unsigned WebGLRenderingContextBase::max_active_webgl_contexts_on_worker_ = 0;
 
 namespace {
 
+BASE_FEATURE(kWebGLDirectCompositorResourceExport,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // LINT.IfChange(WebGLANGLEImplementation)
 enum class WebGLANGLEImplementation {
   // These values are persisted to logs. Entries should not be renumbered and
@@ -1818,6 +1821,23 @@ WebGLRenderingContextBase::GetResourceForPushFrame(
 
   ClearIfComposited(kClearCallerOther);
 
+  if (base::FeatureList::IsEnabled(kWebGLDirectCompositorResourceExport)) {
+    // OffscreenCanvas::PushFrameIfNeeded() has already decided that a frame
+    // must be pushed (via `needs_push_frame_`), so force export even if
+    // `DrawingBuffer::contents_changed_` was cleared in the interim (e.g., by
+    // `transferToImageBitmap()` after `Reshape()` or a draw). Previously,
+    // `ExportCanvasResource()` returned nullptr in that case and fell through
+    // to `CopyRenderingResultsFromDrawingBufferToResource()`, which exported
+    // the current back buffer unconditionally.
+    auto canvas_resource =
+        GetDrawingBuffer()->ExportCanvasResource(/*force_export=*/true);
+    if (canvas_resource) {
+      should_call_push_frame = true;
+    }
+    MarkLayerComposited();
+    return canvas_resource;
+  }
+
   if (GetDrawingBuffer()->IsUsingGpuCompositing()) {
     // Export the DrawingBuffer's SI directly if possible.
     if (auto canvas_resource = GetDrawingBuffer()->ExportCanvasResource()) {
@@ -2258,6 +2278,14 @@ WebGLRenderingContextBase::PaintRenderingResultsToResource(
   if (Host()->LowLatencyEnabled() &&
       GetDrawingBuffer()->SupportsNoCopyExportForLowLatency()) {
     return GetDrawingBuffer()->ExportLowLatencyCanvasResource();
+  }
+
+  if (base::FeatureList::IsEnabled(kWebGLDirectCompositorResourceExport)) {
+    // Match the legacy CanvasNon2DResourceProvider path (and
+    // ExportLowLatencyCanvasResource() above), which always produces a
+    // resource for the current back buffer regardless of
+    // `DrawingBuffer::contents_changed_`.
+    return GetDrawingBuffer()->ExportCanvasResource(/*force_export=*/true);
   }
 
   if (resource_provider_.get() &&

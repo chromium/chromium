@@ -511,7 +511,8 @@ bool DrawingBuffer::PrepareTransferableResource(
 
 DrawingBuffer::CheckForDestructionResult
 DrawingBuffer::CheckForDestructionAndChangeAndResolveIfNeeded(
-    DiscardBehavior discard_behavior) {
+    DiscardBehavior discard_behavior,
+    bool force_export) {
   DCHECK(state_restorer_);
   if (destruction_in_progress_ || context_loss_pending_) {
     // It can be hit in the following sequence.
@@ -526,8 +527,9 @@ DrawingBuffer::CheckForDestructionAndChangeAndResolveIfNeeded(
   // switching scenarios, it seems that this can racily be called for
   // backgrounded tabs.
 
-  if (!contents_changed_)
+  if (!force_export && !contents_changed_) {
     return kContentsUnchanged;
+  }
 
   // If the context is lost, we don't know if we should be producing GPU or
   // software frames, until we get a new context, since the compositor will
@@ -539,6 +541,10 @@ DrawingBuffer::CheckForDestructionAndChangeAndResolveIfNeeded(
     if (software_resource_pool_) {
       software_resource_pool_->Clear();
     }
+    return kDestroyedOrLost;
+  }
+
+  if (force_export && !EnsureBuffers()) {
     return kDestroyedOrLost;
   }
 
@@ -902,12 +908,13 @@ scoped_refptr<StaticBitmapImage> DrawingBuffer::ExportLowLatencyBitmap() {
       ThreadScheduler::Current()->CleanupTaskRunner(), base::DoNothing());
 }
 
-scoped_refptr<ExportedCanvasResource> DrawingBuffer::ExportCanvasResource() {
+scoped_refptr<ExportedCanvasResource> DrawingBuffer::ExportCanvasResource(
+    bool force_export) {
   ScopedStateRestorer scoped_state_restorer(this);
   TRACE_EVENT0("blink", "DrawingBuffer::ExportCanvasResource");
 
-  if (CheckForDestructionAndChangeAndResolveIfNeeded(kDiscardAllowed) !=
-      kContentsResolvedIfNeeded) {
+  if (CheckForDestructionAndChangeAndResolveIfNeeded(
+          kDiscardAllowed, force_export) != kContentsResolvedIfNeeded) {
     return nullptr;
   }
 

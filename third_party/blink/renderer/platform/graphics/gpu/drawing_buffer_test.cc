@@ -1460,4 +1460,22 @@ TEST_F(DrawingBufferTest, BeginDestructionDetachesCcLayerClient) {
   EXPECT_FALSE(layer->Update());
 }
 
+TEST_F(DrawingBufferTest, ExportCanvasResourceForceExport) {
+  EXPECT_FALSE(drawing_buffer_->MarkContentsChanged());
+  scoped_refptr<ExportedCanvasResource> exported1 =
+      drawing_buffer_->ExportCanvasResource();
+  ASSERT_NE(exported1, nullptr);
+  exported1.reset();
+
+  // Without a new draw, ExportCanvasResource() returns nullptr by default, but
+  // exports the current back buffer when `force_export` is true.
+  EXPECT_EQ(nullptr, drawing_buffer_->ExportCanvasResource());
+  scoped_refptr<ExportedCanvasResource> exported2 =
+      drawing_buffer_->ExportCanvasResource(/*force_export=*/true);
+  ASSERT_NE(exported2, nullptr);
+  exported2.reset();
+
+  drawing_buffer_->BeginDestruction();
+}
+
 }  // namespace blink

@@ -325,7 +325,14 @@ class PLATFORM_EXPORT DrawingBuffer : public cc::TextureLayerClient,
   // latency (e.g., to the display compositor).
   bool SupportsNoCopyExportForLowLatency();
 
-  scoped_refptr<ExportedCanvasResource> ExportCanvasResource();
+  // Exports the back buffer as an ExportedCanvasResource. By default, returns
+  // nullptr if `contents_changed_` is false. When `force_export` is true,
+  // exports the current back buffer even if `contents_changed_` is false (e.g.,
+  // when the caller has already decided a frame must be pushed, such as
+  // OffscreenCanvas::PushFrameIfNeeded() after Reshape() followed by
+  // transferToImageBitmap()).
+  scoped_refptr<ExportedCanvasResource> ExportCanvasResource(
+      bool force_export = false);
 
   scoped_refptr<ExportedCanvasResource> ExportLowLatencyCanvasResource();
   scoped_refptr<StaticBitmapImage> ExportLowLatencyBitmap();
@@ -511,12 +518,15 @@ class PLATFORM_EXPORT DrawingBuffer : public cc::TextureLayerClient,
 
   // This method:
   //  - Checks if the context or the resource has been destroyed
-  //  - Checks whether there are changes in the content
+  //  - Checks whether there are changes in the content (unless `force_export`
+  //    is true)
   //  - Checks whether the context has been lost
+  //  - Ensures buffers exist if `force_export` is true
   // If all of the above checks pass, resolves the multisampled
   // renderbuffer if needed.
   CheckForDestructionResult CheckForDestructionAndChangeAndResolveIfNeeded(
-      DiscardBehavior discard_behavior);
+      DiscardBehavior discard_behavior,
+      bool force_export = false);
 
   // Exports a SharedImage holding the backbuffer's contents for external
   // usage:
