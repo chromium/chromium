@@ -92,10 +92,12 @@ struct ResponseDelayParams {
 
 // Browser Test that checks navigation to /.well-known/change-password path and
 // redirection to change password URL returned by Change Password Service.
+// The first parameter tells whether navigations without an explicit initiator
+// are link clicks in Google-owned UI. Only those run the throttle.
 class WellKnownChangePasswordNavigationThrottleBrowserTest
     : public CertVerifierBrowserTest,
       public testing::WithParamInterface<
-          std::tuple<ui::PageTransition, ResponseDelayParams>> {
+          std::tuple<bool, ResponseDelayParams>> {
  public:
   using UkmBuilder =
       ukm::builders::PasswordManager_WellKnownChangePasswordResult;
@@ -155,16 +157,20 @@ class WellKnownChangePasswordNavigationThrottleBrowserTest
         test_recorder_->GetEntriesByName(UkmBuilder::kEntryName).empty());
   }
 
-  // Navigates to `navigate_url` from the mock server using `transition`. It
-  // waits until the navigation to `expected_url` happened.
+  // Navigates to `navigate_url` from the mock server as `initiator_origin`
+  // using `transition`. It waits until the navigation to `expected_url`
+  // happened.
   void TestNavigationThrottle(
       const GURL& navigate_url,
       const GURL& expected_url,
-      std::optional<url::Origin> initiator_origin = std::nullopt) {
+      std::optional<url::Origin> initiator_origin,
+      ui::PageTransition transition = ui::PAGE_TRANSITION_LINK,
+      bool is_renderer_initiated = false) {
     AddHttpsCertificate();
 
-    NavigateParams params(browser(), navigate_url, page_transition());
+    NavigateParams params(browser(), navigate_url, transition);
     params.initiator_origin = std::move(initiator_origin);
+    params.is_renderer_initiated = is_renderer_initiated;
     TestNavigationObserver observer(expected_url);
     observer.WatchExistingWebContents();
     Navigate(&params);
@@ -177,10 +183,18 @@ class WellKnownChangePasswordNavigationThrottleBrowserTest
     GURL navigate_url = test_server_->GetURL(kWellKnownChangePasswordPath);
     GURL expected_url = test_server_->GetURL(expected_path);
 
-    TestNavigationThrottle(navigate_url, expected_url);
+    TestNavigationThrottle(navigate_url, expected_url, initiator_origin());
   }
 
-  ui::PageTransition page_transition() const { return std::get<0>(GetParam()); }
+  bool from_google_owned_ui() const { return std::get<0>(GetParam()); }
+
+  // The initiator of navigations that don't specify one explicitly.
+  std::optional<url::Origin> initiator_origin() const {
+    if (!from_google_owned_ui()) {
+      return std::nullopt;
+    }
+    return url::Origin::Create(GURL("chrome://settings/passwords/check"));
+  }
 
   MockAffiliationService* url_service() {
     return static_cast<MockAffiliationService*>(
@@ -241,7 +255,7 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
 
   TestNavigationThrottleForLocalhost(
       /*expected_path=*/kWellKnownChangePasswordPath);
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+  if (from_google_owned_ui()) {
     ExpectUmaAndUkmMetric(
         WellKnownChangePasswordResult::kUsedWellKnownChangePassword);
   } else {
@@ -260,7 +274,7 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
   path_response_map_["/change-password"] = {net::HTTP_OK, {}, 0};
 
   TestNavigationThrottleForLocalhost(/*expected_path=*/"/change-password");
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+  if (from_google_owned_ui()) {
     ExpectUmaAndUkmMetric(
         WellKnownChangePasswordResult::kUsedWellKnownChangePassword);
   } else {
@@ -325,7 +339,7 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
 
   TestNavigationThrottleForLocalhost(
       /*expected_path=*/kWellKnownChangePasswordPath);
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+  if (from_google_owned_ui()) {
     ExpectUmaAndUkmMetric(
         WellKnownChangePasswordResult::kUsedWellKnownChangePassword);
   } else {
@@ -350,8 +364,8 @@ IN_PROC_BROWSER_TEST_P(
   path_response_map_["/not-found"] = {net::HTTP_NOT_FOUND, {}, 0};
 
   TestNavigationThrottle(test_server_->GetURL(kWellKnownChangePasswordPath),
-                         change_password_url);
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+                         change_password_url, initiator_origin());
+  if (from_google_owned_ui()) {
     ExpectUmaAndUkmMetric(
         WellKnownChangePasswordResult::kUsedWellKnownChangePassword);
   } else {
@@ -366,7 +380,7 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
   path_response_map_[kWellKnownNotExistingResourcePath] = {
       net::HTTP_NOT_FOUND, {}, response_delays().not_exist_delay};
 
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+  if (from_google_owned_ui()) {
     TestNavigationThrottleForLocalhost(/*expected_path=*/"/");
     ExpectUmaAndUkmMetric(WellKnownChangePasswordResult::kFallbackToOriginUrl);
   } else {
@@ -383,7 +397,7 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
   path_response_map_[kWellKnownNotExistingResourcePath] = {
       net::HTTP_NOT_FOUND, {}, response_delays().not_exist_delay};
 
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+  if (from_google_owned_ui()) {
     EXPECT_CALL(*url_service(),
                 FetchChangePasswordURL(
                     test_server_->GetURL(kWellKnownChangePasswordPath), _))
@@ -409,7 +423,7 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
   path_response_map_[kWellKnownNotExistingResourcePath] = {
       net::HTTP_OK, {}, response_delays().not_exist_delay};
 
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+  if (from_google_owned_ui()) {
     TestNavigationThrottleForLocalhost(/*expected_path=*/"/");
     ExpectUmaAndUkmMetric(WellKnownChangePasswordResult::kFallbackToOriginUrl);
   } else {
@@ -417,6 +431,42 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
         /*expected_path=*/kWellKnownChangePasswordPath);
     ExpectNeitherUmaNorUkmMetric();
   }
+}
+
+// `PAGE_TRANSITION_FROM_API` navigations must not run the throttle, as it
+// would reveal the response code of the redirect target to the navigated site.
+// E.g. `chrome.tabs.update()` navigations carry that qualifier and can be
+// triggered by untrusted content (a link in a PDF).
+IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
+                       NoThrottleForRendererInitiatedFromApi) {
+  path_response_map_[kWellKnownChangePasswordPath] = {
+      net::HTTP_OK, {}, response_delays().change_password_delay};
+  path_response_map_[kWellKnownNotExistingResourcePath] = {
+      net::HTTP_OK, {}, response_delays().not_exist_delay};
+
+  // With the throttle, this navigation would end up on "/".
+  GURL url = test_server_->GetURL(kWellKnownChangePasswordPath);
+  TestNavigationThrottle(
+      url, /*expected_url=*/url,
+      url::Origin::Create(
+          GURL("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai")),
+      ui::PAGE_TRANSITION_FROM_API, /*is_renderer_initiated=*/true);
+  ExpectNeitherUmaNorUkmMetric();
+}
+
+IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
+                       NoThrottleForBrowserInitiatedFromApi) {
+  path_response_map_[kWellKnownChangePasswordPath] = {
+      net::HTTP_OK, {}, response_delays().change_password_delay};
+  path_response_map_[kWellKnownNotExistingResourcePath] = {
+      net::HTTP_OK, {}, response_delays().not_exist_delay};
+
+  // With the throttle, this navigation would end up on "/".
+  GURL url = test_server_->GetURL(kWellKnownChangePasswordPath);
+  TestNavigationThrottle(url, /*expected_url=*/url,
+                         /*initiator_origin=*/std::nullopt,
+                         ui::PAGE_TRANSITION_FROM_API);
+  ExpectNeitherUmaNorUkmMetric();
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -435,7 +485,7 @@ IN_PROC_BROWSER_TEST_P(
       response_delays().not_exist_delay};
   path_response_map_["/not-found"] = {net::HTTP_NOT_FOUND, {}, 0};
 
-  if (page_transition() & ui::PAGE_TRANSITION_FROM_API) {
+  if (from_google_owned_ui()) {
     EXPECT_CALL(*url_service(),
                 FetchChangePasswordURL(
                     test_server_->GetURL(kWellKnownChangePasswordPath), _));
@@ -443,7 +493,7 @@ IN_PROC_BROWSER_TEST_P(
     ExpectUmaAndUkmMetric(WellKnownChangePasswordResult::kFallbackToOriginUrl);
   } else {
     TestNavigationThrottle(test_server_->GetURL(kWellKnownChangePasswordPath),
-                           not_found_url);
+                           not_found_url, initiator_origin());
     ExpectNeitherUmaNorUkmMetric();
   }
 }
@@ -466,7 +516,8 @@ IN_PROC_BROWSER_TEST_P(WellKnownChangePasswordNavigationThrottleBrowserTest,
                                          net::ERR_BLOCKED_BY_CLIENT);
 
   GURL url = test_server_->GetURL(kWellKnownChangePasswordPath);
-  NavigateParams params(browser(), url, page_transition());
+  NavigateParams params(browser(), url, ui::PAGE_TRANSITION_LINK);
+  params.initiator_origin = initiator_origin();
   Navigate(&params);
   TestNavigationObserver observer(params.navigated_or_inserted_contents);
   observer.Wait();
@@ -596,7 +647,7 @@ IN_PROC_BROWSER_TEST_P(PrerenderingChangePasswordNavigationThrottleBrowserTest,
   // Navigate to the passwords.google.com/checkup page. Wait until it triggers
   // a prerender from the <link> tag for the .well-known URL.
   content::test::PrerenderHostObserver observer(*web_contents(), kWellKnownUrl);
-  NavigateParams params(browser(), kNavigateUrl, page_transition());
+  NavigateParams params(browser(), kNavigateUrl, ui::PAGE_TRANSITION_LINK);
   Navigate(&params);
 
   // The throttle must cancel the prerendering so wait until we see the
@@ -615,12 +666,10 @@ constexpr ResponseDelayParams kDelayParams[] = {{0, 1}, {1, 0}};
 INSTANTIATE_TEST_SUITE_P(
     All,
     WellKnownChangePasswordNavigationThrottleBrowserTest,
-    ::testing::Combine(::testing::Values(ui::PAGE_TRANSITION_LINK,
-                                         ui::PAGE_TRANSITION_FROM_API),
-                       ::testing::ValuesIn(kDelayParams)));
+    ::testing::Combine(::testing::Bool(), ::testing::ValuesIn(kDelayParams)));
 
 INSTANTIATE_TEST_SUITE_P(
     All,
     PrerenderingChangePasswordNavigationThrottleBrowserTest,
-    ::testing::Combine(::testing::Values(ui::PAGE_TRANSITION_FROM_API),
+    ::testing::Combine(::testing::Values(false),
                        ::testing::ValuesIn(kDelayParams)));

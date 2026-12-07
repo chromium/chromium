@@ -7,6 +7,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "build/build_config.h"
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/url_constants.h"
@@ -41,12 +42,21 @@ using password_manager::WellKnownChangePasswordState;
 
 bool IsTriggeredByGoogleOwnedUI(NavigationHandle* handle) {
   ui::PageTransition page_transition = handle->GetPageTransition();
+#if BUILDFLAG(IS_ANDROID)
   // `PAGE_TRANSITION_FROM_API` covers cases where Chrome is opened as a CCT.
   // This happens on Android if Chrome is opened from the Password Check(up) in
-  // Chrome settings or the Google Password Manager app.
-  if (page_transition & ui::PAGE_TRANSITION_FROM_API) {
+  // Chrome settings or the Google Password Manager app. Those navigations are
+  // browser-initiated. Their initiator origin can't be checked, as intents
+  // from other apps always navigate from an opaque origin.
+  //
+  // On other platforms `PAGE_TRANSITION_FROM_API` is not a signal of trusted
+  // UI. E.g. `chrome.tabs.update()` sets it too and can be called on behalf of
+  // untrusted content (a link in a PDF).
+  if ((page_transition & ui::PAGE_TRANSITION_FROM_API) &&
+      !handle->IsRendererInitiated()) {
     return true;
   }
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // In case where the user clicked on a link, we require that the origin is
   // either chrome://settings or https://passwords.google.com.
