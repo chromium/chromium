@@ -38,9 +38,4 @@ public class FakeExtensionUiBackendRule extends ExternalResource {
     protected void before() {
         ExtensionUi.setBackendForTesting(mFakeBackend);
     }
-
-    @Override
-    protected void after() {
-        ExtensionUi.setBackendForTesting(null);
-    }
 }

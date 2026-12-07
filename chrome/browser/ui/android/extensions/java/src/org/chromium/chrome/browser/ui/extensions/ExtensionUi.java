@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.ui.extensions;
 
 import android.graphics.Bitmap;
 
+import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -24,9 +25,11 @@ public class ExtensionUi {
 
     private ExtensionUi() {}
 
-    /** Injects a backend for testing. */
+    /** Injects a backend for testing. The previous backend is restored after the test. */
     public static void setBackendForTesting(@Nullable ExtensionUiBackend backend) {
+        ExtensionUiBackend oldBackend = sBackend;
         sBackend = backend;
+        ResettersForTesting.register(() -> sBackend = oldBackend);
     }
 
     /**

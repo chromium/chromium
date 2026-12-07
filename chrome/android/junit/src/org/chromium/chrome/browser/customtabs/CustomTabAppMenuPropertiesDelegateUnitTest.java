@@ -496,8 +496,6 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
         assertTrue(
                 isMenuItemPresent(
                         delegateWithExtensions.getMenuItems(), R.id.extensions_parent_menu_id));
-
-        ExtensionUi.setBackendForTesting(null);
     }
 
     @Test
@@ -544,8 +542,6 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
         assertFalse(
                 "Extensions menu item should not be shown on SDK < VANILLA_ICE_CREAM",
                 isMenuItemPresent(delegate.getMenuItems(), R.id.extensions_parent_menu_id));
-
-        ExtensionUi.setBackendForTesting(null);
     }
 
     private CustomTabAppMenuPropertiesDelegate createPropertiesDelegate(
