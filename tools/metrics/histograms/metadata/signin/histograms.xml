@@ -4415,6 +4415,35 @@ OAuth Multilogin call. -->
   </token>
 </histogram>
 
+<histogram name="Signin.SignIn.AccountSwitch{Profile}" enum="SigninAccessPoint"
+    expires_after="2027-04-20">
+  <owner>bsazonov@chromium.org</owner>
+  <owner>chrome-signin-team@google.com</owner>
+  <summary>
+    Records that the user signed in to Chrome as part of an in-profile account
+    switch (while a batch of primary account changes is in progress), and logs
+    the original access point associated with this event. iOS only.
+
+    {Profile}
+  </summary>
+  <token key="Profile" variants="ProfileIndex"/>
+</histogram>
+
+<histogram name="Signin.SignIn.Completed2{Profile}" enum="SigninAccessPoint"
+    expires_after="2027-04-20">
+  <owner>bsazonov@chromium.org</owner>
+  <owner>chrome-signin-team@google.com</owner>
+  <summary>
+    Records that the user signed in to Chrome, and logs the original access
+    point associated with this event. Same as Signin.SignIn.Completed, except
+    that on iOS it is not recorded when signing in as part of an in-profile
+    account switch (which records Signin.SignIn.AccountSwitch instead).
+
+    {Profile}
+  </summary>
+  <token key="Profile" variants="ProfileIndex"/>
+</histogram>
+
 <histogram name="Signin.SignIn.Completed{Profile}" enum="SigninAccessPoint"
     expires_after="never">
 <!-- expires-never: guiding metric (internal: go/chrome-browser-guiding-metrics) -->
@@ -4790,6 +4819,35 @@ OAuth Multilogin call. -->
   </token>
 </histogram>
 
+<histogram name="Signin.SignOut.AccountSwitch{Profile}"
+    enum="SigninSignoutProfile" expires_after="2027-04-20">
+  <owner>bsazonov@chromium.org</owner>
+  <owner>chrome-signin-team@google.com</owner>
+  <summary>
+    Records that the user signed out of Chrome as part of an in-profile account
+    switch (while a batch of primary account changes is in progress), and logs
+    the signout source associated with this event. iOS only.
+
+    {Profile}
+  </summary>
+  <token key="Profile" variants="ProfileIndex"/>
+</histogram>
+
+<histogram name="Signin.SignOut.Completed2{Profile}"
+    enum="SigninSignoutProfile" expires_after="2027-04-20">
+  <owner>bsazonov@chromium.org</owner>
+  <owner>chrome-signin-team@google.com</owner>
+  <summary>
+    Records that the user signed out of Chrome, and logs the signout source
+    associated with this event. Same as Signin.SignOut.Completed, except that on
+    iOS it is not recorded when signing out as part of an in-profile account
+    switch (which records Signin.SignOut.AccountSwitch instead).
+
+    {Profile}
+  </summary>
+  <token key="Profile" variants="ProfileIndex"/>
+</histogram>
+
 <histogram name="Signin.SignOut.Completed{Profile}" enum="SigninSignoutProfile"
     expires_after="never">
 <!-- expires-never: guiding metric (internal: go/chrome-browser-guiding-metrics) -->
@@ -4801,9 +4859,9 @@ OAuth Multilogin call. -->
   <owner>chrome-ds@google.com</owner>
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
-    Records that the user signed out of Chrome, and logs the original access
-    point associated with this event. Note that turning off Sync almost always
-    signs the user out, in which case both this histogram and
+    Records that the user signed out of Chrome, and logs the signout source
+    associated with this event. Note that turning off Sync almost always signs
+    the user out, in which case both this histogram and
     Signin.SyncTurnOff.Completed are recorded.
 
     This histogram is of special interest to the chrome-ds@. Do not change its

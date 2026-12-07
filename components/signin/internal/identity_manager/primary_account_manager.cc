@@ -56,6 +56,7 @@ enum class InitializePrefState {
 
 void LogPrimaryAccountChangeMetrics(
     PrimaryAccountChangeEvent event_details,
+    bool is_account_switch,
     metrics::ProfileMetricsService* profile_metrics_service) {
   switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin)) {
     case PrimaryAccountChangeEvent::Type::kNone:
@@ -73,12 +74,20 @@ void LogPrimaryAccountChangeMetrics(
       profile_metrics_service->UmaHistogramEnumeration(
           "Signin.SignIn.Completed",
           event_details.GetSetPrimaryAccountAccessPoint().value());
+      profile_metrics_service->UmaHistogramEnumeration(
+          is_account_switch ? "Signin.SignIn.AccountSwitch"
+                            : "Signin.SignIn.Completed2",
+          event_details.GetSetPrimaryAccountAccessPoint().value());
       break;
 
     case PrimaryAccountChangeEvent::Type::kCleared:
       DCHECK(event_details.GetClearPrimaryAccountSource().has_value());
       profile_metrics_service->UmaHistogramEnumeration(
           "Signin.SignOut.Completed",
+          event_details.GetClearPrimaryAccountSource().value());
+      profile_metrics_service->UmaHistogramEnumeration(
+          is_account_switch ? "Signin.SignOut.AccountSwitch"
+                            : "Signin.SignOut.Completed2",
           event_details.GetClearPrimaryAccountSource().value());
       break;
   }
@@ -842,7 +851,11 @@ void PrimaryAccountManager::FirePrimaryAccountChanged(
              PrimaryAccountChangeEvent::Type::kNone)
       << "PrimaryAccountChangeEvent with no change: " << event_details;
 
-  LogPrimaryAccountChangeMetrics(event_details,
+  bool is_account_switch = false;
+#if BUILDFLAG(IS_IOS)
+  is_account_switch = IsBatchOfPrimaryAccountChangesInProgress();
+#endif  // BUILDFLAG(IS_IOS)
+  LogPrimaryAccountChangeMetrics(event_details, is_account_switch,
                                  &profile_metrics_service_.get());
 
   SetExplicitBrowserSigninPrefs(event_details, scoped_pref_commit);
