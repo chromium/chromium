@@ -12650,12 +12650,6 @@ const FeatureEntry kFeatureEntries[] = {
          "AutofillUpstreamEnforceStrikeDelay")},
 
 #if BUILDFLAG(IS_ANDROID)
-    {"exact-match-favicons", flag_descriptions::kExactMatchFaviconsName,
-     flag_descriptions::kExactMatchFaviconsDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(omnibox::kExactMatchFavicons)},
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
     {"fullscreen-signin-mediator-state-machine",
      flag_descriptions::kFullscreenSigninMediatorStateMachineName,
      flag_descriptions::kFullscreenSigninMediatorStateMachineDescription,

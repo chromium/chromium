@@ -613,7 +613,7 @@ public class OmniboxResourceProvider implements ComponentCallbacks2 {
      * @param focused Whether the omnibox input field currently has focus.
      */
     public @DimenRes int getStatusIconCornerRadiusRes(boolean focused) {
-        if (focused && OmniboxFeatures.sPreviewMatchFavicons.isEnabled()) {
+        if (focused) {
             return R.dimen.omnibox_small_icon_rounding_radius;
         }
         return OmniboxCapabilities.isDesktopPlatform()

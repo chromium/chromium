@@ -308,7 +308,6 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.EXACT_MATCH_FAVICONS)
     public void beginInput_newSessionNullUrl_clearsFavicon() {
         // Start with globe showing.
         mAutocompleteInput.setPreviewMatchUrl(JUnitTestGURLs.BLUE_1);
@@ -328,7 +327,6 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.EXACT_MATCH_FAVICONS)
     public void previewUrlChanged_displayStateSuggestions_showFavicon() {
         setDisplayState(DisplayState.SUGGESTIONS);
 
@@ -341,7 +339,6 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.EXACT_MATCH_FAVICONS)
     public void previewUrlChanged_displayStateDrafting_showFavicon() {
         setDisplayState(DisplayState.DRAFTING);
 
@@ -354,7 +351,6 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.EXACT_MATCH_FAVICONS)
     public void previewUrlChanged_displayStateDraftingNoFocus_showFavicon() {
         setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
 
@@ -367,7 +363,6 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.EXACT_MATCH_FAVICONS)
     public void previewUrlChanged_displayStateWebsite_noFavicon() {
         setDisplayState(DisplayState.WEBSITE);
 
@@ -521,8 +516,7 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.EXACT_MATCH_FAVICONS)
-    public void testStatusIcon_hubSearchWithExactMatchFaviconEnabled() {
+    public void testStatusIcon_hubSearchWithPreviewMatchUrl() {
         doReturn(PageClassification.ANDROID_HUB)
                 .when(mLocationBarDataProvider)
                 .getPageClassification(/* prefetch= */ false);
@@ -535,8 +529,7 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.EXACT_MATCH_FAVICONS)
-    public void testStatusIcon_tabSearchOverlayWithExactMatchFaviconEnabled() {
+    public void testStatusIcon_tabSearchOverlayWithPreviewMatchUrl() {
         doReturn(PageClassification.ANDROID_TAB_SEARCH_OVERLAY)
                 .when(mLocationBarDataProvider)
                 .getPageClassification(/* prefetch= */ false);

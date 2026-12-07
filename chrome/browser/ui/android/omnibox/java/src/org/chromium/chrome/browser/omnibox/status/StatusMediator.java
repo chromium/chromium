@@ -61,7 +61,6 @@ import org.chromium.components.omnibox.AutocompleteInput.DisplayState;
 import org.chromium.components.omnibox.AutocompleteInput.SiteSearchData;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
-import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.components.omnibox.PageClassificationUtils;
 import org.chromium.components.omnibox.ToolModeUtils;
 import org.chromium.components.permissions.PermissionDialogController;
@@ -718,7 +717,6 @@ public class StatusMediator
             return StatusIconType.HUB_OR_TAB_SEARCH;
         }
 
-        boolean previewMatchFaviconsEnabled = OmniboxFeatures.sPreviewMatchFavicons.isEnabled();
         @AutocompleteRequestType int requestType = AutocompleteRequestType.SEARCH;
         @DisplayState int displayState = DisplayState.WEBSITE;
         if (isInInputSession()) {
@@ -731,11 +729,9 @@ public class StatusMediator
                         || displayState == DisplayState.DRAFTING
                         || displayState == DisplayState.DRAFTING_NO_FOCUS;
 
-        if (shouldShowFavicon && previewMatchFaviconsEnabled && mShowPreviewMatchGlobe) {
+        if (shouldShowFavicon && mShowPreviewMatchGlobe) {
             return StatusIconType.PREVIEW_GLOBE;
-        } else if (shouldShowFavicon
-                && previewMatchFaviconsEnabled
-                && mPreviewMatchFavicon != null) {
+        } else if (shouldShowFavicon && mPreviewMatchFavicon != null) {
             return StatusIconType.PREVIEW_FAVICON;
         } else if (OmniboxCapabilities.isDesktopPlatform()
                 && isInInputSession()
@@ -934,18 +930,6 @@ public class StatusMediator
     }
 
     private void onPreviewMatchUrlChanged(@Nullable GURL url) {
-        if (!OmniboxFeatures.sPreviewMatchFavicons.isEnabled()) {
-            boolean wasUrl =
-                    mPreviewMatchFetchedUrl != null
-                            && !OmniboxUrlUtils.isNtpUrl(mPreviewMatchFetchedUrl);
-            boolean isUrl = url != null && !OmniboxUrlUtils.isNtpUrl(url);
-            mPreviewMatchFetchedUrl = url;
-            if (wasUrl != isUrl) {
-                updateLocationBarIcon(IconTransitionType.CROSSFADE);
-            }
-            return;
-        }
-
         mPreviewMatchFetchedUrl = url;
         if (url == null || OmniboxUrlUtils.isNtpUrl(url)) {
             mPreviewMatchFavicon = null;

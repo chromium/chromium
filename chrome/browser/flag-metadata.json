@@ -4999,11 +4999,6 @@
     "expiry_milestone": 150
   },
   {
-    "name": "exact-match-favicons",
-    "owners": [ "skym@chromium.org", "chrome-mobile-search@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "exclude-pip-from-screen-capture",
     "owners": [
       "tovep@chromium.org",
