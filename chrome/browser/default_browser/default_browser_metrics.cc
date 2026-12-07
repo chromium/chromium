@@ -61,6 +61,8 @@ std::string UiEntrypointTypeToString(
       return "AppMenu";
     case DefaultBrowserEntrypointType::kFirstRunDefaultBrowser:
       return "FirstRunDefaultBrowser";
+    case DefaultBrowserEntrypointType::kFirstRunFeatureShowcase:
+      return "FirstRunFeatureShowcase";
   }
   NOTREACHED();
 }

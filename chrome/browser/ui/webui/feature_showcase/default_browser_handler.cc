@@ -7,11 +7,14 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/shell_integration.h"
+#include "chrome/browser/default_browser/default_browser_controller.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
+#include "chrome/browser/default_browser/default_browser_setter.h"
 #include "chrome/browser/ui/views/profiles/feature_showcase/feature_showcase_metrics.h"
 #include "chrome/browser/ui/webui/intro/intro_ui.h"
 #include "chrome/common/pref_names.h"
@@ -35,9 +38,8 @@ bool IsDefaultBrowserDisabledByPolicy() {
 }
 
 // TODO(crbug.com/505629973): Check how to record other metrics as 'Quit'.
-void MaybeLogSetAsDefaultSuccess(
-    shell_integration::DefaultWebClientState state) {
-  if (state == shell_integration::IS_DEFAULT) {
+void MaybeLogSetAsDefaultSuccess(default_browser::DefaultBrowserState state) {
+  if (state == default_browser::DefaultBrowserState::IS_DEFAULT) {
     base::UmaHistogramEnumeration(
         "ProfilePicker.FirstRun.DefaultBrowser",
         DefaultBrowserChoice::kSuccessfullySetAsDefault);
@@ -82,16 +84,23 @@ void DefaultBrowserHandler::SetAsDefaultBrowser() {
                                 DefaultBrowserChoice::kClickSetAsDefault);
 
   CHECK(!IsDefaultBrowserDisabledByPolicy());
-  base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
-      ->StartSetAsDefault(base::BindOnce(
-          [](base::OnceClosure on_set_as_default_completed_callback_for_testing,
-             shell_integration::DefaultWebClientState state) {
-            MaybeLogSetAsDefaultSuccess(state);
-            if (on_set_as_default_completed_callback_for_testing) {
-              std::move(on_set_as_default_completed_callback_for_testing).Run();
-            }
-          },
-          std::move(on_set_as_default_completed_callback_for_testing_)));
+
+  CHECK_DEREF(default_browser::DefaultBrowserManager::From(g_browser_process))
+      .CreateControllerFor(default_browser::DefaultBrowserEntrypointType::
+                               kFirstRunFeatureShowcase)
+      ->OnAccepted(
+          base::BindOnce(
+              [](base::OnceClosure
+                     on_set_as_default_completed_callback_for_testing,
+                 default_browser::DefaultBrowserState state) {
+                MaybeLogSetAsDefaultSuccess(state);
+                if (on_set_as_default_completed_callback_for_testing) {
+                  std::move(on_set_as_default_completed_callback_for_testing)
+                      .Run();
+                }
+              },
+              std::move(on_set_as_default_completed_callback_for_testing_)),
+          {.can_pin_to_taskbar = can_pin_});
 
 #if BUILDFLAG(IS_WIN)
   if (can_pin_) {

@@ -49,7 +49,7 @@ source_set("feature_showcase") {
     "//base",
     "//chrome/app/theme:chrome_unscaled_resources",
     "//chrome/browser:browser_process",
-    "//chrome/browser:shell_integration",
+    "//chrome/browser/default_browser",
     "//chrome/browser/glic",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/regional_capabilities",
@@ -98,7 +98,8 @@ source_set("unit_tests") {
   deps = [
     ":feature_showcase",
     ":mojo_bindings",
-    "//chrome/browser:shell_integration",
+    "//chrome/browser/default_browser",
+    "//chrome/browser/default_browser:test_support",
     "//chrome/browser/glic",
     "//chrome/browser/glic/test_support",
     "//chrome/browser/signin",
