@@ -37,6 +37,7 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
+#import "ios/chrome/browser/voice/model/voice_search_url_rewriter.h"
 #import "ios/chrome/browser/web/model/load_timing_tab_helper.h"
 #import "net/base/url_util.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -200,7 +201,8 @@ void UrlLoadingBrowserAgent::Load(const UrlLoadParams& params) {
   }
 }
 
-void UrlLoadingBrowserAgent::LoadURLForQuery(NSString* query) {
+void UrlLoadingBrowserAgent::LoadURLForQuery(NSString* query,
+                                             bool is_voice_search) {
   // Since the query is not user typed, sanitize it to make sure it's safe.
   std::u16string sanitized_query =
       omnibox::SanitizeTextForPaste(base::SysNSStringToUTF16(query));
@@ -214,6 +216,9 @@ void UrlLoadingBrowserAgent::LoadURLForQuery(NSString* query) {
     search_url = GetDefaultSearchURLForSearchTerms(
         ios::TemplateURLServiceFactory::GetForProfile(profile),
         sanitized_query);
+    if (is_voice_search) {
+      search_url = AppendVoiceSearchQueryParam(search_url);
+    }
   }
   if (search_url.is_valid()) {
     // It is necessary to include PAGE_TRANSITION_FROM_ADDRESS_BAR in the
