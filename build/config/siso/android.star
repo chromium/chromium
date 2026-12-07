@@ -160,7 +160,7 @@ def __step_config(ctx, step_config):
                 "*.pak",
                 "*.sql",
             ],
-            "remote": not config.get(ctx, "no-remote-javac"),
+            "remote": remote_run and not config.get(ctx, "no-remote-javac"),
             "platform_ref": "large",
             # obj/chrome/android/chrome_java__errorprone.stamp step takes too
             # long.
