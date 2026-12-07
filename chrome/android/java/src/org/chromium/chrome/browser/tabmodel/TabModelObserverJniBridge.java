@@ -271,7 +271,7 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
     }
 
     @Override
-    public final void onTabGroupVisualsChanged(Token tabGroupId) {
+    public final void onTabGroupVisualsChanged(TabGroupId tabGroupId) {
         assert mNativeTabModelObserverJniBridge != null;
         TabModelObserverJniBridgeJni.get()
                 .onTabGroupVisualsChanged(mNativeTabModelObserverJniBridge, tabGroupId);
@@ -395,7 +395,7 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
 
         void onTabGroupVisualsChanged(
                 JniPtr<NativeTabModelObserverJniBridge> self,
-                @JniType("base::Token") Token groupId);
+                @JniType("tab_groups::TabGroupId") TabGroupId groupId);
 
         void onSplitTabAdded(
                 JniPtr<NativeTabModelObserverJniBridge> self,

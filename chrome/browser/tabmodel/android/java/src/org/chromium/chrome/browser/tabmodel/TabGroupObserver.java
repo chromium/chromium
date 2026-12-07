@@ -142,7 +142,7 @@ public interface TabGroupObserver {
      *
      * @param tabGroupId The tab group ID.
      */
-    default void onTabGroupVisualsChanged(Token tabGroupId) {}
+    default void onTabGroupVisualsChanged(TabGroupId tabGroupId) {}
 
     /**
      * Called when a tab group is about to be removed from the tab model (e.g. as a result of

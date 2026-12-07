@@ -4593,13 +4593,13 @@ public class TabCollectionTabModelImplTest {
         Tab tab1 = createTab();
         List<Tab> tabs = List.of(tab0, tab1);
 
-        AtomicReference<Token> tabGroupId = new AtomicReference<>();
+        AtomicReference<TabGroupId> tabGroupId = new AtomicReference<>();
         CallbackHelper onTabGroupVisualsChanged = new CallbackHelper();
         TabGroupObserver observer =
                 new TabGroupObserver() {
                     @Override
-                    public void onTabGroupVisualsChanged(Token groupId) {
-                        assertFalse(groupId.isZero());
+                    public void onTabGroupVisualsChanged(TabGroupId groupId) {
+                        assertFalse(groupId.isEmpty());
                         assertEquals(groupId, tabGroupId.get());
                         onTabGroupVisualsChanged.notifyCalled();
                     }
@@ -4609,9 +4609,8 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mCollectionModel.addTabGroupObserver(observer);
-                    tabGroupId.set(mCollectionModel.createTabGroup(tabs).getToken());
-                    mCollectionModel.setTabGroupTitle(
-                            TabGroupId.fromRawToken(tabGroupId.get()), "New Title");
+                    tabGroupId.set(mCollectionModel.createTabGroup(tabs));
+                    mCollectionModel.setTabGroupTitle(tabGroupId.get(), "New Title");
                 });
 
         // The callback is called.
@@ -4619,9 +4618,7 @@ public class TabCollectionTabModelImplTest {
 
         // Set the tab group color.
         ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mCollectionModel.setTabGroupColor(
-                                TabGroupId.fromRawToken(tabGroupId.get()), TabGroupColorId.BLUE));
+                () -> mCollectionModel.setTabGroupColor(tabGroupId.get(), TabGroupColorId.BLUE));
 
         // The callback is called.
         onTabGroupVisualsChanged.waitForNext();
@@ -4630,8 +4627,7 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mCollectionModel.setTabGroupCollapsed(
-                                TabGroupId.fromRawToken(tabGroupId.get()),
-                                /* isCollapsed= */ true));
+                                tabGroupId.get(), /* isCollapsed= */ true));
 
         // The callback is called.
         onTabGroupVisualsChanged.waitForNext();
@@ -4640,7 +4636,7 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mCollectionModel.setTabGroupVisualData(
-                                TabGroupId.fromRawToken(tabGroupId.get()),
+                                tabGroupId.get(),
                                 "Other Title",
                                 TabGroupColorId.RED,
                                 /* isCollapsed= */ false));

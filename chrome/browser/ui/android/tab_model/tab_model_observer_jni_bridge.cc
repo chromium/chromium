@@ -233,11 +233,11 @@ void TabModelObserverJniBridge::OnTabGroupMoved(
   }
 }
 
-void TabModelObserverJniBridge::OnTabGroupVisualsChanged(base::Token group_id) {
-  auto tab_group_id = tab_groups::TabGroupId::FromRawToken(group_id);
-  CHECK(!tab_group_id.is_empty());
+void TabModelObserverJniBridge::OnTabGroupVisualsChanged(
+    tab_groups::TabGroupId group_id) {
+  CHECK(!group_id.is_empty());
   for (auto& observer : model_observers_) {
-    observer.OnTabGroupVisualsChanged(tab_group_id);
+    observer.OnTabGroupVisualsChanged(group_id);
   }
 }
 

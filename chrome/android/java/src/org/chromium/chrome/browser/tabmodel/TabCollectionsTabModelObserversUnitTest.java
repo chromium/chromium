@@ -1022,49 +1022,42 @@ public class TabCollectionsTabModelObserversUnitTest {
 
     @Test
     public void testOnTabGroupVisualsChanged_title() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabCollectionTabModelImplJni.getTabGroupTitle(
-                        any(), eq(TabGroupId.fromRawToken(groupId))))
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabCollectionTabModelImplJni.getTabGroupTitle(any(), eq(groupId)))
                 .thenReturn("Old Title");
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(groupId), "New Title");
+        mTabModel.setTabGroupTitle(groupId, "New Title");
         verify(mTabGroupObserver).onTabGroupVisualsChanged(eq(groupId));
     }
 
     @Test
     public void testOnTabGroupVisualsChanged_color() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabCollectionTabModelImplJni.getTabGroupColor(
-                        any(), eq(TabGroupId.fromRawToken(groupId))))
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabCollectionTabModelImplJni.getTabGroupColor(any(), eq(groupId)))
                 .thenReturn(TabGroupColorId.GREY);
 
-        mTabModel.setTabGroupColor(TabGroupId.fromRawToken(groupId), TabGroupColorId.BLUE);
+        mTabModel.setTabGroupColor(groupId, TabGroupColorId.BLUE);
         verify(mTabGroupObserver).onTabGroupVisualsChanged(eq(groupId));
     }
 
     @Test
     public void testOnTabGroupVisualsChanged_collapsed() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabCollectionTabModelImplJni.getTabGroupCollapsed(
-                        any(), eq(TabGroupId.fromRawToken(groupId))))
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabCollectionTabModelImplJni.getTabGroupCollapsed(any(), eq(groupId)))
                 .thenReturn(false);
 
-        mTabModel.setTabGroupCollapsed(TabGroupId.fromRawToken(groupId), true);
+        mTabModel.setTabGroupCollapsed(groupId, true);
         verify(mTabGroupObserver).onTabGroupVisualsChanged(eq(groupId));
     }
 
     @Test
     public void testOnTabGroupVisualsChanged_visualData() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabCollectionTabModelImplJni.getTabGroupTitle(
-                        any(), eq(TabGroupId.fromRawToken(groupId))))
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabCollectionTabModelImplJni.getTabGroupTitle(any(), eq(groupId)))
                 .thenReturn("Old Title");
 
         mTabModel.setTabGroupVisualData(
-                TabGroupId.fromRawToken(groupId),
-                "New Title",
-                TabGroupColorId.BLUE,
-                /* isCollapsed= */ true);
+                groupId, "New Title", TabGroupColorId.BLUE, /* isCollapsed= */ true);
         verify(mTabGroupObserver).onTabGroupVisualsChanged(eq(groupId));
     }
 
