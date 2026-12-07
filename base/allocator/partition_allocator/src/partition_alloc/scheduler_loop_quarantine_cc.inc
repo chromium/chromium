@@ -446,34 +446,52 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
         }
       };
 
-  typename Traits::template BatchFreeQueue<quarantine_target> queue(
-      allocator_root_);
-  // During a bulk full purge (e.g. end-of-task), once `ThreadCache` buckets
-  // already hold at least half their limit, bypass `ThreadCache` insertion and
-  // batch-free the remaining cold slots directly through `BatchFreeQueue`. This
-  // avoids repeatedly overflowing buckets, walking freelists in
-  // `ClearBucket()`, and evicting warm cached slots, while keeping
-  // single-slot/small purges on the lock-free `ThreadCache` path.
-  if constexpr (kFullPurge && kThreadBound &&
-                quarantine_target == QuarantineTarget::kMiracleObjects) {
-    if (slots_.size() >= Traits::kBatchFreeQueueSize) {
-      dequarantine_loop
-          .template operator()<Traits::CacheFillPolicy::kCapAtHalfLimit>(queue);
+  {
+    typename Traits::template BatchFreeQueue<quarantine_target> queue(
+        allocator_root_);
+    // During a bulk full purge (e.g. end-of-task), once `ThreadCache` buckets
+    // already hold at least half their limit, bypass `ThreadCache` insertion
+    // and batch-free the remaining cold slots directly through
+    // `BatchFreeQueue`. This avoids repeatedly overflowing buckets, walking
+    // freelists in `ClearBucket()`, and evicting warm cached slots, while
+    // keeping single-slot/small purges on the lock-free `ThreadCache` path.
+    if constexpr (kFullPurge && kThreadBound &&
+                  quarantine_target == QuarantineTarget::kMiracleObjects) {
+      if (slots_.size() >= Traits::kBatchFreeQueueSize) {
+        dequarantine_loop
+            .template operator()<Traits::CacheFillPolicy::kCapAtHalfLimit>(
+                queue);
+      } else {
+        dequarantine_loop
+            .template operator()<Traits::CacheFillPolicy::kClearOnOverflow>(
+                queue);
+      }
     } else {
       dequarantine_loop
           .template operator()<Traits::CacheFillPolicy::kClearOnOverflow>(
               queue);
     }
-  } else {
-    dequarantine_loop
-        .template operator()<Traits::CacheFillPolicy::kClearOnOverflow>(queue);
   }
 
   unpublished_stats_.dequarantined_count += freed_count;
   unpublished_stats_.dequarantined_size_in_bytes += freed_size_in_bytes;
   if constexpr (kFullPurge) {
     PublishStats();
+    if (slots_.capacity() > kMaxRetainedSlotsCapacity) [[unlikely]] {
+      ShrinkSlots();
+    }
   }
+}
+
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+PA_NOINLINE void
+SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    ShrinkSlots() {
+  PA_CHECK(slots_.empty());
+  decltype(slots_)().swap(slots_);
+  PA_DCHECK(slots_.capacity() == 0);
 }
 
 template <bool thread_bound,
@@ -507,6 +525,15 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     PublishStatsForTesting() {
   ScopedGuardIfNeeded<kThreadBound> guard(lock_);
   PublishStats();
+}
+
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+size_t SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    GetSlotsCapacityForTesting() {
+  ScopedGuardIfNeeded<kThreadBound> guard(lock_);
+  return slots_.capacity();
 }
 
 // static

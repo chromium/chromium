@@ -9,8 +9,10 @@
 #include <array>
 #include <limits>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
+#include "partition_alloc/bucket_lookup.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/extended_api.h"
 #include "partition_alloc/internal/partition_root_internal.h"
@@ -744,6 +746,159 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
   EXPECT_TRUE(branch->IsActive());
   branch->OnTaskFinish(QuarantineTaskType::kMojoIPC);
   EXPECT_TRUE(branch->IsActive());
+}
+
+TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
+           ShrinksExcessSlotsCapacityOnFullPurge) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  auto* allocator_root = this->GetPartitionRoot();
+
+  constexpr size_t kWatermark =
+      std::remove_pointer_t<decltype(branch)>::kMaxRetainedSlotsCapacity;
+  constexpr size_t kSmallBurst = 128;
+  static_assert(kSmallBurst < kWatermark);
+
+  QuarantineConfig config = this->GetConfig();
+  config.enable_quarantine = true;
+  config.enable_task_controlled_purge = true;
+  config.pause_in_between_tasks = true;
+  branch->Configure(*root, config);
+
+  auto run_task = [&](size_t count) {
+    branch->OnTaskStart();
+    for (size_t i = 0; i < count; ++i) {
+      this->Quarantine(allocator_root->Alloc(16));
+    }
+    const size_t capacity_before_purge = branch->GetSlotsCapacityForTesting();
+    branch->OnTaskFinish();
+    return capacity_before_purge;
+  };
+
+  // Normal small tasks (<= watermark) should retain their `slots_` backing
+  // buffer across purges without reallocating/churning.
+  const size_t small_capacity = run_task(kSmallBurst);
+  EXPECT_GE(small_capacity, kSmallBurst);
+  EXPECT_LE(small_capacity, kWatermark);
+  EXPECT_EQ(0u, this->GetStats().count);
+  EXPECT_EQ(small_capacity, branch->GetSlotsCapacityForTesting());
+
+  // Repeating a normal task keeps the exact same backing capacity.
+  EXPECT_EQ(small_capacity, run_task(kSmallBurst));
+  EXPECT_EQ(small_capacity, branch->GetSlotsCapacityForTesting());
+
+  // At the exact watermark boundary (`count == kWatermark`), power-of-2 growth
+  // reaches `capacity == kWatermark` and retains the buffer without shrinking.
+  const size_t watermark_capacity = run_task(kWatermark);
+  EXPECT_EQ(kWatermark, watermark_capacity);
+  EXPECT_EQ(0u, this->GetStats().count);
+  EXPECT_EQ(kWatermark, branch->GetSlotsCapacityForTesting());
+
+  // Exceeding the watermark by even one entry (`kWatermark + 1`) grows `slots_`
+  // past `kWatermark`, and the end-of-task full purge (`AllowScanlessPurge()`
+  // -> `PurgeAllInternal()`) releases the buffer.
+  const size_t spike_capacity = run_task(kWatermark + 1);
+  EXPECT_GT(spike_capacity, kWatermark);
+  EXPECT_EQ(0u, this->GetStats().count);
+  EXPECT_EQ(0u, branch->GetSlotsCapacityForTesting());
+
+  // After shrinking from a spike, subsequent normal small tasks settle back
+  // into a modest retained capacity without churning on every purge.
+  const size_t post_spike_capacity = run_task(kSmallBurst);
+  EXPECT_GE(post_spike_capacity, kSmallBurst);
+  EXPECT_LE(post_spike_capacity, kWatermark);
+  EXPECT_EQ(post_spike_capacity, branch->GetSlotsCapacityForTesting());
+  EXPECT_EQ(post_spike_capacity, run_task(kSmallBurst));
+  EXPECT_EQ(post_spike_capacity, branch->GetSlotsCapacityForTesting());
+}
+
+TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
+           NestedTaskFinishShrinksExcessSlotsCapacity) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  auto* allocator_root = this->GetPartitionRoot();
+
+  constexpr size_t kWatermark =
+      std::remove_pointer_t<decltype(branch)>::kMaxRetainedSlotsCapacity;
+  constexpr size_t kLargeBurst = kWatermark + 1;
+
+  QuarantineConfig config = this->GetConfig();
+  config.enable_quarantine = true;
+  config.enable_task_controlled_purge = true;
+  branch->Configure(*root, config);
+
+  // Nested tasks should not purge or shrink until the outermost
+  // `OnTaskFinish()` drops `disallow_scanless_purge_` to 0.
+  branch->OnTaskStart();
+  branch->OnTaskStart();
+  for (size_t i = 0; i < kLargeBurst; ++i) {
+    this->Quarantine(allocator_root->Alloc(16));
+  }
+  const size_t bloated_capacity = branch->GetSlotsCapacityForTesting();
+  EXPECT_GT(bloated_capacity, kWatermark);
+
+  branch->OnTaskFinish();
+  EXPECT_EQ(kLargeBurst, this->GetStats().count);
+  EXPECT_EQ(bloated_capacity, branch->GetSlotsCapacityForTesting());
+
+  branch->OnTaskFinish();
+  EXPECT_EQ(0u, this->GetStats().count);
+  EXPECT_EQ(0u, branch->GetSlotsCapacityForTesting());
+}
+
+TYPED_TEST(CapacityLimitedSchedulerLoopQuarantineTest,
+           QuarantinePurgeDoesNotShrinkSlotsCapacity) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  auto* allocator_root = this->GetPartitionRoot();
+
+  constexpr size_t kWatermark =
+      std::remove_pointer_t<decltype(branch)>::kMaxRetainedSlotsCapacity;
+
+  void* first_small = allocator_root->Alloc(16);
+  const size_t small_slot_size = this->GetObjectSize(first_small);
+  const size_t min_capacity = (kWatermark + 1) * small_slot_size;
+
+  void* large_object = allocator_root->Alloc(min_capacity);
+  const size_t large_slot_size = this->GetObjectSize(large_object);
+  ASSERT_GE(large_slot_size, min_capacity);
+  ASSERT_LE(large_slot_size, BucketIndexLookup::kMaxBucketSize);
+
+  QuarantineConfig config = this->GetConfig();
+  config.branch_capacity_in_bytes = large_slot_size;
+  config.max_quarantine_size = BucketIndexLookup::kMaxBucketSize;
+  config.enable_quarantine = true;
+  branch->Configure(*root, config);
+
+  const size_t max_small_count = large_slot_size / small_slot_size;
+  ASSERT_GT(max_small_count, kWatermark);
+
+  this->Quarantine(first_small);
+  for (size_t i = 1; i < max_small_count; ++i) {
+    this->Quarantine(allocator_root->Alloc(16));
+  }
+  const size_t bloated_capacity = branch->GetSlotsCapacityForTesting();
+  EXPECT_GT(bloated_capacity, kWatermark);
+  EXPECT_EQ(max_small_count, this->GetStats().count);
+
+  // A partial purge (`target_size_in_bytes > 0`) inside `Quarantine()` must not
+  // shrink `slots_`.
+  this->Quarantine(allocator_root->Alloc(16));
+  EXPECT_EQ(max_small_count, this->GetStats().count);
+  EXPECT_EQ(bloated_capacity, branch->GetSlotsCapacityForTesting());
+
+  // Even purging down to 0 bytes (`target_size_in_bytes == 0`) inside
+  // `Quarantine()` (when `slot_size == branch_capacity_in_bytes`) must not
+  // shrink `slots_` right before `RandomlyInsertIntoList()`.
+  this->Quarantine(large_object);
+  EXPECT_EQ(1u, this->GetStats().count);
+  EXPECT_EQ(large_slot_size, this->GetStats().size_in_bytes);
+  EXPECT_EQ(bloated_capacity, branch->GetSlotsCapacityForTesting());
+
+  // Explicit `Purge()` releases the backing buffer back to 0.
+  branch->Purge();
+  EXPECT_EQ(0u, this->GetStats().count);
+  EXPECT_EQ(0u, branch->GetSlotsCapacityForTesting());
 }
 
 }  // namespace

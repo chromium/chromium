@@ -174,6 +174,16 @@ class SchedulerLoopQuarantineBranch {
   using Root = SchedulerLoopQuarantineRoot<Traits>;
   static constexpr size_t kNumExclusions = Traits::kNumExclusions;
 
+  // Maximum `slots_` backing capacity (in entries) retained across end-of-task
+  // full purges (`AllowScanlessPurge()` -> `PurgeAllInternal()`). Above this
+  // watermark (64 KiB on 64-bit, 32 KiB on 32-bit for
+  // `PartitionAllocQuarantineTraits`), a full purge releases the excess backing
+  // buffer back to `InternalAllocatorRoot()` so outlier spike tasks on
+  // capacity-unlimited thread-bound branches do not retain multi-MB metadata
+  // indefinitely. Steady-state tasks at or below this watermark keep their
+  // buffer without reallocating.
+  static constexpr size_t kMaxRetainedSlotsCapacity = 4096;
+
   explicit SchedulerLoopQuarantineBranch(
       Traits::Allocator* allocator_root,
       Traits::AllocatorThreadCache* tcache = nullptr);
@@ -206,6 +216,8 @@ class SchedulerLoopQuarantineBranch {
   // The stats of the root are updated lazily, see `UnpublishedStats`. This
   // forces an update.
   void PublishStatsForTesting() PA_LOCKS_EXCLUDED(lock_);
+
+  size_t GetSlotsCapacityForTesting() PA_LOCKS_EXCLUDED(lock_);
 
   // Fast inline predicate matching the early-exit check at the start of
   // `Quarantine()`. When false, `Quarantine()` delegates immediately to
@@ -390,19 +402,25 @@ class SchedulerLoopQuarantineBranch {
     requires kHasCapacityLimit
   PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  // Dequarantines all entries held by this branch.
+  // Dequarantines all entries held by this branch and releases `slots_`'s
+  // backing buffer if its capacity exceeds `kMaxRetainedSlotsCapacity`.
   void PurgeAllInternal() PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Try to dequarantine entries to satisfy below:
   //   branch_size_in_bytes_ <= target_size_in_bytes
-  // When `kFullPurge` is true, `target_size_in_bytes` must be 0 and all entries
-  // are dequarantined.
+  // When `kFullPurge` is true, `target_size_in_bytes` must be 0, all entries
+  // are dequarantined, and `slots_`'s backing buffer is released if its
+  // capacity exceeds `kMaxRetainedSlotsCapacity`.
   template <bool kFullPurge>
   PA_ALWAYS_INLINE void PurgeInternal(size_t target_size_in_bytes)
       PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Publishes `unpublished_stats_` to `root_`.
   void PublishStats() PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
+  // Releases `slots_`'s backing buffer back to `InternalAllocatorRoot()`.
+  // Kept out-of-line so the cold shrink path does not bloat `PurgeInternal()`.
+  PA_NOINLINE void ShrinkSlots() PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   Traits::Allocator* const allocator_root_;
   Traits::AllocatorThreadCache* const tcache_;
