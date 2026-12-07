@@ -8,15 +8,13 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.Facility;
-import org.chromium.base.test.transit.SimpleConditions;
-import org.chromium.base.test.transit.TravelException;
+import org.chromium.base.test.transit.Outcome;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
-import org.chromium.chrome.browser.app.ChromeActivity;
-import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.toolbar.ToolbarFacility;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -58,6 +56,18 @@ public class BrowserControlsFacility<HostStationT extends WebPageStation>
                 BrowserControlsOffsetCondition::scrolledOff);
     }
 
+    /** The controls scroll off, and |station|'s toolbar exits. */
+    public static <T extends WebPageStation>
+            Outcome<BrowserControlsFacility<T>> scrolledOffWithToolbar(T station) {
+        return Outcome.enter(BrowserControlsFacility.<T>scrolledOff())
+                .andExit(station.getToolbar());
+    }
+
+    /** The controls show again, replacing this state, and a new toolbar enters. */
+    public Outcome<BrowserControlsFacility<HostStationT>> shownWithToolbar() {
+        return replacedBy(BrowserControlsFacility.<HostStationT>shown()).and(new ToolbarFacility());
+    }
+
     /**
      * The controls are fully shown and can't scroll off (min height equals height).
      *
@@ -83,59 +93,5 @@ public class BrowserControlsFacility<HostStationT extends WebPageStation>
                             mExpectedConstraints));
         }
         declareEnterCondition(mOffsetConditionFactory.apply(activitySupplier));
-    }
-
-    /**
-     * Waits for the browser controls to be moveable by user gesture.
-     *
-     * <p>This function requires the browser controls to start fully visible. Then it ensures that
-     * at some point the controls can be moved by user gesture. It will then fully cycle the top
-     * controls to entirely hidden and back to fully shown.
-     *
-     * @param webPageStation The active {@link WebPageStation} to scroll.
-     */
-    public static void waitForBrowserControlsToBeMoveable(WebPageStation webPageStation) {
-        ChromeActivity activity = webPageStation.getActivity();
-        BrowserControlsStateProvider browserControlsStateProvider =
-                activity.getBrowserControlsManager();
-
-        // Start dragging the page down and try to wait until browser controls hidden.
-        int numOfRetries = 10; // Give 10 seconds.
-        while (numOfRetries >= 0) {
-            Condition controlsMovedCondition =
-                    SimpleConditions.instrumentationThreadCondition(
-                            "Browser controls moved.",
-                            () -> {
-                                int offset = browserControlsStateProvider.getTopControlOffset();
-                                return Condition.whether(
-                                        offset != 0, "TopControls offset = %d", offset);
-                            });
-
-            try {
-                webPageStation
-                        .scrollPageDownWithGestureTo(100)
-                        .withTimeout(1000)
-                        .waitFor(controlsMovedCondition);
-            } catch (TravelException e) {
-                if (numOfRetries == 0) throw e;
-
-                numOfRetries -= 1;
-                continue;
-            }
-            break;
-        }
-
-        // Restore - drag back to the page top. Start drag has 100 below top controls to avoid
-        // starting the drag from the toolbar.
-        webPageStation
-                .scrollPageUpWithGestureTo()
-                .withRetry()
-                .waitFor(
-                        SimpleConditions.instrumentationThreadCondition(
-                                "Browser controls reset to fully shown.",
-                                () -> {
-                                    int offset = browserControlsStateProvider.getTopControlOffset();
-                                    return Condition.whetherEquals(0, offset);
-                                }));
     }
 }
