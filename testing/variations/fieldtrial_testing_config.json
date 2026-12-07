@@ -3638,6 +3638,24 @@
             ]
         }
     ],
+    "AvoidUnnecessaryBeforeUnloadCheckSyncWebView": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "DumpWithoutCrashing",
+                    "params": {
+                        "AvoidUnnecessaryBeforeUnloadCheckSyncMode": "DumpWithoutCrashing"
+                    },
+                    "enable_features": [
+                        "AvoidUnnecessaryBeforeUnloadCheckSync"
+                    ]
+                }
+            ]
+        }
+    ],
     "BackForwardCacheCCNSIgnoreUnchangedCookies": [
         {
             "platforms": [
