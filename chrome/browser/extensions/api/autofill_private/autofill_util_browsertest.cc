@@ -235,10 +235,10 @@ IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffers,
   EXPECT_EQ(entry.offer_details_url, chrome::kWalletPassesPageURL);
 }
 
-// Tests that expired offers are not included, and that the order of the active
-// offers is kept.
+// Tests that expired offers are included, so that users can see all offers
+// stored on the client, and that the order of the offers is kept.
 IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffers,
-                       GenerateWalletDirectOfferList_ExcludesExpiredOffers) {
+                       GenerateWalletDirectOfferList_IncludesExpiredOffers) {
   autofill::TestPaymentsDataManager paydm;
   paydm.SetAutofillWalletImportEnabled(true);
   paydm.SetAutofillPaymentMethodsEnabled(true);
@@ -254,9 +254,28 @@ IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffers,
 
   WalletDirectOfferEntryList offer_list = GenerateWalletDirectOfferList(paydm);
 
-  ASSERT_EQ(offer_list.size(), 2u);
+  ASSERT_EQ(offer_list.size(), 3u);
   EXPECT_EQ(offer_list[0].offer_id, "active1");
-  EXPECT_EQ(offer_list[1].offer_id, "active2");
+  EXPECT_EQ(offer_list[1].offer_id, "expired");
+  EXPECT_EQ(offer_list[2].offer_id, "active2");
+}
+
+// Tests that offers are still listed if filling offers is disabled, so that
+// settings show the same list either way.
+IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffers,
+                       GenerateWalletDirectOfferList_OffersFillingDisabled) {
+  autofill::TestPaymentsDataManager paydm;
+  paydm.SetAutofillWalletImportEnabled(true);
+  paydm.SetAutofillPaymentMethodsEnabled(false);
+  ASSERT_FALSE(paydm.IsAutofillPaymentMethodsEnabled());
+  paydm.AddAutofillOfferData(autofill::test::GetPromoCodeOfferData(
+      GURL("https://www.example.com"), /*is_expired=*/false,
+      /*offer_id=*/"active"));
+
+  WalletDirectOfferEntryList offer_list = GenerateWalletDirectOfferList(paydm);
+
+  ASSERT_EQ(offer_list.size(), 1u);
+  EXPECT_EQ(offer_list[0].offer_id, "active");
 }
 
 class AutofillUtilTestForWalletDirectOffersDisabled : public AutofillUtilTest {

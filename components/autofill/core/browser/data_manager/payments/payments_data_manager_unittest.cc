@@ -83,6 +83,7 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::Pointee;
+using ::testing::Property;
 using ::testing::UnorderedElementsAre;
 using ::testing::UnorderedElementsAreArray;
 
@@ -1214,6 +1215,66 @@ TEST_P(PaymentsDataManagerServerTest,
 
   EXPECT_TRUE(
       payments_data_manager().GetActiveAutofillPromoCodeOffers().empty());
+}
+
+// Tests that `GetAutofillOffersForSettings()` returns promo code offers,
+// including expired ones, even if `IsAutofillPaymentMethodsEnabled()` returns
+// `false`, so that settings can show all offers stored on the client.
+TEST_P(PaymentsDataManagerServerTest,
+       GetAutofillOffersForSettings_AutofillOffersDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kAutofillEnableWalletDirectOffers);
+
+  AddOfferDataForTest(test::GetPromoCodeOfferData(
+      GURL("http://www.example1.com"), /*is_expired=*/false, "active"));
+  AddOfferDataForTest(test::GetPromoCodeOfferData(
+      GURL("http://www.example2.com"), /*is_expired=*/true, "expired"));
+  prefs::SetAutofillPaymentMethodsEnabled(prefs_.get(), false);
+  ASSERT_FALSE(payments_data_manager().IsAutofillPaymentMethodsEnabled());
+  ASSERT_TRUE(
+      payments_data_manager().GetActiveAutofillPromoCodeOffers().empty());
+
+  std::vector<const AutofillOfferData*> offers =
+      payments_data_manager().GetAutofillOffersForSettings();
+  ASSERT_EQ(offers.size(), 2U);
+  EXPECT_THAT(
+      offers,
+      UnorderedElementsAre(
+          Pointee(Property(&AutofillOfferData::GetOfferId, "active")),
+          Pointee(Property(&AutofillOfferData::GetOfferId, "expired"))));
+}
+
+// Tests that `GetAutofillOffersForSettings()` returns the stored offers even if
+// the locale and country are not supported, so that settings can show all
+// offers stored on the client.
+TEST_P(PaymentsDataManagerServerTest,
+       GetAutofillOffersForSettings_LocaleAndCountryNotSupported) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kAutofillEnableWalletDirectOffers);
+  ResetPaymentsDataManager(UseSyncTransportMode(),
+                           base::i18n::GetKnownLanguageTag("fr-FR"), "FR");
+
+  AddOfferDataForTest(test::GetPromoCodeOfferData());
+  ASSERT_TRUE(
+      payments_data_manager().GetActiveAutofillPromoCodeOffers().empty());
+
+  EXPECT_EQ(payments_data_manager().GetAutofillOffersForSettings().size(), 1U);
+}
+
+// Tests that `GetAutofillOffersForSettings()` returns the stored offers even if
+// `IsAutofillWalletImportEnabled()` returns `false`, so that settings can show
+// all offers stored on the client.
+TEST_P(PaymentsDataManagerServerTest,
+       GetAutofillOffersForSettings_WalletImportDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kAutofillEnableWalletDirectOffers);
+
+  AddOfferDataForTest(test::GetPromoCodeOfferData());
+  sync_service_.GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/false, syncer::UserSelectableTypeSet());
+  ASSERT_FALSE(payments_data_manager().IsAutofillWalletImportEnabled());
+
+  EXPECT_EQ(payments_data_manager().GetAutofillOffersForSettings().size(), 1U);
 }
 
 // Tests that GetAutofillOffers does not return any offers if

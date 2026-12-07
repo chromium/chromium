@@ -66,6 +66,11 @@ class ValuablesDataManager : public KeyedService,
   // The returned vector may be invalidated asynchronously.
   std::vector<LoyaltyCard> GetLoyaltyCards() const;
 
+  // Like `GetLoyaltyCards()`, but also returns the loyalty cards if
+  // `IsAutofillLoyaltyCardsAndOffersEnabled()` is false. Use this only to show
+  // the user's loyalty cards in settings, never to fill or suggest them.
+  std::vector<LoyaltyCard> GetLoyaltyCardsForSettings() const;
+
   // Returns the cached loyalty cards to suggest, sorted by merchant name.
   std::vector<LoyaltyCard> GetLoyaltyCardsToSuggest() const;
 

@@ -263,6 +263,24 @@ TEST_F(ValuablesDataManagerPaymentMethodsOffTest,
   EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggest(), IsEmpty());
 }
 
+// Tests that `GetLoyaltyCardsForSettings()` returns the loyalty cards even if
+// they cannot be filled, so that settings can show them.
+TEST_F(ValuablesDataManagerPaymentMethodsOffTest,
+       GetLoyaltyCardsForSettingsWhenPaymentMethodsOff) {
+  const LoyaltyCard card1 = test::CreateLoyaltyCard();
+  const LoyaltyCard card2 = test::CreateLoyaltyCard2();
+
+  valuables_table().SetLoyaltyCards({card1, card2});
+
+  ValuablesDataManager valuables_data_manager(&webdata_service(), &prefs(),
+                                              &image_fetcher());
+  helper().WaitUntilIdle();
+
+  ASSERT_FALSE(valuables_data_manager.IsAutofillLoyaltyCardsAndOffersEnabled());
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsForSettings(),
+              UnorderedElementsAre(card1, card2));
+}
+
 TEST_F(ValuablesDataManagerTest,
        GetLoyaltyCardsWhenEnterprisePolicyBlocksPayments) {
   base::test::ScopedFeatureList feature_list{

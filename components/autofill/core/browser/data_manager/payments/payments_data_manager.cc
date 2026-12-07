@@ -961,6 +961,19 @@ PaymentsDataManager::GetActiveAutofillPromoCodeOffers() const {
 }
 
 std::vector<const AutofillOfferData*>
+PaymentsDataManager::GetAutofillOffersForSettings() const {
+  if (!base::FeatureList::IsEnabled(
+          features::kAutofillEnableWalletDirectOffers)) {
+    return {};
+  }
+  // All offers stored on the client are returned, including expired ones and
+  // ones that can't be used for filling, e.g. because of the locale or country,
+  // so that users can see all of them.
+  return base::ToVector<const AutofillOfferData*>(
+      autofill_offer_data_, &std::unique_ptr<AutofillOfferData>::get);
+}
+
+std::vector<const AutofillOfferData*>
 PaymentsDataManager::GetActiveAutofillPromoCodeOffersForOrigin(
     GURL origin) const {
   std::vector<const AutofillOfferData*> promo_code_offers_for_origin =

@@ -255,6 +255,13 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
   std::vector<const AutofillOfferData*>
   GetActiveAutofillPromoCodeOffersForOrigin(GURL origin) const;
 
+  // Returns all offers stored on the client, including expired ones and ones
+  // that `GetActiveAutofillPromoCodeOffers()` doesn't return, e.g. because
+  // filling is disabled or the locale or country is not supported, so that
+  // users can see all of them. Use this only to show the user's offers in
+  // settings, never to fill or suggest them.
+  std::vector<const AutofillOfferData*> GetAutofillOffersForSettings() const;
+
   AutofillImageFetcherBase* GetImageFetcher() { return image_fetcher_; }
 
   // Return the URL for the card art image, if available.

@@ -53,6 +53,11 @@ std::vector<LoyaltyCard> ValuablesDataManager::GetLoyaltyCards() const {
   return loyalty_cards_;
 }
 
+std::vector<LoyaltyCard> ValuablesDataManager::GetLoyaltyCardsForSettings()
+    const {
+  return loyalty_cards_;
+}
+
 std::vector<LoyaltyCard> ValuablesDataManager::GetLoyaltyCardsToSuggest()
     const {
   if (!IsAutofillLoyaltyCardsAndOffersEnabled()) {

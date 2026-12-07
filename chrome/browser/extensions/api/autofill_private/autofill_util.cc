@@ -371,23 +371,24 @@ PayOverTimeIssuerEntryList GeneratePayOverTimeIssuerList(
 
 LoyaltyCardEntryList GenerateLoyaltyCardList(
     const autofill::ValuablesDataManager& vdm) {
-  return base::ToVector(
-      vdm.GetLoyaltyCards(), [](const autofill::LoyaltyCard& loyalty_card) {
-        autofill_private::LoyaltyCardEntry entry;
-        entry.id = loyalty_card.id().value();
-        entry.merchant_name = loyalty_card.merchant_name();
-        entry.loyalty_card_number = loyalty_card.loyalty_card_number();
-        // TODO(crbug.com/546252995): Use each card's `pass_view_url` when
-        // available.
-        entry.wallet_url = chrome::kWalletPassesPageURL;
-        return entry;
-      });
+  return base::ToVector(vdm.GetLoyaltyCardsForSettings(),
+                        [](const autofill::LoyaltyCard& loyalty_card) {
+                          autofill_private::LoyaltyCardEntry entry;
+                          entry.id = loyalty_card.id().value();
+                          entry.merchant_name = loyalty_card.merchant_name();
+                          entry.loyalty_card_number =
+                              loyalty_card.loyalty_card_number();
+                          // TODO(crbug.com/546252995): Use each card's
+                          // `pass_view_url` when available.
+                          entry.wallet_url = chrome::kWalletPassesPageURL;
+                          return entry;
+                        });
 }
 
 WalletDirectOfferEntryList GenerateWalletDirectOfferList(
     const autofill::PaymentsDataManager& paydm) {
   return base::ToVector(
-      paydm.GetActiveAutofillPromoCodeOffers(),
+      paydm.GetAutofillOffersForSettings(),
       [](const autofill::AutofillOfferData* offer) {
         return WalletDirectOfferToWalletDirectOfferEntry(*offer);
       });

@@ -58,8 +58,8 @@ LoyaltyCardEntryList GenerateLoyaltyCardList(
     const autofill::ValuablesDataManager& vdm);
 
 // Uses `paydm` to generate a list of up-to-date WalletDirectOfferEntry
-// objects. Only active offers are included, in the same order as
-// `PaymentsDataManager::GetActiveAutofillPromoCodeOffers()`.
+// objects. Expired offers are included. The order is the same as
+// `PaymentsDataManager::GetAutofillOffersForSettings()`.
 WalletDirectOfferEntryList GenerateWalletDirectOfferList(
     const autofill::PaymentsDataManager& paydm);
 
