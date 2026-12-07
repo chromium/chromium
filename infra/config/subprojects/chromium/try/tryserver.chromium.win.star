@@ -16,6 +16,12 @@ load("//lib/siso.star", "siso")
 load("//lib/try_constants.star", "try_constants")
 load("//project.star", "settings")
 
+# When a build ends, the swarming bot walks its entire builder cache, which can
+# take a few minutes on Windows. But if a cancelled build's grace period runs
+# out first, the bot loses the cache. So some builders here get a longer one.
+# TODO (crbug.com/1245171): Revert when root issue is fixed
+_LONG_GRACE_PERIOD = 5 * time.minute
+
 try_.defaults.set(
     executable = try_constants.DEFAULT_EXECUTABLE,
     builder_group = "tryserver.chromium.win",
@@ -244,8 +250,7 @@ try_.compilator_builder(
     branch_selector = branches.selector.WINDOWS_BRANCHES,
     cores = 32 if settings.is_main else 16,
     contact_team_email = "chrome-desktop-engprod@google.com",
-    # TODO (crbug.com/1245171): Revert when root issue is fixed
-    grace_period = 4 * time.minute,
+    grace_period = _LONG_GRACE_PERIOD,
     main_list_view = "try",
 )
 
@@ -327,14 +332,12 @@ try_.builder(
     ssd = True,
     contact_team_email = "chrome-desktop-engprod@google.com",
     cq_settings = try_.cq_settings(
-        # TODO(crbug.com/40847153) Remove once cancelling doesn't wipe
-        # out builder cache
-        cancel_stale = False,
         on_default_cq = True,
     ),
     experiments = {
         "luci.buildbucket.run_in_turboci": 100,
     },
+    grace_period = _LONG_GRACE_PERIOD,
     main_list_view = "try",
     siso_remote_jobs = siso.remote_jobs.HIGH_JOBS_FOR_CQ,
 )
@@ -495,14 +498,12 @@ try_.builder(
     os = os.WINDOWS_DEFAULT,
     contact_team_email = "chrome-desktop-engprod@google.com",
     cq_settings = try_.cq_settings(
-        # TODO(crbug.com/40847153) Remove once cancelling doesn't wipe
-        # out builder cache
-        cancel_stale = False,
         on_default_cq = True,
     ),
     experiments = {
         "luci.buildbucket.run_in_turboci": 100,
     },
+    grace_period = _LONG_GRACE_PERIOD,
     main_list_view = "try",
     siso_remote_jobs = siso.remote_jobs.HIGH_JOBS_FOR_CQ,
 )
