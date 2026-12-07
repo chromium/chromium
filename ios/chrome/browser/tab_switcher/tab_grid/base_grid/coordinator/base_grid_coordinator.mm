@@ -421,9 +421,6 @@
                              (GridItemIdentifier*)searchItemToRemove {
   if (confirmed) {
     [self.mediator didConfirmTabGroupActionWithSearchItem:searchItemToRemove];
-    if (_tabGroupCoordinator) {
-      [self hideTabGroup];
-    }
   }
   [self stopTabGroupConfirmationCoordinator];
 }
@@ -455,7 +452,6 @@
   _tabGroupCoordinator.tabContextMenuDelegate = self.tabContextMenuDelegate;
   _tabGroupCoordinator.animatedPresentation = !tabGridOpening;
   _tabGroupCoordinator.tabGroupPositioner = self.tabGroupPositioner;
-  _tabGroupCoordinator.tabGroupActionHandler = self;
   _tabGroupCoordinator.tabGridIdleStatusHandler =
       self.mediator.tabGridIdleStatusHandler;
   _tabGroupCoordinator.modeHolder = self.modeHolder;

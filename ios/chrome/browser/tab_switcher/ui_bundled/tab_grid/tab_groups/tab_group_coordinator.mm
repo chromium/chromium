@@ -43,6 +43,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_context_menu/tab_context_menu_helper.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_idle_status_handler.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/shared_tab_group_user_education_coordinator.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_mediator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_positioner.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_presentation_commands.h"
@@ -68,6 +69,7 @@ constexpr CGFloat kFacePileAvatarSize = 26;
 @interface TabGroupCoordinator () <
     GridViewControllerDelegate,
     SharedTabGroupUserEducationCoordinatorDelegate,
+    TabGroupActionCommands,
     TabGroupPresentationCommands>
 @end
 
@@ -86,6 +88,9 @@ constexpr CGFloat kFacePileAvatarSize = 26;
   // Coordinator that handles confirmation dialog when the last tab of a group
   // is closed.
   TabGroupConfirmationCoordinator* _lastTabClosingAlert;
+  // Coordinator confirming and executing an action requested from the tab
+  // group view's menu.
+  TabGroupConfirmationCoordinator* _tabGroupConfirmationCoordinator;
 }
 
 #pragma mark - Public
@@ -107,6 +112,7 @@ constexpr CGFloat kFacePileAvatarSize = 26;
 }
 
 - (void)stopChildCoordinators {
+  [self stopTabGroupConfirmationCoordinator];
   [_viewController.gridViewController dismissModals];
   [_userEducationCoordinator stop];
 }
@@ -168,6 +174,8 @@ constexpr CGFloat kFacePileAvatarSize = 26;
 
   [_userEducationCoordinator stop];
   _userEducationCoordinator = nil;
+
+  [self stopTabGroupConfirmationCoordinator];
 
   [self hideViewControllerAnimated:YES];
 
@@ -434,6 +442,45 @@ constexpr CGFloat kFacePileAvatarSize = 26;
       std::move(delegate), _tabGroup->tab_group_id(), entryPoint);
 }
 
+#pragma mark - TabGroupActionCommands
+
+- (void)requestTabGroupAction:(TabGroupActionType)actionType
+                        group:(base::WeakPtr<const TabGroup>)group
+                   sourceView:(UIView*)sourceView {
+  if (!group) {
+    return;
+  }
+  [self stopTabGroupConfirmationCoordinator];
+  // Use the tab grid as base view controller (rather than the tab group view)
+  // because the shared group leave/delete flow can still present UI (e.g. an
+  // error) after the tab group view has been dismissed.
+  // Keep a local strong reference because `-start` can synchronously complete
+  // and clear `_tabGroupConfirmationCoordinator`.
+  TabGroupConfirmationCoordinator* confirmationCoordinator =
+      [[TabGroupConfirmationCoordinator alloc]
+          initWithBaseViewController:self.baseViewController
+                             browser:self.browser
+                          actionType:actionType
+                             groupID:group->tab_group_id()
+                          sourceView:sourceView];
+  _tabGroupConfirmationCoordinator = confirmationCoordinator;
+  __weak TabGroupCoordinator* weakSelf = self;
+  // `TabGroupMediator` can synchronously stop this coordinator while the
+  // action is executed, so the idle status handler is captured directly.
+  __weak id<TabGridIdleStatusHandler> idleStatusHandler =
+      self.tabGridIdleStatusHandler;
+  confirmationCoordinator.completion = ^(BOOL confirmed) {
+    if (confirmed) {
+      [idleStatusHandler
+          tabGridDidPerformAction:TabGridActionType::kInPageAction];
+    }
+    [weakSelf handleTabGroupConfirmationCompleted:confirmed];
+  };
+  [confirmationCoordinator start];
+  _viewController.gridViewController.tabGroupConfirmationHandler =
+      _tabGroupConfirmationCoordinator;
+}
+
 #pragma mark - SharedTabGroupUserEducationCoordinatorDelegate
 
 - (void)userEducationCoordinatorDidDismiss:
@@ -458,7 +505,30 @@ constexpr CGFloat kFacePileAvatarSize = 26;
   _viewController.layoutState = self.sceneState.layoutState;
   _viewController.gridViewController.delegate = self;
   _viewController.presentationHandler = self;
-  _viewController.tabGroupActionHandler = self.tabGroupActionHandler;
+  _viewController.tabGroupActionHandler = self;
+}
+
+// Handles completion of `_tabGroupConfirmationCoordinator`.
+- (void)handleTabGroupConfirmationCompleted:(BOOL)confirmed {
+  [self stopTabGroupConfirmationCoordinator];
+  // `_viewController` is nil if the tab group view was already dismissed, e.g.
+  // by `TabGroupMediator` when the group was deleted synchronously by an
+  // ungroup or delete action.
+  if (!confirmed || !_viewController) {
+    return;
+  }
+  // Shared groups are only closed locally once the server acknowledges the
+  // leave/delete, so dismiss the tab group view explicitly.
+  id<TabGroupsCommands> tabGroupsHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), TabGroupsCommands);
+  [tabGroupsHandler hideTabGroup];
+}
+
+// Stops `_tabGroupConfirmationCoordinator`.
+- (void)stopTabGroupConfirmationCoordinator {
+  [_tabGroupConfirmationCoordinator stop];
+  _tabGroupConfirmationCoordinator = nil;
+  _viewController.gridViewController.tabGroupConfirmationHandler = nil;
 }
 
 // Called when the tab group is presented, to show the user education

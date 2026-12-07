@@ -14,7 +14,6 @@
 @protocol TabGridIdleStatusHandler;
 @class TabGridModeHolder;
 class TabGroup;
-@protocol TabGroupActionCommands;
 @protocol TabGroupPositioner;
 @class TabGroupViewController;
 
@@ -37,9 +36,6 @@ class TabGroup;
 
 // Positioner providing layer information for Tab Group.
 @property(nonatomic, weak) id<TabGroupPositioner> tabGroupPositioner;
-
-// Handler for the actions on the displayed tab group.
-@property(nonatomic, weak) id<TabGroupActionCommands> tabGroupActionHandler;
 
 // Holder for the current Tab Grid mode.
 @property(nonatomic, strong) TabGridModeHolder* modeHolder;
