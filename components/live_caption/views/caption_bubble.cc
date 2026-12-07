@@ -36,6 +36,7 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/platform/ax_mode_observer.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/buildflags.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/hit_test.h"
@@ -48,12 +49,14 @@
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
 #include "ui/events/event.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/font.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/paint_vector_icon.h"
@@ -432,6 +435,31 @@ class CaptionBubbleLabel : public views::Label {
     return trailing_gradient_enabled_;
   }
 
+  // Inside `ScrollView::Viewport`, `CaptionBubbleLabel` is not laid out
+  // synchronously when its text or maximum width changes. Prime `Label`'s
+  // internal `RenderText` display rect width via `GetHeightForWidth()` so that
+  // `GetRequiredLines()` and `GetTextIndexOfLine()` wrap against the current
+  // maximum width before layout runs.
+  void RefreshDisplayWidth() {
+    if (base::FeatureList::IsEnabled(captions::kLiveCaptionScrollable) &&
+        GetMaximumWidth() > 0) {
+      std::ignore = GetHeightForWidth(GetMaximumWidth());
+    }
+  }
+
+#if defined(NEED_FOCUS_FOR_ACCESSIBILITY)
+  // The CaptionBubbleLabel needs to be focusable in order for NVDA to enable
+  // document navigation. Making the CaptionBubbleLabel focusable means it gets
+  // a tabstop, so it should only be focusable for screen reader users.
+  void SetFocusBehaviorForAccessibility() {
+    SetFocusBehavior(ui::AXPlatform::GetInstance().GetMode().has_mode(
+                         ui::AXMode::kExtendedProperties)
+                         ? FocusBehavior::ALWAYS
+                         : FocusBehavior::NEVER);
+  }
+#endif
+
+  // views::Label:
   // When accessibility is enabled (`NEED_FOCUS_FOR_ACCESSIBILITY`), focusing
   // the `Role::kDocument` label triggers `View::ScrollViewToVisible()` (because
   // `CaptionBubbleLabel` is wrapped in a container inside `ScrollView`), which
@@ -447,16 +475,25 @@ class CaptionBubbleLabel : public views::Label {
     views::Label::ScrollRectToVisible(rect);
   }
 
-  // Inside `ScrollView::Viewport`, `CaptionBubbleLabel` is not laid out
-  // synchronously when its text or maximum width changes. Prime `Label`'s
-  // internal `RenderText` display rect width via `GetHeightForWidth()` so that
-  // `GetRequiredLines()` and `GetTextIndexOfLine()` wrap against the current
-  // maximum width before layout runs.
-  void RefreshDisplayWidth() {
+  // `View::HandleAccessibleAction` for `kScrollToMakeVisible` scrolls the
+  // label's full local bounds, which `ScrollRectToVisible` ignores above.
+  // Resolve virtual caption line targets to their line bounds so screen readers
+  // can scroll individual lines into view.
+  bool HandleAccessibleAction(const ui::AXActionData& action_data) override {
     if (base::FeatureList::IsEnabled(captions::kLiveCaptionScrollable) &&
-        GetMaximumWidth() > 0) {
-      std::ignore = GetHeightForWidth(GetMaximumWidth());
+        action_data.action == ax::mojom::Action::kScrollToMakeVisible) {
+      if (views::AXVirtualView* virtual_view =
+              views::AXVirtualView::GetFromId(action_data.target_node_id);
+          virtual_view && virtual_view->GetOwnerView() == this) {
+        const gfx::Rect target_rect = gfx::ToEnclosingRect(
+            virtual_view->GetData().relative_bounds.bounds);
+        if (!target_rect.IsEmpty()) {
+          views::Label::ScrollRectToVisible(target_rect);
+          return true;
+        }
+      }
     }
+    return views::Label::HandleAccessibleAction(action_data);
   }
 
   void SetText(std::u16string_view text) override {
@@ -493,18 +530,6 @@ class CaptionBubbleLabel : public views::Label {
     }
   }
 
-#if defined(NEED_FOCUS_FOR_ACCESSIBILITY)
-  // The CaptionBubbleLabel needs to be focusable in order for NVDA to enable
-  // document navigation. Making the CaptionBubbleLabel focusable means it gets
-  // a tabstop, so it should only be focusable for screen reader users.
-  void SetFocusBehaviorForAccessibility() {
-    SetFocusBehavior(ui::AXPlatform::GetInstance().GetMode().has_mode(
-                         ui::AXMode::kExtendedProperties)
-                         ? FocusBehavior::ALWAYS
-                         : FocusBehavior::NEVER);
-  }
-#endif
-
  private:
   void UpdateAXLine(std::u16string_view line_text,
                     const size_t line_index,
@@ -530,7 +555,7 @@ class CaptionBubbleLabel : public views::Label {
     }
   }
 
-  // Label:
+  // views::Label:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override {
     gfx::Size preferred_size =
@@ -666,8 +691,8 @@ class CaptionBubbleScrollBar : public views::ScrollBar {
           ui::kColorLiveCaptionBubbleForegroundDefault));
       fill_flags.setColor(
           SkColorSetA(base_color, GetState() == views::Button::STATE_NORMAL
-                                      ? gfx::kGoogleGreyAlpha300
-                                      : gfx::kGoogleGreyAlpha400));
+                                      ? gfx::kGoogleGreyAlpha500
+                                      : gfx::kGoogleGreyAlpha600));
       canvas->DrawRoundRect(GetLocalBounds(),
                             kScrollbarThumbThicknessDip / 2.0f, fill_flags);
     }
@@ -693,6 +718,15 @@ class CaptionBubbleScrollView : public views::ScrollView {
     SetHorizontalScrollBarMode(views::ScrollView::ScrollBarMode::kDisabled);
     SetVerticalScrollBarMode(views::ScrollView::ScrollBarMode::kEnabled);
     SetVerticalScrollBar(std::make_unique<CaptionBubbleScrollBar>());
+    // Register unmodified vertical-scroll keys as FocusManager accelerators so
+    // keyboard scrolling works even when no child view has focus (e.g. after
+    // Alt+Tab/Cmd+`, clicking HTCAPTION, or on macOS with Full Keyboard Access
+    // off). ui::Accelerator ignores EF_IS_REPEAT, so held keys repeat cleanly.
+    for (ui::KeyboardCode key_code :
+         {ui::VKEY_UP, ui::VKEY_DOWN, ui::VKEY_PRIOR, ui::VKEY_NEXT,
+          ui::VKEY_HOME, ui::VKEY_END}) {
+      AddAccelerator(ui::Accelerator(key_code, ui::EF_NONE));
+    }
   }
 
   ~CaptionBubbleScrollView() override = default;
@@ -721,11 +755,17 @@ class CaptionBubbleScrollView : public views::ScrollView {
         ->SetThumbColor(color);
   }
 
+  // views::ScrollView:
   void Layout(PassKey) override {
     LayoutSuperclass<views::ScrollView>(this);
     if (label_ && label_->IsTrailingGradientMaskEnabled()) {
       label_->SchedulePaint();
     }
+  }
+
+  bool AcceleratorPressed(const ui::Accelerator& accelerator) override {
+    return vertical_scroll_bar()->GetVisible() &&
+           OnKeyPressed(accelerator.ToKeyEvent());
   }
 
   int GetScrollIncrement(views::ScrollBar* source,
@@ -1222,7 +1262,13 @@ void CaptionBubble::OnThemeChanged() {
 }
 
 bool CaptionBubble::OnKeyPressed(const ui::KeyEvent& event) {
+  // Only handle unmodified scroll keys when text overflows (scrollbar visible)
+  // so navigation keys are not consumed unnecessarily. `MaskOutKeyEventFlags`
+  // retains only modifier flags, skipping modified shortcuts while still
+  // allowing repeated key events such as `EF_IS_REPEAT`.
   if (IsScrollabilityEnabled() && scrollable_->GetVisible() &&
+      scrollable_->vertical_scroll_bar()->GetVisible() &&
+      ui::Accelerator::MaskOutKeyEventFlags(event.flags()) == ui::EF_NONE &&
       scrollable_->OnKeyPressed(event)) {
     return true;
   }
@@ -1847,13 +1893,25 @@ void CaptionBubble::AdjustPosition(CaptionBubbleModel::Id model_id,
 void CaptionBubble::UpdateContentSize() {
   double text_scale_factor = GetTextScaleFactor();
   int width = kMaxWidthDip * text_scale_factor;
-  int content_height =
-      kLineHeightDip * GetNumLinesVisible() * text_scale_factor;
-
-  // The title takes up 1 line.
-  int label_height = title_->GetVisible()
-                         ? content_height - kLineHeightDip * text_scale_factor
-                         : content_height;
+  int content_height;
+  int label_height;
+  if (IsScrollabilityEnabled()) {
+    // Match the truncated integer line height passed to `label_->SetLineHeight`
+    // so fractional scale factors do not cause a 1px collapsed overflow or
+    // expanded bottom gap.
+    const int line_height =
+        static_cast<int>(kLineHeightDip * text_scale_factor);
+    content_height = line_height * GetNumLinesVisible();
+    // The title takes up 1 line.
+    label_height =
+        title_->GetVisible() ? content_height - line_height : content_height;
+  } else {
+    content_height = kLineHeightDip * GetNumLinesVisible() * text_scale_factor;
+    // The title takes up 1 line.
+    label_height = title_->GetVisible()
+                       ? content_height - kLineHeightDip * text_scale_factor
+                       : content_height;
+  }
   label_->SetMinimumHeight(label_height);
   if (IsScrollabilityEnabled()) {
     scrollable_->ClipHeightTo(label_height, label_height);
