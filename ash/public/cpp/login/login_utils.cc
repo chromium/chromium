@@ -5,13 +5,17 @@
 #include "ash/public/cpp/login/login_utils.h"
 
 #include <string_view>
+#include <vector>
 
 #include "ash/public/cpp/session/user_info.h"
-#include "components/account_id/account_id.h"
+#include "base/check.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/chromeos/resources/grit/ui_chromeos_resources.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace ash {
 

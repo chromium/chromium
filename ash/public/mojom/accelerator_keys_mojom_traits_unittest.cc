@@ -3,14 +3,14 @@
 // found in the LICENSE file.
 
 #include "ash/public/mojom/accelerator_keys_mojom_traits.h"
+
+#include <cstddef>
+
 #include "ash/public/mojom/accelerator_keys.mojom.h"
-
-#include <algorithm>
-
 #include "base/containers/fixed_flat_map.h"
-#include "mojo/public/cpp/test_support/test_utils.h"
+#include "mojo/public/cpp/bindings/enum_traits.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/events/keycodes/keyboard_codes_posix.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 
 namespace ash {
 

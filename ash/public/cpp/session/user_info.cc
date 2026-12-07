@@ -4,6 +4,13 @@
 
 #include "ash/public/cpp/session/user_info.h"
 
+#include <string>
+#include <vector>
+
+#include "ash/public/cpp/ash_public_export.h"
+#include "components/account_id/account_id.h"
+#include "ui/gfx/image/image_skia.h"
+
 namespace ash {
 
 UserAvatar::UserAvatar() = default;

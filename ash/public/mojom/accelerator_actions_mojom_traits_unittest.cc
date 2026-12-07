@@ -3,13 +3,13 @@
 // found in the LICENSE file.
 
 #include "ash/public/mojom/accelerator_actions_mojom_traits.h"
-#include "ash/public/mojom/accelerator_actions.mojom.h"
 
-#include <algorithm>
+#include <cstddef>
 
 #include "ash/public/cpp/accelerator_actions.h"
+#include "ash/public/mojom/accelerator_actions.mojom.h"
 #include "base/containers/fixed_flat_map.h"
-#include "mojo/public/cpp/test_support/test_utils.h"
+#include "mojo/public/cpp/bindings/enum_traits.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {

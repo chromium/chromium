@@ -4,8 +4,6 @@
 
 #include "ash/public/cpp/graduation/graduation_manager.h"
 
-#include <string>
-
 #include "base/check_op.h"
 
 namespace ash::graduation {

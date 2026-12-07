@@ -5,6 +5,8 @@
 #include "ash/public/cpp/session/session_observer.h"
 
 #include "ash/public/cpp/session/session_controller.h"
+#include "base/check.h"
+#include "base/scoped_observation.h"
 
 namespace ash {
 

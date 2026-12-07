@@ -113,6 +113,7 @@ mojom("accelerator_keys") {
         "accelerator_keys_mojom_traits.h",
       ]
       traits_sources = [ "accelerator_keys_mojom_traits.cc" ]
+      traits_deps = [ "//ui/events:events_base" ]
     },
   ]
 }

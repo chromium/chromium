@@ -4,6 +4,10 @@
 
 #include "ash/public/cpp/session/session_types.h"
 
+#include <string>
+
+#include "ash/public/cpp/session/user_info.h"
+
 namespace ash {
 
 bool operator==(const SessionInfo& a, const SessionInfo& b) {
