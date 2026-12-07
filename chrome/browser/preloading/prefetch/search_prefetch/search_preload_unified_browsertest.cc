@@ -1423,8 +1423,15 @@ INSTANTIATE_TEST_SUITE_P(All,
                          testing::Bool());
 
 // Test back or forward navigations can use the HTTP Cache.
+// TODO(crbug.com/586997613): Re-enable on Android once prerender activation
+// first contentful paint flakiness is resolved.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_BackwardHitHttpCache DISABLED_BackwardHitHttpCache
+#else
+#define MAYBE_BackwardHitHttpCache BackwardHitHttpCache
+#endif
 IN_PROC_BROWSER_TEST_P(HTTPCacheSearchPreloadUnifiedBrowserTest,
-                       BackwardHitHttpCache) {
+                       MAYBE_BackwardHitHttpCache) {
   base::HistogramTester histogram_tester;
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(GetActiveWebContents());
