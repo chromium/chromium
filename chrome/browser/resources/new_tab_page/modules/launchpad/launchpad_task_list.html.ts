@@ -13,7 +13,8 @@ export function getHtml(this: LaunchpadTaskListElement) {
 <div id="container">
   <div id="taskList" role="list">
     ${repeat(this.tasks, item => item.id, item => html`
-      <ntp-launchpad-task-item role="listitem" .task="${item}">
+      <ntp-launchpad-task-item role="listitem" .task="${item}"
+          .disableRunTask="${this.disableRunTask}">
       </ntp-launchpad-task-item>
     `)}
   </div>

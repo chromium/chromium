@@ -37,10 +37,13 @@ export class LaunchpadTaskListElement extends CrLitElement {
 
   static override get properties() {
     return {
+      disableRunTask: {type: Boolean},
       tasks: {type: Array},
     };
   }
 
+  // Forwarded to task items to disable agent actuation while refreshing.
+  accessor disableRunTask: boolean = false;
   accessor tasks: LaunchpadTask[] = [];
 
   protected onSeeMoreLinkClick_() {

@@ -2,13 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {DisableModuleEvent, LaunchpadAction, LaunchpadSourceReference, LaunchpadTask, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
-import {launchpadDescriptor, LaunchpadTaskStatus, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
+import type {CrButtonElement, DisableModuleEvent, LaunchpadAction, LaunchpadSourceReference, LaunchpadTask, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
+import {launchpadDescriptor, LaunchpadPageHandlerRemote, launchpadProxyFactory, LaunchpadTaskStatus, MAX_URLS_TO_OPEN_IN_TAB_GROUP, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
 import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_tab_page.js';
-import {getAnnouncerInstance} from 'chrome://new-tab-page/new_tab_page.js';
+import {getAnnouncerInstance, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+
+import {installMock} from '../../test_support.js';
 
 function createGmailRef(
     messageUrl: string, subject = 'Mail'): LaunchpadSourceReference {
@@ -76,9 +80,20 @@ function createTask(overrides: Partial<LaunchpadTask> = {}): LaunchpadTask {
 }
 
 suite('NewTabPageModulesLaunchpadWidgetTest', () => {
+  let handler: TestMock<LaunchpadPageHandlerRemote>&LaunchpadPageHandlerRemote;
+  let windowProxy: TestMock<WindowProxy>;
+
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({launchpadCanActOnWeb: false});
+    windowProxy = installMock(WindowProxy);
+    windowProxy.setResultFor('now', 0);
+    handler = TestMock.fromClass(LaunchpadPageHandlerRemote);
+    handler.setResultFor(
+        'openUrlsInTabGroup', Promise.resolve({success: true}));
+    handler.setResultFor('runTask', Promise.resolve({success: true}));
+    const {instance} = launchpadProxyFactory.createForTest(handler);
+    launchpadProxyFactory.setInstance(instance);
     // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility
     // Linux builds (ATK < 2.50) do not hit a DCHECK in AXTree when layout
     // changes occur between announcements.
@@ -454,6 +469,220 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertTrue(isVisible(
         updatedItems[1]!.shadowRoot.querySelector('#autoBrowseButton')));
     assertEquals('Book', updatedItems[1]!.$.ctaButton.textContent.trim());
+  });
+
+  test('invokes HumanAction via WindowProxy and fires usage', async () => {
+    const module = await createLaunchpadWidget();
+    const tasks: LaunchpadTask[] = [
+      createTask({
+        id: 'human-click',
+        title: 'Register espresso machine recall',
+        actions:
+            [createHumanAction('https://example.com/recall', 'Register now')],
+      }),
+    ];
+    module.tasks = tasks;
+    await microtasksFinished();
+
+    const item =
+        module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
+    const usageFired = eventToPromise('usage', module);
+    item.$.ctaButton.click();
+    await usageFired;
+
+    assertEquals(1, windowProxy.getCallCount('open'));
+    assertEquals('https://example.com/recall', windowProxy.getArgs('open')[0]);
+  });
+
+  test(
+      'invokes ViewReferencesAction directly for one URL and via ' +
+          'openUrlsInTabGroup with fallback for multiple URLs',
+      async () => {
+        const module = await createLaunchpadWidget();
+        const tasks: LaunchpadTask[] = [
+          createTask({
+            id: 'refs-single',
+            title: 'Review single email',
+            actions: [createViewReferencesAction([
+              createGmailRef('https://mail.google.com/mail/u/0/#inbox/1'),
+              createHistoryRef('https://mail.google.com/mail/u/0/#inbox/1'),
+              createHistoryRef('chrome://settings'),
+            ])],
+          }),
+          createTask({
+            id: 'refs-multi',
+            title: 'Plan trip',
+            actions: [createViewReferencesAction([
+              createGmailRef('https://mail.google.com/mail/u/0/#inbox/2'),
+              createHistoryRef('https://example.com/hotels'),
+              createHistoryRef('https://example.com/hotels'),
+              createHistoryRef('javascript:alert(1)'),
+            ])],
+          }),
+          createTask({
+            id: 'refs-empty-title',
+            title: '   ',
+            actions: [createViewReferencesAction([
+              createHistoryRef('https://example.com/a'),
+              createHistoryRef('https://example.com/b'),
+            ])],
+          }),
+        ];
+        module.tasks = tasks;
+        await microtasksFinished();
+
+        const items = module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item');
+
+        // A single valid web reference opens directly without creating a tab
+        // group.
+        const singleUsageFired = eventToPromise('usage', module);
+        items[0]!.$.ctaButton.click();
+        await singleUsageFired;
+        assertEquals(0, handler.getCallCount('openUrlsInTabGroup'));
+        assertEquals(1, windowProxy.getCallCount('open'));
+        assertEquals(
+            'https://mail.google.com/mail/u/0/#inbox/1',
+            windowProxy.getArgs('open')[0]);
+
+        windowProxy.resetResolver('open');
+        // In-flight openUrlsInTabGroup disables CTA button and blocks duplicate
+        // clicks until it resolves.
+        const openTabsResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('openUrlsInTabGroup', openTabsResolver.promise);
+        const usageFired = eventToPromise('usage', module);
+        items[1]!.$.ctaButton.click();
+        await usageFired;
+
+        const [groupLabel, urls] =
+            await handler.whenCalled('openUrlsInTabGroup');
+        assertEquals('Plan trip', groupLabel);
+        assertDeepEquals(
+            [
+              'https://mail.google.com/mail/u/0/#inbox/2',
+              'https://example.com/hotels',
+            ],
+            urls);
+        assertEquals(0, windowProxy.getCallCount('open'));
+        await microtasksFinished();
+        assertTrue(items[1]!.$.ctaButton.disabled);
+
+        items[1]!.$.ctaButton.click();
+        await microtasksFinished();
+        assertEquals(1, handler.getCallCount('openUrlsInTabGroup'));
+
+        openTabsResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(items[1]!.$.ctaButton.disabled);
+
+        // Blank task title falls back to 'Related Tabs' group label.
+        handler.resetResolver('openUrlsInTabGroup');
+        handler.setResultFor(
+            'openUrlsInTabGroup', Promise.resolve({success: true}));
+        items[2]!.$.ctaButton.click();
+        const [fallbackLabel] = await handler.whenCalled('openUrlsInTabGroup');
+        assertEquals('Related Tabs', fallbackLabel);
+
+        // When openUrlsInTabGroup returns false, falls back to individual tabs
+        // capped at MAX_URLS_TO_OPEN_IN_TAB_GROUP.
+        const manyRefs: LaunchpadSourceReference[] = [];
+        for (let i = 0; i < MAX_URLS_TO_OPEN_IN_TAB_GROUP + 3; i++) {
+          manyRefs.push(createHistoryRef(`https://example.com/page-${i}`));
+        }
+        const manyTasks: LaunchpadTask[] = [
+          createTask({
+            id: 'refs-many',
+            title: 'Many tabs',
+            actions: [createViewReferencesAction(manyRefs)],
+          }),
+        ];
+        module.tasks = manyTasks;
+        await microtasksFinished();
+
+        handler.resetResolver('openUrlsInTabGroup');
+        handler.setResultFor(
+            'openUrlsInTabGroup', Promise.resolve({success: false}));
+        const fallbackItem = module.$.taskList.shadowRoot.querySelector(
+            'ntp-launchpad-task-item')!;
+        fallbackItem.$.ctaButton.click();
+        await handler.whenCalled('openUrlsInTabGroup');
+        await microtasksFinished();
+
+        assertEquals(
+            MAX_URLS_TO_OPEN_IN_TAB_GROUP, windowProxy.getCallCount('open'));
+        assertEquals(
+            'https://example.com/page-0', windowProxy.getArgs('open')[0]);
+        assertEquals(
+            `https://example.com/page-${MAX_URLS_TO_OPEN_IN_TAB_GROUP - 1}`,
+            windowProxy.getArgs('open')[MAX_URLS_TO_OPEN_IN_TAB_GROUP - 1]);
+      });
+
+  test('invokes BrowserTaskAction CTA and runTask', async () => {
+    loadTimeData.overrideValues({launchpadCanActOnWeb: true});
+    const module = await createLaunchpadWidget();
+    const tasks: LaunchpadTask[] = [
+      createTask({
+        id: 'ab-1',
+        title: 'Book apartment tour',
+        actions: [createBrowserTaskAction(
+            'https://example.com/tour',
+            'Book an apartment tour at https://example.com/tour', 'Book')],
+      }),
+    ];
+    module.tasks = tasks;
+    await microtasksFinished();
+
+    const item =
+        module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
+    const ctaUsageFired = eventToPromise('usage', module);
+    item.$.ctaButton.click();
+    await ctaUsageFired;
+    assertEquals(1, windowProxy.getCallCount('open'));
+    assertEquals('https://example.com/tour', windowProxy.getArgs('open')[0]);
+
+    const autoBrowseButton =
+        item.shadowRoot.querySelector<CrButtonElement>('#autoBrowseButton')!;
+    assertFalse(autoBrowseButton.disabled);
+
+    // Disabled while parent widget is refreshing (disableRunTask=true).
+    module.isRefreshing = true;
+    await microtasksFinished();
+    assertTrue(autoBrowseButton.disabled);
+    autoBrowseButton.click();
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('runTask'));
+
+    module.isRefreshing = false;
+    await microtasksFinished();
+    assertFalse(autoBrowseButton.disabled);
+
+    // In-flight runTask invocation disables button and blocks duplicate clicks
+    // until it resolves.
+    const runTaskResolver = new PromiseResolver<{success: boolean}>();
+    handler.setResultFor('runTask', runTaskResolver.promise);
+    const abUsageFired = eventToPromise('usage', module);
+    autoBrowseButton.click();
+    await abUsageFired;
+    const prompt = await handler.whenCalled('runTask');
+    assertEquals('Book an apartment tour at https://example.com/tour', prompt);
+    await microtasksFinished();
+    assertTrue(autoBrowseButton.disabled);
+
+    autoBrowseButton.click();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('runTask'));
+
+    runTaskResolver.resolve({success: true});
+    await microtasksFinished();
+    assertFalse(autoBrowseButton.disabled);
+
+    handler.resetResolver('runTask');
+    handler.setResultFor('runTask', Promise.resolve({success: true}));
+    autoBrowseButton.click();
+    assertEquals(
+        'Book an apartment tour at https://example.com/tour',
+        await handler.whenCalled('runTask'));
+    assertEquals(1, handler.getCallCount('runTask'));
   });
 
   test('hides taskActions when actions are empty or invalid', async () => {

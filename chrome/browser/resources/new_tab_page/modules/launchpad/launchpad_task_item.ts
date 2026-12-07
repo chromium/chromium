@@ -9,15 +9,29 @@ import './icons.html.js';
 
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {browserProxyFactory as launchpadProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP} from '../../launchpad.mojom-webui.js';
 import {TaskStatus} from '../../launchpad_types.mojom-webui.js';
 import type {LaunchpadTask, SourceReference} from '../../launchpad_types.mojom-webui.js';
+import {WindowProxy} from '../../window_proxy.js';
 
 import {getCss} from './launchpad_task_item.css.js';
 import {getHtml} from './launchpad_task_item.html.js';
+
+// Resolved action for the CTA pill: open a single tab or a tab group.
+type OpenTabAction = {
+  kind: 'url',
+  label: string,
+  url: string,
+}|{
+  kind: 'view-references',
+  label: string,
+  urls: string[],
+};
 
 // Only web pages are openable, matching the browser-side filter in
 // `LaunchpadPageHandler::OpenUrlsInTabGroup()`.
@@ -34,7 +48,7 @@ function isWebUrl(url: string): boolean {
 }
 
 function extractReferenceUrls(references: SourceReference[]): string[] {
-  const urls: string[] = [];
+  const urls = new Set<string>();
   for (const ref of references) {
     let url = '';
     if (ref.gmail) {
@@ -43,10 +57,10 @@ function extractReferenceUrls(references: SourceReference[]): string[] {
       url = ref.chromeHistoryEntry.url;
     }
     if (isWebUrl(url)) {
-      urls.push(url);
+      urls.add(url);
     }
   }
-  return urls;
+  return [...urls];
 }
 
 function canActOnWeb(): boolean {
@@ -84,12 +98,17 @@ export class LaunchpadTaskItemElement extends CrLitElement {
 
   static override get properties() {
     return {
+      disableRunTask: {type: Boolean},
       task: {type: Object},
-      ctaLabel_: {type: String},
-      showAgentActuation_: {type: Boolean},
+      browserTaskPrompt_: {type: String},
+      isInvokingTask_: {type: Boolean},
+      isOpeningTabs_: {type: Boolean},
+      openTabAction_: {type: Object},
     };
   }
 
+  // Disables agent actuation while the parent widget is refreshing tasks.
+  accessor disableRunTask: boolean = false;
   accessor task: LaunchpadTask = {
     id: '',
     title: '',
@@ -99,8 +118,10 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     sourceReferences: [],
     actions: [],
   };
-  protected accessor ctaLabel_: string = '';
-  protected accessor showAgentActuation_: boolean = false;
+  protected accessor browserTaskPrompt_: string = '';
+  protected accessor isInvokingTask_: boolean = false;
+  protected accessor isOpeningTabs_: boolean = false;
+  protected accessor openTabAction_: OpenTabAction|null = null;
 
   // Recomputes derived action button state before rendering whenever `task`
   // changes, avoiding an extra update cycle.
@@ -112,22 +133,106 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   }
 
   protected hasTaskActions_(): boolean {
-    return Boolean(this.showAgentActuation_ || this.ctaLabel_);
+    return Boolean(this.browserTaskPrompt_ || this.openTabAction_);
+  }
+
+  // Opens the CTA target as a single tab or tab group and reports NTP usage.
+  // Disables the CTA button while `openUrlsInTabGroup` is in flight to prevent
+  // duplicate tab groups from rapid double-clicks.
+  protected async onCtaClick_(e: Event) {
+    e.stopPropagation();
+    if (!this.openTabAction_ || this.isOpeningTabs_) {
+      return;
+    }
+    this.fire('usage');
+    switch (this.openTabAction_.kind) {
+      case 'url':
+        WindowProxy.getInstance().open(this.openTabAction_.url);
+        return;
+      case 'view-references':
+        this.isOpeningTabs_ = true;
+        try {
+          await this.openUrlsInTabGroup_(this.openTabAction_.urls);
+        } finally {
+          this.isOpeningTabs_ = false;
+        }
+        return;
+      default:
+        assertNotReachedCase(this.openTabAction_);
+    }
+  }
+
+  // Invokes agent actuation with the task prompt and reports NTP usage.
+  // `runTask` resolves once Glic is invoked (not when the task completes);
+  // `isInvokingTask_` disables the button during that IPC hop to prevent
+  // duplicate invocations from rapid double-clicks.
+  protected async onAgentActuationClick_(e: Event) {
+    e.stopPropagation();
+    if (!canActOnWeb() || !this.browserTaskPrompt_ || this.disableRunTask ||
+        this.isInvokingTask_) {
+      return;
+    }
+    this.fire('usage');
+    this.isInvokingTask_ = true;
+    try {
+      const {success} =
+          await launchpadProxyFactory.getInstance().handler.runTask(
+              this.browserTaskPrompt_);
+      if (!success) {
+        console.error('Failed to run Launchpad task.');
+      }
+    } catch (err) {
+      console.error('Failed to run Launchpad task:', err);
+    } finally {
+      this.isInvokingTask_ = false;
+    }
+  }
+
+  // Opens a single URL directly or multiple reference URLs in a tab group named
+  // after the task, falling back to individual tabs (capped at
+  // `MAX_URLS_TO_OPEN_IN_TAB_GROUP`).
+  private async openUrlsInTabGroup_(urls: string[]) {
+    if (urls.length === 0) {
+      return;
+    }
+    if (urls.length === 1) {
+      WindowProxy.getInstance().open(urls[0]!);
+      return;
+    }
+    // TODO(b/585642638): Localize fallback tab group label once UX copy is
+    // finalized.
+    const groupLabel = this.task.title.trim() || 'Related Tabs';
+    try {
+      const {success} =
+          await launchpadProxyFactory.getInstance().handler.openUrlsInTabGroup(
+              groupLabel, urls);
+      if (success) {
+        return;
+      }
+    } catch (err) {
+      console.error('Failed to open Launchpad tabs in group:', err);
+    }
+
+    // Fallback to opening individual tabs.
+    for (const url of urls.slice(0, MAX_URLS_TO_OPEN_IN_TAB_GROUP)) {
+      WindowProxy.getInstance().open(url);
+    }
   }
 
   // Parses the task's primary structured action (`task.actions[0]`) into the
-  // CTA pill label and whether to show the agent actuation button. Only valid
-  // HTTP(S) targets are accepted:
-  // - `humanAction`: shows the CTA pill.
-  // - `viewReferencesAction`: filters references to HTTP(S) URLs and shows
-  //   the CTA pill when at least one valid URL exists.
+  // CTA pill action (`openTabAction_`) and optional agent actuation prompt
+  // (`browserTaskPrompt_`). Only valid HTTP(S) targets are accepted:
+  // - `humanAction`: opens `targetUrl` in a new tab via the CTA pill.
+  // - `viewReferencesAction`: filters and deduplicates HTTP(S) reference URLs;
+  //   a single URL opens directly as a normal tab, while multiple URLs open in
+  //   a tab group.
   // - `browserTaskAction`: requires both an HTTP(S) URL and a non-empty
-  //   prompt; shows the CTA pill and, when `canActOnWeb()` is true, also
-  //   shows the agent actuation button.
+  //   prompt; opens `targetUrl` via the CTA pill and, when `canActOnWeb()` is
+  //   true, also enables the agent actuation button.
   // Invalid or missing actions clear both fields so `#taskActions` is hidden.
   private updateActions_() {
-    let ctaLabel = '';
-    let showAgentActuation = false;
+    let openTabAction: OpenTabAction|null = null;
+    let browserTaskPrompt = '';
 
     // The server emits at most one action per task, so only inspect the first
     // entry.
@@ -137,27 +242,48 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     if (action) {
       const label = action.label.trim();
       if (action.payload.humanAction) {
-        if (isWebUrl(action.payload.humanAction.targetUrl)) {
-          ctaLabel = label || 'Open tab';
+        const url = action.payload.humanAction.targetUrl;
+        if (isWebUrl(url)) {
+          openTabAction = {
+            kind: 'url',
+            label: label || 'Open tab',
+            url,
+          };
         }
       } else if (action.payload.viewReferencesAction) {
         const urls = extractReferenceUrls(
             action.payload.viewReferencesAction.references);
-        if (urls.length > 0) {
-          ctaLabel = label || (urls.length === 1 ? 'Open tab' : 'Open tabs');
+        if (urls.length === 1) {
+          openTabAction = {
+            kind: 'url',
+            label: label || 'Open tab',
+            url: urls[0]!,
+          };
+        } else if (urls.length > 1) {
+          openTabAction = {
+            kind: 'view-references',
+            label: label || 'Open tabs',
+            urls,
+          };
         }
       } else if (action.payload.browserTaskAction) {
         const url = action.payload.browserTaskAction.targetUrl;
         const prompt = action.payload.browserTaskAction.actionPrompt.trim();
         if (isWebUrl(url) && prompt) {
-          ctaLabel = label || 'Open tab';
-          showAgentActuation = canActOnWeb();
+          openTabAction = {
+            kind: 'url',
+            label: label || 'Open tab',
+            url,
+          };
+          if (canActOnWeb()) {
+            browserTaskPrompt = prompt;
+          }
         }
       }
     }
 
-    this.ctaLabel_ = ctaLabel;
-    this.showAgentActuation_ = showAgentActuation;
+    this.openTabAction_ = openTabAction;
+    this.browserTaskPrompt_ = browserTaskPrompt;
   }
 }
 

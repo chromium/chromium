@@ -64,5 +64,6 @@
 </div>
 <ntp-launchpad-task-list id="taskList"
     .tasks="${this.tasks}"
+    .disableRunTask="${this.isRefreshing}"
     ?hidden="${this.isRunningInitialGeneration || this.tasks.length === 0}">
 </ntp-launchpad-task-list>
