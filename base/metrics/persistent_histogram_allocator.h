@@ -362,7 +362,7 @@ class BASE_EXPORT PersistentHistogramAllocator {
       PersistentHistogramData* histogram_data_ptr,
       HistogramType histogram_type,
       int32_t flags,
-      HistogramBase::NameStorage name,
+      HistogramBase::NameStorage name LIFETIME_BOUND,
       uint64_t name_hash,
       const BucketRanges* ranges);
 

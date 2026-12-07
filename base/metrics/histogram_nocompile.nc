@@ -5,6 +5,11 @@
 // This is a "No Compile Test" suite.
 // http://dev.chromium.org/developers/testing/no-compile-tests
 
+#include <string>
+
+#include "base/metrics/bucket_ranges.h"
+#include "base/metrics/histogram.h"
+#include "base/metrics/histogram_base.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 
@@ -70,5 +75,31 @@ void HasMaxValue() {
   UMA_HISTOGRAM_ENUMERATION("", SomeEnum::kZero, SomeEnum::kMaxValue);  // expected-error {{omit the boundary argument so it is deduced from `kMaxValue`}}
   UMA_HISTOGRAM_ENUMERATION("", SomeEnum::kZero, 2);                    // expected-error {{omit the boundary argument so it is deduced from `kMaxValue`}}
 }
+
+void BorrowDurableIsPrivate() {
+  [[maybe_unused]] auto name = HistogramBase::NameStorage::BorrowDurable("literal");  // expected-error {{'BorrowDurable' is a private member of 'base::HistogramBase::NameStorage'}}
+}
+
+class HistogramNameStorageNocompileTest : public Histogram {
+ public:
+  using Histogram::Histogram;
+  using TestHistogram = HistogramNameStorageNocompileTest;
+
+  static void BorrowTemporaryFails(const BucketRanges* ranges) {
+    [[maybe_unused]] HistogramBase::NameStorage name =
+        HistogramBase::NameStorage::BorrowDurable(std::string("abc"));  // expected-error {{object backing the pointer will be destroyed at the end of the full-expression}}
+
+    [[maybe_unused]] TestHistogram hist(
+        HistogramBase::NameStorage::BorrowDurable(std::string("abc")), 0, ranges);  // expected-error {{object backing the pointer will be destroyed at the end of the full-expression}}
+
+    [[maybe_unused]] TestHistogram* heap_hist = new TestHistogram(
+        HistogramBase::NameStorage::BorrowDurable(std::string("abc")), 0, ranges);  // expected-error {{object backing the pointer will be destroyed at the end of the full-expression}}
+  }
+
+  static TestHistogram ReturnBorrowLocalFails(const BucketRanges* ranges) {
+    std::string local = "abc";
+    return TestHistogram(HistogramBase::NameStorage::BorrowDurable(local), 0, ranges);  // expected-error {{address of stack memory associated with local variable 'local' returned}}
+  }
+};
 
 }  // namespace base

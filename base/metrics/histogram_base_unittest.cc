@@ -5,15 +5,18 @@
 #include "base/metrics/histogram_base.h"
 
 #include <limits>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
+#include "base/metrics/dummy_histogram.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/sample_vector.h"
 #include "base/metrics/sparse_histogram.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/pickle.h"
+#include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace base {
@@ -304,6 +307,147 @@ TEST_F(HistogramBaseTest, DeserializeTypeMismatch) {
   HistogramBase* deserialized =
       HistogramBase::DeserializeInfo(&mismatched_iter, base::NullCallback());
   EXPECT_FALSE(deserialized);
+}
+
+TEST_F(HistogramBaseTest, DeserializeRejectsEmptyAndOversizedNames) {
+  const std::vector<HistogramBase::Sample32> custom_ranges = {5, 9, 13};
+  HistogramBase* seeds[] = {
+      Histogram::FactoryGet("SeedH", 1, 1000, 10, HistogramBase::kNoFlags),
+      LinearHistogram::FactoryGet("SeedL", 1, 1000, 10,
+                                  HistogramBase::kNoFlags),
+      BooleanHistogram::FactoryGet("SeedB", HistogramBase::kNoFlags),
+      CustomHistogram::FactoryGet("SeedC", custom_ranges,
+                                  HistogramBase::kNoFlags),
+      SparseHistogram::FactoryGet("SeedS", HistogramBase::kNoFlags),
+  };
+
+  struct SeedInfo {
+    HistogramType type;
+    Pickle pickle;
+  };
+  std::vector<SeedInfo> seed_infos;
+  for (HistogramBase* seed : seeds) {
+    SeedInfo info{.type = seed->GetHistogramType()};
+    seed->SerializeInfo(&info.pickle);
+    seed_infos.push_back(std::move(info));
+  }
+  ResetStatisticsRecorder();
+
+  auto rewrite_name = [](const Pickle& src, std::string_view new_name) {
+    PickleIterator iter(src);
+    int type = 0;
+    std::string old_name;
+    int flags = 0;
+    CHECK(iter.ReadInt(&type));
+    CHECK(iter.ReadString(&old_name));
+    CHECK(iter.ReadInt(&flags));
+
+    Pickle dst;
+    dst.WriteInt(type);
+    dst.WriteString(new_name);
+    dst.WriteInt(flags);
+    if (type != SPARSE_HISTOGRAM) {
+      int declared_min = 0;
+      int declared_max = 0;
+      uint32_t bucket_count = 0;
+      uint32_t range_checksum = 0;
+      CHECK(iter.ReadInt(&declared_min));
+      CHECK(iter.ReadInt(&declared_max));
+      CHECK(iter.ReadUInt32(&bucket_count));
+      CHECK(iter.ReadUInt32(&range_checksum));
+      dst.WriteInt(declared_min);
+      dst.WriteInt(declared_max);
+      dst.WriteUInt32(bucket_count);
+      dst.WriteUInt32(range_checksum);
+      if (type == CUSTOM_HISTOGRAM) {
+        for (uint32_t i = 1; i < bucket_count; ++i) {
+          int sample = 0;
+          CHECK(iter.ReadInt(&sample));
+          dst.WriteInt(sample);
+        }
+      }
+    }
+    return dst;
+  };
+
+  const std::string oversized_name(HistogramBase::kMaxNameLength + 1, 'a');
+  const auto oversize_mapper = base::BindLambdaForTesting(
+      [&](std::string_view, int32_t) -> std::string_view {
+        return oversized_name;
+      });
+
+  char suffix = 'A';
+  for (const SeedInfo& info : seed_infos) {
+    // Empty and oversized pickled names must be rejected cleanly.
+    for (std::string_view bad_name :
+         {std::string_view(), std::string_view(oversized_name)}) {
+      Pickle bad_pickle = rewrite_name(info.pickle, bad_name);
+      PickleIterator iter(bad_pickle);
+      EXPECT_EQ(nullptr,
+                HistogramBase::DeserializeInfo(&iter, base::NullCallback()))
+          << info.type << " len=" << bad_name.size();
+    }
+
+    // A valid pickled name expanded past `kMaxNameLength` by `NameMapper` must
+    // also be rejected cleanly.
+    {
+      PickleIterator iter(info.pickle);
+      EXPECT_EQ(nullptr, HistogramBase::DeserializeInfo(&iter, oversize_mapper))
+          << info.type;
+    }
+
+    // Exact `kMaxNameLength` boundary must deserialize cleanly.
+    const std::string max_name =
+        std::string(HistogramBase::kMaxNameLength - 1, 'm') + suffix++;
+    Pickle max_pickle = rewrite_name(info.pickle, max_name);
+    PickleIterator iter(max_pickle);
+    HistogramBase* deserialized =
+        HistogramBase::DeserializeInfo(&iter, base::NullCallback());
+    ASSERT_NE(nullptr, deserialized) << info.type;
+    EXPECT_EQ(info.type, deserialized->GetHistogramType());
+    EXPECT_EQ(max_name, deserialized->histogram_name());
+  }
+}
+
+TEST_F(HistogramBaseTest, FactoryGetRejectsEmptyAndOversizedNames) {
+  const std::vector<HistogramBase::Sample32> custom_ranges = {5, 9, 13};
+  const std::string oversized_name(HistogramBase::kMaxNameLength + 1, 'a');
+
+  for (std::string_view bad_name :
+       {std::string_view(), std::string_view(oversized_name)}) {
+    EXPECT_EQ(
+        DummyHistogram::GetInstance(),
+        Histogram::FactoryGet(bad_name, 1, 100, 10, HistogramBase::kNoFlags));
+    EXPECT_EQ(DummyHistogram::GetInstance(),
+              LinearHistogram::FactoryGet(bad_name, 1, 100, 10,
+                                          HistogramBase::kNoFlags));
+    EXPECT_EQ(DummyHistogram::GetInstance(),
+              BooleanHistogram::FactoryGet(bad_name, HistogramBase::kNoFlags));
+    EXPECT_EQ(DummyHistogram::GetInstance(),
+              CustomHistogram::FactoryGet(bad_name, custom_ranges,
+                                          HistogramBase::kNoFlags));
+    EXPECT_EQ(DummyHistogram::GetInstance(),
+              SparseHistogram::FactoryGet(bad_name, HistogramBase::kNoFlags));
+  }
+
+  const std::string max_prefix(HistogramBase::kMaxNameLength - 1, 'v');
+  EXPECT_EQ(HISTOGRAM, Histogram::FactoryGet(max_prefix + 'H', 1, 100, 10,
+                                             HistogramBase::kNoFlags)
+                           ->GetHistogramType());
+  EXPECT_EQ(LINEAR_HISTOGRAM,
+            LinearHistogram::FactoryGet(max_prefix + 'L', 1, 100, 10,
+                                        HistogramBase::kNoFlags)
+                ->GetHistogramType());
+  EXPECT_EQ(BOOLEAN_HISTOGRAM, BooleanHistogram::FactoryGet(
+                                   max_prefix + 'B', HistogramBase::kNoFlags)
+                                   ->GetHistogramType());
+  EXPECT_EQ(CUSTOM_HISTOGRAM,
+            CustomHistogram::FactoryGet(max_prefix + 'C', custom_ranges,
+                                        HistogramBase::kNoFlags)
+                ->GetHistogramType());
+  EXPECT_EQ(SPARSE_HISTOGRAM, SparseHistogram::FactoryGet(
+                                  max_prefix + 'S', HistogramBase::kNoFlags)
+                                  ->GetHistogramType());
 }
 
 }  // namespace base

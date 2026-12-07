@@ -176,7 +176,7 @@ class BASE_EXPORT Histogram : public HistogramBase {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      HistogramBase::NameStorage name,
+      HistogramBase::NameStorage name LIFETIME_BOUND,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -262,7 +262,7 @@ class BASE_EXPORT Histogram : public HistogramBase {
 
   // |ranges| should contain the underflow and overflow buckets. See top
   // comments for example.
-  Histogram(DurableStringView durable_name,
+  Histogram(HistogramBase::NameStorage name LIFETIME_BOUND,
             uint64_t name_hash,
             const BucketRanges* ranges);
 
@@ -272,7 +272,7 @@ class BASE_EXPORT Histogram : public HistogramBase {
   // the life of this memory is managed externally and exceeds the lifetime
   // of this object. Practically, this memory is never released until the
   // process exits and the OS cleans it up.
-  Histogram(HistogramBase::NameStorage name,
+  Histogram(HistogramBase::NameStorage name LIFETIME_BOUND,
             uint64_t name_hash,
             const BucketRanges* ranges,
             const DelayedPersistentAllocation& counts,
@@ -395,7 +395,7 @@ class BASE_EXPORT LinearHistogram : public Histogram {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      HistogramBase::NameStorage name,
+      HistogramBase::NameStorage name LIFETIME_BOUND,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -418,11 +418,11 @@ class BASE_EXPORT LinearHistogram : public Histogram {
  protected:
   class Factory;
 
-  LinearHistogram(DurableStringView durable_name,
+  LinearHistogram(HistogramBase::NameStorage name LIFETIME_BOUND,
                   uint64_t name_hash,
                   const BucketRanges* ranges);
 
-  LinearHistogram(HistogramBase::NameStorage name,
+  LinearHistogram(HistogramBase::NameStorage name LIFETIME_BOUND,
                   uint64_t name_hash,
                   const BucketRanges* ranges,
                   const DelayedPersistentAllocation& counts,
@@ -535,7 +535,7 @@ class BASE_EXPORT BooleanHistogram : public LinearHistogram {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      HistogramBase::NameStorage name,
+      HistogramBase::NameStorage name LIFETIME_BOUND,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -552,10 +552,10 @@ class BASE_EXPORT BooleanHistogram : public LinearHistogram {
   static HistogramBase* FactoryGetInternal(std::string_view name,
                                            int32_t flags);
 
-  BooleanHistogram(DurableStringView durable_name,
+  BooleanHistogram(HistogramBase::NameStorage name LIFETIME_BOUND,
                    uint64_t name_hash,
                    const BucketRanges* ranges);
-  BooleanHistogram(HistogramBase::NameStorage name,
+  BooleanHistogram(HistogramBase::NameStorage name LIFETIME_BOUND,
                    uint64_t name_hash,
                    const BucketRanges* ranges,
                    const DelayedPersistentAllocation& counts,
@@ -598,7 +598,7 @@ class BASE_EXPORT CustomHistogram : public Histogram {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      HistogramBase::NameStorage name,
+      HistogramBase::NameStorage name LIFETIME_BOUND,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -620,11 +620,11 @@ class BASE_EXPORT CustomHistogram : public Histogram {
  protected:
   class Factory;
 
-  CustomHistogram(DurableStringView durable_name,
+  CustomHistogram(HistogramBase::NameStorage name LIFETIME_BOUND,
                   uint64_t name_hash,
                   const BucketRanges* ranges);
 
-  CustomHistogram(HistogramBase::NameStorage name,
+  CustomHistogram(HistogramBase::NameStorage name LIFETIME_BOUND,
                   uint64_t name_hash,
                   const BucketRanges* ranges,
                   const DelayedPersistentAllocation& counts,

@@ -707,7 +707,6 @@ component("base") {
     "strings/abseil_string_number_conversions.cc",
     "strings/abseil_string_number_conversions.h",
     "strings/cstring_view.h",
-    "strings/durable_string_view.h",
     "strings/escape.cc",
     "strings/escape.h",
     "strings/join_string_internal.h",

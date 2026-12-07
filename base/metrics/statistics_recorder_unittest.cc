@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -123,7 +124,7 @@ class StatisticsRecorderTest : public testing::TestWithParam<bool> {
     return StatisticsRecorder::top_ != nullptr;
   }
 
-  Histogram* CreateHistogram(DurableStringView durable_name,
+  Histogram* CreateHistogram(std::string_view name,
                              HistogramBase::Sample32 min,
                              HistogramBase::Sample32 max,
                              size_t bucket_count) {
@@ -131,17 +132,8 @@ class StatisticsRecorderTest : public testing::TestWithParam<bool> {
     Histogram::InitializeBucketRanges(min, max, ranges);
     const BucketRanges* registered_ranges =
         StatisticsRecorder::RegisterOrDeleteDuplicateRanges(ranges);
-    return new Histogram(durable_name, HashMetricName(durable_name.value()),
-                         registered_ranges);
-  }
-
-  template <size_t N>
-  Histogram* CreateHistogram(const char (&literal)[N],
-                             HistogramBase::Sample32 min,
-                             HistogramBase::Sample32 max,
-                             size_t bucket_count) {
-    return CreateHistogram(DurableStringView(std::string_view(literal, N - 1)),
-                           min, max, bucket_count);
+    return new Histogram(HistogramBase::NameStorage::CopyFrom(name),
+                         HashMetricName(name), registered_ranges);
   }
 
   void InitLogOnShutdown() { StatisticsRecorder::InitLogOnShutdown(); }

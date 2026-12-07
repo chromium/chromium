@@ -51,9 +51,6 @@ std::string HistogramTypeToString(HistogramType type) {
   NOTREACHED();
 }
 
-HistogramBase::NameStorage::NameStorage(DurableStringView name)
-    : view_(*name) {}
-
 // static
 HistogramBase::NameStorage HistogramBase::NameStorage::CopyFrom(
     std::string_view name) {
@@ -69,6 +66,17 @@ HistogramBase::NameStorage::NameStorage(NameStorage&& other)
     : owned_(std::move(other.owned_)), view_(std::exchange(other.view_, {})) {}
 
 HistogramBase::NameStorage::~NameStorage() = default;
+
+// static
+HistogramBase::NameStorage HistogramBase::NameStorage::BorrowDurable(
+    std::string_view name) {
+  CHECK(!name.empty());
+  CHECK_LE(name.size(), kMaxNameLength);
+  return NameStorage(name);
+}
+
+HistogramBase::NameStorage::NameStorage(std::string_view borrowed)
+    : view_(borrowed) {}
 
 HistogramBase::NameStorage::NameStorage(base::HeapArray<char> owned)
     : owned_(std::move(owned)),
@@ -272,7 +280,8 @@ void HistogramBase::WriteAscii(std::string* output) const {
 }
 
 // static
-DurableStringView HistogramBase::GetPermanentName(std::string_view name) {
+HistogramBase::NameStorage HistogramBase::GetPermanentName(
+    std::string_view name) {
   // A set of histogram names that provides the "permanent" lifetime required by
   // histogram objects for those strings that are not already code constants or
   // held in persistent memory. The container used for `permanent_names` MUST
@@ -286,7 +295,7 @@ DurableStringView HistogramBase::GetPermanentName(std::string_view name) {
   if (it == permanent_names->end() || *it != name) {
     it = permanent_names->emplace_hint(it, name);
   }
-  return DurableStringView(*it);
+  return NameStorage::BorrowDurable(*it);
 }
 
 // static
@@ -294,11 +303,18 @@ std::string_view HistogramBase::MapHistogramName(
     std::string_view histogram_name,
     int* flags,
     const NameMapper& mapper) {
-  std::string_view name_to_use =
-      mapper ? mapper.Run(histogram_name, *flags) : histogram_name;
+  const int original_flags = *flags;
   // The exemption only matters to `mapper`; clear it so histograms in this
   // process never carry it.
   *flags &= ~kExemptFromNameMappingFlag;
+  if (histogram_name.empty() || histogram_name.size() > kMaxNameLength) {
+    return {};
+  }
+  std::string_view name_to_use =
+      mapper ? mapper.Run(histogram_name, original_flags) : histogram_name;
+  if (name_to_use.size() > kMaxNameLength) {
+    return {};
+  }
   return name_to_use;
 }
 

@@ -29,6 +29,10 @@ typedef HistogramBase::Count32 Count32;
 // static
 HistogramBase* SparseHistogram::FactoryGet(std::string_view name,
                                            int32_t flags) {
+  if (name.empty() || name.size() > HistogramBase::kMaxNameLength) {
+    DLOG(ERROR) << "Histogram name is empty or exceeds kMaxNameLength";
+    return DummyHistogram::GetInstance();
+  }
   uint64_t name_hash = HashMetricName(name);
   HistogramBase* histogram = StatisticsRecorder::FindHistogram(name_hash, name);
   if (!histogram) {
@@ -214,12 +218,13 @@ void SparseHistogram::SerializeInfoImpl(Pickle* pickle) const {
   pickle->WriteInt(flags());
 }
 
-SparseHistogram::SparseHistogram(DurableStringView durable_name,
+SparseHistogram::SparseHistogram(HistogramBase::NameStorage name,
                                  uint64_t name_hash)
-    : HistogramBase(NameStorage(durable_name)),
+    : HistogramBase(std::move(name)),
       unlogged_samples_(new SampleMap(name_hash)),
       logged_samples_(new SampleMap(unlogged_samples_->id())) {
-  DCHECK_EQ(name_hash, HashMetricName(*durable_name)) << "Name hash mismatch";
+  DCHECK_EQ(name_hash, HashMetricName(histogram_name()))
+      << "Name hash mismatch";
 }
 
 SparseHistogram::SparseHistogram(PersistentHistogramAllocator* allocator,

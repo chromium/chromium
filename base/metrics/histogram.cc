@@ -88,6 +88,11 @@ bool ReadHistogramArguments(PickleIterator* iter,
 
   // Since these fields may have come from an untrusted renderer, do additional
   // checks above and beyond those in Histogram::Initialize()
+  if (histogram_name->empty() ||
+      histogram_name->size() > HistogramBase::kMaxNameLength) {
+    DLOG(ERROR) << "Invalid histogram name length: " << histogram_name->size();
+    return false;
+  }
   if (*declared_max <= 0 || *declared_min <= 0 ||
       *declared_max < *declared_min ||
       INT_MAX / sizeof(HistogramBase::Count32) <= *bucket_count ||
@@ -195,6 +200,10 @@ class Histogram::Factory {
 };
 
 HistogramBase* Histogram::Factory::Build() {
+  if (name_.empty() || name_.size() > HistogramBase::kMaxNameLength) {
+    DLOG(ERROR) << "Histogram name is empty or exceeds kMaxNameLength";
+    return DummyHistogram::GetInstance();
+  }
   HistogramBase* histogram =
       StatisticsRecorder::FindHistogram(name_hash_, name_);
   if (!histogram) {
@@ -689,10 +698,10 @@ void Histogram::SerializeInfoImpl(Pickle* pickle) const {
   pickle->WriteUInt32(bucket_ranges()->checksum());
 }
 
-Histogram::Histogram(DurableStringView durable_name,
+Histogram::Histogram(HistogramBase::NameStorage name,
                      uint64_t name_hash,
                      const BucketRanges* ranges)
-    : HistogramBase(NameStorage(durable_name)) {
+    : HistogramBase(std::move(name)) {
   DCHECK(ranges) << histogram_name();
   DCHECK_EQ(name_hash, HashMetricName(histogram_name()));
   unlogged_samples_ = std::make_unique<SampleVector>(name_hash, ranges);
@@ -937,10 +946,10 @@ HistogramType LinearHistogram::GetHistogramType() const {
   return LINEAR_HISTOGRAM;
 }
 
-LinearHistogram::LinearHistogram(DurableStringView durable_name,
+LinearHistogram::LinearHistogram(HistogramBase::NameStorage name,
                                  uint64_t name_hash,
                                  const BucketRanges* ranges)
-    : Histogram(durable_name, name_hash, ranges) {}
+    : Histogram(std::move(name), name_hash, ranges) {}
 
 LinearHistogram::LinearHistogram(
     HistogramBase::NameStorage name,
@@ -1231,10 +1240,10 @@ HistogramBase* BooleanHistogram::FactoryGetInternal(std::string_view name,
   return Factory(name, HashMetricName(name), flags).Build();
 }
 
-BooleanHistogram::BooleanHistogram(DurableStringView durable_name,
+BooleanHistogram::BooleanHistogram(HistogramBase::NameStorage name,
                                    uint64_t name_hash,
                                    const BucketRanges* ranges)
-    : LinearHistogram(durable_name, name_hash, ranges) {}
+    : LinearHistogram(std::move(name), name_hash, ranges) {}
 
 BooleanHistogram::BooleanHistogram(
     HistogramBase::NameStorage name,
@@ -1383,10 +1392,10 @@ std::vector<Sample32> CustomHistogram::ArrayToCustomEnumRanges(
   return all_values;
 }
 
-CustomHistogram::CustomHistogram(DurableStringView durable_name,
+CustomHistogram::CustomHistogram(HistogramBase::NameStorage name,
                                  uint64_t name_hash,
                                  const BucketRanges* ranges)
-    : Histogram(durable_name, name_hash, ranges) {}
+    : Histogram(std::move(name), name_hash, ranges) {}
 
 CustomHistogram::CustomHistogram(
     HistogramBase::NameStorage name,

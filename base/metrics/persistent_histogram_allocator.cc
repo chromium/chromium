@@ -40,7 +40,6 @@
 #include "base/notreached.h"
 #include "base/pickle.h"
 #include "base/process/process_handle.h"
-#include "base/strings/durable_string_view.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -654,8 +653,8 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::AllocateHistogram(
     // parameters prepared above.
     std::unique_ptr<HistogramBase> histogram = CreateHistogram(
         histogram_data, histogram_type, persistent_flags,
-        HistogramBase::NameStorage(DurableStringView(
-            std::string_view(histogram_data->name, name.size()))),
+        HistogramBase::NameStorage::BorrowDurable(
+            std::string_view(histogram_data->name, name.size())),
         name_hash,
         histogram_type == SPARSE_HISTOGRAM ? nullptr : bucket_ranges);
     DCHECK(histogram);

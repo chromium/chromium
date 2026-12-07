@@ -22,7 +22,6 @@
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/functional/callback_forward.h"
-#include "base/strings/durable_string_view.h"
 #include "base/time/time.h"
 #include "base/values.h"
 
@@ -94,7 +93,8 @@ class BASE_EXPORT HistogramBase {
   // NUL-terminated copy whose ownership is transferred to HistogramBase.
   class BASE_EXPORT NameStorage {
    public:
-    explicit NameStorage(DurableStringView name);
+    // Allocates a private NUL-terminated copy of `name` whose ownership is
+    // transferred to the `HistogramBase` constructed from it.
     static NameStorage CopyFrom(std::string_view name);
 
     NameStorage(const NameStorage&) = delete;
@@ -104,8 +104,17 @@ class BASE_EXPORT HistogramBase {
     ~NameStorage();
 
    private:
+    friend class DummyHistogram;
     friend class HistogramBase;
+    friend class PersistentHistogramAllocator;
+    friend class HistogramNameStorageNocompileTest;
 
+    // Borrows durable external storage (such as a string literal,
+    // `GetPermanentName()`, or local persistent memory) that is guaranteed to
+    // outlive the `HistogramBase` constructed from it and remain immutable.
+    static NameStorage BorrowDurable(std::string_view name LIFETIME_BOUND);
+
+    explicit NameStorage(std::string_view borrowed LIFETIME_BOUND);
     explicit NameStorage(base::HeapArray<char> owned);
 
     // Transfers ownership of `owned_` to the caller (which must free the
@@ -227,7 +236,7 @@ class BASE_EXPORT HistogramBase {
 
   // Construct the base histogram from either durable external storage or a
   // private copy transferred into storage owned by this object.
-  explicit HistogramBase(NameStorage name);
+  explicit HistogramBase(NameStorage name LIFETIME_BOUND);
 
   HistogramBase(const HistogramBase&) = delete;
   HistogramBase& operator=(const HistogramBase&) = delete;
@@ -405,13 +414,14 @@ class BASE_EXPORT HistogramBase {
   // them passing |sample| as the parameter.
   void FindAndRunCallbacks(Sample32 sample) const;
 
-  // Gets a view to a permanent string that can be used for histogram objects
-  // when the original string is not a code constant or held in persistent
-  // memory.
-  static DurableStringView GetPermanentName(std::string_view name);
+  // Returns a `NameStorage` borrowing a permanent string that can be used for
+  // histogram objects when the original string is not a code constant or held
+  // in persistent memory.
+  static NameStorage GetPermanentName(std::string_view name);
 
   // Maps `histogram_name` via `mapper` if set and clears
-  // `kExemptFromNameMappingFlag` from `*flags`.
+  // `kExemptFromNameMappingFlag` from `*flags`. Returns an empty view if
+  // `histogram_name` or the mapped name is empty or exceeds `kMaxNameLength`.
   static std::string_view MapHistogramName(std::string_view histogram_name,
                                            int* flags,
                                            const NameMapper& mapper);

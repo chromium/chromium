@@ -9,9 +9,12 @@
 
 #include <array>
 #include <string_view>
+#include <utility>
 
 #include "base/check_op.h"
+#include "base/compiler_specific.h"
 #include "base/metrics/histogram.h"
+#include "base/metrics/histogram_base.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/no_destructor.h"
@@ -45,33 +48,23 @@ std::string GetAppName() {
 }
 
 struct HistogramArgs {
-  base::DurableStringView durable_name;
+  std::string_view name;
   int minimum;
   int maximum;
   size_t bucket_count;
-
-  template <size_t N>
-  HistogramArgs(const char (&literal)[N], int min, int max, size_t count)
-      : durable_name(std::string_view(literal, N - 1)),
-        minimum(min),
-        maximum(max),
-        bucket_count(count) {}
 };
 
 // List of metrics to collect using a GroupedHistogram.
 //
 // When adding more Histograms to this list, find the source of the
 // Histogram and look for the construction arguments it uses to add it in.
-const std::array kHistogramsToGroup = {
-    HistogramArgs("DNS.TotalTime", 1, 1000 * 60 * 60, 100),
-    HistogramArgs("Net.DNS_Resolution_And_TCP_Connection_Latency2",
-                  1,
-                  1000 * 60 * 10,
-                  100),
-    HistogramArgs("Net.SSL_Connection_Latency2", 1, 1000 * 60, 100),
-    HistogramArgs("Net.TCP_Connection_Latency", 1, 1000 * 60 * 10, 100),
-    HistogramArgs("Net.HttpJob.TotalTime", 1, 1000 * 10, 50),
-};
+constexpr auto kHistogramsToGroup = std::to_array<HistogramArgs>({
+    {"DNS.TotalTime", 1, 1000 * 60 * 60, 100},
+    {"Net.DNS_Resolution_And_TCP_Connection_Latency2", 1, 1000 * 60 * 10, 100},
+    {"Net.SSL_Connection_Latency2", 1, 1000 * 60, 100},
+    {"Net.TCP_Connection_Latency", 1, 1000 * 60 * 10, 100},
+    {"Net.HttpJob.TotalTime", 1, 1000 * 10, 50},
+});
 
 // This class is used to override a Histogram to generate per-app metrics.
 // It intercepts calls to Add() for a given metric and generates new metrics
@@ -80,12 +73,13 @@ class GroupedHistogram : public base::Histogram {
  public:
   // TODO(crbug.com/40824087): min/max parameters are redundant with "ranges"
   // and can probably be removed.
-  GroupedHistogram(base::DurableStringView metric_to_override,
+  GroupedHistogram(base::HistogramBase::NameStorage metric_to_override
+                       LIFETIME_BOUND,
                    uint64_t name_hash,
                    Sample32 minimum,
                    Sample32 maximum,
                    const base::BucketRanges* ranges)
-      : Histogram(metric_to_override, name_hash, ranges),
+      : Histogram(std::move(metric_to_override), name_hash, ranges),
         minimum_(minimum),
         maximum_(maximum),
         bucket_count_(ranges->bucket_count()) {}
@@ -126,18 +120,16 @@ class GroupedHistogram : public base::Histogram {
 // before any Histogram of the same name has been used.
 // It acts similarly to Histogram::FactoryGet but checks that
 // the histogram is being newly created and does not already exist.
-void PreregisterHistogram(base::DurableStringView durable_name,
-                          GroupedHistogram::Sample32 minimum,
-                          GroupedHistogram::Sample32 maximum,
-                          size_t bucket_count,
-                          int32_t flags) {
-  uint64_t name_hash = base::HashMetricName(*durable_name);
+void PreregisterHistogram(const HistogramArgs& args, int32_t flags) {
+  GroupedHistogram::Sample32 minimum = args.minimum;
+  GroupedHistogram::Sample32 maximum = args.maximum;
+  size_t bucket_count = args.bucket_count;
+  uint64_t name_hash = base::HashMetricName(args.name);
   DCHECK(base::Histogram::InspectConstructionArguments(
-             *durable_name, name_hash, &minimum, &maximum, &bucket_count) ==
+             args.name, name_hash, &minimum, &maximum, &bucket_count) ==
          base::Histogram::kOK);
-  DCHECK(!base::StatisticsRecorder::FindHistogram(name_hash, *durable_name))
-      << "Failed to preregister " << *durable_name
-      << ", Histogram already exists.";
+  DCHECK(!base::StatisticsRecorder::FindHistogram(name_hash, args.name))
+      << "Failed to preregister " << args.name << ", Histogram already exists.";
 
   // To avoid racy destruction at shutdown, the following will be leaked.
   base::BucketRanges* ranges = new base::BucketRanges(bucket_count + 1);
@@ -146,7 +138,8 @@ void PreregisterHistogram(base::DurableStringView durable_name,
       base::StatisticsRecorder::RegisterOrDeleteDuplicateRanges(ranges);
 
   GroupedHistogram* tentative_histogram = new GroupedHistogram(
-      durable_name, name_hash, minimum, maximum, registered_ranges);
+      base::HistogramBase::NameStorage::CopyFrom(args.name), name_hash, minimum,
+      maximum, registered_ranges);
 
   tentative_histogram->SetFlags(flags);
   base::HistogramBase* histogram =
@@ -161,8 +154,7 @@ void PreregisterHistogram(base::DurableStringView durable_name,
 
 void PreregisterAllGroupedHistograms() {
   for (const auto& histogram : kHistogramsToGroup) {
-    PreregisterHistogram(histogram.durable_name, histogram.minimum,
-                         histogram.maximum, histogram.bucket_count,
+    PreregisterHistogram(histogram,
                          base::HistogramBase::kUmaTargetedHistogramFlag);
   }
 }

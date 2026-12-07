@@ -13,6 +13,7 @@
 #include <string>
 
 #include "base/base_export.h"
+#include "base/compiler_specific.h"
 #include "base/dcheck_is_on.h"
 #include "base/metrics/histogram_base.h"
 #include "base/metrics/histogram_samples.h"
@@ -37,7 +38,7 @@ class BASE_EXPORT SparseHistogram : public HistogramBase {
   // live longer than the created sparse histogram.
   static std::unique_ptr<HistogramBase> PersistentCreate(
       PersistentHistogramAllocator* allocator,
-      HistogramBase::NameStorage name,
+      HistogramBase::NameStorage name LIFETIME_BOUND,
       uint64_t name_hash,
       HistogramSamples::Metadata* meta,
       HistogramSamples::Metadata* logged_meta);
@@ -72,10 +73,11 @@ class BASE_EXPORT SparseHistogram : public HistogramBase {
   // Clients should always use FactoryGet to create SparseHistogram.
 
   // The `name_hash` must be the hash of `name`, this is enforced with a DCHECK.
-  SparseHistogram(DurableStringView name, uint64_t name_hash);
+  SparseHistogram(HistogramBase::NameStorage name LIFETIME_BOUND,
+                  uint64_t name_hash);
 
   SparseHistogram(PersistentHistogramAllocator* allocator,
-                  HistogramBase::NameStorage name,
+                  HistogramBase::NameStorage name LIFETIME_BOUND,
                   uint64_t name_hash,
                   HistogramSamples::Metadata* meta,
                   HistogramSamples::Metadata* logged_meta);

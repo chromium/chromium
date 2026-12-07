@@ -55,7 +55,7 @@ class BASE_EXPORT DummyHistogram : public HistogramBase {
   friend class NoDestructor<DummyHistogram>;
 
   DummyHistogram()
-      : HistogramBase(NameStorage(DurableStringView("dummy_histogram"))) {}
+      : HistogramBase(NameStorage::BorrowDurable("dummy_histogram")) {}
   ~DummyHistogram() override = default;
 };
 

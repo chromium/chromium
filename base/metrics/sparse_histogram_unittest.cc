@@ -86,13 +86,11 @@ class SparseHistogramTest : public testing::TestWithParam<bool> {
     GlobalHistogramAllocator::ReleaseForTesting();
   }
 
-  template <size_t N>
-  std::unique_ptr<SparseHistogram> NewSparseHistogram(const char (&name)[N]) {
+  std::unique_ptr<SparseHistogram> NewSparseHistogram(std::string_view name) {
     // std::make_unique can't access protected ctor so do it manually. This
     // test class is a friend so can access it.
-    return std::unique_ptr<SparseHistogram>(
-        new SparseHistogram(DurableStringView(std::string_view(name, N - 1)),
-                            HashMetricName(name)));
+    return std::unique_ptr<SparseHistogram>(new SparseHistogram(
+        HistogramBase::NameStorage::CopyFrom(name), HashMetricName(name)));
   }
 
   CountAndBucketData GetCountAndBucketData(SparseHistogram* histogram) {
