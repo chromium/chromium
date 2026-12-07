@@ -4,8 +4,8 @@
 # found in the LICENSE file.
 """Utility library for collecting orderfile profile on an Android device.
 
-Allows to disable sandboxing (in Chrome and on the device), run a few hardcoded
-workloads, pull orderfile profile files from the device.
+Allows to disable sandboxing on the device, run a few hardcoded workloads,
+pull orderfile profile files from the device.
 """
 
 import argparse
@@ -19,10 +19,8 @@ from typing import List, Optional
 
 _SRC_PATH = os.path.join(os.path.dirname(__file__), os.pardir, os.pardir)
 sys.path.append(os.path.join(_SRC_PATH, 'third_party', 'catapult', 'devil'))
-from devil.android import apk_helper
 from devil.android import device_errors
 from devil.android import device_utils
-from devil.android import flag_changer
 from devil.android import forwarder
 
 sys.path.append(os.path.join(_SRC_PATH, 'build', 'android'))
@@ -177,12 +175,11 @@ class AndroidProfileTool:
     return data
 
   def CollectWebViewStartupProfile(
-    self, apk: str, arch: str, out_dir: Optional[str] = None
+    self, arch: str, out_dir: Optional[str] = None
   ):
     """Run the given benchmark and collect the generated profiles.
 
     Args:
-      apk: The location of the webview apk file to profile.
       arch: The target architecture to profile.
       out_dir: The output directory, to find the chromedriver binary.
 
@@ -195,9 +192,6 @@ class AndroidProfileTool:
     # TODO(rasikan): Add support for pregenerated profiles.
     logging.info('Running webview startup profile')
     self._SetUpDeviceFolders()
-
-    package_info = self._GetPackageInfo(apk)
-    changer = self._SetCommandLineFlags(package_info)
 
     if out_dir:
       maybe_driver_path = [
@@ -234,7 +228,6 @@ class AndroidProfileTool:
         '--embedder-setup-command-config=clank/android_webview/tools/crossbench_config/agsa_setup_config.hjson',
       ]
     )
-    self._RestoreCommandLineFlags(changer)
 
     pid = self._GetProcessPid(
       'com.google.android.googlequicksearchbox:googleapp'
@@ -310,25 +303,6 @@ class AndroidProfileTool:
       # TODO(jbudorick) Handle this exception appropriately once interface
       #                 conversions are finished.
       logging.error(str(e))
-
-  @staticmethod
-  def _GetPackageInfo(apk_path: str):
-    apk = apk_helper.ApkHelper(apk_path)
-    for _, p in constants.PACKAGE_INFO.items():
-      if p.package == apk.GetPackageName():
-        return p
-    raise Exception('Unable to determine package info for %s' % apk_path)
-
-  def _SetCommandLineFlags(self, package_info):
-    logging.info('Setting command line flags for %s...', package_info.package)
-    changer = flag_changer.FlagChanger(self._device, package_info.cmdline_file)
-    changer.AddFlags(['--no-sandbox', '--disable-fre'])
-    return changer
-
-  def _RestoreCommandLineFlags(self, changer):
-    logging.info('Restoring command line flags...')
-    if changer:
-      changer.Restore()
 
   def _SetUpDeviceFolders(self):
     """Creates folders on the device to store profile data."""

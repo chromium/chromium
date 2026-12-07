@@ -63,9 +63,7 @@ def CollectProfiles(
         'webview_installer_path must be provided for webview profiling'
       )
     profiler.InstallAndSetWebViewProvider(webview_installer_path)
-    return profiler.CollectWebViewStartupProfile(
-      apk_path_or_browser_name, arch, out_dir_str
-    )
+    return profiler.CollectWebViewStartupProfile(arch, out_dir_str)
 
   if arch == 'arm64':
     return profiler.CollectSpeedometerProfile(
