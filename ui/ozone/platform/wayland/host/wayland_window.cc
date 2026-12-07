@@ -1219,36 +1219,23 @@ const WaylandWindow* WaylandWindow::GetRootParentWindow() const {
 }
 
 void WaylandWindow::OnEnteredOutput() {
-  OnEnteredOutputsChanged();
+  // Wayland does weird things for menus so instead of tracking outputs that
+  // we entered or left, we take that from the parent window and ignore this
+  // event.
+  if (AsWaylandPopup()) {
+    return;
+  }
+  OnEnteredOutputScaleChanged();
 }
 
 void WaylandWindow::OnLeftOutput() {
-  OnEnteredOutputsChanged();
-}
-
-void WaylandWindow::OnEnteredOutputsChanged() {
-  // Popups and bubbles take their entered outputs from the parent window, so
-  // ignore output enter/leave events on them directly.
-  if (AsWaylandPopup() || AsWaylandBubble()) {
+  // Wayland does weird things for menus so instead of tracking outputs that
+  // we entered or left, we take that from the parent window and ignore this
+  // event.
+  if (AsWaylandPopup()) {
     return;
   }
-  auto weak_this = AsWeakPtr();
   OnEnteredOutputScaleChanged();
-  if (!weak_this || shutting_down_) {
-    return;
-  }
-
-  // Wayland clients don't know the window position, so moving the window to
-  // another output doesn't change the origin of its bounds. Notify the
-  // delegate as if the window moved so that it updates state that depends on
-  // the window's display, e.g. window.screen.
-  const auto preferred_output_id = GetPreferredEnteredOutputId();
-  if (!preferred_output_id ||
-      preferred_output_id == last_preferred_entered_output_id_) {
-    return;
-  }
-  last_preferred_entered_output_id_ = preferred_output_id;
-  delegate_->OnBoundsChanged({/*origin_changed=*/true});
 }
 
 WaylandWindow* WaylandWindow::GetTopMostChildWindow() {
