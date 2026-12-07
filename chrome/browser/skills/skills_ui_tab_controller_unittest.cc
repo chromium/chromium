@@ -35,6 +35,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "url/gurl.h"
 
 using testing::NiceMock;
 using testing::Return;
@@ -96,6 +97,8 @@ class SkillsUiTabControllerTest : public ChromeViewsTestBase {
         .WillRepeatedly(ReturnRef(user_data_host_));
     EXPECT_CALL(mock_tab_, GetBrowserWindowInterface())
         .WillRepeatedly(Return(&mock_browser_window_interface_));
+    ON_CALL(mock_tab_, GetURL())
+        .WillByDefault(Return(GURL("https://example.com")));
 
     TestingProfile* profile =
         profile_manager->CreateTestingProfile("test_profile");
@@ -433,6 +436,43 @@ TEST_F(SkillsUiTabControllerV2Test,
         if (conv) {
           EXPECT_EQ(conv->conversation_id, "dialog_conversation_id");
         }
+        return base::WeakPtr<glic::GlicInstance>();
+      });
+
+  controller_->SendPrompt("Help me refine this skill",
+                          /*new_conversation=*/false);
+}
+
+TEST_F(SkillsUiTabControllerV2Test, SendPrompt_NonSkillsPage_PinsOnBind) {
+  EXPECT_CALL(mock_tab_, GetURL())
+      .WillOnce(Return(GURL("https://example.com")));
+
+  auto* mock_glic_keyed_service =
+      static_cast<glic::MockGlicKeyedService*>(controller_->GetGlicService());
+  EXPECT_CALL(*mock_glic_keyed_service,
+              InvokeWithAutoSubmit(testing::_, testing::_))
+      .WillOnce([](glic::InvokeWithAutoSubmitPasskey,
+                   const glic::GlicInvokeOptions& options)
+                    -> base::WeakPtr<glic::GlicInstance> {
+        EXPECT_TRUE(options.pin_on_bind);
+        return base::WeakPtr<glic::GlicInstance>();
+      });
+
+  controller_->SendPrompt("Test Prompt", /*new_conversation=*/false);
+}
+
+TEST_F(SkillsUiTabControllerV2Test, SendPrompt_SkillsPage_DoesNotPinOnBind) {
+  EXPECT_CALL(mock_tab_, GetURL())
+      .WillOnce(Return(GURL("chrome://skills/editor")));
+
+  auto* mock_glic_keyed_service =
+      static_cast<glic::MockGlicKeyedService*>(controller_->GetGlicService());
+  EXPECT_CALL(*mock_glic_keyed_service,
+              InvokeWithAutoSubmit(testing::_, testing::_))
+      .WillOnce([](glic::InvokeWithAutoSubmitPasskey,
+                   const glic::GlicInvokeOptions& options)
+                    -> base::WeakPtr<glic::GlicInstance> {
+        EXPECT_FALSE(options.pin_on_bind);
         return base::WeakPtr<glic::GlicInstance>();
       });
 

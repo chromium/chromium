@@ -340,6 +340,9 @@ void SkillsUiTabController::SendPrompt(std::string_view prompt,
             : glic::Target(tab_.get(), glic::DefaultConversation()),
         glic::mojom::InvocationSource::kSkills);
     options.prompts.emplace_back(prompt);
+    const bool is_skills_page =
+        tab_->GetURL().spec().starts_with(chrome::kChromeUISkillsURL);
+    options.pin_on_bind = !is_skills_page;
     if (!new_conversation && target_) {
       options.target = std::move(*target_);
     }
