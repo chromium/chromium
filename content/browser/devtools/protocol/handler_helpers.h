@@ -13,9 +13,6 @@ class FrameTreeNode;
 
 namespace protocol {
 
-// Shared upper bound for DevTools viewport/display geometry dimensions.
-inline constexpr int kMaxViewportDimension = 10000000;
-
 FrameTreeNode* FrameTreeNodeFromDevToolsFrameToken(
     FrameTreeNode* root,
     const std::string& devtools_frame_token);

@@ -5,7 +5,6 @@
 #include "content/browser/devtools/protocol/page_handler.h"
 
 #include <algorithm>
-#include <cmath>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -101,8 +100,6 @@ namespace {
 
 constexpr const char* kMhtml = "mhtml";
 constexpr int kDefaultScreenshotQuality = 80;
-constexpr int kMaxScreenshotDimension = 128 * 1024;
-constexpr int64_t kMaxScreenshotArea = 16384LL * 16384LL;
 constexpr char kCommandIsOnlyAvailableAtTopTarget[] =
     "Command can only be executed on top-level targets";
 constexpr char kErrorNotAttached[] = "Not attached to a page";
@@ -1482,6 +1479,15 @@ void PageHandler::CaptureFullPageScreenshot(
     std::optional<bool> optimize_for_speed,
     std::unique_ptr<CaptureScreenshotCallback> callback,
     const gfx::Size& full_page_size) {
+  // check width and height for validity
+  // max_size is needed to respect the limit of 16K of the headless mode
+  const int kMaxDimension = 128 * 1024;
+  if (full_page_size.width() >= kMaxDimension ||
+      full_page_size.height() >= kMaxDimension) {
+    callback->sendFailure(Response::ServerError("Page is too large."));
+    return;
+  }
+
   auto clip = Page::Viewport::Create()
                   .SetX(0)
                   .SetY(0)
@@ -1489,10 +1495,9 @@ void PageHandler::CaptureFullPageScreenshot(
                   .SetHeight(full_page_size.height())
                   .SetScale(1)
                   .Build();
-  CaptureScreenshotImpl(std::move(format), std::move(quality), std::move(clip),
-                        /*from_surface=*/true, /*capture_beyond_viewport=*/true,
-                        std::move(optimize_for_speed), std::move(callback),
-                        /*is_full_page=*/true);
+  CaptureScreenshot(std::move(format), std::move(quality), std::move(clip),
+                    /*from_surface=*/true, /*capture_beyond_viewport=*/true,
+                    std::move(optimize_for_speed), std::move(callback));
 }
 
 void PageHandler::CaptureScreenshot(
@@ -1503,22 +1508,6 @@ void PageHandler::CaptureScreenshot(
     std::optional<bool> capture_beyond_viewport,
     std::optional<bool> optimize_for_speed,
     std::unique_ptr<CaptureScreenshotCallback> callback) {
-  CaptureScreenshotImpl(std::move(format), std::move(quality), std::move(clip),
-                        std::move(from_surface),
-                        std::move(capture_beyond_viewport),
-                        std::move(optimize_for_speed), std::move(callback),
-                        /*is_full_page=*/false);
-}
-
-void PageHandler::CaptureScreenshotImpl(
-    std::optional<std::string> format,
-    std::optional<int> quality,
-    std::unique_ptr<Page::Viewport> clip,
-    std::optional<bool> from_surface,
-    std::optional<bool> capture_beyond_viewport,
-    std::optional<bool> optimize_for_speed,
-    std::unique_ptr<CaptureScreenshotCallback> callback,
-    bool is_full_page) {
   if (!host_ || !host_->GetRenderWidgetHost() ||
       !host_->GetRenderWidgetHost()->GetView()) {
     callback->sendFailure(Response::InternalError());
@@ -1539,20 +1528,7 @@ void PageHandler::CaptureScreenshotImpl(
         std::move(callback)));
     return;
   }
-  auto screenshot_too_large_error = [is_full_page]() {
-    return is_full_page ? Response::ServerError("Page is too large.")
-                        : Response::InvalidParams(
-                              "Screenshot clip dimensions are too large");
-  };
   if (clip) {
-    if (!std::isfinite(static_cast<float>(clip->GetX())) ||
-        !std::isfinite(static_cast<float>(clip->GetY())) ||
-        !std::isfinite(clip->GetWidth()) || !std::isfinite(clip->GetHeight()) ||
-        !std::isfinite(static_cast<float>(clip->GetScale()))) {
-      callback->sendFailure(
-          Response::InvalidParams("Clip parameters must be finite"));
-      return;
-    }
     if (clip->GetWidth() == 0) {
       callback->sendFailure(
           Response::ServerError("Cannot take screenshot with 0 width."));
@@ -1561,17 +1537,6 @@ void PageHandler::CaptureScreenshotImpl(
     if (clip->GetHeight() == 0) {
       callback->sendFailure(
           Response::ServerError("Cannot take screenshot with 0 height."));
-      return;
-    }
-    if (clip->GetWidth() < 0 || clip->GetHeight() < 0 ||
-        clip->GetScale() <= 0) {
-      callback->sendFailure(Response::InvalidParams(
-          "Clip width, height, and scale must be positive"));
-      return;
-    }
-    if (is_full_page && (clip->GetWidth() >= kMaxScreenshotDimension ||
-                         clip->GetHeight() >= kMaxScreenshotDimension)) {
-      callback->sendFailure(screenshot_too_large_error());
       return;
     }
   }
@@ -1584,125 +1549,6 @@ void PageHandler::CaptureScreenshotImpl(
   if (std::holds_alternative<Response>(encoder)) {
     callback->sendFailure(std::get<Response>(encoder));
     return;
-  }
-
-  // Validate scaled screenshot and view sizes before mutating emulation state
-  // or requesting a snapshot.
-  const bool capture_from_surface = from_surface.value_or(true);
-  bool emulation_enabled = false;
-  blink::DeviceEmulationParams original_emulation_params;
-  blink::DeviceEmulationParams modified_params;
-  gfx::Size original_view_size;
-  gfx::Size emulated_view_size;
-  double dpfactor = 1;
-  float widget_host_device_scale_factor = widget_host->GetDeviceScaleFactor();
-  gfx::Size requested_view_size;
-  gfx::Size requested_image_size;
-
-  if (capture_from_surface) {
-    emulation_enabled = emulation_handler_->device_emulation_enabled();
-    original_emulation_params = emulation_handler_->GetDeviceEmulationParams();
-    modified_params = original_emulation_params;
-    original_view_size = emulation_enabled || clip
-                             ? widget_host->GetView()->GetViewBounds().size()
-                             : gfx::Size();
-    emulated_view_size = modified_params.view_size;
-
-    if (emulation_enabled) {
-      // When emulating, emulate again and scale to make resulting image match
-      // physical DP resolution. If view_size is not overridden, use actual view
-      // size.
-      float original_scale = original_emulation_params.scale > 0
-                                 ? original_emulation_params.scale
-                                 : 1;
-      if (!modified_params.view_size.width()) {
-        emulated_view_size.set_width(
-            base::ClampCeil(original_view_size.width() / original_scale));
-      }
-      if (!modified_params.view_size.height()) {
-        emulated_view_size.set_height(
-            base::ClampCeil(original_view_size.height() / original_scale));
-      }
-      if (emulated_view_size.width() > kMaxViewportDimension ||
-          emulated_view_size.height() > kMaxViewportDimension) {
-        callback->sendFailure(Response::ServerError("Page is too large."));
-        return;
-      }
-
-      dpfactor = modified_params.device_scale_factor
-                     ? modified_params.device_scale_factor /
-                           widget_host_device_scale_factor
-                     : 1;
-      // When clip is specified, we scale viewport via clip, otherwise we use
-      // scale.
-      modified_params.scale = clip ? 1 : dpfactor;
-      modified_params.view_size = emulated_view_size;
-    } else if (clip) {
-      // When not emulating, still need to emulate the page size.
-      modified_params.view_size = original_view_size;
-      modified_params.screen_size = gfx::Size();
-      modified_params.device_scale_factor = 0;
-      modified_params.scale = 1;
-    }
-
-    if (clip) {
-      const double view_scale = dpfactor * clip->GetScale();
-      const double image_scale = widget_host_device_scale_factor * view_scale;
-      const double scaled_view_width = clip->GetWidth() * view_scale;
-      const double scaled_view_height = clip->GetHeight() * view_scale;
-      const double scaled_image_width = clip->GetWidth() * image_scale;
-      const double scaled_image_height = clip->GetHeight() * image_scale;
-      if (!std::isfinite(static_cast<float>(view_scale)) ||
-          !std::isfinite(static_cast<float>(clip->GetX() *
-                                            widget_host_device_scale_factor)) ||
-          !std::isfinite(static_cast<float>(clip->GetY() *
-                                            widget_host_device_scale_factor)) ||
-          !std::isfinite(scaled_view_width) ||
-          !std::isfinite(scaled_view_height) ||
-          !std::isfinite(scaled_image_width) ||
-          !std::isfinite(scaled_image_height) ||
-          scaled_view_width >= kMaxScreenshotDimension ||
-          scaled_view_height >= kMaxScreenshotDimension ||
-          scaled_image_width >= kMaxScreenshotDimension ||
-          scaled_image_height >= kMaxScreenshotDimension) {
-        callback->sendFailure(screenshot_too_large_error());
-        return;
-      }
-
-      requested_view_size = gfx::Size(base::ClampCeil(scaled_view_width),
-                                      base::ClampCeil(scaled_view_height));
-      auto round_clip_dimension = [image_scale](double dimension) {
-        if (!(dimension > 0 && image_scale > 0)) {
-          return 0;
-        }
-        return std::max(1, base::ClampRound(dimension * image_scale));
-      };
-      requested_image_size = gfx::Size(round_clip_dimension(clip->GetWidth()),
-                                       round_clip_dimension(clip->GetHeight()));
-      if (requested_image_size.width() >= kMaxScreenshotDimension ||
-          requested_image_size.height() >= kMaxScreenshotDimension ||
-          static_cast<int64_t>(requested_image_size.width()) *
-                  requested_image_size.height() >
-              kMaxScreenshotArea) {
-        callback->sendFailure(screenshot_too_large_error());
-        return;
-      }
-    } else if (emulation_enabled) {
-      requested_view_size =
-          gfx::ScaleToFlooredSize(emulated_view_size, dpfactor);
-      requested_image_size = gfx::ScaleToRoundedSize(
-          emulated_view_size, widget_host_device_scale_factor * dpfactor);
-      if (requested_view_size.width() >= kMaxScreenshotDimension ||
-          requested_view_size.height() >= kMaxScreenshotDimension ||
-          requested_image_size.width() >= kMaxScreenshotDimension ||
-          requested_image_size.height() >= kMaxScreenshotDimension ||
-          static_cast<int64_t>(requested_image_size.width()) *
-                  requested_image_size.height() >
-              kMaxScreenshotArea) {
-        callback->sendFailure(Response::ServerError("Page is too large."));
-        return;
-      }
-    }
   }
 
   base::ScopedClosureRunner capturer_handle;
@@ -1719,7 +1565,7 @@ void PageHandler::CaptureScreenshotImpl(
       std::move(callback));
 
   // We don't support clip/emulation when capturing from window, bail out.
-  if (!capture_from_surface) {
+  if (!from_surface.value_or(true)) {
     if (!is_trusted_) {
       pending_request->callback->sendFailure(
           Response::ServerError("Only screenshots from surface are allowed."));
@@ -1734,8 +1580,53 @@ void PageHandler::CaptureScreenshotImpl(
 
   // Welcome to the neural net of capturing screenshot while emulating device
   // metrics!
-  pending_request->original_emulation_params = original_emulation_params;
+  bool emulation_enabled = emulation_handler_->device_emulation_enabled();
+  pending_request->original_emulation_params =
+      emulation_handler_->GetDeviceEmulationParams();
+  const blink::DeviceEmulationParams& original_params =
+      pending_request->original_emulation_params;
+  blink::DeviceEmulationParams modified_params = original_params;
+
+  // Capture original view size if we know we are going to destroy it. We use
+  // it in ScreenshotCaptured to restore.
+  const gfx::Size original_view_size =
+      emulation_enabled || clip ? widget_host->GetView()->GetViewBounds().size()
+                                : gfx::Size();
   pending_request->original_view_size = original_view_size;
+  gfx::Size emulated_view_size = modified_params.view_size;
+
+  double dpfactor = 1;
+  float widget_host_device_scale_factor = widget_host->GetDeviceScaleFactor();
+  if (emulation_enabled) {
+    // When emulating, emulate again and scale to make resulting image match
+    // physical DP resolution. If view_size is not overriden, use actual view
+    // size.
+    float original_scale =
+        original_params.scale > 0 ? original_params.scale : 1;
+    if (!modified_params.view_size.width()) {
+      emulated_view_size.set_width(
+          ceil(original_view_size.width() / original_scale));
+    }
+    if (!modified_params.view_size.height()) {
+      emulated_view_size.set_height(
+          ceil(original_view_size.height() / original_scale));
+    }
+
+    dpfactor = modified_params.device_scale_factor
+                   ? modified_params.device_scale_factor /
+                         widget_host_device_scale_factor
+                   : 1;
+    // When clip is specified, we scale viewport via clip, otherwise we use
+    // scale.
+    modified_params.scale = clip ? 1 : dpfactor;
+    modified_params.view_size = emulated_view_size;
+  } else if (clip) {
+    // When not emulating, still need to emulate the page size.
+    modified_params.view_size = original_view_size;
+    modified_params.screen_size = gfx::Size();
+    modified_params.device_scale_factor = 0;
+    modified_params.scale = 1;
+  }
 
   // Set up viewport in renderer.
   if (clip) {
@@ -1773,9 +1664,39 @@ void PageHandler::CaptureScreenshotImpl(
   emulation_handler_->SetDeviceEmulationParams(modified_params);
 
   // Set view size for the screenshot right after emulating.
-  if (clip || emulation_enabled) {
-    widget_host->GetView()->SetSize(requested_view_size);
-    pending_request->requested_image_size = requested_image_size;
+  if (clip) {
+    double scale = dpfactor * clip->GetScale();
+    // Round the temporary view outward so resizable platforms provide enough
+    // source pixels after the widget's device scale factor is applied. This
+    // prevents double rounding from leaving the source too small.
+    widget_host->GetView()->SetSize(
+        gfx::Size(base::ClampCeil(clip->GetWidth() * scale),
+                  base::ClampCeil(clip->GetHeight() * scale)));
+  } else if (emulation_enabled) {
+    widget_host->GetView()->SetSize(
+        gfx::ScaleToFlooredSize(emulated_view_size, dpfactor));
+  }
+  if (emulation_enabled || clip) {
+    double scale = widget_host_device_scale_factor * dpfactor;
+    if (clip) {
+      scale *= clip->GetScale();
+      // CDP clip dimensions are double-precision DIPs. Preserve their
+      // fractions until conversion to the integral physical bitmap size. A
+      // positive dimension must remain nonempty because an empty requested
+      // size means that no cropping is needed in ScreenshotCaptured().
+      auto round_clip_dimension = [scale](double dimension) {
+        if (!(dimension > 0 && scale > 0)) {
+          return 0;
+        }
+        return std::max(1, base::ClampRound(dimension * scale));
+      };
+      pending_request->requested_image_size =
+          gfx::Size(round_clip_dimension(clip->GetWidth()),
+                    round_clip_dimension(clip->GetHeight()));
+    } else {
+      pending_request->requested_image_size =
+          gfx::ScaleToRoundedSize(emulated_view_size, scale);
+    }
   }
 
   // TODO(crbug.com/377715191): this should check RenderWidgetHostViewBase
@@ -1887,15 +1808,14 @@ void PageHandler::StartScreenRecording(
     return;
   }
   // Invalid sizes or frame rates would fail checks in the capture device and
-  // the encoder. VideoCaptureParams::SuggestConstraints() rounds odd dimensions
-  // down to even numbers, so dimensions below 2 would yield 0x0 constraints.
+  // the encoder.
   const int width = max_width.value_or(800);
   const int height = max_height.value_or(600);
-  if (width < 2 || height < 2 || width > media::limits::kMaxDimension ||
+  if (width <= 0 || height <= 0 || width > media::limits::kMaxDimension ||
       height > media::limits::kMaxDimension ||
       static_cast<int64_t>(width) * height > media::limits::kMaxCanvas) {
     callback->sendFailure(Response::InvalidParams(
-        base::StrCat({"maxWidth and maxHeight must be between 2 and ",
+        base::StrCat({"maxWidth and maxHeight must be between 1 and ",
                       base::NumberToString(media::limits::kMaxDimension),
                       ", and their product at most ",
                       base::NumberToString(media::limits::kMaxCanvas)})));
