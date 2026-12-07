@@ -30,6 +30,19 @@ message PolicyFreshnessEvent {
   repeated int64 policy_age_ms = 1;
 }
 
+message BrowserDmTokenRenewalEvent {
+  enum Outcome {
+    OUTCOME_UNSPECIFIED = 0;
+    SUCCESS = 1;
+    RENEW_DM_TOKEN_REQUEST_FAILED = 2;
+    POLICY_FETCH_FAILED = 3;
+    POLICY_VALIDATION_FAILED = 4;
+    POLICY_PERSISTENCE_FAILED = 5;
+    DM_TOKEN_PERSISTENCE_FAILED = 6;
+  }
+  Outcome outcome = 1;
+}
+
 message EnterpriseCompanionEvent {
   // The outcome of the operation.
   Status status = 1;
@@ -40,6 +53,7 @@ message EnterpriseCompanionEvent {
     BrowserEnrollmentEvent browser_enrollment_event = 3;
     PolicyFetchEvent policy_fetch_event = 4;
     PolicyFreshnessEvent policy_freshness_event = 5;
+    BrowserDmTokenRenewalEvent browser_dm_token_renewal_event = 6;
   }
 }
 

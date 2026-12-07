@@ -25,6 +25,7 @@
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/enterprise_companion/constants.h"
 #include "chrome/enterprise_companion/device_management_storage/dm_storage.h"
@@ -236,11 +237,29 @@ class TestTokenService
 
 class TestEventLogger : public EnterpriseCompanionEventLogger {
  public:
+  struct RenewalEvent {
+    proto::BrowserDmTokenRenewalEvent::Outcome outcome;
+    EnterpriseCompanionStatus status;
+
+    bool operator==(const RenewalEvent&) const = default;
+  };
+
   const std::vector<EnterpriseCompanionStatus>& registration_events() {
     return registration_events_;
   }
   const std::vector<EnterpriseCompanionStatus>& policy_fetch_events() {
     return policy_fetch_events_;
+  }
+  const std::vector<RenewalEvent>& browser_dm_token_renewal_events() const {
+    return browser_dm_token_renewal_events_;
+  }
+  const std::vector<RenewalEvent>& flushed_browser_dm_token_renewal_events()
+      const {
+    return flushed_browser_dm_token_renewal_events_;
+  }
+  int flush_count() const { return flush_count_; }
+  void set_on_flush(base::OnceClosure on_flush) {
+    on_flush_ = std::move(on_flush);
   }
 
   void LogRegisterPolicyAgentEvent(
@@ -258,13 +277,32 @@ class TestEventLogger : public EnterpriseCompanionEventLogger {
     std::move(callback).Run(status);
   }
 
-  void Flush(base::OnceClosure callback) override { std::move(callback).Run(); }
+  void LogBrowserDmTokenRenewalEvent(
+      base::Time start_time,
+      proto::BrowserDmTokenRenewalEvent::Outcome outcome,
+      const EnterpriseCompanionStatus& status) override {
+    EXPECT_FALSE(start_time.is_null());
+    browser_dm_token_renewal_events_.push_back({outcome, status});
+  }
+
+  void Flush(base::OnceClosure callback) override {
+    ++flush_count_;
+    flushed_browser_dm_token_renewal_events_ = browser_dm_token_renewal_events_;
+    if (on_flush_) {
+      std::move(on_flush_).Run();
+    }
+    std::move(callback).Run();
+  }
 
  private:
   ~TestEventLogger() override = default;
 
   std::vector<EnterpriseCompanionStatus> registration_events_;
   std::vector<EnterpriseCompanionStatus> policy_fetch_events_;
+  std::vector<RenewalEvent> browser_dm_token_renewal_events_;
+  std::vector<RenewalEvent> flushed_browser_dm_token_renewal_events_;
+  int flush_count_ = 0;
+  base::OnceClosure on_flush_;
 };
 
 }  // namespace
@@ -1282,7 +1320,10 @@ TEST_F(DMClientTest, TokenRenewalManagerIgnoresWhenRenewalNotRequired) {
   EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken).Times(0);
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
+  EXPECT_TRUE(test_event_logger_->browser_dm_token_renewal_events().empty());
+  EXPECT_EQ(test_event_logger_->flush_count(), 0);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerIgnoresNonBrowserPolicyTypes) {
@@ -1301,7 +1342,10 @@ TEST_F(DMClientTest, TokenRenewalManagerIgnoresNonBrowserPolicyTypes) {
   EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken).Times(0);
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
+  EXPECT_TRUE(test_event_logger_->browser_dm_token_renewal_events().empty());
+  EXPECT_EQ(test_event_logger_->flush_count(), 0);
 }
 
 TEST_F(DMClientTest,
@@ -1389,7 +1433,8 @@ TEST_F(DMClientTest,
 
   const int cached_info_reads_before =
       dm_storage_->get_cached_policy_info_call_count();
-  manager.MaybeRenewDmToken(mock_cloud_policy_client_, cached_policy_info);
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_, cached_policy_info,
+                            test_event_logger_);
   environment_.RunUntilIdle();
 
   EXPECT_EQ(dm_storage_->get_cached_policy_info_call_count(),
@@ -1401,6 +1446,11 @@ TEST_F(DMClientTest,
   ASSERT_TRUE(read_data);
   EXPECT_EQ(read_data->SerializeAsString(),
             new_policy_data.SerializeAsString());
+  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
+              ElementsAre(TestEventLogger::RenewalEvent{
+                  proto::BrowserDmTokenRenewalEvent::SUCCESS,
+                  EnterpriseCompanionStatus::Success()}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerFailsIfRenewDmTokenFails) {
@@ -1438,8 +1488,65 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfRenewDmTokenFails) {
                               mock_on_token_renewed.Get());
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
   environment_.RunUntilIdle();
+
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
+          EnterpriseCompanionStatus::FromDeviceManagementStatus(
+              policy::DM_STATUS_REQUEST_FAILED)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
+}
+
+TEST_F(DMClientTest,
+       TokenRenewalManagerFailsIfRenewDmTokenReturnsInvalidToken) {
+  enterprise_management::PolicyData policy_data;
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  mock_cloud_policy_client_->AddPolicyTypeToFetch(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"");
+  mock_cloud_policy_client_->SetPolicy(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      /*settings_entity_id=*/"", response);
+
+  EXPECT_CALL(*mock_cloud_policy_client_, RenewDmToken)
+      .WillOnce([](enterprise_management::RenewDmTokenRequest,
+                   policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        enterprise_management::RenewDmTokenResponse renew_response;
+        renew_response.set_device_management_token("invalid\r\ntoken");
+        std::move(callback).Run(policy::DM_STATUS_SUCCESS, renew_response);
+      });
+
+  base::MockCallback<
+      base::RepeatingCallback<std::unique_ptr<policy::CloudPolicyClient>()>>
+      mock_client_factory;
+  EXPECT_CALL(mock_client_factory, Run).Times(0);
+
+  base::MockCallback<TokenRenewalManager::OnTokenRenewedCallback>
+      mock_on_token_renewed;
+  EXPECT_CALL(mock_on_token_renewed, Run).Times(0);
+
+  TokenRenewalManager manager(mock_client_factory.Get(), dm_storage_,
+                              mock_policy_fetch_response_validator_.Get(),
+                              mock_on_token_renewed.Get());
+
+  manager.MaybeRenewDmToken(mock_cloud_policy_client_,
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
+
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
+          EnterpriseCompanionStatus::FromDeviceManagementStatus(
+              policy::DM_STATUS_RESPONSE_DECODING_ERROR)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchFails) {
@@ -1492,10 +1599,17 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchFails) {
       mock_on_token_renewed.Get());
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
+              ElementsAre(TestEventLogger::RenewalEvent{
+                  proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
+                  EnterpriseCompanionStatus::FromDeviceManagementStatus(
+                      policy::DM_STATUS_REQUEST_FAILED)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerFailsIfValidationFails) {
@@ -1565,10 +1679,18 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfValidationFails) {
       mock_on_token_renewed.Get());
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          proto::BrowserDmTokenRenewalEvent::POLICY_VALIDATION_FAILED,
+          EnterpriseCompanionStatus::FromCloudPolicyValidationResult(
+              policy::CloudPolicyValidatorBase::VALIDATION_BAD_SIGNATURE)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerFailsIfResponsesEmpty) {
@@ -1623,10 +1745,17 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfResponsesEmpty) {
       mock_on_token_renewed.Get());
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
+              ElementsAre(TestEventLogger::RenewalEvent{
+                  proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
+                  EnterpriseCompanionStatus::FromDeviceManagementStatus(
+                      policy::DM_STATUS_RESPONSE_DECODING_ERROR)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchReturnsDmError) {
@@ -1679,10 +1808,17 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfDedicatedFetchReturnsDmError) {
       mock_on_token_renewed.Get());
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
+              ElementsAre(TestEventLogger::RenewalEvent{
+                  proto::BrowserDmTokenRenewalEvent::POLICY_FETCH_FAILED,
+                  EnterpriseCompanionStatus::FromDeviceManagementStatus(
+                      policy::DM_STATUS_REQUEST_FAILED)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerFailsIfPersistPoliciesFails) {
@@ -1743,10 +1879,17 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfPersistPoliciesFails) {
       mock_on_token_renewed.Get());
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
+              ElementsAre(TestEventLogger::RenewalEvent{
+                  proto::BrowserDmTokenRenewalEvent::POLICY_PERSISTENCE_FAILED,
+                  EnterpriseCompanionStatus(
+                      ApplicationError::kPolicyPersistenceFailed)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest, TokenRenewalManagerFailsIfStoreDmTokenFails) {
@@ -1811,10 +1954,18 @@ TEST_F(DMClientTest, TokenRenewalManagerFailsIfStoreDmTokenFails) {
       mock_on_token_renewed.Get());
 
   manager.MaybeRenewDmToken(mock_cloud_policy_client_,
-                            device_management_storage::CachedPolicyInfo());
+                            device_management_storage::CachedPolicyInfo(),
+                            test_event_logger_);
   environment_.RunUntilIdle();
 
   EXPECT_NE(dm_storage_->GetDmToken(), kNewDmToken);
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          proto::BrowserDmTokenRenewalEvent::DM_TOKEN_PERSISTENCE_FAILED,
+          EnterpriseCompanionStatus(
+              ApplicationError::kDmTokenPersistenceFailed)}));
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
 }
 
 TEST_F(DMClientTest,
@@ -1856,6 +2007,7 @@ TEST_F(DMClientTest,
         test_event_logger_->Flush(run_loop.QuitClosure());
       }));
   run_loop.Run();
+  EXPECT_TRUE(test_event_logger_->browser_dm_token_renewal_events().empty());
 }
 
 TEST_F(DMClientTest,
@@ -1888,6 +2040,7 @@ TEST_F(DMClientTest,
         test_event_logger_->Flush(run_loop.QuitClosure());
       }));
   run_loop.Run();
+  EXPECT_TRUE(test_event_logger_->browser_dm_token_renewal_events().empty());
 }
 
 TEST_F(DMClientTest,
@@ -1922,6 +2075,12 @@ TEST_F(DMClientTest,
         test_event_logger_->Flush(run_loop.QuitClosure());
       }));
   run_loop.Run();
+  EXPECT_THAT(
+      test_event_logger_->browser_dm_token_renewal_events(),
+      ElementsAre(TestEventLogger::RenewalEvent{
+          proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED,
+          EnterpriseCompanionStatus::FromDeviceManagementStatus(
+              policy::DM_STATUS_REQUEST_FAILED)}));
 }
 
 TEST_F(DMClientTest, FetchPoliciesTokenRenewalReusesUpdatedCachedPolicyInfo) {
@@ -2063,6 +2222,136 @@ TEST_F(DMClientTest, FetchPoliciesTokenRenewalReusesUpdatedCachedPolicyInfo) {
   EXPECT_EQ(dm_storage_->GetDmToken(), kNewDmToken);
   EXPECT_TRUE(raw_replacement_client->public_key_version_valid_);
   EXPECT_EQ(raw_replacement_client->public_key_version_, kPublicKey1Version);
+  EXPECT_THAT(test_event_logger_->browser_dm_token_renewal_events(),
+              ElementsAre(TestEventLogger::RenewalEvent{
+                  proto::BrowserDmTokenRenewalEvent::SUCCESS,
+                  EnterpriseCompanionStatus::Success()}));
+}
+
+TEST_F(DMClientTest,
+       FetchPoliciesFlushesEventLoggerAfterAsyncTokenRenewalCompletes) {
+  static constexpr char kNewDmToken[] = "new-dm-token";
+  test_token_service_->StoreEnrollmentToken(kFakeEnrollmentToken);
+  test_token_service_->StoreDmToken(kFakeDMToken);
+
+  auto initial_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  initial_client->dm_token_ = kFakeDMToken;
+  MockCloudPolicyClient* raw_initial_client = initial_client.get();
+
+  auto dedicated_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_dedicated_client = dedicated_client.get();
+
+  auto replacement_client =
+      std::make_unique<MockCloudPolicyClient>(&fake_device_management_service_);
+  MockCloudPolicyClient* raw_replacement_client = replacement_client.get();
+
+  EXPECT_CALL(*raw_initial_client,
+              SetupRegistration(kFakeDMToken, kFakeDeviceId, _));
+
+  base::MockCallback<CloudPolicyClientProvider> mock_client_provider;
+  EXPECT_CALL(mock_client_provider, Run(_))
+      .WillOnce([client = std::move(initial_client)](
+                    policy::DeviceManagementService*) mutable {
+        return std::move(client);
+      })
+      .WillOnce([client = std::move(dedicated_client)](
+                    policy::DeviceManagementService*) mutable {
+        return std::move(client);
+      })
+      .WillOnce([client = std::move(replacement_client)](
+                    policy::DeviceManagementService*) mutable {
+        return std::move(client);
+      });
+
+  std::unique_ptr<DMClient> dm_client =
+      CreateDMClient(mock_client_provider.Get(), dm_storage_,
+                     mock_policy_fetch_response_validator_.Get(),
+                     CreateDeviceManagementServiceConfig(),
+                     /*task_timeout=*/base::Milliseconds(250),
+                     std::make_unique<TestFailedEnrollmentTokenService>());
+
+  enterprise_management::PolicyData policy_data;
+  policy_data.set_policy_type(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  policy_data.set_policy_value(kPolicyValue1);
+  policy_data.mutable_client_action_required()->set_renew_dm_token(true);
+  enterprise_management::PolicyFetchResponse response;
+  response.set_policy_data(policy_data.SerializeAsString());
+
+  enterprise_management::PolicyData renewed_policy_data;
+  renewed_policy_data.set_policy_type(
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  renewed_policy_data.set_policy_value(kPolicyValue2);
+  enterprise_management::PolicyFetchResponse renewed_response;
+  renewed_response.set_policy_data(renewed_policy_data.SerializeAsString());
+
+  EXPECT_CALL(*raw_initial_client, FetchPolicy(PolicyFetchReason::kTest))
+      .WillOnce([raw_initial_client, response] {
+        raw_initial_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+            /*settings_entity_id=*/"", response);
+        raw_initial_client->NotifyPolicyFetched();
+      });
+
+  policy::CloudPolicyClient::RenewDmTokenCallback pending_renew_callback;
+  EXPECT_CALL(*raw_initial_client, RenewDmToken)
+      .WillOnce([&pending_renew_callback](
+                    enterprise_management::RenewDmTokenRequest,
+                    policy::CloudPolicyClient::RenewDmTokenCallback callback) {
+        pending_renew_callback = std::move(callback);
+      });
+
+  EXPECT_CALL(*raw_dedicated_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+  EXPECT_CALL(*raw_dedicated_client,
+              FetchPolicy(PolicyFetchReason::kDmTokenRenewal))
+      .WillOnce([raw_dedicated_client, renewed_response] {
+        raw_dedicated_client->SetStatus(policy::DM_STATUS_SUCCESS);
+        raw_dedicated_client->SetPolicy(
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType, "",
+            renewed_response);
+        raw_dedicated_client->NotifyPolicyFetched();
+      });
+
+  EXPECT_CALL(*raw_replacement_client,
+              SetupRegistration(kNewDmToken, kFakeDeviceId, _));
+
+  SetMockPolicyFetchResponseValidatorResult(
+      policy::CloudPolicyValidatorBase::VALIDATION_OK);
+
+  base::test::TestFuture<EnterpriseCompanionStatus> fetch_status;
+  dm_client->FetchPolicies(
+      PolicyFetchReason::kTest, test_event_logger_,
+      fetch_status.GetCallback<const EnterpriseCompanionStatus&>());
+  ASSERT_TRUE(fetch_status.Get().ok());
+
+  // Mirror `EnterpriseCompanionServiceImpl::OnRegistrationCompleted`, which
+  // flushes the event logger as soon as `FetchPolicies` finishes — before
+  // async token renewal completes.
+  base::test::TestFuture<void> initial_flush_done;
+  test_event_logger_->Flush(initial_flush_done.GetCallback());
+  ASSERT_TRUE(initial_flush_done.Wait());
+  EXPECT_EQ(test_event_logger_->flush_count(), 1);
+  EXPECT_TRUE(test_event_logger_->browser_dm_token_renewal_events().empty());
+  ASSERT_TRUE(pending_renew_callback);
+
+  base::test::TestFuture<void> renewal_flushed;
+  test_event_logger_->set_on_flush(renewal_flushed.GetCallback());
+
+  enterprise_management::RenewDmTokenResponse renew_response;
+  renew_response.set_device_management_token(kNewDmToken);
+  std::move(pending_renew_callback)
+      .Run(policy::DM_STATUS_SUCCESS, renew_response);
+
+  ASSERT_TRUE(renewal_flushed.Wait());
+  EXPECT_EQ(test_event_logger_->flush_count(), 2);
+  EXPECT_THAT(test_event_logger_->flushed_browser_dm_token_renewal_events(),
+              ElementsAre(TestEventLogger::RenewalEvent{
+                  proto::BrowserDmTokenRenewalEvent::SUCCESS,
+                  EnterpriseCompanionStatus::Success()}));
+  EXPECT_EQ(dm_storage_->GetDmToken(), kNewDmToken);
 }
 
 }  // namespace enterprise_companion

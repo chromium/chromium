@@ -16,6 +16,7 @@
 #include "chrome/enterprise_companion/dm_client.h"
 #include "chrome/enterprise_companion/enterprise_companion_status.h"
 #include "chrome/enterprise_companion/event_logger.h"
+#include "chrome/enterprise_companion/proto/enterprise_companion_event.pb.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/policy_types.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -53,6 +54,10 @@ class MockLogger final : public EnterpriseCompanionEventLogger {
                            const EnterpriseCompanionStatus& status) override {
     std::move(callback).Run(status);
   }
+  void LogBrowserDmTokenRenewalEvent(
+      base::Time start_time,
+      proto::BrowserDmTokenRenewalEvent::Outcome outcome,
+      const EnterpriseCompanionStatus& status) override {}
   void Flush(base::OnceClosure callback) override { std::move(callback).Run(); }
 
  protected:

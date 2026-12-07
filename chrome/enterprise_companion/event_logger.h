@@ -19,6 +19,7 @@
 #include "base/time/default_clock.h"
 #include "base/time/time.h"
 #include "chrome/enterprise_companion/enterprise_companion_status.h"
+#include "chrome/enterprise_companion/proto/enterprise_companion_event.pb.h"
 #include "chrome/enterprise_companion/telemetry_logger/proto/log_request.pb.h"
 #include "chrome/enterprise_companion/telemetry_logger/telemetry_logger.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -30,10 +31,6 @@ namespace enterprise_companion {
 
 extern const char kLoggingCookieName[];
 extern const char kLoggingCookieDefaultValue[];
-
-namespace proto {
-class EnterpriseCompanionEvent;
-}
 
 using EventTelemetryLogger =
     telemetry_logger::TelemetryLogger<proto::EnterpriseCompanionEvent>;
@@ -74,6 +71,10 @@ class EnterpriseCompanionEventLogger
   virtual void LogPolicyFetchEvent(base::Time start_time,
                                    StatusCallback callback,
                                    const EnterpriseCompanionStatus& status) = 0;
+  virtual void LogBrowserDmTokenRenewalEvent(
+      base::Time start_time,
+      proto::BrowserDmTokenRenewalEvent::Outcome outcome,
+      const EnterpriseCompanionStatus& status) = 0;
   virtual void Flush(base::OnceClosure callback) = 0;
 
  protected:

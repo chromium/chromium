@@ -441,6 +441,18 @@ class EnterpriseCompanionEventLoggerImpl
     impl_->Log(event);
     std::move(callback).Run(status);
   }
+  void LogBrowserDmTokenRenewalEvent(
+      base::Time start_time,
+      proto::BrowserDmTokenRenewalEvent::Outcome outcome,
+      const EnterpriseCompanionStatus& status) override {
+    VLOG(2) << __func__ << ": outcome=" << outcome
+            << ", status=" << status.description();
+    proto::EnterpriseCompanionEvent event;
+    *event.mutable_status() = ToProtoStatus(status);
+    event.set_duration_ms((base::Time::Now() - start_time).InMilliseconds());
+    event.mutable_browser_dm_token_renewal_event()->set_outcome(outcome);
+    impl_->Log(event);
+  }
   void Flush(base::OnceClosure callback) override {
     return impl_->Flush(std::move(callback));
   }

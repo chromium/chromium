@@ -387,6 +387,7 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
     }
 
     SetPendingCallback(std::move(callback));
+    event_logger_ = std::move(event_logger);
     UpdateCachedPolicyInfo();
     cloud_policy_client_->FetchPolicy(reason);
   }
@@ -398,6 +399,8 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
 
     StatusCallback callback =
         pending_callback_ ? std::move(pending_callback_) : base::DoNothing();
+    scoped_refptr<EnterpriseCompanionEventLogger> event_logger =
+        std::move(event_logger_);
 
     PolicyFetchResponseProcessor::Result result =
         policy_fetch_response_processor_.Process(
@@ -438,7 +441,8 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
       // renewal.
       UpdateCachedPolicyInfoFromPolicies(result.persisted_policies);
       token_renewal_manager_->MaybeRenewDmToken(cloud_policy_client_.get(),
-                                                *cached_policy_info_);
+                                                *cached_policy_info_,
+                                                std::move(event_logger));
     }
 
     std::move(callback).Run(EnterpriseCompanionStatus::Success());
@@ -606,6 +610,7 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
   PolicyFetchResponseProcessor policy_fetch_response_processor_;
   ClientDataDelegate client_data_delegate_;
   StatusCallback pending_callback_;
+  scoped_refptr<EnterpriseCompanionEventLogger> event_logger_;
   base::OneShotTimer task_timer_;
   std::unique_ptr<device_management_storage::CachedPolicyInfo>
       cached_policy_info_;
