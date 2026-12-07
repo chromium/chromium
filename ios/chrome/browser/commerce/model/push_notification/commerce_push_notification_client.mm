@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/commerce/model/push_notification/commerce_push_notification_client.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/base64.h"
 #import "base/check.h"
 #import "base/functional/callback.h"
@@ -45,6 +46,12 @@ NSString* const kVisitSiteTitle = @"Visit site";
 NSString* const kUntrackPriceIdentifier = @"untrack_price";
 // Text for option 'Untrack price' when long pressing notification.
 NSString* const kUntrackPriceTitle = @"Untrack price";
+
+// Returns the serialized payload from `user_info`, or nil if it is missing or
+// not a string.
+NSString* GetSerializedPayload(NSDictionary* user_info) {
+  return base::apple::ObjCCast<NSString>(user_info[kSerializedPayloadKey]);
+}
 
 }  // namespace
 
@@ -88,8 +95,8 @@ CommercePushNotificationClient::ParseHintNotificationPayload(
 bool CommercePushNotificationClient::CanHandleNotification(
     UNNotification* notification) {
   NSDictionary* user_info = notification.request.content.userInfo;
-  return ParseHintNotificationPayload(
-             [user_info objectForKey:kSerializedPayloadKey]) != nullptr;
+  return ParseHintNotificationPayload(GetSerializedPayload(user_info)) !=
+         nullptr;
 }
 
 bool CommercePushNotificationClient::HandleNotificationInteraction(
@@ -120,8 +127,8 @@ CommercePushNotificationClient::HandleNotificationReception(
   }
 
   std::unique_ptr<optimization_guide::proto::HintNotificationPayload>
-      hint_notification_payload = ParseHintNotificationPayload(
-          [notification objectForKey:kSerializedPayloadKey]);
+      hint_notification_payload =
+          ParseHintNotificationPayload(GetSerializedPayload(notification));
 
   if (hint_notification_payload) {
     base::RecordAction(base::UserMetricsAction(
@@ -178,7 +185,7 @@ bool CommercePushNotificationClient::HandleNotificationInteraction(
   std::unique_ptr<optimization_guide::proto::HintNotificationPayload>
       hint_notification_payload =
           CommercePushNotificationClient::ParseHintNotificationPayload(
-              [user_info objectForKey:kSerializedPayloadKey]);
+              GetSerializedPayload(user_info));
   if (!hint_notification_payload) {
     std::move(completion).Run();
     return false;

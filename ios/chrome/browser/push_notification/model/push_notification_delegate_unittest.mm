@@ -678,3 +678,54 @@ TEST_F(PushNotificationDelegateTest,
   EXPECT_OCMOCK_VERIFY(mock_scene_handler);
   EXPECT_OCMOCK_VERIFY(mock_settings_handler);
 }
+
+// Tests that wrong-typed profile name, Gaia ID, and Chime routing fields don't
+// crash and don't request a profile switch.
+TEST_F(PushNotificationDelegateTest,
+       HandleNotificationResponseWithWrongTypedRoutingFields) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kContentPushNotifications);
+
+  FakeChangeProfileCommands* fake_handler =
+      [[FakeChangeProfileCommands alloc] init];
+  [app_state_.appCommandDispatcher
+      startDispatchingToTarget:fake_handler
+                   forProtocol:@protocol(ChangeProfileCommands)];
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  CreateBrowser();
+  SimulateAppStateFinal();
+  SimulateProfileStateFinal();
+
+  id mock_delegate = OCMPartialMock(delegate_);
+  OCMStub([mock_delegate foregroundActiveScene]).andReturn(scene_state_);
+
+  NSArray<NSDictionary*>* payloads = @[
+    @{@"originating_profile_name" : @42},
+    @{@"SenderGaiaId" : @[ @"12345" ]},
+    @{@"SenderGaiaId" : [NSNull null], @"$" : @"not_a_dictionary"},
+  ];
+  for (NSDictionary* payload in payloads) {
+    UNMutableNotificationContent* content =
+        [[UNMutableNotificationContent alloc] init];
+    content.userInfo = payload;
+    UNNotificationRequest* request =
+        [UNNotificationRequest requestWithIdentifier:@"identifier"
+                                             content:content
+                                             trigger:nil];
+    id mock_response = OCMClassMock([UNNotificationResponse class]);
+    id mock_notification = OCMClassMock([UNNotification class]);
+    OCMStub([mock_response notification]).andReturn(mock_notification);
+    OCMStub([mock_notification request]).andReturn(request);
+
+    [mock_delegate userNotificationCenter:user_notification_center_
+           didReceiveNotificationResponse:mock_response
+                    withCompletionHandler:^{
+                    }];
+    EXPECT_FALSE(fake_handler.lastChangeProfileParams.has_value())
+        << base::SysNSStringToUTF8(payload.description);
+  }
+
+  [fake_handler shutdown];
+  [mock_delegate stopMocking];
+}

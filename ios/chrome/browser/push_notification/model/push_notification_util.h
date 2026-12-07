@@ -30,6 +30,20 @@ enum class SettingsAuthorizationStatus {
   INVALID,
   kMaxValue = INVALID
 };
+
+// Returns the integer stored under `key` in a push notification payload. Push
+// payloads are untyped and may carry integers as either `NSNumber` or
+// `NSString`, so both are accepted; non-numeric strings yield 0, matching
+// `-intValue`. Returns `std::nullopt` if `key` is missing or its value has any
+// other type.
+std::optional<int> GetIntFromPayload(NSDictionary* user_info, NSString* key);
+
+// Returns the client id stored under `kPushNotificationClientIdKey` in a push
+// notification payload, or `std::nullopt` if it is missing, wrong-typed, or not
+// a known `PushNotificationClientId`.
+std::optional<PushNotificationClientId> GetClientIdFromPayload(
+    NSDictionary* user_info);
+
 }  // namespace push_notification
 
 // This collection of class functions' purpose is to encapsulate the push
@@ -102,7 +116,8 @@ enum class SettingsAuthorizationStatus {
     getNotificationSettingsStatusFrom:(UNAuthorizationStatus)status;
 
 // This function maps a chime client id from a payload (`userInfo`) to a single
-// PushNotificationClient.
+// PushNotificationClient. Returns `std::nullopt` if the chime client id is
+// missing, malformed, or unknown.
 + (std::optional<PushNotificationClientId>)
     mapToPushNotificationClientIdFromUserInfo:
         (NSDictionary<NSString*, id>*)userInfo;

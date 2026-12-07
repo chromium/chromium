@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/push_notification/model/push_notification_util.h"
 
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_util+testing.h"
@@ -116,4 +117,72 @@ TEST_F(PushNotificationUtilTest, mappingUnstableClientIds) {
   ASSERT_EQ([PushNotificationUtil
                 mapToPushNotificationClientIdFromUserInfo:testPayload],
             PushNotificationClientId::kContent);
+}
+
+// Tests that malformed or wrong-typed chime client ids map to no client instead
+// of crashing.
+TEST_F(PushNotificationUtilTest, mappingMalformedClientIds) {
+  NSArray<NSDictionary<NSString*, id>*>* malformed_payloads = @[
+    @{},
+    @{@"$" : @"not_a_dictionary"},
+    @{@"$" : @[ @"not_a_dictionary" ]},
+    @{@"$" : @{}},
+    @{@"$" : @{@"n" : @42}},
+    @{@"$" : @{@"n" : [NSNull null]}},
+    @{@"$" : @{@"n" : @""}},
+    @{@"$" : @{@"n" : @"content_push_notify"}},
+    @{@"$" : @{@"n" : @"a:unknown_client:RANDOM_ID"}},
+  ];
+  for (NSDictionary<NSString*, id>* payload in malformed_payloads) {
+    EXPECT_EQ([PushNotificationUtil
+                  mapToPushNotificationClientIdFromUserInfo:payload],
+              std::nullopt)
+        << base::SysNSStringToUTF8(payload.description);
+  }
+}
+
+// Tests that `GetIntFromPayload` accepts `NSNumber` and `NSString` values and
+// rejects missing or other-typed values.
+TEST_F(PushNotificationUtilTest, GetIntFromPayload) {
+  NSDictionary* payload = @{
+    @"number" : @6,
+    @"string" : @"6",
+    @"null" : [NSNull null],
+    @"array" : @[ @6 ],
+    @"dictionary" : @{@"key" : @6},
+  };
+  EXPECT_EQ(push_notification::GetIntFromPayload(payload, @"number"), 6);
+  EXPECT_EQ(push_notification::GetIntFromPayload(payload, @"string"), 6);
+  EXPECT_EQ(push_notification::GetIntFromPayload(payload, @"missing"),
+            std::nullopt);
+  EXPECT_EQ(push_notification::GetIntFromPayload(payload, @"null"),
+            std::nullopt);
+  EXPECT_EQ(push_notification::GetIntFromPayload(payload, @"array"),
+            std::nullopt);
+  EXPECT_EQ(push_notification::GetIntFromPayload(payload, @"dictionary"),
+            std::nullopt);
+}
+
+// Tests that `GetClientIdFromPayload` returns known client ids and rejects
+// missing, non-numeric, and out-of-range values.
+TEST_F(PushNotificationUtilTest, GetClientIdFromPayload) {
+  EXPECT_EQ(push_notification::GetClientIdFromPayload(
+                @{@"push_notification_client_id" : @6}),
+            PushNotificationClientId::kSendTab);
+  EXPECT_EQ(push_notification::GetClientIdFromPayload(
+                @{@"push_notification_client_id" : @"8"}),
+            PushNotificationClientId::kCrossPlatformPromos);
+
+  NSArray* invalid_values = @[
+    @0,
+    @(static_cast<int>(PushNotificationClientId::kMaxValue) + 1),
+    @"not_a_number",
+  ];
+  for (id value in invalid_values) {
+    EXPECT_EQ(push_notification::GetClientIdFromPayload(
+                  @{@"push_notification_client_id" : value}),
+              std::nullopt)
+        << base::SysNSStringToUTF8([value description]);
+  }
+  EXPECT_EQ(push_notification::GetClientIdFromPayload(@{}), std::nullopt);
 }

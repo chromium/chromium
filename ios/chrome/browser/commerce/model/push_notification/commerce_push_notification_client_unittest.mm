@@ -466,3 +466,24 @@ TEST_F(CommercePushNotificationClientTest, TestBackgroundFallback) {
   // Background browser not used.
   EXPECT_EQ(nullptr, GetSceneLevelForegroundActiveBrowser());
 }
+
+// Tests that a wrong-typed serialized payload is ignored instead of crashing.
+TEST_F(CommercePushNotificationClientTest, TestWrongTypedSerializedPayload) {
+  OCMReject([application_handler_ openURLInNewTab:[OCMArg any]]);
+
+  NSArray* payload_values = @[ @42, [NSNull null], @[ @"payload" ] ];
+  for (id value in payload_values) {
+    NSDictionary* user_info = @{kSerializedPayloadKey : value};
+    EXPECT_EQ(commerce_push_notification_client_->HandleNotificationReception(
+                  user_info),
+              std::nullopt)
+        << base::SysNSStringToUTF8([value description]);
+    __block bool completion_called = false;
+    HandleNotificationInteraction(kVisitSiteActionId, user_info,
+                                  base::BindOnce(^{
+                                    completion_called = true;
+                                  }));
+    EXPECT_TRUE(completion_called)
+        << base::SysNSStringToUTF8([value description]);
+  }
+}

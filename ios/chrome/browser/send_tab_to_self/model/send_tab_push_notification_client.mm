@@ -61,8 +61,8 @@ SendTabPushNotificationClient::GetNotificationType(
 bool SendTabPushNotificationClient::CanHandleNotification(
     UNNotification* notification) {
   NSDictionary* user_info = notification.request.content.userInfo;
-  return [user_info[kPushNotificationClientIdKey] intValue] ==
-         static_cast<int>(PushNotificationClientId::kSendTab);
+  return push_notification::GetClientIdFromPayload(user_info) ==
+         PushNotificationClientId::kSendTab;
 }
 
 bool SendTabPushNotificationClient::HandleNotificationInteraction(
@@ -76,12 +76,14 @@ bool SendTabPushNotificationClient::HandleNotificationInteraction(
 
   // Load URL in a new tab and mark the corresponding SendTabToSelfEntry as
   // opened.
-  GURL url(base::SysNSStringToUTF8(user_info[kUrlKey]));
+  GURL url(base::SysNSStringToUTF8(
+      base::apple::ObjCCast<NSString>(user_info[kUrlKey])));
   if (!send_tab_to_self::SendTabToSelfEntry::IsValidUrl(url)) {
     return false;
   }
 
-  std::string identifier = base::SysNSStringToUTF8(user_info[kIdentifierKey]);
+  std::string identifier = base::SysNSStringToUTF8(
+      base::apple::ObjCCast<NSString>(user_info[kIdentifierKey]));
   if (base::CallbackListSubscription subscription =
           ExecuteActionWhenBrowserReady(base::BindOnce(
               &SendTabPushNotificationClient::LoadSendTabUrlInNewTab,

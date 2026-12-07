@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_service_factory.h"
 #import "ios/chrome/browser/push_notification/model/constants.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_client_id.h"
+#import "ios/chrome/browser/push_notification/model/push_notification_util.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ui/base/l10n/l10n_util.h"
 
@@ -36,13 +37,34 @@ CrossPlatformPromosNotificationClient::CrossPlatformPromosNotificationClient(
 
 namespace {
 
+// Returns the promo type from `user_info`, or `std::nullopt` if it is missing,
+// out of range (e.g. sent by a newer desktop client), or not supported for push
+// notifications.
 std::optional<desktop_to_mobile_promos::PromoType> ParsePromoType(
     NSDictionary* user_info) {
-  int value = [user_info[kDesktopToMobilePromoTypeKey] intValue];
-  if (value <= 0) {
+  std::optional<int> value = push_notification::GetIntFromPayload(
+      user_info, kDesktopToMobilePromoTypeKey);
+  if (!value.has_value() ||
+      *value <
+          static_cast<int>(desktop_to_mobile_promos::PromoType::kPassword) ||
+      *value >
+          static_cast<int>(desktop_to_mobile_promos::PromoType::kMaxValue)) {
     return std::nullopt;
   }
-  return static_cast<desktop_to_mobile_promos::PromoType>(value);
+
+  auto promo_type = static_cast<desktop_to_mobile_promos::PromoType>(*value);
+  switch (promo_type) {
+    case desktop_to_mobile_promos::PromoType::kAddress:
+    case desktop_to_mobile_promos::PromoType::kPayment:
+      return std::nullopt;
+    case desktop_to_mobile_promos::PromoType::kPassword:
+    case desktop_to_mobile_promos::PromoType::kEnhancedBrowsing:
+    case desktop_to_mobile_promos::PromoType::kLens:
+    case desktop_to_mobile_promos::PromoType::kTabGroups:
+    case desktop_to_mobile_promos::PromoType::kPriceTracking:
+    case desktop_to_mobile_promos::PromoType::kSafety:
+      return promo_type;
+  }
 }
 
 }  // namespace
@@ -53,15 +75,15 @@ CrossPlatformPromosNotificationClient::
 bool CrossPlatformPromosNotificationClient::CanHandleNotification(
     UNNotification* notification) {
   NSDictionary* user_info = notification.request.content.userInfo;
-  return [user_info[kPushNotificationClientIdKey] intValue] ==
-         static_cast<int>(PushNotificationClientId::kCrossPlatformPromos);
+  return push_notification::GetClientIdFromPayload(user_info) ==
+         PushNotificationClientId::kCrossPlatformPromos;
 }
 
 std::optional<UIBackgroundFetchResult>
 CrossPlatformPromosNotificationClient::HandleNotificationReception(
     NSDictionary<NSString*, id>* user_info) {
-  if ([user_info[kPushNotificationClientIdKey] intValue] ==
-      static_cast<int>(PushNotificationClientId::kCrossPlatformPromos)) {
+  if (push_notification::GetClientIdFromPayload(user_info) ==
+      PushNotificationClientId::kCrossPlatformPromos) {
     return UIBackgroundFetchResultNoData;
   }
   return std::nullopt;

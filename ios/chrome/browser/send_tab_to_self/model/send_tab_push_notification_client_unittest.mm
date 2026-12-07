@@ -84,6 +84,22 @@ class SendTabPushNotificationClientTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
+  // Returns a mock UNNotificationResponse whose payload is `payload` verbatim.
+  id MockResponseWithPayload(NSDictionary* payload) {
+    UNMutableNotificationContent* content =
+        [[UNMutableNotificationContent alloc] init];
+    content.userInfo = payload;
+    UNNotificationRequest* request =
+        [UNNotificationRequest requestWithIdentifier:@""
+                                             content:content
+                                             trigger:nil];
+    mock_notification_ = OCMClassMock([UNNotification class]);
+    OCMStub([mock_notification_ request]).andReturn(request);
+    mock_response_ = OCMClassMock([UNNotificationResponse class]);
+    OCMStub([mock_response_ notification]).andReturn(mock_notification_);
+    return mock_response_;
+  }
+
   // Returns a mock UNNotificationResponse.
   id MockRequestResponse(bool is_send_tab_notification,
                          const std::string& guid = "",
@@ -373,4 +389,41 @@ TEST_F(SendTabPushNotificationClientTest,
   EXPECT_EQ(user_action_tester.GetActionCount(
                 "IOS.Notifications.SendTab.Interaction"),
             0);
+}
+
+// Tests that notification interactions with wrong-typed URL values are rejected
+// instead of crashing.
+TEST_F(SendTabPushNotificationClientTest,
+       TestNotificationInteraction_WrongTypedUrl) {
+  OCMReject([application_handler_ openURLInNewTab:[OCMArg any]]);
+
+  NSArray<NSDictionary*>* payloads = @[
+    @{@"push_notification_client_id" : @"6",
+      @"url" : @42},
+    @{@"push_notification_client_id" : @"6", @"url" : [NSNull null]},
+    @{@"push_notification_client_id" : @"6",
+      @"url" : @[ kTestUrl ]},
+  ];
+  for (NSDictionary* payload in payloads) {
+    EXPECT_FALSE(client_->HandleNotificationInteraction(
+        MockResponseWithPayload(payload)))
+        << base::SysNSStringToUTF8(payload.description);
+  }
+}
+
+// Tests that a wrong-typed identifier is treated as missing and the URL still
+// opens.
+TEST_F(SendTabPushNotificationClientTest,
+       TestNotificationInteraction_WrongTypedIdentifier) {
+  OCMExpect([application_handler_
+      openURLInNewTab:[OCMArg checkWithBlock:^(OpenNewTabCommand* command) {
+        EXPECT_EQ(GURL(base::SysNSStringToUTF8(kTestUrl)), command.URL);
+        EXPECT_FALSE(command.sendTabToSelfEntryGUID);
+        return YES;
+      }]]);
+  EXPECT_TRUE(client_->HandleNotificationInteraction(MockResponseWithPayload(@{
+    @"push_notification_client_id" : @"6",
+    @"url" : kTestUrl,
+    @"SendTabGuid" : @42,
+  })));
 }

@@ -237,7 +237,9 @@ std::string GetProfileNameFromUserInfo(NSDictionary* user_info) {
     return "";
   }
 
-  NSString* profile_name_ns = user_info[kOriginatingProfileNameKey];
+  // A wrong-typed Profile name is ignored, falling back to the Gaia ID lookup.
+  NSString* profile_name_ns =
+      base::apple::ObjCCast<NSString>(user_info[kOriginatingProfileNameKey]);
 
   if (profile_name_ns) {
     if (profile_name_ns.length == 0) {
@@ -265,11 +267,13 @@ std::string GetProfileNameFromUserInfo(NSDictionary* user_info) {
     return profile_name;
   }
 
-  NSString* gaia_id_ns = user_info[kOriginatingGaiaIDKey];
+  NSString* gaia_id_ns =
+      base::apple::ObjCCast<NSString>(user_info[kOriginatingGaiaIDKey]);
   // TODO(crbug.com/524713899): Rely on this Chime payload key for all Chime
   // notifications, not just Content Push Notifications.
   if (!gaia_id_ns.length && IsContentPushNotificationsEnabled()) {
-    NSDictionary* chime_payload = user_info[kSerializedChimePayloadKey];
+    NSDictionary* chime_payload = base::apple::ObjCCast<NSDictionary>(
+        user_info[kSerializedChimePayloadKey]);
     if (chime_payload) {
       id user_id_obj = chime_payload[kChimeNotificationGaiaIDKey];
       if (user_id_obj) {
@@ -855,8 +859,8 @@ bool IsSceneReady(SceneState* scene_state) {
                                    (void (^)(UNNotificationPresentationOptions
                                                  options))completionHandler {
   if (completionHandler) {
-    BOOL isSendTab = ([userInfo[kPushNotificationClientIdKey] intValue] ==
-                      static_cast<int>(PushNotificationClientId::kSendTab));
+    BOOL isSendTab = (push_notification::GetClientIdFromPayload(userInfo) ==
+                      PushNotificationClientId::kSendTab);
     BOOL isForeground = (self.foregroundActiveScene != nil);
 
     UNNotificationPresentationOptions presentationOptions =
