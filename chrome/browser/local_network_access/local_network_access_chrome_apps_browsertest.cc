@@ -43,7 +43,6 @@
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "extensions/browser/guest_view/web_view/web_view_permission_helper.h"
 #include "extensions/common/extension.h"
-#include "extensions/common/features/simple_feature.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -191,51 +190,24 @@ class ChromeAppWebViewLocalNetworkAccessBrowserTest
   }
 
   content::WebContents* InstallAndLaunchChromeAppWithIframe(
-      bool allow_remote_csp,
       bool allow_lna_permissions_policy_attr) {
     base::ScopedAllowBlockingForTesting allow_blocking;
-
-    // Base64 encoding of "whitelist me", corresponding to extension ID
-    // "ahplfneplbnjcflhdgkkjeiglkkfeelb". Required if we want to set
-    // "app.content_security_policy" in a Platform App manifest, because
-    // standard Chrome Apps disallow custom CSP and enforce
-    // `frame-src 'self' blob: filesystem: data:`.
-    std::optional<extensions::SimpleFeature::ScopedThreadUnsafeAllowlistForTest>
-        csp_allowlist;
-    std::string manifest;
-    if (allow_remote_csp) {
-      csp_allowlist.emplace("ahplfneplbnjcflhdgkkjeiglkkfeelb");
-      manifest = R"({
-        "name": "Iframe LNA test",
-        "version": "1.0",
-        "manifest_version": 2,
-        "key": "d2hpdGVsaXN0IG1l",
-        "app": {
-          "background": {
-            "scripts": ["background.js"]
-          },
-          "content_security_policy": "default-src 'self'; script-src 'self'; connect-src *; frame-src https://a.com:* 'self';"
-        }
-      })";
-    } else {
-      manifest = R"({
-        "name": "Iframe LNA test",
-        "version": "1.0",
-        "manifest_version": 2,
-        "app": {
-          "background": {
-            "scripts": ["background.js"]
-          }
-        }
-      })";
-    }
 
     ExtensionTestMessageListener listener_launched("Launched");
 
     extensions::ChromeTestExtensionLoader extension_loader(GetProfile());
     extension_loader.set_pack_extension(false);
 
-    extension_dir_.WriteManifest(manifest);
+    extension_dir_.WriteManifest(R"({
+      "name": "Iframe LNA test",
+      "version": "1.0",
+      "manifest_version": 2,
+      "app": {
+        "background": {
+          "scripts": ["background.js"]
+        }
+      }
+    })");
 
     extension_dir_.WriteFile(FILE_PATH_LITERAL("background.js"), R"(
       chrome.app.runtime.onLaunched.addListener(function() {
@@ -624,6 +596,66 @@ IN_PROC_BROWSER_TEST_F(ChromeAppWebViewLocalNetworkAccessBrowserTest,
   EXPECT_EQ("granted", QueryPermission(with_allow_rfh, "loopback-network"));
 }
 
+// Tests same-origin iframes inside a Chrome App <webview>: they are denied by
+// default like the guest's top-level frame, and once policy allows the guest's
+// top-level origin they are allowed without Permissions-Policy delegation
+// (`allow` attribute).
+IN_PROC_BROWSER_TEST_F(ChromeAppWebViewLocalNetworkAccessBrowserTest,
+                       WebViewSameOriginIframeFollowsGuestPolicy) {
+  GURL guest_url = https_public_server().GetURL("a.com", kNoFaviconPath);
+  std::string guest_origin = url::Origin::Create(guest_url).Serialize();
+
+  content::WebContents* app_web_contents =
+      InstallAndLaunchChromeAppWithWebView();
+  ASSERT_TRUE(app_web_contents);
+  content::RenderFrameHost* guest_rfh =
+      NavigateWebViewAndGetGuestFrame(app_web_contents, guest_url);
+  ASSERT_TRUE(guest_rfh);
+
+  ASSERT_TRUE(content::ExecJs(guest_rfh, content::JsReplace(R"(
+    new Promise((resolve) => {
+      const iframe = document.createElement('iframe');
+      iframe.src = $1;
+      iframe.onload = resolve;
+      document.body.appendChild(iframe);
+    });
+  )",
+                                                            guest_url)));
+  content::RenderFrameHost* iframe_rfh = content::ChildFrameAt(guest_rfh, 0);
+  ASSERT_TRUE(iframe_rfh);
+  ASSERT_EQ(guest_url, iframe_rfh->GetLastCommittedURL());
+  ASSERT_EQ(guest_rfh->GetLastCommittedOrigin(),
+            iframe_rfh->GetLastCommittedOrigin());
+
+  GURL loopback_url = https_server().GetURL("b.com", kLnaPath);
+  GURL local_url = https_local_server().GetURL("b.com", kLnaPath);
+
+  EXPECT_FALSE(content::ExecJs(
+      iframe_rfh, content::JsReplace("fetch($1).then(response => response.ok)",
+                                     loopback_url)));
+  EXPECT_FALSE(content::ExecJs(
+      iframe_rfh, content::JsReplace("fetch($1).then(response => response.ok)",
+                                     local_url)));
+  EXPECT_EQ("denied", QueryPermission(iframe_rfh, "local-network"));
+  EXPECT_EQ("denied", QueryPermission(iframe_rfh, "loopback-network"));
+
+  policy::PolicyMap policies;
+  SetPolicy(&policies, policy::key::kLocalNetworkAccessAllowedForUrls,
+            MakeUrlList({guest_origin}));
+  UpdateProviderPolicy(policies);
+
+  EXPECT_EQ(true, content::EvalJs(iframe_rfh,
+                                  content::JsReplace(
+                                      "fetch($1).then(response => response.ok)",
+                                      loopback_url)));
+  EXPECT_EQ(true, content::EvalJs(iframe_rfh,
+                                  content::JsReplace(
+                                      "fetch($1).then(response => response.ok)",
+                                      local_url)));
+  EXPECT_EQ("granted", QueryPermission(iframe_rfh, "local-network"));
+  EXPECT_EQ("granted", QueryPermission(iframe_rfh, "loopback-network"));
+}
+
 // Tests that dynamic policy updates fire PermissionStatus.onchange inside a
 // Chrome App <webview> and that DedicatedWorkers inside <webview> also honor
 // enterprise policies.
@@ -842,7 +874,6 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(ChromeAppWebViewLocalNetworkAccessBrowserTest,
                        IframeRemoteUrlBlockedByDefaultCspInStandardChromeApp) {
   content::WebContents* app_web_contents = InstallAndLaunchChromeAppWithIframe(
-      /*allow_remote_csp=*/false,
       /*allow_lna_permissions_policy_attr=*/true);
   ASSERT_TRUE(app_web_contents);
 
@@ -851,91 +882,6 @@ IN_PROC_BROWSER_TEST_F(ChromeAppWebViewLocalNetworkAccessBrowserTest,
       NavigateIframeAndGetFrame(app_web_contents, iframe_url);
   ASSERT_TRUE(iframe_rfh);
   EXPECT_TRUE(iframe_rfh->IsErrorDocument());
-}
-
-// Tests that when a Chrome App's CSP allows framing a remote URL in an
-// <iframe>, an LNA request from that <iframe> is denied by default when no
-// enterprise policy is set.
-IN_PROC_BROWSER_TEST_F(ChromeAppWebViewLocalNetworkAccessBrowserTest,
-                       IframeFetchDeniedByDefault) {
-  bubble_factory()->set_response_type(
-      permissions::PermissionRequestManager::AutoResponseType::ACCEPT_ALL);
-
-  content::WebContents* app_web_contents = InstallAndLaunchChromeAppWithIframe(
-      /*allow_remote_csp=*/true,
-      /*allow_lna_permissions_policy_attr=*/true);
-  ASSERT_TRUE(app_web_contents);
-
-  GURL iframe_url = https_public_server().GetURL("a.com", kNoFaviconPath);
-  content::RenderFrameHost* iframe_rfh =
-      NavigateIframeAndGetFrame(app_web_contents, iframe_url);
-  ASSERT_TRUE(iframe_rfh);
-  EXPECT_FALSE(iframe_rfh->IsErrorDocument());
-  EXPECT_FALSE(iframe_rfh->GetSiteInstance()->GetSecurityPrincipal().IsGuest());
-
-  GURL fetch_url = https_server().GetURL("b.com", kLnaPath);
-  EXPECT_FALSE(content::ExecJs(
-      iframe_rfh, content::JsReplace("fetch($1).then(response => response.ok)",
-                                     fetch_url)));
-}
-
-// Tests that when a Chrome App's CSP allows framing a remote URL in an
-// <iframe allow="local-network-access">, setting the
-// LocalNetworkAccessAllowedForUrls enterprise policy allows LNA requests
-// inside the <iframe> (unlike <webview>, an <iframe> is not a GuestView so
-// PermissionContextBase::GetPermissionStatus consults HostContentSettingsMap).
-IN_PROC_BROWSER_TEST_F(ChromeAppWebViewLocalNetworkAccessBrowserTest,
-                       IframeFetchAllowedWithAllowedForUrlsPolicy) {
-  policy::PolicyMap policies;
-  base::ListValue allowlist;
-  allowlist.Append(base::Value("*"));
-  SetPolicy(&policies, policy::key::kLocalNetworkAccessAllowedForUrls,
-            base::Value(std::move(allowlist)));
-  UpdateProviderPolicy(policies);
-
-  content::WebContents* app_web_contents = InstallAndLaunchChromeAppWithIframe(
-      /*allow_remote_csp=*/true,
-      /*allow_lna_permissions_policy_attr=*/true);
-  ASSERT_TRUE(app_web_contents);
-
-  GURL iframe_url = https_public_server().GetURL("a.com", kNoFaviconPath);
-  content::RenderFrameHost* iframe_rfh =
-      NavigateIframeAndGetFrame(app_web_contents, iframe_url);
-  ASSERT_TRUE(iframe_rfh);
-  EXPECT_FALSE(iframe_rfh->IsErrorDocument());
-  EXPECT_FALSE(iframe_rfh->GetSiteInstance()->GetSecurityPrincipal().IsGuest());
-
-  GURL fetch_url = https_server().GetURL("b.com", kLnaPath);
-  EXPECT_EQ(true, content::EvalJs(iframe_rfh,
-                                  content::JsReplace(
-                                      "fetch($1).then(response => response.ok)",
-                                      fetch_url)));
-}
-
-// Tests that setting both LocalNetworkAccessPermissionsPolicyDefaultEnabled
-// (to true) and LocalNetworkAccessAllowedForUrls (to "*") allows LNA requests
-// inside an <iframe> in a Chrome App even without the
-// `allow="local-network-access"` attribute on the <iframe>.
-IN_PROC_BROWSER_TEST_F(
-    ChromeAppWebViewPermissionsPolicyLocalNetworkAccessBrowserTest,
-    IframeFetchAllowedWithAllowedForUrlsAndPermissionsPolicyDefaultEnabled) {
-  content::WebContents* app_web_contents = InstallAndLaunchChromeAppWithIframe(
-      /*allow_remote_csp=*/true,
-      /*allow_lna_permissions_policy_attr=*/false);
-  ASSERT_TRUE(app_web_contents);
-
-  GURL iframe_url = https_public_server().GetURL("a.com", kNoFaviconPath);
-  content::RenderFrameHost* iframe_rfh =
-      NavigateIframeAndGetFrame(app_web_contents, iframe_url);
-  ASSERT_TRUE(iframe_rfh);
-  EXPECT_FALSE(iframe_rfh->IsErrorDocument());
-  EXPECT_FALSE(iframe_rfh->GetSiteInstance()->GetSecurityPrincipal().IsGuest());
-
-  GURL fetch_url = https_server().GetURL("b.com", kLnaPath);
-  EXPECT_EQ(true, content::EvalJs(iframe_rfh,
-                                  content::JsReplace(
-                                      "fetch($1).then(response => response.ok)",
-                                      fetch_url)));
 }
 
 }  // namespace local_network_access
