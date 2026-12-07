@@ -9,14 +9,14 @@
 #include <vector>
 
 #include "ash/system/holding_space/holding_space_tray_child_bubble.h"
-#include "base/functional/callback_helpers.h"
+#include "base/functional/callback.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 
 namespace ash {
 
 // Simple implementation of the abstract class `HoldingSpaceTrayChildBubble` for
-// testing. Allows callers to pass in callbacks through `Params` to dictate what
-// sections and placeholder are created.
+// testing. Allows callers to pass in a callback through `Params` to dictate
+// what sections are created.
 class TestHoldingSpaceTrayChildBubble : public HoldingSpaceTrayChildBubble {
   METADATA_HEADER(TestHoldingSpaceTrayChildBubble, HoldingSpaceTrayChildBubble)
 
@@ -25,18 +25,13 @@ class TestHoldingSpaceTrayChildBubble : public HoldingSpaceTrayChildBubble {
     using CreateSectionsCallback = base::OnceCallback<
         std::vector<std::unique_ptr<HoldingSpaceItemViewsSection>>(
             HoldingSpaceViewDelegate* view_delegate)>;
-    using CreatePlaceholderCallback =
-        base::OnceCallback<std::unique_ptr<views::View>()>;
 
     Params();
     Params(Params&& other);
-    explicit Params(CreateSectionsCallback create_sections_callback,
-                    CreatePlaceholderCallback create_placeholder_callback =
-                        base::NullCallback());
+    explicit Params(CreateSectionsCallback create_sections_callback);
     ~Params();
 
     CreateSectionsCallback create_sections_callback;
-    CreatePlaceholderCallback create_placeholder_callback;
   };
 
   TestHoldingSpaceTrayChildBubble(HoldingSpaceViewDelegate* view_delegate,
@@ -46,7 +41,6 @@ class TestHoldingSpaceTrayChildBubble : public HoldingSpaceTrayChildBubble {
   // HoldingSpaceChildBubble:
   std::vector<std::unique_ptr<HoldingSpaceItemViewsSection>> CreateSections()
       override;
-  std::unique_ptr<views::View> CreatePlaceholder() override;
 
   Params params_;
 };

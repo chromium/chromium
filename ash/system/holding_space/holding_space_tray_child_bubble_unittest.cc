@@ -105,44 +105,27 @@ TEST_F(HoldingSpaceTrayChildBubbleTest, HasExpectedBubbleTreatment) {
             gfx::RoundedCornersF(kBubbleCornerRadius));
 }
 
-// HoldingSpaceTrayChildBubblePlaceholderTest ----------------------------------
+// HoldingSpaceTrayChildBubbleVisibilityTest -----------------------------------
 
-class HoldingSpaceTrayChildBubblePlaceholderTest
-    : public HoldingSpaceTrayChildBubbleTestBase,
-      public testing::WithParamInterface</*has_placeholder=*/bool> {
+class HoldingSpaceTrayChildBubbleVisibilityTest
+    : public HoldingSpaceTrayChildBubbleTestBase {
  protected:
   void TearDown() override {
-    placeholder_ = nullptr;
     section_ = nullptr;
     HoldingSpaceTrayChildBubbleTestBase::TearDown();
   }
 
-  void ExpectPlaceholderOrGone() {
-    if (has_placeholder()) {
-      EXPECT_TRUE(child_bubble()->GetVisible());
-      EXPECT_EQ(child_bubble()->layer()->opacity(), 1.f);
-      EXPECT_FALSE(section_->GetVisible());
-      ASSERT_TRUE(placeholder_);
-      EXPECT_TRUE(placeholder_->GetVisible());
-    } else {
-      EXPECT_FALSE(child_bubble()->GetVisible());
-      EXPECT_EQ(child_bubble()->layer()->opacity(), 0.f);
-      EXPECT_FALSE(section_->GetVisible());
-      EXPECT_FALSE(placeholder_);
-    }
+  void ExpectHidden() {
+    EXPECT_FALSE(child_bubble()->GetVisible());
+    EXPECT_EQ(child_bubble()->layer()->opacity(), 0.f);
+    EXPECT_FALSE(section_->GetVisible());
   }
 
   void ExpectSection() {
     EXPECT_TRUE(child_bubble()->GetVisible());
     EXPECT_EQ(child_bubble()->layer()->opacity(), 1.f);
     EXPECT_TRUE(section_->GetVisible());
-    if (has_placeholder()) {
-      ASSERT_TRUE(placeholder_);
-      EXPECT_FALSE(placeholder_->GetVisible());
-    }
   }
-
-  bool has_placeholder() const { return GetParam(); }
 
  private:
   // HoldingSpaceTrayChildBubbleTestBase:
@@ -150,13 +133,9 @@ class HoldingSpaceTrayChildBubblePlaceholderTest
       HoldingSpaceViewDelegate* view_delegate) override {
     return std::make_unique<TestHoldingSpaceTrayChildBubble>(
         view_delegate,
-        TestHoldingSpaceTrayChildBubble::Params(
-            base::BindOnce(
-                &HoldingSpaceTrayChildBubblePlaceholderTest::CreateSections,
-                base::Unretained(this)),
-            base::BindOnce(
-                &HoldingSpaceTrayChildBubblePlaceholderTest::CreatePlaceholder,
-                base::Unretained(this))));
+        TestHoldingSpaceTrayChildBubble::Params(base::BindOnce(
+            &HoldingSpaceTrayChildBubbleVisibilityTest::CreateSections,
+            base::Unretained(this))));
   }
 
   std::vector<std::unique_ptr<HoldingSpaceItemViewsSection>> CreateSections(
@@ -169,29 +148,16 @@ class HoldingSpaceTrayChildBubblePlaceholderTest
     return sections;
   }
 
-  std::unique_ptr<views::View> CreatePlaceholder() {
-    auto placeholder =
-        has_placeholder() ? std::make_unique<views::View>() : nullptr;
-    placeholder_ = placeholder.get();
-    return placeholder;
-  }
-
   // Owned by view hierarchy.
-  raw_ptr<views::View> placeholder_ = nullptr;
   raw_ptr<views::View> section_ = nullptr;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         HoldingSpaceTrayChildBubblePlaceholderTest,
-                         /*has_placeholder=*/testing::Bool());
-
 // Tests -----------------------------------------------------------------------
 
-TEST_P(HoldingSpaceTrayChildBubblePlaceholderTest,
-       MaybeShowsPlaceholderWhenEmpty) {
+TEST_F(HoldingSpaceTrayChildBubbleVisibilityTest, HiddenWhenEmpty) {
   {
     SCOPED_TRACE(testing::Message() << "Initial state.");
-    ExpectPlaceholderOrGone();
+    ExpectHidden();
   }
 
   AddPartiallyInitializedItem(HoldingSpaceItem::Type::kPinnedFile,
@@ -199,7 +165,7 @@ TEST_P(HoldingSpaceTrayChildBubblePlaceholderTest,
 
   {
     SCOPED_TRACE(testing::Message() << "Partially initialized state.");
-    ExpectPlaceholderOrGone();
+    ExpectHidden();
   }
 
   AddItem(HoldingSpaceItem::Type::kPinnedFile, base::FilePath("foo"));
@@ -213,7 +179,7 @@ TEST_P(HoldingSpaceTrayChildBubblePlaceholderTest,
 
   {
     SCOPED_TRACE(testing::Message() << "Empty state.");
-    ExpectPlaceholderOrGone();
+    ExpectHidden();
   }
 }
 

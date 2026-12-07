@@ -14,10 +14,8 @@ TestHoldingSpaceTrayChildBubble::Params::Params() = default;
 TestHoldingSpaceTrayChildBubble::Params::Params(Params&& other) = default;
 
 TestHoldingSpaceTrayChildBubble::Params::Params(
-    CreateSectionsCallback create_sections_callback,
-    CreatePlaceholderCallback create_placeholder_callback)
-    : create_sections_callback(std::move(create_sections_callback)),
-      create_placeholder_callback(std::move(create_placeholder_callback)) {}
+    CreateSectionsCallback create_sections_callback)
+    : create_sections_callback(std::move(create_sections_callback)) {}
 
 TestHoldingSpaceTrayChildBubble::Params::~Params() = default;
 
@@ -31,13 +29,6 @@ TestHoldingSpaceTrayChildBubble::CreateSections() {
   return params_.create_sections_callback
              ? std::move(params_.create_sections_callback).Run(delegate())
              : std::vector<std::unique_ptr<HoldingSpaceItemViewsSection>>();
-}
-
-std::unique_ptr<views::View>
-TestHoldingSpaceTrayChildBubble::CreatePlaceholder() {
-  return params_.create_placeholder_callback
-             ? std::move(params_.create_placeholder_callback).Run()
-             : nullptr;
 }
 
 BEGIN_METADATA(TestHoldingSpaceTrayChildBubble)

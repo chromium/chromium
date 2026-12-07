@@ -221,12 +221,6 @@ void HoldingSpaceTrayChildBubble::Init() {
   layer()->SetIsFastRoundedCorner(true);
   layer()->SetRoundedCornerRadius(gfx::RoundedCornersF{kBubbleCornerRadius});
 
-  // Placeholder.
-  if (auto placeholder = CreatePlaceholder()) {
-    placeholder_ = AddChildView(std::move(placeholder));
-    layer()->SetOpacity(1.f);
-  }
-
   // Sections.
   for (auto& section : CreateSections()) {
     sections_.push_back(AddChildView(std::move(section)));
@@ -280,17 +274,6 @@ void HoldingSpaceTrayChildBubble::OnHoldingSpaceItemsAdded(
   if (is_animating_out_)
     return;
 
-  // This child bubble should animate out if it was previously showing its
-  // `placeholder_` but will now transition to showing one or more `sections_`.
-  const bool animate_out =
-      placeholder_ && placeholder_->GetVisible() &&
-      std::ranges::any_of(sections_, &HasContentForSection);
-
-  if (animate_out) {
-    MaybeAnimateOut();
-    return;
-  }
-
   for (HoldingSpaceItemViewsSection* section : sections_)
     section->OnHoldingSpaceItemsAdded(items);
 }
@@ -302,13 +285,9 @@ void HoldingSpaceTrayChildBubble::OnHoldingSpaceItemsRemoved(
   if (is_animating_out_)
     return;
 
-  // This child bubble should animate out if it does not have a visible
-  // `placeholder_` and will not be showing one or more `sections_`.
-  const bool animate_out =
-      (!placeholder_ || !placeholder_->GetVisible()) &&
-      std::ranges::none_of(sections_, &HasContentForSection);
-
-  if (animate_out) {
+  // This child bubble should animate out if it will not be showing one or more
+  // `sections_`.
+  if (std::ranges::none_of(sections_, &HasContentForSection)) {
     MaybeAnimateOut();
     return;
   }
@@ -325,23 +304,8 @@ void HoldingSpaceTrayChildBubble::OnHoldingSpaceItemInitialized(
   if (is_animating_out_)
     return;
 
-  // This child bubble should animate out if it was previously showing its
-  // `placeholder_` but will now transition to showing one or more `sections_`.
-  const bool animate_out =
-      placeholder_ && placeholder_->GetVisible() &&
-      std::ranges::any_of(sections_, &HasContentForSection);
-
-  if (animate_out) {
-    MaybeAnimateOut();
-    return;
-  }
-
   for (HoldingSpaceItemViewsSection* section : sections_)
     section->OnHoldingSpaceItemInitialized(item);
-}
-
-std::unique_ptr<views::View> HoldingSpaceTrayChildBubble::CreatePlaceholder() {
-  return nullptr;
 }
 
 void HoldingSpaceTrayChildBubble::ChildPreferredSizeChanged(
@@ -353,24 +317,9 @@ void HoldingSpaceTrayChildBubble::ChildVisibilityChanged(views::View* child) {
   if (ignore_child_visibility_changed_)
     return;
 
-  // This child bubble should be visible iff it has visible children. Note that
-  // if the child bubble has a placeholder, it will always be visible.
-  const bool visible =
-      placeholder_ ||
-      std::ranges::any_of(children(), [](const views::View* child) {
-        return child->GetVisible();
-      });
-
-  if (placeholder_) {
-    // The `placeholder_` should only be visible if all `sections_` are not.
-    // Note that `ChildVisibilityChanged()` events are suppressed here for
-    // `placeholder_` to prevent nested visibility changed events.
-    base::AutoReset reset(&ignore_child_visibility_changed_, true);
-    placeholder_->SetVisible(std::ranges::none_of(
-        sections_, [](const HoldingSpaceItemViewsSection* section) {
-          return section->GetVisible();
-        }));
-  }
+  // This child bubble should be visible iff it has visible children.
+  const bool visible = std::ranges::any_of(
+      children(), [](const views::View* child) { return child->GetVisible(); });
 
   if (visible != GetVisible()) {
     SetVisible(visible);
@@ -515,14 +464,6 @@ void HoldingSpaceTrayChildBubble::OnAnimateOutCompleted(bool aborted) {
   if (!item_ptrs.empty()) {
     for (HoldingSpaceItemViewsSection* section : sections_)
       section->OnHoldingSpaceItemsAdded(item_ptrs);
-  }
-
-  if (placeholder_) {
-    // The `placeholder_` should only be visible if all `sections_` are not.
-    placeholder_->SetVisible(std::ranges::none_of(
-        sections_, [](const HoldingSpaceItemViewsSection* section) {
-          return section->GetVisible();
-        }));
   }
 }
 

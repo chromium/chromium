@@ -71,13 +71,6 @@ class ASH_EXPORT HoldingSpaceTrayChildBubble
   virtual std::vector<std::unique_ptr<HoldingSpaceItemViewsSection>>
   CreateSections() = 0;
 
-  // Invoked to create the `placeholder_` for this child bubble to be shown
-  // when all `sections_` are not visible. Note that when a `placeholder_` is
-  // provided, the child bubble will always be visible. When absent, the child
-  // bubble will only be visible when one or more of its `sections_` are
-  // visible.
-  virtual std::unique_ptr<views::View> CreatePlaceholder();
-
   HoldingSpaceViewDelegate* delegate() { return delegate_; }
 
  private:
@@ -106,7 +99,6 @@ class ASH_EXPORT HoldingSpaceTrayChildBubble
 
   // Views owned by view hierarchy.
   std::vector<raw_ptr<HoldingSpaceItemViewsSection>> sections_;
-  raw_ptr<views::View> placeholder_ = nullptr;
 
   // Whether or not to ignore `ChildVisibilityChanged()` events. This is used
   // when removing all holding space item views from `sections_` to prevent this
