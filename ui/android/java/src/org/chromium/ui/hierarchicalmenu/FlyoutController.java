@@ -216,17 +216,15 @@ public class FlyoutController<T> implements Destroyable {
             return;
         }
 
-        for (int i = mPopups.size() - 1; i >= clearFromIndex; i--) {
-            ListItem parentItem = mPopups.get(i).parentItem;
-            if (parentItem != null) {
-                parentItem.model.set(mKeyProvider.getIsExpandedKey(), false);
-            }
-            mFlyoutHandler.dismissPopup(mPopups.get(i).popupWindow);
-        }
-
+        // Snapshot and remove entries before dismissing so synchronous onDismiss callbacks cannot
+        // re-entrantly mutate mPopups while iterating.
+        List<FlyoutPopupEntry<T>> toDismiss =
+                new ArrayList<>(mPopups.subList(clearFromIndex, mPopups.size()));
         mPopups.subList(clearFromIndex, mPopups.size()).clear();
 
-        if (mPopups.size() > 0) {
+        dismissEntries(toDismiss);
+
+        if (!mPopups.isEmpty()) {
             mFlyoutHandler.setWindowFocus(mPopups.get(mPopups.size() - 1).popupWindow, true);
         }
     }
@@ -419,8 +417,20 @@ public class FlyoutController<T> implements Destroyable {
     @Override
     public void destroy() {
         cancelFlyoutDelay();
-        for (int i = mPopups.size() - 1; i >= 0; i--) {
-            mFlyoutHandler.dismissPopup(mPopups.get(i).popupWindow);
+        // Snapshot and clear mPopups before dismissing so synchronous onDismiss callbacks cannot
+        // re-entrantly mutate mPopups or refocus parent popups during teardown.
+        List<FlyoutPopupEntry<T>> toDismiss = new ArrayList<>(mPopups);
+        mPopups.clear();
+        dismissEntries(toDismiss);
+    }
+
+    private void dismissEntries(List<FlyoutPopupEntry<T>> toDismiss) {
+        for (int i = toDismiss.size() - 1; i >= 0; i--) {
+            FlyoutPopupEntry<T> entry = toDismiss.get(i);
+            if (entry.parentItem != null) {
+                entry.parentItem.model.set(mKeyProvider.getIsExpandedKey(), false);
+            }
+            mFlyoutHandler.dismissPopup(entry.popupWindow);
         }
     }
 
