@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <vector>
+
 #import "base/files/file.h"
 #import "base/files/file_path.h"
 #import "base/functional/callback_forward.h"
@@ -16,9 +18,6 @@
 #import "ios/chrome/browser/download/model/auto_deletion/scheduler.h"
 #import "ios/web/public/download/download_task_observer.h"
 
-namespace base {
-class Time;
-}  // namespace base
 class PrefRegistrySimple;
 class PrefService;
 namespace web {
@@ -26,7 +25,7 @@ class DownloadTask;
 }  // namespace web
 
 namespace auto_deletion {
-class Scheduler;
+class ScheduledFile;
 
 // An enum value that stores whether the user's decision on enroll the file
 // in Auto-deletion has been made.
@@ -87,8 +86,10 @@ class AutoDeletionService : public web::DownloadTaskObserver {
   // Schedules the download task for auto-deletion.
   void ScheduleFileForDeletion(std::optional<base::File::Info> info);
 
-  // Notifies the Scheduler to remove its expired ScheduledFiles.
-  void OnFilesDeletedFromDisk(base::Time instant, base::OnceClosure closure);
+  // Notifies `Scheduler` to remove the processed `ScheduledFile` entries.
+  void OnFilesDeletedFromDisk(
+      base::OnceClosure closure,
+      const std::vector<ScheduledFile>& files_to_remove);
 
   // Checks whether all the preconditions necessary to schedule a file for
   // Auto-deletion are set.

@@ -19,8 +19,6 @@ source_set("model") {
     "document_download_tab_helper.mm",
     "document_download_tab_helper_metrics.h",
     "document_download_tab_helper_metrics.mm",
-    "download_directory_util.h",
-    "download_directory_util.mm",
     "download_file_service.h",
     "download_file_service.mm",
     "download_file_service_factory.h",
@@ -67,7 +65,10 @@ source_set("model") {
     "vcard_tab_helper_delegate.h",
   ]
 
-  public_deps = [ ":mime_types" ]
+  public_deps = [
+    ":download_directory_util",
+    ":mime_types",
+  ]
 
   deps = [
     "//base",
@@ -121,6 +122,18 @@ source_set("model") {
     "PassKit.framework",
     "QuartzCore.framework",
     "QuickLook.framework",
+  ]
+}
+
+source_set("download_directory_util") {
+  sources = [
+    "download_directory_util.h",
+    "download_directory_util.mm",
+  ]
+
+  deps = [
+    "//base",
+    "//ios/web/common",
   ]
 }
 

@@ -4,8 +4,13 @@
 
 #import "ios/chrome/browser/download/model/auto_deletion/scheduler.h"
 
+#import <vector>
+
+#import "base/files/file_path.h"
 #import "base/time/time.h"
+#import "base/values.h"
 #import "components/prefs/pref_service.h"
+#import "components/prefs/scoped_user_pref_update.h"
 #import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_test_utils.h"
 #import "ios/chrome/browser/download/model/auto_deletion/scheduled_file.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -59,6 +64,54 @@ TEST_F(SchedulerTest, IdentifyEveryFileForDeletion) {
       scheduler.IdentifyExpiredFiles(base::Time::Now());
 
   EXPECT_EQ(files_for_deletion.size(), 10u);
+}
+
+// Tests that `RemoveExpiredFiles()` erases only the specified entries and
+// retains all other entries.
+TEST_F(SchedulerTest, RemoveExpiredFilesRemovesOnlySpecifiedFiles) {
+  const base::Time now = base::Time::Now();
+  const ScheduledFile file1(base::FilePath("file1.pdf"), now - base::Days(35));
+  const ScheduledFile file2(base::FilePath("file2.pdf"), now - base::Days(33));
+  const ScheduledFile file3(base::FilePath("file3.pdf"), now - base::Days(31));
+
+  Scheduler scheduler(local_state());
+  scheduler.ScheduleFile(file1);
+  scheduler.ScheduleFile(file2);
+  scheduler.ScheduleFile(file3);
+  ASSERT_EQ(scheduled_files().size(), 3u);
+
+  scheduler.RemoveExpiredFiles({file1, file3});
+
+  EXPECT_EQ(scheduled_files().size(), 1u);
+  std::vector<ScheduledFile> remaining = scheduler.IdentifyExpiredFiles(now);
+  ASSERT_EQ(remaining.size(), 1u);
+  EXPECT_EQ(remaining[0], file2);
+}
+
+// Tests that `RemoveExpiredFiles()` cleans up malformed pref entries alongside
+// the specified files while preserving remaining valid entries.
+TEST_F(SchedulerTest, RemoveExpiredFilesRemovesMalformedEntries) {
+  const base::Time now = base::Time::Now();
+  const ScheduledFile file1(base::FilePath("file1.pdf"), now - base::Days(35));
+  const ScheduledFile file2(base::FilePath("file2.pdf"), now - base::Days(32));
+
+  {
+    ScopedListPrefUpdate update(local_state(),
+                                prefs::kDownloadAutoDeletionScheduledFiles);
+    update->Append("not_a_dict");
+    update->Append(base::DictValue().Set("only_key", "missing_time_and_path"));
+  }
+  Scheduler scheduler(local_state());
+  scheduler.ScheduleFile(file1);
+  scheduler.ScheduleFile(file2);
+  ASSERT_EQ(scheduled_files().size(), 4u);
+
+  scheduler.RemoveExpiredFiles({file1});
+
+  EXPECT_EQ(scheduled_files().size(), 1u);
+  std::vector<ScheduledFile> remaining = scheduler.IdentifyExpiredFiles(now);
+  ASSERT_EQ(remaining.size(), 1u);
+  EXPECT_EQ(remaining[0], file2);
 }
 
 }  // namespace auto_deletion

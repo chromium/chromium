@@ -36,8 +36,8 @@ class Scheduler {
   [[nodiscard]] std::vector<ScheduledFile> IdentifyExpiredFiles(
       base::Time instant);
 
-  // Removes the ScheduledFiles whose deletion dates have elased.
-  void RemoveExpiredFiles(base::Time instant);
+  // Removes `files_to_remove` (and any malformed entries) from the schedule.
+  void RemoveExpiredFiles(const std::vector<ScheduledFile>& files_to_remove);
 
   // Schedules the file for deletion.
   void ScheduleFile(ScheduledFile file);

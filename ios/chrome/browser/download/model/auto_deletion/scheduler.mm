@@ -4,6 +4,10 @@
 
 #import "ios/chrome/browser/download/model/auto_deletion/scheduler.h"
 
+#import <algorithm>
+#import <optional>
+#import <vector>
+
 #import "base/json/values_util.h"
 #import "base/time/time.h"
 #import "base/values.h"
@@ -75,29 +79,18 @@ std::vector<ScheduledFile> Scheduler::IdentifyExpiredFiles(base::Time instant) {
   return expired_files;
 }
 
-void Scheduler::RemoveExpiredFiles(base::Time instant) {
+void Scheduler::RemoveExpiredFiles(
+    const std::vector<ScheduledFile>& files_to_remove) {
   ScopedListPrefUpdate update(local_state_,
                               prefs::kDownloadAutoDeletionScheduledFiles);
-
-  unsigned int values_to_erase_count = 0;
-  for (const auto& value : update.Get()) {
+  update->EraseIf([&files_to_remove](const base::Value& value) {
     std::optional<ScheduledFile> maybe_file = ScheduledFileFromValue(value);
     if (!maybe_file) {
-      ++values_to_erase_count;
-      continue;
+      return true;
     }
 
-    if (!IsFileReadyForDeletion(instant, *maybe_file)) {
-      break;
-    }
-
-    ++values_to_erase_count;
-  }
-
-  if (values_to_erase_count > 0) {
-    base::ListValue& value = update.Get();
-    value.erase(value.begin(), value.begin() + values_to_erase_count);
-  }
+    return std::ranges::contains(files_to_remove, *maybe_file);
+  });
 }
 
 void Scheduler::ScheduleFile(ScheduledFile file) {
