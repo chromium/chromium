@@ -501,6 +501,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kReadAloudAudioOverviews,
     &kReadAloudIPHMenuButtonHighlightCCT,
     &kReaderModeCpaReentry,
+    &kReaderModeCpaSnoozePolicy,
     &kReaderModeDelayBottomSheetPeek,
     &kReaderModeToggleLinks,
     &kRecoverFromUncreatableNativePage,
@@ -992,6 +993,7 @@ BASE_FEATURE(kReaderModeBlurTransitionAnimation, base::FEATURE_DISABLED_BY_DEFAU
 // Kill switch for letting permanently suppressed users see the Reading Mode CPA
 // again. Remove once it has shipped. See crbug.com/585792505.
 BASE_FEATURE(kReaderModeCpaReentry, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kReaderModeCpaSnoozePolicy, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kReaderModeDelayBottomSheetPeek, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kReaderModeToggleLinks, base::FEATURE_DISABLED_BY_DEFAULT);
 // Kill switch for recovering from wedged NativePages during tab unfreezing.

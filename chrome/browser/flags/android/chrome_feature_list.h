@@ -290,6 +290,7 @@ BASE_DECLARE_FEATURE(kReadAloudIPHMenuButtonHighlightCCT);
 BASE_DECLARE_FEATURE(kReadAloudServerExperiments);
 BASE_DECLARE_FEATURE(kReaderModeBlurTransitionAnimation);
 BASE_DECLARE_FEATURE(kReaderModeCpaReentry);
+BASE_DECLARE_FEATURE(kReaderModeCpaSnoozePolicy);
 BASE_DECLARE_FEATURE(kReaderModeDelayBottomSheetPeek);
 BASE_DECLARE_FEATURE(kReaderModeToggleLinks);
 BASE_DECLARE_FEATURE(kRecoverFromUncreatableNativePage);

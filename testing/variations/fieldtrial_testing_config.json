@@ -935,6 +935,25 @@
             ]
         }
     ],
+    "AndroidReaderModeCpaSnoozePolicy": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledNoSnooze",
+                    "params": {
+                        "show_limit": "0"
+                    },
+                    "enable_features": [
+                        "ReaderModeCpaSnoozePolicy"
+                    ]
+                }
+            ]
+        }
+    ],
     "AndroidReaderModeEligibilityDecider": [
         {
             "platforms": [

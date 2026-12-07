@@ -129,6 +129,10 @@ public class ReaderModeActionProvider implements ContextualPageActionController.
     private @Nullable OneshotDistillabilityObserver mDistillabilityObserver;
     private @Nullable GURL mLastSeenUrl;
     private int mLastTabId = Tab.INVALID_TAB_ID;
+    // Whether the rate limiter suppressed the action for the current page. Lets onActionShown()
+    // still notify ReaderModeManager, as the accumulator timeout used to, so the Custom Tab
+    // message fallback can show.
+    private boolean mSuppressedForCurrentPage;
     private final OneshotSupplier<Boolean> mButtonVisibilitySupplier;
 
     public ReaderModeActionProvider(OneshotSupplier<Boolean> buttonVisibilitySupplier) {
@@ -141,6 +145,7 @@ public class ReaderModeActionProvider implements ContextualPageActionController.
         if (mDistillabilityObserver != null) {
             mDistillabilityObserver.destroy();
         }
+        mSuppressedForCurrentPage = false;
 
         if (tab == null) return;
 
@@ -179,10 +184,10 @@ public class ReaderModeActionProvider implements ContextualPageActionController.
         if (tab == null) return;
 
         // Rule out the other action chosen from all the collected signals, but should still handle
-        // timed-out ones to give a chance to Message UI that could have been held off until now(
-        // only for MTB-CCT).
+        // timed-out or suppressed ones to give a chance to Message UI that could have been held
+        // off until now (only for MTB-CCT).
         boolean isReaderMode = action == AdaptiveToolbarButtonVariant.READER_MODE;
-        if (!(isReaderMode || hasSignalTimedOut())) {
+        if (!(isReaderMode || hasSignalTimedOut() || mSuppressedForCurrentPage)) {
             return;
         }
 
@@ -196,7 +201,9 @@ public class ReaderModeActionProvider implements ContextualPageActionController.
                     ReaderModeMetrics.ReaderModeContextualPageActionEvent.SHOWN);
             // Always notify the rate limiter that the action was shown to ensure the rate limiting
             // logic is applied.
-            ReaderModeActionRateLimiter.getInstance(tab.getProfile()).onActionShown();
+            boolean isA11yOptedIn =
+                    ReaderModeTabUtils.isReaderModeAccessibilitySettingEnabled(tab.getProfile());
+            ReaderModeActionRateLimiter.getInstance(tab.getProfile()).onActionShown(isA11yOptedIn);
         }
 
         new Handler(Looper.getMainLooper())
@@ -235,12 +242,19 @@ public class ReaderModeActionProvider implements ContextualPageActionController.
                 isDistillable
                         ? ReaderModeMetrics.ReaderModeContextualPageActionEvent.ELIGIBLE
                         : ReaderModeMetrics.ReaderModeContextualPageActionEvent.NOT_ELIGIBLE);
-        if (ReaderModeActionRateLimiter.getInstance(tab.getProfile()).isActionSuppressed()) {
-            ReaderModeMetrics.recordReaderModeContextualPageActionEvent(
-                    ReaderModeMetrics.ReaderModeContextualPageActionEvent.SUPPRESSED);
-            return;
+        boolean shouldShowAction = isDistillable;
+        if (isDistillable) {
+            boolean isA11yOptedIn =
+                    ReaderModeTabUtils.isReaderModeAccessibilitySettingEnabled(tab.getProfile());
+            if (ReaderModeActionRateLimiter.getInstance(tab.getProfile())
+                    .isActionSuppressed(isA11yOptedIn)) {
+                ReaderModeMetrics.recordReaderModeContextualPageActionEvent(
+                        ReaderModeMetrics.ReaderModeContextualPageActionEvent.SUPPRESSED);
+                shouldShowAction = false;
+                mSuppressedForCurrentPage = true;
+            }
         }
-        signalAccumulator.setSignal(AdaptiveToolbarButtonVariant.READER_MODE, isDistillable);
+        signalAccumulator.setSignal(AdaptiveToolbarButtonVariant.READER_MODE, shouldShowAction);
 
         long latency = System.currentTimeMillis() - signalAccumulator.getSignalStartTimeMs();
         boolean signalAvailable = !signalAccumulator.hasTimedOut();

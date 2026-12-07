@@ -31,7 +31,9 @@ import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeActionRateLimiter;
@@ -111,6 +113,12 @@ public class ReaderModeActionProviderTest {
 
         TabDistillabilityProvider.from(mMockTab);
         ReaderModeTabUtils.setExcludeMobileFriendlyForTesting(true);
+    }
+
+    /** Uses the real rate limiter, backed by {@link #mPrefService}, instead of the mock. */
+    private void useRealRateLimiter() {
+        ReaderModeActionRateLimiter.setInstanceForTesting(null);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
     }
 
     private void setReaderModeBackendSignal(boolean isDistillable) {
@@ -255,8 +263,10 @@ public class ReaderModeActionProviderTest {
 
     @Test
     public void testReaderModeManagerNoUpdateUiShown() {
+        when(mPrefService.getBoolean(Pref.READER_FOR_ACCESSIBILITY)).thenReturn(true);
         var provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
         provider.onActionShown(mMockTab, AdaptiveToolbarButtonVariant.READER_MODE);
+        verify(mReaderModeActionRateLimiter).onActionShown(/* isA11yOptedIn= */ true);
         shadowOf(Looper.getMainLooper()).runOneTask();
         verify(mMockReaderModeManager).onContextualPageActionShown(mButtonVisibilitySupplier, true);
         clearInvocations(mMockReaderModeManager);
@@ -277,6 +287,40 @@ public class ReaderModeActionProviderTest {
     }
 
     @Test
+    public void testOnActionShown_suppressedPageStillNotifiesManager() {
+        when(mReaderModeActionRateLimiter.isActionSuppressed(/* isA11yOptedIn= */ false))
+                .thenReturn(true);
+        var provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
+        setReaderModeBackendSignal(/* isDistillable= */ true);
+        provider.getAction(mMockTab, mMockSignalAccumulator);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mMockSignalAccumulator)
+                .setSignal(AdaptiveToolbarButtonVariant.READER_MODE, /* signalValue= */ false);
+
+        // The accumulator completes without timing out, so another action is shown. The manager
+        // must still be told so the Custom Tab message fallback isn't held forever.
+        provider.onActionShown(mMockTab, AdaptiveToolbarButtonVariant.UNKNOWN);
+        shadowOf(Looper.getMainLooper()).runOneTask();
+
+        verify(mMockReaderModeManager)
+                .onContextualPageActionShown(mButtonVisibilitySupplier, false);
+        verify(mReaderModeActionRateLimiter, never()).onActionShown(anyBoolean());
+    }
+
+    @Test
+    public void testOnActionShown_otherActionWithoutSuppressionOrTimeoutDoesNotNotifyManager() {
+        var provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
+        setReaderModeBackendSignal(/* isDistillable= */ false);
+        provider.getAction(mMockTab, mMockSignalAccumulator);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        provider.onActionShown(mMockTab, AdaptiveToolbarButtonVariant.UNKNOWN);
+        shadowOf(Looper.getMainLooper()).runOneTask();
+
+        verify(mMockReaderModeManager, never()).onContextualPageActionShown(any(), anyBoolean());
+    }
+
+    @Test
     public void testDestroy() {
         var provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
         provider.getAction(mMockTab, mMockSignalAccumulator);
@@ -290,14 +334,118 @@ public class ReaderModeActionProviderTest {
 
     @Test
     public void testDistillableButSupressed() {
-        when(mReaderModeActionRateLimiter.isActionSuppressed()).thenReturn(true);
+        when(mReaderModeActionRateLimiter.isActionSuppressed(/* isA11yOptedIn= */ false))
+                .thenReturn(true);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectBooleanRecord(
+                                "DomDistiller.Android.AnyPageSignalWithinTimeout", true)
+                        .expectBooleanRecord(
+                                "DomDistiller.Android.DistillablePageSignalWithinTimeout", true)
+                        .build();
         var provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
         // Get action before distillability is determined.
         provider.getAction(mMockTab, mMockSignalAccumulator);
         RobolectricUtil.runAllBackgroundAndUi();
         setReaderModeBackendSignal(true);
+        verify(mMockSignalAccumulator)
+                .setSignal(AdaptiveToolbarButtonVariant.READER_MODE, /* signalValue= */ false);
         verify(mMockSignalAccumulator, Mockito.times(0))
                 .setSignal(AdaptiveToolbarButtonVariant.READER_MODE, true);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testNotifyActionAvailable_passesA11ySettingToRateLimiter() {
+        when(mPrefService.getBoolean(Pref.READER_FOR_ACCESSIBILITY)).thenReturn(true);
+        ReaderModeActionProvider provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
+
+        setReaderModeBackendSignal(/* isDistillable= */ true);
+        provider.getAction(mMockTab, mMockSignalAccumulator);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mReaderModeActionRateLimiter).isActionSuppressed(/* isA11yOptedIn= */ true);
+        verify(mMockSignalAccumulator)
+                .setSignal(AdaptiveToolbarButtonVariant.READER_MODE, /* signalValue= */ true);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.READER_MODE_CPA_REENTRY,
+        ChromeFeatureList.READER_MODE_CPA_SNOOZE_POLICY
+                + ":require_a11y_opt_in/true/a11y_opt_in_bypasses_limit/true"
+    })
+    public void testSnoozePolicy_requireA11yOptInRecordsSuppressedWhenNotOptedIn() {
+        useRealRateLimiter();
+        when(mPrefService.getBoolean(Pref.READER_FOR_ACCESSIBILITY)).thenReturn(false);
+        ReaderModeActionProvider provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                ReaderModeMetrics
+                                        .READER_MODE_CONTEXTUAL_PAGE_ACTION_EVENT_HISTOGRAM,
+                                ReaderModeMetrics.ReaderModeContextualPageActionEvent.ELIGIBLE)
+                        .expectIntRecord(
+                                ReaderModeMetrics
+                                        .READER_MODE_CONTEXTUAL_PAGE_ACTION_EVENT_HISTOGRAM,
+                                ReaderModeMetrics.ReaderModeContextualPageActionEvent.SUPPRESSED)
+                        .build();
+
+        setReaderModeBackendSignal(/* isDistillable= */ true);
+        provider.getAction(mMockTab, mMockSignalAccumulator);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mMockSignalAccumulator)
+                .setSignal(AdaptiveToolbarButtonVariant.READER_MODE, /* signalValue= */ false);
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.READER_MODE_CPA_REENTRY,
+        ChromeFeatureList.READER_MODE_CPA_SNOOZE_POLICY
+                + ":require_a11y_opt_in/true/a11y_opt_in_bypasses_limit/true"
+    })
+    public void testSnoozePolicy_requireA11yOptInDoesNotRecordSuppressedWhenNotDistillable() {
+        useRealRateLimiter();
+        when(mPrefService.getBoolean(Pref.READER_FOR_ACCESSIBILITY)).thenReturn(false);
+        ReaderModeActionProvider provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        ReaderModeMetrics.READER_MODE_CONTEXTUAL_PAGE_ACTION_EVENT_HISTOGRAM,
+                        ReaderModeMetrics.ReaderModeContextualPageActionEvent.NOT_ELIGIBLE);
+
+        setReaderModeBackendSignal(/* isDistillable= */ false);
+        provider.getAction(mMockTab, mMockSignalAccumulator);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mMockSignalAccumulator)
+                .setSignal(AdaptiveToolbarButtonVariant.READER_MODE, /* signalValue= */ false);
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.READER_MODE_CPA_REENTRY,
+        ChromeFeatureList.READER_MODE_CPA_SNOOZE_POLICY
+                + ":require_a11y_opt_in/true/a11y_opt_in_bypasses_limit/true"
+    })
+    public void testSnoozePolicy_requireA11yOptInAllowsActionWhenOptedIn() {
+        useRealRateLimiter();
+        when(mPrefService.getBoolean(Pref.READER_FOR_ACCESSIBILITY)).thenReturn(true);
+        ReaderModeActionProvider provider = new ReaderModeActionProvider(mButtonVisibilitySupplier);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        ReaderModeMetrics.READER_MODE_CONTEXTUAL_PAGE_ACTION_EVENT_HISTOGRAM,
+                        ReaderModeMetrics.ReaderModeContextualPageActionEvent.ELIGIBLE);
+
+        setReaderModeBackendSignal(/* isDistillable= */ true);
+        provider.getAction(mMockTab, mMockSignalAccumulator);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mMockSignalAccumulator)
+                .setSignal(AdaptiveToolbarButtonVariant.READER_MODE, /* signalValue= */ true);
+        watcher.assertExpected();
     }
 
     @Test

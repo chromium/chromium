@@ -33,6 +33,10 @@ import java.util.concurrent.TimeUnit;
  *       suppressed.
  * </ol>
  *
+ * <p>When {@link ChromeFeatureList#READER_MODE_CPA_SNOOZE_POLICY} is enabled, the show limit,
+ * temporary suppression window, accessibility opt-in bypass, and accessibility opt-in requirement
+ * are controlled by its feature parameters instead of the hardcoded constants.
+ *
  * <p>The rate limiting state is stored in the profile's prefs. Off-the-record profiles share the
  * state of their original profile.
  */
@@ -99,9 +103,20 @@ public class ReaderModeActionRateLimiter {
     /**
      * Checks if the reader mode action should be suppressed.
      *
+     * @param isA11yOptedIn Whether the accessibility simplified view setting is enabled.
      * @return True if the action should be suppressed, false otherwise.
      */
-    public boolean isActionSuppressed() {
+    public boolean isActionSuppressed(boolean isA11yOptedIn) {
+        if (!isA11yOptedIn && isA11yOptInRequired()) {
+            return true;
+        }
+        if (isA11yOptedIn && doesA11yOptInBypassLimit()) {
+            return false;
+        }
+        if (getShowLimit() <= 0 || getSuppressionWindowMs() <= 0) {
+            return false;
+        }
+
         // With re-entry disabled, hitting SUPPRESSION_LIMIT blocks the action permanently, since
         // nothing resets the count.
         if (!ChromeFeatureList.isEnabled(ChromeFeatureList.READER_MODE_CPA_REENTRY)
@@ -114,27 +129,51 @@ public class ReaderModeActionRateLimiter {
         return System.currentTimeMillis() < suppressionEnd;
     }
 
-    /** Called when the reader mode action is shown. */
-    public void onActionShown() {
-        long firstShownTimestamp = mPrefs.getLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP);
-        int showCount = mPrefs.getInteger(Pref.READER_MODE_ACTION_SHOW_COUNT);
+    /**
+     * Called when the reader mode action is shown.
+     *
+     * @param isA11yOptedIn Whether the user has opted into Reader Mode via accessibility settings.
+     */
+    public void onActionShown(boolean isA11yOptedIn) {
+        int showLimit = getShowLimit();
+        long suppressionWindowMs = getSuppressionWindowMs();
+        boolean bypassPrefUpdates =
+                (isA11yOptedIn && doesA11yOptInBypassLimit())
+                        || (!isA11yOptedIn && isA11yOptInRequired())
+                        || showLimit <= 0
+                        || suppressionWindowMs <= 0;
+        if (!bypassPrefUpdates) {
+            long now = System.currentTimeMillis();
+            long suppressionEnd = mPrefs.getLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
+            if (now >= suppressionEnd) {
+                // A previous suppression has expired, so start a clean cycle.
+                if (suppressionEnd > 0) {
+                    resetTemporarySuppression();
+                }
 
-        // The tracking window has elapsed, reset the variables.
-        if (System.currentTimeMillis() - firstShownTimestamp > TRACKING_WINDOW_MS) {
-            showCount = 0;
-            firstShownTimestamp = INVALID_TIME;
-        }
+                long firstShownTimestamp =
+                        mPrefs.getLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP);
+                int showCount = mPrefs.getInteger(Pref.READER_MODE_ACTION_SHOW_COUNT);
 
-        // The tracking window is unset, use the current timestamp.
-        if (firstShownTimestamp == INVALID_TIME) {
-            firstShownTimestamp = System.currentTimeMillis();
-            mPrefs.setLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP, firstShownTimestamp);
-        }
+                // The tracking window has elapsed, reset the variables.
+                if (now - firstShownTimestamp > TRACKING_WINDOW_MS) {
+                    showCount = 0;
+                    firstShownTimestamp = INVALID_TIME;
+                }
 
-        showCount++;
-        mPrefs.setInteger(Pref.READER_MODE_ACTION_SHOW_COUNT, showCount);
-        if (showCount >= CPA_SHOW_LIMIT) {
-            startTemporarySuppression();
+                // The tracking window is unset, use the current timestamp.
+                if (firstShownTimestamp == INVALID_TIME) {
+                    firstShownTimestamp = now;
+                    mPrefs.setLong(
+                            Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP, firstShownTimestamp);
+                }
+
+                showCount++;
+                mPrefs.setInteger(Pref.READER_MODE_ACTION_SHOW_COUNT, showCount);
+                if (showCount >= showLimit) {
+                    startTemporarySuppression(suppressionWindowMs);
+                }
+            }
         }
 
         for (Observer obs : mObservers) {
@@ -155,8 +194,8 @@ public class ReaderModeActionRateLimiter {
      *   <li>Increment the number of times that the CPA has been suppressed and store it.
      * </ol>
      */
-    private void startTemporarySuppression() {
-        long suppressionEnd = System.currentTimeMillis() + SUPPRESSION_WINDOW_MS;
+    private void startTemporarySuppression(long suppressionWindowMs) {
+        long suppressionEnd = System.currentTimeMillis() + suppressionWindowMs;
         mPrefs.setLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, suppressionEnd);
         mPrefs.setInteger(
                 Pref.READER_MODE_ACTION_SUPPRESSION_COUNT,
@@ -170,11 +209,35 @@ public class ReaderModeActionRateLimiter {
         mPrefs.clearPref(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
     }
 
+    private static int getShowLimit() {
+        return ChromeFeatureList.sReaderModeCpaSnoozePolicy.isEnabled()
+                ? ChromeFeatureList.sReaderModeCpaSnoozePolicyShowLimit.getValue()
+                : CPA_SHOW_LIMIT;
+    }
+
+    private static long getSuppressionWindowMs() {
+        return ChromeFeatureList.sReaderModeCpaSnoozePolicy.isEnabled()
+                ? TimeUnit.HOURS.toMillis(
+                        ChromeFeatureList.sReaderModeCpaSnoozePolicySnoozeHours.getValue())
+                : SUPPRESSION_WINDOW_MS;
+    }
+
+    private static boolean doesA11yOptInBypassLimit() {
+        return ChromeFeatureList.sReaderModeCpaSnoozePolicy.isEnabled()
+                && ChromeFeatureList.sReaderModeCpaSnoozePolicyA11yOptInBypassesLimit.getValue();
+    }
+
+    private static boolean isA11yOptInRequired() {
+        return ChromeFeatureList.sReaderModeCpaSnoozePolicy.isEnabled()
+                && ChromeFeatureList.sReaderModeCpaSnoozePolicyRequireA11yOptIn.getValue();
+    }
+
     // Testing methods.
 
     /** Makes {@link #getInstance(Profile)} return {@code instance} for every profile. */
-    public static void setInstanceForTesting(ReaderModeActionRateLimiter instance) {
+    public static void setInstanceForTesting(@Nullable ReaderModeActionRateLimiter instance) {
+        var oldInstance = sInstanceForTesting;
         sInstanceForTesting = instance;
-        ResettersForTesting.register(() -> sInstanceForTesting = null);
+        ResettersForTesting.register(() -> sInstanceForTesting = oldInstance);
     }
 }

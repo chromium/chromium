@@ -2529,8 +2529,7 @@ Unknown properties are collapsed to zero. -->
   <int value="0" label="Unknown action"/>
   <int value="1" label="The page was not eligible for Reader Mode"/>
   <int value="2" label="The page was eligible for Reader Mode"/>
-  <int value="3"
-      label="The action was suppressed from showing due to inactivity"/>
+  <int value="3" label="The action was suppressed from showing"/>
   <int value="4" label="The action was shown"/>
   <int value="5"
       label="The action timed out and reverted back to the default action"/>
