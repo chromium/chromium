@@ -31,6 +31,9 @@ public final class ChromeItemPickerExtras {
     /** Intent extra indicating if the picker should include tabs showing a PDF. */
     public static final String EXTRA_INCLUDE_PDF_TABS = "EXTRA_INCLUDE_PDF_TABS";
 
+    /** Intent extra indicating if the picker should include New Tab Pages. */
+    public static final String EXTRA_INCLUDE_NTP_TABS = "EXTRA_INCLUDE_NTP_TABS";
+
     /** Intent extra for an error message when an item picker action fails. */
     public static final String EXTRA_ITEM_PICKER_ERROR = "EXTRA_ITEM_PICKER_ERROR";
 }

@@ -46,7 +46,10 @@ public final class ChromeItemPickerUtils {
     public static @Nullable Intent createChromeItemPickerIntent(
             Context context, @Nullable List<Integer> preselectedTabIds) {
         return createChromeItemPickerIntent(
-                context, preselectedTabIds, /* includePdfTabs= */ false);
+                context,
+                preselectedTabIds,
+                /* includePdfTabs= */ false,
+                /* includeNtpTabs= */ false);
     }
 
     /**
@@ -55,14 +58,21 @@ public final class ChromeItemPickerUtils {
      * @param context The context used to start the intent.
      * @param preselectedTabIds The list of tab IDs that should be preselected on startup.
      * @param includePdfTabs Whether tabs displaying a native PDF page should be selectable.
+     * @param includeNtpTabs Whether New Tab Pages should be selectable.
      * @return An intent to launch the Chrome Item Picker or null if it cannot be found.
      */
     public static @Nullable Intent createChromeItemPickerIntent(
-            Context context, @Nullable List<Integer> preselectedTabIds, boolean includePdfTabs) {
+            Context context,
+            @Nullable List<Integer> preselectedTabIds,
+            boolean includePdfTabs,
+            boolean includeNtpTabs) {
         Intent intent = createChromeItemPickerIntent(context);
         if (intent == null) return null;
         if (includePdfTabs) {
             intent.putExtra(ChromeItemPickerExtras.EXTRA_INCLUDE_PDF_TABS, true);
+        }
+        if (includeNtpTabs) {
+            intent.putExtra(ChromeItemPickerExtras.EXTRA_INCLUDE_NTP_TABS, true);
         }
         if (preselectedTabIds != null && !preselectedTabIds.isEmpty()) {
             intent.putIntegerArrayListExtra(

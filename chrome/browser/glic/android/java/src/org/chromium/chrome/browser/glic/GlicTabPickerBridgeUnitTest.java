@@ -110,6 +110,9 @@ public class GlicTabPickerBridgeUnitTest {
         assertTrue(
                 launchedIntent.getBooleanExtra(
                         ChromeItemPickerExtras.EXTRA_INCLUDE_PDF_TABS, false));
+        assertTrue(
+                launchedIntent.getBooleanExtra(
+                        ChromeItemPickerExtras.EXTRA_INCLUDE_NTP_TABS, false));
 
         // Simulate successful tab selection result
         Intent resultIntent = new Intent();

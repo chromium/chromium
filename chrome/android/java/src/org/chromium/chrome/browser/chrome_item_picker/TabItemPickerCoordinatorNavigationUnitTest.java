@@ -127,6 +127,7 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
                         new ArrayList<Integer>(),
                         TabListEditorCoordinator.UNLIMITED_SELECTION,
                         /* includePdfTabs= */ false,
+                        /* includeNtpTabs= */ false,
                         /* shouldShowSelectTabsIph= */ false);
         mItemPickerCoordinator = Mockito.spy(realCoordinator);
         mCachedTabIds = new HashSet<>();

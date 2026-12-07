@@ -76,6 +76,9 @@ public class ChromeItemPickerActivity extends SnackbarActivity implements PreAtt
         boolean includePdfTabs =
                 IntentUtils.safeGetBooleanExtra(
                         getIntent(), ChromeItemPickerExtras.EXTRA_INCLUDE_PDF_TABS, false);
+        boolean includeNtpTabs =
+                IntentUtils.safeGetBooleanExtra(
+                        getIntent(), ChromeItemPickerExtras.EXTRA_INCLUDE_NTP_TABS, false);
         boolean shouldShowSelectTabsIph =
                 IntentUtils.safeGetBooleanExtra(
                         getIntent(),
@@ -93,6 +96,7 @@ public class ChromeItemPickerActivity extends SnackbarActivity implements PreAtt
                         preselectedIds,
                         allowedSelectionCount,
                         includePdfTabs,
+                        includeNtpTabs,
                         shouldShowSelectTabsIph);
 
         mItemPickerCoordinator.showTabItemPicker(this::handlePickerShowAttempt);

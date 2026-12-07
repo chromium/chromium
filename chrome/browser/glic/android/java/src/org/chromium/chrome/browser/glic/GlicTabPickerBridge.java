@@ -66,11 +66,14 @@ class GlicTabPickerBridge {
             preselectedTabIds.add(tab.getId());
         }
 
-        // Glic can share PDF tabs (including local PDFs that have a chrome-native:// URL), so
-        // allow them to be picked.
+        // Glic can share PDF tabs (including local PDFs that have a chrome-native:// URL), and
+        // includes NTPs so the picker matches the tab switcher and attached tab context chips.
         Intent intent =
                 ChromeItemPickerUtils.createChromeItemPickerIntent(
-                        activity, preselectedTabIds, /* includePdfTabs= */ true);
+                        activity,
+                        preselectedTabIds,
+                        /* includePdfTabs= */ true,
+                        /* includeNtpTabs= */ true);
         if (intent == null) {
             callback.onResult(null);
             return;
