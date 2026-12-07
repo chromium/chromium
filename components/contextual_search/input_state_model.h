@@ -98,6 +98,12 @@ class InputStateModel {
   void SetIdentityState(bool is_signed_in,
                         bool browser_identity_matches_aim_identity);
 
+  // Sets whether the embedder can show a Drive picker (true by default) and
+  // re-evaluates allowed and disabled inputs.
+  // TODO(crbug.com/594104452): See if Drive eligibility can be server-driven
+  // so clients cannot override server-side eligibility.
+  void SetDrivePickerAvailable(bool available);
+
   // Set a new tool.
   void SetActiveTool(omnibox::ToolKey tool);
 
@@ -273,6 +279,8 @@ class InputStateModel {
   // Default and personalized hint texts from the `SearchboxConfig`.
   std::string default_hint_text_;
   std::string personalized_hint_text_;
+
+  bool is_drive_picker_available_ = true;
   bool has_valid_config_ = false;
   GURL current_url_;
 

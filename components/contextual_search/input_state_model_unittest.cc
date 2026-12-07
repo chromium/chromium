@@ -2217,6 +2217,33 @@ TEST_F(InputStateModelTest, SetIdentityStateUpdatesAllowedInputTypes) {
       testing::Not(testing::Contains(omnibox::InputType::INPUT_TYPE_DRIVE)));
 }
 
+TEST_F(InputStateModelTest, SetDrivePickerAvailableUpdatesAllowedInputTypes) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({omnibox::kComposeboxDriveContextMenuOption},
+                                {});
+
+  omnibox::SearchboxConfig config;
+  config.add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_DRIVE);
+
+  auto model = std::make_unique<InputStateModel>(
+      session_handle_, config, GURL("https://www.google.com"),
+      /*is_off_the_record=*/false, /*is_signed_in=*/true,
+      /*browser_identity_matches_aim_identity=*/true);
+
+  EXPECT_THAT(model->GetInputState().allowed_input_types,
+              testing::Contains(omnibox::InputType::INPUT_TYPE_DRIVE));
+
+  model->SetDrivePickerAvailable(false);
+  EXPECT_THAT(
+      model->GetInputState().allowed_input_types,
+      testing::Not(testing::Contains(omnibox::InputType::INPUT_TYPE_DRIVE)));
+
+  model->SetDrivePickerAvailable(true);
+  EXPECT_THAT(model->GetInputState().allowed_input_types,
+              testing::Contains(omnibox::InputType::INPUT_TYPE_DRIVE));
+}
+
 TEST_F(InputStateModelTest, UpdatesSessionHandleCurrentUrl) {
   omnibox::SearchboxConfig config;
   GURL initial_url("https://www.google.com/search?q=initial&authuser=1");
