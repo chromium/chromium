@@ -213,7 +213,9 @@ declare_args() {
 
   # Enable Clang's lifetime safety warnings in chromium_code.
   # https://clang.llvm.org/docs/LifetimeSafety.html
-  enable_lifetime_safety_warnings = build_with_chromium
+  # TODO(crbug.com/570169685): Enable by default once baseline warnings are
+  # fixed.
+  enable_lifetime_safety_warnings = false
 }
 
 declare_args() {
