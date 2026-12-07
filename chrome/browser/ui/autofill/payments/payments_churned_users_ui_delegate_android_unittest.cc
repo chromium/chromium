@@ -169,9 +169,6 @@ class PaymentsChurnedUsersUiDelegateAndroidTest
 
 TEST_F(PaymentsChurnedUsersUiDelegateAndroidTest,
        ShowPaymentsChurnedUsersUI_SecurityArm) {
-  InitFeatureWithTreatmentArm(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity);
-
   auto mock_bridge =
       std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
   EXPECT_CALL(
@@ -215,9 +212,6 @@ TEST_F(PaymentsChurnedUsersUiDelegateAndroidTest,
 
 TEST_F(PaymentsChurnedUsersUiDelegateAndroidTest,
        ShowPaymentsChurnedUsersUI_NullBridgeRunsCallbackWithUnknown) {
-  InitFeatureWithTreatmentArm(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity);
-
   base::MockCallback<base::OnceCallback<void(PaymentsUiClosedReason)>>
       closed_callback;
   EXPECT_CALL(closed_callback, Run(PaymentsUiClosedReason::kUnknown));
@@ -452,9 +446,6 @@ TEST_F(PaymentsChurnedUsersUiDelegateAndroidTest,
 TEST_F(
     PaymentsChurnedUsersUiDelegateAndroidTest,
     ShowPaymentsChurnedUsersUI_BottomSheetArm_NonAcceptedDoesNotShowSnackbar) {
-  InitFeatureWithTreatmentArm(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity);
-
   for (PaymentsUiClosedReason reason :
        {PaymentsUiClosedReason::kCancelled,
         PaymentsUiClosedReason::kNotInteracted}) {
@@ -491,9 +482,6 @@ TEST_F(
 
 TEST_F(PaymentsChurnedUsersUiDelegateAndroidTest,
        ShowPaymentsChurnedUsersUI_BottomSheetArm_NotShownDoesNotLogMetrics) {
-  InitFeatureWithTreatmentArm(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity);
-
   auto mock_bridge =
       std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
   EXPECT_CALL(
@@ -519,9 +507,6 @@ TEST_F(PaymentsChurnedUsersUiDelegateAndroidTest,
 
 TEST_F(PaymentsChurnedUsersUiDelegateAndroidTest,
        ShowPaymentsChurnedUsersUI_SecurityArm_IgnoresDuplicateWhileShowing) {
-  InitFeatureWithTreatmentArm(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity);
-
   base::OnceCallback<void(PaymentsUiClosedReason)> bridge_callback;
   base::OnceClosure show_confirmation_callback;
   auto mock_bridge =
