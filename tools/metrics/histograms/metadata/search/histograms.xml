@@ -1757,16 +1757,6 @@ https://chromium.googlesource.com/chromium/src/tools/+/HEAD/metrics/histograms/R
   </summary>
 </histogram>
 
-<histogram name="Search.QueryTiles.{TileUiSurface}TileCount" units="tiles"
-    expires_after="2023-08-31">
-  <owner>shaktisahu@chromium.org</owner>
-  <owner>chrome-upboarding-eng@google.com</owner>
-  <summary>
-    Indicates the number of tiles displayed in the UI after the backend was
-    loaded. {TileUiSurface}
-  </summary>
-</histogram>
-
 <histogram name="Search.RegionSearch.Lens.RegionAspectRatio"
     enum="LensRegionSearchAspectRatio" expires_after="2024-06-30">
   <owner>juanmojica@google.com</owner>
