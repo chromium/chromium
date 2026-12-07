@@ -8,7 +8,6 @@
 #include <unistd.h>
 #include <viewporter-client-protocol.h>
 
-#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -20,6 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/posix/eintr_wrapper.h"
 #include "base/task/task_runner.h"
@@ -599,8 +599,7 @@ void WaylandDataDragController::OnDragEnter(WaylandWindow* window,
     // pool.
     CancelDataFetchingIfNeeded();
     state_ = State::kFetching;
-    auto cancel_flag = base::MakeRefCounted<CancelFlag>();
-    PostDataFetchingTask(location, timestamp, cancel_flag);
+    PostDataFetchingTask(location, timestamp);
   }
 
   OnDragMotion(location, timestamp);
@@ -805,10 +804,8 @@ void WaylandDataDragController::OnWindowRemoved(WaylandWindow* window) {
 
 void WaylandDataDragController::PostDataFetchingTask(
     const gfx::PointF& location,
-    base::TimeTicks start_time,
-    const scoped_refptr<CancelFlag>& cancel_flag) {
+    base::TimeTicks start_time) {
   CHECK_EQ(state_, State::kFetching, base::NotFatalUntil::M163);
-  CHECK(!cancel_flag->data.IsSet(), base::NotFatalUntil::M163);
 
   // This check may fail if OnDragEnter() runs a nested loop or other blocking
   // call that results in calling back to WaylandDataDragController. For now,
@@ -819,11 +816,6 @@ void WaylandDataDragController::PostDataFetchingTask(
   for (const auto& mime_type : data_offer_->mime_types()) {
     if (!IsMimeTypeSupported(mime_type) && !IsPortalMimeType(mime_type)) {
       LOG(WARNING) << "Skipping unsupported mime type " << mime_type;
-      continue;
-    }
-    // Some compositors forward duplicate mime types; fetch each only once.
-    if (std::ranges::contains(offered_data, mime_type,
-                              &FetchingInfo::value_type::first)) {
       continue;
     }
 
@@ -845,21 +837,21 @@ void WaylandDataDragController::PostDataFetchingTask(
   }
 
   last_drag_location_ = location;
-  data_fetch_cancel_flag_ = cancel_flag;
 
   GetDataFetchTaskRunner().PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&FetchOfferedData, std::move(offered_data),
                      std::move(cancel_read_fd)),
       base::BindOnce(&WaylandDataDragController::OnDataFetched,
-                     weak_factory_.GetWeakPtr(), start_time, cancel_flag));
+                     data_fetch_weak_factory_.GetWeakPtr(), start_time));
 }
 
 void WaylandDataDragController::OnDataFetched(
     base::TimeTicks start_time,
-    scoped_refptr<CancelFlag> cancel_flag,
     std::map<std::string, std::vector<uint8_t>> fetched_data) {
-  if (cancel_flag->data.IsSet() || state_ != State::kFetching) {
+  // The worker task has already exited and closed the read end.
+  data_fetch_cancel_fd_.reset();
+  if (state_ != State::kFetching) {
     return;
   }
 
@@ -873,23 +865,21 @@ void WaylandDataDragController::OnDataFetched(
       ui::clipboard_util::ExtractPathsFromPortalKey(
           key_data,
           base::BindOnce(&WaylandDataDragController::OnPortalPathsExtracted,
-                         weak_factory_.GetWeakPtr(), start_time,
-                         std::move(cancel_flag), std::move(fetched_data)));
+                         data_fetch_weak_factory_.GetWeakPtr(), start_time,
+                         std::move(fetched_data)));
       return;
     }
   }
 #endif
 
-  OnPortalPathsExtracted(start_time, std::move(cancel_flag),
-                         std::move(fetched_data), {});
+  OnPortalPathsExtracted(start_time, std::move(fetched_data), {});
 }
 
 void WaylandDataDragController::OnPortalPathsExtracted(
     base::TimeTicks start_time,
-    scoped_refptr<CancelFlag> cancel_flag,
     std::map<std::string, std::vector<uint8_t>> fetched_data,
     std::vector<std::string> paths) {
-  if (cancel_flag->data.IsSet() || state_ != State::kFetching) {
+  if (state_ != State::kFetching) {
     return;
   }
 
@@ -913,13 +903,12 @@ void WaylandDataDragController::OnPortalPathsExtracted(
         mime_type);
   }
 
-  OnDataFetchingFinished(start_time, std::move(cancel_flag),
+  OnDataFetchingFinished(start_time,
                          std::make_unique<OSExchangeData>(std::move(provider)));
 }
 
 void WaylandDataDragController::OnDataFetchingFinished(
     base::TimeTicks timestamp,
-    scoped_refptr<CancelFlag> cancel_flag,
     std::unique_ptr<OSExchangeData> received_data) {
   // This is expected to be called only in incoming drag sessions.
   CHECK(!IsDragSource(), base::NotFatalUntil::M163);
@@ -931,6 +920,7 @@ void WaylandDataDragController::OnDataFetchingFinished(
   state_ = State::kStarted;
   const bool had_pending_drop = pending_drop_state_ != PendingDropState::kNone;
   auto weak_this = weak_factory_.GetWeakPtr();
+  auto fetch_weak = data_fetch_weak_factory_.GetWeakPtr();
 
   // |window_| may have already been unset here if, eg: programmatically
   // destroyed by the application. See https://crbug.com/1487387.
@@ -939,7 +929,7 @@ void WaylandDataDragController::OnDataFetchingFinished(
     if (!weak_this) {
       return;
     }
-    if (!cancel_flag->data.IsSet()) {
+    if (fetch_weak) {
       const PendingDropState pending_drop_state =
           std::exchange(pending_drop_state_, PendingDropState::kNone);
       if (pending_drop_state != PendingDropState::kNone) {
@@ -947,7 +937,7 @@ void WaylandDataDragController::OnDataFetchingFinished(
         if (!weak_this) {
           return;
         }
-        if (!cancel_flag->data.IsSet() &&
+        if (fetch_weak &&
             pending_drop_state == PendingDropState::kDropAndLeave) {
           OnDragLeave(timestamp);
           if (!weak_this) {
@@ -958,24 +948,17 @@ void WaylandDataDragController::OnDataFetchingFinished(
     }
   }
 
-  if (data_fetch_cancel_flag_ == cancel_flag) {
-    data_fetch_cancel_flag_.reset();
-    data_fetch_cancel_fd_.reset();
-  }
-
   if (had_pending_drop) {
     connection_->Flush();
   }
 }
 
 void WaylandDataDragController::CancelDataFetchingIfNeeded() {
-  if (data_fetch_cancel_flag_) {
-    VLOG_IF(1, data_fetch_cancel_flag_->data.IsSet())
-        << "Cancelling data fetching.";
-    data_fetch_cancel_flag_->data.Set();
-    data_fetch_cancel_flag_ = nullptr;
-    data_fetch_cancel_fd_.reset();
-  }
+  VLOG_IF(1, data_fetch_weak_factory_.HasWeakPtrs() ||
+                 data_fetch_cancel_fd_.is_valid())
+      << "Cancelling data fetching.";
+  data_fetch_weak_factory_.InvalidateWeakPtrs();
+  data_fetch_cancel_fd_.reset();
 }
 
 bool WaylandDataDragController::AbortPendingDrop() {

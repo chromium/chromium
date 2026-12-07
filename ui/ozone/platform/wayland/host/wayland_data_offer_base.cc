@@ -32,7 +32,9 @@ void WaylandDataOfferBase::EnsureTextMimeTypeIfNeeded() {
 }
 
 void WaylandDataOfferBase::AddMimeType(const char* mime_type) {
-  mime_types_.push_back(mime_type);
+  if (!std::ranges::contains(mime_types_, mime_type)) {
+    mime_types_.push_back(mime_type);
+  }
 }
 
 }  // namespace ui

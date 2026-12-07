@@ -36,7 +36,8 @@ class WaylandDataOfferBase {
   // works fine.
   void EnsureTextMimeTypeIfNeeded();
 
-  // Inserts the specified MIME type into the internal list.
+  // Inserts the specified MIME type into the internal list if not already
+  // present.
   void AddMimeType(const char* mime_type);
 
   // Creates a pipe (read & write FDs), passes the write end of the pipe

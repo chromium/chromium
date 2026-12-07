@@ -16,10 +16,8 @@
 #include "base/files/scoped_file.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/synchronization/atomic_flag.h"
 #include "base/task/task_runner.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/dragdrop/os_exchange_data_provider.h"
@@ -155,11 +153,6 @@ class WaylandDataDragController : public WaylandDataDevice::DragDelegate,
   void DumpState(std::ostream& out) const;
 
  private:
-  // Cancellation flags are ref-counted to ensure they remain valid even if the
-  // controller has already cancelled and released its instance so that it is
-  // able to track only the current fetching task, on which it's interested in.
-  using CancelFlag = base::RefCountedData<base::AtomicFlag>;
-
   friend class WaylandDataDragControllerTest;
   FRIEND_TEST_ALL_PREFIXES(WaylandDataDragControllerTest, AsyncNoopStartDrag);
   FRIEND_TEST_ALL_PREFIXES(WaylandDataDragControllerTest, CancelDrag);
@@ -220,12 +213,10 @@ class WaylandDataDragController : public WaylandDataDevice::DragDelegate,
   // using ThreadPool infra. Once data for all supported mime types is fetched,
   // the OnDataFetchingFinished callback is fired.
   void PostDataFetchingTask(const gfx::PointF& location,
-                            base::TimeTicks start_time,
-                            const scoped_refptr<CancelFlag>& cancel_flag);
+                            base::TimeTicks start_time);
 
   void OnDataFetchingFinished(
       base::TimeTicks start_time,
-      scoped_refptr<CancelFlag> cancel_flag,
       std::unique_ptr<ui::OSExchangeData> received_data);
 
   void StartSessionInternal(int operations,
@@ -233,12 +224,10 @@ class WaylandDataDragController : public WaylandDataDevice::DragDelegate,
                             uint32_t serial);
 
   void OnDataFetched(base::TimeTicks start_time,
-                     scoped_refptr<CancelFlag> cancel_flag,
                      std::map<std::string, std::vector<uint8_t>> fetched_data);
 
   void OnPortalPathsExtracted(
       base::TimeTicks start_time,
-      scoped_refptr<CancelFlag> cancel_flag,
       std::map<std::string, std::vector<uint8_t>> fetched_data,
       std::vector<std::string> paths);
 
@@ -366,10 +355,6 @@ class WaylandDataDragController : public WaylandDataDevice::DragDelegate,
 
   std::unique_ptr<ScopedEventDispatcher> nested_dispatcher_;
 
-  // Flag set when the current data fetching task, if any, is cancelled so that
-  // its results are dropped. i.e: used only in incoming dnd sessions.
-  scoped_refptr<CancelFlag> data_fetch_cancel_flag_;
-
   // Write end of a pipe whose read end is polled by the data fetching task.
   // Closing it interrupts the task even while it waits on a stalled source.
   base::ScopedFD data_fetch_cancel_fd_;
@@ -377,6 +362,11 @@ class WaylandDataDragController : public WaylandDataDevice::DragDelegate,
   // Sequenced task runner used to post fetch tasks to.
   scoped_refptr<base::TaskRunner> data_fetch_task_runner_;
 
+  // Invalidated whenever an incoming data fetch is cancelled so stale fetch and
+  // portal replies are dropped and deferred drop/leave dispatch is skipped if
+  // the session ends re-entrantly.
+  base::WeakPtrFactory<WaylandDataDragController> data_fetch_weak_factory_{
+      this};
   base::WeakPtrFactory<WaylandDataDragController> weak_factory_{this};
 };
 

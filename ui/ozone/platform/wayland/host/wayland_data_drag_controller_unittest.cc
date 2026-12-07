@@ -31,7 +31,6 @@
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
-#include "base/threading/thread.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -317,10 +316,6 @@ class WaylandDataDragControllerTest : public WaylandDragDropTest {
     drag_controller()->data_fetch_task_runner_ = deferred_runner;
     return base::ScopedClosureRunner(base::BindOnce(
         &base::DeferredSequencedTaskRunner::Start, std::move(deferred_runner)));
-  }
-
-  void SetDataFetchTaskRunner(scoped_refptr<base::TaskRunner> task_runner) {
-    drag_controller()->data_fetch_task_runner_ = std::move(task_runner);
   }
 
   std::unique_ptr<MockDropHandler> drop_handler_;
@@ -1955,34 +1950,114 @@ TEST_P(WaylandDataDragControllerTest, LeaveUnblocksStalledDataFetching) {
   EXPECT_CALL(*drop_handler_, MockOnDragDrop()).Times(1);
   EXPECT_CALL(*drop_handler_, OnDragLeave()).Times(2);
 
-  // Fetch on a dedicated thread, which RunUntilIdle() does not wait for, so
-  // that a blocked fetch fails the test instead of hanging it.
-  base::Thread fetch_thread("DataFetchThread");
-  ASSERT_TRUE(fetch_thread.Start());
-  SetDataFetchTaskRunner(fetch_thread.task_runner());
-
   // The first source keeps the write end of its pipe open and never writes.
+  // Use `no_nested_runloops=false` so PostToServerAndWait() synchronizes via
+  // SyncDisplay() without calling TaskEnvironment::RunUntilIdle() while the
+  // ThreadPool fetch task is intentionally stalled.
   std::vector<base::ScopedFD> stalled_fds;
+  PostToServerAndWait(
+      [&](wl::TestWaylandServerThread* server) {
+        auto* data_device = server->data_device_manager()->data_device();
+        auto* data_offer = data_device->CreateAndSendDataOffer();
+        data_offer->set_receive_callback(base::BindLambdaForTesting(
+            [&](const std::string& mime_type, base::ScopedFD fd) {
+              stalled_fds.push_back(std::move(fd));
+            }));
+        data_offer->OnOffer(kMimeTypePlainText, ToClipboardData(std::string()));
+        auto* surface = server->GetObject<wl::MockSurface>(surface_id);
+        data_device->OnEnter(server->GetNextSerial(), surface->resource(),
+                             wl_fixed_from_int(10), wl_fixed_from_int(10),
+                             data_offer);
+      },
+      /*no_nested_runloops=*/false);
+  PostToServerAndWait(
+      [&](wl::TestWaylandServerThread* server) {
+        EXPECT_EQ(stalled_fds.size(), 1u);
+        server->data_device_manager()->data_device()->OnLeave();
+      },
+      /*no_nested_runloops=*/false);
+
+  // A subsequent well-behaved session must still deliver its drop.
+  PostToServerAndWait(
+      [surface_id](wl::TestWaylandServerThread* server) {
+        auto* data_device = server->data_device_manager()->data_device();
+        auto* data_offer = data_device->CreateAndSendDataOffer();
+        data_offer->OnOffer(
+            kMimeTypePlainText,
+            ToClipboardData(std::string(kSampleTextForDragAndDrop)));
+        data_offer->OnSourceActions(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+        auto* surface = server->GetObject<wl::MockSurface>(surface_id);
+        data_device->OnEnter(server->GetNextSerial(), surface->resource(),
+                             wl_fixed_from_int(10), wl_fixed_from_int(10),
+                             data_offer);
+        data_device->OnDrop();
+        data_device->OnLeave();
+      },
+      /*no_nested_runloops=*/false);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return drop_handler_->dropped_data() != nullptr; }));
+  WaylandTestBase::SyncDisplay();
+  Mock::VerifyAndClearExpectations(drop_handler_.get());
+
+  ASSERT_NE(drop_handler_->dropped_data(), nullptr);
+  EXPECT_EQ(drop_handler_->dropped_data()->GetString(), sample_text_for_dnd());
+  EXPECT_EQ(drag_controller_state(), WaylandDataDragController::State::kIdle);
+}
+
+// Verifies that duplicate offered MIME types are deduplicated on the offer so
+// each type is requested and fetched only once.
+TEST_P(WaylandDataDragControllerTest, DeduplicatesOfferedMimeTypes) {
+  const uint32_t surface_id = window_->root_surface()->get_surface_id();
+  EXPECT_CALL(*drop_handler_, OnDragEnter(_, _, _)).Times(1);
+  EXPECT_CALL(*drop_handler_, MockDragMotion(_, _, _)).Times(1);
+  EXPECT_CALL(*drop_handler_, MockOnDragDataAvailable()).Times(1);
+  EXPECT_CALL(*drop_handler_, MockOnDragDrop()).Times(1);
+  EXPECT_CALL(*drop_handler_, OnDragLeave()).Times(1);
+
+  int receive_count = 0;
+  base::ScopedClosureRunner start_fetching = DeferDataFetching();
   PostToServerAndWait([&](wl::TestWaylandServerThread* server) {
     auto* data_device = server->data_device_manager()->data_device();
     auto* data_offer = data_device->CreateAndSendDataOffer();
     data_offer->set_receive_callback(base::BindLambdaForTesting(
         [&](const std::string& mime_type, base::ScopedFD fd) {
-          stalled_fds.push_back(std::move(fd));
+          ++receive_count;
+          EXPECT_EQ(mime_type, kMimeTypePlainText);
+          EXPECT_TRUE(
+              base::WriteFileDescriptor(fd.get(), kSampleTextForDragAndDrop));
         }));
     data_offer->OnOffer(kMimeTypePlainText, ToClipboardData(std::string()));
+    data_offer->OnOffer(kMimeTypePlainText, ToClipboardData(std::string()));
+    data_offer->OnSourceActions(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
     auto* surface = server->GetObject<wl::MockSurface>(surface_id);
     data_device->OnEnter(server->GetNextSerial(), surface->resource(),
                          wl_fixed_from_int(10), wl_fixed_from_int(10),
                          data_offer);
+    data_device->OnDrop();
+    data_device->OnLeave();
   });
-  WaylandTestBase::SyncDisplay();
-  PostToServerAndWait([&](wl::TestWaylandServerThread* server) {
-    EXPECT_EQ(stalled_fds.size(), 1u);
-    server->data_device_manager()->data_device()->OnLeave();
-  });
+  ASSERT_TRUE(data_offer());
+  EXPECT_EQ(data_offer()->mime_types(),
+            std::vector<std::string>{kMimeTypePlainText});
 
-  // A subsequent well-behaved session must still deliver its drop.
+  start_fetching.RunAndReset();
+  WaitForDragDropTasks();
+  WaylandTestBase::SyncDisplay();
+  Mock::VerifyAndClearExpectations(drop_handler_.get());
+
+  EXPECT_EQ(receive_count, 1);
+  ASSERT_NE(drop_handler_->dropped_data(), nullptr);
+  EXPECT_EQ(drop_handler_->dropped_data()->GetString(), sample_text_for_dnd());
+}
+
+// Verifies that cancelling the session re-entrantly from OnDragDataAvailable()
+// suppresses dispatching any deferred drop or leave for the cancelled fetch.
+TEST_P(WaylandDataDragControllerTest,
+       CancelSessionDuringOnDragDataAvailableSkipsPendingDrop) {
+  const uint32_t surface_id = window_->root_surface()->get_surface_id();
+  EXPECT_CALL(*drop_handler_, OnDragEnter(_, _, _)).Times(1);
+  EXPECT_CALL(*drop_handler_, MockDragMotion(_, _, _)).Times(1);
+  base::ScopedClosureRunner start_fetching = DeferDataFetching();
   PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
     auto* data_device = server->data_device_manager()->data_device();
     auto* data_offer = data_device->CreateAndSendDataOffer();
@@ -1997,13 +2072,18 @@ TEST_P(WaylandDataDragControllerTest, LeaveUnblocksStalledDataFetching) {
     data_device->OnDrop();
     data_device->OnLeave();
   });
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return drop_handler_->dropped_data() != nullptr; }));
-  WaylandTestBase::SyncDisplay();
   Mock::VerifyAndClearExpectations(drop_handler_.get());
 
-  ASSERT_NE(drop_handler_->dropped_data(), nullptr);
-  EXPECT_EQ(drop_handler_->dropped_data()->GetString(), sample_text_for_dnd());
+  EXPECT_CALL(*drop_handler_, MockOnDragDataAvailable()).WillOnce([this]() {
+    drag_controller()->CancelSession();
+  });
+  EXPECT_CALL(*drop_handler_, MockOnDragDrop()).Times(0);
+  EXPECT_CALL(*drop_handler_, OnDragLeave()).Times(1);
+
+  start_fetching.RunAndReset();
+  WaitForDragDropTasks();
+  WaylandTestBase::SyncDisplay();
+  Mock::VerifyAndClearExpectations(drop_handler_.get());
   EXPECT_EQ(drag_controller_state(), WaylandDataDragController::State::kIdle);
 }
 
