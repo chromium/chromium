@@ -4,6 +4,8 @@
 
   const cases = [
     {maxWidth: 0},
+    {maxWidth: 1},
+    {maxHeight: 1},
     {maxHeight: -1},
     {maxWidth: 40000},
     {maxWidth: 30000, maxHeight: 30000},

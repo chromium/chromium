@@ -301,6 +301,9 @@ Response MediaRecorder::Start(RenderFrameHostImpl* host,
   gfx::Size snapshot_size =
       DetermineSnapshotSize(surface_size, max_width_, max_height_);
   if (!snapshot_size.IsEmpty()) {
+    // VideoCaptureParams::SuggestConstraints() rounds odd dimensions down to
+    // even numbers, which turns 1 into 0 and triggers Viz DFATAL checks.
+    snapshot_size.SetToMax(gfx::Size(2, 2));
     last_surface_size_ = snapshot_size;
   }
 
