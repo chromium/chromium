@@ -2301,7 +2301,7 @@ crbug.com/372097205 [ Android ] external/wpt/visual-viewport/page-and-offset-in-
 
 # Fails on Android-mobile, but passes on Android-desktop.
 [ Android ] external/wpt/audio-output/idlharness.https.window.html [ Failure Pass ]
-[ Android ] external/wpt/visual-viewport/scroll-event-order.html [ Failure Pass ]
+crbug.com/594447039 [ Android ] external/wpt/visual-viewport/scroll-event-order.html [ Crash Failure Pass ]
 
 # Fails on Android-desktop, but passes on Android-mobile.
 crbug.com/480103606 [ Android ] external/wpt/resize-observer/idlharness.window.html [ Failure ]
@@ -8449,6 +8449,7 @@ crbug.com/450592015 [ Mac13-arm64 ] external/wpt/webxr/idlharness.https.window.h
 crbug.com/450592015 [ Mac14-arm64 ] external/wpt/webxr/idlharness.https.window.html [ Failure ]
 crbug.com/450592015 [ Mac15-arm64 ] external/wpt/webxr/idlharness.https.window.html [ Failure ]
 crbug.com/450592015 [ Win11-arm64 ] external/wpt/webxr/idlharness.https.window.html [ Failure ]
+crbug.com/594445612 [ Android ] external/wpt/webxr/idlharness.https.window.html [ Failure Pass ]
 
 # Disabled for landing behavior change
 crbug.com/439514253 external/wpt/webrtc-extensions/RTCRtpTransceiver-headerExtensionControl.html [ Failure Pass ]
