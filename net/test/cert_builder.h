@@ -65,7 +65,8 @@ class CertBuilder {
     SctConfig();
     SctConfig(std::string log_id,
               bssl::UniquePtr<EVP_PKEY> log_key,
-              base::Time timestamp);
+              base::Time timestamp,
+              std::string extensions = std::string());
     SctConfig(const SctConfig&);
     SctConfig(SctConfig&&);
     ~SctConfig();
@@ -76,6 +77,9 @@ class CertBuilder {
     // Only EC keys are supported currently.
     bssl::UniquePtr<EVP_PKEY> log_key;
     base::Time timestamp;
+    // The serialized CtExtensions of the SCT, without the length prefix. This
+    // is covered by the SCT signature. Empty by default.
+    std::string extensions;
   };
 
   // Initializes the CertBuilder, if |orig_cert| is non-null it will be used as

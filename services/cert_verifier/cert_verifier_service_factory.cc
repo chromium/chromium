@@ -366,9 +366,7 @@ void CertVerifierServiceFactoryImpl::UpdateCtLogListImpl(
 
   proc_params_.ct_policy_enforcer =
       base::MakeRefCounted<certificate_transparency::ChromeCTPolicyEnforcer>(
-          update_time, std::move(disqualified_logs), std::move(log_info),
-          base::FeatureList::IsEnabled(
-              net::features::kEnforceOneRfc6962CtPolicy));
+          update_time, std::move(disqualified_logs), std::move(log_info));
 }
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
 

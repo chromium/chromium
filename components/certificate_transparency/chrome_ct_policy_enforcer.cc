@@ -116,12 +116,10 @@ OperatorHistoryEntry::OperatorHistoryEntry(const OperatorHistoryEntry& other) =
 ChromeCTPolicyEnforcer::ChromeCTPolicyEnforcer(
     base::Time log_list_date,
     std::vector<std::pair<std::string, base::Time>> disqualified_logs,
-    std::map<std::string, LogInfo> log_info,
-    bool enforce_one_rfc6962_ct_policy)
+    std::map<std::string, LogInfo> log_info)
     : disqualified_logs_(std::move(disqualified_logs)),
       log_info_(std::move(log_info)),
-      log_list_date_(log_list_date),
-      enforce_one_rfc6962_ct_policy_(enforce_one_rfc6962_ct_policy) {}
+      log_list_date_(log_list_date) {}
 
 ChromeCTPolicyEnforcer::~ChromeCTPolicyEnforcer() = default;
 
@@ -222,7 +220,6 @@ CTPolicyCompliance ChromeCTPolicyEnforcer::CheckCTPolicyCompliance(
   bool has_valid_embedded_sct = false;
   bool has_valid_nonembedded_sct = false;
   bool has_diverse_log_operators = false;
-  bool has_rfc6962_log = false;
   std::vector<std::string_view> embedded_log_ids;
   std::string first_seen_operator;
   for (const auto& sct : verified_scts) {
@@ -263,14 +260,6 @@ CTPolicyCompliance ChromeCTPolicyEnforcer::CheckCTPolicyCompliance(
         has_diverse_log_operators |= first_seen_operator != sct_operator;
       }
     }
-
-    if (enforce_one_rfc6962_ct_policy_) {
-      // TODO(crbug.com/370724580): Disallow kUnspecified once all logs in the
-      // hardcoded and component updater protos have proper log types.
-      has_rfc6962_log |=
-          (log_type == network::mojom::CTLogInfo::LogType::kRFC6962 ||
-           log_type == network::mojom::CTLogInfo::LogType::kUnspecified);
-    }
   }
 
   // Option 1:
@@ -282,8 +271,7 @@ CTPolicyCompliance ChromeCTPolicyEnforcer::CheckCTPolicyCompliance(
   // Note: Because SCTs embedded via TLS or OCSP can be updated on the fly,
   // the issuance date is irrelevant, as any policy changes can be
   // accommodated.
-  if (has_valid_nonembedded_sct && has_diverse_log_operators &&
-      (!enforce_one_rfc6962_ct_policy_ || has_rfc6962_log)) {
+  if (has_valid_nonembedded_sct && has_diverse_log_operators) {
     return CTPolicyCompliance::CT_POLICY_COMPLIES_VIA_SCTS;
   }
   // Note: If has_valid_nonembedded_sct was true, but Option 2 isn't met,
@@ -308,11 +296,6 @@ CTPolicyCompliance ChromeCTPolicyEnforcer::CheckCTPolicyCompliance(
   // ... AND there are at least two SCTs from logs with different
   // operators ...
   if (!has_diverse_log_operators) {
-    return CTPolicyCompliance::CT_POLICY_NOT_DIVERSE_SCTS;
-  }
-
-  // ... AND at least one of the SCTs must come from an RFC6962 log.
-  if (enforce_one_rfc6962_ct_policy_ && !has_rfc6962_log) {
     return CTPolicyCompliance::CT_POLICY_NOT_DIVERSE_SCTS;
   }
 

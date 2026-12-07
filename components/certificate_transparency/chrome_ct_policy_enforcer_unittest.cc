@@ -86,17 +86,7 @@ class ChromeCTPolicyEnforcerTest : public ::testing::Test {
       std::vector<std::pair<std::string, base::Time>> disqualified_logs,
       std::map<std::string, LogInfo> log_info) {
     return base::MakeRefCounted<ChromeCTPolicyEnforcer>(
-        test_now_, std::move(disqualified_logs), std::move(log_info),
-        /*enforce_one_rfc6962_ct_policy=*/true);
-  }
-
-  scoped_refptr<ChromeCTPolicyEnforcer> MakeChromeCTPolicyEnforcer(
-      std::vector<std::pair<std::string, base::Time>> disqualified_logs,
-      std::map<std::string, LogInfo> log_info,
-      bool enforce_one_rfc6962_ct_policy) {
-    return base::MakeRefCounted<ChromeCTPolicyEnforcer>(
-        test_now_, std::move(disqualified_logs), std::move(log_info),
-        enforce_one_rfc6962_ct_policy);
+        test_now_, std::move(disqualified_logs), std::move(log_info));
   }
 
   void FillListWithSCTsOfOrigin(
@@ -823,98 +813,6 @@ TEST_F(ChromeCTPolicyEnforcerTest, MultipleOperatorSwitchesBeforeSCTTimestamp) {
                 chain_.get(), scts, base::Time::Now(), NetLogWithSource()));
 }
 
-std::string GetLogTypeName(network::mojom::CTLogInfo::LogType log_type) {
-  switch (log_type) {
-    case network::mojom::CTLogInfo::LogType::kUnspecified:
-      return "Unspecified";
-    case network::mojom::CTLogInfo::LogType::kRFC6962:
-      return "RFC6962";
-    case network::mojom::CTLogInfo::LogType::kStaticCTAPI:
-      return "Static CT API";
-    default:
-      NOTREACHED();
-  }
-}
-
-TEST_F(ChromeCTPolicyEnforcerTest, DoesNotConformToCTPolicyNoRFC6962Log) {
-  // NOTE: The certificate used in this test requires 3 SCTs to conform to our
-  // policy (i.e. has a lifetime >180 days).
-  struct TestCase {
-    std::string const name;
-    network::mojom::CTLogInfo::LogType log_type;
-    bool enforce_one_rfc6962_ct_policy;
-    size_t sct_count;
-    CTPolicyCompliance result;
-  } kTestCases[] = {
-      // Tests with Static CT API log types:
-      {"Not enough SCTs with one-6962-log policy disabled",
-       network::mojom::CTLogInfo::LogType::kStaticCTAPI,
-       /*enforce_one_rfc6962_ct_policy=*/false, 2,
-       CTPolicyCompliance::CT_POLICY_NOT_ENOUGH_SCTS},
-      {"Enough SCTs with one-6962-log policy disabled",
-       network::mojom::CTLogInfo::LogType::kStaticCTAPI,
-       /*enforce_one_rfc6962_ct_policy=*/false, 3,
-       CTPolicyCompliance::CT_POLICY_COMPLIES_VIA_SCTS},
-      {"Not enough SCTs with one-6962-log policy enabled",
-       network::mojom::CTLogInfo::LogType::kStaticCTAPI,
-       /*enforce_one_rfc6962_ct_policy=*/true, 2,
-       // TODO(crbug.com/370724580): Reconsider this, might also return
-       // CT_POLICY_NOT_ENOUGH_SCTS.
-       CTPolicyCompliance::CT_POLICY_NOT_DIVERSE_SCTS},
-      {"Enough SCTs with one-6962-log policy enabled",
-       network::mojom::CTLogInfo::LogType::kStaticCTAPI,
-       /*enforce_one_rfc6962_ct_policy=*/true, 3,
-       CTPolicyCompliance::CT_POLICY_NOT_DIVERSE_SCTS},
-
-      // Same tests as above, but with unspecified log types. These should be
-      // treated as RFC6962 logs for now.
-      // TODO(crbug.com/370724580): Disallow kUnspecified once all logs in the
-      // hardcoded and component updater protos have proper log types.
-      {"Not enough SCTs with one-6962-log policy disabled",
-       network::mojom::CTLogInfo::LogType::kUnspecified,
-       /*enforce_one_rfc6962_ct_policy=*/false, 2,
-       CTPolicyCompliance::CT_POLICY_NOT_ENOUGH_SCTS},
-      {"Enough SCTs with one-6962-log policy disabled",
-       network::mojom::CTLogInfo::LogType::kUnspecified,
-       /*enforce_one_rfc6962_ct_policy=*/false, 3,
-       CTPolicyCompliance::CT_POLICY_COMPLIES_VIA_SCTS},
-      {"Not enough SCTs with one-6962-log policy enabled",
-       network::mojom::CTLogInfo::LogType::kUnspecified,
-       /*enforce_one_rfc6962_ct_policy=*/true, 2,
-       CTPolicyCompliance::CT_POLICY_NOT_ENOUGH_SCTS},
-      {"Enough SCTs with one-6962-log policy enabled",
-       network::mojom::CTLogInfo::LogType::kUnspecified,
-       /*enforce_one_rfc6962_ct_policy=*/true, 3,
-       CTPolicyCompliance::CT_POLICY_COMPLIES_VIA_SCTS},
-  };
-
-  for (const TestCase& tc : kTestCases) {
-    SCOPED_TRACE(
-        base::StrCat({tc.name, " log_type=", GetLogTypeName(tc.log_type)}));
-    SCTList scts;
-    FillListWithSCTsOfOrigin(SignedCertificateTimestamp::SCT_EMBEDDED,
-                             tc.sct_count, &scts);
-
-    std::map<std::string, LogInfo> log_info;
-    FillOperatorHistoryWithDiverseOperators(scts, &log_info);
-    // Set all logs to the same log type given for this test and add
-    // a valid leaf index extension.
-    for (size_t i = 0; i < scts.size(); i++) {
-      log_info[scts[i]->log_id].log_type = tc.log_type;
-      scts[i]->extensions = std::string(std::begin(kExtensionWithLeafIndex),
-                                        std::end(kExtensionWithLeafIndex));
-    }
-
-    scoped_refptr<ChromeCTPolicyEnforcer> policy_enforcer =
-        MakeChromeCTPolicyEnforcer(GetDisqualifiedLogs(), log_info,
-                                   tc.enforce_one_rfc6962_ct_policy);
-
-    EXPECT_EQ(tc.result,
-              policy_enforcer->CheckCompliance(
-                  chain_.get(), scts, base::Time::Now(), NetLogWithSource()));
-  }
-}
-
 TEST_F(ChromeCTPolicyEnforcerTest, StaticCTAPILeafIndex) {
   const std::string extension_with_leaf_index(
       std::begin(kExtensionWithLeafIndex), std::end(kExtensionWithLeafIndex));
@@ -936,7 +834,6 @@ TEST_F(ChromeCTPolicyEnforcerTest, StaticCTAPILeafIndex) {
   const struct TestCase {
     std::string name;
     const std::vector<SctInfo> sct_infos;
-    // Expected result regardless of one-6962-log policy enforcement.
     const CTPolicyCompliance result;
   } kTestCases[] = {
       {"Need at least 3 SCTs for longer lived certs",
@@ -1007,6 +904,17 @@ TEST_F(ChromeCTPolicyEnforcerTest, StaticCTAPILeafIndex) {
        },
        CTPolicyCompliance::CT_POLICY_COMPLIES_VIA_SCTS},
 
+      {"Valid case with only Static-CT API logs",
+       {
+           SctInfo{network::mojom::CTLogInfo::LogType::kStaticCTAPI,
+                   extension_with_leaf_index},
+           SctInfo{network::mojom::CTLogInfo::LogType::kStaticCTAPI,
+                   extension_with_leaf_index},
+           SctInfo{network::mojom::CTLogInfo::LogType::kStaticCTAPI,
+                   extension_with_leaf_index},
+       },
+       CTPolicyCompliance::CT_POLICY_COMPLIES_VIA_SCTS},
+
       {"Valid case with valid leaf index extension where the leaf index "
        "is not the first extension",
        {
@@ -1035,20 +943,9 @@ TEST_F(ChromeCTPolicyEnforcerTest, StaticCTAPILeafIndex) {
       log_info[scts[i]->log_id].log_type = test_case.sct_infos[i].log_type;
     }
 
-    // Check with one-6962-log CT policy disabled.
-    scoped_refptr<ChromeCTPolicyEnforcer>
-        policy_enforcer_without_staticct_enforcement =
-            MakeChromeCTPolicyEnforcer(GetDisqualifiedLogs(), log_info,
-                                       /*enforce_one_rfc6962_ct_policy=*/false);
-    EXPECT_EQ(test_case.result,
-              policy_enforcer_without_staticct_enforcement->CheckCompliance(
-                  chain_.get(), scts, base::Time::Now(), NetLogWithSource()));
-
-    // Check again with one-6962-log CT policy enabled.
     scoped_refptr<ChromeCTPolicyEnforcer>
         policy_enforcer_with_staticct_enforcement =
-            MakeChromeCTPolicyEnforcer(GetDisqualifiedLogs(), log_info,
-                                       /*enforce_one_rfc6962_ct_policy=*/true);
+            MakeChromeCTPolicyEnforcer(GetDisqualifiedLogs(), log_info);
     EXPECT_EQ(test_case.result,
               policy_enforcer_with_staticct_enforcement->CheckCompliance(
                   chain_.get(), scts, base::Time::Now(), NetLogWithSource()));

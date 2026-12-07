@@ -678,10 +678,6 @@ NET_EXPORT BASE_DECLARE_FEATURE(kDataUrlMimeTypeParameterPreservation);
 // Otherwise, unrecognized keys are treated as if the header was invalid.
 NET_EXPORT BASE_DECLARE_FEATURE(kNoVarySearchIgnoreUnrecognizedKeys);
 
-// Enables enforcement of One-RFC6962 policy for Certificate Transparency. When
-// disabled, Chrome does not distinguish between SCTs based on log type.
-NET_EXPORT BASE_DECLARE_FEATURE(kEnforceOneRfc6962CtPolicy);
-
 // When enabled, CRLSet stores blocked serials in a compact representation
 // instead of std::vector<std::vector<uint8_t>> per issuer.
 NET_EXPORT BASE_DECLARE_FEATURE(kCRLSetCompactSerials);

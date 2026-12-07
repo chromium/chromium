@@ -169,14 +169,17 @@ std::vector<uint8_t> MakeMtcLogId(base::span<const uint8_t> ca_id,
 CertBuilder::SctConfig::SctConfig() = default;
 CertBuilder::SctConfig::SctConfig(std::string log_id,
                                   bssl::UniquePtr<EVP_PKEY> log_key,
-                                  base::Time timestamp)
+                                  base::Time timestamp,
+                                  std::string extensions)
     : log_id(std::move(log_id)),
       log_key(std::move(log_key)),
-      timestamp(timestamp) {}
+      timestamp(timestamp),
+      extensions(std::move(extensions)) {}
 CertBuilder::SctConfig::SctConfig(const SctConfig& other)
     : SctConfig(other.log_id,
                 bssl::UpRef(other.log_key.get()),
-                other.timestamp) {}
+                other.timestamp,
+                other.extensions) {}
 CertBuilder::SctConfig::SctConfig(SctConfig&&) = default;
 CertBuilder::SctConfig::~SctConfig() = default;
 CertBuilder::SctConfig& CertBuilder::SctConfig::operator=(
@@ -184,6 +187,7 @@ CertBuilder::SctConfig& CertBuilder::SctConfig::operator=(
   log_id = other.log_id;
   log_key = bssl::UpRef(other.log_key.get());
   timestamp = other.timestamp;
+  extensions = other.extensions;
   return *this;
 }
 CertBuilder::SctConfig& CertBuilder::SctConfig::operator=(SctConfig&&) =
@@ -1494,14 +1498,15 @@ void CertBuilder::BuildSctListExtension(const std::string& pre_tbs_certificate,
     std::string serialized_log_entry;
     std::string serialized_data;
     ASSERT_TRUE(ct::EncodeSignedEntry(entry, &serialized_log_entry));
-    ASSERT_TRUE(ct::EncodeV1SCTSignedData(sct_config.timestamp,
-                                          serialized_log_entry,
-                                          /*extensions=*/"", &serialized_data));
+    ASSERT_TRUE(
+        ct::EncodeV1SCTSignedData(sct_config.timestamp, serialized_log_entry,
+                                  sct_config.extensions, &serialized_data));
 
     scoped_refptr<ct::SignedCertificateTimestamp> sct =
         base::MakeRefCounted<ct::SignedCertificateTimestamp>();
     sct->log_id = sct_config.log_id;
     sct->timestamp = sct_config.timestamp;
+    sct->extensions = sct_config.extensions;
     sct->signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
     sct->signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_ECDSA;
 

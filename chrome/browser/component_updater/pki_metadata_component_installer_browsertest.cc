@@ -92,8 +92,6 @@ namespace {
 enum class CTEnforcement {
   // Enables CT enforcement.
   kEnabled,
-  // Enables CT with one-6962-log CT policy enforcement.
-  kEnabledWithOne6962Enforcement,
   // Disables CT enforcement via component updater proto.
   kDisabledByProto,
   // Disables CT enforcement via feature flag.
@@ -131,6 +129,25 @@ class CTLog {
   std::string_view id_base64() const { return id_base64_; }
 
   bssl::UniquePtr<EVP_PKEY> key() { return bssl::UpRef(private_key_.key()); }
+
+  // Returns the extensions that SCTs issued by this log should have, which
+  // depends on the type of the log.
+  std::string sct_extensions() const {
+    // Serialized SCT extensions containing a single leaf index extension, which
+    // SCTs from Static CT API logs are required to have. See
+    // https://github.com/C2SP/C2SP/blob/main/static-ct-api.md#sct-extension
+    static constexpr std::array<uint8_t, 8> kLeafIndexSctExtensions = {
+        0x00,                          // extension_type: leaf_index
+        0x00, 0x05,                    // extension_data length
+        0x00, 0x00, 0x00, 0x00, 0x01,  // leaf index (uint40)
+    };
+
+    if (type_ ==
+        chrome_browser_certificate_transparency::CTLog::STATIC_CT_API) {
+      return std::string(base::as_string_view(kLeafIndexSctExtensions));
+    }
+    return std::string();
+  }
 
  private:
   const std::string name_;
@@ -345,18 +362,8 @@ class PKIMetadataComponentUpdaterTest
   PKIMetadataComponentUpdaterTest() {
     switch (GetParam()) {
       case CTEnforcement::kEnabled:
-        scoped_feature_list_.InitWithFeatures(
-            /*enabled_features=*/
-            {features::kCertificateTransparencyAskBeforeEnabling},
-            /*disabled_features=*/{net::features::kEnforceOneRfc6962CtPolicy});
-        break;
-
-      case CTEnforcement::kEnabledWithOne6962Enforcement:
-        scoped_feature_list_.InitWithFeatures(
-            /*enabled_features=*/{features::
-                                      kCertificateTransparencyAskBeforeEnabling,
-                                  net::features::kEnforceOneRfc6962CtPolicy},
-            /*disabled_features=*/{});
+        scoped_feature_list_.InitAndEnableFeature(
+            features::kCertificateTransparencyAskBeforeEnabling);
         break;
 
       case CTEnforcement::kDisabledByProto:
@@ -419,14 +426,10 @@ class PKIMetadataComponentUpdaterTest
     return component_dir_.GetPath();
   }
 
-  bool is_ct_enforced() const {
-    return GetParam() == CTEnforcement::kEnabled ||
-           GetParam() == CTEnforcement::kEnabledWithOne6962Enforcement;
-  }
+  bool is_ct_enforced() const { return GetParam() == CTEnforcement::kEnabled; }
 
-  void DoTestAtLeastOneRFC6962LogPolicy(
-      chrome_browser_certificate_transparency::CTLog::LogType log_type,
-      bool expect_ct_error);
+  void DoTestWithLogType(
+      chrome_browser_certificate_transparency::CTLog::LogType log_type);
 
  private:
   void OnPKIMetadataProcessed() override {
@@ -613,13 +616,9 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentUpdaterTest, TestCTUpdate) {
   }
 }
 
-// Tests that at least one RFC6962 log policy is correctly applied when Static
-// CT API enforcement is enabled. All logs in the test will be set to
-// `log_type`. If `expect_ct_error_with_one_6962_policy_enforcement` is true,
-// CT checks with Static CT API enforcement should cause an SSL error.
-void PKIMetadataComponentUpdaterTest::DoTestAtLeastOneRFC6962LogPolicy(
-    chrome_browser_certificate_transparency::CTLog::LogType log_type,
-    bool expect_ct_error_with_one_6962_policy_enforcement) {
+// Tests with all logs of a specific log type.
+void PKIMetadataComponentUpdaterTest::DoTestWithLogType(
+    chrome_browser_certificate_transparency::CTLog::LogType log_type) {
   const base::Time kLogStart = base::Time::Now() - base::Days(1);
   const base::Time kLogEnd = base::Time::Now() + base::Days(1);
   CTLog log1("log operator 1", kLogStart, kLogEnd, log_type);
@@ -640,10 +639,10 @@ void PKIMetadataComponentUpdaterTest::DoTestAtLeastOneRFC6962LogPolicy(
   // updates cause verifier caches and socket pool invalidation, so that the
   // next request for the same host will use the updated CT state.
   server_config.dns_names = {"example.com"};
-  server_config.embedded_scts.emplace_back(log1.id(), log1.key(),
-                                           base::Time::Now());
-  server_config.embedded_scts.emplace_back(log2.id(), log2.key(),
-                                           base::Time::Now());
+  server_config.embedded_scts.emplace_back(
+      log1.id(), log1.key(), base::Time::Now(), log1.sct_extensions());
+  server_config.embedded_scts.emplace_back(
+      log2.id(), log2.key(), base::Time::Now(), log2.sct_extensions());
   https_server_ok.SetSSLConfig(server_config);
 
   https_server_ok.ServeFilesFromSourceDirectory("chrome/test/data");
@@ -660,8 +659,7 @@ void PKIMetadataComponentUpdaterTest::DoTestAtLeastOneRFC6962LogPolicy(
     EXPECT_EQ(u"OK", chrome_test_utils::GetActiveWebContents(this)->GetTitle());
   }
 
-  // Update with a CT configuration that trusts log1 and log2. Neither of
-  // these logs is RFC6962, so the SCTs will not pass validation.
+  // Update with a CT configuration that trusts log1 and log2.
   //
   // Set up a configuration that will enable or disable CT enforcement
   // depending on the test parameter.
@@ -685,44 +683,30 @@ void PKIMetadataComponentUpdaterTest::DoTestAtLeastOneRFC6962LogPolicy(
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server_ok.GetURL("example.com", "/simple.html")));
 
-  if (is_ct_enforced()) {
-    if (expect_ct_error_with_one_6962_policy_enforcement) {
-      EXPECT_NE(u"OK",
-                chrome_test_utils::GetActiveWebContents(this)->GetTitle());
-    } else {
-      EXPECT_EQ(u"OK",
-                chrome_test_utils::GetActiveWebContents(this)->GetTitle());
-    }
-  } else {
-    EXPECT_EQ(u"OK", chrome_test_utils::GetActiveWebContents(this)->GetTitle());
-  }
+  EXPECT_EQ(u"OK", chrome_test_utils::GetActiveWebContents(this)->GetTitle());
 }
 
 IN_PROC_BROWSER_TEST_P(PKIMetadataComponentUpdaterTest,
-                       TestAtLeastOneRFC6962LogPolicy_StaticCTAPILogs) {
-  // Test with all logs with Static CT API type. Since at least one RFC6962 log
-  // is expected when the one-6962 policy is enabled, this should show an error.
-  DoTestAtLeastOneRFC6962LogPolicy(
-      chrome_browser_certificate_transparency::CTLog::STATIC_CT_API,
-      /*expect_ct_error_with_one_6962_policy_enforcement=*/true);
+                       TestWithStaticCTAPILogs) {
+  // Test with all logs with Static CT API type.
+  DoTestWithLogType(
+      chrome_browser_certificate_transparency::CTLog::STATIC_CT_API);
 }
 
 IN_PROC_BROWSER_TEST_P(PKIMetadataComponentUpdaterTest,
-                       TestAtLeastOneRFC6962LogPolicy_UnspecifiedLogTypes) {
+                       TestWithUnspecifiedLogs) {
   // Test with all logs with unspecified type. These are treated as RFC6962
   // logs so they shouldn't cause an SSL error.
   // TODO(crbug.com/370724580): Disallow unspecified log type once all logs in
   // the hardcoded and component updater protos have proper log types.
-  DoTestAtLeastOneRFC6962LogPolicy(
-      chrome_browser_certificate_transparency::CTLog::LOG_TYPE_UNSPECIFIED,
-      /*expect_ct_error_with_one_6962_policy_enforcement=*/false);
+  DoTestWithLogType(
+      chrome_browser_certificate_transparency::CTLog::LOG_TYPE_UNSPECIFIED);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     PKIMetadataComponentUpdater,
     PKIMetadataComponentUpdaterTest,
     testing::Values(CTEnforcement::kEnabled,
-                    CTEnforcement::kEnabledWithOne6962Enforcement,
                     CTEnforcement::kDisabledByProto,
                     CTEnforcement::kDisabledByFeature));
 
@@ -3243,7 +3227,6 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentCtAndCrsUpdaterTest,
       browser(), https_server_ok.GetURL("c.example.com", "/simple.html")));
   switch (GetParam()) {
     case CTEnforcement::kEnabled:
-    case CTEnforcement::kEnabledWithOne6962Enforcement:
       // Should be distrusted if CT is enabled. The SCTNotAfter constraint is
       // not satisfied by any valid SCT. The SCT from the unknown log is not
       // counted even though the timestamp matches the constraint.
@@ -3301,7 +3284,6 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentCtAndCrsUpdaterTest,
       browser(), https_server_ok.GetURL("c.example.com", "/simple.html")));
   switch (GetParam()) {
     case CTEnforcement::kEnabled:
-    case CTEnforcement::kEnabledWithOne6962Enforcement:
       // Should be distrusted since one of the SCTs was before the SCTAllAfter
       // constraint.
       EXPECT_NE(u"OK",
@@ -3321,7 +3303,6 @@ INSTANTIATE_TEST_SUITE_P(
     PKIMetadataComponentUpdater,
     PKIMetadataComponentCtAndCrsUpdaterTest,
     testing::Values(CTEnforcement::kEnabled,
-                    CTEnforcement::kEnabledWithOne6962Enforcement,
                     CTEnforcement::kDisabledByProto,
                     CTEnforcement::kDisabledByFeature));
 
