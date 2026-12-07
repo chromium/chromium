@@ -15,11 +15,10 @@ namespace quick_pair {
 
 constexpr char kUserEmail[] = "test@test.test";
 
-class LoggedInUserEnabledProviderTest : public AshTestBase {
+class LoggedInUserEnabledProviderTest : public NoSessionAshTestBase {
  public:
   void SetUp() override {
-    AshTestBase::SetUp();
-    ClearLogin();
+    NoSessionAshTestBase::SetUp();
 
     provider_ = std::make_unique<LoggedInUserEnabledProvider>();
   }
@@ -27,7 +26,7 @@ class LoggedInUserEnabledProviderTest : public AshTestBase {
   void TearDown() override {
     provider_.reset();
 
-    AshTestBase::TearDown();
+    NoSessionAshTestBase::TearDown();
   }
 
  protected:
@@ -44,11 +43,13 @@ TEST_F(LoggedInUserEnabledProviderTest, NotLoggedIn) {
 }
 
 TEST_F(LoggedInUserEnabledProviderTest, Locked) {
+  Login(user_manager::UserType::kRegular);
   GetSessionControllerClient()->LockScreen();
   EXPECT_FALSE(provider_->is_enabled());
 }
 
 TEST_F(LoggedInUserEnabledProviderTest, LockAndUnlock) {
+  Login(user_manager::UserType::kRegular);
   GetSessionControllerClient()->LockScreen();
   EXPECT_FALSE(provider_->is_enabled());
   GetSessionControllerClient()->UnlockScreen();

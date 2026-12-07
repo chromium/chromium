@@ -277,7 +277,6 @@ class FastPairPairerImplTest : public AshTestBase {
     data_encryptor_ = nullptr;
     gatt_service_client_ = nullptr;
     fake_bluetooth_device_ptr_ = nullptr;
-    ClearLogin();
     AshTestBase::TearDown();
   }
 

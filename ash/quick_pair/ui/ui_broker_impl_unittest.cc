@@ -136,7 +136,6 @@ class UIBrokerImplTest : public AshTestBase, public UIBroker::Observer {
     presenter_factory_->Reset();
     ui_broker_->RemoveObserver(this);
     ui_broker_.reset();
-    ClearLogin();
     AshTestBase::TearDown();
     FastPairPresenterImpl::Factory::SetFactoryForTesting(nullptr);
   }

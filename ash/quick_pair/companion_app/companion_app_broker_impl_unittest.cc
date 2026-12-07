@@ -75,7 +75,6 @@ class CompanionAppBrokerImplUnitTest : public NoSessionAshTestBase,
   }
 
   void TearDown() override {
-    ClearLogin();
     // Cleared before NoSessionAshTestBase::TearDown(), mirroring being set
     // after SetUp(). It points into the IdentityManager that
     // `identity_test_environment_` owns, so it must not outlive it.

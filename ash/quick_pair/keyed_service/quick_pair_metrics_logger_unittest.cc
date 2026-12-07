@@ -159,7 +159,6 @@ class QuickPairMetricsLoggerTest : public NoSessionAshTestBase {
  public:
   void SetUp() override {
     NoSessionAshTestBase::SetUp();
-    ClearLogin();
 
     SimulateUserLogin(AccountId::FromUserEmail(kUserEmail));
 

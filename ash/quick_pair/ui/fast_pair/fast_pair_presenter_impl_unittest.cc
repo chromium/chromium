@@ -212,7 +212,6 @@ class FastPairPresenterImplTest : public NoSessionAshTestBase {
   void TearDown() override {
     identity_manager_ = nullptr;
     fast_pair_presenter_.reset();
-    ClearLogin();
     NoSessionAshTestBase::TearDown();
     // Destroy the fake provider after NoSessionAshTestBase::TearDown() (which
     // down Shell), for the same reason it's constructed before SetUp() above,
