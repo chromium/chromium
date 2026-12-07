@@ -471,7 +471,15 @@ PseudoId InspectorDOMAgent::ProtocolPseudoTypeToPseudoId(
   if (type == protocol::DOM::PseudoTypeEnum::InterestButton) {
     return kPseudoIdInterestButton;
   }
-  NOTREACHED();
+  if (type == protocol::DOM::PseudoTypeEnum::OverscrollAreaParent) {
+    return kPseudoIdOverscrollAreaParent;
+  }
+  if (type == protocol::DOM::PseudoTypeEnum::Skeleton) {
+    return kPseudoIdSkeleton;
+  }
+  // The protocol layer does not validate enum strings, so `type` can be any
+  // string sent by the client.
+  return kPseudoIdInvalid;
 }
 
 InspectorDOMAgent::InspectorDOMAgent(v8::Isolate* isolate,

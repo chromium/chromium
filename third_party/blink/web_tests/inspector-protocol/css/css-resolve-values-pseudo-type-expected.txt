@@ -1,0 +1,17 @@
+Tests CSS.resolveValues with uncommon and invalid pseudoType values.
+pseudoType: overscroll-area-parent
+{
+    code : -32000
+    message : Could not retrieve pseudo element.
+}
+pseudoType: skeleton
+{
+    code : -32000
+    message : Could not retrieve pseudo element.
+}
+pseudoType: invalid-pseudo-type
+{
+    code : -32602
+    message : Invalid pseudoType
+}
+

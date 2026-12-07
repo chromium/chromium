@@ -2626,12 +2626,15 @@ protocol::Response InspectorCSSAgent::resolveValues(
   ExecutionContext* execution_context = element->GetExecutionContext();
 
   if (pseudo_type.has_value()) {
+    PseudoId pseudo_id =
+        InspectorDOMAgent::ProtocolPseudoTypeToPseudoId(*pseudo_type);
+    if (pseudo_id == kPseudoIdInvalid) {
+      return protocol::Response::InvalidParams("Invalid pseudoType");
+    }
     AtomicString pseudo_argument = pseudo_identifier.has_value()
                                        ? AtomicString(*pseudo_identifier)
                                        : g_null_atom;
-    element = element->GetStyledPseudoElement(
-        InspectorDOMAgent::ProtocolPseudoTypeToPseudoId(*pseudo_type),
-        pseudo_argument);
+    element = element->GetStyledPseudoElement(pseudo_id, pseudo_argument);
     if (!element) {
       return protocol::Response::ServerError(
           "Could not retrieve pseudo element.");
