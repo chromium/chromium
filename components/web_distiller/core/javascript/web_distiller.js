@@ -19,6 +19,24 @@ try {
     options.allowedVideoRegex = new RegExp('//' + allowedVideoRegex, 'i');
   }
 
+  const REMOVABLE_URL_WHITESPACE_REGEX = /[\r\n\t]/;
+  const DATA_URL_REGEX = /^[\t\n\f\r ]*data:/i;
+  const IMAGE_URL_REGEX = /\.(jpg|jpeg|png|webp)/i;
+  const LAZY_SRCSET_REGEX = /\.(jpg|jpeg|png|webp)\s+\d/i;
+  // Matches each srcset candidate (URL plus optional descriptor up to the next
+  // comma) without splitting commas inside URLs like
+  // `data:image/gif;base64,...`.
+  const SRCSET_CANDIDATE_REGEX = /([^\s,]\S*)(?:(?<!,)\s+[^,]*)?/g;
+
+  // Standard HTML attributes whose values Readability resolves as URLs. Only
+  // these (plus the lazy-image attributes below) are checked so non-URL text
+  // attributes like `alt` and `title` are left untouched.
+  const URL_ATTRIBUTES = ['href', 'src', 'poster', 'srcset'];
+
+  // Readability promotes non-`alt` attributes on these tags whose values look
+  // like image URLs into `src`/`srcset`.
+  const LAZY_IMAGE_TAGS = new Set(['img', 'picture', 'figure']);
+
   /**
    * Returns whether |el| is hidden via CSS `display: none` (e.g. from an
    * external stylesheet or `<style>` block). Intentionally checks computed
@@ -62,6 +80,109 @@ try {
         continue;
       }
       pushChildren(liveEl, clonedEl);
+    }
+  }
+
+  /**
+   * Returns whether |url| contains characters that indicate potentially
+   * dangling markup: both '<' and a raw carriage return, newline, or tab.
+   * Those characters typically appear when an unclosed HTML attribute swallows
+   * subsequent markup, so Blink blocks requests for such URLs. `data:` URLs
+   * (ignoring leading HTML whitespace) are excluded because multiline inline
+   * data such as SVGs is normal and does not trigger network requests.
+   */
+  function hasPotentiallyDanglingMarkup(url) {
+    return Boolean(url) && url.includes('<') &&
+        REMOVABLE_URL_WHITESPACE_REGEX.test(url) && !DATA_URL_REGEX.test(url);
+  }
+
+  // Resolving against two distinct schemes rejects relative URLs, including
+  // same-scheme forms like "http:foo" that still resolve against a matching
+  // <base href>.
+  function isAbsoluteUrl(url) {
+    try {
+      const resolved = new URL(url, 'http://a.invalid/x/').href;
+      return resolved === new URL(url, 'https://b.invalid/y/').href;
+    } catch {
+      return false;
+    }
+  }
+
+  function shouldStripSrcset(value, shouldStripUrl) {
+    for (const [candidate, rawUrl] of value.matchAll(SRCSET_CANDIDATE_REGEX)) {
+      let end = rawUrl.length;
+      while (end > 0 && rawUrl[end - 1] === ',') {
+        end--;
+      }
+      const url = rawUrl.slice(0, end);
+      if (hasPotentiallyDanglingMarkup(candidate) || shouldStripUrl(url)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Aligns URL filtering with Blink before Readability runs, stripping
+   * attributes whose raw URLs contain potentially dangling markup so they stay
+   * blocked after Readability resolves URLs with `new URL(..., baseURI).href`
+   * (which removes raw whitespace and percent-encodes '<').
+   *
+   * If the document's active `<base href>` itself contains potentially dangling
+   * markup, all `<base>` elements are removed from the clone (so a secondary
+   * `<base>` cannot take over) and relative URL attributes are stripped too,
+   * since they resolve against that base.
+   */
+  function stripPotentiallyDanglingMarkupUrls(doc) {
+    const bases = Array.from(doc.getElementsByTagName('base'))
+                      .filter(b => b instanceof HTMLBaseElement);
+    const activeBase = bases.find(b => b.hasAttribute('href'));
+    const taintedBase = activeBase &&
+        hasPotentiallyDanglingMarkup(activeBase.getAttribute('href'));
+    if (taintedBase) {
+      // Remove all <base> elements from the clone so a second <base> cannot
+      // take over as the active base URL once the first one is removed.
+      bases.forEach(b => b.remove());
+    }
+
+    const shouldStripUrl = value => hasPotentiallyDanglingMarkup(value) ||
+        (taintedBase && !isAbsoluteUrl(value));
+    const shouldStripValue = (value, isSrcset) => isSrcset ?
+        shouldStripSrcset(value, shouldStripUrl) :
+        shouldStripUrl(value);
+
+    const selector = [
+      ...URL_ATTRIBUTES.map(attr => `[${attr}]`),
+      ...LAZY_IMAGE_TAGS,
+    ].join(',');
+    for (const el of doc.querySelectorAll(selector)) {
+      for (const name of URL_ATTRIBUTES) {
+        const value = el.getAttribute(name);
+        if (value && shouldStripValue(value, name === 'srcset')) {
+          el.removeAttribute(name);
+        }
+      }
+      if (!LAZY_IMAGE_TAGS.has(el.localName)) {
+        continue;
+      }
+      for (const attr of Array.from(el.attributes)) {
+        if (attr.name === 'alt' || attr.name === 'src' ||
+            attr.name === 'srcset') {
+          continue;
+        }
+        // `data-*` and `data-original-set` are handled for ImageClassifier /
+        // ReadabilityImageClassifier (keep in sync with SRCSET_CANDIDATES),
+        // while image-extension values are promoted by Readability itself.
+        if ((attr.name.startsWith('data-') ||
+             IMAGE_URL_REGEX.test(attr.value)) &&
+            shouldStripValue(
+                attr.value,
+                attr.name.endsWith('srcset') ||
+                    attr.name === 'data-original-set' ||
+                    LAZY_SRCSET_REGEX.test(attr.value))) {
+          el.removeAttribute(attr.name);
+        }
+      }
     }
   }
 
@@ -180,6 +301,7 @@ try {
   }
 
   const clonedDoc = prepareClonedDocument();
+  stripPotentiallyDanglingMarkupUrls(clonedDoc);
   return new Readability(clonedDoc, options).parse();
 } catch (e) {
   window.console.error('Error during distillation: ' + e);

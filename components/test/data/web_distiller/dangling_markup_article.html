@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Fixture for DistillerPageWebContentsTest.StripsPotentiallyDanglingMarkupUrls. -->
+<html>
+<head>
+  <title>Test Page Title</title>
+</head>
+<body>
+  <div class="hero">
+    <img alt="Detailed lead image description" src="http://example.com/lead_query?q=
+<span>lead_section_marker</span>">
+    <figcaption>Hero caption</figcaption>
+  </div>
+  <article>
+    <p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani labore an
+    vel. Sed an nemore minimum accusata. Sint inermis tacimates est ex, ad movet
+    iracundia mei, delicata iracundia laboramus ei eos. Illud principes
+    complectitur te nec, ius alienum insolens ea, cu quo oratio omnesque.</p>
+    <p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani labore an
+    vel. Sed an nemore minimum accusata. Sint inermis tacimates est ex, ad movet
+    iracundia mei, delicata iracundia laboramus ei eos. Illud principes
+    complectitur te nec, ius alienum insolens ea, cu quo oratio omnesque.</p>
+
+    <!-- Valid URLs and non-URL text attributes that must survive. -->
+    <img src="/valid_relative.png" alt="Line 1
+x < y">
+    <img src="http://www.google.com/valid_absolute.png">
+    <img src="https://example.com/valid?q=%3Cspan%3Eok%3C/span%3E">
+    <img srcset="https://example.com/1x.png 1x,
+https://example.com/2x.png 2x">
+    <img srcset="data:image/svg+xml,&lt;svg&gt;&#10;&lt;/svg&gt; 1x, https://example.com/valid_data_srcset_2x.png 2x">
+    <img srcset="https://example.com/valid_before_data_1x.png 1x, data:image/svg+xml,&lt;svg&gt;&#10;&lt;/svg&gt; 2x">
+    <img src=" data:image/svg+xml,&lt;svg&gt;&#10;&lt;/svg&gt;">
+    <a href="/valid_link.html">Valid link</a>
+
+    <!-- Potentially dangling markup URLs that must be stripped. -->
+    <figure><img width=640 height=480 src="http://example.com/image_query?q=
+<span>inline_section_marker</span><a title="caption">Caption text</a></figure>
+    <img srcset="http://example.com/srcset_query?q=
+<span>srcset_section_marker</span> 1x">
+    <img srcset="data:image/gif;base64,R0lG 1x, http://example.com/srcset_data_query?q=
+<span>srcset_data_marker</span> 2x">
+    <img srcset="data:image/gif;base64,R0lG 1x ,http://example.com/srcset_space_comma?q=
+<span>space_comma_marker</span> 2x">
+    <img data-src="http://example.com/lazy_query.jpg?q=<span>lazy_section_marker</span>&#9;">
+    <img src="/orig_set_placeholder.png" data-original-set="data:image/gif;base64,R0lG 1x, http://example.com/orig_set_query?q=
+<span>orig_set_marker</span> 2x">
+    <img poster="data:image/gif;base64,R0lG/a.png 1x, http://example.com/img_poster_query?q=
+<span>img_poster_marker</span> 2x">
+    <video poster="http://example.com/poster_query?q=&#13;<span>poster_section_marker</span>"></video>
+    <a href="http://example.com/link_query?q=
+<span>link_section_marker</span>">Unwrapped link text</a>
+    <iframe data-embed="//www.youtube.com/embed/abc" src="http://example.com/iframe_query?q=
+<span>iframe_section_marker</span>"></iframe>
+
+    <p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani labore an
+    vel. Sed an nemore minimum accusata. Sint inermis tacimates est ex, ad movet
+    iracundia mei, delicata iracundia laboramus ei eos. Illud principes
+    complectitur te nec, ius alienum insolens ea, cu quo oratio omnesque.</p>
+    <p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani labore an
+    vel. Sed an nemore minimum accusata. Sint inermis tacimates est ex, ad movet
+    iracundia mei, delicata iracundia laboramus ei eos. Illud principes
+    complectitur te nec, ius alienum insolens ea, cu quo oratio omnesque.</p>
+  </article>
+</body>
+</html>

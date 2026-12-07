@@ -261,6 +261,10 @@ class WebContentsMainFrameHelper : public content::WebContentsObserver {
   bool wait_for_document_loaded_;
 };
 
+constexpr char kDanglingMarkupArticlePath[] = "/dangling_markup_article.html";
+constexpr char kDanglingMarkupBaseArticlePath[] =
+    "/dangling_markup_base_article.html";
+
 }  // namespace
 
 namespace web_distiller {
@@ -1022,6 +1026,100 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
     (*(article_proto->add_pages())).set_html("");
     std::string js = viewer::GetUnsafeArticleContentJs(article_proto.get());
     EXPECT_THAT(js, HasSubstr(no_content));
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
+                       StripsPotentiallyDanglingMarkupUrls) {
+  auto distill_page = [&](const std::string& path) -> std::string {
+    DistillerPageWebContents distiller_page(
+        shell()->web_contents()->GetBrowserContext(),
+        shell()->web_contents()->GetContainerBounds().size(),
+        std::unique_ptr<SourcePageHandleWebContents>());
+    base::AutoReset<decltype(distiller_page_)> resetter{&distiller_page_,
+                                                        &distiller_page};
+    base::RunLoop run_loop;
+    DistillPage(run_loop.QuitClosure(), path);
+    run_loop.Run();
+    EXPECT_TRUE(distiller_result_);
+    return distiller_result_ ? distiller_result_->html() : std::string();
+  };
+
+  {
+    const std::string html = distill_page(kDanglingMarkupArticlePath);
+    EXPECT_THAT(
+        html,
+        HasSubstr("src=\"" +
+                  embedded_test_server()->GetURL("/valid_relative.png").spec() +
+                  "\""));
+    EXPECT_THAT(
+        html,
+        HasSubstr(
+            "src=\"" +
+            embedded_test_server()->GetURL("/orig_set_placeholder.png").spec() +
+            "\""));
+    EXPECT_THAT(html, HasSubstr("alt=\"Line 1\nx &lt; y\""));
+    EXPECT_THAT(html,
+                HasSubstr("src=\"http://www.google.com/valid_absolute.png\""));
+    EXPECT_THAT(
+        html,
+        HasSubstr(
+            "src=\"https://example.com/valid?q=%3Cspan%3Eok%3C/span%3E\""));
+    EXPECT_THAT(html, HasSubstr("https://example.com/1x.png 1x"));
+    EXPECT_THAT(html, HasSubstr("https://example.com/2x.png 2x"));
+    EXPECT_THAT(html,
+                HasSubstr("https://example.com/valid_data_srcset_2x.png 2x"));
+    EXPECT_THAT(html,
+                HasSubstr("https://example.com/valid_before_data_1x.png 1x"));
+    EXPECT_THAT(html, HasSubstr("src=\"data:image/svg+xml,"));
+    EXPECT_THAT(
+        html,
+        HasSubstr("href=\"" +
+                  embedded_test_server()->GetURL("/valid_link.html").spec() +
+                  "\""));
+    EXPECT_THAT(html, HasSubstr("Caption text"));
+    EXPECT_THAT(html, HasSubstr("Unwrapped link text"));
+    EXPECT_THAT(html, HasSubstr("<video"));
+    EXPECT_THAT(html, HasSubstr("data-embed=\"//www.youtube.com/embed/abc\""));
+
+    EXPECT_THAT(html, Not(HasSubstr("lead_query")));
+    EXPECT_THAT(html, Not(HasSubstr("lead_section_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("image_query")));
+    EXPECT_THAT(html, Not(HasSubstr("inline_section_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("srcset_query")));
+    EXPECT_THAT(html, Not(HasSubstr("srcset_section_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("srcset_data_query")));
+    EXPECT_THAT(html, Not(HasSubstr("srcset_data_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("srcset_space_comma")));
+    EXPECT_THAT(html, Not(HasSubstr("space_comma_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("lazy_query")));
+    EXPECT_THAT(html, Not(HasSubstr("lazy_section_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("orig_set_query")));
+    EXPECT_THAT(html, Not(HasSubstr("orig_set_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("img_poster_query")));
+    EXPECT_THAT(html, Not(HasSubstr("img_poster_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("poster_query")));
+    EXPECT_THAT(html, Not(HasSubstr("poster_section_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("link_query")));
+    EXPECT_THAT(html, Not(HasSubstr("link_section_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("iframe_query")));
+    EXPECT_THAT(html, Not(HasSubstr("iframe_section_marker")));
+  }
+
+  {
+    const std::string html = distill_page(kDanglingMarkupBaseArticlePath);
+    EXPECT_THAT(
+        html,
+        HasSubstr("src=\"http://www.google.com/independent_absolute.png\""));
+    EXPECT_THAT(html, HasSubstr("http://www.google.com/abs_1x.png 1x"));
+    EXPECT_THAT(html,
+                HasSubstr("http://www.google.com/w_1600,h_1200/abs_2x.png 2x"));
+    EXPECT_THAT(html, Not(HasSubstr("base_path")));
+    EXPECT_THAT(html, Not(HasSubstr("base_section_marker")));
+    EXPECT_THAT(html, Not(HasSubstr("secondary.example.com")));
+    EXPECT_THAT(html, Not(HasSubstr("relative_under_base.png")));
+    EXPECT_THAT(html, Not(HasSubstr("same_scheme_relative.png")));
+    EXPECT_THAT(html, Not(HasSubstr("mixed_relative.png")));
   }
 }
 

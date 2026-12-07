@@ -7,6 +7,8 @@
 //components/test/data/web_distiller/add_classes_to_yt_iframes.js
 //components/test/data/web_distiller/content_processing_tester.js
 //components/test/data/web_distiller/core_features.json
+//components/test/data/web_distiller/dangling_markup_article.html
+//components/test/data/web_distiller/dangling_markup_base_article.html
 //components/test/data/web_distiller/derived_features.json
 //components/test/data/web_distiller/font_size_slider_tester.js
 //components/test/data/web_distiller/identify_empty_svgs_tester.js

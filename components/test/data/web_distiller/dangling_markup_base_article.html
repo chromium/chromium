@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Fixture for DistillerPageWebContentsTest.StripsPotentiallyDanglingMarkupUrls (<base> handling). -->
+<html>
+<head>
+  <title>Base Test Title</title>
+</head>
+<body>
+  <svg><base href="http://svg-base.example.com/"></svg>
+  <base href="http://example.com/base_path/
+<span>base_section_marker</span>/">
+  <base href="http://secondary.example.com/">
+  <article>
+    <p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani labore an
+    vel. Sed an nemore minimum accusata. Sint inermis tacimates est ex, ad movet
+    iracundia mei, delicata iracundia laboramus ei eos. Illud principes
+    complectitur te nec, ius alienum insolens ea, cu quo oratio omnesque.</p>
+    <p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani labore an
+    vel. Sed an nemore minimum accusata. Sint inermis tacimates est ex, ad movet
+    iracundia mei, delicata iracundia laboramus ei eos. Illud principes
+    complectitur te nec, ius alienum insolens ea, cu quo oratio omnesque.</p>
+
+    <!-- Relative and mixed URLs that inherit the tainted <base> must be stripped. -->
+    <img src="relative_under_base.png">
+    <img src="http:same_scheme_relative.png">
+    <img srcset="http://www.google.com/mixed_abs.png 1x, mixed_relative.png 2x">
+
+    <!-- Independent absolute URLs must survive. -->
+    <img src="http://www.google.com/independent_absolute.png">
+    <img srcset="http://www.google.com/abs_1x.png 1x, http://www.google.com/w_1600,h_1200/abs_2x.png 2x">
+
+    <p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani labore an
+    vel. Sed an nemore minimum accusata. Sint inermis tacimates est ex, ad movet
+    iracundia mei, delicata iracundia laboramus ei eos. Illud principes
+    complectitur te nec, ius alienum insolens ea, cu quo oratio omnesque.</p>
+  </article>
+</body>
+</html>
