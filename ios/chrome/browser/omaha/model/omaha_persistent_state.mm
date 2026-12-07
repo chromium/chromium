@@ -25,7 +25,7 @@ NSString* const kNumberOfFailuresKey = @"ChromeOmahaServiceNumberTries";
 NSString* const kLastServerDateKey = @"ChromeOmahaServiceLastServerDate";
 
 // Default last application version when none have been sent yet.
-inline constexpr std::string_view kDefaultLastSendVersion = "0.0.0.0";
+inline constexpr std::string_view kDefaultLastSentVersion = "0.0.0.0";
 
 // Helper class used to serialize a value to NSUserDefaults.
 template <typename T, typename MaybeConstT>
@@ -81,9 +81,15 @@ class ValueSerializer {
     }
 
     if constexpr (std::is_same_v<T, base::Version>) {
+      // Historically, `OmahaService` used to save "0.0.0.0" for last sent
+      // version when no version was sent. `OmahaBackend` instead does not
+      // set the value and use `base::Version()` to represent this state.
       std::string value = base::SysNSStringToUTF8([defaults stringForKey:key_]);
-      *store_ = base::Version(!value.empty() ? std::string_view(value)
-                                             : kDefaultLastSendVersion);
+      if (!value.empty() && value != kDefaultLastSentVersion) {
+        *store_ = base::Version(value);
+      } else {
+        *store_ = base::Version();
+      }
     }
   }
 
@@ -102,8 +108,11 @@ class ValueSerializer {
     }
 
     if constexpr (std::is_same_v<T, base::Version>) {
+      // Historically, `OmahaService` used to save "0.0.0.0" for last sent
+      // version when no version was sent. `OmahaBackend` instead does not
+      // set the value and use `base::Version()` to represent this state.
       return !store_->IsValid() ||
-             *store_ == base::Version(kDefaultLastSendVersion);
+             *store_ == base::Version(kDefaultLastSentVersion);
     }
   }
 

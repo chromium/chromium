@@ -60,15 +60,6 @@ inline constexpr net::BackoffEntry::Policy kBackoffPolicy = {
     .always_use_initial_delay = false,
 };
 
-// Returns whether `lhs` is equal to `rhs`.
-constexpr bool IsEqual(const base::Version& lhs, const base::Version& rhs) {
-  if (!lhs.IsValid() || !rhs.IsValid()) {
-    return !lhs.IsValid() && !rhs.IsValid();
-  }
-
-  return lhs == rhs;
-}
-
 // Returns whether `last_version` is older than `current_version`.
 constexpr bool IsOlder(const base::Version& last_version,
                        const base::Version& current_version) {
@@ -159,17 +150,6 @@ void OmahaBackend::Start(
   // overcounting in case the date was lost due to a storage issue.
   if (initial_state.last_server_date == 0) {
     initial_state.last_server_date = kUnknownLastServerDate;
-  }
-
-  // OmahaService used to require the last sent version to be valid and
-  // used "0.0.0.0" to represent a missing last version sent. Convert
-  // this value back to base::Version().
-  //
-  // TODO(crbug.com/555698908): remove this and "base/no_destructor.h"
-  // include when OmahaService is re-implemented to use OmahaBackend.
-  static base::NoDestructor<base::Version> kDefaultLastSentVersion("0.0.0.0");
-  if (IsEqual(initial_state.last_sent_version, *kDefaultLastSentVersion)) {
-    initial_state.last_sent_version = base::Version();
   }
 
   // Copy the initial state after fixing last server date and last sent
