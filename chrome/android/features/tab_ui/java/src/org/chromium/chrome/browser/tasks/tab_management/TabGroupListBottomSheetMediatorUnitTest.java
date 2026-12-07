@@ -50,6 +50,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabGroupListBottomSheetC
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
@@ -173,17 +174,32 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testRequestShowContent_delegateRejects() {
-        when(mDelegate.requestShowContent()).thenReturn(false);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.FAILED);
 
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
-        verify(mBottomSheetController).addObserver(any());
-        verify(mBottomSheetController).removeObserver(any());
+        verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
+        verify(mBottomSheetController).removeObserver(mBottomSheetObserverCaptor.getValue());
+        verify(mDelegate, never()).hide(anyInt());
+    }
+
+    @Test
+    public void testRequestShowContent_delegateQueues() {
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.QUEUED);
+
+        mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
+
+        InOrder inOrder = inOrder(mDelegate, mBottomSheetController);
+        inOrder.verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
+        inOrder.verify(mDelegate).requestShowContent();
+        inOrder.verify(mDelegate).hide(StateChangeReason.NONE);
+        inOrder.verify(mBottomSheetController)
+                .removeObserver(mBottomSheetObserverCaptor.getValue());
     }
 
     @Test
     public void testRequestShowContent_delegateAccepts() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
 
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
@@ -193,6 +209,8 @@ public class TabGroupListBottomSheetMediatorUnitTest {
         inOrder.verify(mModelList, times(3)).add(any());
         inOrder.verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
         inOrder.verify(mDelegate).requestShowContent();
+        verify(mBottomSheetController, never()).removeObserver(any());
+        verify(mDelegate, never()).hide(anyInt());
         assertEquals(3, mModelList.size());
         assertEquals(RowType.NEW_GROUP, mModelList.get(0).type);
     }
@@ -205,7 +223,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testBottomSheetObserver_onSheetClosed() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
@@ -231,7 +249,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
                             mBottomSheetObserverCaptor
                                     .getValue()
                                     .onSheetClosed(StateChangeReason.BACK_PRESS);
-                            return true;
+                            return ShowContentResult.SHOWN;
                         });
 
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
@@ -242,7 +260,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testBottomSheetObserver_onOtherSheetClosed() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
@@ -266,7 +284,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testBottomSheetObserver_onSheetStateChanged() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
@@ -279,7 +297,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testBottomSheetObserver_onSheetStateChanged_hidden() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
@@ -297,7 +315,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testBottomSheetObserver_onSheetContentChanged_addsPadding() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
@@ -313,7 +331,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testBottomSheetObserver_onSheetContentChanged_doesNotAddPadding_differentContent() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
@@ -329,7 +347,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testBottomSheetObserver_onSheetContentChanged_doesNotAddPadding_hasBottomInset() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
 
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
@@ -345,7 +363,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testPopulateList_withGroups() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
         verify(mTabGroupSyncService).getAllGroupIds();
 
@@ -379,7 +397,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
                         mDelegate,
                         /* supportsShowNewGroup= */ true);
 
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
         verify(mTabGroupSyncService, never()).getAllGroupIds();
 
@@ -399,7 +417,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
     public void testPopulateList_noHiddenGroups() {
         mSavedTabGroup3.localId = new LocalTabGroupId(mTabGroupId3);
 
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
         verify(mTabGroupSyncService).getAllGroupIds();
 
@@ -426,7 +444,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
         // Group 3 is open in another window (localId is non-null, but not in current TabModel)
         mSavedTabGroup3.localId = new LocalTabGroupId(mTabGroupId3);
 
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
         verify(mTabGroupSyncService).getAllGroupIds();
 
@@ -446,7 +464,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
         when(mTab1.getTabGroupId()).thenReturn(mTabGroupId1);
         when(mTab2.getTabGroupId()).thenReturn(mTabGroupId1);
 
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
         verify(mTabGroupSyncService).getAllGroupIds();
 
@@ -464,7 +482,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
     @Test
     public void testCreateNewGroup() {
         when(mTab1.getTabGroupId()).thenReturn(TabGroupId.generateNew());
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
 
         List<Tab> tabs = Arrays.asList(mTab1, mTab2);
         mMediator.requestShowContent(tabs);
@@ -480,7 +498,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
     @Test
     public void testCreateNewGroup_singleTabInTabGroup() {
         when(mTab1.getTabGroupId()).thenReturn(mTabGroupId1);
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
 
         List<Tab> tabs = Arrays.asList(mTab1);
         mMediator.requestShowContent(tabs);
@@ -497,7 +515,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test(expected = AssertionError.class)
     public void testCreateNewGroup_emptyTabs() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(new ArrayList<>());
 
         // Simulate clicking the "New Group" row with an empty tab list.
@@ -520,7 +538,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
                         mBottomSheetController,
                         mDelegate,
                         /* supportsShowNewGroup= */ false);
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
         assertEquals(2, mModelList.size());
     }
@@ -540,7 +558,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
                         mBottomSheetController,
                         mDelegate,
                         /* supportsShowNewGroup= */ true);
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         when(mTab1.getTabGroupId()).thenReturn(mTabGroupId1);
         when(mTab2.getTabGroupId()).thenReturn(mTabGroupId1);
 
@@ -564,7 +582,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
                         mBottomSheetController,
                         mDelegate,
                         /* supportsShowNewGroup= */ true);
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         when(mTab1.getTabGroupId()).thenReturn(mTabGroupId1);
         when(mTab2.getTabGroupId()).thenReturn(mTabGroupId1);
 
@@ -589,7 +607,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
                         mBottomSheetController,
                         mDelegate,
                         /* supportsShowNewGroup= */ true);
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         when(mTab1.getTabGroupId()).thenReturn(mTabGroupId1);
         when(mTab2.getTabGroupId()).thenReturn(mTabGroupId2);
 
@@ -601,7 +619,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testPopulateList_showNewGroupRow_mixedGroupedAndUngrouped() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         when(mTab1.getTabGroupId()).thenReturn(mTabGroupId1);
         when(mTab2.getTabGroupId()).thenReturn(null);
 
@@ -612,7 +630,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Test
     public void testRequestShowContent_nullProfile_addsNoExistingGroups() {
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         when(mTabModel.getProfile()).thenReturn(null);
 
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));

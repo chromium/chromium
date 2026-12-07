@@ -15,6 +15,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
@@ -27,8 +28,13 @@ public class TabGroupShareNoticeBottomSheetCoordinator {
     private @MonotonicNonNull TabGroupShareNoticeBottomSheetView mView;
 
     interface TabGroupShareNoticeBottomSheetCoordinatorDelegate {
-        /** Requests to show the bottom sheet content. */
-        boolean requestShowContent();
+        /**
+         * Requests to show the bottom sheet content.
+         *
+         * @return A {@link ShowContentResult} describing the outcome.
+         */
+        @ShowContentResult
+        int requestShowContent();
 
         /** Hides the bottom sheet. */
         void hide(@StateChangeReason int hideReason);
@@ -59,8 +65,9 @@ public class TabGroupShareNoticeBottomSheetCoordinator {
         assumeNonNull(mView);
         return new TabGroupShareNoticeBottomSheetCoordinatorDelegate() {
             @Override
-            public boolean requestShowContent() {
-                return mBottomSheetController.requestShowContent(mView, /* animate= */ true);
+            public @ShowContentResult int requestShowContent() {
+                return mBottomSheetController.requestShowContentWithResult(
+                        mView, /* animate= */ true);
             }
 
             @Override

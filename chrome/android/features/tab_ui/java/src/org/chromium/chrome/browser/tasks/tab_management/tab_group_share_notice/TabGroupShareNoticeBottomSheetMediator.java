@@ -9,6 +9,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tasks.tab_management.tab_group_share_notice.TabGroupShareNoticeBottomSheetCoordinator.TabGroupShareNoticeBottomSheetCoordinatorDelegate;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -62,8 +63,13 @@ public class TabGroupShareNoticeBottomSheetMediator {
      * notice.
      */
     void requestShowContent() {
-        if (!mDelegate.requestShowContent()) return;
-        mBottomSheetController.addObserver(mBottomSheetObserver);
+        @ShowContentResult int showResult = mDelegate.requestShowContent();
+        if (showResult == ShowContentResult.SHOWN) {
+            mBottomSheetController.addObserver(mBottomSheetObserver);
+        } else if (showResult == ShowContentResult.QUEUED) {
+            // Retract the queued sheet rather than leaving it in the queue without an observer.
+            mDelegate.hide(StateChangeReason.NONE);
+        }
     }
 
     /** Hides the bottom sheet. */

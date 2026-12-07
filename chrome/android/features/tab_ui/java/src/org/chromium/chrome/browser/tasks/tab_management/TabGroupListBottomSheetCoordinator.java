@@ -23,6 +23,7 @@ import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
@@ -47,8 +48,13 @@ public class TabGroupListBottomSheetCoordinator {
     }
 
     interface TabGroupListBottomSheetCoordinatorDelegate {
-        /** Requests to show the bottom sheet content. */
-        boolean requestShowContent();
+        /**
+         * Requests to show the bottom sheet content.
+         *
+         * @return A {@link ShowContentResult} describing the outcome.
+         */
+        @ShowContentResult
+        int requestShowContent();
 
         /** Hides the bottom sheet. */
         void hide(@StateChangeReason int hideReason);
@@ -180,8 +186,9 @@ public class TabGroupListBottomSheetCoordinator {
     TabGroupListBottomSheetCoordinatorDelegate createDelegate(boolean destroyOnHide) {
         return new TabGroupListBottomSheetCoordinatorDelegate() {
             @Override
-            public boolean requestShowContent() {
-                return mBottomSheetController.requestShowContent(mView, /* animate= */ true);
+            public @ShowContentResult int requestShowContent() {
+                return mBottomSheetController.requestShowContentWithResult(
+                        mView, /* animate= */ true);
             }
 
             @Override

@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -37,6 +39,7 @@ import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tasks.tab_management.archived_tabs.TabArchiveSettingsFragment;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
@@ -86,8 +89,9 @@ public class ArchivedTabsAutoDeletePromoCoordinatorTest {
      * @return The BottomSheetObserver instance used by the Coordinator.
      */
     private BottomSheetObserver simulateShowSuccessAndGetObserver() {
-        when(mMockBottomSheetController.requestShowContent(any(BottomSheetContent.class), eq(true)))
-                .thenReturn(true);
+        when(mMockBottomSheetController.requestShowContentWithResult(
+                        any(BottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.showPromo();
         verify(mMockBottomSheetController)
                 .addObserver(mBottomSheetObserverArgumentCaptor.capture());
@@ -115,7 +119,10 @@ public class ArchivedTabsAutoDeletePromoCoordinatorTest {
     public void testShowPromo_Success_ShowsAndObserves() {
         simulateShowSuccessAndGetObserver();
         verify(mMockBottomSheetController)
-                .requestShowContent(mBottomSheetContentArgumentCaptor.capture(), eq(true));
+                .requestShowContentWithResult(
+                        mBottomSheetContentArgumentCaptor.capture(), eq(true));
+        verify(mMockBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mMockBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
         assertNotNull(mBottomSheetContentArgumentCaptor.getValue());
         assertTrue(mCoordinator.isSheetCurrentlyManagedForTesting());
     }
@@ -124,7 +131,8 @@ public class ArchivedTabsAutoDeletePromoCoordinatorTest {
     public void testShowPromo_ShowsBuiltInHandlebar() {
         simulateShowSuccessAndGetObserver();
         verify(mMockBottomSheetController)
-                .requestShowContent(mBottomSheetContentArgumentCaptor.capture(), eq(true));
+                .requestShowContentWithResult(
+                        mBottomSheetContentArgumentCaptor.capture(), eq(true));
         ArchivedTabsAutoDeletePromoSheetContent sheetContent =
                 mBottomSheetContentArgumentCaptor.getValue();
         assertNotNull(sheetContent);
@@ -132,14 +140,21 @@ public class ArchivedTabsAutoDeletePromoCoordinatorTest {
     }
 
     @Test
-    public void testShowPromo_Fails_NoSettingsChangeOrObserver() {
-        when(mMockBottomSheetController.requestShowContent(any(BottomSheetContent.class), eq(true)))
-                .thenReturn(false);
+    public void testShowPromo_NotShown_RetractsAndNoSettingsChange() {
+        when(mMockBottomSheetController.requestShowContentWithResult(
+                        any(BottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
         mCoordinator.showPromo();
-        verify(mMockBottomSheetController)
-                .requestShowContent(any(BottomSheetContent.class), eq(true));
+
+        InOrder inOrder = inOrder(mMockBottomSheetController);
+        inOrder.verify(mMockBottomSheetController)
+                .requestShowContentWithResult(
+                        mBottomSheetContentArgumentCaptor.capture(), eq(true));
+        inOrder.verify(mMockBottomSheetController).removeObserver(any(BottomSheetObserver.class));
+        inOrder.verify(mMockBottomSheetController)
+                .hideContent(mBottomSheetContentArgumentCaptor.getValue(), false);
+        verify(mMockBottomSheetController).hideContent(any(), anyBoolean());
         verify(mMockBottomSheetController, never()).addObserver(any(BottomSheetObserver.class));
-        verify(mMockBottomSheetController).hideContent(any(BottomSheetContent.class), eq(false));
         assertFalse(mCoordinator.isSheetCurrentlyManagedForTesting());
         verify(mMockTabArchiveSettings, never()).setAutoDeleteEnabled(anyBoolean());
         verify(mMockTabArchiveSettings, never()).setAutoDeleteDecisionMade(anyBoolean());
@@ -199,7 +214,8 @@ public class ArchivedTabsAutoDeletePromoCoordinatorTest {
     public void testBackPressDismiss_EnablesAutoDelete_AndSetsDecisionMade() {
         BottomSheetObserver coordinatorObserver = simulateShowSuccessAndGetObserver();
         verify(mMockBottomSheetController)
-                .requestShowContent(mBottomSheetContentArgumentCaptor.capture(), eq(true));
+                .requestShowContentWithResult(
+                        mBottomSheetContentArgumentCaptor.capture(), eq(true));
         ArchivedTabsAutoDeletePromoSheetContent sheetContent =
                 mBottomSheetContentArgumentCaptor.getValue();
         assertNotNull(sheetContent);
@@ -227,8 +243,9 @@ public class ArchivedTabsAutoDeletePromoCoordinatorTest {
 
     @Test
     public void testDestroy_WhenNotShown_NoActionOrSettingsChange() {
-        when(mMockBottomSheetController.requestShowContent(any(BottomSheetContent.class), eq(true)))
-                .thenReturn(false);
+        when(mMockBottomSheetController.requestShowContentWithResult(
+                        any(BottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
         mCoordinator.showPromo();
         mCoordinator.destroy();
 

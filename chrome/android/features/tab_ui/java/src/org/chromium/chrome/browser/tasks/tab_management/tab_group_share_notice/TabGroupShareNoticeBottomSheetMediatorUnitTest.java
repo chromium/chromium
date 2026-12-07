@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 package org.chromium.chrome.browser.tasks.tab_management.tab_group_share_notice;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +21,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tasks.tab_management.tab_group_share_notice.TabGroupShareNoticeBottomSheetCoordinator.TabGroupShareNoticeBottomSheetCoordinatorDelegate;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 
@@ -33,13 +36,35 @@ public class TabGroupShareNoticeBottomSheetMediatorUnitTest {
     @Before
     public void setUp() {
         mMediator = new TabGroupShareNoticeBottomSheetMediator(mBottomSheetController, mDelegate);
-        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
     }
 
     @Test
     public void testRequestShowContent() {
         mMediator.requestShowContent();
         verify(mDelegate).requestShowContent();
+        verify(mBottomSheetController).addObserver(mMediator.getBottomSheetObserverForTesting());
+        verify(mDelegate, never()).hide(anyInt());
+    }
+
+    @Test
+    public void testRequestShowContent_Queued() {
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.QUEUED);
+        mMediator.requestShowContent();
+        verify(mDelegate).requestShowContent();
+        verify(mDelegate).hide(StateChangeReason.NONE);
+        verify(mBottomSheetController, never()).addObserver(any());
+        verify(mDelegate, never()).onSheetClosed();
+    }
+
+    @Test
+    public void testRequestShowContent_Failed() {
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.FAILED);
+        mMediator.requestShowContent();
+        verify(mDelegate).requestShowContent();
+        verify(mDelegate, never()).hide(anyInt());
+        verify(mBottomSheetController, never()).addObserver(any());
+        verify(mDelegate, never()).onSheetClosed();
     }
 
     @Test

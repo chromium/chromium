@@ -2668,7 +2668,7 @@ public class TabGridDialogMediatorUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         // We expect 2 invocations due to the #resetForDataSharing call.
-        verify(mBottomSheetController, times(2)).requestShowContent(any(), eq(true));
+        verify(mBottomSheetController, times(2)).requestShowContentWithResult(any(), eq(true));
         verify(mTracker, times(2))
                 .shouldTriggerHelpUi(FeatureConstants.TAB_GROUP_SHARE_NOTICE_FEATURE);
     }
@@ -2685,7 +2685,7 @@ public class TabGridDialogMediatorUnitTest {
         assertTrue(mMediator.onReset(tabGroup));
         RobolectricUtil.runAllBackgroundAndUi();
 
-        verify(mBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).requestShowContentWithResult(any(), anyBoolean());
         verify(mTracker, never()).shouldTriggerHelpUi(anyString());
     }
 

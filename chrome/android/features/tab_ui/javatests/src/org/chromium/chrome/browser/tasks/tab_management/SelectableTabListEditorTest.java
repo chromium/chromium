@@ -1651,7 +1651,7 @@ public class SelectableTabListEditorTest {
                 .clickToolbarMenuItem("Add tabs to group");
 
         mRobot.resultRobot.verifyTabListEditorIsHidden();
-        verify(mBottomSheetController).requestShowContent(any(), eq(true));
+        verify(mBottomSheetController).requestShowContentWithResult(any(), eq(true));
     }
 
     private Map<View, Integer> getParentViewAccessibilityImportanceMap() {

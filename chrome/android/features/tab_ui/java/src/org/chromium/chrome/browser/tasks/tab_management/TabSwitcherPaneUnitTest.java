@@ -1401,7 +1401,8 @@ public class TabSwitcherPaneUnitTest {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         verify(mMockBottomSheetController)
-                .requestShowContent(any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true));
+                .requestShowContentWithResult(
+                        any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true));
     }
 
     /** Tests that the promo is NOT shown if the user has already made a choice. */
@@ -1417,7 +1418,7 @@ public class TabSwitcherPaneUnitTest {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         verify(mMockBottomSheetController, never())
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(ArchivedTabsAutoDeletePromoSheetContent.class), anyBoolean());
     }
 
@@ -1434,7 +1435,7 @@ public class TabSwitcherPaneUnitTest {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         verify(mMockBottomSheetController, never())
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(ArchivedTabsAutoDeletePromoSheetContent.class), anyBoolean());
     }
 
@@ -1451,7 +1452,7 @@ public class TabSwitcherPaneUnitTest {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         verify(mMockBottomSheetController, never())
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(ArchivedTabsAutoDeletePromoSheetContent.class), anyBoolean());
     }
 
@@ -1468,7 +1469,7 @@ public class TabSwitcherPaneUnitTest {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         verify(mMockBottomSheetController, never())
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(ArchivedTabsAutoDeletePromoSheetContent.class), anyBoolean());
     }
 

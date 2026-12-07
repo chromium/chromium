@@ -3,12 +3,17 @@
 // found in the LICENSE file.
 package org.chromium.chrome.browser.tasks.tab_management;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +28,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -39,7 +45,9 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupListBottomSheetCoordinator.TabGroupListBottomSheetCoordinatorDelegate;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
@@ -106,18 +114,97 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
 
     @Test
     public void testRequestShowContent() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(TabGroupListBottomSheetView.class), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         List<Tab> tabs = new ArrayList<>(List.of(mTab));
         mCoordinator.showBottomSheet(tabs);
         verify(mBottomSheetController)
-                .requestShowContent(any(TabGroupListBottomSheetView.class), eq(true));
+                .requestShowContentWithResult(any(TabGroupListBottomSheetView.class), eq(true));
+        verify(mBottomSheetController).addObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController, never()).removeObserver(any(BottomSheetObserver.class));
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+    }
+
+    @Test
+    public void testRequestShowContent_queued_retractsAndRemovesObserver() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(TabGroupListBottomSheetView.class), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
+        ArgumentCaptor<TabGroupListBottomSheetView> viewCaptor =
+                ArgumentCaptor.forClass(TabGroupListBottomSheetView.class);
+        ArgumentCaptor<BottomSheetObserver> observerCaptor =
+                ArgumentCaptor.forClass(BottomSheetObserver.class);
+
+        mCoordinator.showBottomSheet(List.of(mTab));
+
+        InOrder inOrder = inOrder(mBottomSheetController);
+        inOrder.verify(mBottomSheetController).addObserver(observerCaptor.capture());
+        inOrder.verify(mBottomSheetController)
+                .requestShowContentWithResult(viewCaptor.capture(), eq(true));
+        inOrder.verify(mBottomSheetController)
+                .hideContent(eq(viewCaptor.getValue()), eq(true), eq(StateChangeReason.NONE));
+        inOrder.verify(mBottomSheetController).removeObserver(observerCaptor.getValue());
+        verify(mWindowAndroid, never()).removeActivityStateObserver(any());
+    }
+
+    @Test
+    public void testRequestShowContent_queued_destroyOnHide_retractsAndDestroys() {
+        TabGroupListBottomSheetCoordinator coordinator =
+                new TabGroupListBottomSheetCoordinator(
+                        mContext,
+                        mProfile,
+                        /* tabGroupCreationCallback= */ ignored -> {},
+                        /* tabMovedCallback= */ null,
+                        mTabModel,
+                        mBottomSheetController,
+                        /* supportsShowNewGroup= */ true,
+                        /* destroyOnHide= */ true,
+                        mWindowAndroid,
+                        mTabGroupUiActionHandler);
+        verify(mWindowAndroid, times(2))
+                .addActivityStateObserver(mActivityStateObserverCaptor.capture());
+        ActivityStateObserver observer = mActivityStateObserverCaptor.getAllValues().get(1);
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(TabGroupListBottomSheetView.class), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        coordinator.showBottomSheet(List.of(mTab));
+
+        verify(mBottomSheetController)
+                .hideContent(
+                        any(TabGroupListBottomSheetView.class),
+                        eq(true),
+                        eq(StateChangeReason.NONE));
+        verify(mWindowAndroid).removeActivityStateObserver(observer);
+    }
+
+    @Test
+    public void testRequestShowContent_failed_removesObserverWithoutHiding() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(TabGroupListBottomSheetView.class), eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+        ArgumentCaptor<BottomSheetObserver> observerCaptor =
+                ArgumentCaptor.forClass(BottomSheetObserver.class);
+
+        mCoordinator.showBottomSheet(List.of(mTab));
+
+        verify(mBottomSheetController).addObserver(observerCaptor.capture());
+        verify(mBottomSheetController).removeObserver(observerCaptor.getValue());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
     }
 
     @Test
     public void testDelegateRequestShowContent() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(TabGroupListBottomSheetView.class), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         TabGroupListBottomSheetCoordinatorDelegate delegate = mCoordinator.createDelegate(false);
-        delegate.requestShowContent();
+        assertEquals(ShowContentResult.SHOWN, delegate.requestShowContent());
         verify(mBottomSheetController)
-                .requestShowContent(any(TabGroupListBottomSheetView.class), eq(true));
+                .requestShowContentWithResult(any(TabGroupListBottomSheetView.class), eq(true));
     }
 
     @Test
@@ -182,7 +269,7 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
         ArgumentCaptor<TabGroupListBottomSheetView> viewCaptor =
                 ArgumentCaptor.forClass(TabGroupListBottomSheetView.class);
         mCoordinator.showBottomSheet(List.of(mTab));
-        verify(mBottomSheetController).requestShowContent(viewCaptor.capture(), eq(true));
+        verify(mBottomSheetController).requestShowContentWithResult(viewCaptor.capture(), eq(true));
         TabGroupListBottomSheetView view = viewCaptor.getValue();
 
         when(mBottomSheetController.getCurrentSheetContent()).thenReturn(view);

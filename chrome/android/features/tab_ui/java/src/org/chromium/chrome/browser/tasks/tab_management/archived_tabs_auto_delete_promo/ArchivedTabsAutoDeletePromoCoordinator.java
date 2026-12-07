@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tasks.tab_management.archived_tabs.TabArchiveSettingsFragment;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
@@ -158,11 +159,13 @@ public class ArchivedTabsAutoDeletePromoCoordinator {
                     }
                 };
 
-        if (mBottomSheetController.requestShowContent(mSheetContent, true)) {
+        if (mBottomSheetController.requestShowContentWithResult(mSheetContent, /* animate= */ true)
+                == ShowContentResult.SHOWN) {
             mBottomSheetController.addObserver(mSheetObserver);
             mIsSheetCurrentlyManagedByController = true;
         } else {
-            // Failed to show. Promo was NOT seen. Clean up resources just created.
+            // Not shown (QUEUED or FAILED). Promo was NOT seen. Clean up resources; hideContent()
+            // inside cleanupSheetResourcesOnly() retracts queued content and is a no-op otherwise.
             notifyTrackerDismissed();
             cleanupSheetResourcesOnly();
         }

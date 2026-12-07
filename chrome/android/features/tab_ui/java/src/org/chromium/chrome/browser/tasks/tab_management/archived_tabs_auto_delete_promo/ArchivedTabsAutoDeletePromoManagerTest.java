@@ -32,6 +32,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.feature_engagement.FeatureConstants;
@@ -93,7 +94,8 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
 
         mManager.tryToShowArchivedTabsAutoDeleteDecisionPromo(mMockTracker);
         verify(mMockBottomSheetController)
-                .requestShowContent(any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true));
+                .requestShowContentWithResult(
+                        any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true));
     }
 
     @Test
@@ -107,9 +109,9 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
                 /* archiveEnabled= */ true,
                 /* autoDeleteEnabled= */ false,
                 /* archiveCount= */ 1);
-        when(mMockBottomSheetController.requestShowContent(
+        when(mMockBottomSheetController.requestShowContentWithResult(
                         any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true)))
-                .thenReturn(true);
+                .thenReturn(ShowContentResult.SHOWN);
         FeatureProperties expectedProps = new FeatureProperties(UiFormat.BOTTOM_SHEET);
         when(mMockTracker.shouldTriggerHelpUi(
                         eq(FeatureConstants.ARCHIVED_TABS_AUTO_DELETE_PROMO_FEATURE),
@@ -124,7 +126,8 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
         verify(mMockTracker, never())
                 .dismissed(FeatureConstants.ARCHIVED_TABS_AUTO_DELETE_PROMO_FEATURE);
         verify(mMockBottomSheetController)
-                .requestShowContent(any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true));
+                .requestShowContentWithResult(
+                        any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true));
         verify(mMockBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
 
         mBottomSheetObserverCaptor.getValue().onSheetClosed(StateChangeReason.NONE);
@@ -151,7 +154,8 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
 
         verify(mMockTracker, never())
                 .dismissed(FeatureConstants.ARCHIVED_TABS_AUTO_DELETE_PROMO_FEATURE);
-        verify(mMockBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        verify(mMockBottomSheetController, never())
+                .requestShowContentWithResult(any(), anyBoolean());
     }
 
     @Test
@@ -163,7 +167,8 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
                 /* archiveCount= */ 1);
 
         mManager.tryToShowArchivedTabsAutoDeleteDecisionPromo(mMockTracker);
-        verify(mMockBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        verify(mMockBottomSheetController, never())
+                .requestShowContentWithResult(any(), anyBoolean());
     }
 
     @Test
@@ -175,7 +180,8 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
                 /* archiveCount= */ 1);
 
         mManager.tryToShowArchivedTabsAutoDeleteDecisionPromo(mMockTracker);
-        verify(mMockBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        verify(mMockBottomSheetController, never())
+                .requestShowContentWithResult(any(), anyBoolean());
     }
 
     @Test
@@ -187,7 +193,8 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
                 /* archiveCount= */ 1);
 
         mManager.tryToShowArchivedTabsAutoDeleteDecisionPromo(mMockTracker);
-        verify(mMockBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        verify(mMockBottomSheetController, never())
+                .requestShowContentWithResult(any(), anyBoolean());
     }
 
     @Test
@@ -199,7 +206,8 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
                 /* archiveCount= */ 0);
 
         mManager.tryToShowArchivedTabsAutoDeleteDecisionPromo(mMockTracker);
-        verify(mMockBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        verify(mMockBottomSheetController, never())
+                .requestShowContentWithResult(any(), anyBoolean());
     }
 
     @Test
@@ -209,9 +217,9 @@ public class ArchivedTabsAutoDeletePromoManagerTest {
                 /* archiveEnabled= */ true,
                 /* autoDeleteEnabled= */ false,
                 /* archiveCount= */ 1);
-        when(mMockBottomSheetController.requestShowContent(
+        when(mMockBottomSheetController.requestShowContentWithResult(
                         any(ArchivedTabsAutoDeletePromoSheetContent.class), eq(true)))
-                .thenReturn(true);
+                .thenReturn(ShowContentResult.SHOWN);
 
         mManager.tryToShowArchivedTabsAutoDeleteDecisionPromo(mMockTracker);
         mManager.destroy();
