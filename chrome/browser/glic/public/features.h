@@ -206,6 +206,11 @@ BASE_DECLARE_FEATURE(kGeicProviderChangePrompt);
 // `kGeic`.
 BASE_DECLARE_FEATURE(kGeicProviderSwitchNotice);
 
+// When the machine-level `GeminiEnterpriseUrl` policy is unset at startup,
+// resets the profile's assistant selection (Gemini or Gemini Enterprise), so a
+// returning policy is treated as new. Requires `kGeic`.
+BASE_DECLARE_FEATURE(kGeicResetAssistantSelectionOnPolicyRemoval);
+
 // Keeps the Gemini Enterprise (GEiC) entry point visible, in an error state,
 // for profiles that completed the GEiC FRE (`geic.completed_fre`) but fail a
 // Glic requirement. GEiC counterpart of

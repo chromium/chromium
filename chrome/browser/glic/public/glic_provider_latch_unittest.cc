@@ -16,6 +16,7 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -33,6 +34,7 @@
 #include "components/keyed_service/core/keyed_service_base_factory.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_namespace.h"
 #include "components/policy/core/common/policy_service_impl.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
@@ -42,6 +44,17 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+#include <optional>
+#include <set>
+
+#include "chrome/browser/policy/profile_policy_connector.h"
+#include "components/policy/core/common/mock_policy_service.h"
+#include "content/public/test/browser_task_environment.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
 
 namespace glic {
 namespace {
@@ -294,6 +307,239 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<AssistantSelectionLatchTestCase>& info) {
       return info.param.test_name;
     });
+
+// Tests the assistant selection reset by `GlicProviderLatchFactory`, with a
+// mock policy service so that tests control when the first policy load ends.
+class GlicAssistantSelectionResetTest : public testing::Test {
+ protected:
+  using Observers = std::set<policy::PolicyService::Observer*>;
+
+  GlicAssistantSelectionResetTest() {
+    feature_list_.InitWithFeatures(
+        {features::kGeic,
+         features::kGeicResetAssistantSelectionOnPolicyRemoval},
+        {});
+  }
+
+  // Unsets the policy if `scope` is `std::nullopt`.
+  void SetGeminiEnterpriseUrlPolicy(
+      std::optional<policy::PolicyScope> scope,
+      std::string_view url = kGuestUrl,
+      policy::PolicyLevel level = policy::POLICY_LEVEL_MANDATORY) {
+    policies_.Clear();
+    if (scope) {
+      policies_.Set(policy::key::kGeminiEnterpriseUrl, level, *scope,
+                    policy::POLICY_SOURCE_PLATFORM, base::Value(url), nullptr);
+    }
+  }
+
+  // `observers` tracks the observers of Chrome policy, like the real service.
+  std::unique_ptr<TestingProfile> BuildProfile(
+      std::optional<prefs::AssistantSelection> selection,
+      bool policy_loaded = true,
+      Observers* observers = nullptr) {
+    auto policy_service =
+        std::make_unique<testing::NiceMock<policy::MockPolicyService>>();
+    ON_CALL(*policy_service, GetPolicies(testing::_))
+        .WillByDefault(testing::ReturnRef(policies_));
+    ON_CALL(*policy_service, IsInitializationComplete(testing::_))
+        .WillByDefault(testing::Return(true));
+    ON_CALL(*policy_service, IsFirstPolicyLoadComplete(testing::_))
+        .WillByDefault(testing::Return(policy_loaded));
+    if (observers) {
+      ON_CALL(*policy_service,
+              AddObserver(policy::POLICY_DOMAIN_CHROME, testing::_))
+          .WillByDefault(
+              [observers](policy::PolicyDomain,
+                          policy::PolicyService::Observer* observer) {
+                observers->insert(observer);
+              });
+      ON_CALL(*policy_service,
+              RemoveObserver(policy::POLICY_DOMAIN_CHROME, testing::_))
+          .WillByDefault(
+              [observers](policy::PolicyDomain,
+                          policy::PolicyService::Observer* observer) {
+                observers->erase(observer);
+              });
+    }
+
+    auto prefs =
+        std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+    RegisterUserProfilePrefs(prefs->registry());
+    if (selection) {
+      prefs->SetInteger(prefs::kGlicAssistantSelection,
+                        std::to_underlying(*selection));
+    }
+    TestingProfile::Builder builder;
+    builder.SetPolicyService(std::move(policy_service));
+    builder.SetPrefService(std::move(prefs));
+    return builder.Build();
+  }
+
+  // Simulates the end of the first policy load.
+  static void FinishFirstPolicyLoad(Profile& profile,
+                                    const Observers& observers) {
+    ON_CALL(*static_cast<policy::MockPolicyService*>(
+                profile.GetProfilePolicyConnector()->policy_service()),
+            IsFirstPolicyLoadComplete(testing::_))
+        .WillByDefault(testing::Return(true));
+    for (policy::PolicyService::Observer* observer : Observers(observers)) {
+      observer->OnFirstPoliciesLoaded(policy::POLICY_DOMAIN_CHROME);
+    }
+  }
+
+  static void ExpectReset(const Profile& profile) {
+    EXPECT_FALSE(profile.GetPrefs()
+                     ->FindPreference(prefs::kGlicAssistantSelection)
+                     ->HasUserSetting());
+  }
+
+  static void ExpectNotReset(const Profile& profile,
+                             prefs::AssistantSelection selection) {
+    EXPECT_EQ(profile.GetPrefs()->GetInteger(prefs::kGlicAssistantSelection),
+              std::to_underlying(selection));
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
+  base::test::ScopedFeatureList feature_list_;
+  policy::PolicyMap policies_;
+};
+
+TEST_F(GlicAssistantSelectionResetTest, ResetsWhenPolicyUnset) {
+  for (prefs::AssistantSelection selection :
+       {prefs::AssistantSelection::kConsumer,
+        prefs::AssistantSelection::kEnterprise}) {
+    SCOPED_TRACE(std::to_underlying(selection));
+    ExpectReset(*BuildProfile(selection));
+  }
+}
+
+TEST_F(GlicAssistantSelectionResetTest, KeepsSelectionWhenMachinePolicySet) {
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE);
+  ExpectNotReset(*BuildProfile(prefs::AssistantSelection::kConsumer),
+                 prefs::AssistantSelection::kConsumer);
+}
+
+TEST_F(GlicAssistantSelectionResetTest, ResetsWhenOnlyUserPolicySet) {
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_USER);
+  ExpectReset(*BuildProfile(prefs::AssistantSelection::kConsumer));
+}
+
+TEST_F(GlicAssistantSelectionResetTest, KeepsSelectionWithoutFeature) {
+  base::test::ScopedFeatureList disable_feature;
+  disable_feature.InitAndDisableFeature(
+      features::kGeicResetAssistantSelectionOnPolicyRemoval);
+  ExpectNotReset(*BuildProfile(prefs::AssistantSelection::kConsumer),
+                 prefs::AssistantSelection::kConsumer);
+}
+
+TEST_F(GlicAssistantSelectionResetTest, KeepsSelectionWithoutGeic) {
+  base::test::ScopedFeatureList disable_feature;
+  disable_feature.InitAndDisableFeature(features::kGeic);
+  ExpectNotReset(*BuildProfile(prefs::AssistantSelection::kConsumer),
+                 prefs::AssistantSelection::kConsumer);
+}
+
+// Any value counts as set, even one that GEiC rejects.
+TEST_F(GlicAssistantSelectionResetTest,
+       KeepsSelectionWhenMachinePolicyInvalid) {
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE,
+                               "https://example.com/");
+  ExpectNotReset(*BuildProfile(prefs::AssistantSelection::kConsumer),
+                 prefs::AssistantSelection::kConsumer);
+}
+
+// Some management tools clear the policy by setting it to "".
+TEST_F(GlicAssistantSelectionResetTest, ResetsWhenMachinePolicyEmpty) {
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE, "");
+  ExpectReset(*BuildProfile(prefs::AssistantSelection::kConsumer));
+}
+
+// The policy is mandatory-only, so a recommended value isn't applied.
+TEST_F(GlicAssistantSelectionResetTest, ResetsWhenMachinePolicyRecommended) {
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE, kGuestUrl,
+                               policy::POLICY_LEVEL_RECOMMENDED);
+  ExpectReset(*BuildProfile(prefs::AssistantSelection::kConsumer));
+}
+
+TEST_F(GlicAssistantSelectionResetTest, ResetsWithGuestUrlSwitch) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      "geic-guest-url", kGuestUrl);
+  ExpectReset(*BuildProfile(prefs::AssistantSelection::kConsumer));
+}
+
+// Only checked at startup: the resetter stops observing after the first load.
+TEST_F(GlicAssistantSelectionResetTest, DoesNotResetWhenPolicyRemovedLater) {
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE);
+  Observers observers;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(prefs::AssistantSelection::kConsumer,
+                   /*policy_loaded=*/false, &observers);
+  FinishFirstPolicyLoad(*profile, observers);
+  ExpectNotReset(*profile, prefs::AssistantSelection::kConsumer);
+
+  policy::PolicyMap previous = policies_.Clone();
+  SetGeminiEnterpriseUrlPolicy(std::nullopt);
+  const policy::PolicyNamespace chrome_namespace(policy::POLICY_DOMAIN_CHROME,
+                                                 std::string());
+  for (policy::PolicyService::Observer* observer : Observers(observers)) {
+    observer->OnPolicyUpdated(chrome_namespace, previous, policies_);
+    observer->OnFirstPoliciesLoaded(policy::POLICY_DOMAIN_CHROME);
+  }
+  ExpectNotReset(*profile, prefs::AssistantSelection::kConsumer);
+}
+
+// Waits for the first policy load (cached or fetched), so a policy that hasn't
+// loaded yet doesn't count as removed.
+TEST_F(GlicAssistantSelectionResetTest, WaitsForFirstPolicyLoad) {
+  Observers observers;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(prefs::AssistantSelection::kConsumer,
+                   /*policy_loaded=*/false, &observers);
+  ExpectNotReset(*profile, prefs::AssistantSelection::kConsumer);
+
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE);
+  FinishFirstPolicyLoad(*profile, observers);
+  ExpectNotReset(*profile, prefs::AssistantSelection::kConsumer);
+}
+
+TEST_F(GlicAssistantSelectionResetTest, ResetsOncePolicyLoadsUnset) {
+  Observers observers;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(prefs::AssistantSelection::kConsumer,
+                   /*policy_loaded=*/false, &observers);
+  ExpectNotReset(*profile, prefs::AssistantSelection::kConsumer);
+
+  FinishFirstPolicyLoad(*profile, observers);
+  ExpectReset(*profile);
+}
+
+TEST_F(GlicAssistantSelectionResetTest,
+       DoesNotObservePolicyWhenSelectionUnset) {
+  Observers observers;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(/*selection=*/std::nullopt,
+                   /*policy_loaded=*/false, &observers);
+  profile->GetPrefs()->SetInteger(
+      prefs::kGlicAssistantSelection,
+      std::to_underlying(prefs::AssistantSelection::kConsumer));
+
+  FinishFirstPolicyLoad(*profile, observers);
+  ExpectNotReset(*profile, prefs::AssistantSelection::kConsumer);
+}
+
+// Destroying the profile while waiting for policy stops observing it.
+TEST_F(GlicAssistantSelectionResetTest, StopsObservingWhenProfileDestroyed) {
+  Observers observers;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(prefs::AssistantSelection::kConsumer,
+                   /*policy_loaded=*/false, &observers);
+  ASSERT_FALSE(observers.empty());
+
+  profile.reset();
+  EXPECT_TRUE(observers.empty());
+}
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
 

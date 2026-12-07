@@ -234,9 +234,20 @@ bool CanSwitchBetweenGeminiProvidersInSettings(
       !IsConsumerGeminiAllowedByPolicy(profile)) {
     return false;
   }
-  const policy::PolicyMap::Entry* entry =
-      GetGeminiEnterpriseUrlPolicyEntry(profile);
-  return entry && entry->scope == policy::POLICY_SCOPE_MACHINE;
+  return IsGeminiEnterpriseUrlSetByMachinePolicy(browser_context);
+}
+
+bool IsGeminiEnterpriseUrlSetByMachinePolicy(
+    content::BrowserContext* browser_context) {
+  const policy::PolicyMap::Entry* entry = GetGeminiEnterpriseUrlPolicyEntry(
+      Profile::FromBrowserContext(browser_context));
+  if (!entry || entry->scope != policy::POLICY_SCOPE_MACHINE ||
+      entry->level != policy::POLICY_LEVEL_MANDATORY) {
+    return false;
+  }
+  // Some management tools clear string policies by setting them to "".
+  const base::Value* value = entry->value(base::Value::Type::STRING);
+  return value && !value->GetString().empty();
 }
 
 bool ShouldLatchToGeminiEnterprise(content::BrowserContext* browser_context,

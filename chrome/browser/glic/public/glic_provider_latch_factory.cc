@@ -9,23 +9,101 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
+#include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/no_destructor.h"
 #include "base/types/optional_util.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_enabling.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
+#include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/glic_provider_switch_notice.h"
 #include "chrome/browser/metrics/variations/google_groups_manager_factory.h"
+#include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/policy/core/common/policy_namespace.h"
+#include "components/policy/core/common/policy_service.h"
+#include "components/prefs/pref_service.h"
 
 namespace glic {
+
+namespace {
+
+// With `kGeicResetAssistantSelectionOnPolicyRemoval`, resets the assistant
+// selection when the machine-level `GeminiEnterpriseUrl` policy is unset.
+// Checks once, after the first policy load, so a policy that hasn't loaded
+// yet doesn't look removed.
+class AssistantSelectionResetter : public KeyedService,
+                                   public policy::PolicyService::Observer {
+ public:
+  explicit AssistantSelectionResetter(Profile* profile)
+      : profile_(CHECK_DEREF(profile)) {
+    const PrefService* prefs = profile_->GetPrefs();
+    if (!geic::IsGeicEnabledByFeature() ||
+        !base::FeatureList::IsEnabled(
+            features::kGeicResetAssistantSelectionOnPolicyRemoval) ||
+        !prefs || !prefs->HasPrefPath(prefs::kGlicAssistantSelection)) {
+      return;
+    }
+    policy::ProfilePolicyConnector* connector =
+        profile_->GetProfilePolicyConnector();
+    policy::PolicyService* policy_service =
+        connector ? connector->policy_service() : nullptr;
+    if (!policy_service) {
+      return;
+    }
+    if (policy_service->IsFirstPolicyLoadComplete(
+            policy::POLICY_DOMAIN_CHROME)) {
+      MaybeResetAssistantSelection();
+      return;
+    }
+    policy_service_ = policy_service;
+    policy_service_->AddObserver(policy::POLICY_DOMAIN_CHROME, this);
+  }
+
+  ~AssistantSelectionResetter() override { StopObserving(); }
+
+  // KeyedService:
+  void Shutdown() override { StopObserving(); }
+
+  // policy::PolicyService::Observer:
+  void OnFirstPoliciesLoaded(policy::PolicyDomain domain) override {
+    CHECK_EQ(domain, policy::POLICY_DOMAIN_CHROME);
+    StopObserving();
+    MaybeResetAssistantSelection();
+  }
+
+ private:
+  void StopObserving() {
+    if (policy_service_) {
+      policy_service_->RemoveObserver(policy::POLICY_DOMAIN_CHROME, this);
+      policy_service_ = nullptr;
+    }
+  }
+
+  void MaybeResetAssistantSelection() {
+    if (geic::IsGeminiEnterpriseUrlSetByMachinePolicy(&*profile_)) {
+      return;
+    }
+    profile_->GetPrefs()->ClearPref(prefs::kGlicAssistantSelection);
+  }
+
+  const raw_ref<Profile> profile_;
+  raw_ptr<policy::PolicyService> policy_service_ = nullptr;
+};
+
+}  // namespace
 
 // static
 GlicProviderLatchFactory* GlicProviderLatchFactory::GetInstance() {
@@ -112,7 +190,8 @@ GlicProviderLatchFactory::BuildServiceInstanceForBrowserContext(
                          provider, std::move(geic_options));
   UpdateKnownProviderAtStartup(base::PassKey<GlicProviderLatchFactory>(),
                                *Profile::FromBrowserContext(context));
-  return std::make_unique<KeyedService>();
+  return std::make_unique<AssistantSelectionResetter>(
+      Profile::FromBrowserContext(context));
 }
 
 bool GlicProviderLatchFactory::ServiceIsCreatedWithBrowserContext() const {

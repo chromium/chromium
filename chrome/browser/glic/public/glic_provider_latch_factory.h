@@ -24,9 +24,10 @@ class GlicEnabling;
 
 // Resolves the `GlicProvider` for each regular user profile
 // (`ProfileSelections::BuildForRegularProfile()`) when its keyed services are
-// created, and stores it in `GlicProviderLatch`. The keyed service itself is an
-// empty marker; the value lives in `GlicProviderLatch` so that low-level code
-// can read it without depending on this factory.
+// created, and stores it in `GlicProviderLatch`. The value lives in
+// `GlicProviderLatch` so that low-level code can read it without depending on
+// this factory. The keyed service resets the assistant selection when the
+// machine-level `GeminiEnterpriseUrl` policy is unset.
 //
 // Factories whose services read the provider during construction must
 // `DependsOn(GlicProviderLatchFactory::GetInstance())`.

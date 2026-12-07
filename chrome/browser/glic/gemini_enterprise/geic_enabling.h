@@ -57,6 +57,12 @@ bool IsGeicEnabledByFeature();
 bool CanSwitchBetweenGeminiProvidersInSettings(
     content::BrowserContext* browser_context);
 
+// Returns true if the machine-level `GeminiEnterpriseUrl` policy is set as a
+// mandatory, non-empty string, even an invalid URL. Ignores features, Finch and
+// the command line.
+bool IsGeminiEnterpriseUrlSetByMachinePolicy(
+    content::BrowserContext* browser_context);
+
 // Resolves the Gemini Enterprise guest URL for `browser_context` from the
 // current configuration on every call, without reading or writing the latch, or
 // returns `std::nullopt` if GEiC is not enabled or no valid URL is configured.
