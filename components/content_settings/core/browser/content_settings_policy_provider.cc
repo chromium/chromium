@@ -553,7 +553,7 @@ void PolicyProvider::GetContentSettingsFromPreferences() {
                      << " from " << entry.pref_name;
       }
 
-      const std::string& original_pattern_str = pattern_str_list[i].GetString();
+      std::string_view original_pattern_str = pattern_str_list[i].GetStr();
       VLOG(2) << "Reading content settings pattern " << original_pattern_str
               << " from " << entry.pref_name;
 
@@ -643,10 +643,10 @@ void PolicyProvider::PopulateAutoSelectCertificateSettings(
     }
 
     std::optional<base::DictValue> pattern_filter = base::JSONReader::ReadDict(
-        entry.GetString(), base::JSON_ALLOW_TRAILING_COMMAS);
+        entry.GetStr(), base::JSON_ALLOW_TRAILING_COMMAS);
     if (!pattern_filter) {
       VLOG(1) << "Ignoring invalid certificate auto select setting. Reason:"
-              << " Invalid JSON object: " << entry.GetString();
+              << " Invalid JSON object: " << entry.GetStr();
       continue;
     }
 

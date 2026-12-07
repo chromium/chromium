@@ -6,7 +6,9 @@
 
 #include <cmath>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -59,7 +61,7 @@ ParseInitializeClientHintsStorage() {
       continue;
     }
 
-    const std::string* str = value.GetIfString();
+    std::optional<std::string_view> str = value.GetIfStr();
     if (!str) {
       LOG(WARNING) << "The value associated with the origin \""
                    << origin.Serialize() << "\" could not be recognized as a "

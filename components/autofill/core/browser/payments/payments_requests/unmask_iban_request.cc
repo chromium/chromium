@@ -4,7 +4,9 @@
 
 #include "components/autofill/core/browser/payments/payments_requests/unmask_iban_request.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -78,7 +80,7 @@ std::string UnmaskIbanRequest::GetRequestContent() {
 
 void UnmaskIbanRequest::ParseResponse(const base::DictValue& response) {
   if (const base::DictValue* iban_info = response.FindDict("iban_info")) {
-    if (const std::string* value = iban_info->FindString("value")) {
+    if (std::optional<std::string_view> value = iban_info->FindStr("value")) {
       value_ = base::UTF8ToUTF16(*value);
     }
   }

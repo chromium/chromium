@@ -5,7 +5,9 @@
 #ifndef COMPONENTS_ENTERPRISE_IDLE_ACTION_TYPE_H_
 #define COMPONENTS_ENTERPRISE_IDLE_ACTION_TYPE_H_
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/values.h"
 #include "build/build_config.h"
@@ -45,11 +47,11 @@ enum class ActionType {
 };
 
 // Returns the idle timeout action type for an action string.
-std::optional<ActionType> NameToActionType(const std::string& name);
+std::optional<ActionType> NameToActionType(std::string_view name);
 
 // Returns the name of the browsing data type that should be cleared given
 // `clear_*` action name.
-std::string GetActionBrowsingDataTypeName(const std::string& action);
+std::string GetActionBrowsingDataTypeName(std::string_view action);
 
 // Returns the ActionTypes based on the IdleTimeoutActions pref value.
 std::vector<ActionType> GetActionTypesFromPrefs(PrefService* prefs);

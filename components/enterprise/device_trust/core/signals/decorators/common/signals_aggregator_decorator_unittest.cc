@@ -101,9 +101,7 @@ device_signals::SignalsAggregationResponse CreateSuccessResponse() {
 void CheckSignalValue(const base::DictValue& dict,
                       std::string_view signal_name,
                       const char* expected_value) {
-  const std::string* signal_value = dict.FindString(signal_name);
-  ASSERT_NE(signal_value, nullptr);
-  EXPECT_EQ(*signal_value, expected_value);
+  EXPECT_EQ(dict.FindStr(signal_name), expected_value);
 }
 
 void CheckSignalValue(const base::DictValue& dict,
@@ -226,26 +224,25 @@ TEST_F(SignalsAggregatorDecoratorTest, DecorateSuccess) {
       actual_dict.FindList(device_signals::names::kMacAddresses);
   ASSERT_NE(mac_addresses, nullptr);
   ASSERT_EQ(mac_addresses->size(), 1u);
-  EXPECT_EQ(mac_addresses->front().GetString(), kMacAddress);
+  EXPECT_EQ(mac_addresses->front().GetStr(), kMacAddress);
 
   const base::ListValue* dns_servers =
       actual_dict.FindList(device_signals::names::kSystemDnsServers);
   ASSERT_NE(dns_servers, nullptr);
   ASSERT_EQ(dns_servers->size(), 1u);
-  EXPECT_EQ(dns_servers->front().GetString(), kDnsServer);
+  EXPECT_EQ(dns_servers->front().GetStr(), kDnsServer);
 
   const base::ListValue* device_affiliation_ids =
       actual_dict.FindList(device_signals::names::kDeviceAffiliationIds);
   ASSERT_NE(device_affiliation_ids, nullptr);
   ASSERT_EQ(device_affiliation_ids->size(), 1u);
-  EXPECT_EQ(device_affiliation_ids->front().GetString(), kDeviceAffiliationId);
+  EXPECT_EQ(device_affiliation_ids->front().GetStr(), kDeviceAffiliationId);
 
   const base::ListValue* profile_affiliation_ids =
       actual_dict.FindList(device_signals::names::kProfileAffiliationIds);
   ASSERT_NE(profile_affiliation_ids, nullptr);
   ASSERT_EQ(profile_affiliation_ids->size(), 1u);
-  EXPECT_EQ(profile_affiliation_ids->front().GetString(),
-            kProfileAffiliationId);
+  EXPECT_EQ(profile_affiliation_ids->front().GetStr(), kProfileAffiliationId);
 }
 
 // Verifies that if the OS bundle encounters a collection error,
@@ -258,7 +255,7 @@ TEST_F(SignalsAggregatorDecoratorTest, DecorateIgnoresErrorBundles) {
   base::DictValue actual_dict = DecorateSignals(std::move(response));
 
   // OS signals should be missing because the bundle failed.
-  EXPECT_EQ(actual_dict.FindString(device_signals::names::kOs), nullptr);
+  EXPECT_EQ(actual_dict.FindStr(device_signals::names::kOs), std::nullopt);
 
   // Profile signals should still be present.
   CheckSignalValue(actual_dict, device_signals::names::kBuiltInDnsClientEnabled,
@@ -283,9 +280,8 @@ TEST_F(SignalsAggregatorDecoratorTest, DecorateIgnoresProfileErrorBundles) {
   // Profile signals should be missing because the bundle failed.
   EXPECT_FALSE(
       actual_dict.contains(device_signals::names::kBuiltInDnsClientEnabled));
-  EXPECT_EQ(
-      actual_dict.FindString(device_signals::names::kUserEnrollmentDomain),
-      nullptr);
+  EXPECT_EQ(actual_dict.FindStr(device_signals::names::kUserEnrollmentDomain),
+            std::nullopt);
 }
 
 // Verifies that a global top-level error preserves signals added by previous
@@ -339,7 +335,8 @@ TEST_F(SignalsAggregatorDecoratorTest, DecorateEmptyAndMissingValues) {
 
   base::DictValue actual_dict = DecorateSignals(std::move(response));
 
-  EXPECT_EQ(actual_dict.FindString(device_signals::names::kVendorId), nullptr);
+  EXPECT_EQ(actual_dict.FindStr(device_signals::names::kVendorId),
+            std::nullopt);
   EXPECT_FALSE(actual_dict.contains(device_signals::names::kOsFirewall));
   CheckSignalValue(actual_dict, device_signals::names::kDisplayName, "");
 

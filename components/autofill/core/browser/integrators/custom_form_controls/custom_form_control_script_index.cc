@@ -4,6 +4,8 @@
 
 #include "components/autofill/core/browser/integrators/custom_form_controls/custom_form_control_script_index.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -45,9 +47,9 @@ ReadEntriesFromDirectory(const base::FilePath& directory) {
     if (!dict) {
       continue;
     }
-    const std::string* host = dict->FindString("host");
-    const std::string* path = dict->FindString("script_path");
-    const std::string* filter = dict->FindString("url_filter");
+    std::optional<std::string_view> host = dict->FindStr("host");
+    std::optional<std::string_view> path = dict->FindStr("script_path");
+    std::optional<std::string_view> filter = dict->FindStr("url_filter");
     // `url_filter` is optional: if it's missing, the script runs on every page
     // of `host`. Skip items whose `url_filter` is present but isn't a string,
     // instead of running their script on every page.
@@ -64,8 +66,8 @@ ReadEntriesFromDirectory(const base::FilePath& directory) {
     if (base::ReadFileToStringWithMaxSize(
             directory.Append(script_path), &script,
             kMaxCustomFormControlScriptSizeBytes)) {
-      entries.push_back({.host = *host,
-                         .url_filter = filter ? *filter : std::string(),
+      entries.push_back({.host = std::string(*host),
+                         .url_filter = std::string(filter.value_or("")),
                          .script = std::move(script)});
     }
   }

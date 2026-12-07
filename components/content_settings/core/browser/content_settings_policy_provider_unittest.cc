@@ -141,7 +141,7 @@ TEST_F(ContentSettingsPolicyProviderTest,
   ASSERT_TRUE(filters);
   ASSERT_EQ(1u, filters->size());
   EXPECT_EQ("Test CA",
-            *(*filters)[0].GetDict().FindStringByDottedPath("ISSUER.CN"));
+            (*filters)[0].GetDict().FindStrByDottedPath("ISSUER.CN"));
 
   EXPECT_FALSE(value_map.GetValue(
       GURL("https://dict.other.test"), GURL("https://dict.other.test"),

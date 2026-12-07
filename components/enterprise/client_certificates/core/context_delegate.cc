@@ -131,10 +131,8 @@ bool ContextDelegate::IsComputerNameConfigured(const PrefService* prefs) const {
   if (config_pref.empty() || !prefs->FindPreference(config_pref)) {
     return false;
   }
-  const std::string* common_name_source =
-      prefs->GetDict(config_pref).FindString(kCommonNameSourceKey);
-  return common_name_source &&
-         *common_name_source == kCommonNameSourceComputerName;
+  return prefs->GetDict(config_pref).FindStr(kCommonNameSourceKey) ==
+         kCommonNameSourceComputerName;
 #endif
 }
 

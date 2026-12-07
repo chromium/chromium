@@ -5,6 +5,7 @@
 #include "components/enterprise/browser/reporting/pref_url_list_matcher.h"
 
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -35,7 +36,7 @@ void PrefURLListMatcher::OnPrefUpdated() {
   for (const auto& url : pref_service_->GetList(pref_name_)) {
     const base::MatcherStringPattern::ID current_id = id++;
     std::optional<url_matcher::util::FilterComponents> components =
-        url_matcher::util::FilterToComponents(url.GetString());
+        url_matcher::util::FilterToComponents(url.GetStr());
     if (!components) {
       continue;
     }
@@ -70,7 +71,8 @@ std::optional<std::string> PrefURLListMatcher::GetMatchedURL(
     }
   }
 
-  return pref_service_->GetList(pref_name_)[best_match_id].GetString();
+  return std::string(
+      pref_service_->GetList(pref_name_)[best_match_id].GetStr());
 }
 
 // Returns true if `lhs` filter is higher priority than `rhs` filter.

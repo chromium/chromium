@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/values.h"
 #include "build/build_config.h"
@@ -107,7 +108,7 @@ class AnalysisServiceSettingsBase {
 
   // Helper to set the `service_provider_name_` and `analysis_config_` fields.
   // Returns false if `service_provider` isn't known.
-  bool SetServiceProvider(const std::string& service_provider_name,
+  bool SetServiceProvider(std::string_view service_provider_name,
                           const ServiceProviderConfig& config);
 
   // Returns true if the settings were initialized correctly. If this returns

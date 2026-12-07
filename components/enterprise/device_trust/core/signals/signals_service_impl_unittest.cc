@@ -83,11 +83,9 @@ TEST_F(SignalsServiceImplTest, CollectSignals_CallsAllDecorators) {
   auto callback =
       base::BindLambdaForTesting([&, quit_closure = run_loop.QuitClosure()](
                                      const base::DictValue signals) {
-        EXPECT_EQ(
-            signals.FindString(device_signals::names::kDisplayName)->c_str(),
-            fake_display_name);
-        EXPECT_EQ(signals.FindString(device_signals::names::kAllowScreenLock)
-                      ->c_str(),
+        EXPECT_EQ(signals.FindStr(device_signals::names::kDisplayName),
+                  fake_display_name);
+        EXPECT_EQ(signals.FindStr(device_signals::names::kAllowScreenLock),
                   fake_allow_lock_screen);
         callback_called = true;
         quit_closure.Run();
@@ -188,9 +186,8 @@ TEST_F(SignalsServiceImplTest, CollectSignals_MixedDecoratorsCompletesOnce) {
   service->CollectSignals(base::BindLambdaForTesting(
       [&callback_count,
        quit_closure = run_loop.QuitClosure()](base::DictValue signals) {
-        EXPECT_EQ(*signals.FindString(device_signals::names::kDisplayName),
-                  "sync");
-        EXPECT_EQ(*signals.FindString(device_signals::names::kAllowScreenLock),
+        EXPECT_EQ(signals.FindStr(device_signals::names::kDisplayName), "sync");
+        EXPECT_EQ(signals.FindStr(device_signals::names::kAllowScreenLock),
                   "async");
         ++callback_count;
         quit_closure.Run();

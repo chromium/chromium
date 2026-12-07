@@ -134,7 +134,7 @@ void IdleTimeoutActionsPolicyHandler::ApplyPolicySettings(
       continue;
     }
     if (std::optional<ActionType> action_type =
-            NameToActionType(action.GetString())) {
+            NameToActionType(action.GetStr())) {
       converted_actions.Append(static_cast<int>(action_type.value()));
     }
   }
@@ -209,7 +209,7 @@ bool IdleTimeoutActionsPolicyHandler::CheckPolicySettings(
       continue;
     }
     std::string clear_data_action =
-        GetActionBrowsingDataTypeName(action.GetString());
+        GetActionBrowsingDataTypeName(action.GetStr());
     if (!clear_data_action.empty()) {
       clear_data_actions.Append(clear_data_action);
     }

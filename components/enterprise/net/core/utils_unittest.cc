@@ -805,12 +805,12 @@ TEST(ProvisioningDomainConfigToDictTest, SerializesConfigToDict) {
   policy.extra_headers = {ProxyExtraHeader("x-custom-key", "custom-value")};
 
   base::DictValue dict = ProvisioningDomainConfigToDict(policy);
-  EXPECT_EQ("example.pvd.com", *dict.FindString("pvd_id"));
+  EXPECT_EQ("example.pvd.com", dict.FindStr("pvd_id"));
   ASSERT_NE(nullptr, dict.FindDict("auth_config"));
   EXPECT_EQ("profile_bearer_token",
-            *dict.FindDict("auth_config")->FindString("type"));
+            dict.FindDict("auth_config")->FindStr("type"));
   EXPECT_EQ("cloud_secure_gateway",
-            *dict.FindDict("auth_config")->FindString("scope"));
+            dict.FindDict("auth_config")->FindStr("scope"));
   ASSERT_NE(nullptr, dict.FindList("extra_headers"));
   EXPECT_EQ(1u, dict.FindList("extra_headers")->size());
 }
@@ -835,8 +835,8 @@ TEST(ProvisioningDomainProxyConfigToDictTest, ParseAndSerializeRoundtrip) {
   ASSERT_TRUE(config.has_value());
 
   base::DictValue dict = ProvisioningDomainProxyConfigToDict(*config);
-  EXPECT_EQ("api.example.com", *dict.FindString("identifier"));
-  EXPECT_EQ("RefreshNeeded", *dict.FindString("state"));
+  EXPECT_EQ("api.example.com", dict.FindStr("identifier"));
+  EXPECT_EQ("RefreshNeeded", dict.FindStr("state"));
 
   const base::ListValue* proxies = dict.FindList("proxies");
   ASSERT_NE(nullptr, proxies);
@@ -845,32 +845,31 @@ TEST(ProvisioningDomainProxyConfigToDictTest, ParseAndSerializeRoundtrip) {
   // Verify detailed values of proxy endpoint "test-proxy-1".
   const base::DictValue* proxy1_dict = nullptr;
   for (const auto& entry : *proxies) {
-    if (entry.is_dict() && entry.GetDict().FindString("identifier") &&
-        *entry.GetDict().FindString("identifier") == kTestProxyIdentity1) {
+    if (entry.is_dict() && entry.GetDict().FindStr("identifier") &&
+        *entry.GetDict().FindStr("identifier") == kTestProxyIdentity1) {
       proxy1_dict = &entry.GetDict();
       break;
     }
   }
   ASSERT_NE(nullptr, proxy1_dict);
-  EXPECT_EQ(kTestProxyIdentity1, *proxy1_dict->FindString("identifier"));
-  EXPECT_EQ("https-connect", *proxy1_dict->FindString("protocol"));
-  EXPECT_EQ("https://proxy1.example.com:443",
-            *proxy1_dict->FindString("proxy"));
+  EXPECT_EQ(kTestProxyIdentity1, proxy1_dict->FindStr("identifier"));
+  EXPECT_EQ("https-connect", proxy1_dict->FindStr("protocol"));
+  EXPECT_EQ("https://proxy1.example.com:443", proxy1_dict->FindStr("proxy"));
 
   const base::DictValue* chrome_dict = proxy1_dict->FindDict("google_chrome");
   ASSERT_NE(nullptr, chrome_dict);
 
   const base::DictValue* auth_dict = chrome_dict->FindDict("auth");
   ASSERT_NE(nullptr, auth_dict);
-  EXPECT_EQ("profile_bearer_token", *auth_dict->FindString("type"));
-  EXPECT_EQ("cloud_secure_gateway", *auth_dict->FindString("scope"));
+  EXPECT_EQ("profile_bearer_token", auth_dict->FindStr("type"));
+  EXPECT_EQ("cloud_secure_gateway", auth_dict->FindStr("scope"));
 
   const base::ListValue* headers = chrome_dict->FindList("extra_headers");
   ASSERT_NE(nullptr, headers);
   EXPECT_EQ(2u, headers->size());
-  EXPECT_EQ("x-chrome-custom", *(*headers)[0].GetDict().FindString("key"));
-  EXPECT_EQ("custom-value", *(*headers)[0].GetDict().FindString("value"));
-  EXPECT_EQ("constant", *(*headers)[0].GetDict().FindString("type"));
+  EXPECT_EQ("x-chrome-custom", (*headers)[0].GetDict().FindStr("key"));
+  EXPECT_EQ("custom-value", (*headers)[0].GetDict().FindStr("value"));
+  EXPECT_EQ("constant", (*headers)[0].GetDict().FindStr("type"));
 
   // Verify detailed values of proxy-match routing rules.
   const base::ListValue* rules = dict.FindList("proxy-match");
@@ -881,13 +880,13 @@ TEST(ProvisioningDomainProxyConfigToDictTest, ParseAndSerializeRoundtrip) {
   const base::ListValue* rule0_proxies = rule0.FindList("proxies");
   ASSERT_NE(nullptr, rule0_proxies);
   EXPECT_EQ(1u, rule0_proxies->size());
-  EXPECT_EQ(kTestProxyIdentity1, (*rule0_proxies)[0].GetString());
+  EXPECT_EQ(kTestProxyIdentity1, (*rule0_proxies)[0].GetStr());
 
   const base::ListValue* rule0_matchers = rule0.FindList("domains");
   ASSERT_NE(nullptr, rule0_matchers);
   std::vector<std::string> rule0_matcher_strings;
   for (const auto& matcher : *rule0_matchers) {
-    rule0_matcher_strings.push_back(matcher.GetString());
+    rule0_matcher_strings.emplace_back(matcher.GetStr());
   }
 #if BUILDFLAG(IS_IOS)
   // Stripping the port also preserves the subnet matcher: `10.0.0.0/8:443` is

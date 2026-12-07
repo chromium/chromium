@@ -17,8 +17,7 @@ namespace cloud_devices {
 namespace {
 
 bool IsValidTicket(const base::DictValue& value) {
-  const std::string* version = value.FindString(json::kVersion);
-  return version && *version == json::kVersion10;
+  return value.FindStr(json::kVersion) == json::kVersion10;
 }
 
 }  // namespace

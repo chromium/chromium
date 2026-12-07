@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -63,8 +64,8 @@ std::string GetUnmaskDetailsRequest::GetRequestContent() {
 }
 
 void GetUnmaskDetailsRequest::ParseResponse(const base::DictValue& response) {
-  const auto* method = response.FindString("authentication_method");
-  if (method) {
+  if (std::optional<std::string_view> method =
+          response.FindStr("authentication_method")) {
     if (*method == "CVC") {
       unmask_details_.unmask_auth_method =
           PaymentsAutofillClient::UnmaskAuthMethod::kCvc;
@@ -93,7 +94,7 @@ void GetUnmaskDetailsRequest::ParseResponse(const base::DictValue& response) {
       response.FindList("fido_eligible_card_id");
   if (fido_eligible_card_ids) {
     for (const base::Value& result : *fido_eligible_card_ids) {
-      unmask_details_.fido_eligible_card_ids.insert(result.GetString());
+      unmask_details_.fido_eligible_card_ids.emplace(result.GetStr());
     }
   }
 
@@ -103,7 +104,7 @@ void GetUnmaskDetailsRequest::ParseResponse(const base::DictValue& response) {
     for (const base::Value& result : *verified_instrument_ids) {
       int64_t instrument_id;
       if (result.is_string() &&
-          base::StringToInt64(result.GetString(), &instrument_id)) {
+          base::StringToInt64(result.GetStr(), &instrument_id)) {
         unmask_details_.verified_instrument_ids.insert(instrument_id);
       }
     }
@@ -112,8 +113,8 @@ void GetUnmaskDetailsRequest::ParseResponse(const base::DictValue& response) {
   // A status that is missing or not recognized leaves
   // `mandatory_reauth_status` unset, so that the client keeps treating
   // mandatory re-authentication as not controlled by the server.
-  if (const std::string* status =
-          response.FindString("mandatory_reauth_status")) {
+  if (std::optional<std::string_view> status =
+          response.FindStr("mandatory_reauth_status")) {
     using MandatoryReauthStatus = UnmaskDetails::MandatoryReauthStatus;
     if (*status == "MANDATORY_REAUTH_STATUS_UNKNOWN") {
       unmask_details_.mandatory_reauth_status = MandatoryReauthStatus::kUnknown;

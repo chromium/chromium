@@ -2263,9 +2263,7 @@ TEST_F(EmailVerifierDelegateTest,
           .FindDict(email);
   ASSERT_TRUE(email_data);
   EXPECT_EQ(email_data->FindBool("allowed"), true);
-  const std::string* issuer_site = email_data->FindString("issuer_site");
-  ASSERT_TRUE(issuer_site);
-  EXPECT_EQ(*issuer_site, "https://example.com");
+  EXPECT_EQ(email_data->FindStr("issuer_site"), "https://example.com");
 }
 
 // Verifies that accepting the permission prompt stores the issuer's logo URL

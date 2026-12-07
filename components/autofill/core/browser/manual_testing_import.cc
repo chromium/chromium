@@ -24,8 +24,10 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/autofill/core/browser/autofill_type.h"
+#include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #include "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
@@ -110,7 +112,8 @@ std::optional<AutofillProfile::RecordType> GetRecordTypeFromDict(
   if (!dict.contains(kKeyRecordType)) {
     return AutofillProfile::RecordType::kLocalOrSyncable;
   }
-  if (const std::string* record_type_value = dict.FindString(kKeyRecordType)) {
+  if (std::optional<std::string_view> record_type_value =
+          dict.FindStr(kKeyRecordType)) {
     if (auto it = kRecordTypeMapping.find(*record_type_value);
         it != kRecordTypeMapping.end()) {
       return it->second;
@@ -125,7 +128,8 @@ std::optional<EntityInstance::RecordType> GetEntityRecordTypeFromDict(
   if (!dict.contains(kKeyRecordType)) {
     return EntityInstance::RecordType::kLocal;
   }
-  if (const std::string* record_type_value = dict.FindString(kKeyRecordType)) {
+  if (std::optional<std::string_view> record_type_value =
+          dict.FindStr(kKeyRecordType)) {
     if (auto it = kEntityRecordTypeMapping.find(*record_type_value);
         it != kEntityRecordTypeMapping.end()) {
       return it->second;
@@ -148,10 +152,8 @@ std::optional<AutofillProfile> MakeProfile(const base::DictValue& dict) {
   if (!record_type.has_value()) {
     return std::nullopt;
   }
-  const std::string* country_code =
-      dict.FindString(FieldTypeToStringView(ADDRESS_HOME_COUNTRY));
-  AddressCountryCode address_country_code =
-      country_code ? AddressCountryCode(*country_code) : AddressCountryCode("");
+  AddressCountryCode address_country_code(std::string(
+      dict.FindStr(FieldTypeToStringView(ADDRESS_HOME_COUNTRY)).value_or("")));
 
   AutofillProfile profile(*record_type, address_country_code);
   // `dict` is a dictionary of std::string -> base::Value.
@@ -178,8 +180,7 @@ std::optional<AutofillProfile> MakeProfile(const base::DictValue& dict) {
       return std::nullopt;
     }
     profile.SetRawInfoWithVerificationStatus(
-        type, base::UTF8ToUTF16(value.GetString()),
-        VerificationStatus::kObserved);
+        type, base::UTF8ToUTF16(value.GetStr()), VerificationStatus::kObserved);
   }
   if (!IsFullyStructuredProfile(profile)) {
     LOG(ERROR) << "Some profile is not fully structured.";
@@ -193,7 +194,7 @@ std::optional<CreditCard> MakeCard(const base::DictValue& dict) {
   // `dict` is a dictionary of std::string -> base::Value.
   for (const auto [key, value] : dict) {
     if (key == kKeyNickname) {
-      card.SetNickname(base::UTF8ToUTF16(value.GetString()));
+      card.SetNickname(base::UTF8ToUTF16(value.GetStr()));
       continue;
     }
     const FieldType type = TypeNameToFieldType(key);
@@ -201,7 +202,7 @@ std::optional<CreditCard> MakeCard(const base::DictValue& dict) {
       LOG(ERROR) << "Non-credit card type " << key << ".";
       return std::nullopt;
     }
-    card.SetRawInfo(type, base::UTF8ToUTF16(value.GetString()));
+    card.SetRawInfo(type, base::UTF8ToUTF16(value.GetStr()));
   }
   if (!card.IsValid()) {
     LOG(ERROR) << "Some credit card is not valid.";
@@ -216,9 +217,12 @@ std::optional<CreditCard> MakeCard(const base::DictValue& dict) {
 std::optional<base::Time> ParseSourceTimestamp(
     const base::DictValue& src_dict) {
   base::Time timestamp = base::Time::Now();
-  if (const std::string* timestamp_str =
-          src_dict.FindString(kKeySourceTimestamp)) {
-    if (!base::Time::FromUTCString(timestamp_str->c_str(), &timestamp)) {
+  if (std::optional<std::string_view> timestamp_str =
+          src_dict.FindStr(kKeySourceTimestamp)) {
+    // TODO(crbug.com/590146036): Drop the copy once
+    // `base::Time::FromUTCString()` takes a `std::string_view`.
+    if (!base::Time::FromUTCString(std::string(*timestamp_str).c_str(),
+                                   &timestamp)) {
       LOG(ERROR) << "Invalid timestamp: " << *timestamp_str << ".";
       return std::nullopt;
     }
@@ -242,8 +246,8 @@ GetPersonalContextSourcesFromDict(const base::DictValue& dict) {
       continue;
     }
     const base::DictValue& src_dict = item.GetDict();
-    const std::string* type_str = src_dict.FindString(kKeySourceType);
-    const std::string* url_str = src_dict.FindString(kKeySourceUrl);
+    std::optional<std::string_view> type_str = src_dict.FindStr(kKeySourceType);
+    std::optional<std::string_view> url_str = src_dict.FindStr(kKeySourceUrl);
     if (!type_str || !url_str) {
       LOG(ERROR) << "Source entry missing 'type' or 'url'.";
       continue;
@@ -261,12 +265,13 @@ GetPersonalContextSourcesFromDict(const base::DictValue& dict) {
     }
     switch (*type) {
       case Source::Type::kGmail: {
-        const std::string* title_str = src_dict.FindString(kKeySourceTitle);
         sources.push_back(
             {.url = std::move(url),
              .metadata = EntityInstance::PersonalContextRecordTypePayload::
-                 GmailSourceMetadata{.title = title_str ? *title_str : "",
-                                     .timestamp = *timestamp}});
+                 GmailSourceMetadata{
+                     .title = std::string(
+                         src_dict.FindStr(kKeySourceTitle).value_or("")),
+                     .timestamp = *timestamp}});
         break;
       }
       case Source::Type::kPhotos: {
@@ -282,14 +287,14 @@ GetPersonalContextSourcesFromDict(const base::DictValue& dict) {
 }
 
 std::optional<EntityInstance> MakeEntity(const base::DictValue& dict) {
-  const std::string* entity_type_str = dict.FindString(kKeyEntityType);
-  if (!entity_type_str) {
-    LOG(ERROR) << "Missing " << kKeyEntityType << ".";
-    return std::nullopt;
-  }
-  std::optional<EntityType> entity_type = StringToEntityType(*entity_type_str);
+  ASSIGN_OR_RETURN(std::string_view entity_type_str,
+                   dict.FindStr(kKeyEntityType), [] {
+                     LOG(ERROR) << "Missing " << kKeyEntityType << ".";
+                     return std::nullopt;
+                   });
+  std::optional<EntityType> entity_type = StringToEntityType(entity_type_str);
   if (!entity_type) {
-    LOG(ERROR) << "Invalid entity type: " << *entity_type_str << ".";
+    LOG(ERROR) << "Invalid entity type: " << entity_type_str << ".";
     return std::nullopt;
   }
 
@@ -306,12 +311,11 @@ std::optional<EntityInstance> MakeEntity(const base::DictValue& dict) {
         StringToAttributeType(*entity_type, attr_name);
     if (!attribute_type) {
       LOG(ERROR) << "Invalid attribute type: " << attr_name << " for entity "
-                 << *entity_type_str << ".";
+                 << entity_type_str << ".";
       return std::nullopt;
     }
     AttributeInstance attribute(*attribute_type);
-    attribute.SetRawInfo(std::nullopt,
-                         base::UTF8ToUTF16(attr_value.GetString()),
+    attribute.SetRawInfo(std::nullopt, base::UTF8ToUTF16(attr_value.GetStr()),
                          VerificationStatus::kObserved);
     attribute.FinalizeInfo();
     attributes.insert(std::move(attribute));
@@ -333,9 +337,9 @@ std::optional<EntityInstance> MakeEntity(const base::DictValue& dict) {
       case EntityInstance::RecordType::kLocal:
         return EntityInstance::LocalRecordTypePayload{};
       case EntityInstance::RecordType::kServerWallet: {
-        const std::string* management_url = dict.FindString(kKeyManagementUrl);
         return EntityInstance::WalletRecordTypePayload{
-            .management_url = management_url ? GURL(*management_url) : GURL()};
+            .management_url =
+                GURL(dict.FindStr(kKeyManagementUrl).value_or(""))};
       }
       case EntityInstance::RecordType::kPersonalContext:
         return EntityInstance::PersonalContextRecordTypePayload{

@@ -21,7 +21,7 @@ TEST(SignalsFiltererTest, Filter_DoNothing) {
   SignalsFilterer filterer;
   filterer.Filter(dict);
 
-  EXPECT_EQ(*dict.FindString(device_signals::names::kSerialNumber),
+  EXPECT_EQ(dict.FindStr(device_signals::names::kSerialNumber),
             kFakeSerialNumber);
 }
 

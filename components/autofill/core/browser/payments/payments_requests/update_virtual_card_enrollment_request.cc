@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -79,8 +80,8 @@ void UpdateVirtualCardEnrollmentRequest::ParseResponse(
   // PaymentsNetworkInterface.
   if (request_details_.virtual_card_enrollment_request_type ==
       VirtualCardEnrollmentRequestType::kEnroll) {
-    auto* enroll_result = response.FindString("enroll_result");
-    if (enroll_result) {
+    if (std::optional<std::string_view> enroll_result =
+            response.FindStr("enroll_result")) {
       enroll_result_ = *enroll_result;
     }
   }

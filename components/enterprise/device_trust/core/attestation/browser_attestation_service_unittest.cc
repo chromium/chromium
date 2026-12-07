@@ -94,12 +94,12 @@ std::optional<SignedData> ParseDataFromResponse(const std::string& response) {
 
   // If json is malformed or it doesn't include the needed field return
   // an empty string.
-  if (!data || !data->GetDict().FindString("challengeResponse")) {
+  if (!data || !data->GetDict().FindStr("challengeResponse")) {
     return std::nullopt;
   }
 
   std::string serialized_signed_challenge;
-  if (!base::Base64Decode(*data->GetDict().FindString("challengeResponse"),
+  if (!base::Base64Decode(*data->GetDict().FindStr("challengeResponse"),
                           &serialized_signed_challenge)) {
     return std::nullopt;
   }

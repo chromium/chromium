@@ -25,8 +25,7 @@ const char kTestText[] = "abcd1234";
 auto JsonHasText(std::string_view text) {
   return testing::ResultOf(
       [](const base::DictValue& dict) {
-        const std::string* value = dict.FindString("value");
-        return value ? *value : "";
+        return dict.FindStr("value").value_or("");
       },
       Eq(text));
 }

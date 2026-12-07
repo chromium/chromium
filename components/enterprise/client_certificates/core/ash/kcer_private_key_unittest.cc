@@ -165,8 +165,7 @@ TEST_F(KcerPrivateKeyTest, ToDictSerializesSpkiAndSource) {
       MakeKey(std::move(public_key), PrivateKeySource::kChromeOsSwKey);
 
   base::DictValue dict = key->ToDict();
-  ASSERT_TRUE(dict.FindString(kKey));
-  EXPECT_EQ(*dict.FindString(kKey), base::Base64Encode(spki));
+  EXPECT_EQ(dict.FindStr(kKey), base::Base64Encode(spki));
   ASSERT_TRUE(dict.FindInt(kKeySource));
   EXPECT_EQ(*dict.FindInt(kKeySource),
             static_cast<int>(PrivateKeySource::kChromeOsSwKey));

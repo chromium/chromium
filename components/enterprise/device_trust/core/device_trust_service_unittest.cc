@@ -67,12 +67,12 @@ std::string GetSerializedSignedChallenge(const std::string& response) {
 
   // If json is malformed or it doesn't include the needed field return
   // an empty string.
-  if (!data || !data->GetDict().FindString("challenge")) {
+  if (!data || !data->GetDict().FindStr("challenge")) {
     return std::string();
   }
 
   std::string serialized_signed_challenge;
-  if (!base::Base64Decode(*data->GetDict().FindString("challenge"),
+  if (!base::Base64Decode(*data->GetDict().FindStr("challenge"),
                           &serialized_signed_challenge)) {
     return std::string();
   }
@@ -195,9 +195,8 @@ TEST_P(DeviceTrustServiceTest, BuildChallengeResponse) {
                     const std::string& challenge, const base::DictValue signals,
                     const DTCPolicyLevelSet levels,
                     AttestationService::AttestationCallback callback) {
-        EXPECT_EQ(
-            signals.FindString(device_signals::names::kDisplayName)->c_str(),
-            fake_display_name);
+        EXPECT_EQ(signals.FindStr(device_signals::names::kDisplayName),
+                  fake_display_name);
         std::move(callback).Run(attestation_response);
       });
 

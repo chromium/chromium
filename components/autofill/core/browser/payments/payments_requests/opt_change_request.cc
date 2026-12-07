@@ -4,7 +4,9 @@
 
 #include "components/autofill/core/browser/payments/payments_requests/opt_change_request.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -99,7 +101,8 @@ void OptChangeRequest::ParseResponse(const base::DictValue& response) {
   if (!fido_authentication_info)
     return;
 
-  const auto* user_status = fido_authentication_info->FindString("user_status");
+  std::optional<std::string_view> user_status =
+      fido_authentication_info->FindStr("user_status");
   if (user_status && *user_status != "UNKNOWN_USER_STATUS")
     response_details_.user_is_opted_in = (*user_status == "FIDO_AUTH_ENABLED");
 

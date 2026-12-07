@@ -169,10 +169,7 @@ ProvisioningDomainConfig ParsePolicyFromValue(const base::Value& policy_val) {
   }
 
   // Fallback: If parsing fails, try to retrieve pvd_id if available.
-  const std::string* pvd_id = dict->FindString("pvd_id");
-  if (pvd_id) {
-    fallback_policy.pvd_id = *pvd_id;
-  }
+  fallback_policy.pvd_id = dict->FindStr("pvd_id").value_or("");
   return fallback_policy;
 }
 

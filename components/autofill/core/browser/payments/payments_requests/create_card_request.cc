@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check_op.h"
@@ -148,9 +149,9 @@ std::string CreateCardRequest::GetRequestContent() {
 void CreateCardRequest::ParseResponse(const base::DictValue& response) {
   if (const base::DictValue* card_info = response.FindDict("card_info")) {
     contains_card_info_ = true;
-    if (const std::string* instrument_id =
-            card_info->FindString("instrument_id")) {
-      instrument_id_ = std::move(*instrument_id);
+    if (std::optional<std::string_view> instrument_id =
+            card_info->FindStr("instrument_id")) {
+      instrument_id_ = *instrument_id;
     }
   }
 }

@@ -354,9 +354,9 @@ TEST_F(CreditCardFidoAuthenticatorTest, ParseAssertionResponse) {
   base::DictValue assertion_response_json =
       fido_authenticator().ParseAssertionResponse(
           std::move(assertion_response_ptr));
-  EXPECT_EQ(*assertion_response_json.FindString("credential_id"),
+  EXPECT_EQ(assertion_response_json.FindStr("credential_id"),
             kTestCredentialId);
-  EXPECT_EQ(*assertion_response_json.FindString("signature"), kTestSignature);
+  EXPECT_EQ(assertion_response_json.FindStr("signature"), kTestSignature);
 }
 
 TEST_F(CreditCardFidoAuthenticatorTest, ParseCreationOptions) {
@@ -388,7 +388,7 @@ TEST_F(CreditCardFidoAuthenticatorTest, ParseAttestationResponse) {
   base::DictValue attestation_response_json =
       fido_authenticator().ParseAttestationResponse(
           std::move(attestation_response_ptr));
-  EXPECT_EQ(*attestation_response_json.FindStringByDottedPath(
+  EXPECT_EQ(attestation_response_json.FindStrByDottedPath(
                 "fido_attestation_info.attestation_object"),
             kTestSignature);
 }

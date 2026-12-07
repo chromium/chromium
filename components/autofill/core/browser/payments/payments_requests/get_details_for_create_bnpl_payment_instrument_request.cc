@@ -4,7 +4,9 @@
 
 #include "components/autofill/core/browser/payments/payments_requests/get_details_for_create_bnpl_payment_instrument_request.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -73,8 +75,9 @@ GetDetailsForCreateBnplPaymentInstrumentRequest::GetRequestContent() {
 
 void GetDetailsForCreateBnplPaymentInstrumentRequest::ParseResponse(
     const base::DictValue& response) {
-  if (const std::string* context_token = response.FindString("context_token")) {
-    context_token_ = context_token ? *context_token : std::string();
+  if (std::optional<std::string_view> context_token =
+          response.FindStr("context_token")) {
+    context_token_ = *context_token;
   }
 
   if (const base::DictValue* legal_message_value =

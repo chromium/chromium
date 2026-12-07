@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string_view>
 #include <vector>
 
 #include "base/notreached.h"
@@ -105,7 +106,7 @@ std::string CreatePatternString(
          top_level_frame_pattern.ToString();
 }
 
-PatternPair ParsePatternString(const std::string& pattern_str) {
+PatternPair ParsePatternString(std::string_view pattern_str) {
   std::vector<std::string> pattern_str_list =
       base::SplitString(pattern_str, std::string(1, kPatternSeparator[0]),
                         base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);

@@ -69,13 +69,13 @@ TEST_F(GetDetailsForUpdateCardRequestTest, GetRequestContent) {
   // Verify context.
   const base::DictValue* context = request_dict.FindDict("context");
   ASSERT_TRUE(context);
-  EXPECT_EQ(*context->FindString("language_code"), kTestAppLocale);
+  EXPECT_EQ(context->FindStr("language_code"), kTestAppLocale);
   EXPECT_EQ(context->FindInt("billable_service"),
             kUploadPaymentMethodBillableServiceNumber);
   const base::DictValue* customer_context =
       context->FindDict("customer_context");
   ASSERT_TRUE(customer_context);
-  EXPECT_EQ(*customer_context->FindString("external_customer_id"),
+  EXPECT_EQ(customer_context->FindStr("external_customer_id"),
             base::NumberToString(kTestBillingCustomerNumber));
 
   // Verify chrome_user_context is present.
@@ -84,7 +84,7 @@ TEST_F(GetDetailsForUpdateCardRequestTest, GetRequestContent) {
   ASSERT_TRUE(chrome_user_context);
 
   // Verify instrument_id.
-  EXPECT_EQ(*request_dict.FindString("instrument_id"),
+  EXPECT_EQ(request_dict.FindStr("instrument_id"),
             base::NumberToString(kTestInstrumentId));
 
   // Verify card_info is present and is an empty dictionary.

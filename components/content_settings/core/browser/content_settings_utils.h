@@ -6,6 +6,7 @@
 #define COMPONENTS_CONTENT_SETTINGS_CORE_BROWSER_CONTENT_SETTINGS_UTILS_H_
 
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -58,7 +59,7 @@ std::string ContentSettingToString(ContentSetting setting);
 // Returns true if |name| specifies a valid content setting, false otherwise.
 bool ContentSettingFromString(const std::string& name, ContentSetting* setting);
 
-PatternPair ParsePatternString(const std::string& pattern_str);
+PatternPair ParsePatternString(std::string_view pattern_str);
 
 std::string CreatePatternString(
     const ContentSettingsPattern& item_pattern,

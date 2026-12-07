@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/base64.h"
@@ -17,6 +19,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/version_info/channel.h"
 #include "components/data_sharing/public/features.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -136,37 +139,28 @@ std::optional<std::string> GetFieldValueFromChildDict(
   if (!child_dict) {
     return std::nullopt;
   }
-  auto* field_value = child_dict->FindString(field_name);
-  if (!field_value) {
-    return std::nullopt;
-  }
-  return *field_value;
+  ASSIGN_OR_RETURN(std::string_view field_value,
+                   child_dict->FindStr(field_name));
+  return std::string(field_value);
 }
 
 // Parse the shared tab from the dict.
 std::optional<sync_pb::SharedTab> ParseSharedTab(const base::DictValue& dict) {
-  auto* url = dict.FindString(kUrlKey);
-  if (!url) {
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view url, dict.FindStr(kUrlKey));
 
-  auto* title = dict.FindString(kTitleKey);
-
-  auto* shared_tab_group_guid = dict.FindString(kSharedTabGroupGuidKey);
-  if (!shared_tab_group_guid) {
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view shared_tab_group_guid,
+                   dict.FindStr(kSharedTabGroupGuidKey));
 
   auto custom_compressed = GetFieldValueFromChildDict(dict, kUniquePositionKey,
                                                       kCustomCompressedV1Key);
 
   std::optional<sync_pb::SharedTab> shared_tab =
       std::make_optional<sync_pb::SharedTab>();
-  shared_tab->set_url(*url);
-  if (title) {
+  shared_tab->set_url(url);
+  if (std::optional<std::string_view> title = dict.FindStr(kTitleKey)) {
     shared_tab->set_title(*title);
   }
-  shared_tab->set_shared_tab_group_guid(*shared_tab_group_guid);
+  shared_tab->set_shared_tab_group_guid(shared_tab_group_guid);
   if (custom_compressed) {
     std::string decoded;
     base::Base64Decode(custom_compressed.value(), &decoded);
@@ -187,14 +181,12 @@ std::optional<sync_pb::EntitySpecifics> ParseEntitySpecifics(
       std::make_optional<sync_pb::EntitySpecifics>();
   sync_pb::SharedTabGroupDataSpecifics* tab_group_data =
       specifics->mutable_shared_tab_group_data();
-  auto* guid = shared_tab_group_dict->FindString(kGuidKey);
-  if (!guid) {
-    return std::nullopt;
-  }
-  tab_group_data->set_guid(*guid);
+  ASSIGN_OR_RETURN(std::string_view guid,
+                   shared_tab_group_dict->FindStr(kGuidKey));
+  tab_group_data->set_guid(guid);
 
-  auto* update_time_str =
-      shared_tab_group_dict->FindString(kUpdateTimeWindowsEpochMicrosKey);
+  std::optional<std::string_view> update_time_str =
+      shared_tab_group_dict->FindStr(kUpdateTimeWindowsEpochMicrosKey);
   uint64_t update_time;
   if (update_time_str && base::StringToUint64(*update_time_str, &update_time)) {
     tab_group_data->set_update_time_windows_epoch_micros(update_time);
@@ -211,15 +203,13 @@ std::optional<sync_pb::EntitySpecifics> ParseEntitySpecifics(
   } else {
     auto* tab_group_dict = shared_tab_group_dict->FindDict(kTabGroupKey);
     if (tab_group_dict) {
-      auto* title = tab_group_dict->FindString(kTitleKey);
-      if (!title) {
-        return std::nullopt;
-      }
+      ASSIGN_OR_RETURN(std::string_view title,
+                       tab_group_dict->FindStr(kTitleKey));
       sync_pb::SharedTabGroup* shared_tab_group =
           tab_group_data->mutable_tab_group();
-      shared_tab_group->set_title(*title);
-      auto* color = tab_group_dict->FindString(kColorKey);
-      if (color) {
+      shared_tab_group->set_title(title);
+      if (std::optional<std::string_view> color =
+              tab_group_dict->FindStr(kColorKey)) {
         sync_pb::SharedTabGroup::Color group_color;
         SharedTabGroup_Color_Parse(*color, &group_color);
         shared_tab_group->set_color(group_color);

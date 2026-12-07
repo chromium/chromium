@@ -126,9 +126,8 @@ void GetDetailsForEnrollmentRequest::ParseResponse(
                             /*escape_apostrophes=*/true);
   }
 
-  const auto* context_token = response.FindString("context_token");
   response_details_.vcn_context_token =
-      context_token ? *context_token : std::string();
+      response.FindStr("context_token").value_or("");
 }
 
 bool GetDetailsForEnrollmentRequest::IsResponseComplete() {

@@ -15,6 +15,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/uuid.h"
 #include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
 #include "chromeos/ui/base/window_state_type.h"
@@ -198,11 +199,7 @@ bool IsURLValidForDeskTemplate(const GURL& url) {
 
 // Conversion to desk methods.
 bool GetString(const base::DictValue& dict, const char* key, std::string* out) {
-  const std::string* value = dict.FindString(key);
-  if (!value)
-    return false;
-
-  *out = *value;
+  ASSIGN_OR_RETURN(*out, dict.FindStr(key), false);
   return true;
 }
 
@@ -540,23 +537,19 @@ std::vector<coral::mojom::EntityPtr> ConvertDictToCoralTabAppEntities(
   std::vector<coral::mojom::EntityPtr> tab_app_entities;
   if (const auto* tab_entities = tab_app_entities_dict.FindList(kTabs)) {
     for (const auto& tab_entity : *tab_entities) {
-      const std::string* tab_title_ptr =
-          tab_entity.GetDict().FindString(kTitle);
-      const std::string* tab_url_ptr = tab_entity.GetDict().FindString(kTabUrl);
-      tab_app_entities.emplace_back(coral::mojom::Entity::NewTab(
-          coral::mojom::Tab::New(tab_title_ptr ? *tab_title_ptr : std::string(),
-                                 tab_url_ptr ? GURL(*tab_url_ptr) : GURL())));
+      tab_app_entities.emplace_back(
+          coral::mojom::Entity::NewTab(coral::mojom::Tab::New(
+              std::string(tab_entity.GetDict().FindStr(kTitle).value_or("")),
+              GURL(tab_entity.GetDict().FindStr(kTabUrl).value_or("")))));
     }
   }
 
   if (const auto* app_entities = tab_app_entities_dict.FindList(kApps)) {
     for (const auto& app_entity : *app_entities) {
-      const std::string* app_name_ptr =
-          app_entity.GetDict().FindString(kAppName);
-      const std::string* app_id_ptr = app_entity.GetDict().FindString(kAppId);
-      tab_app_entities.emplace_back(coral::mojom::Entity::NewApp(
-          coral::mojom::App::New(app_name_ptr ? *app_name_ptr : std::string(),
-                                 app_id_ptr ? *app_id_ptr : std::string())));
+      tab_app_entities.emplace_back(
+          coral::mojom::Entity::NewApp(coral::mojom::App::New(
+              std::string(app_entity.GetDict().FindStr(kAppName).value_or("")),
+              std::string(app_entity.GetDict().FindStr(kAppId).value_or("")))));
     }
   }
   return tab_app_entities;

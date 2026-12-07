@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/values.h"
@@ -23,7 +24,7 @@ using LegalMessageLines = std::vector<LegalMessageLine>;
 class LegalMessageLine {
  public:
   struct Link {
-    Link(size_t start, size_t end, const std::string& url_spec);
+    Link(size_t start, size_t end, std::string_view url_spec);
     Link(size_t start, size_t end, GURL url);
     ~Link();
 

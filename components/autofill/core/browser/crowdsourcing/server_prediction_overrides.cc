@@ -205,22 +205,22 @@ ParseServerPredictionOverrideJson(const base::Value& value) {
           for (const base::Value& prediction : *predictions) {
             if (std::optional<int> raw_field_type = prediction.GetIfInt()) {
               *suggestion.add_predictions() = CreatePrediction(*raw_field_type);
-            } else if (const std::string* type_name =
-                           prediction.GetIfString()) {
+            } else if (std::optional<std::string_view> type_name =
+                           prediction.GetIfStr()) {
               FieldType field_type = TypeNameToFieldType(*type_name);
               *suggestion.add_predictions() = CreatePrediction(field_type);
             }
           }
         }
-        if (const std::string* format_string_type =
-                suggestion_dict.FindString("format_string_type")) {
+        if (std::optional<std::string_view> format_string_type =
+                suggestion_dict.FindStr("format_string_type")) {
           FormatString_Type type;
           if (FormatString_Type_Parse(*format_string_type, &type)) {
             suggestion.mutable_format_string()->set_type(type);
           }
         }
-        if (const std::string* format_string =
-                suggestion_dict.FindString("format_string")) {
+        if (std::optional<std::string_view> format_string =
+                suggestion_dict.FindStr("format_string")) {
           suggestion.mutable_format_string()->set_format_string(*format_string);
         }
       }

@@ -114,8 +114,10 @@
 //  }
 
 #include <iomanip>
+#include <optional>
 #include <ranges>
 #include <sstream>
+#include <string>
 #include <string_view>
 
 #include "base/command_line.h"
@@ -135,6 +137,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -142,6 +145,7 @@
 #include "base/test/test_timeouts.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/form_parsing/determine_regex_types.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/heuristic_source.h"
@@ -153,6 +157,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "components/autofill/core/common/form_data_test_api.h"
+#include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/language_code.h"
 #include "components/optimization_guide/core/delivery/model_info.h"
 #include "components/optimization_guide/core/delivery/test_optimization_guide_model_provider.h"
@@ -245,7 +250,7 @@ void ResultAnalyzer::AnalyzeClassification(const FormStructure& form_structure,
     std::string tester_type;
     if (tester_types && tester_types->size() >= 1) {
       ASSERT_TRUE((*tester_types)[0].is_string());
-      tester_type = (*tester_types)[0].GetString();
+      tester_type = (*tester_types)[0].GetStr();
     }
 
     // Determine the type assigned to the field by the heuristic classification.
@@ -356,10 +361,10 @@ FormFieldData ParseFieldFromJsonDict(const base::DictValue& field_dict,
                                      const FormData& form_data) {
   FormFieldData field;
 
-  if (const std::string* id = field_dict.FindString("id_attr")) {
+  if (std::optional<std::string_view> id = field_dict.FindStr("id_attr")) {
     field.set_id_attribute(base::UTF8ToUTF16(*id));
   }
-  if (const std::string* name = field_dict.FindString("name_attr")) {
+  if (std::optional<std::string_view> name = field_dict.FindStr("name_attr")) {
     field.set_name_attribute(base::UTF8ToUTF16(*name));
   }
   // `FormFieldData::name` is used for form signature calculation and a fallback
@@ -371,28 +376,31 @@ FormFieldData ParseFieldFromJsonDict(const base::DictValue& field_dict,
         base::TrimWhitespace(field.id_attribute(), base::TRIM_ALL)));
   }
 
-  if (const std::string* label = field_dict.FindString("label_attr")) {
+  if (std::optional<std::string_view> label =
+          field_dict.FindStr("label_attr")) {
     field.set_label(base::UTF8ToUTF16(*label));
     // Unfortunately, the data doesn't include the label source.
     field.set_label_source(FormFieldData::LabelSource::kForId);
   }
   field.set_form_control_type(FormControlType::kInputText);
-  if (const std::string* json_type = field_dict.FindString("type_attr")) {
-    std::string type = *json_type == "select" ? "select-one" : *json_type;
+  if (std::optional<std::string_view> json_type =
+          field_dict.FindStr("type_attr")) {
+    std::string_view type = *json_type == "select" ? "select-one" : *json_type;
     field.set_form_control_type(
         StringToFormControlTypeDiscouraged(type).value_or(
             FormControlType::kInputText));
   }
-  if (const std::string* autocomplete =
-          field_dict.FindString("autocomplete_attr")) {
-    field.set_autocomplete_attribute(*autocomplete);
+  if (std::optional<std::string_view> autocomplete =
+          field_dict.FindStr("autocomplete_attr")) {
+    field.set_autocomplete_attribute(std::string(*autocomplete));
     field.set_parsed_autocomplete(ParseAutocompleteAttribute(*autocomplete));
   }
-  if (const std::string* placeholder =
-          field_dict.FindString("placeholder_attr")) {
+  if (std::optional<std::string_view> placeholder =
+          field_dict.FindStr("placeholder_attr")) {
     field.set_placeholder(base::UTF8ToUTF16(*placeholder));
   }
-  if (const std::string* maxlength = field_dict.FindString("maxlength_attr")) {
+  if (std::optional<std::string_view> maxlength =
+          field_dict.FindStr("maxlength_attr")) {
     uint64_t max_length = 0;
     base::StringToUint64(*maxlength, &max_length);
     field.set_max_length(max_length);
@@ -408,11 +416,10 @@ FormFieldData ParseFieldFromJsonDict(const base::DictValue& field_dict,
           field_dict.FindList("select_options")) {
     for (const base::Value& option : *select_options) {
       const base::DictValue& option_dict = option.GetDict();
-      const std::string* value = option_dict.FindString("value");
-      const std::string* label = option_dict.FindString("label");
-      options.emplace_back(
-          SelectOption{.value = value ? base::UTF8ToUTF16(*value) : u"",
-                       .text = label ? base::UTF8ToUTF16(*label) : u""});
+      options.emplace_back(SelectOption{
+          .value = base::UTF8ToUTF16(option_dict.FindStr("value").value_or("")),
+          .text =
+              base::UTF8ToUTF16(option_dict.FindStr("label").value_or(""))});
     }
   }
   field.set_options(std::move(options));
@@ -421,7 +428,7 @@ FormFieldData ParseFieldFromJsonDict(const base::DictValue& field_dict,
 
 [[nodiscard]] AssertionResult ParseFormFromJsonDict(
     const base::DictValue& form_dict,
-    const std::string& site_url,
+    std::string_view site_url,
     FormData& form_data) {
   form_data.set_url(GURL(site_url));
   form_data.set_main_frame_origin(url::Origin::Create(form_data.url()));
@@ -462,7 +469,7 @@ FormFieldData ParseFieldFromJsonDict(const base::DictValue& field_dict,
     FieldClassificationModelHandler* ml_predictions_handler,
     ResultAnalyzer& result_analyzer,
     LogManager* log_manager) {
-  const std::string* site_url = site.FindString("site_url");
+  std::optional<std::string_view> site_url = site.FindStr("site_url");
   if (!site_url) {
     return AssertionFailure() << "Missing attribute 'site_url' in" << site;
   }
@@ -648,11 +655,10 @@ TEST_P(HeuristicClassificationTests, EndToEnd) {
   ASSERT_TRUE(config);
 
   // Configure IP based location.
-  const std::string* country = config->FindString("country");
-  ASSERT_TRUE(country);
+  ASSERT_OK_AND_ASSIGN(std::string_view country, config->FindStr("country"));
   base::test::ScopedCommandLine command_line;
   command_line.GetProcessCommandLine()->AppendSwitchASCII(
-      variations::switches::kVariationsOverrideCountry, *country);
+      variations::switches::kVariationsOverrideCountry, country);
 
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatureStates(GetWipFeatures());
@@ -669,9 +675,8 @@ TEST_P(HeuristicClassificationTests, EndToEnd) {
   }
 
   // Configure page language.
-  const std::string* language = config->FindString("language");
-  ASSERT_TRUE(language);
-  LanguageCode page_language(*language);
+  ASSERT_OK_AND_ASSIGN(std::string_view language, config->FindStr("language"));
+  LanguageCode page_language{std::string(language)};
 
   // Configure list of fields that are in scope for reporting.
   const base::ListValue* fields_in_scope_json =
@@ -680,7 +685,7 @@ TEST_P(HeuristicClassificationTests, EndToEnd) {
   std::vector<std::string> fields_in_scope;
   for (const base::Value& field : *fields_in_scope_json) {
     ASSERT_TRUE(field.is_string());
-    fields_in_scope.emplace_back(field.GetString());
+    fields_in_scope.emplace_back(field.GetStr());
   }
 
   // Test all sites.
@@ -690,7 +695,7 @@ TEST_P(HeuristicClassificationTests, EndToEnd) {
   for (base::Value& site : *sites) {
     ASSERT_TRUE(site.is_dict());
     ASSERT_TRUE(ClassifyFieldsOfSite(
-        site.GetDict(), GeoIpCountryCode(*country), page_language,
+        site.GetDict(), GeoIpCountryCode(std::string(country)), page_language,
         EnableMLClassification() ? &ml_predictions_handler_ : nullptr,
         result_analyzer, log_manager_.get()));
   }

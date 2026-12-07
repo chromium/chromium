@@ -98,13 +98,13 @@ TEST_F(UpdateCardRequestTest, GetRequestContent) {
   // Verify context.
   const base::DictValue* context = request_dict.FindDict("context");
   ASSERT_TRUE(context);
-  EXPECT_EQ(*context->FindString("language_code"), kTestAppLocale);
+  EXPECT_EQ(context->FindStr("language_code"), kTestAppLocale);
   EXPECT_EQ(context->FindInt("billable_service"),
             kUploadPaymentMethodBillableServiceNumber);
   const base::DictValue* customer_context =
       context->FindDict("customer_context");
   ASSERT_TRUE(customer_context);
-  EXPECT_EQ(*customer_context->FindString("external_customer_id"),
+  EXPECT_EQ(customer_context->FindStr("external_customer_id"),
             base::NumberToString(kTestBillingCustomerNumber));
 
   // Verify chrome_user_context is present.
@@ -113,23 +113,23 @@ TEST_F(UpdateCardRequestTest, GetRequestContent) {
   ASSERT_TRUE(chrome_user_context);
 
   // Verify instrument_id.
-  EXPECT_EQ(*request_dict.FindString("instrument_id"),
+  EXPECT_EQ(request_dict.FindStr("instrument_id"),
             base::NumberToString(kTestInstrumentId));
 
   // Verify context_token.
-  EXPECT_EQ(*request_dict.FindString("context_token"), kTestContextToken);
+  EXPECT_EQ(request_dict.FindStr("context_token"), kTestContextToken);
 
   // Verify risk data.
   const base::DictValue* risk_dict = request_dict.FindDict("risk_data_encoded");
   ASSERT_TRUE(risk_dict);
-  EXPECT_EQ(*risk_dict->FindString("value"), kTestRiskData);
+  EXPECT_EQ(risk_dict->FindStr("value"), kTestRiskData);
 
   // Verify card_info.
   const base::DictValue* card_info = request_dict.FindDict("card_info");
   ASSERT_TRUE(card_info);
-  EXPECT_EQ(*card_info->FindString("cardholder_name"),
+  EXPECT_EQ(card_info->FindStr("cardholder_name"),
             base::UTF16ToUTF8(kTestCardholderName));
-  EXPECT_EQ(*card_info->FindString("encrypted_cvc"), "__param:s7e_13_cvc");
+  EXPECT_EQ(card_info->FindStr("encrypted_cvc"), "__param:s7e_13_cvc");
 }
 
 TEST_F(UpdateCardRequestTest, ParseResponse_SuccessWithCardInfo) {

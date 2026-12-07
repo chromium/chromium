@@ -34,7 +34,7 @@ void OriginTrialsSettingsStorage::SetDisabledTokens(
   for (const auto& item : disabled_tokens_list) {
     if (item.is_string()) {
       // TODO(crbug.com/40263412): Investigate storing the decoded strings.
-      disabled_tokens.push_back(item.GetString());
+      disabled_tokens.emplace_back(item.GetStr());
     }
   }
   settings_.disabled_tokens = std::move(disabled_tokens);

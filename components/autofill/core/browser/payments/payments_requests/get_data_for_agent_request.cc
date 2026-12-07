@@ -28,8 +28,8 @@ constexpr char kGetDataForAgentRequestPath[] =
 // Returns the response details, or std::nullopt if the card number or the
 // expiration date is missing.
 std::optional<GetDataForAgentResponseDetails> CreateResponseDetails(
-    const std::string* card_number,
-    const std::string* cvc,
+    std::optional<std::string_view> card_number,
+    std::optional<std::string_view> cvc,
     std::optional<int> expiration_month,
     std::optional<int> expiration_year) {
   if (!card_number || card_number->empty() || !expiration_month ||
@@ -63,9 +63,9 @@ std::optional<GetDataForAgentResponseDetails> ParsePaymentToken(
   if (!details) {
     return std::nullopt;
   }
-  return CreateResponseDetails(
-      details->FindString("pan"), details->FindString("cvc"),
-      details->FindInt("expirationMonth"), details->FindInt("expirationYear"));
+  return CreateResponseDetails(details->FindStr("pan"), details->FindStr("cvc"),
+                               details->FindInt("expirationMonth"),
+                               details->FindInt("expirationYear"));
 }
 
 // Parses `agentic_payment_credentials`, which the server returns for a network
@@ -75,8 +75,8 @@ std::optional<GetDataForAgentResponseDetails> ParsePaymentToken(
 // The token is filled like a card number, and the CVV is a dynamic CVV.
 std::optional<GetDataForAgentResponseDetails> ParseAgenticPaymentCredentials(
     const base::DictValue& credentials) {
-  return CreateResponseDetails(credentials.FindString("token"),
-                               credentials.FindString("cvv"),
+  return CreateResponseDetails(credentials.FindStr("token"),
+                               credentials.FindStr("cvv"),
                                credentials.FindInt("expiration_month"),
                                credentials.FindInt("expiration_year"));
 }
@@ -117,7 +117,8 @@ void GetDataForAgentRequest::ParseResponse(const base::DictValue& response) {
   // depending on the type of credential. The test card in `mock_payment_token`
   // is ignored.
   std::optional<GetDataForAgentResponseDetails> details;
-  if (const std::string* payment_token = response.FindString("payment_token")) {
+  if (std::optional<std::string_view> payment_token =
+          response.FindStr("payment_token")) {
     details = ParsePaymentToken(*payment_token);
   } else if (const base::DictValue* credentials =
                  response.FindDict("agentic_payment_credentials")) {

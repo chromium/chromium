@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_CONTENT_RELATIONSHIP_VERIFICATION_DIGITAL_ASSET_LINKS_HANDLER_H_
 #define COMPONENTS_CONTENT_RELATIONSHIP_VERIFICATION_DIGITAL_ASSET_LINKS_HANDLER_H_
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -94,18 +95,21 @@ class DigitalAssetLinksHandler {
   // values={"https://example1.com", "https://example2.com"}. In order to
   // validate, the manifest must have an entry with key="site" with one or more
   // of the URLs as the value.
+  // `std::less<>` enables transparent `std::string_view` lookup in
+  // `target_values` without copying into a temporary `std::string`.
   bool CheckDigitalAssetLinkRelationship(
       const url::Origin& web_domain,
       const std::string& relationship,
       std::optional<std::vector<std::string>> fingerprints,
-      const std::map<std::string, std::set<std::string>>& target_values,
+      const std::map<std::string, std::set<std::string, std::less<>>>&
+          target_values,
       RelationshipCheckResultCallback callback);
 
   void OnURLLoadComplete(
       std::unique_ptr<network::SimpleURLLoader> url_loader,
       std::string relationship,
       std::optional<std::vector<std::string>> fingerprints,
-      std::map<std::string, std::set<std::string>> target_values,
+      std::map<std::string, std::set<std::string, std::less<>>> target_values,
       RelationshipCheckResultCallback callback,
       std::optional<std::string> response_body);
 

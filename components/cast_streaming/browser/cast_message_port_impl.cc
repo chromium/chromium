@@ -4,9 +4,12 @@
 
 #include "components/cast_streaming/browser/cast_message_port_impl.h"
 
+#include <string_view>
+
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/cast_streaming/browser/cast_message_port_converter.h"
 #include "components/cast_streaming/common/message_serialization.h"
@@ -133,15 +136,13 @@ void CastMessagePortImpl::SendInjectResponse(const std::string& sender_id,
     return;
   }
 
-  const std::string* type = value->FindString(kKeyType);
-  if (!type) {
+  ASSIGN_OR_RETURN(std::string_view type, value->FindStr(kKeyType), [&] {
     LOG(ERROR) << "Malformed message from sender " << sender_id
                << ": no message type: " << message;
-    return;
-  }
-  if (*type != kValueWrapped) {
+  });
+  if (type != kValueWrapped) {
     LOG(ERROR) << "Malformed message from sender " << sender_id
-               << ": unknown message type: " << *type;
+               << ": unknown message type: " << type;
     return;
   }
 
@@ -174,21 +175,19 @@ void CastMessagePortImpl::HandleMediaMessage(const std::string& sender_id,
     return;
   }
 
-  const std::string* type = value->FindString(kKeyType);
-  if (!type) {
+  ASSIGN_OR_RETURN(std::string_view type, value->FindStr(kKeyType), [&] {
     LOG(ERROR) << "Malformed message from sender " << sender_id
                << ": no message type: " << message;
-    return;
-  }
+  });
 
-  if (*type == kValueMediaPlay || *type == kValueMediaPause) {
+  if (type == kValueMediaPlay || type == kValueMediaPause) {
     // Not supported. Just ignore.
     return;
   }
 
-  if (*type != kValueMediaGetStatus) {
+  if (type != kValueMediaGetStatus) {
     LOG(ERROR) << "Malformed message from sender " << sender_id
-               << ": unknown message type: " << *type;
+               << ": unknown message type: " << type;
     return;
   }
 

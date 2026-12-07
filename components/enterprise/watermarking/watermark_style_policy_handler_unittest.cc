@@ -4,6 +4,8 @@
 
 #include "components/enterprise/watermarking/watermark_style_policy_handler.h"
 
+#include <string>
+
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/types/expected_macros.h"
@@ -170,7 +172,7 @@ TEST_F(WatermarkStylePolicyHandlerTest, TestValidPolicy) {
   ASSERT_TRUE(prefs.GetValue(
       enterprise_connectors::kWatermarkStyleTimestampTimezonePref,
       &value_in_pref));
-  std::string timestamp_timezone = value_in_pref->GetString();
+  std::string timestamp_timezone(value_in_pref->GetStr());
 
   base::DictValue pref_dict;
   pref_dict.Set(enterprise_connectors::kWatermarkStyleFillOpacityFieldName,

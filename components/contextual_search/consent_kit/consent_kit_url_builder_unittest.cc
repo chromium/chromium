@@ -71,7 +71,7 @@ TEST(ConsentKitUrlBuilderTest, BuildMinimalUrl) {
   ASSERT_EQ(product_entry_point.size(), 3u);
   EXPECT_EQ(product_entry_point[0].GetInt(), 0);  // default product_id
   EXPECT_EQ(product_entry_point[1].GetInt(), 0);  // default product_surface
-  EXPECT_EQ(product_entry_point[2].GetString(), "");  // default entrypoint_id
+  EXPECT_EQ(product_entry_point[2].GetStr(), "");  // default entrypoint_id
 
   // Field 2: SessionInfo [[null, null, uuid_string]]
   ASSERT_TRUE(ppc_list[2].is_list());
@@ -82,14 +82,14 @@ TEST(ConsentKitUrlBuilderTest, BuildMinimalUrl) {
   ASSERT_EQ(shared_consent_session_id.size(), 3u);
   EXPECT_TRUE(shared_consent_session_id[0].is_none());
   EXPECT_TRUE(shared_consent_session_id[1].is_none());
-  std::string uuid_string = shared_consent_session_id[2].GetString();
-  EXPECT_TRUE(base::Uuid::ParseLowercase(uuid_string).is_valid());
+  EXPECT_TRUE(base::Uuid::ParseLowercase(shared_consent_session_id[2].GetStr())
+                  .is_valid());
 
   // Field 3: PresentationParams [locale, color_theme]
   ASSERT_TRUE(ppc_list[3].is_list());
   const base::ListValue& presentation_params = ppc_list[3].GetList();
   ASSERT_EQ(presentation_params.size(), 2u);
-  EXPECT_EQ(presentation_params[0].GetString(), "fr");
+  EXPECT_EQ(presentation_params[0].GetStr(), "fr");
   EXPECT_EQ(presentation_params[1].GetInt(), 1);  // default is LIGHT
 
   // Field 4: WebPlatformParams [[session_index], integration_type]
@@ -165,7 +165,7 @@ TEST(ConsentKitUrlBuilderTest, BuildFullUrl) {
   ASSERT_EQ(product_entry_point.size(), 3u);
   EXPECT_EQ(product_entry_point[0].GetInt(), 654);
   EXPECT_EQ(product_entry_point[1].GetInt(), 123);
-  EXPECT_EQ(product_entry_point[2].GetString(), "picker_entrypoint");
+  EXPECT_EQ(product_entry_point[2].GetStr(), "picker_entrypoint");
 
   // Field 2: SessionInfo [[null, null, uuid_string]]
   ASSERT_TRUE(ppc_list[2].is_list());
@@ -176,14 +176,14 @@ TEST(ConsentKitUrlBuilderTest, BuildFullUrl) {
   ASSERT_EQ(shared_consent_session_id.size(), 3u);
   EXPECT_TRUE(shared_consent_session_id[0].is_none());
   EXPECT_TRUE(shared_consent_session_id[1].is_none());
-  std::string uuid_string = shared_consent_session_id[2].GetString();
-  EXPECT_TRUE(base::Uuid::ParseLowercase(uuid_string).is_valid());
+  EXPECT_TRUE(base::Uuid::ParseLowercase(shared_consent_session_id[2].GetStr())
+                  .is_valid());
 
   // Field 3: PresentationParams [locale, color_theme]
   ASSERT_TRUE(ppc_list[3].is_list());
   const base::ListValue& presentation_params = ppc_list[3].GetList();
   ASSERT_EQ(presentation_params.size(), 2u);
-  EXPECT_EQ(presentation_params[0].GetString(), "ja");
+  EXPECT_EQ(presentation_params[0].GetStr(), "ja");
   EXPECT_EQ(presentation_params[1].GetInt(), 1);  // default is LIGHT
 
   // Field 4: WebPlatformParams [[session_index], integration_type]

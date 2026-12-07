@@ -7,12 +7,14 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/functional/callback.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -696,16 +698,15 @@ TEST_F(EnterpriseProxyServiceTest,
 
   for (const auto [key, value] : partial_cache) {
     ASSERT_TRUE(value.is_dict());
-    const std::string* pvd_id =
-        value.GetDict().FindStringByDottedPath("policy.pvd_id");
-    ASSERT_NE(nullptr, pvd_id);
-    const std::string* state =
-        value.GetDict().FindStringByDottedPath("fetched_config.state");
-    ASSERT_NE(nullptr, state);
-    if (*pvd_id == kTestDomain1) {
-      EXPECT_EQ("Valid", *state);
-    } else if (*pvd_id == kTestDomain2) {
-      EXPECT_EQ("RefreshNeeded", *state);
+    ASSERT_OK_AND_ASSIGN(std::string_view pvd_id,
+                         value.GetDict().FindStrByDottedPath("policy.pvd_id"));
+    ASSERT_OK_AND_ASSIGN(
+        std::string_view state,
+        value.GetDict().FindStrByDottedPath("fetched_config.state"));
+    if (pvd_id == kTestDomain1) {
+      EXPECT_EQ("Valid", state);
+    } else if (pvd_id == kTestDomain2) {
+      EXPECT_EQ("RefreshNeeded", state);
     }
   }
 
@@ -1257,8 +1258,8 @@ TEST_F(EnterpriseProxyServiceTest, LogsPolicyAndRoutingConfigChanges) {
   std::vector<std::string> messages;
   for (const auto& entry : logs) {
     ASSERT_TRUE(entry.is_dict());
-    EXPECT_EQ("Enterprise Proxy", *entry.GetDict().FindString("logSource"));
-    messages.push_back(*entry.GetDict().FindString("message"));
+    EXPECT_EQ("Enterprise Proxy", entry.GetDict().FindStr("logSource"));
+    messages.emplace_back(*entry.GetDict().FindStr("message"));
   }
 
   EXPECT_THAT(
@@ -1427,13 +1428,8 @@ class EnterpriseProxyServiceAuthChallengeTest
             net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
     ASSERT_EQ(resolved_before + 1, resolved_entries.size());
     const base::DictValue& params = resolved_entries.back().params;
-    EXPECT_EQ("not_applicable", *params.FindString("decision"));
-    if (expected_failure_reason.has_value()) {
-      ASSERT_TRUE(params.FindString("failure_reason"));
-      EXPECT_EQ(*expected_failure_reason, *params.FindString("failure_reason"));
-    } else {
-      EXPECT_FALSE(params.FindString("failure_reason"));
-    }
+    EXPECT_EQ("not_applicable", params.FindStr("decision"));
+    EXPECT_EQ(expected_failure_reason, params.FindStr("failure_reason"));
   }
 
   using AuthChallengeFuture =
@@ -1521,7 +1517,7 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest, NoCredentialsNeeded) {
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
   EXPECT_EQ("no_auth_config_advertised",
-            *resolved_entries[0].params.FindString("failure_reason"));
+            resolved_entries[0].params.FindStr("failure_reason"));
 }
 
 TEST_F(EnterpriseProxyServiceAuthChallengeTest, DisguisedErrorRealm) {
@@ -1570,7 +1566,7 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest, ForcedSignInRequired) {
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
   EXPECT_EQ("forced_sign_in_required",
-            *resolved_entries[0].params.FindString("failure_reason"));
+            resolved_entries[0].params.FindStr("failure_reason"));
 }
 
 // Classification must be fully synchronous. The original bug reported
@@ -1661,14 +1657,13 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest, CredentialFetchSuccess) {
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RECEIVED);
   ASSERT_EQ(1u, received_entries.size());
   EXPECT_EQ("https://foo.example.com/test",
-            *received_entries[0].params.FindString("destination_url"));
+            received_entries[0].params.FindStr("destination_url"));
 
   auto resolved_entries = net_log_observer_.GetEntriesWithType(
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
-  EXPECT_EQ("token_acquired",
-            *resolved_entries[0].params.FindString("decision"));
-  EXPECT_FALSE(resolved_entries[0].params.FindString("failure_reason"));
+  EXPECT_EQ("token_acquired", resolved_entries[0].params.FindStr("decision"));
+  EXPECT_EQ(resolved_entries[0].params.FindStr("failure_reason"), std::nullopt);
   // The classification and the terminal result must share a NetLog source.
   EXPECT_EQ(received_entries[0].source.id, resolved_entries[0].source.id);
 }
@@ -1701,9 +1696,9 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest, CredentialFetchFailure) {
   auto resolved_entries = net_log_observer_.GetEntriesWithType(
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
-  EXPECT_EQ("failed", *resolved_entries[0].params.FindString("decision"));
+  EXPECT_EQ("failed", resolved_entries[0].params.FindStr("decision"));
   EXPECT_EQ("transient_error",
-            *resolved_entries[0].params.FindString("failure_reason"));
+            resolved_entries[0].params.FindStr("failure_reason"));
 }
 
 TEST_F(EnterpriseProxyServiceAuthChallengeTest,
@@ -1736,10 +1731,9 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest,
   auto resolved_entries = net_log_observer_.GetEntriesWithType(
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
-  EXPECT_EQ("sign_in_required",
-            *resolved_entries[0].params.FindString("decision"));
+  EXPECT_EQ("sign_in_required", resolved_entries[0].params.FindStr("decision"));
   EXPECT_EQ("invalid_credentials",
-            *resolved_entries[0].params.FindString("failure_reason"));
+            resolved_entries[0].params.FindStr("failure_reason"));
 }
 
 TEST_F(EnterpriseProxyServiceAuthChallengeTest,
@@ -1765,9 +1759,9 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest,
   auto resolved_entries = net_log_observer_.GetEntriesWithType(
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
-  EXPECT_EQ("failed", *resolved_entries[0].params.FindString("decision"));
+  EXPECT_EQ("failed", resolved_entries[0].params.FindStr("decision"));
   EXPECT_EQ("service_shutdown",
-            *resolved_entries[0].params.FindString("failure_reason"));
+            resolved_entries[0].params.FindStr("failure_reason"));
 }
 
 TEST_F(EnterpriseProxyServiceAuthChallengeTest, InapplicableProxyServer) {
@@ -1814,7 +1808,7 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest, InapplicableProxyServer) {
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
   EXPECT_EQ("inapplicable_server",
-            *resolved_entries[0].params.FindString("failure_reason"));
+            resolved_entries[0].params.FindStr("failure_reason"));
 }
 
 // Regression test: destroying the service without calling Shutdown() used to
@@ -1840,7 +1834,7 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest,
       net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
   ASSERT_EQ(1u, resolved_entries.size());
   EXPECT_EQ("request_destroyed",
-            *resolved_entries[0].params.FindString("failure_reason"));
+            resolved_entries[0].params.FindStr("failure_reason"));
 }
 
 // Coalesced challenges share a single token fetch; every one of their

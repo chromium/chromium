@@ -4,6 +4,9 @@
 
 #include "components/enterprise/client_certificates/core/prefs_certificate_store.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -52,7 +55,7 @@ std::string GetEncodedCertificate(net::X509Certificate& certificate) {
 }
 
 scoped_refptr<net::X509Certificate> GetX509CertFromPem(
-    std::string pem_encoded_certificate) {
+    std::string_view pem_encoded_certificate) {
   net::CertificateList certs =
       net::X509Certificate::CreateCertificateListFromBytes(
           base::as_byte_span(pem_encoded_certificate),
@@ -162,8 +165,8 @@ void PrefsCertificateStore::GetIdentity(
   }
 
   scoped_refptr<net::X509Certificate> certificate;
-  auto* stored_cert = identity.FindString(kCertificate);
-  if (stored_cert) {
+  if (std::optional<std::string_view> stored_cert =
+          identity.FindStr(kCertificate)) {
     certificate = GetX509CertFromPem(*stored_cert);
   }
 

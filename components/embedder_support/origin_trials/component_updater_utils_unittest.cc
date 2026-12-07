@@ -112,13 +112,7 @@ class OriginTrialsComponentInstallerTest : public PlatformTest {
     ASSERT_EQ(features.size(), disabled_feature_list.size());
 
     for (size_t i = 0; i < features.size(); ++i) {
-      const std::string* disabled_feature =
-          disabled_feature_list[i].GetIfString();
-      if (!disabled_feature) {
-        ADD_FAILURE() << "Entry not found or not a string at index " << i;
-        continue;
-      }
-      EXPECT_EQ(features[i], *disabled_feature)
+      EXPECT_EQ(features[i], disabled_feature_list[i].GetIfStr())
           << "Feature lists differ at index " << i;
     }
   }
@@ -145,13 +139,7 @@ class OriginTrialsComponentInstallerTest : public PlatformTest {
     ASSERT_EQ(tokens.size(), disabled_token_list.size());
 
     for (size_t i = 0; i < tokens.size(); ++i) {
-      const std::string* disabled_token = disabled_token_list[i].GetIfString();
-
-      if (!disabled_token) {
-        ADD_FAILURE() << "Entry not found or not a string at index " << i;
-        continue;
-      }
-      EXPECT_EQ(tokens[i], *disabled_token)
+      EXPECT_EQ(tokens[i], disabled_token_list[i].GetIfStr())
           << "Token lists differ at index " << i;
     }
   }

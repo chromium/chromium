@@ -71,14 +71,14 @@ TEST(DeviceAttestationUtilsTest,
   std::optional<base::DictValue> dict =
       base::JSONReader::ReadDict(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(dict.has_value());
-  EXPECT_EQ(*dict->FindString("display_name"), "computer_name");
-  EXPECT_EQ(*dict->FindString("device_enrollment_domain"), "example.com");
-  EXPECT_EQ(*dict->FindString("device_manufacturer"), "Google");
-  EXPECT_EQ(*dict->FindString("device_model"), "homestar");
-  EXPECT_EQ(*dict->FindString("operating_system"), "ChromeOS");
-  EXPECT_EQ(*dict->FindString("os_version"), "16848.0.0");
+  EXPECT_EQ(dict->FindStr("display_name"), "computer_name");
+  EXPECT_EQ(dict->FindStr("device_enrollment_domain"), "example.com");
+  EXPECT_EQ(dict->FindStr("device_manufacturer"), "Google");
+  EXPECT_EQ(dict->FindStr("device_model"), "homestar");
+  EXPECT_EQ(dict->FindStr("operating_system"), "ChromeOS");
+  EXPECT_EQ(dict->FindStr("os_version"), "16848.0.0");
 #if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_EQ(*dict->FindString("serial_number"), "YX02T9XY");
+  EXPECT_EQ(dict->FindStr("serial_number"), "YX02T9XY");
   EXPECT_EQ(dict->FindInt("disk_encryption"), 2);
   EXPECT_EQ(dict->FindInt("os_firewall"), 0);
   EXPECT_EQ(dict->FindInt("screen_lock_secured"), 1);
@@ -88,15 +88,15 @@ TEST(DeviceAttestationUtilsTest,
   EXPECT_EQ(base::Base64Encode(crypto::hash::Sha256(json)),
             "jcCGcQLYEBHSPScFSriEokJ8Y3eLd8F47IejkjzYwYc=");
 #endif
-  EXPECT_EQ(*dict->FindString("browser_version"), "157.0.0.0");
-  EXPECT_EQ(*dict->FindString("profile_id"), "profile_123");
+  EXPECT_EQ(dict->FindStr("browser_version"), "157.0.0.0");
+  EXPECT_EQ(dict->FindStr("profile_id"), "profile_123");
   EXPECT_EQ(dict->FindBool("built_in_dns_client_enabled"), true);
-  EXPECT_EQ(*dict->FindString("profile_enrollment_domain"), "example.com");
+  EXPECT_EQ(dict->FindStr("profile_enrollment_domain"), "example.com");
   EXPECT_EQ(dict->FindBool("site_isolation_enabled"), true);
   const base::ListValue* providers = dict->FindList("security_event_providers");
   ASSERT_NE(providers, nullptr);
   ASSERT_EQ(providers->size(), 1u);
-  EXPECT_EQ((*providers)[0].GetString(), "crowdstrike");
+  EXPECT_EQ((*providers)[0].GetStr(), "crowdstrike");
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -115,7 +115,7 @@ TEST(DeviceAttestationUtilsTest,
   std::optional<base::DictValue> dict =
       base::JSONReader::ReadDict(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   ASSERT_TRUE(dict.has_value());
-  EXPECT_EQ(dict->FindString("serial_number"), nullptr);
+  EXPECT_EQ(dict->FindStr("serial_number"), std::nullopt);
   EXPECT_FALSE(dict->FindInt("disk_encryption").has_value());
   EXPECT_EQ(dict->FindInt("os_firewall"), 2);
   EXPECT_FALSE(dict->FindInt("screen_lock_secured").has_value());

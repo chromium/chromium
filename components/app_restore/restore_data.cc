@@ -39,11 +39,8 @@ RestoreData::RestoreData(base::Value restore_data_value) {
     return;
   }
 
-  if (auto* removing_desk_guid_string =
-          dict->FindString(kRemovingDeskGuidKey)) {
-    removing_desk_guid_ =
-        base::Uuid::ParseLowercase(*removing_desk_guid_string);
-  }
+  removing_desk_guid_ = base::Uuid::ParseLowercase(
+      dict->FindStr(kRemovingDeskGuidKey).value_or(""));
 
   for (auto iter : *dict) {
     // `key` can be an app ID or `kRemovingDeskGuidKey`.

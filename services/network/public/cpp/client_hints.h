@@ -120,7 +120,7 @@ static_assert(
 // failed and the header should be ignored; otherwise returns a (possibly
 // empty) list of hints to accept.
 std::optional<std::vector<network::mojom::WebClientHintsType>> COMPONENT_EXPORT(
-    NETWORK_CPP_WEB_PLATFORM) ParseClientHintsHeader(const std::string& header);
+    NETWORK_CPP_WEB_PLATFORM) ParseClientHintsHeader(std::string_view header);
 
 struct COMPONENT_EXPORT(NETWORK_CPP_WEB_PLATFORM)
     ClientHintToDelegatedThirdPartiesHeader {

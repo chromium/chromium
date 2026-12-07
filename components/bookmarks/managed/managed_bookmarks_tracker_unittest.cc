@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/files/file_path.h"
@@ -132,7 +134,7 @@ class ManagedBookmarksTrackerTest : public testing::Test {
 
   static bool NodeMatchesValue(const BookmarkNode* node,
                                const base::DictValue& dict) {
-    const std::string* title = dict.FindString("name");
+    std::optional<std::string_view> title = dict.FindStr("name");
     if (!title || node->GetTitle() != base::UTF8ToUTF16(*title))
       return false;
 
@@ -148,7 +150,7 @@ class ManagedBookmarksTrackerTest : public testing::Test {
     }
     if (!node->is_url())
       return false;
-    const std::string* url = dict.FindString("url");
+    std::optional<std::string_view> url = dict.FindStr("url");
     return url && node->url() == *url;
   }
 

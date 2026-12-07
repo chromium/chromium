@@ -4,6 +4,10 @@
 
 #include "components/enterprise/connectors/core/connectors_internals_utils.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/base64url.h"
 #include "base/i18n/icubridge/date_time_formatter.h"
 #include "base/i18n/icubridge/icu_bridge.h"
@@ -378,20 +382,20 @@ GetProvisioningDomainState(
     }
     const base::DictValue& domain_dict = domain.GetDict();
 
-    const std::string* pvd_id_ptr =
-        domain_dict.FindStringByDottedPath("policy.pvd_id");
-    if (!pvd_id_ptr || pvd_id_ptr->empty()) {
-      pvd_id_ptr =
-          domain_dict.FindStringByDottedPath("fetched_config.identifier");
+    std::optional<std::string_view> pvd_id_view =
+        domain_dict.FindStrByDottedPath("policy.pvd_id");
+    if (!pvd_id_view || pvd_id_view->empty()) {
+      pvd_id_view =
+          domain_dict.FindStrByDottedPath("fetched_config.identifier");
     }
-    std::string pvd_id = pvd_id_ptr ? *pvd_id_ptr : "";
+    std::string pvd_id(pvd_id_view.value_or(""));
 
-    const std::string* expires_ptr =
-        domain_dict.FindStringByDottedPath("fetched_config.expires");
     std::optional<base::Time> expires_time;
-    if (expires_ptr) {
+    if (std::optional<std::string_view> expires_str =
+            domain_dict.FindStrByDottedPath("fetched_config.expires")) {
       base::Time parsed_time;
-      if (base::Time::FromString(expires_ptr->c_str(), &parsed_time)) {
+      if (base::Time::FromString(std::string(*expires_str).c_str(),
+                                 &parsed_time)) {
         expires_time = parsed_time;
       }
     }

@@ -119,20 +119,16 @@ std::string GetCardUploadDetailsRequest::GetRequestContent() {
 
 void GetCardUploadDetailsRequest::ParseResponse(
     const base::DictValue& response) {
-  const auto* context_token = response.FindString("context_token");
   context_token_ =
-      context_token ? base::UTF8ToUTF16(*context_token) : std::u16string();
+      base::UTF8ToUTF16(response.FindStr("context_token").value_or(""));
 
   const base::DictValue* dictionary_value = response.FindDict("legal_message");
   if (dictionary_value)
     legal_message_ =
         std::make_unique<base::DictValue>(dictionary_value->Clone());
 
-  const auto* supported_card_bin_ranges_string =
-      response.FindString("supported_card_bin_ranges_string");
   supported_card_bin_ranges_ = ParseSupportedCardBinRangesString(
-      supported_card_bin_ranges_string ? *supported_card_bin_ranges_string
-                                       : std::string());
+      response.FindStr("supported_card_bin_ranges_string").value_or(""));
 }
 
 bool GetCardUploadDetailsRequest::IsResponseComplete() {

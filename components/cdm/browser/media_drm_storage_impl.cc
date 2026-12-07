@@ -18,6 +18,7 @@
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/types/expected_macros.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -106,11 +107,7 @@ bool GetStringFromDict(const base::DictValue& dict,
                        std::string* value_out) {
   DCHECK(value_out);
 
-  const std::string* value = dict.FindString(key);
-  if (!value)
-    return false;
-
-  *value_out = *value;
+  ASSIGN_OR_RETURN(*value_out, dict.FindStr(key), false);
   return true;
 }
 

@@ -50,7 +50,7 @@ bool CopyPreventionSettingsPolicyHandler::CheckPolicySettings(
   }
 
   for (auto& pattern : *disable) {
-    if (pattern.GetString() == "*") {
+    if (pattern.GetStr() == "*") {
       errors->AddError(
           policy_name(),
           IDS_ENTERPRISE_COPY_PREVENTION_DISABLE_CONTAINS_WILDCARD_ERROR);

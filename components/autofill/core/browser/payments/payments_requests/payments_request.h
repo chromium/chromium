@@ -148,7 +148,7 @@ class PaymentsRequest {
   // the start and ends of the range. Items without a dash have the same start
   // and end (ex. 1234-1234).
   std::vector<std::pair<int, int>> ParseSupportedCardBinRangesString(
-      const std::string& supported_card_bin_ranges_string);
+      std::string_view supported_card_bin_ranges_string);
 
  private:
   friend class PaymentsRequestTestApi;

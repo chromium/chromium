@@ -13,6 +13,7 @@
 #include "base/strings/string_util.h"
 #include "base/values.h"
 #include "components/enterprise/network_header_injection/core/http_header_injection_matcher.h"
+#include "components/enterprise/network_header_injection/core/http_header_injection_rule.h"
 #include "components/enterprise/network_header_injection/core/network_header_injection_prefs.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
@@ -78,14 +79,14 @@ void ProcessPolicy(const std::string& policy_name,
     if (patterns) {
       for (const base::Value& pattern_value : *patterns) {
         if (pattern_value.is_string()) {
-          const std::string& pattern = pattern_value.GetString();
+          std::string_view pattern = pattern_value.GetStr();
           if (IsValidUrlPattern(pattern)) {
             if (filtered_rules && total_patterns < kMaxUrlPatterns) {
               filtered_patterns.Append(pattern);
             }
             total_patterns++;
           } else if (errors) {
-            invalid_patterns.push_back(pattern);
+            invalid_patterns.emplace_back(pattern);
           }
         }
       }
@@ -100,8 +101,10 @@ void ProcessPolicy(const std::string& policy_name,
       for (const base::Value& header_value : *headers) {
         if (header_value.is_dict()) {
           const base::DictValue& header_dict = header_value.GetDict();
-          const std::string* name = header_dict.FindString(kKeyHeaderName);
-          const std::string* val = header_dict.FindString(kKeyHeaderValue);
+          std::optional<std::string_view> name =
+              header_dict.FindStr(kKeyHeaderName);
+          std::optional<std::string_view> val =
+              header_dict.FindStr(kKeyHeaderValue);
 
           if (name && val) {
             bool valid_size =
@@ -113,10 +116,10 @@ void ProcessPolicy(const std::string& policy_name,
               header_size_limit_exceeded = true;
             }
             if (!valid_name && errors) {
-              invalid_header_names.push_back(*name);
+              invalid_header_names.emplace_back(*name);
             }
             if (!valid_val && errors) {
-              invalid_header_values.push_back(*val);
+              invalid_header_values.emplace_back(*val);
             }
 
             if (valid_size && valid_name && valid_val &&

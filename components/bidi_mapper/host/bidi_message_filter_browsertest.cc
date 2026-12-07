@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "base/files/file_path.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/values_test_util.h"
 #include "base/uuid.h"
 #include "base/values.h"
@@ -148,8 +150,8 @@ std::vector<std::string> ToStrings(const base::ListValue* list) {
     return strings;
   }
   for (const base::Value& value : *list) {
-    if (const std::string* text = value.GetIfString()) {
-      strings.push_back(*text);
+    if (std::optional<std::string_view> text = value.GetIfStr()) {
+      strings.emplace_back(*text);
     } else {
       ADD_FAILURE() << "Not a string: " << value;
     }
@@ -336,11 +338,9 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, SessionNew) {
           "result":{"sessionId":"unknown","capabilities":{"a":1}}})");
   ASSERT_THAT(outcome.for_host, SizeIs(1));
   base::DictValue response = ParseJsonDict(outcome.for_host[0]);
-  const std::string* session_id =
-      response.FindStringByDottedPath("result.sessionId");
-  ASSERT_TRUE(session_id);
-  EXPECT_TRUE(base::Uuid::ParseLowercase(*session_id).is_valid())
-      << *session_id;
+  ASSERT_OK_AND_ASSIGN(std::string_view session_id,
+                       response.FindStrByDottedPath("result.sessionId"));
+  EXPECT_TRUE(base::Uuid::ParseLowercase(session_id).is_valid()) << session_id;
   response.FindDict("result")->Remove("sessionId");
   EXPECT_THAT(
       response,

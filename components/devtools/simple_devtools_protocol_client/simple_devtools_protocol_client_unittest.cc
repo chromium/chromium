@@ -55,7 +55,7 @@ class SimpleDevToolsProtocolClientSendCommandTest
   }
 
   void OnSendCommand1Response(base::DictValue params) {
-    EXPECT_EQ(*params.FindString("method"), "command1");
+    EXPECT_EQ(params.FindStr("method"), "command1");
     EXPECT_EQ(pending_response_map_.size(), 0ul);
     SendCommand("command2",
                 base::BindOnce(&SimpleDevToolsProtocolClientSendCommandTest::
@@ -65,7 +65,7 @@ class SimpleDevToolsProtocolClientSendCommandTest
   }
 
   void OnSendCommand2Response(base::DictValue params) {
-    EXPECT_EQ(*params.FindString("method"), "command2");
+    EXPECT_EQ(params.FindStr("method"), "command2");
     EXPECT_EQ(pending_response_map_.size(), 0ul);
     SendCommand("command3",
                 base::BindOnce(
@@ -78,7 +78,7 @@ class SimpleDevToolsProtocolClientSendCommandTest
   }
 
   void OnSendCommand3Response(base::DictValue params) {
-    EXPECT_EQ(*params.FindString("method"), "command3");
+    EXPECT_EQ(params.FindStr("method"), "command3");
     EXPECT_EQ(pending_response_map_.size(), 0ul);
   }
 };
@@ -111,14 +111,14 @@ class SimpleDevToolsProtocolClientEventHandlerTraceTest
   SimpleDevToolsProtocolClientEventHandlerTraceTest() = default;
 
   void OnEvent1(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
   }
   void OnEvent2(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
   }
 
   void OnEventX(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
   }
 
   std::vector<std::string> received_events_;
@@ -241,7 +241,7 @@ class SimpleDevToolsProtocolClientEventHandlerNestedAddTest
   SimpleDevToolsProtocolClientEventHandlerNestedAddTest() = default;
 
   void OnEvent(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
     AddEventHandler(
         "event",
         base::BindRepeating(
@@ -255,7 +255,7 @@ class SimpleDevToolsProtocolClientEventHandlerNestedAddTest
   }
 
   void OnEvent2(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
     AddEventHandler(
         "event3",
         base::BindRepeating(
@@ -264,7 +264,7 @@ class SimpleDevToolsProtocolClientEventHandlerNestedAddTest
   }
 
   void OnEvent3(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
   }
 
   std::vector<std::string> received_events_;
@@ -289,7 +289,7 @@ class SimpleDevToolsProtocolClientEventHandlerNestedRemoveTest
   SimpleDevToolsProtocolClientEventHandlerNestedRemoveTest() = default;
 
   void OnEvent(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
     RemoveEventHandler("event", event_handler_);
     RemoveEventHandler("event", event_handler1_);
     RemoveEventHandler("event2", event_handler2_);
@@ -297,15 +297,15 @@ class SimpleDevToolsProtocolClientEventHandlerNestedRemoveTest
   }
 
   void OnEvent1(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
   }
 
   void OnEvent2(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
   }
 
   void OnEvent3(const base::DictValue& params) {
-    received_events_.push_back(*params.FindString("method"));
+    received_events_.emplace_back(*params.FindStr("method"));
   }
 
   std::vector<std::string> received_events_;

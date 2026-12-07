@@ -87,23 +87,19 @@ ParseEntriesFromJson(const base::ListValue& list_data) {
     }
 
     // Only parse entry if both fields exist.
-    const std::string* from = navigation_dict->FindString("from");
-    if (!from) {
-      return base::unexpected(
-          SafetyListManager::ParseResult::kInvalidFromField);
-    }
-    ContentSettingsPattern source = ContentSettingsPattern::FromString(*from);
+    ASSIGN_OR_RETURN(
+        std::string_view from, navigation_dict->FindStr("from"),
+        base::unexpected(SafetyListManager::ParseResult::kInvalidFromField));
+    ContentSettingsPattern source = ContentSettingsPattern::FromString(from);
     if (!source.IsValid()) {
       return base::unexpected(
           SafetyListManager::ParseResult::kInvalidFromUrlPattern);
     }
 
-    const std::string* to = navigation_dict->FindString("to");
-    if (!to) {
-      return base::unexpected(SafetyListManager::ParseResult::kInvalidToField);
-    }
-    ContentSettingsPattern destination =
-        ContentSettingsPattern::FromString(*to);
+    ASSIGN_OR_RETURN(
+        std::string_view to, navigation_dict->FindStr("to"),
+        base::unexpected(SafetyListManager::ParseResult::kInvalidToField));
+    ContentSettingsPattern destination = ContentSettingsPattern::FromString(to);
     if (!destination.IsValid()) {
       return base::unexpected(
           SafetyListManager::ParseResult::kInvalidToUrlPattern);
@@ -121,12 +117,10 @@ ParsePaymentIframeAllowedFromList(const base::ListValue& json_list) {
   std::vector<url::Origin> origins;
   origins.reserve(json_list.size());
   for (const auto& item : json_list) {
-    const std::string* origin_str = item.GetIfString();
-    if (!origin_str) {
-      return base::unexpected(
-          SafetyListManager::ParseResult::kEntryFormatInvalid);
-    }
-    GURL url(*origin_str);
+    ASSIGN_OR_RETURN(
+        std::string_view origin_str, item.GetIfStr(),
+        base::unexpected(SafetyListManager::ParseResult::kEntryFormatInvalid));
+    GURL url(origin_str);
     if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) ||
         url.GetWithEmptyPath() != url) {
       return base::unexpected(

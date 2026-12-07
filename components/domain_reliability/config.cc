@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/json/json_reader.h"
+#include "url/gurl.h"
 #include "url/url_constants.h"
 
 namespace {
@@ -16,7 +17,7 @@ namespace {
 bool ConvertURL(const base::Value* value, GURL* url) {
   if (!value->is_string())
     return false;
-  *url = GURL(value->GetString());
+  *url = GURL(value->GetStr());
   return url->is_valid();
 }
 

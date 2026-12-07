@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "build/build_config.h"
@@ -168,12 +170,14 @@ Result ComponentInstaller::InstallHelper(const base::FilePath& unpack_path,
     return Result(InstallError::BAD_MANIFEST);
   }
 
-  const std::string* version_ascii = local_manifest->FindString("version");
-  if (!version_ascii || !base::IsStringASCII(*version_ascii)) {
+  ASSIGN_OR_RETURN(std::string_view version_ascii,
+                   local_manifest->FindStr("version"),
+                   Result(InstallError::INVALID_VERSION));
+  if (!base::IsStringASCII(version_ascii)) {
     return Result(InstallError::INVALID_VERSION);
   }
 
-  const base::Version manifest_version(*version_ascii);
+  const base::Version manifest_version(version_ascii);
 
   VLOG(1) << "Install: version=" << manifest_version.GetString()
           << " current version=" << current_version_.GetString();
@@ -317,7 +321,8 @@ bool ComponentInstaller::FindPreinstallation(
     return false;
   }
 
-  std::string* version_lexical = manifest->FindString("version");
+  std::optional<std::string_view> version_lexical =
+      manifest->FindStr("version");
   if (!version_lexical || !base::IsStringASCII(*version_lexical)) {
     DVLOG(1) << "Failed to get component version from the manifest.";
     return false;
@@ -363,7 +368,7 @@ std::optional<base::DictValue> ComponentInstaller::GetValidInstallationManifest(
       std::ranges::none_of(*accept_archs, [](const base::Value& v) {
         static const std::string_view current_arch =
             update_client::UpdateQueryParams::GetArch();
-        return v.is_string() && v.GetString() == current_arch;
+        return v.is_string() && v.GetStr() == current_arch;
       })) {
     return std::nullopt;
   }

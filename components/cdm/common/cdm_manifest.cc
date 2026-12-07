@@ -18,6 +18,7 @@
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "content/public/common/cdm_info.h"
@@ -97,17 +98,17 @@ typedef bool (*VersionCheckFunc)(int version);
 bool CheckForCompatibleVersion(const base::DictValue& manifest,
                                const std::string version_name,
                                VersionCheckFunc version_check_func) {
-  auto* version_string = manifest.FindString(version_name);
-  if (!version_string) {
-    DVLOG(1) << "CDM manifest missing " << version_name;
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view version_string,
+                   manifest.FindStr(version_name), [&] {
+                     DVLOG(1) << "CDM manifest missing " << version_name;
+                     return false;
+                   });
 
-  DVLOG_IF(1, version_string->empty())
+  DVLOG_IF(1, version_string.empty())
       << "CDM manifest has empty " << version_name;
 
   for (std::string_view ver_str :
-       base::SplitStringPiece(*version_string, kCdmValueDelimiter,
+       base::SplitStringPiece(version_string, kCdmValueDelimiter,
                               base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL)) {
     int version = 0;
     if (base::StringToInt(ver_str, &version) && version_check_func(version))
@@ -115,7 +116,7 @@ bool CheckForCompatibleVersion(const base::DictValue& manifest,
   }
 
   DVLOG(1) << "CDM manifest has no supported " << version_name << " in '"
-           << *version_string << "'";
+           << version_string << "'";
   return false;
 }
 
@@ -146,13 +147,11 @@ bool GetEncryptionSchemes(
 
   base::flat_set<media::EncryptionScheme> result;
   for (const auto& item : value->GetList()) {
-    if (!item.is_string()) {
+    ASSIGN_OR_RETURN(std::string_view scheme, item.GetIfStr(), [&] {
       DLOG(ERROR) << "Unrecognized item type in CDM manifest entry "
                   << kCdmSupportedEncryptionSchemesName;
       return false;
-    }
-
-    const std::string& scheme = item.GetString();
+    });
     if (scheme == kCdmSupportedEncryptionSchemeCenc) {
       result.insert(media::EncryptionScheme::kCenc);
     } else if (scheme == kCdmSupportedEncryptionSchemeCbcs) {
@@ -205,13 +204,11 @@ bool GetVideoCodecs(const base::DictValue& manifest,
     return true;
   }
 
-  if (!value->is_string()) {
+  ASSIGN_OR_RETURN(std::string_view codecs, value->GetIfStr(), [&] {
     DLOG(ERROR) << "CDM manifest entry " << kCdmCodecsListName
                 << " is not a string.";
     return false;
-  }
-
-  const std::string& codecs = value->GetString();
+  });
   if (codecs.empty()) {
     DLOG(WARNING) << "CDM manifest has empty codecs list.";
     return true;
@@ -267,13 +264,13 @@ bool GetSessionTypes(const base::DictValue& manifest,
 }
 
 bool GetVersion(const base::DictValue& manifest, base::Version* version) {
-  auto* version_string = manifest.FindString(kCdmVersion);
-  if (!version_string) {
-    DLOG(ERROR) << "CDM manifest missing " << kCdmVersion;
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view version_string,
+                   manifest.FindStr(kCdmVersion), [] {
+                     DLOG(ERROR) << "CDM manifest missing " << kCdmVersion;
+                     return false;
+                   });
 
-  *version = base::Version(*version_string);
+  *version = base::Version(version_string);
   if (!version->IsValid()) {
     DLOG(ERROR) << "CDM manifest version " << version_string << " is invalid.";
     return false;

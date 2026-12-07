@@ -17,8 +17,7 @@ namespace {
 
 std::string GetOptionalStringKey(const base::DictValue& dictionary,
                                  std::string_view key) {
-  auto* value = dictionary.FindString(key);
-  return value ? *value : std::string();
+  return std::string(dictionary.FindStr(key).value_or(""));
 }
 
 }  // namespace

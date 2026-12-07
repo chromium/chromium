@@ -38,24 +38,23 @@ std::optional<std::string> ParsePortRequestId(
     return std::nullopt;
   }
 
-  const std::string* id = dict->FindString("portId");
+  std::optional<std::string_view> id = dict->FindStr("portId");
   if (!id || id->empty()) {
     DLOG(WARNING)
         << "Ignoring malformed port request: missing or empty portId.";
     return std::nullopt;
   }
 
-  const std::string* token_str = dict->FindString("token");
   std::optional<base::UnguessableToken> parsed_token =
-      token_str ? base::UnguessableToken::DeserializeFromString(*token_str)
-                : std::nullopt;
+      dict->FindStr("token").and_then(
+          &base::UnguessableToken::DeserializeFromString);
   if (!parsed_token || *parsed_token != expected_token) {
     DLOG(WARNING)
         << "Ignoring port request with missing or stale generation token.";
     return std::nullopt;
   }
 
-  return *id;
+  return std::string(*id);
 }
 
 }  // namespace

@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -44,7 +46,7 @@ const char kReloadPagesActionName[] = "reload_pages";
 #endif  // BUILDFLAG(IS_IOS)
 }  // namespace
 
-std::optional<ActionType> NameToActionType(const std::string& name) {
+std::optional<ActionType> NameToActionType(std::string_view name) {
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (name == kCloseBrowsersActionName) {
     return ActionType::kCloseBrowsers;
@@ -92,7 +94,7 @@ std::optional<ActionType> NameToActionType(const std::string& name) {
   return std::nullopt;
 }
 
-std::string GetActionBrowsingDataTypeName(const std::string& action) {
+std::string GetActionBrowsingDataTypeName(std::string_view action) {
   // Get the data type to be cleared if the action is to clear browsig data.
   auto remainder = base::RemovePrefix(action, "clear_");
   return remainder ? std::string(*remainder) : std::string();

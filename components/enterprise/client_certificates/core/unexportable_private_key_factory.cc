@@ -6,6 +6,7 @@
 
 #include <array>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -134,7 +135,8 @@ void UnexportablePrivateKeyFactory::LoadPrivateKeyFromDict(
   std::optional<int> source = serialized_private_key.FindInt(kKeySource);
   CHECK(ToPrivateKeySource(*source) == PrivateKeySource::kUnexportableKey);
 
-  auto* encoded_wrapped_private_key = serialized_private_key.FindString(kKey);
+  std::optional<std::string_view> encoded_wrapped_private_key =
+      serialized_private_key.FindStr(kKey);
   std::string decoded_wrapped_private_key;
   if (!base::Base64Decode(*encoded_wrapped_private_key,
                           &decoded_wrapped_private_key)) {

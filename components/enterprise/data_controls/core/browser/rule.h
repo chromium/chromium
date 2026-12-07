@@ -98,8 +98,8 @@ class Rule {
   static std::optional<Rule> Create(const base::DictValue& value);
 
   // Helpers to help conversions when parsing JSON.
-  static Restriction StringToRestriction(const std::string& restriction);
-  static Level StringToLevel(const std::string& level);
+  static Restriction StringToRestriction(std::string_view restriction);
+  static Level StringToLevel(std::string_view level);
   static const char* RestrictionToString(Restriction restriction);
   static const char* LevelToString(Level level);
 

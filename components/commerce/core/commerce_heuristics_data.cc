@@ -4,6 +4,9 @@
 
 #include "components/commerce/core/commerce_heuristics_data.h"
 
+#include <optional>
+#include <string>
+
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/no_destructor.h"
@@ -204,23 +207,16 @@ std::optional<base::TimeDelta> CommerceHeuristicsData::GetDiscountFetchDelay() {
 std::optional<std::string> CommerceHeuristicsData::GetCommerceHintHeuristics(
     const std::string& type,
     const std::string& domain) {
-  if (!hint_heuristics_.contains(domain)) {
-    return std::nullopt;
-  }
   const base::DictValue* domain_heuristics = hint_heuristics_.FindDict(domain);
-  if (!domain_heuristics || domain_heuristics->empty() ||
-      !domain_heuristics->contains(type)) {
+  if (!domain_heuristics) {
     return std::nullopt;
   }
-  return std::optional<std::string>(*domain_heuristics->FindString(type));
+  return std::optional<std::string>(domain_heuristics->FindStr(type));
 }
 
 std::optional<std::string> CommerceHeuristicsData::GetCommerceGlobalHeuristics(
     const std::string& type) {
-  if (!global_heuristics_.contains(type)) {
-    return std::nullopt;
-  }
-  return std::optional<std::string>(*global_heuristics_.FindString(type));
+  return std::optional<std::string>(global_heuristics_.FindStr(type));
 }
 
 const re2::RE2* CommerceHeuristicsData::GetCommerceHintHeuristicsRegex(

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <forward_list>
+#include <string_view>
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/span.h"
@@ -77,7 +78,7 @@ void AppendSyncTypesIfRequired(const base::Value& browsing_data_type,
       "added or removed. Please update `kDataToSyncTypesMap` above to include "
       "the new type and the sync types it maps to if this data is synced.");
 
-  const auto it = kDataToSyncTypesMap.find(browsing_data_type.GetString());
+  const auto it = kDataToSyncTypesMap.find(browsing_data_type.GetStr());
   if (it == kDataToSyncTypesMap.end()) {
     return;
   }
@@ -148,9 +149,9 @@ base::flat_set<std::string> GetBrowsingDataLifetimePlatformUnsupportedTypes(
         item.GetDict().Find("data_types")->GetList();
     std::for_each(data_types.begin(), data_types.end(),
                   [&unsupported_types](const base::Value& type) {
-                    const std::string& type_string = type.GetString();
+                    std::string_view type_string = type.GetStr();
                     if (std::ranges::contains(kUnsupportedTypes, type_string)) {
-                      unsupported_types.push_front(type_string);
+                      unsupported_types.emplace_front(type_string);
                     }
                   });
   }

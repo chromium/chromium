@@ -117,7 +117,7 @@ TEST_F(UnmaskCardRequestTest, FidoChallengeReturned_ParseResponse) {
   const UnmaskResponseDetails& response_details = GetParsedResponse();
   EXPECT_EQ(response_details.context_token, "fake_context_token");
   // Verify the FIDO request challenge is correctly parsed.
-  EXPECT_EQ(*response_details.fido_request_options.FindString("challenge"),
+  EXPECT_EQ(response_details.fido_request_options.FindStr("challenge"),
             "fake_fido_challenge");
 
   // Verify that the response is considered complete.
@@ -265,7 +265,7 @@ TEST_P(VirtualCardUnmaskCardRequestTest,
   const UnmaskResponseDetails& response_details = GetParsedResponse();
   EXPECT_EQ(response_details.context_token, "fake_context_token");
   // Verify the FIDO request challenge is correctly parsed.
-  EXPECT_EQ(*response_details.fido_request_options.FindString("challenge"),
+  EXPECT_EQ(response_details.fido_request_options.FindStr("challenge"),
             "fake_fido_challenge");
 
   // Verify the six (or seven, if 3DS is enabled) challenge options are two SMS

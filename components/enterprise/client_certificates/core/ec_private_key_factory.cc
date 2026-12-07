@@ -5,6 +5,7 @@
 #include "components/enterprise/client_certificates/core/ec_private_key_factory.h"
 
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -74,7 +75,8 @@ void ECPrivateKeyFactory::LoadPrivateKeyFromDict(
   std::optional<int> source = serialized_private_key.FindInt(kKeySource);
   CHECK(ToPrivateKeySource(*source) == PrivateKeySource::kSoftwareKey);
 
-  auto* encoded_wrapped_private_key = serialized_private_key.FindString(kKey);
+  std::optional<std::string_view> encoded_wrapped_private_key =
+      serialized_private_key.FindStr(kKey);
   std::string decoded_wrapped_private_key;
   if (!base::Base64Decode(*encoded_wrapped_private_key,
                           &decoded_wrapped_private_key)) {

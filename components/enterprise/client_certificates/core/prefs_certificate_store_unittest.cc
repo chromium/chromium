@@ -128,8 +128,7 @@ TEST_F(PrefsCertificateStoreTest, CreatePrivateKey_Success) {
 
   auto* key_details = prefs_.GetDict(kTestIdentityName).FindDict(kKeyDetails);
   EXPECT_GT(key_details->size(), 0U);
-  EXPECT_EQ(*key_details->FindString(kKey),
-            base::Base64Encode(kFakeWrappedValue));
+  EXPECT_EQ(key_details->FindStr(kKey), base::Base64Encode(kFakeWrappedValue));
   EXPECT_EQ(*key_details->FindInt(kKeySource),
             static_cast<int>(PrivateKeySource::kUnexportableKey));
 }
@@ -148,10 +147,9 @@ TEST_F(PrefsCertificateStoreTest, CreatePrivateKey_ConflictFailure) {
   store_->CreatePrivateKey(kTestIdentityName, test_future.GetCallback());
 
   EXPECT_THAT(test_future.Get(), ErrorIs(StoreError::kConflictingIdentity));
-  EXPECT_EQ(*prefs_.GetDict(kTestIdentityName)
-                 .FindDict(kKeyDetails)
-                 ->FindString(kKey),
-            kInvalidKey);
+  EXPECT_EQ(
+      prefs_.GetDict(kTestIdentityName).FindDict(kKeyDetails)->FindStr(kKey),
+      kInvalidKey);
 }
 
 // Tests that no key is returned and the prefs is not modified when
@@ -179,7 +177,7 @@ TEST_F(PrefsCertificateStoreTest, CommitCertificate_SuccessWithPrivateKey) {
 
   EXPECT_EQ(test_future.Get(), std::nullopt);
 
-  EXPECT_EQ(*prefs_.GetDict(kTestIdentityName).FindString(kCertificate),
+  EXPECT_EQ(prefs_.GetDict(kTestIdentityName).FindStr(kCertificate),
             GetEncodedCertificate(*test_cert));
 }
 
@@ -194,7 +192,7 @@ TEST_F(PrefsCertificateStoreTest, CommitCertificate_SuccessWithoutPrivateKey) {
 
   EXPECT_EQ(test_future.Get(), std::nullopt);
 
-  EXPECT_EQ(*prefs_.GetDict(kTestIdentityName).FindString(kCertificate),
+  EXPECT_EQ(prefs_.GetDict(kTestIdentityName).FindStr(kCertificate),
             GetEncodedCertificate(*test_cert));
 }
 
@@ -221,7 +219,7 @@ TEST_F(PrefsCertificateStoreTest, CommitIdentity_SuccessWithPrivateKey) {
 
   EXPECT_EQ(test_future.Get(), std::nullopt);
 
-  EXPECT_EQ(*prefs_.GetDict(kTestIdentityName).FindString(kCertificate),
+  EXPECT_EQ(prefs_.GetDict(kTestIdentityName).FindStr(kCertificate),
             GetEncodedCertificate(*test_cert));
   EXPECT_EQ(prefs_.GetDict(kOtherTestIdentityName).size(), 0U);
 }

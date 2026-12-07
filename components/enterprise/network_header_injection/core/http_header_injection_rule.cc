@@ -4,6 +4,9 @@
 
 #include "components/enterprise/network_header_injection/core/http_header_injection_rule.h"
 
+#include <optional>
+#include <string_view>
+
 namespace enterprise_custom_headers {
 
 // static
@@ -25,7 +28,7 @@ std::optional<HttpHeaderInjectionRule> HttpHeaderInjectionRule::FromValue(
 
   for (const auto& pattern_value : *policy_patterns) {
     if (pattern_value.is_string()) {
-      rule.url_patterns.push_back(pattern_value.GetString());
+      rule.url_patterns.emplace_back(pattern_value.GetStr());
     }
   }
 
@@ -35,8 +38,8 @@ std::optional<HttpHeaderInjectionRule> HttpHeaderInjectionRule::FromValue(
     }
     const base::DictValue& header_dict = header_value.GetDict();
 
-    const std::string* name = header_dict.FindString(kKeyHeaderName);
-    const std::string* val = header_dict.FindString(kKeyHeaderValue);
+    std::optional<std::string_view> name = header_dict.FindStr(kKeyHeaderName);
+    std::optional<std::string_view> val = header_dict.FindStr(kKeyHeaderValue);
 
     if (name && val) {
       rule.headers.emplace_back(*name, *val);

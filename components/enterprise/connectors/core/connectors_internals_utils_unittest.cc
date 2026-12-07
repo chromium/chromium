@@ -172,9 +172,7 @@ TEST_F(ConnectorsInternalsUtilsTest, ProcessReportGenerationResult_Success) {
   EXPECT_FALSE(error_info.has_value());
   ASSERT_TRUE(signals.has_value());
   EXPECT_EQ(signals->FindInt("certificates_count"), 0);
-  const std::string* chrome_policies = signals->FindString("chrome_policies");
-  ASSERT_TRUE(chrome_policies);
-  EXPECT_EQ(*chrome_policies,
+  EXPECT_EQ(signals->FindStr("chrome_policies"),
             "[1 policy collected but omitted for readability]");
 }
 
@@ -284,13 +282,9 @@ TEST_F(ConnectorsInternalsUtilsTest,
   std::optional<base::DictValue> routes_dict = base::JSONReader::ReadDict(
       state->pvd_configs[0]->routes_json, base::JSON_PARSE_RFC);
   ASSERT_TRUE(routes_dict.has_value());
-  const std::string* state_str = routes_dict->FindString("state");
-  ASSERT_NE(nullptr, state_str);
-  EXPECT_EQ(*state_str, "FailedTransient");
-  const std::string* reason_str =
-      routes_dict->FindStringByDottedPath("last_failure.failure_reason");
-  ASSERT_NE(nullptr, reason_str);
-  EXPECT_EQ(*reason_str, "HttpError");
+  EXPECT_EQ(routes_dict->FindStr("state"), "FailedTransient");
+  EXPECT_EQ(routes_dict->FindStrByDottedPath("last_failure.failure_reason"),
+            "HttpError");
   EXPECT_EQ(routes_dict->FindIntByDottedPath("last_failure.http_response_code"),
             503);
 }

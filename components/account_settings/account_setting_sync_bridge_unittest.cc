@@ -129,7 +129,7 @@ TEST_F(AccountSettingSyncBridgeTest, GetSetting) {
   ASSERT_TRUE(
       StartSyncingWithServerData({CreateSettingSpecifics("name", "value")}));
   EXPECT_TRUE(bridge().GetSetting("name").is_string());
-  EXPECT_EQ(bridge().GetSetting("name").GetString(), "value");
+  EXPECT_EQ(bridge().GetSetting("name").GetStr(), "value");
 }
 
 TEST_F(AccountSettingSyncBridgeTest, GetStorageKey) {

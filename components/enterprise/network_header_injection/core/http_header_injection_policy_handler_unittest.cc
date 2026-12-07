@@ -5,11 +5,14 @@
 #include "components/enterprise/network_header_injection/core/http_header_injection_policy_handler.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/strings/string_number_conversions.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/values.h"
 #include "components/enterprise/network_header_injection/core/http_header_injection_matcher.h"
+#include "components/enterprise/network_header_injection/core/http_header_injection_rule.h"
 #include "components/enterprise/network_header_injection/core/network_header_injection_prefs.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
@@ -292,17 +295,18 @@ TEST_F(HttpHeaderInjectionPolicyHandlerTest,
   const base::ListValue* out_patterns = dict.FindList(kKeyPatterns);
   ASSERT_TRUE(out_patterns);
   EXPECT_EQ(out_patterns->size(), 1u);
-  EXPECT_EQ((*out_patterns)[0].GetString(), "example.com");
+  EXPECT_EQ((*out_patterns)[0].GetStr(), "example.com");
 
   const base::ListValue* out_headers = dict.FindList(kKeyHeaders);
   ASSERT_TRUE(out_headers);
   EXPECT_EQ(out_headers->size(), 20u);  // Limited to 20
   // Check that invalid headers are not there.
   for (const auto& h : *out_headers) {
-    const std::string* name = h.GetDict().FindString(kKeyHeaderName);
-    EXPECT_NE(*name, "X-Large-Header");
-    EXPECT_NE(*name, "Invalid Name");
-    EXPECT_NE(*name, "X-Test-Header");
+    ASSERT_OK_AND_ASSIGN(std::string_view name,
+                         h.GetDict().FindStr(kKeyHeaderName));
+    EXPECT_NE(name, "X-Large-Header");
+    EXPECT_NE(name, "Invalid Name");
+    EXPECT_NE(name, "X-Test-Header");
   }
 }
 

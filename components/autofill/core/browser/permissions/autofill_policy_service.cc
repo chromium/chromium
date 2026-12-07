@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -17,6 +16,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/autofill/core/browser/autofill_type.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
@@ -24,6 +24,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
+#include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/prefs/pref_service.h"
 #include "url/gurl.h"
 
@@ -143,17 +144,17 @@ std::optional<ParsedPolicyEntry> ParsePolicyEntry(const base::Value& entry) {
   }
 
   const base::DictValue& entry_dict = entry.GetDict();
-  const std::string* pattern_str =
-      entry_dict.FindString(prefs::kAutofillBlockedTypesUrlPatternKey);
+  ASSIGN_OR_RETURN(
+      std::string_view pattern_str,
+      entry_dict.FindStr(prefs::kAutofillBlockedTypesUrlPatternKey));
   const base::ListValue* blocked_types =
       entry_dict.FindList(prefs::kAutofillBlockedTypesBlockedTypesKey);
-
-  if (!pattern_str || !blocked_types) {
+  if (!blocked_types) {
     return std::nullopt;
   }
 
   ContentSettingsPattern pattern =
-      ContentSettingsPattern::FromString(*pattern_str);
+      ContentSettingsPattern::FromString(pattern_str);
   if (!pattern.IsValid()) {
     return std::nullopt;
   }
@@ -163,7 +164,7 @@ std::optional<ParsedPolicyEntry> ParsePolicyEntry(const base::Value& entry) {
     if (!blocked_type.is_string()) {
       continue;
     }
-    const std::string_view type_str = blocked_type.GetString();
+    const std::string_view type_str = blocked_type.GetStr();
     if (type_str == prefs::kAutofillBlockedTypesAllValue) {
       categories.insert_all(
           DenseSet<AutofillClient::AutofillPolicyDataCategory>::all());

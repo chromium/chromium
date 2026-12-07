@@ -4,6 +4,7 @@
 
 #include "components/app_restore/app_restore_data.h"
 
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -86,7 +87,7 @@ std::optional<int32_t> GetIntValueFromDict(const base::DictValue& dict,
 std::optional<uint32_t> GetUIntValueFromDict(const base::DictValue& dict,
                                              std::string_view key_name) {
   uint32_t result = 0;
-  const std::string* value = dict.FindString(key_name);
+  std::optional<std::string_view> value = dict.FindStr(key_name);
   if (!value || !base::StringToUint(*value, &result)) {
     return std::nullopt;
   }
@@ -95,21 +96,19 @@ std::optional<uint32_t> GetUIntValueFromDict(const base::DictValue& dict,
 
 std::optional<std::string> GetStringValueFromDict(const base::DictValue& dict,
                                                   std::string_view key_name) {
-  const std::string* value = dict.FindString(key_name);
-  return value ? std::optional<std::string>(*value) : std::nullopt;
+  return std::optional<std::string>(dict.FindStr(key_name));
 }
 
 std::optional<GURL> GetUrlValueFromDict(const base::DictValue& dict,
                                         std::string_view key_name) {
-  const std::string* value = dict.FindString(key_name);
-  return value ? std::optional<GURL>(*value) : std::nullopt;
+  return std::optional<GURL>(dict.FindStr(key_name));
 }
 
 std::optional<std::u16string> GetU16StringValueFromDict(
     const base::DictValue& dict,
     std::string_view key_name) {
   std::u16string result;
-  const std::string* value = dict.FindString(key_name);
+  std::optional<std::string_view> value = dict.FindStr(key_name);
   if (!value || !base::UTF8ToUTF16(*value, &result)) {
     return std::nullopt;
   }
@@ -119,7 +118,7 @@ std::optional<std::u16string> GetU16StringValueFromDict(
 // Gets display id from base::DictValue, e.g. { "display_id": "22000000" }
 // returns 22000000.
 std::optional<int64_t> GetDisplayIdFromDict(const base::DictValue& dict) {
-  const std::string* display_id_str = dict.FindString(kDisplayIdKey);
+  std::optional<std::string_view> display_id_str = dict.FindStr(kDisplayIdKey);
   int64_t display_id_value;
   if (display_id_str &&
       base::StringToInt64(*display_id_str, &display_id_value)) {
@@ -138,7 +137,7 @@ std::vector<GURL> GetUrlsFromDict(const base::DictValue& dict) {
   }
 
   for (const auto& item : *urls_path_value) {
-    GURL url(item.GetString());
+    GURL url(item.GetStr());
     if (url.is_valid()) {
       url_paths.push_back(url);
     }
@@ -157,9 +156,10 @@ std::vector<base::FilePath> GetFilePathsFromDict(const base::DictValue& dict) {
     return file_paths;
 
   for (const auto& item : *file_paths_value) {
-    if (item.GetString().empty())
+    if (item.GetStr().empty()) {
       continue;
-    file_paths.push_back(base::FilePath(item.GetString()));
+    }
+    file_paths.push_back(base::FilePath(item.GetStr()));
   }
 
   return file_paths;
@@ -210,10 +210,7 @@ std::optional<ui::mojom::WindowShowState> GetPreMinimizedShowStateTypeFromDict(
 
 base::Uuid GetGuidValueFromDict(const base::DictValue& dict,
                                 const std::string& key_name) {
-  if (const std::string* value = dict.FindString(key_name)) {
-    return base::Uuid::ParseCaseInsensitive(*value);
-  }
-  return base::Uuid();
+  return base::Uuid::ParseCaseInsensitive(dict.FindStr(key_name).value_or(""));
 }
 
 template <typename T>

@@ -9,6 +9,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 /**
  * To add a new SubscriptionType / IdentifierType / ManagementType:
@@ -106,11 +107,11 @@ struct CommerceSubscription {
 };
 
 std::string SubscriptionTypeToString(SubscriptionType type);
-SubscriptionType StringToSubscriptionType(const std::string& s);
+SubscriptionType StringToSubscriptionType(std::string_view s);
 std::string SubscriptionIdTypeToString(IdentifierType type);
-IdentifierType StringToSubscriptionIdType(const std::string& s);
+IdentifierType StringToSubscriptionIdType(std::string_view s);
 std::string SubscriptionManagementTypeToString(ManagementType type);
-ManagementType StringToSubscriptionManagementType(const std::string& s);
+ManagementType StringToSubscriptionManagementType(std::string_view s);
 
 // Gets a key for the provided subscription that can be used for storage or
 // caching.

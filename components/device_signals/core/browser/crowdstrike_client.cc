@@ -5,6 +5,8 @@
 #include "components/device_signals/core/browser/crowdstrike_client.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "base/base64url.h"
 #include "base/files/file_path.h"
@@ -19,6 +21,7 @@
 #include "base/strings/string_split.h"
 #include "base/task/thread_pool.h"
 #include "base/types/expected.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/device_signals/core/browser/metrics_utils.h"
 #include "components/device_signals/core/browser/signals_types.h"
@@ -102,18 +105,18 @@ GetSignalsFromZtaFile(const base::FilePath& zta_file_path) {
     return base::unexpected(SignalCollectionError::kParsingFailed);
   }
 
-  const std::string* agent_id = result_dict->FindString(kAgentIdJwtPropertyKey);
-  if (!agent_id) {
-    LogCrowdStrikeParsingError(SignalsParsingError::kMissingRequiredProperty);
-    return base::unexpected(SignalCollectionError::kParsingFailed);
-  }
+  ASSIGN_OR_RETURN(std::string_view agent_id,
+                   result_dict->FindStr(kAgentIdJwtPropertyKey), [] {
+                     LogCrowdStrikeParsingError(
+                         SignalsParsingError::kMissingRequiredProperty);
+                     return SignalCollectionError::kParsingFailed;
+                   });
 
   CrowdStrikeSignals identifiers;
-  identifiers.agent_id = *agent_id;
+  identifiers.agent_id = agent_id;
 
-  const std::string* customer_id =
-      result_dict->FindString(kCustomerIdJwtPropertyKey);
-  if (customer_id) {
+  if (std::optional<std::string_view> customer_id =
+          result_dict->FindStr(kCustomerIdJwtPropertyKey)) {
     identifiers.customer_id = *customer_id;
   }
 

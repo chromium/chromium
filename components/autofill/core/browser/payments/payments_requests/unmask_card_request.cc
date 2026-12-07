@@ -62,30 +62,22 @@ void ParseAs3dsChallengeOption(
   parsed_challenge_option.type =
       CardUnmaskChallengeOptionType::kThreeDomainSecure;
 
-  const auto* challenge_id =
-      defined_challenge_option.FindString("challenge_id");
-  if (challenge_id) {
-    parsed_challenge_option.id =
-        CardUnmaskChallengeOption::ChallengeOptionId(*challenge_id);
+  if (std::optional<std::string_view> challenge_id =
+          defined_challenge_option.FindStr("challenge_id")) {
+    parsed_challenge_option.id = CardUnmaskChallengeOption::ChallengeOptionId(
+        std::string(*challenge_id));
   }
 
   Vcn3dsChallengeOptionMetadata metadata;
-  if (const auto* url_to_open =
-          defined_challenge_option.FindString("popup_url")) {
-    metadata.url_to_open = GURL(*url_to_open);
-  }
+  metadata.url_to_open =
+      GURL(defined_challenge_option.FindStr("popup_url").value_or(""));
 
   if (const auto* query_params =
           defined_challenge_option.FindDict("query_params_for_popup_close")) {
-    if (const auto* success_query_param_name =
-            query_params->FindString("success_query_param_name")) {
-      metadata.success_query_param_name = *success_query_param_name;
-    }
-
-    if (const auto* failure_query_param_name =
-            query_params->FindString("failure_query_param_name")) {
-      metadata.failure_query_param_name = *failure_query_param_name;
-    }
+    metadata.success_query_param_name =
+        query_params->FindStr("success_query_param_name").value_or("");
+    metadata.failure_query_param_name =
+        query_params->FindStr("failure_query_param_name").value_or("");
   }
 
   parsed_challenge_option.vcn_3ds_metadata = std::move(metadata);
@@ -101,22 +93,21 @@ void ParseAsOtpChallengeOption(
     CardUnmaskChallengeOption& parsed_challenge_option,
     CardUnmaskChallengeOptionType otp_challenge_option_type) {
   parsed_challenge_option.type = otp_challenge_option_type;
-  const auto* challenge_id =
-      defined_challenge_option.FindString("challenge_id");
+  std::optional<std::string_view> challenge_id =
+      defined_challenge_option.FindStr("challenge_id");
   DCHECK(challenge_id);
   parsed_challenge_option.id =
-      CardUnmaskChallengeOption::ChallengeOptionId(*challenge_id);
+      CardUnmaskChallengeOption::ChallengeOptionId(std::string(*challenge_id));
 
-  const std::string* challenge_info;
+  std::optional<std::string_view> challenge_info;
   if (otp_challenge_option_type == CardUnmaskChallengeOptionType::kSmsOtp) {
     // For SMS OTP challenge, masked phone number is the `challenge_info` for
     // display.
-    challenge_info = defined_challenge_option.FindString("masked_phone_number");
+    challenge_info = defined_challenge_option.FindStr("masked_phone_number");
   } else {
     CHECK_EQ(otp_challenge_option_type,
              CardUnmaskChallengeOptionType::kEmailOtp);
-    challenge_info =
-        defined_challenge_option.FindString("masked_email_address");
+    challenge_info = defined_challenge_option.FindStr("masked_email_address");
   }
   DCHECK(challenge_info);
   parsed_challenge_option.challenge_info = base::UTF8ToUTF16(*challenge_info);
@@ -140,11 +131,11 @@ void ParseAsCvcChallengeOption(
   // Get the challenge id, which is the unique identifier of this challenge
   // option. The payments server will need this challenge id to know which
   // challenge option was selected.
-  const auto* challenge_id =
-      defined_challenge_option.FindString("challenge_id");
+  std::optional<std::string_view> challenge_id =
+      defined_challenge_option.FindStr("challenge_id");
   DCHECK(challenge_id);
   parsed_challenge_option.id =
-      CardUnmaskChallengeOption::ChallengeOptionId(*challenge_id);
+      CardUnmaskChallengeOption::ChallengeOptionId(std::string(*challenge_id));
 
   // Get the length of the CVC on the card. In most cases this is 3 digits,
   // but it is possible for this to be 4 digits, for example in the case of
@@ -161,9 +152,8 @@ void ParseAsCvcChallengeOption(
   // which will be used to build the challenge info that will be rendered if we
   // end up displaying the authentication selection dialog.
   std::u16string challenge_info_position_string;
-  const auto* cvc_position =
-      defined_challenge_option.FindString("cvc_position");
-  if (cvc_position) {
+  if (std::optional<std::string_view> cvc_position =
+          defined_challenge_option.FindStr("cvc_position")) {
     if (*cvc_position == "CVC_POSITION_FRONT") {
       parsed_challenge_option.cvc_position = CvcPosition::kFrontOfCard;
       challenge_info_position_string = l10n_util::GetStringUTF16(
@@ -414,11 +404,9 @@ std::string UnmaskCardRequest::GetRequestContent() {
 }
 
 void UnmaskCardRequest::ParseResponse(const base::DictValue& response) {
-  const std::string* pan = response.FindString("pan");
-  response_details_.real_pan = pan ? *pan : std::string();
+  response_details_.real_pan = response.FindStr("pan").value_or("");
 
-  const std::string* dcvv = response.FindString("dcvv");
-  response_details_.dcvv = dcvv ? *dcvv : std::string();
+  response_details_.dcvv = response.FindStr("dcvv").value_or("");
 
   const base::DictValue* expiration = response.FindDict("expiration");
   if (expiration) {
@@ -453,17 +441,13 @@ void UnmaskCardRequest::ParseResponse(const base::DictValue& response) {
         card_unmask_challenge_options;
   }
 
-  const std::string* card_authorization_token =
-      response.FindString("card_authorization_token");
   response_details_.card_authorization_token =
-      card_authorization_token ? *card_authorization_token : std::string();
+      response.FindStr("card_authorization_token").value_or("");
 
-  const std::string* context_token = response.FindString("context_token");
   response_details_.context_token =
-      context_token ? *context_token : std::string();
+      response.FindStr("context_token").value_or("");
 
-  const std::string* flow_status = response.FindString("flow_status");
-  response_details_.flow_status = flow_status ? *flow_status : std::string();
+  response_details_.flow_status = response.FindStr("flow_status").value_or("");
 
   if (request_details_.card.record_type() ==
       CreditCard::RecordType::kVirtualCard) {
@@ -481,14 +465,14 @@ void UnmaskCardRequest::ParseResponse(const base::DictValue& response) {
   if (decline_details) {
     AutofillErrorDialogContext autofill_error_dialog_context;
 
-    const std::string* user_message_title =
-        decline_details->FindString("user_message_title");
+    std::optional<std::string_view> user_message_title =
+        decline_details->FindStr("user_message_title");
     if (user_message_title && !user_message_title->empty()) {
       autofill_error_dialog_context.server_returned_title = *user_message_title;
     }
 
-    const std::string* user_message_description =
-        decline_details->FindString("user_message_description");
+    std::optional<std::string_view> user_message_description =
+        decline_details->FindStr("user_message_description");
     if (user_message_description && !user_message_description->empty()) {
       autofill_error_dialog_context.server_returned_description =
           *user_message_description;

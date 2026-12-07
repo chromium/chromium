@@ -8,8 +8,10 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -19,6 +21,7 @@
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/cloud_devices/common/cloud_device_description_consts.h"
@@ -465,9 +468,14 @@ std::string TypeToString(const T& names, IdType id) {
 }
 
 template <class T, class IdType>
-bool TypeFromString(const T& names, const std::string& type, IdType* id) {
+bool TypeFromString(const T& names,
+                    std::optional<std::string_view> type,
+                    IdType* id) {
+  if (!type) {
+    return false;
+  }
   for (const auto& name : names) {
-    if (type == name.json_name) {
+    if (*type == name.json_name) {
       *id = name.id;
       return true;
     }
@@ -553,22 +561,16 @@ bool RangeVendorCapability::IsValid() const {
 }
 
 bool RangeVendorCapability::LoadFrom(const base::DictValue& dict) {
-  const std::string* value_type_str = dict.FindString(kKeyValueType);
-  if (!value_type_str || !TypeFromString(kRangeVendorCapabilityTypeNames,
-                                         *value_type_str, &value_type_)) {
+  if (!TypeFromString(kRangeVendorCapabilityTypeNames,
+                      dict.FindStr(kKeyValueType), &value_type_)) {
     return false;
   }
-  const std::string* min_value_str = dict.FindString(kMinValue);
-  if (!min_value_str)
-    return false;
-  min_value_ = *min_value_str;
-  const std::string* max_value_str = dict.FindString(kMaxValue);
-  if (!max_value_str)
-    return false;
-  max_value_ = *max_value_str;
-  const std::string* default_value_str = dict.FindString(kDefaultValue);
-  if (default_value_str)
+  ASSIGN_OR_RETURN(min_value_, dict.FindStr(kMinValue), false);
+  ASSIGN_OR_RETURN(max_value_, dict.FindStr(kMaxValue), false);
+  if (std::optional<std::string_view> default_value_str =
+          dict.FindStr(kDefaultValue)) {
     default_value_ = *default_value_str;
+  }
   return IsValid();
 }
 
@@ -634,14 +636,14 @@ bool TypedValueVendorCapability::IsValid() const {
 }
 
 bool TypedValueVendorCapability::LoadFrom(const base::DictValue& dict) {
-  const std::string* value_type_str = dict.FindString(kKeyValueType);
-  if (!value_type_str || !TypeFromString(kTypedValueVendorCapabilityTypeNames,
-                                         *value_type_str, &value_type_)) {
+  if (!TypeFromString(kTypedValueVendorCapabilityTypeNames,
+                      dict.FindStr(kKeyValueType), &value_type_)) {
     return false;
   }
-  const std::string* default_value_str = dict.FindString(kDefaultValue);
-  if (default_value_str)
+  if (std::optional<std::string_view> default_value_str =
+          dict.FindStr(kDefaultValue)) {
     default_value_ = *default_value_str;
+  }
   return IsValid();
 }
 
@@ -710,22 +712,16 @@ bool VendorCapability::LoadFrom(const base::DictValue& dict) {
   id_.clear();
   display_name_.clear();
 
-  const std::string* type_str = dict.FindString(kKeyType);
   Type type;
-  if (!type_str ||
-      !TypeFromString(kVendorCapabilityTypeNames, *type_str, &type)) {
+  if (!TypeFromString(kVendorCapabilityTypeNames, dict.FindStr(kKeyType),
+                      &type)) {
     return false;
   }
 
-  const std::string* id_str = dict.FindString(kKeyId);
-  if (!id_str) {
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view id_str, dict.FindStr(kKeyId), false);
 
-  const std::string* display_name_str = dict.FindString(kKeyDisplayName);
-  if (!display_name_str) {
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view display_name_str,
+                   dict.FindStr(kKeyDisplayName), false);
 
   const base::DictValue* range_capability_value =
       dict.FindDict(kOptionRangeCapability);
@@ -745,8 +741,8 @@ bool VendorCapability::LoadFrom(const base::DictValue& dict) {
     return false;
   }
 
-  id_ = *id_str;
-  display_name_ = *display_name_str;
+  id_ = id_str;
+  display_name_ = display_name_str;
 
   switch (type) {
     case Type::NONE:
@@ -988,10 +984,7 @@ class ContentTypeTraits : public NoValueValidation,
                           public ItemsTraits<kOptionContentType> {
  public:
   static bool Load(const base::DictValue& dict, ContentType* option) {
-    const std::string* content_type = dict.FindString(kKeyContentType);
-    if (!content_type)
-      return false;
-    *option = *content_type;
+    ASSIGN_OR_RETURN(*option, dict.FindStr(kKeyContentType), false);
     return true;
   }
 
@@ -1008,9 +1001,8 @@ class PwgRasterConfigTraits : public NoValueValidation,
     const base::Value* document_sheet_back =
         dict.Find(kPwgRasterDocumentSheetBack);
     if (document_sheet_back) {
-      if (!document_sheet_back->is_string() ||
-          !TypeFromString(kDocumentSheetBackNames,
-                          document_sheet_back->GetString(),
+      if (!TypeFromString(kDocumentSheetBackNames,
+                          document_sheet_back->GetIfStr(),
                           &option_out.document_sheet_back)) {
         return false;
       }
@@ -1025,7 +1017,7 @@ class PwgRasterConfigTraits : public NoValueValidation,
         if (!type_value.is_string())
           return false;
 
-        const std::string& type = type_value.GetString();
+        std::string_view type = type_value.GetStr();
         if (type == kTypeDocumentSupportedTypeSRGB8) {
           option_out.document_types_supported.push_back(
               PwgDocumentTypeSupported::SRGB_8);
@@ -1099,14 +1091,9 @@ class SelectVendorCapabilityTraits
 
   static bool Load(const base::DictValue& dict,
                    SelectVendorCapabilityOption* option) {
-    const std::string* value = dict.FindString(kKeyValue);
-    if (!value)
-      return false;
-    option->value = *value;
-    const std::string* display_name = dict.FindString(kKeyDisplayName);
-    if (!display_name)
-      return false;
-    option->display_name = *display_name;
+    ASSIGN_OR_RETURN(option->value, dict.FindStr(kKeyValue), false);
+    ASSIGN_OR_RETURN(option->display_name, dict.FindStr(kKeyDisplayName),
+                     false);
     return true;
   }
 
@@ -1122,16 +1109,12 @@ class ColorTraits : public ItemsTraits<kOptionColor> {
   static bool IsValid(const Color& option) { return option.IsValid(); }
 
   static bool Load(const base::DictValue& dict, Color* option) {
-    const std::string* type = dict.FindString(kKeyType);
-    if (!type || !TypeFromString(kColorNames, *type, &option->type))
+    if (!TypeFromString(kColorNames, dict.FindStr(kKeyType), &option->type)) {
       return false;
-    const std::string* vendor_id = dict.FindString(kKeyVendorId);
-    if (vendor_id)
-      option->vendor_id = *vendor_id;
-    const std::string* custom_display_name =
-        dict.FindString(kKeyCustomDisplayName);
-    if (custom_display_name)
-      option->custom_display_name = *custom_display_name;
+    }
+    option->vendor_id = dict.FindStr(kKeyVendorId).value_or("");
+    option->custom_display_name =
+        dict.FindStr(kKeyCustomDisplayName).value_or("");
     return true;
   }
 
@@ -1149,8 +1132,7 @@ class DuplexTraits : public NoValueValidation,
                      public ItemsTraits<kOptionDuplex> {
  public:
   static bool Load(const base::DictValue& dict, DuplexType* option) {
-    const std::string* type = dict.FindString(kKeyType);
-    return type && TypeFromString(kDuplexNames, *type, option);
+    return TypeFromString(kDuplexNames, dict.FindStr(kKeyType), option);
   }
 
   static void Save(DuplexType option, base::DictValue* dict) {
@@ -1162,8 +1144,7 @@ class OrientationTraits : public NoValueValidation,
                           public ItemsTraits<kOptionPageOrientation> {
  public:
   static bool Load(const base::DictValue& dict, OrientationType* option) {
-    const std::string* type = dict.FindString(kKeyType);
-    return type && TypeFromString(kOrientationNames, *type, option);
+    return TypeFromString(kOrientationNames, dict.FindStr(kKeyType), option);
   }
 
   static void Save(OrientationType option, base::DictValue* dict) {
@@ -1260,8 +1241,7 @@ class FitToPageTraits : public NoValueValidation,
                         public ItemsTraits<kOptionFitToPage> {
  public:
   static bool Load(const base::DictValue& dict, FitToPageType* option) {
-    const std::string* type = dict.FindString(kKeyType);
-    return type && TypeFromString(kFitToPageNames, *type, option);
+    return TypeFromString(kFitToPageNames, dict.FindStr(kKeyType), option);
   }
 
   static void Save(FitToPageType option, base::DictValue* dict) {
@@ -1314,17 +1294,13 @@ class MediaTraits : public ItemsTraits<kOptionMediaSize> {
   static bool IsValid(const Media& option) { return option.IsValid(); }
 
   static bool Load(const base::DictValue& dict, Media* option) {
-    const std::string* type = dict.FindString(kKeyName);
+    std::optional<std::string_view> type = dict.FindStr(kKeyName);
     if (type && !TypeFromString(kMediaDefinitions, *type, &option->size_name)) {
       return false;
     }
-    const std::string* custom_display_name =
-        dict.FindString(kKeyCustomDisplayName);
-    if (custom_display_name)
-      option->custom_display_name = *custom_display_name;
-    const std::string* vendor_id = dict.FindString(kKeyVendorId);
-    if (vendor_id)
-      option->vendor_id = *vendor_id;
+    option->custom_display_name =
+        dict.FindStr(kKeyCustomDisplayName).value_or("");
+    option->vendor_id = dict.FindStr(kKeyVendorId).value_or("");
     std::optional<int> width_um = dict.FindInt(kMediaWidth);
     if (width_um) {
       option->size_um.set_width(width_um.value());
@@ -1422,16 +1398,9 @@ class MediaTypeTraits : public ItemsTraits<kOptionMediaType> {
   static bool IsValid(const MediaType& option) { return option.IsValid(); }
 
   static bool Load(const base::DictValue& dict, MediaType* option) {
-    const std::string* vendor_id = dict.FindString(kKeyVendorId);
-    if (!vendor_id) {
-      return false;
-    }
-    option->vendor_id = *vendor_id;
-    const std::string* custom_display_name =
-        dict.FindString(kKeyCustomDisplayName);
-    if (custom_display_name) {
-      option->custom_display_name = *custom_display_name;
-    }
+    ASSIGN_OR_RETURN(option->vendor_id, dict.FindStr(kKeyVendorId), false);
+    option->custom_display_name =
+        dict.FindStr(kKeyCustomDisplayName).value_or("");
     return true;
   }
 
@@ -1484,16 +1453,10 @@ class VendorItemTraits : public ItemsTraits<kOptionVendorItem> {
   static bool IsValid(const VendorItem& option) { return option.IsValid(); }
 
   static bool Load(const base::DictValue& dict, VendorItem* option) {
-    const std::string* id = dict.FindString(kKeyId);
-    if (!id) {
-      return false;
-    }
-    const std::string* value = dict.FindString(kKeyValue);
-    if (!value) {
-      return false;
-    }
-    option->id = *id;
-    option->value = *value;
+    ASSIGN_OR_RETURN(std::string_view id, dict.FindStr(kKeyId), false);
+    ASSIGN_OR_RETURN(std::string_view value, dict.FindStr(kKeyValue), false);
+    option->id = id;
+    option->value = value;
     return true;
   }
 

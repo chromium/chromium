@@ -4,6 +4,8 @@
 
 #include "components/custom_handlers/protocol_handler.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/json/values_util.h"
@@ -97,7 +99,7 @@ ProtocolHandler::ProtocolHandler() = default;
 bool ProtocolHandler::IsValidDict(const base::DictValue& value) {
   // Note that "title" parameter is ignored.
   // The |last_modified| field is optional as it was introduced in M68.
-  return value.FindString("protocol") && value.FindString("url");
+  return value.FindStr("protocol") && value.FindStr("url");
 }
 
 bool ProtocolHandler::IsValid() const {
@@ -147,17 +149,14 @@ ProtocolHandler ProtocolHandler::CreateProtocolHandler(
   if (!IsValidDict(value)) {
     return EmptyProtocolHandler();
   }
-  std::string protocol, url;
+  std::string protocol(value.FindStr("protocol").value_or(""));
+  GURL url(value.FindStr("url").value_or(""));
   // |time| defaults to the beginning of time if it is not specified.
   base::Time time;
   bool is_confirmed = true;
   bool is_allowed_in_incognito = false;
   blink::ProtocolHandlerSecurityLevel security_level =
       blink::ProtocolHandlerSecurityLevel::kStrict;
-  if (const std::string* protocol_in = value.FindString("protocol"))
-    protocol = *protocol_in;
-  if (const std::string* url_in = value.FindString("url"))
-    url = *url_in;
   std::optional<base::Time> time_value =
       base::ValueToTime(value.Find("last_modified"));
   // Treat invalid times as the default value.
@@ -176,22 +175,12 @@ ProtocolHandler ProtocolHandler::CreateProtocolHandler(
         blink::ProtocolHandlerSecurityLevelFrom(*security_level_value);
   }
 
-  std::optional<std::string> app_id;
-  if (const base::Value* app_id_val = value.Find("app_id")) {
-    if (app_id_val->is_string()) {
-      app_id = app_id_val->GetString();
-    }
-  }
-
-  std::optional<std::string> extension_id;
-  if (const base::Value* extension_id_val = value.Find("extension_id")) {
-    if (extension_id_val->is_string()) {
-      extension_id = extension_id_val->GetString();
-    }
-  }
-
-  return ProtocolHandler(protocol, GURL(url), app_id, extension_id, time,
-                         is_confirmed, is_allowed_in_incognito, security_level);
+  return ProtocolHandler(
+      protocol, url,
+      /*app_id=*/std::optional<std::string>(value.FindStr("app_id")),
+      /*extension_id=*/
+      std::optional<std::string>(value.FindStr("extension_id")), time,
+      is_confirmed, is_allowed_in_incognito, security_level);
 }
 
 GURL ProtocolHandler::TranslateUrl(const GURL& url) const {

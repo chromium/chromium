@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
@@ -22,7 +23,7 @@
 namespace content_capture {
 
 namespace {
-blink::mojom::FaviconIconType ToType(std::string type) {
+blink::mojom::FaviconIconType ToType(std::string_view type) {
   if (type == "favicon")
     return blink::mojom::FaviconIconType::kFavicon;
   else if (type == "touch icon")
@@ -72,8 +73,8 @@ static void JNI_ContentCaptureTestSupport_SimulateDidUpdateFaviconURL(
       }
     }
 
-    const std::string* url = icon.FindString("url");
-    const std::string* type = icon.FindString("type");
+    std::optional<std::string_view> url = icon.FindStr("url");
+    std::optional<std::string_view> type = icon.FindStr("type");
     CHECK(url);
     CHECK(type);
     favicon_urls.push_back(blink::mojom::FaviconURL::New(

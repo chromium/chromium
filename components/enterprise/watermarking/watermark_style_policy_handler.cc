@@ -4,6 +4,9 @@
 
 #include "components/enterprise/watermarking/watermark_style_policy_handler.h"
 
+#include <optional>
+#include <string_view>
+
 #include "components/enterprise/connectors/core/connectors_prefs.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
@@ -49,9 +52,10 @@ void WatermarkStylePolicyHandler::ApplyPolicySettings(
                       font_size.value());
   }
 
-  const std::string* timestamp_timezone = value->GetDict().FindString(
-      enterprise_connectors::kWatermarkStyleTimestampTimezoneFieldName);
-  if (timestamp_timezone) {
+  if (std::optional<std::string_view> timestamp_timezone =
+          value->GetDict().FindStr(
+              enterprise_connectors::
+                  kWatermarkStyleTimestampTimezoneFieldName)) {
     prefs->SetString(
         enterprise_connectors::kWatermarkStyleTimestampTimezonePref,
         *timestamp_timezone);

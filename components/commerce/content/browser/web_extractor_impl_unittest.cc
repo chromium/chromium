@@ -73,7 +73,7 @@ TEST_F(WebExtractorImplTest, TestExtraction) {
   base::MockCallback<base::OnceCallback<void(const base::Value)>> callback;
   EXPECT_CALL(callback, Run(testing::_))
       .Times(1)
-      .WillOnce([](base::Value value) { ASSERT_EQ(value.GetString(), "123"); });
+      .WillOnce([](base::Value value) { ASSERT_EQ(value.GetStr(), "123"); });
 
   web_extractor->ExtractMetaInfo(web_wrapper.get(), callback.Get());
   base::RunLoop().RunUntilIdle();

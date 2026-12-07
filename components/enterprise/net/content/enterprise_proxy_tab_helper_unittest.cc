@@ -107,11 +107,11 @@ TEST_F(EnterpriseProxyTabHelperTest,
   ASSERT_EQ(1u, saved_entries.size());
   EXPECT_EQ(net_log.source().id, saved_entries[0].source.id);
   EXPECT_EQ(base::NumberToString(nav_id),
-            *saved_entries[0].params.FindString("navigation_id"));
+            saved_entries[0].params.FindStr("navigation_id"));
   EXPECT_EQ("https://target.example.com/",
-            *saved_entries[0].params.FindString("destination_url"));
+            saved_entries[0].params.FindStr("destination_url"));
   EXPECT_EQ("https://proxy.example.com/",
-            *saved_entries[0].params.FindString("proxy_url"));
+            saved_entries[0].params.FindStr("proxy_url"));
   EXPECT_EQ(502, saved_entries[0].params.FindInt("error_code"));
 
   // Record again so we can verify cleanup on DidFinishNavigation.

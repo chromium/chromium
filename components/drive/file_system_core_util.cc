@@ -8,7 +8,9 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -43,9 +45,8 @@ std::string ReadStringFromGDocFile(const base::FilePath& file_path,
   }
 
   if (const auto* dict = root_value->GetIfDict()) {
-    const std::string* result = dict->FindString(key);
-    if (result) {
-      return *result;
+    if (std::optional<std::string_view> result = dict->FindStr(key)) {
+      return std::string(*result);
     }
   }
   LOG(WARNING) << "No value for the given key is stored in "

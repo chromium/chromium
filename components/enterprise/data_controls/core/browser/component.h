@@ -7,6 +7,7 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 
 #include "build/build_config.h"
 
@@ -49,7 +50,7 @@ constexpr static const std::array<Component,
 
 // Maps a string to the corresponding `Component`, or vice-versa.
 // `Component::kUnknownComponent` is return if the string matches no component.
-Component GetComponentMapping(const std::string& component);
+Component GetComponentMapping(std::string_view component);
 std::string GetComponentMapping(Component component);
 
 #if BUILDFLAG(IS_CHROMEOS)

@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -71,7 +72,8 @@ std::string GetDetailsForUpdateCardRequest::GetRequestContent() {
 
 void GetDetailsForUpdateCardRequest::ParseResponse(
     const base::DictValue& response) {
-  if (const std::string* context_token = response.FindString("context_token")) {
+  if (std::optional<std::string_view> context_token =
+          response.FindStr("context_token")) {
     context_token_ = *context_token;
   }
 }

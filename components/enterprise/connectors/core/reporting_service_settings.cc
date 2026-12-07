@@ -4,7 +4,11 @@
 
 #include "components/enterprise/connectors/core/reporting_service_settings.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/logging.h"
+#include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/service_provider_config.h"
 
 namespace enterprise_connectors {
@@ -21,9 +25,8 @@ ReportingServiceSettings::ReportingServiceSettings(
 
   // The service provider identifier should always be there, and it should match
   // an existing provider.
-  const std::string* service_provider_name =
-      settings_dict.FindString(kKeyServiceProvider);
-  if (service_provider_name) {
+  if (std::optional<std::string_view> service_provider_name =
+          settings_dict.FindStr(kKeyServiceProvider)) {
     service_provider_name_ = *service_provider_name;
     if (service_provider_config.count(service_provider_name_)) {
       reporting_config_ =
@@ -41,7 +44,7 @@ ReportingServiceSettings::ReportingServiceSettings(
     for (const base::Value& enabled_event_name_value :
          *enabled_event_name_list_value) {
       if (enabled_event_name_value.is_string())
-        enabled_event_names_.insert(enabled_event_name_value.GetString());
+        enabled_event_names_.emplace(enabled_event_name_value.GetStr());
       else
         DVLOG(1) << "Enabled event name list contains a non string value!";
     }
@@ -62,7 +65,8 @@ ReportingServiceSettings::ReportingServiceSettings(
   if (enabled_opt_in_events_value) {
     for (const base::Value& event : *enabled_opt_in_events_value) {
       DCHECK(event.is_dict());
-      const std::string* name = event.GetDict().FindString(kKeyOptInEventName);
+      std::optional<std::string_view> name =
+          event.GetDict().FindStr(kKeyOptInEventName);
       const base::ListValue* url_patterns_value =
           event.GetDict().FindList(kKeyOptInEventUrlPatterns);
 
@@ -70,7 +74,7 @@ ReportingServiceSettings::ReportingServiceSettings(
       for (const base::Value& url_pattern : *url_patterns_value) {
         DCHECK(url_pattern.is_string());
 
-        enabled_opt_in_events_[*name].push_back(url_pattern.GetString());
+        enabled_opt_in_events_[*name].emplace_back(url_pattern.GetStr());
       }
     }
   }

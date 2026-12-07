@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,8 +45,7 @@ constexpr char kKeyLevel[] = "level";
 
 // Helper to make dictionary parsing code more readable.
 std::string GetStringOrEmpty(const base::DictValue& dict, const char* key) {
-  const std::string* value = dict.FindString(key);
-  return value ? *value : std::string();
+  return std::string(dict.FindStr(key).value_or(""));
 }
 
 // A oneof attribute is an attribute that needs to be the only condition in
@@ -365,8 +366,10 @@ base::flat_map<Rule::Restriction, Rule::Level> Rule::GetRestrictions(
     }
 
     const base::DictValue& entry_dict = entry.GetDict();
-    const std::string* class_string = entry_dict.FindString(kKeyClass);
-    const std::string* level_string = entry_dict.FindString(kKeyLevel);
+    std::optional<std::string_view> class_string =
+        entry_dict.FindStr(kKeyClass);
+    std::optional<std::string_view> level_string =
+        entry_dict.FindStr(kKeyLevel);
     if (!class_string || !level_string) {
       continue;
     }
@@ -390,7 +393,7 @@ base::flat_map<Rule::Restriction, Rule::Level> Rule::GetRestrictions(
 }
 
 // static
-Rule::Restriction Rule::StringToRestriction(const std::string& restriction) {
+Rule::Restriction Rule::StringToRestriction(std::string_view restriction) {
   static constexpr auto kMap =
       base::MakeFixedFlatMap<std::string_view, Restriction>({
           {kRestrictionClipboard, Restriction::kClipboard},
@@ -415,7 +418,7 @@ Rule::Restriction Rule::StringToRestriction(const std::string& restriction) {
 }
 
 // static
-Rule::Level Rule::StringToLevel(const std::string& level) {
+Rule::Level Rule::StringToLevel(std::string_view level) {
   static constexpr auto kMap = base::MakeFixedFlatMap<std::string_view, Level>({
       {kLevelAllow, Level::kAllow},
       {kLevelBlock, Level::kBlock},

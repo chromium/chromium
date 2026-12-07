@@ -74,9 +74,7 @@ OnDeviceHeadSuggestInstallerPolicy::~OnDeviceHeadSuggestInstallerPolicy() =
 bool OnDeviceHeadSuggestInstallerPolicy::VerifyInstallation(
     const base::DictValue& manifest,
     const base::FilePath& install_dir) const {
-  const std::string* name = manifest.FindString("name");
-
-  if (!name || *name != ("OnDeviceHeadSuggest" + accept_locale_)) {
+  if (manifest.FindStr("name") != ("OnDeviceHeadSuggest" + accept_locale_)) {
     return false;
   }
 

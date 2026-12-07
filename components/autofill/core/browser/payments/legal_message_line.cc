@@ -16,6 +16,7 @@
 #include "base/i18n/message_formatter.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "ui/gfx/range/range.h"
 #include "url/gurl.h"
@@ -75,7 +76,7 @@ bool ReplaceTemplatePlaceholders(
 
 LegalMessageLine::Link::Link(size_t start,
                              size_t end,
-                             const std::string& url_spec)
+                             std::string_view url_spec)
     : range(start, end), url(url_spec) {}
 
 LegalMessageLine::Link::Link(size_t start, size_t end, GURL url)
@@ -137,34 +138,28 @@ bool LegalMessageLine::ParseLine(const base::DictValue& line,
       if (!parameter.is_dict())
         return false;
 
-      const std::string* display_text =
-          parameter.GetDict().FindString("display_text");
-      if (!display_text)
-        return false;
+      ASSIGN_OR_RETURN(std::string_view display_text,
+                       parameter.GetDict().FindStr("display_text"), false);
 
-      const std::optional<std::string_view> url =
-          parameter.GetDict().FindStr("url");
-      if (!url) {
-        return false;
-      }
+      ASSIGN_OR_RETURN(std::string_view url, parameter.GetDict().FindStr("url"),
+                       false);
 
-      GURL parsed_url(*url);
+      GURL parsed_url(url);
       if (!parsed_url.is_valid() || !parsed_url.SchemeIsHTTPOrHTTPS()) {
         return false;
       }
 
-      display_texts.push_back(base::UTF8ToUTF16(*display_text));
+      display_texts.push_back(base::UTF8ToUTF16(display_text));
       links_.emplace_back(0, 0, std::move(parsed_url));
     }
   }
 
   // Read the template string. It's a small subset of the ICU message format
   // syntax.
-  const std::string* template_icu_utf8 = line.FindString("template");
-  if (!template_icu_utf8)
-    return false;
+  ASSIGN_OR_RETURN(std::string_view template_icu_utf8, line.FindStr("template"),
+                   false);
 
-  std::u16string template_icu = base::UTF8ToUTF16(*template_icu_utf8);
+  std::u16string template_icu = base::UTF8ToUTF16(template_icu_utf8);
   if (escape_apostrophes) {
     // The ICU standard counts "'{" as beginning an escaped string literal, even
     // if there's no closing apostrophe.  This fails legal message templates

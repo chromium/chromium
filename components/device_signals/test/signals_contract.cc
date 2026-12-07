@@ -4,6 +4,9 @@
 
 #include "components/device_signals/test/signals_contract.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/test/bind.h"
@@ -23,12 +26,12 @@ bool VerifyOptionalString(const std::string& signal_name,
     return true;
   }
 
-  return signals.FindString(signal_name);
+  return signals.FindStr(signal_name).has_value();
 }
 
 bool VerifyIsString(const std::string& signal_name,
                     const base::DictValue& signals) {
-  return signals.FindString(signal_name);
+  return signals.FindStr(signal_name).has_value();
 }
 
 bool VerifyIsBoolean(const std::string& signal_name,
@@ -216,9 +219,10 @@ GetSignalsContract() {
         }
 
         const auto& cs_dict = cs_value->GetDict();
-        auto* customer_id =
-            cs_dict.FindString(device_signals::names::kCustomerId);
-        auto* agent_id = cs_dict.FindString(device_signals::names::kAgentId);
+        std::optional<std::string_view> customer_id =
+            cs_dict.FindStr(device_signals::names::kCustomerId);
+        std::optional<std::string_view> agent_id =
+            cs_dict.FindStr(device_signals::names::kAgentId);
 
         return (customer_id && !customer_id->empty()) ||
                (agent_id && !agent_id->empty());

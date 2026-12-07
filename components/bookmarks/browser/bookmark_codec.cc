@@ -10,10 +10,13 @@
 #include <algorithm>
 #include <limits>
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/base64.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/logging.h"
@@ -22,6 +25,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "components/bookmarks/browser/bookmark_uuids.h"
@@ -69,8 +73,7 @@ namespace {
 constexpr int64_t kMaxValidNodeId = std::numeric_limits<int64_t>::max() / 2;
 
 bool IsValidPermanentFolderDict(const base::DictValue& value) {
-  const std::string* type_string = value.FindString(BookmarkCodec::kTypeKey);
-  return type_string && *type_string == BookmarkCodec::kTypeFolder &&
+  return value.FindStr(BookmarkCodec::kTypeKey) == BookmarkCodec::kTypeFolder &&
          value.FindList(BookmarkCodec::kChildrenKey) != nullptr;
 }
 
@@ -89,13 +92,10 @@ int64_t ToMicrosecondsSinceWindowsEpoch(Time time) {
 std::optional<Time> FindMicrosecondsSinceWindowsEpoch(
     const base::DictValue& dict,
     std::string_view key) {
-  const std::string* string_value = dict.FindString(key);
-  if (!string_value) {
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view string_value, dict.FindStr(key));
 
   int64_t microseconds = 0;
-  if (!base::StringToInt64(*string_value, &microseconds)) {
+  if (!base::StringToInt64(string_value, &microseconds)) {
     return std::nullopt;
   }
 
@@ -239,9 +239,8 @@ bool BookmarkCodec::DecodeHelper(BookmarkNode* bb_node,
     return false;  // Unknown version.
 
   if (sync_metadata_str) {
-    const std::string* sync_metadata_str_base64 =
-        value.FindString(kSyncMetadata);
-    if (sync_metadata_str_base64) {
+    if (std::optional<std::string_view> sync_metadata_str_base64 =
+            value.FindStr(kSyncMetadata)) {
       base::Base64Decode(*sync_metadata_str_base64, sync_metadata_str);
     }
   }
@@ -302,17 +301,15 @@ void BookmarkCodec::DecodeNode(const base::DictValue& value,
   int64_t id = 0;
   bool id_requires_reassignment = true;
 
-  if (const std::string* string = value.FindString(kIdKey);
+  if (std::optional<std::string_view> string = value.FindStr(kIdKey);
       string && base::StringToInt64(*string, &id) && id > 0 &&
       id <= kMaxValidNodeId && ids_.insert(id).second) {
     id_requires_reassignment = false;
     maximum_id_ = std::max(maximum_id_, id);
   }
 
-  std::u16string title;
-  if (const std::string* string = value.FindString(kNameKey); string) {
-    title = base::UTF8ToUTF16(*string);
-  }
+  std::u16string title =
+      base::UTF8ToUTF16(value.FindStr(kNameKey).value_or(""));
 
   base::Uuid uuid;
   // `node` is only passed in for bookmarks of type BookmarkPermanentNode, in
@@ -322,10 +319,8 @@ void BookmarkCodec::DecodeNode(const base::DictValue& value,
     // UUIDs can be empty for bookmarks that were created before UUIDs were
     // required. When encountering one such bookmark we thus assign to it a new
     // UUID. The same applies if the stored UUID is invalid or a duplicate.
-    const std::string* uuid_str = value.FindString(kGuidKey);
-    if (uuid_str && !uuid_str->empty()) {
-      uuid = base::Uuid::ParseCaseInsensitive(*uuid_str);
-    }
+    uuid =
+        base::Uuid::ParseCaseInsensitive(value.FindStr(kGuidKey).value_or(""));
 
     if (!uuid.is_valid()) {
       uuid = base::Uuid::GenerateRandomV4();
@@ -347,25 +342,19 @@ void BookmarkCodec::DecodeNode(const base::DictValue& value,
     uuids_.insert(uuid);
   }
 
-  const std::string* type_string = value.FindString(kTypeKey);
-  if (!type_string) {
-    CHECK(!node);
-    return;
-  }
+  ASSIGN_OR_RETURN(std::string_view type_string, value.FindStr(kTypeKey),
+                   [&] { CHECK(!node); });
 
-  if (*type_string != kTypeURL && *type_string != kTypeFolder) {
+  if (type_string != kTypeURL && type_string != kTypeFolder) {
     CHECK(!node);
     return;  // Unknown type.
   }
 
-  if (*type_string == kTypeURL) {
-    const std::string* url_string = value.FindString(kURLKey);
-    if (!url_string) {
-      CHECK(!node);
-      return;
-    }
+  if (type_string == kTypeURL) {
+    ASSIGN_OR_RETURN(std::string_view url_string, value.FindStr(kURLKey),
+                     [&] { CHECK(!node); });
 
-    GURL url = GURL(*url_string);
+    GURL url = GURL(url_string);
     if (!node && url.is_valid()) {
       DCHECK(uuid.is_valid());
       node = new BookmarkNode(id, uuid, url);
@@ -431,8 +420,7 @@ bool BookmarkCodec::DecodeMetaInfo(const base::DictValue& value,
 
   // Meta info used to be stored as a serialized dictionary, so attempt to
   // parse the value as one.
-  const std::string* meta_info_str = meta_info->GetIfString();
-  if (meta_info_str) {
+  if (std::optional<std::string_view> meta_info_str = meta_info->GetIfStr()) {
     JSONStringValueDeserializer deserializer(*meta_info_str);
     deserialized_holder = deserializer.Deserialize(nullptr, nullptr);
     if (!deserialized_holder)
@@ -463,10 +451,8 @@ void BookmarkCodec::DecodeMetaInfoHelper(
     if (it.second.is_dict()) {
       DecodeMetaInfoHelper(it.second.GetDict(), prefix + it.first + ".",
                            meta_info_map);
-    } else {
-      const std::string* str = it.second.GetIfString();
-      if (str)
-        (*meta_info_map)[prefix + it.first] = *str;
+    } else if (std::optional<std::string_view> str = it.second.GetIfStr()) {
+      (*meta_info_map)[prefix + it.first] = *str;
     }
   }
 }

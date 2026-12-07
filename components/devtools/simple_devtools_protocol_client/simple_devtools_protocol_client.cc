@@ -16,6 +16,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
+#include "base/types/expected_macros.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
@@ -97,7 +98,8 @@ void SimpleDevToolsProtocolClient::DispatchProtocolMessage(
       str_message, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   base::DictValue& message = message_value.GetDict();
 
-  if (const std::string* session_id = message.FindString("sessionId")) {
+  if (std::optional<std::string_view> session_id =
+          message.FindStr("sessionId")) {
     auto it = sessions_.find(*session_id);
     if (it != sessions_.cend()) {
       content::GetUIThreadTaskRunner({})->PostTask(
@@ -150,13 +152,12 @@ void SimpleDevToolsProtocolClient::DispatchProtocolMessageTask(
   }
 
   // Handle notification message ignoring the stuff we're not expecting.
-  const std::string* event_name = message.FindString(kMethod);
-  if (!event_name)
-    return;
+  ASSIGN_OR_RETURN(std::string_view event_name, message.FindStr(kMethod),
+                   [] {});
 
   // Try to locate the event specific handler first and if there is none,
   // check the domain events handler specified as 'Domain.*'.
-  auto it = event_handler_map_.find(*event_name);
+  auto it = event_handler_map_.find(event_name);
   if (it == event_handler_map_.cend())
     return;
 
@@ -165,7 +166,7 @@ void SimpleDevToolsProtocolClient::DispatchProtocolMessageTask(
   std::vector<EventCallback> handlers(it->second);
   bool first_callback = true;
   for (auto& callback : handlers) {
-    if (first_callback || HasEventHandler(*event_name, callback)) {
+    if (first_callback || HasEventHandler(event_name, callback)) {
       first_callback = false;
       callback.Run(message);
     }
@@ -243,7 +244,7 @@ void SimpleDevToolsProtocolClient::RemoveEventHandler(
 }
 
 bool SimpleDevToolsProtocolClient::HasEventHandler(
-    const std::string& event_name,
+    std::string_view event_name,
     const EventCallback& event_callback) {
   auto it = event_handler_map_.find(event_name);
   if (it == event_handler_map_.cend())

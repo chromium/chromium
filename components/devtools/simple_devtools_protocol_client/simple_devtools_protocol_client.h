@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -72,7 +73,7 @@ class SimpleDevToolsProtocolClient : public content::DevToolsAgentHostClient {
 
   void SendProtocolMessage(base::DictValue message);
 
-  bool HasEventHandler(const std::string& event_name,
+  bool HasEventHandler(std::string_view event_name,
                        const EventCallback& event_callback);
 
   base::WeakPtr<SimpleDevToolsProtocolClient> GetWeakPtr();

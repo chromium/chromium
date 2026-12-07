@@ -11,7 +11,6 @@
 #include "components/autofill/core/browser/payments/payments_network_interface_test_base.h"
 #include "components/autofill/core/browser/payments/payments_request_details.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
-#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace autofill::payments {
@@ -568,8 +567,7 @@ TEST_F(MultipleRequestGetDataForAgentTest, GetDataForAgent_Success) {
   SendGetDataForAgentRequest();
   IssueOAuthToken();
   base::DictValue upload_data = base::test::ParseJsonDict(GetUploadData());
-  EXPECT_THAT(upload_data.FindString("encrypted_token"),
-              testing::Pointee(std::string("OPAQUE_TOKEN")));
+  EXPECT_EQ(upload_data.FindStr("encrypted_token"), "OPAQUE_TOKEN");
 
   ReturnResponse(net::HTTP_OK,
                  R"({"payment_token":"{\"paymentMethodDetails\":{)"

@@ -5,6 +5,7 @@
 #include "components/enterprise/data_controls/core/browser/conditions/attributes_condition.h"
 
 #include <algorithm>
+#include <memory>
 
 #include "base/feature_list.h"
 #include "base/logging.h"
@@ -60,13 +61,13 @@ AttributesCondition::AttributesCondition(const base::DictValue& value) {
         if (!url_regexp.is_string()) {
           continue;
         }
-        auto re = std::make_unique<re2::RE2>(url_regexp.GetString());
+        auto re = std::make_unique<re2::RE2>(url_regexp.GetStr());
         if (re->ok()) {
           url_regexprs_.push_back(std::move(re));
         } else {
           LOG(WARNING)
               << "Failed to parse Data Controls URL regular expression \""
-              << url_regexp.GetString() << "\": " << re->error();
+              << url_regexp.GetStr() << "\": " << re->error();
         }
       }
     }
@@ -81,7 +82,7 @@ AttributesCondition::AttributesCondition(const base::DictValue& value) {
         continue;
       }
 
-      Component component = GetComponentMapping(component_string.GetString());
+      Component component = GetComponentMapping(component_string.GetStr());
       if (component != Component::kUnknownComponent) {
         components.insert(component);
       }

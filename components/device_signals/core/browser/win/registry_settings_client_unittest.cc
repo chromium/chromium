@@ -74,7 +74,7 @@ bool InstallValue(const base::Value& value,
         return false;
       return key.WriteValue(
                  name.c_str(),
-                 base::as_wcstr(base::UTF8ToUTF16(value.GetString()))) ==
+                 base::as_wcstr(base::UTF8ToUTF16(value.GetStr()))) ==
              ERROR_SUCCESS;
     }
 

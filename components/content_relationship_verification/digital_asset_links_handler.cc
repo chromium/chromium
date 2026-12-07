@@ -4,8 +4,12 @@
 
 #include "components/content_relationship_verification/digital_asset_links_handler.h"
 
+#include <functional>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -129,7 +133,7 @@ bool StatementHasMatchingRelationship(const base::DictValue& statement,
   }
 
   for (const auto& relation : *relations) {
-    if (relation.is_string() && relation.GetString() == target_relation) {
+    if (relation.is_string() && relation.GetStr() == target_relation) {
       return true;
     }
   }
@@ -140,13 +144,13 @@ bool StatementHasMatchingRelationship(const base::DictValue& statement,
 bool StatementHasMatchingTargetValue(
     const base::DictValue& statement,
     const std::string& target_key,
-    const std::set<std::string>& target_value) {
+    const std::set<std::string, std::less<>>& target_value) {
   const base::DictValue* target = statement.FindDict("target");
   if (!target) {
     return false;
   }
 
-  const std::string* package = target->FindString(target_key);
+  std::optional<std::string_view> package = target->FindStr(target_key);
 
   return package && target_value.find(*package) != target_value.end();
 }
@@ -165,7 +169,7 @@ bool StatementHasMatchingFingerprint(
     bool verified_fingerprint = false;
     for (const auto& fingerprint : *fingerprints) {
       if (fingerprint.is_string() &&
-          fingerprint.GetString() == target_fingerprint) {
+          fingerprint.GetStr() == target_fingerprint) {
         verified_fingerprint = true;
         break;
       }
@@ -212,7 +216,7 @@ void DigitalAssetLinksHandler::OnURLLoadComplete(
     std::unique_ptr<network::SimpleURLLoader> url_loader,
     std::string relationship,
     std::optional<std::vector<std::string>> fingerprints,
-    std::map<std::string, std::set<std::string>> target_values,
+    std::map<std::string, std::set<std::string, std::less<>>> target_values,
     RelationshipCheckResultCallback callback,
     std::optional<std::string> response_body) {
   int response_code = -1;
@@ -328,7 +332,8 @@ bool DigitalAssetLinksHandler::CheckDigitalAssetLinkRelationship(
     const url::Origin& web_domain,
     const std::string& relationship,
     std::optional<std::vector<std::string>> fingerprints,
-    const std::map<std::string, std::set<std::string>>& target_values,
+    const std::map<std::string, std::set<std::string, std::less<>>>&
+        target_values,
     RelationshipCheckResultCallback callback) {
   GURL request_url = GetUrlForAssetLinks(web_domain);
 

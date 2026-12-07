@@ -556,10 +556,8 @@ TEST_F(PaymentsNetworkInterfaceTest,
                       } })");
 
   EXPECT_EQ(result_, PaymentsRpcResult::kSuccess);
-  const std::string* challenge =
-      unmask_details()->fido_creation_options.FindString("challenge");
-  ASSERT_TRUE(challenge);
-  EXPECT_EQ(*challenge, "fake_challenge");
+  EXPECT_EQ(unmask_details()->fido_creation_options.FindStr("challenge"),
+            "fake_challenge");
   EXPECT_TRUE(unmask_details()->fido_request_options.empty());
   EXPECT_EQ(unmask_details()->mandatory_reauth_status,
             UnmaskDetails::MandatoryReauthStatus::kUnknown);
@@ -838,7 +836,7 @@ TEST_F(PaymentsNetworkInterfaceTest, VirtualCardRiskBasedYellowPathResponse) {
   EXPECT_EQ(unmask_response_details()->context_token, "fake_context_token");
   // Verify the FIDO request challenge is correctly parsed.
   EXPECT_EQ(
-      *unmask_response_details()->fido_request_options.FindString("challenge"),
+      unmask_response_details()->fido_request_options.FindStr("challenge"),
       "fake_fido_challenge");
   // Verify the three challenge options are two sms challenge options and one
   // cvc challenge option, and fields can be correctly parsed.
@@ -896,7 +894,7 @@ TEST_F(PaymentsNetworkInterfaceTest,
   EXPECT_EQ(unmask_response_details()->context_token, "fake_context_token");
   // Verify the FIDO request challenge is correctly parsed.
   EXPECT_EQ(
-      *unmask_response_details()->fido_request_options.FindString("challenge"),
+      unmask_response_details()->fido_request_options.FindStr("challenge"),
       "fake_fido_challenge");
   // Verify that the unknow new challenge option type won't break the parsing.
   // We ignore the unknown new type, and only return the supported challenge
@@ -1146,9 +1144,9 @@ TEST_F(PaymentsNetworkInterfaceTest, EnrollAttemptReturnsCreationOptions) {
                  "\"relying_party_id\": \"google.com\"}}}");
   EXPECT_EQ(result_, PaymentsRpcResult::kSuccess);
   EXPECT_FALSE(opt_change_response_.user_is_opted_in.value());
-  EXPECT_EQ(*opt_change_response_.fido_creation_options->FindString(
-                "relying_party_id"),
-            "google.com");
+  EXPECT_EQ(
+      opt_change_response_.fido_creation_options->FindStr("relying_party_id"),
+      "google.com");
 }
 
 TEST_F(PaymentsNetworkInterfaceTest, GetDetailsSuccess) {

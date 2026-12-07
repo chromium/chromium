@@ -4,7 +4,9 @@
 
 #include "components/autofill/core/browser/payments/payments_requests/get_wallet_reminder_notice_request.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -66,8 +68,8 @@ void GetWalletReminderNoticeRequest::ParseResponse(
     LegalMessageLine::Parse(*legal_message,
                             &response_details_.legal_message_lines,
                             /*escape_apostrophes=*/true);
-    if (const std::string* acknowledgement_token =
-            legal_message->FindString("token")) {
+    if (std::optional<std::string_view> acknowledgement_token =
+            legal_message->FindStr("token")) {
       response_details_.acknowledgement_token = *acknowledgement_token;
     }
   }

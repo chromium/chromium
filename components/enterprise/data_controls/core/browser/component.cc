@@ -23,7 +23,7 @@ static constexpr auto kStringToComponentMap =
 
 }  // namespace
 
-Component GetComponentMapping(const std::string& component) {
+Component GetComponentMapping(std::string_view component) {
   auto it = kStringToComponentMap.find(component);
   return (it == kStringToComponentMap.end()) ? Component::kUnknownComponent
                                              : it->second;

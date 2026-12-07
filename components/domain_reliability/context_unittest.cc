@@ -9,6 +9,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,6 +19,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/values_test_util.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "components/domain_reliability/beacon.h"
 #include "components/domain_reliability/dispatcher.h"
 #include "components/domain_reliability/scheduler.h"
@@ -107,9 +109,9 @@ HasValue<std::optional<double>,
     HasDoubleValue;
 HasValue<std::optional<int>, int, &base::DictValue::FindIntByDottedPath>
     HasIntegerValue;
-HasValue<const std::string*,
+HasValue<std::optional<std::string_view>,
          std::string,
-         &base::DictValue::FindStringByDottedPath>
+         &base::DictValue::FindStrByDottedPath>
     HasStringValue;
 
 const base::DictValue* GetEntryFromReport(const base::DictValue& report,

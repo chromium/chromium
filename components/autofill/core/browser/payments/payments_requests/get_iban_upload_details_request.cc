@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -78,13 +80,14 @@ std::string GetIbanUploadDetailsRequest::GetRequestContent() {
 void GetIbanUploadDetailsRequest::ParseResponse(
     const base::DictValue& response) {
   if (const base::DictValue* iban_details = response.FindDict("iban_details")) {
-    if (const std::string* validation_regex =
-            iban_details->FindString("validation_regex")) {
+    if (std::optional<std::string_view> validation_regex =
+            iban_details->FindStr("validation_regex")) {
       validation_regex_ = base::UTF8ToUTF16(*validation_regex);
     }
   }
 
-  if (const std::string* context_token = response.FindString("context_token")) {
+  if (std::optional<std::string_view> context_token =
+          response.FindStr("context_token")) {
     context_token_ = base::UTF8ToUTF16(*context_token);
   }
 

@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -93,7 +95,8 @@ std::string GetDetailsForCreateCardRequest::GetRequestContent() {
 
 void GetDetailsForCreateCardRequest::ParseResponse(
     const base::DictValue& response) {
-  if (const auto* context_token = response.FindString("context_token")) {
+  if (std::optional<std::string_view> context_token =
+          response.FindStr("context_token")) {
     context_token_ = base::UTF8ToUTF16(*context_token);
   }
 
@@ -104,8 +107,8 @@ void GetDetailsForCreateCardRequest::ParseResponse(
   }
 
   if (const base::DictValue* card_details = response.FindDict("card_details")) {
-    if (const auto* supported_card_bin_ranges_string =
-            card_details->FindString("supported_card_bin_ranges_string")) {
+    if (std::optional<std::string_view> supported_card_bin_ranges_string =
+            card_details->FindStr("supported_card_bin_ranges_string")) {
       supported_card_bin_ranges_ =
           ParseSupportedCardBinRangesString(*supported_card_bin_ranges_string);
     }

@@ -41,7 +41,7 @@ TEST(ECPrivateKeyTest, KeyWorksAsExpected) {
   auto dict_key = ec_private_key->ToDict();
   EXPECT_EQ(*dict_key.FindInt(kKeySource),
             static_cast<int>(PrivateKeySource::kSoftwareKey));
-  EXPECT_GT(dict_key.FindString(kKey)->size(), 0U);
+  EXPECT_GT(dict_key.FindStr(kKey)->size(), 0U);
 }
 
 }  // namespace client_certificates

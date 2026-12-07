@@ -4,6 +4,8 @@
 
 #include "components/enterprise/connectors/core/network_request_service_settings.h"
 
+#include <string>
+
 #include "base/notreached.h"
 #include "base/values.h"
 #include "components/enterprise/connectors/core/analysis_settings.h"
@@ -28,7 +30,7 @@ std::vector<std::string> GetStringList(const base::DictValue& dict,
       if (!entry.is_string()) {
         continue;
       }
-      list.push_back(entry.GetString());
+      list.emplace_back(entry.GetStr());
     }
   }
   return list;
@@ -77,7 +79,7 @@ NetworkRequestServiceSettings::NetworkRequestServiceSettings(
       if (!tag.is_string()) {
         continue;
       }
-      tags_[tag.GetString()] = TagSettings();
+      tags_[std::string(tag.GetStr())] = TagSettings();
     }
   }
 }

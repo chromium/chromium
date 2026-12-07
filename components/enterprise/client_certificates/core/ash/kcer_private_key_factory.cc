@@ -78,7 +78,8 @@ void KcerPrivateKeyFactory::LoadPrivateKeyFromDict(
     const base::DictValue& serialized_private_key,
     PrivateKeyCallback callback) {
   std::optional<int> source = serialized_private_key.FindInt(kKeySource);
-  const std::string* encoded_spki = serialized_private_key.FindString(kKey);
+  std::optional<std::string_view> encoded_spki =
+      serialized_private_key.FindStr(kKey);
   std::string decoded_spki;
   if (!source.has_value() || !encoded_spki ||
       !base::Base64Decode(*encoded_spki, &decoded_spki)) {

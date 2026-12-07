@@ -4,6 +4,9 @@
 
 #include "components/bookmarks/managed/managed_bookmarks_policy_handler.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/values.h"
@@ -56,10 +59,10 @@ std::string ManagedBookmarksPolicyHandler::GetFolderName(
     if (!el.is_dict())
       continue;
 
-    const std::string* name =
-        el.GetDict().FindString(ManagedBookmarksTracker::kFolderName);
-    if (name)
-      return *name;
+    if (std::optional<std::string_view> name =
+            el.GetDict().FindStr(ManagedBookmarksTracker::kFolderName)) {
+      return std::string(*name);
+    }
   }
   LOG_POLICY(WARNING, POLICY_PROCESSING)
       << "Bookmarks policy has no top_level name";
@@ -78,8 +81,10 @@ base::ListValue ManagedBookmarksPolicyHandler::FilterBookmarks(
       continue;
 
     base::DictValue& dict = item.GetDict();
-    const std::string* name = dict.FindString(ManagedBookmarksTracker::kName);
-    const std::string* url = dict.FindString(ManagedBookmarksTracker::kUrl);
+    std::optional<std::string_view> name =
+        dict.FindStr(ManagedBookmarksTracker::kName);
+    std::optional<std::string_view> url =
+        dict.FindStr(ManagedBookmarksTracker::kUrl);
     base::ListValue* children =
         dict.FindList(ManagedBookmarksTracker::kChildren);
     // Every bookmark must have a name, and then either a URL or a list of
@@ -104,7 +109,7 @@ base::ListValue ManagedBookmarksPolicyHandler::FilterBookmarks(
     } else {
       // Make sure the URL is valid before passing a bookmark to the pref.
       dict.Remove(ManagedBookmarksTracker::kChildren);
-      GURL gurl = url_formatter::FixupURL(*url);
+      GURL gurl = url_formatter::FixupURL(std::string(*url));
       if (!gurl.is_valid()) {
         LOG_POLICY(ERROR, POLICY_PROCESSING)
             << "Invalid bookmark URL: " << *url;

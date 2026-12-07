@@ -120,7 +120,8 @@ void AndroidPrivateKeyFactory::LoadPrivateKeyFromDict(
   std::optional<int> source = serialized_private_key.FindInt(kKeySource);
   CHECK(ToPrivateKeySource(*source) == PrivateKeySource::kAndroidKey);
 
-  auto* encoded_wrapped_private_key = serialized_private_key.FindString(kKey);
+  std::optional<std::string_view> encoded_wrapped_private_key =
+      serialized_private_key.FindStr(kKey);
   std::string decoded_wrapped_private_key;
   if (encoded_wrapped_private_key->empty() ||
       !base::Base64Decode(*encoded_wrapped_private_key,

@@ -179,22 +179,17 @@ TEST_F(CastMessagePortImplTest, InjectMessage) {
   ASSERT_TRUE(return_value);
   ASSERT_TRUE(return_value->is_dict());
 
-  const std::string* type_value = return_value->GetDict().FindString(kKeyType);
-  ASSERT_TRUE(type_value);
-  EXPECT_EQ(*type_value, kValueError);
+  EXPECT_EQ(return_value->GetDict().FindStr(kKeyType), kValueError);
 
   std::optional<int> request_id_value =
       return_value->GetDict().FindInt(kKeyRequestId);
   ASSERT_TRUE(request_id_value);
   EXPECT_EQ(request_id_value.value(), kRequestId);
 
-  const std::string* data_value = return_value->GetDict().FindString(kKeyData);
-  ASSERT_TRUE(data_value);
-  EXPECT_EQ(*data_value, kValueInjectNotSupportedError);
+  EXPECT_EQ(return_value->GetDict().FindStr(kKeyData),
+            kValueInjectNotSupportedError);
 
-  const std::string* code_value = return_value->GetDict().FindString(kKeyCode);
-  ASSERT_TRUE(code_value);
-  EXPECT_EQ(*code_value, kValueWrappedError);
+  EXPECT_EQ(return_value->GetDict().FindStr(kKeyCode), kValueWrappedError);
 }
 
 // Tests sending a bad message properly reports an error to Open Screen without
@@ -262,9 +257,7 @@ TEST_F(CastMessagePortImplTest, MediaStatus) {
   ASSERT_TRUE(return_value);
   ASSERT_TRUE(return_value->is_dict());
 
-  const std::string* type_value = return_value->GetDict().FindString(kKeyType);
-  ASSERT_TRUE(type_value);
-  EXPECT_EQ(*type_value, kValueMediaStatus);
+  EXPECT_EQ(return_value->GetDict().FindStr(kKeyType), kValueMediaStatus);
 
   std::optional<int> request_id_value =
       return_value->GetDict().FindInt(kKeyRequestId);

@@ -50,7 +50,7 @@ TEST(UnexportablePrivateKeyTest, SupportedCreateKey) {
   auto dict_key = private_key->ToDict();
   EXPECT_EQ(*dict_key.FindInt(kKeySource),
             static_cast<int>(PrivateKeySource::kUnexportableKey));
-  EXPECT_GT(dict_key.FindString(kKey)->size(), 0U);
+  EXPECT_GT(dict_key.FindStr(kKey)->size(), 0U);
 }
 
 TEST(UnexportablePrivateKeyTest, SupportedCreateKeySoftware) {
@@ -84,7 +84,7 @@ TEST(UnexportablePrivateKeyTest, SupportedCreateKeySoftware) {
   auto dict_key = private_key->ToDict();
   EXPECT_EQ(*dict_key.FindInt(kKeySource),
             static_cast<int>(PrivateKeySource::kOsSoftwareKey));
-  EXPECT_GT(dict_key.FindString(kKey)->size(), 0U);
+  EXPECT_GT(dict_key.FindStr(kKey)->size(), 0U);
 }
 
 }  // namespace client_certificates

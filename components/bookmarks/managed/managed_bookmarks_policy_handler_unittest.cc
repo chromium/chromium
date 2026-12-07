@@ -92,7 +92,7 @@ TEST_F(ManagedBookmarksPolicyHandlerTest, ApplyPolicySettings) {
       store_->GetValue(prefs::kManagedBookmarksFolderName, &folder_value));
   ASSERT_TRUE(folder_value);
   ASSERT_TRUE(folder_value->is_string());
-  EXPECT_EQ("abc 123", folder_value->GetString());
+  EXPECT_EQ("abc 123", folder_value->GetStr());
 
   // Note the protocols and ending slashes added to urls, which were not in the
   // value set earlier.
@@ -160,7 +160,7 @@ TEST_F(ManagedBookmarksPolicyHandlerTest, ApplyPolicySettingsNoTitle) {
       store_->GetValue(prefs::kManagedBookmarksFolderName, &folder_value));
   ASSERT_TRUE(folder_value);
   ASSERT_TRUE(folder_value->is_string());
-  EXPECT_EQ("", folder_value->GetString());
+  EXPECT_EQ("", folder_value->GetStr());
 
   // Note the protocol and ending slash added to url, which was not in the value
   // set earlier.

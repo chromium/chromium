@@ -92,24 +92,18 @@ void GetBnplPaymentInstrumentForFetchingUrlRequest::ParseResponse(
     return;
   }
 
-  const std::string* redirect_url =
-      url_response_info->FindString("redirect_url");
-  response_details_.redirect_url = redirect_url ? GURL(*redirect_url) : GURL();
+  response_details_.redirect_url =
+      GURL(url_response_info->FindStr("redirect_url").value_or(""));
 
-  const std::string* success_url_prefix =
-      url_response_info->FindString("base_success_return_url");
   response_details_.success_url_prefix =
-      success_url_prefix ? GURL(*success_url_prefix) : GURL();
+      GURL(url_response_info->FindStr("base_success_return_url").value_or(""));
 
-  const std::string* failure_url_prefix =
-      url_response_info->FindString("base_failure_return_url");
   response_details_.failure_url_prefix =
-      failure_url_prefix ? GURL(*failure_url_prefix) : GURL();
+      GURL(url_response_info->FindStr("base_failure_return_url").value_or(""));
 
-  const std::string* context_token =
-      url_response_info->FindString("get_payment_instrument_context_token");
   response_details_.context_token =
-      context_token ? *context_token : std::string();
+      url_response_info->FindStr("get_payment_instrument_context_token")
+          .value_or("");
 }
 
 bool GetBnplPaymentInstrumentForFetchingUrlRequest::IsResponseComplete() {

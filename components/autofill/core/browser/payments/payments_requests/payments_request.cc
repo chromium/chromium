@@ -224,7 +224,7 @@ void PaymentsRequest::SetStringIfNotEmpty(
 
 std::vector<std::pair<int, int>>
 PaymentsRequest::ParseSupportedCardBinRangesString(
-    const std::string& supported_card_bin_ranges_string) {
+    std::string_view supported_card_bin_ranges_string) {
   std::vector<std::pair<int, int>> supported_card_bin_ranges;
   std::vector<std::string> range_strings =
       base::SplitString(supported_card_bin_ranges_string, ",",

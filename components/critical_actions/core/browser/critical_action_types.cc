@@ -16,6 +16,7 @@
 #include "base/json/json_writer.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "components/strings/grit/components_strings.h"
@@ -45,12 +46,9 @@ static_assert(!kFormFillTypeStrings.contains(FormFillType::kUnknown));
 // Returns the FormFillType for a value read from `metadata`, or std::nullopt
 // if `value` isn't a string or isn't a known FormFillType string.
 std::optional<FormFillType> FormFillTypeFromString(const base::Value& value) {
-  const std::string* type_string = value.GetIfString();
-  if (!type_string) {
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view type_string, value.GetIfStr());
   for (const auto& [type, string] : kFormFillTypeStrings) {
-    if (string == *type_string) {
+    if (string == type_string) {
       return type;
     }
   }
@@ -215,11 +213,13 @@ std::string CriticalActionEntry::GetLabel() const {
         std::optional<base::DictValue> parsed =
             base::JSONReader::ReadDict(metadata, base::JSON_PARSE_RFC);
         if (parsed) {
-          if (const std::string* title = parsed->FindString("tool_title");
+          if (std::optional<std::string_view> title =
+                  parsed->FindStr("tool_title");
               title && !title->empty()) {
-            return *title;
+            return std::string(*title);
           }
-          if (const std::string* name = parsed->FindString("tool_name");
+          if (std::optional<std::string_view> name =
+                  parsed->FindStr("tool_name");
               name && !name->empty()) {
             return l10n_util::GetStringFUTF8(
                 IDS_HISTORY_CRITICAL_ACTION_WEBMCP_TOOL_WITH_NAME,

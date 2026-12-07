@@ -2,9 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <string>
-
 #include "components/commerce/core/subscriptions/commerce_subscription.h"
+
+#include <string>
+#include <string_view>
 
 namespace {
 
@@ -62,11 +63,11 @@ std::string SubscriptionTypeToString(SubscriptionType type) {
     return kSubscriptionTypeUnspecified;
 }
 
-SubscriptionType StringToSubscriptionType(const std::string& s) {
-  if (((std::string)kSubscriptionTypePriceTrack) == s)
+SubscriptionType StringToSubscriptionType(std::string_view s) {
+  if (s == kSubscriptionTypePriceTrack) {
     return SubscriptionType::kPriceTrack;
-  else
-    return SubscriptionType::kTypeUnspecified;
+  }
+  return SubscriptionType::kTypeUnspecified;
 }
 
 std::string SubscriptionIdTypeToString(IdentifierType type) {
@@ -78,13 +79,14 @@ std::string SubscriptionIdTypeToString(IdentifierType type) {
     return kSubscriptionIdTypeUnspecified;
 }
 
-IdentifierType StringToSubscriptionIdType(const std::string& s) {
-  if (((std::string)kSubscriptionIdTypeOfferId) == s)
+IdentifierType StringToSubscriptionIdType(std::string_view s) {
+  if (s == kSubscriptionIdTypeOfferId) {
     return IdentifierType::kOfferId;
-  else if (((std::string)kSubscriptionIdTypeProductClusterId) == s)
+  }
+  if (s == kSubscriptionIdTypeProductClusterId) {
     return IdentifierType::kProductClusterId;
-  else
-    return IdentifierType::kIdentifierTypeUnspecified;
+  }
+  return IdentifierType::kIdentifierTypeUnspecified;
 }
 
 std::string SubscriptionManagementTypeToString(ManagementType type) {
@@ -96,13 +98,14 @@ std::string SubscriptionManagementTypeToString(ManagementType type) {
     return kSubscriptionManagementTypeUnspecified;
 }
 
-ManagementType StringToSubscriptionManagementType(const std::string& s) {
-  if (((std::string)kSubscriptionManagementTypeChrome) == s)
+ManagementType StringToSubscriptionManagementType(std::string_view s) {
+  if (s == kSubscriptionManagementTypeChrome) {
     return ManagementType::kChromeManaged;
-  else if (((std::string)kSubscriptionManagementTypeUser) == s)
+  }
+  if (s == kSubscriptionManagementTypeUser) {
     return ManagementType::kUserManaged;
-  else
-    return ManagementType::kTypeUnspecified;
+  }
+  return ManagementType::kTypeUnspecified;
 }
 
 std::string GetStorageKeyForSubscription(

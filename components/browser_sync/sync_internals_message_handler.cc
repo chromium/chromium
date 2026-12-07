@@ -4,6 +4,8 @@
 
 #include "components/browser_sync/sync_internals_message_handler.h"
 
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,7 +39,7 @@ namespace {
 int64_t StringAtIndexToInt64(const base::ListValue& list, size_t index) {
   if (list.size() > index && list[index].is_string()) {
     int64_t integer = 0;
-    if (base::StringToInt64(list[index].GetString(), &integer)) {
+    if (base::StringToInt64(list[index].GetStr(), &integer)) {
       return integer;
     }
   }
@@ -47,7 +49,7 @@ int64_t StringAtIndexToInt64(const base::ListValue& list, size_t index) {
 // Returns whether the there is any value at the given |index|.
 bool HasSomethingAtIndex(const base::ListValue& list, size_t index) {
   if (list.size() > index && list[index].is_string()) {
-    return !list[index].GetString().empty();
+    return !list[index].GetStr().empty();
   }
   return false;
 }
@@ -200,16 +202,16 @@ void SyncInternalsMessageHandler::HandleGetAllNodes(
     const base::ListValue& args) {
   CHECK_EQ(1U, args.size());
 
-  const std::string& callback_id = args[0].GetString();
+  std::string_view callback_id = args[0].GetStr();
 
   if (sync_service_) {
     // This opens up the possibility of non-javascript code calling us
     // asynchronously, and potentially at times we're not allowed to call into
     // the javascript side. We guard against this by invalidating this weak ptr
     // should javascript become disallowed.
-    sync_service_->GetAllNodesForDebugging(
-        base::BindOnce(&SyncInternalsMessageHandler::OnReceivedAllNodes,
-                       weak_ptr_factory_.GetWeakPtr(), callback_id));
+    sync_service_->GetAllNodesForDebugging(base::BindOnce(
+        &SyncInternalsMessageHandler::OnReceivedAllNodes,
+        weak_ptr_factory_.GetWeakPtr(), std::string(callback_id)));
   }
 }
 

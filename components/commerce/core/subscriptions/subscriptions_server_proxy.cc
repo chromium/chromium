@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 #include "base/check.h"
@@ -419,18 +420,21 @@ base::DictValue SubscriptionsServerProxy::Serialize(
 std::optional<CommerceSubscription> SubscriptionsServerProxy::Deserialize(
     const base::Value& value) {
   if (const base::DictValue* value_dict = value.GetIfDict()) {
-    auto* type = value_dict->FindString(kSubscriptionTypeKey);
-    auto* id_type = value_dict->FindString(kSubscriptionIdTypeKey);
-    auto* id = value_dict->FindString(kSubscriptionIdKey);
-    auto* management_type =
-        value_dict->FindString(kSubscriptionManagementTypeKey);
+    std::optional<std::string_view> type =
+        value_dict->FindStr(kSubscriptionTypeKey);
+    std::optional<std::string_view> id_type =
+        value_dict->FindStr(kSubscriptionIdTypeKey);
+    std::optional<std::string_view> id =
+        value_dict->FindStr(kSubscriptionIdKey);
+    std::optional<std::string_view> management_type =
+        value_dict->FindStr(kSubscriptionManagementTypeKey);
     auto timestamp =
         base::ValueToInt64(value_dict->Find(kSubscriptionTimestampKey));
     if (type && id_type && id && management_type && timestamp) {
       return std::make_optional<CommerceSubscription>(
           StringToSubscriptionType(*type), StringToSubscriptionIdType(*id_type),
-          *id, StringToSubscriptionManagementType(*management_type),
-          *timestamp);
+          std::string(*id),
+          StringToSubscriptionManagementType(*management_type), *timestamp);
     }
   }
 

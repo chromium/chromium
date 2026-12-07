@@ -4,6 +4,7 @@
 
 #include "components/embedder_support/origin_trials/component_updater_utils.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -34,8 +35,8 @@ void ReadOriginTrialsConfigAndPopulateLocalState(PrefService* local_state,
                                                  base::DictValue manifest) {
   DCHECK(local_state);
 
-  if (std::string* override_public_key =
-          manifest.FindStringByDottedPath(kManifestPublicKeyPath)) {
+  if (std::optional<std::string_view> override_public_key =
+          manifest.FindStrByDottedPath(kManifestPublicKeyPath)) {
     local_state->SetString(prefs::kOriginTrialPublicKey, *override_public_key);
   } else {
     local_state->ClearPref(prefs::kOriginTrialPublicKey);
@@ -81,7 +82,7 @@ void SetupOriginTrialsCommandLineAndSettings(
     std::vector<std::string_view> disabled_features;
     for (const auto& item : override_disabled_feature_list) {
       if (item.is_string())
-        disabled_features.push_back(item.GetString());
+        disabled_features.push_back(item.GetStr());
     }
     if (!disabled_features.empty()) {
       const std::string override_disabled_features =

@@ -101,11 +101,9 @@ void GetBnplPaymentInstrumentForFetchingVcnRequest::ParseResponse(
     return;
   }
 
-  const std::string* pan = card->FindString("pan");
-  response_details_.pan = pan ? *pan : std::string();
+  response_details_.pan = card->FindStr("pan").value_or("");
 
-  const std::string* cvv = card->FindString("cvv");
-  response_details_.cvv = cvv ? *cvv : std::string();
+  response_details_.cvv = card->FindStr("cvv").value_or("");
 
   const Dict* expiration = card->FindDict("expiration");
   if (expiration) {
@@ -118,8 +116,8 @@ void GetBnplPaymentInstrumentForFetchingVcnRequest::ParseResponse(
     }
   }
 
-  const std::string* name = card->FindString("cardholder_name");
-  response_details_.cardholder_name = name ? *name : std::string();
+  response_details_.cardholder_name =
+      card->FindStr("cardholder_name").value_or("");
 }
 
 bool GetBnplPaymentInstrumentForFetchingVcnRequest::IsResponseComplete() {

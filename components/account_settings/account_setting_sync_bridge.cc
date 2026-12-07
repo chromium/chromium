@@ -99,7 +99,7 @@ std::optional<std::string> AccountSettingSyncBridge::GetStringSetting(
   if (!value.is_string()) {
     return std::nullopt;
   }
-  return value.GetString();
+  return std::move(value).TakeString();
 }
 
 std::optional<syncer::ModelError> AccountSettingSyncBridge::MergeFullSyncData(

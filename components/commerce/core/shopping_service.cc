@@ -5,6 +5,8 @@
 #include "components/commerce/core/shopping_service.h"
 
 #include <algorithm>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/barrier_callback.h"
@@ -438,28 +440,22 @@ void ShoppingService::OnProductInfoLocalExtractionResult(
 
 bool ShoppingService::CheckIsPDPFromMetaOnly(
     const base::DictValue& on_page_meta_map) {
-  const std::string* type = on_page_meta_map.FindString(kOgType);
+  std::optional<std::string_view> type = on_page_meta_map.FindStr(kOgType);
 
   // If the og:type meta is present and the value is either og:product or
   // product.item, we'll consider it a product regardless of the other data.
-  if (type && (*type == kOgTypeProductItem || *type == kOgTypeOgProduct)) {
+  if (type == kOgTypeProductItem || type == kOgTypeOgProduct) {
     return true;
   }
 
   // Similarly, if there's a product link the page is probably a product.
-  if (on_page_meta_map.FindString(kOgProductLink)) {
+  if (on_page_meta_map.FindStr(kOgProductLink)) {
     return true;
   }
 
-  const std::string* currency = on_page_meta_map.FindString(kOgPriceCurrency);
-  const std::string* amount = on_page_meta_map.FindString(kOgPriceAmount);
-  const std::string* image = on_page_meta_map.FindString(kOgImage);
-
-  if (currency && amount && image) {
-    return true;
-  }
-
-  return false;
+  return on_page_meta_map.FindStr(kOgPriceCurrency) &&
+         on_page_meta_map.FindStr(kOgPriceAmount) &&
+         on_page_meta_map.FindStr(kOgImage);
 }
 
 void ShoppingService::WebWrapperDestroyed(WebWrapper* web) {
@@ -1038,7 +1034,7 @@ void ShoppingService::MergeProductInfoData(
   for (const auto [key, value] : on_page_data_map) {
     if (base::CompareCaseInsensitiveASCII(key, kOgTitle) == 0) {
       if (info->title.empty()) {
-        info->title = value.GetString();
+        info->title = value.GetStr();
         base::UmaHistogramEnumeration(
             "Commerce.ShoppingService.ProductInfo.FallbackDataContent",
             ProductInfoFallback::kTitle);
@@ -1052,7 +1048,7 @@ void ShoppingService::MergeProductInfoData(
       // retrieved from the proto received from optimization guide before this
       // callback runs.
       if (info->image_url.is_empty()) {
-        GURL og_url(value.GetString());
+        GURL og_url(value.GetStr());
 
         // Only keep the local image if we're allowed to.
         if (base::FeatureList::IsEnabled(commerce::kCommerceAllowLocalImages)) {
@@ -1069,12 +1065,12 @@ void ShoppingService::MergeProductInfoData(
     } else if (base::CompareCaseInsensitiveASCII(key, kOgPriceCurrency) == 0) {
       if (info->amount_micros <= 0) {
         double amount = 0;
-        if (base::StringToDouble(*on_page_data_map.FindString(kOgPriceAmount),
+        if (base::StringToDouble(*on_page_data_map.FindStr(kOgPriceAmount),
                                  &amount)) {
           // Currency is stored in micro-units rather than standard units, so we
           // need to convert (open graph provides standard units).
           info->amount_micros = amount * kToMicroCurrency;
-          info->currency_code = value.GetString();
+          info->currency_code = value.GetStr();
           base::UmaHistogramEnumeration(
               "Commerce.ShoppingService.ProductInfo.FallbackDataContent",
               ProductInfoFallback::kPrice);

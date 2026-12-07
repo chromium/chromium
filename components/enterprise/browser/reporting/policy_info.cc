@@ -4,6 +4,7 @@
 
 #include "components/enterprise/browser/reporting/policy_info.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -125,7 +126,7 @@ void UpdatePolicyInfo(em::Policy* policy_info,
   policy_info->set_source(GetSource(policy));
   *policy_info->mutable_value() =
       base::WriteJson(*policy.GetDict().Find("value")).value_or("");
-  const std::string* error = policy.GetDict().FindString("error");
+  std::optional<std::string_view> error = policy.GetDict().FindStr("error");
   std::string deprecated_error;
   std::string future_error;
   // Because server side use keyword "deprecated" to determine policy

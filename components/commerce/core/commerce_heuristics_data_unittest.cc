@@ -82,53 +82,47 @@ TEST_F(CommerceHeuristicsDataTest, TestPopulateHintHeuristics_Success) {
   EXPECT_TRUE(hint_heuristics->contains("foo.com"));
   EXPECT_TRUE(hint_heuristics->contains("bar.com"));
   EXPECT_TRUE(hint_heuristics->contains("baz.com"));
-  EXPECT_EQ(*hint_heuristics->FindDict("foo.com")->FindString("merchant_name"),
+  EXPECT_EQ(hint_heuristics->FindDict("foo.com")->FindStr("merchant_name"),
             "Foo");
-  EXPECT_EQ(*hint_heuristics->FindDict("foo.com")->FindString("cart_url"),
+  EXPECT_EQ(hint_heuristics->FindDict("foo.com")->FindStr("cart_url"),
             "foo.com/cart");
-  EXPECT_EQ(*hint_heuristics->FindDict("foo.com")->FindString("cart_url_regex"),
+  EXPECT_EQ(hint_heuristics->FindDict("foo.com")->FindStr("cart_url_regex"),
             "foo.com/([^/]+/)?cart");
-  EXPECT_EQ(*hint_heuristics->FindDict("bar.com")->FindString("merchant_name"),
+  EXPECT_EQ(hint_heuristics->FindDict("bar.com")->FindStr("merchant_name"),
             "Bar");
+  EXPECT_EQ(hint_heuristics->FindDict("bar.com")->FindStr("checkout_url_regex"),
+            "bar.com/([^/]+/)?checkout");
+  EXPECT_EQ(hint_heuristics->FindDict("baz.com")->FindStr("purchase_url_regex"),
+            "baz.com/([^/]+/)?purchase");
   EXPECT_EQ(
-      *hint_heuristics->FindDict("bar.com")->FindString("checkout_url_regex"),
-      "bar.com/([^/]+/)?checkout");
-  EXPECT_EQ(
-      *hint_heuristics->FindDict("baz.com")->FindString("purchase_url_regex"),
-      "baz.com/([^/]+/)?purchase");
-  EXPECT_EQ(*hint_heuristics->FindDict("baz.com")->FindString(
-                "skip_add_to_cart_regex"),
-            "dummy-request-url");
+      hint_heuristics->FindDict("baz.com")->FindStr("skip_add_to_cart_regex"),
+      "dummy-request-url");
   auto* global_heuristics = GetGlobalHeuristics();
   EXPECT_EQ(global_heuristics->size(), 9u);
   EXPECT_TRUE(global_heuristics->contains("sensitive_product_regex"));
-  EXPECT_EQ(*global_heuristics->FindString("sensitive_product_regex"),
-            "\\b\\B");
+  EXPECT_EQ(global_heuristics->FindStr("sensitive_product_regex"), "\\b\\B");
   EXPECT_TRUE(
       global_heuristics->contains("rule_discount_partner_merchant_regex"));
-  EXPECT_EQ(
-      *global_heuristics->FindString("rule_discount_partner_merchant_regex"),
-      "foo");
+  EXPECT_EQ(global_heuristics->FindStr("rule_discount_partner_merchant_regex"),
+            "foo");
   EXPECT_TRUE(
       global_heuristics->contains("coupon_discount_partner_merchant_regex"));
   EXPECT_EQ(
-      *global_heuristics->FindString("coupon_discount_partner_merchant_regex"),
+      global_heuristics->FindStr("coupon_discount_partner_merchant_regex"),
       "bar");
   EXPECT_TRUE(global_heuristics->contains("no_discount_merchant_regex"));
-  EXPECT_EQ(*global_heuristics->FindString("no_discount_merchant_regex"),
-            "baz");
+  EXPECT_EQ(global_heuristics->FindStr("no_discount_merchant_regex"), "baz");
   EXPECT_TRUE(global_heuristics->contains("cart_page_url_regex"));
-  EXPECT_EQ(*global_heuristics->FindString("cart_page_url_regex"), "cart");
+  EXPECT_EQ(global_heuristics->FindStr("cart_page_url_regex"), "cart");
   EXPECT_TRUE(global_heuristics->contains("checkout_page_url_regex"));
-  EXPECT_EQ(*global_heuristics->FindString("checkout_page_url_regex"),
-            "checkout");
+  EXPECT_EQ(global_heuristics->FindStr("checkout_page_url_regex"), "checkout");
   EXPECT_TRUE(global_heuristics->contains("purchase_button_text_regex"));
-  EXPECT_EQ(*global_heuristics->FindString("purchase_button_text_regex"),
+  EXPECT_EQ(global_heuristics->FindStr("purchase_button_text_regex"),
             "purchase");
   EXPECT_TRUE(global_heuristics->contains("add_to_cart_request_regex"));
-  EXPECT_EQ(*global_heuristics->FindString("add_to_cart_request_regex"),
+  EXPECT_EQ(global_heuristics->FindStr("add_to_cart_request_regex"),
             "add_to_cart");
-  EXPECT_EQ(*global_heuristics->FindString("discount_fetch_delay"), "10h");
+  EXPECT_EQ(global_heuristics->FindStr("discount_fetch_delay"), "10h");
 }
 
 TEST_F(CommerceHeuristicsDataTest, TestPopulateHeuristics_Failure) {

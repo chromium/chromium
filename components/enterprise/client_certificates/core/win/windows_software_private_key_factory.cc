@@ -6,6 +6,7 @@
 
 #include <array>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -110,7 +111,8 @@ void WindowsSoftwarePrivateKeyFactory::LoadPrivateKeyFromDict(
     const base::DictValue& serialized_private_key,
     PrivateKeyCallback callback) {
   std::optional<int> source = serialized_private_key.FindInt(kKeySource);
-  auto* encoded_wrapped_private_key = serialized_private_key.FindString(kKey);
+  std::optional<std::string_view> encoded_wrapped_private_key =
+      serialized_private_key.FindStr(kKey);
 
   // Supposed to have been already checked by the parent factory.
   CHECK(source);

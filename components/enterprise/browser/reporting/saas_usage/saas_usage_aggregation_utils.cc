@@ -63,7 +63,7 @@ bool IsValidEntry(const base::Value& value, std::string_view domain) {
     return false;
   }
   for (const auto& protocol : *entry.FindList(kEncryptionProtocols)) {
-    if (!protocol.GetIfString()) {
+    if (!protocol.GetIfStr()) {
       LOG(ERROR) << "Invalid encryption protocol found for domain: " << domain
                  << ". Prefs may be corrupted.";
       return false;
@@ -144,7 +144,7 @@ void PopulateSaasUsageDomainMetrics(
 
     const base::ListValue* protocols = dict.FindList(kEncryptionProtocols);
     for (const auto& protocol : *protocols) {
-      domain_metrics->add_encryption_protocols(protocol.GetString());
+      domain_metrics->add_encryption_protocols(protocol.GetStr());
     }
   }
 }

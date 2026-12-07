@@ -72,9 +72,7 @@ TEST(ReportUtilTest, GetSecuritySignalsDictInReportWithPolicySummary) {
       GetSecuritySignalsDictInReport(request, /*include_policy_summary=*/true);
 
   // Policies are summarized rather than listed.
-  const std::string* chrome_policies = dict.FindString("chrome_policies");
-  ASSERT_TRUE(chrome_policies);
-  EXPECT_EQ(*chrome_policies,
+  EXPECT_EQ(dict.FindStr("chrome_policies"),
             "[2 policies collected but omitted for readability]");
   EXPECT_EQ(dict.DebugString().find("Policy1"), std::string::npos);
 
@@ -101,9 +99,7 @@ TEST(ReportUtilTest,
   base::DictValue dict =
       GetSecuritySignalsDictInReport(request, /*include_policy_summary=*/true);
 
-  const std::string* chrome_policies = dict.FindString("chrome_policies");
-  ASSERT_TRUE(chrome_policies);
-  EXPECT_EQ(*chrome_policies,
+  EXPECT_EQ(dict.FindStr("chrome_policies"),
             "[1 policy collected but omitted for readability]");
 }
 

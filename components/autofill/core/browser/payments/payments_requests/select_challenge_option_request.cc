@@ -95,10 +95,7 @@ std::string SelectChallengeOptionRequest::GetRequestContent() {
 
 void SelectChallengeOptionRequest::ParseResponse(
     const base::DictValue& response) {
-  const std::string* updated_context_token =
-      response.FindString("context_token");
-  updated_context_token_ =
-      updated_context_token ? *updated_context_token : std::string();
+  updated_context_token_ = response.FindStr("context_token").value_or("");
 }
 
 bool SelectChallengeOptionRequest::IsResponseComplete() {

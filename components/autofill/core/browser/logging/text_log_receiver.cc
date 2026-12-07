@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/check.h"
@@ -25,10 +27,9 @@ std::vector<std::string> RenderEntries(const base::ListValue& entries);
 // This is a bit like calling Element.textContent on a DOM node and not super
 // fancy but sufficient for debugging.
 std::vector<std::string> RenderElement(const base::DictValue& entry) {
-  const std::string* type = entry.FindString("type");
-  DCHECK(type && *type == "element");
+  DCHECK(entry.FindStr("type") == "element");
 
-  const std::string* value = entry.FindString("value");
+  std::optional<std::string_view> value = entry.FindStr("value");
   DCHECK(value);
 
   std::vector<std::string> result;
@@ -50,22 +51,20 @@ std::vector<std::string> RenderElement(const base::DictValue& entry) {
 
 // Returns a text node to a vector with a single element representing the text.
 std::vector<std::string> RenderText(const base::DictValue& entry) {
-  const std::string* type = entry.FindString("type");
-  DCHECK(type && *type == "text");
+  DCHECK(entry.FindStr("type") == "text");
 
-  const std::string* value = entry.FindString("value");
+  std::optional<std::string_view> value = entry.FindStr("value");
   DCHECK(value);
 
-  return {*value};
+  return {std::string(*value)};
 }
 
 // Concatenates the rendered contents of a document fragment into a vector of
 // strings.
 std::vector<std::string> RenderFragment(const base::DictValue& entry) {
-  const std::string* type = entry.FindString("type");
-  DCHECK(type && *type == "fragment");
+  DCHECK(entry.FindStr("type") == "fragment");
 
-  DCHECK(!entry.FindString("value"));
+  DCHECK(!entry.FindStr("value"));
 
   const base::ListValue* children = entry.FindList("children");
   DCHECK(children);
@@ -78,7 +77,7 @@ std::vector<std::string> RenderFragment(const base::DictValue& entry) {
 // functions.
 // The output is a vector of strings that can be concatenated.
 std::vector<std::string> RenderEntry(const base::DictValue& entry) {
-  const std::string* type = entry.FindString("type");
+  std::optional<std::string_view> type = entry.FindStr("type");
   if (!type) {
     NOTREACHED();
   } else if (*type == "element") {

@@ -5,7 +5,9 @@
 #include "components/bookmarks/managed/managed_bookmarks_tracker.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -179,8 +181,8 @@ bool ManagedBookmarksTracker::LoadBookmark(const base::ListValue& list,
     // Should never happen after policy validation.
     NOTREACHED();
   }
-  const std::string* name = dict->FindString(kName);
-  const std::string* spec = dict->FindString(kUrl);
+  std::optional<std::string_view> name = dict->FindStr(kName);
+  std::optional<std::string_view> spec = dict->FindStr(kUrl);
   const base::ListValue* children_list = dict->FindList(kChildren);
   if (!name || (!spec && !children_list)) {
     // Should never happen after policy validation.

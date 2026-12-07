@@ -6,6 +6,9 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/json/json_reader.h"
@@ -228,10 +231,10 @@ std::optional<AccountId> AccountId::Deserialize(std::string_view serialized) {
   }
 
   AccountType account_type = AccountType::GOOGLE;
-  const std::string* gaia_id = value->FindString(kGaiaIdKey);
-  const std::string* user_email = value->FindString(kEmailKey);
-  const std::string* account_type_string = value->FindString(kAccountTypeKey);
-  if (account_type_string) {
+  std::optional<std::string_view> gaia_id = value->FindStr(kGaiaIdKey);
+  std::optional<std::string_view> user_email = value->FindStr(kEmailKey);
+  if (std::optional<std::string_view> account_type_string =
+          value->FindStr(kAccountTypeKey)) {
     account_type = StringToAccountType(*account_type_string);
   }
 
@@ -249,8 +252,9 @@ std::optional<AccountId> AccountId::Deserialize(std::string_view serialized) {
         return std::nullopt;
       }
 
-      return FromUserEmailGaiaId(user_email ? *user_email : "",
-                                 gaia_id ? GaiaId(*gaia_id) : GaiaId());
+      return FromUserEmailGaiaId(
+          user_email ? *user_email : "",
+          gaia_id ? GaiaId(std::string(*gaia_id)) : GaiaId());
 
     case AccountType::UNKNOWN:
       if (!user_email) {

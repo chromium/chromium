@@ -4,7 +4,9 @@
 
 #include "components/autofill/core/browser/payments/payments_requests/create_bnpl_payment_instrument_request.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -72,9 +74,9 @@ void CreateBnplPaymentInstrumentRequest::ParseResponse(
     const base::DictValue& response) {
   if (const base::DictValue* buy_now_pay_later_info =
           response.FindDict("buy_now_pay_later_info")) {
-    if (const std::string* instrument_id =
-            buy_now_pay_later_info->FindString("instrument_id")) {
-      instrument_id_ = std::move(*instrument_id);
+    if (std::optional<std::string_view> instrument_id =
+            buy_now_pay_later_info->FindStr("instrument_id")) {
+      instrument_id_ = *instrument_id;
     }
   }
 }

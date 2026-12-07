@@ -12,6 +12,7 @@
 
 #include "components/autofill/content/browser/risk/fingerprint.h"
 
+#include <string>
 #include <utility>
 
 #include "base/byte_size.h"
@@ -87,9 +88,7 @@ void AddFontsToFingerprint(const base::ListValue& fonts,
     // is the font family and the second is the font name.
     DCHECK(it.is_list());
 
-    std::string font_name = it.GetList()[1].GetString();
-
-    machine->add_font(font_name);
+    machine->add_font(it.GetList()[1].GetStr());
   }
 }
 

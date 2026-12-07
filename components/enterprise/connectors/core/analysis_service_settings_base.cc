@@ -4,9 +4,15 @@
 
 #include "components/enterprise/connectors/core/analysis_service_settings_base.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/url_matcher/url_util.h"
 
@@ -53,17 +59,14 @@ bool AnalysisServiceSettingsBase::TryParseServiceProviderData(
     const ServiceProviderConfig& service_provider_config) {
   // The service provider identifier should always be there, and it should match
   // an existing provider.
-  const std::string* service_provider_name =
-      settings_dict.FindString(kKeyServiceProvider);
-  if (!service_provider_name) {
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view service_provider_name,
+                   settings_dict.FindStr(kKeyServiceProvider), false);
 
-  return SetServiceProvider(*service_provider_name, service_provider_config);
+  return SetServiceProvider(service_provider_name, service_provider_config);
 }
 
 bool AnalysisServiceSettingsBase::SetServiceProvider(
-    const std::string& service_provider_name,
+    std::string_view service_provider_name,
     const ServiceProviderConfig& config) {
   service_provider_name_ = service_provider_name;
   if (auto it = config.find(service_provider_name_); it != config.end()) {
@@ -113,9 +116,7 @@ void AnalysisServiceSettingsBase::ParseBlockSettings(
           : BlockUntilVerdict::kNoBlock;
   // If fail-closed settings can't be found, the browser defaults to fail open
   // to handle backward compatibility.
-  const std::string* default_action_ptr =
-      settings_dict.FindString(kKeyDefaultAction);
-  default_action_ = default_action_ptr && *default_action_ptr == "block"
+  default_action_ = settings_dict.FindStr(kKeyDefaultAction) == "block"
                         ? DefaultAction::kBlock
                         : DefaultAction::kAllow;
 
@@ -146,25 +147,27 @@ void AnalysisServiceSettingsBase::ParseCustomMessages(
     // the server may start sending one message per language/tag pair. If this
     // is the case, this code should be changed to match the language to
     // Chrome's UI language.
-    const std::string* tag = dict.FindString(kKeyCustomMessagesTag);
+    std::optional<std::string_view> tag = dict.FindStr(kKeyCustomMessagesTag);
     if (!tag) {
       continue;
     }
 
     CustomMessageData data;
 
-    const std::string* message = dict.FindString(kKeyCustomMessagesMessage);
     // This string originates as a protobuf string on the server, which are
     // utf8 and it's used in the UI where it needs to be encoded as utf16. Do
     // the conversion now, otherwise code down the line may not be able to
     // determine if the std::string is ASCII or UTF8 before passing it to the
     // UI.
-    data.message = base::UTF8ToUTF16(message ? *message : "");
+    data.message =
+        base::UTF8ToUTF16(dict.FindStr(kKeyCustomMessagesMessage).value_or(""));
 
-    const std::string* url = dict.FindString(kKeyCustomMessagesLearnMoreUrl);
-    data.learn_more_url = url ? GURL(*url) : GURL();
+    if (std::optional<std::string_view> url =
+            dict.FindStr(kKeyCustomMessagesLearnMoreUrl)) {
+      data.learn_more_url = GURL(*url);
+    }
 
-    tags_[*tag].custom_message = std::move(data);
+    tags_[std::string(*tag)].custom_message = std::move(data);
   }
 }
 
@@ -177,7 +180,7 @@ void AnalysisServiceSettingsBase::ParseJustificationTags(
   }
 
   for (const base::Value& tag : *require_justification_tags) {
-    tags_[tag.GetString()].requires_justification = true;
+    tags_[std::string(tag.GetStr())].requires_justification = true;
   }
 }
 
@@ -201,8 +204,8 @@ void AnalysisServiceSettingsBase::AddUrlPatternSettings(
   for (const base::Value& tag : *tags) {
     if (tag.is_string()) {
       for (const auto& supported_tag : analysis_config_->supported_tags) {
-        if (tag.GetString() == supported_tag.name) {
-          setting.tags.insert(tag.GetString());
+        if (tag.GetStr() == supported_tag.name) {
+          setting.tags.emplace(tag.GetStr());
         }
       }
     }
@@ -295,7 +298,7 @@ void AnalysisServiceSettingsBase::ParseVerificationSignatures(
 
   for (auto& v : *signatures) {
     if (v.is_string()) {
-      verification_signatures_.push_back(v.GetString());
+      verification_signatures_.emplace_back(v.GetStr());
     }
   }
 }

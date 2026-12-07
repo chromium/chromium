@@ -134,26 +134,22 @@ std::string UploadCardRequest::GetRequestContent() {
 }
 
 void UploadCardRequest::ParseResponse(const base::DictValue& response) {
-  const std::string* response_instrument_id =
-      response.FindString("instrument_id");
-  if (response_instrument_id) {
+  if (std::optional<std::string_view> response_instrument_id =
+          response.FindStr("instrument_id")) {
     int64_t instrument_id;
-    if (base::StringToInt64(std::string_view(*response_instrument_id),
-                            &instrument_id)) {
+    if (base::StringToInt64(*response_instrument_id, &instrument_id)) {
       upload_card_response_details_.instrument_id = instrument_id;
     }
   }
 
-  const std::string* card_art_url = response.FindString("card_art_url");
   upload_card_response_details_.card_art_url =
-      card_art_url ? GURL(*card_art_url) : GURL();
+      GURL(response.FindStr("card_art_url").value_or(""));
 
   const auto* virtual_card_metadata =
       response.FindDict("virtual_card_metadata");
   if (virtual_card_metadata) {
-    const std::string* virtual_card_enrollment_status =
-        virtual_card_metadata->FindString("status");
-    if (virtual_card_enrollment_status) {
+    if (std::optional<std::string_view> virtual_card_enrollment_status =
+            virtual_card_metadata->FindStr("status")) {
       if (*virtual_card_enrollment_status == "ENROLLED") {
         upload_card_response_details_.virtual_card_enrollment_state =
             CreditCard::VirtualCardEnrollmentState::kEnrolled;
@@ -191,10 +187,8 @@ void UploadCardRequest::ParseResponse(const base::DictValue& response) {
               /*escape_apostrophes=*/true);
         }
 
-        const auto* context_token =
-            virtual_card_enrollment_data->FindString("context_token");
         get_details_for_enrollment_response_details.vcn_context_token =
-            context_token ? *context_token : std::string();
+            virtual_card_enrollment_data->FindStr("context_token").value_or("");
 
         upload_card_response_details_
             .get_details_for_enrollment_response_details =

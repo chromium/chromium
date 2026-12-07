@@ -82,8 +82,7 @@ base::DictValue CreateDummyContentSettingValue(
 // Given the JSON dictionary representing the "setting" stored under a content
 // setting exception value, returns the tag.
 std::string GetTagFromDummyContentSetting(const base::DictValue& setting) {
-  const std::string* tag = setting.FindString(kTagKey);
-  return tag ? *tag : std::string();
+  return std::string(setting.FindStr(kTagKey).value_or(""));
 }
 
 // Given the JSON dictionary representing a content setting exception value,

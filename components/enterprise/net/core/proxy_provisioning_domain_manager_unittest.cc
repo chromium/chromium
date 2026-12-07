@@ -5,6 +5,7 @@
 #include "components/enterprise/net/core/proxy_provisioning_domain_manager.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/strings/stringprintf.h"
@@ -368,10 +369,10 @@ TEST_F(ProxyProvisioningDomainManagerTest, ToDictContainsDetailedContent) {
   base::DictValue debug_info_initial = manager->ToDict();
   const base::DictValue* policy_dict = debug_info_initial.FindDict("policy");
   ASSERT_NE(nullptr, policy_dict);
-  EXPECT_EQ(kTestDomain, *policy_dict->FindString("pvd_id"));
+  EXPECT_EQ(kTestDomain, policy_dict->FindStr("pvd_id"));
   ASSERT_NE(nullptr, policy_dict->FindDict("auth_config"));
   EXPECT_EQ("profile_bearer_token",
-            *policy_dict->FindDict("auth_config")->FindString("type"));
+            policy_dict->FindDict("auth_config")->FindStr("type"));
 
   const base::ListValue* extra_headers_list =
       policy_dict->FindList("extra_headers");
@@ -396,7 +397,7 @@ TEST_F(ProxyProvisioningDomainManagerTest, ToDictContainsDetailedContent) {
   const base::DictValue* initial_config_dict =
       debug_info_initial.FindDict("fetched_config");
   ASSERT_NE(nullptr, initial_config_dict);
-  EXPECT_EQ("RefreshNeeded", *initial_config_dict->FindString("state"));
+  EXPECT_EQ("RefreshNeeded", initial_config_dict->FindStr("state"));
 
   // Start refresh and complete successfully.
   auto manager_http =
@@ -417,8 +418,8 @@ TEST_F(ProxyProvisioningDomainManagerTest, ToDictContainsDetailedContent) {
   const base::DictValue* fetched_config_dict =
       debug_info.FindDict("fetched_config");
   ASSERT_NE(nullptr, fetched_config_dict);
-  EXPECT_EQ(kTestDomain, *fetched_config_dict->FindString("identifier"));
-  EXPECT_EQ("Valid", *fetched_config_dict->FindString("state"));
+  EXPECT_EQ(kTestDomain, fetched_config_dict->FindStr("identifier"));
+  EXPECT_EQ("Valid", fetched_config_dict->FindStr("state"));
 
   const base::ListValue* proxies = fetched_config_dict->FindList("proxies");
   ASSERT_NE(nullptr, proxies);
@@ -452,12 +453,10 @@ TEST_F(ProxyProvisioningDomainManagerTest,
     EXPECT_EQ(net::OK, manager->last_failure()->fetch_error->net_error);
     EXPECT_EQ(status_code, manager->last_failure()->fetch_error->response_code);
     base::DictValue dict_info = manager->ToDict();
-    const std::string* reason_str =
-        dict_info.FindStringByDottedPath("last_failure.failure_reason");
-    ASSERT_NE(nullptr, reason_str);
-    EXPECT_EQ("HttpError", *reason_str);
-    EXPECT_EQ(nullptr,
-              dict_info.FindStringByDottedPath("last_failure.net_error"));
+    EXPECT_EQ("HttpError",
+              dict_info.FindStrByDottedPath("last_failure.failure_reason"));
+    EXPECT_EQ(dict_info.FindStrByDottedPath("last_failure.net_error"),
+              std::nullopt);
     EXPECT_EQ(status_code,
               dict_info.FindIntByDottedPath("last_failure.http_response_code"));
   }
@@ -481,10 +480,8 @@ TEST_F(ProxyProvisioningDomainManagerTest,
     EXPECT_FALSE(
         manager->last_failure()->fetch_error->response_code.has_value());
     base::DictValue dict_info = manager->ToDict();
-    const std::string* net_error_str =
-        dict_info.FindStringByDottedPath("last_failure.net_error");
-    ASSERT_NE(nullptr, net_error_str);
-    EXPECT_EQ("ERR_INTERNET_DISCONNECTED", *net_error_str);
+    EXPECT_EQ("ERR_INTERNET_DISCONNECTED",
+              dict_info.FindStrByDottedPath("last_failure.net_error"));
   }
 
   // Test blocked transient error case with auth token fetch without primary
@@ -506,16 +503,12 @@ TEST_F(ProxyProvisioningDomainManagerTest,
               manager->last_failure()->fetch_error->token_fetch_error);
     EXPECT_EQ(net::OK, manager->last_failure()->fetch_error->net_error);
     base::DictValue dict_info = manager->ToDict();
-    const std::string* reason_str =
-        dict_info.FindStringByDottedPath("last_failure.failure_reason");
-    ASSERT_NE(nullptr, reason_str);
-    EXPECT_EQ("TokenFetchError", *reason_str);
-    const std::string* token_error_str =
-        dict_info.FindStringByDottedPath("last_failure.token_fetch_error");
-    ASSERT_NE(nullptr, token_error_str);
-    EXPECT_EQ("no_primary_account", *token_error_str);
-    EXPECT_EQ(nullptr,
-              dict_info.FindStringByDottedPath("last_failure.net_error"));
+    EXPECT_EQ("TokenFetchError",
+              dict_info.FindStrByDottedPath("last_failure.failure_reason"));
+    EXPECT_EQ("no_primary_account",
+              dict_info.FindStrByDottedPath("last_failure.token_fetch_error"));
+    EXPECT_EQ(dict_info.FindStrByDottedPath("last_failure.net_error"),
+              std::nullopt);
   }
 
   // Test blocked error case with certificate error.
@@ -537,10 +530,8 @@ TEST_F(ProxyProvisioningDomainManagerTest,
     EXPECT_FALSE(
         manager->last_failure()->fetch_error->response_code.has_value());
     base::DictValue dict_info = manager->ToDict();
-    const std::string* net_error_str =
-        dict_info.FindStringByDottedPath("last_failure.net_error");
-    ASSERT_NE(nullptr, net_error_str);
-    EXPECT_EQ("ERR_CERT_COMMON_NAME_INVALID", *net_error_str);
+    EXPECT_EQ("ERR_CERT_COMMON_NAME_INVALID",
+              dict_info.FindStrByDottedPath("last_failure.net_error"));
   }
 
   // Test permanent error case with invalid URL net error.
@@ -562,10 +553,8 @@ TEST_F(ProxyProvisioningDomainManagerTest,
     EXPECT_FALSE(
         manager->last_failure()->fetch_error->response_code.has_value());
     base::DictValue dict_info = manager->ToDict();
-    const std::string* net_error_str =
-        dict_info.FindStringByDottedPath("last_failure.net_error");
-    ASSERT_NE(nullptr, net_error_str);
-    EXPECT_EQ("ERR_INVALID_URL", *net_error_str);
+    EXPECT_EQ("ERR_INVALID_URL",
+              dict_info.FindStrByDottedPath("last_failure.net_error"));
   }
 
   // Test transient error case with HTTP 429 Too Many Requests.
@@ -650,10 +639,8 @@ TEST_F(ProxyProvisioningDomainManagerTest,
     EXPECT_FALSE(
         manager->last_failure()->fetch_error->response_code.has_value());
     base::DictValue dict_info = manager->ToDict();
-    const std::string* reason_str =
-        dict_info.FindStringByDottedPath("last_failure.failure_reason");
-    ASSERT_NE(nullptr, reason_str);
-    EXPECT_EQ("ParseError", *reason_str);
+    EXPECT_EQ("ParseError",
+              dict_info.FindStrByDottedPath("last_failure.failure_reason"));
   }
 }
 
@@ -784,14 +771,10 @@ TEST_F(ProxyProvisioningDomainManagerTest, HandlesMalformedPolicyDict) {
   EXPECT_EQ(0u, manager->fetched_config().routing_rules.size());
 
   base::DictValue dict_info = manager->ToDict();
-  const std::string* state_str =
-      dict_info.FindStringByDottedPath("fetched_config.state");
-  ASSERT_NE(nullptr, state_str);
-  EXPECT_EQ("FailedPermanent", *state_str);
-  const std::string* reason_str =
-      dict_info.FindStringByDottedPath("last_failure.failure_reason");
-  ASSERT_NE(nullptr, reason_str);
-  EXPECT_EQ("InvalidPolicy", *reason_str);
+  EXPECT_EQ("FailedPermanent",
+            dict_info.FindStrByDottedPath("fetched_config.state"));
+  EXPECT_EQ("InvalidPolicy",
+            dict_info.FindStrByDottedPath("last_failure.failure_reason"));
 }
 
 TEST_F(ProxyProvisioningDomainManagerTest, HandlesNonDictPolicyValue) {
@@ -817,14 +800,10 @@ TEST_F(ProxyProvisioningDomainManagerTest, HandlesNonDictPolicyValue) {
   EXPECT_EQ(0, test_url_loader_factory_.NumPending());
 
   base::DictValue dict_info = manager->ToDict();
-  const std::string* state_str =
-      dict_info.FindStringByDottedPath("fetched_config.state");
-  ASSERT_NE(nullptr, state_str);
-  EXPECT_EQ("FailedPermanent", *state_str);
-  const std::string* reason_str =
-      dict_info.FindStringByDottedPath("last_failure.failure_reason");
-  ASSERT_NE(nullptr, reason_str);
-  EXPECT_EQ("InvalidPolicy", *reason_str);
+  EXPECT_EQ("FailedPermanent",
+            dict_info.FindStrByDottedPath("fetched_config.state"));
+  EXPECT_EQ("InvalidPolicy",
+            dict_info.FindStrByDottedPath("last_failure.failure_reason"));
 }
 
 TEST_F(ProxyProvisioningDomainManagerTest,
@@ -1203,8 +1182,8 @@ TEST_F(ProxyProvisioningDomainManagerTest, EmitsPolicyLogsForErrors) {
   std::vector<std::string> messages;
   for (const auto& entry : logs) {
     ASSERT_TRUE(entry.is_dict());
-    EXPECT_EQ("Enterprise Proxy", *entry.GetDict().FindString("logSource"));
-    messages.push_back(*entry.GetDict().FindString("message"));
+    EXPECT_EQ("Enterprise Proxy", entry.GetDict().FindStr("logSource"));
+    messages.emplace_back(*entry.GetDict().FindStr("message"));
   }
 
   EXPECT_THAT(
