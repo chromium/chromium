@@ -91,8 +91,14 @@ source_set("browser_tests") {
     "//chrome/browser/ash/app_list/test:test_support",
     "//chrome/browser/ash/crostini:test_support",
     "//chrome/browser/ash/guest_os",
+    "//chrome/browser/ash/system_web_apps",
     "//chrome/browser/ui/ash/system_web_apps",
+    "//chrome/test/base:in_process_browser_test",
+    "//chromeos/ash/components/browser_delegate",
+    "//chromeos/ash/components/dbus",
+    "//chromeos/ash/components/dbus/concierge",
     "//components/exo:test_support",
+    "//content/test:test_support",
     "//ui/chromeos",
   ]
 }

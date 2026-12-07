@@ -330,9 +330,9 @@ source_set("unit_tests") {
     "//chrome/browser/web_applications",
     "//chrome/browser/web_applications:web_applications_test_support",
     "//chrome/common:constants",
-    "//chrome/test:test_support",
     "//chrome/test/base:browser_with_test_window_test",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/login/login_state",
     "//chromeos/ash/components/network:test_support",
     "//chromeos/ash/components/policy/device_local_account",
@@ -365,6 +365,7 @@ source_set("unit_tests") {
     "//chrome/browser/ash/app_mode/metrics:unit_tests",
     "//chrome/browser/ash/app_mode/watchdog:unit_tests",
     "//chrome/browser/ash/app_mode/web_app:unit_tests",
+    "//chrome/browser/extensions:test_support",
   ]
 }
 
@@ -415,7 +416,9 @@ source_set("browser_tests") {
     "//chrome/browser/web_applications",
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:mixin_based_in_process_browser_test",
+    "//chrome/test/base:ui_test_utils",
     "//chromeos/ash/components/browser_delegate",
     "//chromeos/ash/components/cryptohome",
     "//chromeos/ash/components/dbus/cryptohome:cryptohome_proto",
@@ -441,5 +444,8 @@ source_set("browser_tests") {
     "//chrome/browser/ash/app_mode/auto_sleep:browser_tests",
     "//chrome/browser/ash/app_mode/test:browser_tests",
     "//chrome/browser/ash/app_mode/web_app:browser_tests",
+    "//chromeos/ash/components/network:test_support",
+    "//components/guest_view/browser",
+    "//components/guest_view/browser:test_support",
   ]
 }

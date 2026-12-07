@@ -48,16 +48,24 @@ source_set("unit_tests") {
   sources = [ "kiosk_arcvm_app_service_unittest.cc" ]
   deps = [
     ":arcvm_app",
+    "//ash:test_support",
     "//base",
     "//chrome/browser/ash/app_list/arc:test_support",
+    "//chrome/browser/ash/app_mode",
     "//chrome/browser/ash/arc/policy",
     "//chrome/browser/ash/ownership",
-    "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/dbus/beam",
+    "//chromeos/ash/components/install_attributes:test_support",
     "//chromeos/ash/components/network:test_support",
+    "//chromeos/ash/components/settings",
     "//chromeos/ash/experiences/arc:arc_test_support",
+    "//chromeos/ash/experiences/arc/session",
+    "//chromeos/ash/experiences/arc/session:arc_base_enums",
+    "//components/exo",
+    "//services/data_decoder/public/cpp:test_support",
     "//testing/gtest",
   ]
 }
