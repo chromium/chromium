@@ -105,8 +105,12 @@ protocol::Response InspectorAuditsAgent::getEncodedResponse(
     std::optional<protocol::Binary>* out_body,
     int* out_original_size,
     int* out_encoded_size) {
-  DCHECK(encoding == encoding_enum::Jpeg || encoding == encoding_enum::Png ||
-         encoding == encoding_enum::Webp);
+  // The protocol layer does not validate enum strings, so `encoding` can be
+  // any string sent by the client.
+  if (encoding != encoding_enum::Jpeg && encoding != encoding_enum::Png &&
+      encoding != encoding_enum::Webp) {
+    return protocol::Response::InvalidParams("Invalid encoding");
+  }
 
   String body;
   bool is_base64_encoded;

@@ -1,0 +1,6 @@
+Tests that Audits.getEncodedResponse rejects an invalid encoding.
+{
+    code : -32602
+    message : Invalid encoding
+}
+
