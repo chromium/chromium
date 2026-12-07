@@ -405,7 +405,7 @@ final class SigninButtonMediator
                                 mSigninCoordinator,
                                 mSigninAndHistorySyncActivityLauncher);
             }
-            mAccountMenuCoordinator.show((ListMenuButton) view);
+            mAccountMenuCoordinator.toggleVisibility((ListMenuButton) view);
             return;
         }
 

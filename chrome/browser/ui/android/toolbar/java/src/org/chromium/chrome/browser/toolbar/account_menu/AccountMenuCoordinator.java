@@ -135,8 +135,11 @@ public class AccountMenuCoordinator {
                         this::dismiss);
     }
 
-    /** Shows the account menu popup anchored to the provided signin button view. */
-    public void show(ListMenuButton anchorView) {
+    /**
+     * Shows the account menu popup anchored to the provided signin button view, or dismisses it if
+     * it is already showing.
+     */
+    public void toggleVisibility(ListMenuButton anchorView) {
         if (mPopupWindow != null && mPopupWindow.isShowing()) {
             dismiss();
             return;
@@ -155,18 +158,17 @@ public class AccountMenuCoordinator {
         anchorView.setIsPressed(true);
     }
 
-    /** Dismisses the popup window if it is currently showing. */
-    public void dismiss() {
-        if (mPopupWindow != null && mPopupWindow.isShowing()) {
-            mPopupWindow.dismiss();
-        }
-    }
-
     /** Destroys and cleans up the account menu coordinator. */
     public void destroy() {
         dismiss();
         mMediator.destroy();
         mAdapter.destroy();
+    }
+
+    private void dismiss() {
+        if (mPopupWindow != null && mPopupWindow.isShowing()) {
+            mPopupWindow.dismiss();
+        }
     }
 
     private AnchoredPopupWindow createPopupWindow(ListMenuButton anchorView) {
