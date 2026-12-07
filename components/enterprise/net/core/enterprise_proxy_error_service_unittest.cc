@@ -120,7 +120,7 @@ class EnterpriseProxyErrorServiceTest : public testing::Test {
 
     proxy_service_ = std::make_unique<EnterpriseProxyService>(
         &pref_service_, auth_service_.get(), std::move(callback),
-        &profile_id_service_, net::NetLog::Get());
+        net::NetLog::Get());
 
     scoped_allowed_domains_ =
         std::make_unique<ScopedExtraAllowedDomainsForTesting>(

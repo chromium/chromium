@@ -4,7 +4,6 @@
 
 #include "chrome/browser/enterprise/net/enterprise_proxy_service_factory.h"
 
-#include "chrome/browser/enterprise/identifiers/profile_id_service_factory.h"
 #include "chrome/browser/enterprise/net/enterprise_network_auth_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -40,7 +39,6 @@ EnterpriseProxyServiceFactory::EnterpriseProxyServiceFactory()
               .Build()) {
   DependsOn(IdentityManagerFactory::GetInstance());
   DependsOn(EnterpriseNetworkAuthServiceFactory::GetInstance());
-  DependsOn(enterprise::ProfileIdServiceFactory::GetInstance());
 }
 
 EnterpriseProxyServiceFactory::~EnterpriseProxyServiceFactory() = default;
@@ -68,7 +66,6 @@ EnterpriseProxyServiceFactory::BuildServiceInstanceForBrowserContext(
       profile);
   return std::make_unique<enterprise_net::EnterpriseProxyService>(
       profile->GetPrefs(), auth_service, std::move(url_loader_factory_callback),
-      enterprise::ProfileIdServiceFactory::GetForProfile(profile),
       net::NetLog::Get());
 }
 

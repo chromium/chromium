@@ -43,10 +43,6 @@ namespace network {
 class SharedURLLoaderFactory;
 }  // namespace network
 
-namespace enterprise {
-class ProfileIdService;
-}  // namespace enterprise
-
 namespace enterprise_net {
 
 // State-machine service responsible for managing multiple
@@ -145,7 +141,6 @@ class EnterpriseProxyService
       PrefService* pref_service,
       EnterpriseNetworkAuthService* auth_service,
       GetURLLoaderFactoryCallback url_loader_factory_callback,
-      enterprise::ProfileIdService* profile_id_service = nullptr,
       net::NetLog* net_log = nullptr,
       std::optional<std::string> user_agent = std::nullopt);
 
@@ -291,8 +286,6 @@ class EnterpriseProxyService
   // SharedURLLoaderFactory pointer because Profile StoragePartition
   // initialization may not be ready at KeyedService creation time.
   GetURLLoaderFactoryCallback url_loader_factory_callback_;
-
-  const raw_ptr<enterprise::ProfileIdService> profile_id_service_;
 
   // User agent embedded in proxy credentials. A valid header value when set.
   const std::optional<std::string> user_agent_;

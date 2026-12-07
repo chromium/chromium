@@ -19,13 +19,11 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/values.h"
-#include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
 #include "components/enterprise/net/core/features.h"
 #include "components/enterprise/net/core/prefs.h"
 #include "components/enterprise/net/core/proxy_provisioning_domain_manager.h"
 #include "components/enterprise/net/core/utils.h"
-#include "components/language/core/browser/pref_names.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -234,13 +232,11 @@ EnterpriseProxyService::EnterpriseProxyService(
     PrefService* pref_service,
     EnterpriseNetworkAuthService* auth_service,
     GetURLLoaderFactoryCallback url_loader_factory_callback,
-    enterprise::ProfileIdService* profile_id_service,
     net::NetLog* net_log,
     std::optional<std::string> user_agent)
     : pref_service_(pref_service),
       auth_service_(auth_service),
       url_loader_factory_callback_(std::move(url_loader_factory_callback)),
-      profile_id_service_(profile_id_service),
       user_agent_(std::move(user_agent)),
       net_log_(net::NetLogWithSource::Make(
           net_log,
@@ -702,23 +698,8 @@ void EnterpriseProxyService::NotifyObserversOfDestruction() {
 
 std::string EnterpriseProxyService::BuildBasicAuthUsername(
     const std::vector<ProxyExtraHeader>& proxy_headers) const {
-  std::string profile_id;
-  if (profile_id_service_) {
-    std::optional<std::string> pid = profile_id_service_->GetProfileId();
-    if (pid.has_value()) {
-      profile_id = *pid;
-    }
-  }
-  std::string accept_languages;
-  if (pref_service_ &&
-      pref_service_->FindPreference(language::prefs::kAcceptLanguages)) {
-    accept_languages =
-        pref_service_->GetString(language::prefs::kAcceptLanguages);
-  }
-
   net::HttpRequestHeaders resolved_proxy_headers =
-      ResolveExtraHeadersWithValues(proxy_headers, profile_id,
-                                    accept_languages);
+      auth_service_->ResolveExtraHeaders(proxy_headers);
   if (user_agent_.has_value()) {
     // Secure Gateway matches the key case-sensitively, and `SetHeader()` would
     // keep the casing of a PvD entry, so that entry is removed first.

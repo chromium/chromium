@@ -238,11 +238,7 @@ class EnterpriseProxyServiceTest : public testing::Test {
         "en-US", "picture_url");
   }
 
-  void CreateService(enterprise::ProfileIdService* profile_id_service = nullptr,
-                     net::NetLog* net_log = nullptr) {
-    if (!profile_id_service) {
-      profile_id_service = &profile_id_service_;
-    }
+  void CreateService(net::NetLog* net_log = nullptr) {
     if (!net_log) {
       net_log = net::NetLog::Get();
     }
@@ -253,8 +249,8 @@ class EnterpriseProxyServiceTest : public testing::Test {
         },
         base::Unretained(&test_url_loader_factory_));
     service_ = std::make_unique<EnterpriseProxyService>(
-        &pref_service_, auth_service_.get(), std::move(callback),
-        profile_id_service, net_log, user_agent_);
+        &pref_service_, auth_service_.get(), std::move(callback), net_log,
+        user_agent_);
   }
 
   void SetPolicyDomains(const std::vector<std::string>& domain_ids,
