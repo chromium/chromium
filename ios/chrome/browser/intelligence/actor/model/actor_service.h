@@ -107,7 +107,10 @@ class ActorService : public KeyedService {
   // `added_writable_mainframe_origins` are added to the task. If the user
   // paused the task since the last reply, it runs with a single
   // `mojom::ActionResultCode::kTaskPaused` result without executing the
-  // actions, once the task resumes.
+  // actions, once the task resumes. If the user pauses the task while the
+  // actions run, while waiting on the user, or while their page loads are
+  // awaited, it also runs with a single `kTaskPaused` result once the task
+  // resumes, dropping the results of actions that completed before the pause.
   // Unless the request is rejected or the task stops, `page_contexts` holds an
   // observation of the task's first live controlled WebState, if any, even if
   // an action failed.

@@ -95,8 +95,8 @@ ActorControlState ControlStateForTaskState(ActorTaskState task_state) {
   NOTREACHED();
 }
 
-// Posts `callback` with a single `code` result. Posted so that callers are
-// never re-entered from within `ActorTask::Act()` or `ActorTask::Stop()`.
+// Posts `callback` with a single `code` result, so that callers are never
+// re-entered.
 void PostActReply(ActCallback callback, mojom::ActionResultCode code) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), MakeActionResults(code)));
@@ -392,14 +392,11 @@ void ActorTask::Resume() {
     owes_pause_notice_ = false;
     if (auto* act_callback =
             std::get_if<ActCallback>(&held_operation->callback)) {
-      // Actions that completed before the pause keep their results.
-      std::vector<ActionResult> results =
-          std::move(held_operation->deferred_results)
-              .value_or(
-                  MakeActionResults(mojom::ActionResultCode::kTaskPaused));
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(std::move(*act_callback), std::move(results)));
+      // Like Desktop, the reply reports the pause instead of the results of
+      // actions that completed before it, as the user may have changed the
+      // page.
+      PostActReply(std::move(*act_callback),
+                   mojom::ActionResultCode::kTaskPaused);
     } else {
       PostInterruptReply(
           std::move(std::get<InterventionResultCallback<InterruptReply>>(
@@ -823,6 +820,9 @@ void ActorTask::CancelOngoingOperationAndReply() {
 void ActorTask::CancelOngoingOperation() {
   // Invalidate first so `CancelOngoingAndPendingActions` does not call back.
   InvalidateOperationAsyncWork();
+  if (active_operation_) {
+    active_operation_->deferred_results.reset();
+  }
   engine_->CancelOngoingAndPendingActions(
       ActorEngine::EngineResult::kCancelled);
   CancelWaitingOnUser();
@@ -1034,8 +1034,8 @@ void ActorTask::OnNavigationUserConfirmationResolved(
 
 void ActorTask::CancelPendingNavigationConfirmation() {
   CHECK(pending_navigation_confirmation_callback_);
-  // Like a declined confirmation, cancelling it blocks the navigation.
-  OnNavigationBlocked(mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  // Skip `OnNavigationBlocked()`; the engine is cancelled and results are
+  // dropped.
   std::move(pending_navigation_confirmation_callback_).Run(false);
 }
 

@@ -2200,7 +2200,8 @@ TEST_F(ActorTaskTest, ResumeIgnoredWhenNotPaused) {
 }
 
 // Tests that pausing while the reply waits for a page to load cancels the
-// wait, and that resuming replies with the results of the completed actions.
+// wait, and that resuming replies `kTaskPaused` instead of the results of the
+// completed actions.
 TEST_F(ActorTaskTest, PauseDuringDeferredActCompletionHoldsReply) {
   std::unique_ptr<web::FakeWebState> web_state =
       std::make_unique<web::FakeWebState>();
@@ -2223,7 +2224,8 @@ TEST_F(ActorTaskTest, PauseDuringDeferredActCompletionHoldsReply) {
 
   task_->Resume();
   ASSERT_EQ(1u, future.Get().size());
-  EXPECT_TRUE(future.Get()[0].tool_result.IsOk());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
+            future.Get()[0].tool_result.code());
 }
 
 // Tests that after a pause and resume without a pending request, the next
@@ -3565,12 +3567,11 @@ TEST_F(ActorTaskTest,
   FlushCurrentSequence();
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
 
-  // Resuming answers the paused `Act()` with the results of its completed
-  // actions, where the cancelled confirmation blocked the navigation, and
-  // allows a subsequent `Act()` to request navigation confirmation cleanly.
+  // Resuming answers the paused `Act()` with `kTaskPaused`, and allows a
+  // subsequent `Act()` to request navigation confirmation cleanly.
   task_->Resume();
   ASSERT_EQ(1u, first_act_future.Get().size());
-  EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
+  EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
             first_act_future.Get()[0].tool_result.code());
   ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
 

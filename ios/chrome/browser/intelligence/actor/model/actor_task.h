@@ -129,8 +129,9 @@ class ActorTask : public web::WebStateObserver,
   //   (`Act()` or `Interrupt()`) is pending;
   // - with a single `kTaskPaused` result, without executing the actions, if
   //   the user paused the task since the last reply. While the task is paused,
-  //   the reply waits until the user resumes it. Actions that completed before
-  //   the pause keep their results instead.
+  //   the reply waits until the user resumes it. A pause while the actions run,
+  //   while waiting on the user, or during the page load wait also replies
+  //   `kTaskPaused`, dropping the results of actions that completed before it.
   void Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
            const std::string& task_update,
            ActCallback callback);
@@ -151,9 +152,8 @@ class ActorTask : public web::WebStateObserver,
   void Pause();
 
   // Resumes the task paused by `Pause()`: answers the held operation, if any,
-  // with `kPausedAndResumed`, the results of actions that completed before the
-  // pause, or `kTaskPaused`, and transitions to `kReflecting`. No-op unless the
-  // task is in `kPausedByUser`.
+  // with `kPausedAndResumed` or `kTaskPaused`, and transitions to
+  // `kReflecting`. No-op unless the task is in `kPausedByUser`.
   void Resume();
 
   // Sets the intervention delegate for UI interaction.
@@ -252,9 +252,8 @@ class ActorTask : public web::WebStateObserver,
     std::variant<ActCallback, InterventionResultCallback<InterruptReply>>
         callback;
 
-    // Engine results of a completed `Act()`, held until its reply: while the
-    // task waits on the user, controlled WebStates to finish loading, or
-    // `Resume()`.
+    // Engine results of a completed `Act()`, held until its reply while the
+    // task waits on the user or controlled WebStates to finish loading.
     std::optional<std::vector<ActionResult>> deferred_results;
   };
 
@@ -291,8 +290,8 @@ class ActorTask : public web::WebStateObserver,
   void CancelOngoingOperationAndReply();
 
   // Cancels the engine work, page load wait and wait on the user of the pending
-  // operation. Its reply, and the engine results of completed actions, stay
-  // pending until `Resume()` or `CancelOngoingOperationAndReply()` answers it.
+  // operation. Its reply stays pending until `Resume()` or
+  // `CancelOngoingOperationAndReply()` answers it.
   void CancelOngoingOperation();
 
   // Called when the engine finishes executing the pending `Act()` actions.
