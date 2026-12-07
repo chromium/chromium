@@ -96,11 +96,68 @@ extension FirstRunActivityStep {
   }
 }
 
+// Concentric circular progress ring wrapping the Chrome mark for Compact
+// (`compactLeading`) and Minimal Dynamic Island presentations.
+struct FirstRunCircularProgressLogoView: View {
+  private static let ringDiameter: CGFloat = 22
+  private static let ringStrokeWidth: CGFloat = 2
+  private static let logoSize: CGFloat = 16
+  private static let ringRotationDegrees: Double = -90
+  private static let trackColor = Color("blue_100_color")
+  private static let fillColor = Color("blue_color")
+  private static let logoImageName = "widget_chrome_logo"
+
+  let progress: Double
+
+  var body: some View {
+    let ringInset = Self.ringStrokeWidth / 2
+
+    ZStack {
+      Circle()
+        .inset(by: ringInset)
+        .stroke(
+          Self.trackColor,
+          lineWidth: Self.ringStrokeWidth
+        )
+      Circle()
+        .inset(by: ringInset)
+        .trim(from: 0, to: progress)
+        .stroke(
+          Self.fillColor,
+          style: StrokeStyle(
+            lineWidth: Self.ringStrokeWidth,
+            lineCap: .round
+          )
+        )
+        .rotationEffect(.degrees(Self.ringRotationDegrees))
+      Image(Self.logoImageName)
+        .resizable()
+        .scaledToFit()
+        .frame(
+          width: Self.logoSize,
+          height: Self.logoSize
+        )
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+    .frame(
+      width: Self.ringDiameter,
+      height: Self.ringDiameter
+    )
+  }
+}
+
 // Shared full-width header + capsule progress view used by both the Lock Screen
 // banner and the expanded Dynamic Island.
 struct FirstRunLiveActivityContentView: View {
-  private static let activeOpacity: Double = 1.0
-  private static let staleOpacity: Double = 0.5
+  enum Presentation {
+    case lockScreen
+    case expandedDynamicIsland
+    case compactExpandedDynamicIsland
+  }
+
+  static let activeOpacity: Double = 1.0
+  static let staleOpacity: Double = 0.5
   private static let titleLineLimit = 2
   private static let subtitleLineLimit = 1
   private static let textMinimumScaleFactor: CGFloat = 0.85
@@ -109,10 +166,18 @@ struct FirstRunLiveActivityContentView: View {
   private static let titleTracking: CGFloat = -0.4
   private static let subtitleTracking: CGFloat = -0.33
   private static let bannerVerticalSpacing: CGFloat = 19
+  private static let expandedBannerVerticalSpacing: CGFloat = 14
+  private static let compactExpandedBannerVerticalSpacing: CGFloat = 10
   private static let headerHorizontalSpacing: CGFloat = 16
   private static let copyVerticalSpacing: CGFloat = 8
   private static let bannerArtworkSlotSize: CGFloat = 56
   private static let bannerArtworkBleedSize: CGFloat = 100
+  private static let expandedIslandArtworkHorizontalOffset: CGFloat = -2
+  // Asymmetric vs. LTR (-2pt): `.offset(x:)` is layout-direction-aware
+  // (negative shifts inward in RTL), and the unmirrored top-left confetti
+  // starburst needs 8pt of inward clearance from the RTL bezel.
+  private static let expandedIslandArtworkRTLHorizontalOffset: CGFloat = -8
+  private static let expandedIslandArtworkVerticalOffset: CGFloat = 2
   private static let progressBarHeight: CGFloat = 10
   private static let titleColor = Color("text_primary_color")
   private static let subtitleColor = Color("grey_700_color")
@@ -121,18 +186,31 @@ struct FirstRunLiveActivityContentView: View {
   private static let bannerLogoImageName = "first_run_live_activity_chrome_logo"
 
   let context: ActivityViewContext<FirstRunActivityAttributes>
+  var presentation: Presentation = .lockScreen
 
+  @Environment(\.layoutDirection) private var layoutDirection
   @ScaledMetric(relativeTo: .subheadline) private var subtitleFontSize: CGFloat =
     Self.defaultSubtitleFontSize
   @ScaledMetric(relativeTo: .title3) private var titleFontSize: CGFloat =
     Self.defaultTitleFontSize
 
   private var step: FirstRunActivityStep { context.state.currentStep }
+  private var isExpandedDynamicIsland: Bool { presentation != .lockScreen }
 
   var body: some View {
+    let verticalSpacing: CGFloat =
+      switch presentation {
+      case .lockScreen:
+        Self.bannerVerticalSpacing
+      case .expandedDynamicIsland:
+        Self.expandedBannerVerticalSpacing
+      case .compactExpandedDynamicIsland:
+        Self.compactExpandedBannerVerticalSpacing
+      }
+
     VStack(
       alignment: .leading,
-      spacing: Self.bannerVerticalSpacing
+      spacing: verticalSpacing
     ) {
       headerView
       progressBar(progress: step.progress)
@@ -147,7 +225,7 @@ struct FirstRunLiveActivityContentView: View {
 
   private var headerView: some View {
     HStack(
-      alignment: .center,
+      alignment: isExpandedDynamicIsland ? .top : .center,
       spacing: Self.headerHorizontalSpacing
     ) {
       VStack(
@@ -184,6 +262,15 @@ struct FirstRunLiveActivityContentView: View {
             .frame(
               width: Self.bannerArtworkBleedSize,
               height: Self.bannerArtworkBleedSize
+            )
+            .offset(
+              x: isExpandedDynamicIsland
+                ? (layoutDirection == .rightToLeft
+                  ? Self.expandedIslandArtworkRTLHorizontalOffset
+                  : Self.expandedIslandArtworkHorizontalOffset)
+                : 0,
+              y: isExpandedDynamicIsland
+                ? Self.expandedIslandArtworkVerticalOffset : 0
             )
             .allowsHitTesting(false)
         }
