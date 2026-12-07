@@ -334,6 +334,10 @@ class GraphBuilderCoreml {
       const mojom::DequantizeLinear& operation,
       std::vector<CoreML::Specification::MILSpec::Operation>& block);
   [[nodiscard]] base::expected<void, mojom::ErrorPtr>
+  AddOperationForDequantizeLinearSingleElementConst(
+      const mojom::DequantizeLinear& operation,
+      std::vector<CoreML::Specification::MILSpec::Operation>& block);
+  [[nodiscard]] base::expected<void, mojom::ErrorPtr>
   AddOperationForDequantizeLinearEmulate(
       const mojom::DequantizeLinear& operation,
       std::vector<CoreML::Specification::MILSpec::Operation>& block);

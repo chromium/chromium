@@ -845,6 +845,40 @@ CoreML::Specification::MILSpec::Value CreateConstantImmediateValue(
   }
 }
 
+int32_t ReadSingleQuantizedElement(OperandDataType data_type,
+                                   base::span<const uint8_t> bytes) {
+  CHECK_EQ(bytes.size(), 1u);
+  // WebNN packs 4-bit integers two elements per byte in little-endian nibble
+  // order (element 0 in the low 4 bits, element 1 in the high 4 bits), so a
+  // single-element tensor occupies the low nibble (`0x0F`) and ignores the
+  // upper 4 padding bits.
+  constexpr uint8_t kLowNibbleMask = 0x0F;
+  switch (data_type) {
+    case OperandDataType::kUint8:
+      return static_cast<int32_t>(bytes[0]);
+    case OperandDataType::kInt8:
+      return static_cast<int32_t>(static_cast<int8_t>(bytes[0]));
+    case OperandDataType::kUint4:
+      return static_cast<int32_t>(bytes[0] & kLowNibbleMask);
+    case OperandDataType::kInt4: {
+      // `int4` uses 4-bit two's complement (`[-8, 7]`). Bit 3 (`0x08`) is the
+      // sign bit; when set (`[8, 15]`), subtract 2^4 (16) to sign-extend to
+      // `[-8, -1]`.
+      constexpr uint8_t kInt4SignBit = 0x08;
+      const uint8_t nibble = bytes[0] & kLowNibbleMask;
+      return (nibble & kInt4SignBit) ? static_cast<int32_t>(nibble) - 16
+                                     : static_cast<int32_t>(nibble);
+    }
+    case OperandDataType::kFloat32:
+    case OperandDataType::kFloat16:
+    case OperandDataType::kInt32:
+    case OperandDataType::kUint32:
+    case OperandDataType::kInt64:
+    case OperandDataType::kUint64:
+      NOTREACHED();
+  }
+}
+
 CoreML::Specification::MILSpec::Value CreateConstantFileValue(
     CoreML::Specification::MILSpec::DataType mil_data_type,
     base::span<const uint32_t> dimensions,
@@ -2476,34 +2510,52 @@ GraphBuilderCoreml::AddOperationForDequantizeLinear(
             .Has(scale_operand_data_type));
   CHECK(context_properties_.data_type_limits.dequantize_linear_input.data_types
             .Has(zero_point_operand_data_type));
-
-  if (input_operand_data_type == OperandDataType::kInt32) {
-    return AddOperationForDequantizeLinearEmulate(operation, block);
-  }
-
-  if (!constant_operands_->contains(operation.zero_point_operand_id) ||
-      !constant_operands_->contains(operation.scale_operand_id)) {
-    return AddOperationForDequantizeLinearEmulate(operation, block);
-  }
-
   CHECK_EQ(input_operand_info.mil_data_type,
            zero_point_operand_info.mil_data_type);
   CHECK_EQ(scale_operand_info.mil_data_type,
            GetOperandInfo(operation.output_operand_id).mil_data_type);
 
+  const bool is_constant_input =
+      constant_operands_->contains(operation.input_operand_id);
+  const bool is_constant_scale =
+      constant_operands_->contains(operation.scale_operand_id);
+  const bool is_constant_zero_point =
+      constant_operands_->contains(operation.zero_point_operand_id);
+
+  if (input_operand_data_type == OperandDataType::kInt4 ||
+      input_operand_data_type == OperandDataType::kUint4) {
+    if (!support_blockwise_dequantize_ || !is_constant_input ||
+        !is_constant_scale || !is_constant_zero_point) {
+      return NewNotSupportedError(
+          "Unsupported input to dequantizeLinear. 'input', 'scale', and "
+          "'zeroPoint' must be constant for int4/uint4 types.");
+    }
+  }
+
+  if (input_operand_data_type == OperandDataType::kInt32) {
+    return AddOperationForDequantizeLinearEmulate(operation, block);
+  }
+
+  if (!is_constant_zero_point || !is_constant_scale) {
+    return AddOperationForDequantizeLinearEmulate(operation, block);
+  }
+
+  // TODO(crbug.com/591861951): CoreML's libBNNS strips trailing size-1
+  // dimensions of `constexpr_blockwise_shift_scale` down to rank 0 for
+  // single-element constants (e.g. shapes `[]`, `[1]`, `[1, 1]`) and reads
+  // `dims[-1]` during model load, causing a stack overwrite or hang. Fold
+  // single-element constant `dequantizeLinear` directly into a `const` op
+  // instead.
+  if (is_constant_input && constant_operands_->at(operation.input_operand_id)
+                                   ->descriptor()
+                                   .NumberOfElements() == 1u) {
+    return AddOperationForDequantizeLinearSingleElementConst(operation, block);
+  }
+
   // TODO(crbug.com/338529226): Emulate unsupported paths when input is not
   // constant.
-  bool is_constant_input =
-      constant_operands_->contains(operation.input_operand_id);
-  if (support_blockwise_dequantize_) {
-    if (is_constant_input) {
-      return AddOperationForDequantizeLinearConstBlockwise(operation, block);
-    } else if (input_operand_data_type == OperandDataType::kInt4 ||
-               input_operand_data_type == OperandDataType::kUint4) {
-      return NewNotSupportedError(
-          "Unsupported input to dequantizeLinear. 'input' must be constant "
-          "for int4/uint4 types.");
-    }
+  if (support_blockwise_dequantize_ && is_constant_input) {
+    return AddOperationForDequantizeLinearConstBlockwise(operation, block);
   }
 
   // CoreML `dequantize` and `constexpr_affine_dequantize` only support scalar
@@ -2660,20 +2712,19 @@ GraphBuilderCoreml::AddOperationForDequantizeLinearConstBlockwise(
   CHECK(constant_operands_->contains(operation.input_operand_id));
   CHECK(constant_operands_->contains(operation.zero_point_operand_id));
   CHECK(constant_operands_->contains(operation.scale_operand_id));
+  CHECK_GT(constant_operands_->at(operation.input_operand_id)
+               ->descriptor()
+               .NumberOfElements(),
+           1u);
+  CHECK(!input_operand_info.dimensions.empty());
 
   CoreML::Specification::MILSpec::Operation* op = &block.emplace_back();
   op->set_type(kOpDequantizeLinearConstBlockwiseTypeName);
 
-  bool input_needs_reshape = input_operand_info.dimensions.empty();
-  std::vector<uint32_t> input_shape = input_operand_info.dimensions;
-  std::vector<uint32_t> scale_shape = scale_operand_info.dimensions;
+  base::span<const uint32_t> input_shape = input_operand_info.dimensions;
+  base::span<const uint32_t> scale_shape = scale_operand_info.dimensions;
   CHECK_EQ(input_shape.size(), scale_shape.size());
   CHECK(std::ranges::equal(scale_shape, zero_point_operand_info.dimensions));
-
-  if (input_needs_reshape) {
-    input_shape = {1};
-    scale_shape = {1};
-  }
 
   static constexpr char kParamOffset[] = "offset";
   RETURN_IF_ERROR(
@@ -2685,20 +2736,91 @@ GraphBuilderCoreml::AddOperationForDequantizeLinearConstBlockwise(
   RETURN_IF_ERROR(
       SetInputFromConstantOperand(*op->mutable_inputs(), kOpParamScale,
                                   operation.scale_operand_id, scale_shape));
-  if (input_needs_reshape) {
-    ASSIGN_OR_RETURN(
-        OperandId output_operand_id,
-        GenerateInternalOperandInfo(
-            GetOperandInfo(operation.output_operand_id).mil_data_type,
-            std::array<uint32_t, 1>{1}));
-    PopulateNamedValueType(output_operand_id, *op->add_outputs());
-    RETURN_IF_ERROR(AddOperationForReshape(output_operand_id,
-                                           operation.output_operand_id, block));
+  PopulateNamedValueType(operation.output_operand_id, *op->add_outputs());
 
-  } else {
-    PopulateNamedValueType(operation.output_operand_id, *op->add_outputs());
+  return base::ok();
+}
+
+[[nodiscard]] base::expected<void, mojom::ErrorPtr>
+GraphBuilderCoreml::AddOperationForDequantizeLinearSingleElementConst(
+    const mojom::DequantizeLinear& operation,
+    std::vector<CoreML::Specification::MILSpec::Operation>& block) {
+  const WebNNConstantOperand& input_constant =
+      *constant_operands_->at(operation.input_operand_id);
+  const WebNNConstantOperand& zero_point_constant =
+      *constant_operands_->at(operation.zero_point_operand_id);
+  const WebNNConstantOperand& scale_constant =
+      *constant_operands_->at(operation.scale_operand_id);
+
+  CHECK_EQ(input_constant.descriptor().NumberOfElements(), 1u);
+  CHECK_EQ(zero_point_constant.descriptor().NumberOfElements(), 1u);
+  CHECK_EQ(scale_constant.descriptor().NumberOfElements(), 1u);
+
+  const int32_t input_value = ReadSingleQuantizedElement(
+      input_constant.descriptor().data_type(), input_constant.ByteSpan());
+  const int32_t zero_point_value =
+      ReadSingleQuantizedElement(zero_point_constant.descriptor().data_type(),
+                                 zero_point_constant.ByteSpan());
+  const int32_t diff = input_value - zero_point_value;
+
+  const OperandInfo& output_operand_info =
+      GetOperandInfo(operation.output_operand_id);
+  CoreML::Specification::MILSpec::Value value;
+  switch (scale_constant.descriptor().data_type()) {
+    case OperandDataType::kFloat32: {
+      CHECK_EQ(scale_constant.ByteSpan().size(), sizeof(float));
+      const float scale =
+          base::FloatFromNativeEndian(scale_constant.ByteSpan().first<4u>());
+      const float result = static_cast<float>(diff) * scale;
+      value = CreateTensorImmediateValue<float>(output_operand_info.dimensions,
+                                                base::span_from_ref(result));
+      break;
+    }
+    case OperandDataType::kFloat16: {
+      CHECK_EQ(scale_constant.ByteSpan().size(), sizeof(Float16));
+      const float scale = fp16_ieee_to_fp32_value(
+          base::U16FromNativeEndian(scale_constant.ByteSpan().first<2u>()));
+      // `|diff| <= 255` (<= 8 mantissa bits) and `scale` is float16 (<= 11
+      // mantissa bits), so `diff * scale` is exact in float32 (24 mantissa
+      // bits) with a single rounding step back to float16.
+      const Float16 result = static_cast<Float16>(
+          fp16_ieee_from_fp32_value(static_cast<float>(diff) * scale));
+      value = CreateTensorImmediateValue<Float16>(
+          output_operand_info.dimensions, base::span_from_ref(result));
+      break;
+    }
+    case OperandDataType::kInt32:
+    case OperandDataType::kUint32:
+    case OperandDataType::kInt64:
+    case OperandDataType::kUint64:
+    case OperandDataType::kInt8:
+    case OperandDataType::kUint8:
+    case OperandDataType::kInt4:
+    case OperandDataType::kUint4:
+      NOTREACHED();
   }
 
+  // If the output is directly a graph output, emit the `const` as an internal
+  // operand and wrap it in `identity` so CoreML does not need to convert a
+  // constant tensor directly into an output buffer.
+  OperandId const_operand_id = operation.output_operand_id;
+  if (GetOperand(operation.output_operand_id).name.has_value()) {
+    ASSIGN_OR_RETURN(const_operand_id, GenerateInternalOperandInfo(
+                                           output_operand_info.mil_data_type,
+                                           output_operand_info.dimensions));
+  }
+
+  CoreML::Specification::MILSpec::Operation* op = main_block_->add_operations();
+  op->set_type(kOpConstTypeName);
+  (*op->mutable_attributes())["name"] =
+      CreateStringImmediateValue(GetOperandInfo(const_operand_id).coreml_name);
+  (*op->mutable_attributes())["val"] = std::move(value);
+  PopulateNamedValueType(const_operand_id, *op->add_outputs());
+
+  if (const_operand_id != operation.output_operand_id) {
+    return AddUnaryOperation(kOpIdentityTypeName, const_operand_id,
+                             operation.output_operand_id, block);
+  }
   return base::ok();
 }
 
