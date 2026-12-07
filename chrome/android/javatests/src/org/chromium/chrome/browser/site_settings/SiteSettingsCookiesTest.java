@@ -18,6 +18,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.eq;
@@ -54,7 +55,9 @@ import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -525,7 +528,6 @@ public class SiteSettingsCookiesTest {
     @Test
     @SmallTest
     @Feature({"Preferences"})
-    @DisabledTest(message = "https://crbug.com/40842614")
     public void testClearDomainCookies() throws Exception {
         final String url =
                 mActivityTestRule
@@ -543,9 +545,21 @@ public class SiteSettingsCookiesTest {
 
         SiteSettingsTestHelper.resetSite(WebsiteAddress.create("test.example.com"));
 
-        // Load the page again and ensure the cookie is gone.
+        // Load about:blank before reloading url so waitForTabPageLoaded waits for a fresh load.
+        mActivityTestRule.loadUrl("about:blank");
         mActivityTestRule.loadUrl(url);
-        Assert.assertEquals("\"\"", mActivityTestRule.runJavaScriptCodeInCurrentTab("getCookie()"));
+        // clearCookieData() runs GetAllCookies -> DeleteCanonicalCookie asynchronously over Mojo
+        // without a completion callback; poll until deletion propagates to the NetworkService.
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        Criteria.checkThat(
+                                mActivityTestRule.runJavaScriptCodeInCurrentTab("getCookie()"),
+                                is("\"\""));
+                    } catch (TimeoutException e) {
+                        throw new CriteriaNotSatisfiedException(e);
+                    }
+                });
     }
 
     /**
