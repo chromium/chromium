@@ -97,6 +97,13 @@ void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
     return;
   }
 
+  if (GetDocument().StatePreservingAtomicMoveInProgress()) {
+    // Keep the existing module-map association and pending client without
+    // refetching or firing another event.
+    SetSheet(sheet_.Get());
+    return;
+  }
+
   CancelPendingRequest();
   loaded_ = false;
 
