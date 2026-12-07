@@ -69,8 +69,6 @@ class WebUIBubbleDialogView : public views::WidgetObserver,
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
   void AddedToWidget() override;
   gfx::Rect GetBubbleBounds() override;
-  std::unique_ptr<views::FrameView> CreateFrameView(
-      views::Widget* widget) override;
   bool ShouldDescendIntoChildForEventHandling(
       gfx::NativeView child,
       const gfx::Point& location) override;

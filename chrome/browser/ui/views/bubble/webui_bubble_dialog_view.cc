@@ -17,6 +17,7 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/widget/widget.h"
@@ -157,6 +158,8 @@ void WebUIBubbleDialogView::AddedToWidget() {
   bubble_widget_observation_.Observe(widget);
   web_view_->holder()->SetNativeViewCornerRadii(
       gfx::RoundedCornersF(GetCornerRadius()));
+  GetBubbleFrameView()->set_non_client_hit_test_callback(base::BindRepeating(
+      &WebUIBubbleDialogView::NonClientHitTest, base::Unretained(this)));
 
 #if defined(USE_AURA)
   aura::Window* window = widget->GetNativeView();
@@ -179,16 +182,6 @@ gfx::Rect WebUIBubbleDialogView::GetBubbleBounds() {
     bubble_bounds.set_origin(widget->GetWindowBoundsInScreen().origin());
   }
   return bubble_bounds;
-}
-
-std::unique_ptr<views::FrameView> WebUIBubbleDialogView::CreateFrameView(
-    views::Widget* widget) {
-  // TODO(tluk): Improve the current pattern used to compose functionality on
-  // bubble frames and eliminate the need for static cast.
-  auto frame = BubbleDialogDelegateView::CreateFrameView(widget);
-  frame->set_non_client_hit_test_callback(base::BindRepeating(
-      &WebUIBubbleDialogView::NonClientHitTest, base::Unretained(this)));
-  return frame;
 }
 
 void WebUIBubbleDialogView::ShowUI() {
