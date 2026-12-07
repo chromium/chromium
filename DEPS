@@ -3211,7 +3211,7 @@ deps = {
       'packages': [
           {
               'package': 'chromium/third_party/turbine',
-              'version': '_xTbmictVpAQgRqjVZvdw8RzmS93tf3LoyopvkNv-ZkC',
+              'version': 'rVYAOENPSOqgPSL0zr82ri4bUBhqg64Usoo01qRyzPAC',
           },
       ],
       'condition': 'checkout_android and non_git_source',
