@@ -15,7 +15,11 @@ IpcAudioCapturer::IpcAudioCapturer(
     scoped_refptr<DesktopSessionProxy> desktop_session_proxy)
     : desktop_session_proxy_(desktop_session_proxy) {}
 
-IpcAudioCapturer::~IpcAudioCapturer() = default;
+IpcAudioCapturer::~IpcAudioCapturer() {
+  if (callback_) {
+    desktop_session_proxy_->SetAudioCapturer({});
+  }
+}
 
 bool IpcAudioCapturer::Start(const PacketCapturedCallback& callback) {
   DCHECK(callback_.is_null());

@@ -17,6 +17,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "ipc/ipc_channel_proxy.h"
@@ -28,6 +29,7 @@
 #include "remoting/base/errors.h"
 #include "remoting/base/source_location.h"
 #include "remoting/host/action_executor.h"
+#include "remoting/host/audio_capturer.h"
 #include "remoting/host/base/desktop_environment_options.h"
 #include "remoting/host/base/screen_resolution.h"
 #include "remoting/host/desktop_environment.h"
@@ -103,6 +105,16 @@ class NullUrlForwarderDesktopEnvironment : public FakeDesktopEnvironment {
       override {
     return nullptr;
   }
+};
+
+class MockAudioDesktopEnvironment : public NullUrlForwarderDesktopEnvironment {
+ public:
+  using NullUrlForwarderDesktopEnvironment::NullUrlForwarderDesktopEnvironment;
+
+  MOCK_METHOD(std::unique_ptr<AudioCapturer>,
+              CreateAudioCapturer,
+              (),
+              (override));
 };
 
 class NullActionExecutorDesktopEnvironment : public FakeDesktopEnvironment {
@@ -293,6 +305,71 @@ TEST_F(DesktopSessionAgentTest, StartDesktopSessionAgent) {
 
   ASSERT_TRUE(remote_received);
   ASSERT_TRUE(session_started);
+}
+
+TEST_F(DesktopSessionAgentTest, SetAudioCaptureEnabled) {
+  DesktopEnvironmentOptions options;
+  auto environment =
+      std::make_unique<MockAudioDesktopEnvironment>(task_runner_, options);
+  MockAudioDesktopEnvironment* env = environment.get();
+  auto factory = std::make_unique<NiceMock<MockDesktopEnvironmentFactory>>();
+  bool supports_audio = false;
+  ON_CALL(*factory, SupportsAudioCapture())
+      .WillByDefault(testing::ReturnPointee(&supports_audio));
+  EXPECT_CALL(*factory, Create(_, _, _, _))
+      .WillOnce(base::test::RunOnceCallback<3>(std::move(environment)));
+  auto delegate = std::make_unique<FakeDelegate>(std::move(factory));
+
+  FakeListener listener(base::DoNothing());
+  auto channel = IPC::ChannelProxy::Create(
+      agent_->Initialize(delegate->GetWeakPtr()), IPC::Channel::MODE_CLIENT,
+      &listener, task_runner_,
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  mojo::AssociatedRemote<mojom::DesktopSessionAgent> remote;
+  channel->GetRemoteAssociatedInterface(&remote);
+  base::test::TestFuture<void> interface_requested;
+  task_runner_->PostTask(FROM_HERE, interface_requested.GetCallback());
+  ASSERT_TRUE(interface_requested.Wait());
+  base::test::TestFuture<
+      mojo::PendingAssociatedRemote<mojom::DesktopSessionControl>>
+      started;
+  remote->Start("jid", ScreenResolution(), options, started.GetCallback());
+  mojo::AssociatedRemote<mojom::DesktopSessionControl> control(started.Take());
+
+  EXPECT_CALL(*env, CreateAudioCapturer()).Times(0);
+  control->SetAudioCaptureEnabled(true);
+  control.FlushForTesting();
+
+  // If the environment cannot create a capturer, the next enable can retry.
+  supports_audio = true;
+  EXPECT_CALL(*env, CreateAudioCapturer())
+      .WillOnce(Return(nullptr))
+      .WillOnce(Return(std::make_unique<FakeAudioCapturer>()));
+  control->SetAudioCaptureEnabled(true);
+  control->SetAudioCaptureEnabled(true);
+  control->SetAudioCaptureEnabled(true);
+  control.FlushForTesting();
+
+  control->SetAudioCaptureEnabled(false);
+  control->SetAudioCaptureEnabled(false);
+  control.FlushForTesting();
+  EXPECT_CALL(*env, CreateAudioCapturer())
+      .WillOnce(Return(std::make_unique<FakeAudioCapturer>()));
+  control->SetAudioCaptureEnabled(true);
+  control.FlushForTesting();
+
+  // A late enable after the delegate goes away must leave capture off.
+  delegate.reset();
+  EXPECT_CALL(*env, CreateAudioCapturer()).Times(0);
+  control->SetAudioCaptureEnabled(false);
+  control->SetAudioCaptureEnabled(true);
+  control.FlushForTesting();
+
+  control.reset();
+  remote.reset();
+  Shutdown();
+  channel.reset();
+  EXPECT_TRUE(shutdown_future_.Wait());
 }
 
 TEST_F(DesktopSessionAgentTest, CreateDesktopEnvironmentFails) {

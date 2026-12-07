@@ -321,16 +321,7 @@ void DesktopSessionAgent::OnClipboardEvent(
 
 void DesktopSessionAgent::ProcessAudioPacket(
     std::unique_ptr<AudioPacket> packet) {
-  // AudioPackets are received on the audio_capture task runner but must be sent
-  // over IPC on the same task_runner the mojo remote was bound on.
-  if (!caller_task_runner_->BelongsToCurrentThread()) {
-    DCHECK(audio_capture_task_runner_->BelongsToCurrentThread());
-    caller_task_runner_->PostTask(
-        FROM_HERE, base::BindOnce(&DesktopSessionAgent::ProcessAudioPacket,
-                                  this, std::move(packet)));
-    return;
-  }
-
+  DCHECK(caller_task_runner_->BelongsToCurrentThread());
   if (desktop_session_event_handler_) {
     desktop_session_event_handler_->OnAudioPacket(std::move(packet));
   }
@@ -401,10 +392,7 @@ void DesktopSessionAgent::Stop() {
     security_key_auth_handler_ = {};
     security_key_remotes_.clear();
 
-    // Stop the audio capturer.
-    audio_capture_task_runner_->PostTask(
-        FROM_HERE,
-        base::BindOnce(&DesktopSessionAgent::StopAudioCapturer, this));
+    audio_capturer_.Reset();
 
     // Stop the video capturers.
     video_capturers_.Clear();
@@ -530,19 +518,29 @@ void DesktopSessionAgent::SetVideoLayout(const protocol::VideoLayout& layout) {
   }
 }
 
-void DesktopSessionAgent::StartAudioCapturer() {
-  DCHECK(audio_capture_task_runner_->BelongsToCurrentThread());
+void DesktopSessionAgent::SetAudioCaptureEnabled(bool enabled) {
+  DCHECK(caller_task_runner_->BelongsToCurrentThread());
+  CHECK(started_);
 
-  if (audio_capturer_) {
-    audio_capturer_->Start(
-        base::BindRepeating(&DesktopSessionAgent::ProcessAudioPacket, this));
+  if (!enabled) {
+    audio_capturer_.Reset();
+    return;
   }
-}
+  if (audio_capturer_ || !delegate_ ||
+      !delegate_->desktop_environment_factory().SupportsAudioCapture()) {
+    return;
+  }
 
-void DesktopSessionAgent::StopAudioCapturer() {
-  DCHECK(audio_capture_task_runner_->BelongsToCurrentThread());
-
-  audio_capturer_.reset();
+  std::unique_ptr<AudioCapturer> capturer =
+      desktop_environment_->CreateAudioCapturer();
+  if (capturer) {
+    audio_capturer_.emplace(audio_capture_task_runner_, std::move(capturer));
+    audio_capturer_.AsyncCall(base::IgnoreResult(&AudioCapturer::Start))
+        .WithArgs(base::BindPostTask(
+            caller_task_runner_,
+            base::BindRepeating(&DesktopSessionAgent::ProcessAudioPacket,
+                                weak_factory_.GetWeakPtr())));
+  }
 }
 
 void DesktopSessionAgent::SetUpUrlForwarder() {
@@ -717,14 +715,6 @@ void DesktopSessionAgent::OnDesktopEnvironmentCreated(
   clipboard_adapter_ = std::make_unique<ClipboardAdapter>(this);
   input_injector_->Start(std::make_unique<protocol::ClipboardThreadProxy>(
       clipboard_adapter_->GetWeakPtr(), caller_task_runner_));
-
-  // Start the audio capturer.
-  if (delegate_->desktop_environment_factory().SupportsAudioCapture()) {
-    audio_capturer_ = desktop_environment_->CreateAudioCapturer();
-    audio_capture_task_runner_->PostTask(
-        FROM_HERE,
-        base::BindOnce(&DesktopSessionAgent::StartAudioCapturer, this));
-  }
 
   // Start the mouse cursor monitor.
   mouse_cursor_monitor_ = desktop_environment_->CreateMouseCursorMonitor();

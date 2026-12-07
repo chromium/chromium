@@ -161,6 +161,7 @@ class FakeDesktopSessionAgent : public mojom::DesktopSessionControl {
       SetAudioInjectorSampleInfoCallback callback) override {
     std::move(callback).Run(true);
   }
+  void SetAudioCaptureEnabled(bool enabled) override {}
 
   // Binds the pending DesktopSessionControl receiver to |receiver_|.
   void Bind(

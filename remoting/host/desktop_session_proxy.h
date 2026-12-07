@@ -125,10 +125,8 @@ class DesktopSessionProxy
   // the associated resources.
   void DetachFromDesktop();
 
-  // Registers `audio_capturer` to receive captured audio packets. This method
-  // is called on the audio sequence where `audio_capturer` is bound, and posts
-  // a task to `main_task_runner_` to record the capturer and the current
-  // sequence task runner.
+  // Called on the audio sequence. A registered source requests audio from
+  // each attached desktop until the source unregisters with a null pointer.
   void SetAudioCapturer(base::WeakPtr<IpcAudioCapturer> audio_capturer);
 
   // Stores |mouse_cursor_monitor| to be used to post mouse cursor changes.

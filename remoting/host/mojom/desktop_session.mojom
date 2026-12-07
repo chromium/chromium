@@ -553,6 +553,9 @@ interface DesktopSessionControl {
   // is false, audio data will no longer be written to the buffer until the
   // sample info changes again.
   SetAudioInjectorSampleInfo(AudioSampleInfo info) => (bool success);
+
+  // Starts or stops capturing host audio for the session owner.
+  SetAudioCaptureEnabled(bool enabled);
 };
 
 struct CreateVideoCapturerResult {

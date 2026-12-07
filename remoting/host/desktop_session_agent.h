@@ -135,6 +135,7 @@ class DesktopSessionAgent
              StartCallback callback) override;
 
   // mojom::DesktopSessionControl implementation.
+  void SetAudioCaptureEnabled(bool enabled) override;
   void CreateVideoCapturer(std::int64_t desktop_display_id,
                            CreateVideoCapturerCallback callback) override;
   void SetScreenResolution(const ScreenResolution& resolution,
@@ -190,12 +191,6 @@ class DesktopSessionAgent
   // Handles keyboard layout changes.
   void OnKeyboardLayoutChange(const protocol::KeyboardLayout& layout);
 
-  // Posted to |audio_capture_task_runner_| to start the audio capturer.
-  void StartAudioCapturer();
-
-  // Posted to |audio_capture_task_runner_| to stop the audio capturer.
-  void StopAudioCapturer();
-
  private:
   class ClipboardAdapter;
 
@@ -225,7 +220,7 @@ class DesktopSessionAgent
   scoped_refptr<AutoThreadTaskRunner> io_task_runner_;
 
   // Captures audio output.
-  std::unique_ptr<AudioCapturer> audio_capturer_;
+  base::SequenceBound<std::unique_ptr<AudioCapturer>> audio_capturer_;
 
   std::string client_jid_;
 
