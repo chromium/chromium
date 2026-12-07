@@ -34,6 +34,9 @@ void AddAutofillStringsForTesting(content::WebUIDataSource* html_source);
 void AddGeicStringsForTesting(content::WebUIDataSource* html_source,
                               Profile* profile);
 
+void AddGlicStringsForTesting(content::WebUIDataSource* html_source,
+                              Profile* profile);
+
 #if !BUILDFLAG(IS_CHROMEOS)
 std::string GetPeopleSignInPromptSecondaryWithAccountForTesting(
     Profile* profile);

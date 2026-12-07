@@ -77,11 +77,11 @@ export function getHtml(this: SettingsGlicWebActuationSectionElement) {
                   icon="settings-internal:arrow-selector-spark-new">
               </cr-icon>
 </if>
-              <div class="secondary">$i18n{glicWebActuationToggleWhenOn1}</div>
+              <div class="secondary">$i18n{webActuationToggleWhenOn1}</div>
             </li>
             <li>
               <cr-icon aria-hidden="true" icon="cr:check-circle"></cr-icon>
-              <div class="secondary">$i18n{glicWebActuationToggleWhenOn2}</div>
+              <div class="secondary">$i18n{webActuationToggleWhenOn2}</div>
             </li>
           </ul>
         </div>
@@ -98,7 +98,7 @@ export function getHtml(this: SettingsGlicWebActuationSectionElement) {
               </cr-icon>
 </if>
               <div class="secondary">
-                $i18n{glicWebActuationToggleConsider1}
+                $i18n{webActuationToggleConsider1}
               </div>
             </li>
             <li>

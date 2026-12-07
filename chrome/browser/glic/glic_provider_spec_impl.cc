@@ -21,6 +21,7 @@
 #include "chrome/browser/glic/gemini_enterprise/geic_sign_in_controller.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_url_allowlist.h"
 #include "chrome/browser/glic/glic_fre_store_impl.h"
+#include "chrome/browser/glic/glic_settings_util.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_feature.h"
@@ -403,6 +404,78 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
            geic::CanSwitchBetweenGeminiProvidersInSettings(&profile);
   }
 
+  int GetWebActuationStringId(WebActuationStringId key) const override {
+    switch (key) {
+      case WebActuationStringId::kSublabel:
+        return base::FeatureList::IsEnabled(
+                   features::kGlicSettingsA11yContextFix)
+                   ? IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL_V2
+                   : IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL;
+      case WebActuationStringId::kSublabelLearnMoreAriaLabel:
+        return IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_LEARN_MORE_ARIA_LABEL;
+      case WebActuationStringId::kWhenOn1:
+        return IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_WHEN_ON_1;
+      case WebActuationStringId::kWhenOn2:
+        return IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_WHEN_ON_2;
+      case WebActuationStringId::kConsider1:
+        return IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_1;
+      case WebActuationStringId::kConsider2:
+        return base::FeatureList::IsEnabled(
+                   features::kGlicSettingsA11yContextFix)
+                   ? IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2
+                   : IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2;
+    }
+
+    NOTREACHED();
+  }
+
+  GlicWebActuationOptionalSettings GetWebActuationOptionalSettings()
+      const override {
+    const bool use_a11y_fix =
+        base::FeatureList::IsEnabled(features::kGlicSettingsA11yContextFix);
+    GlicWebActuationOptionalSettings::Consider2Links consider_2_links{
+        .safely_url = features::kGlicWebActuationToggleConsiderSafelyURL.Get(),
+        .unexpected_results_url =
+            features::kGlicWebActuationToggleConsiderUnexpectedResultsURL.Get(),
+    };
+    if (use_a11y_fix) {
+      consider_2_links.aria_labels = {
+          .safely_id =
+              IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_SAFELY_ARIA_LABEL,
+          .unexpected_results_id =
+              IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_UNEXPECTED_RESULTS_ARIA_LABEL,
+      };
+    }
+    return {
+        .sublabel_has_aria_placeholders = use_a11y_fix,
+        .consider_2_country_variant_id =
+            use_a11y_fix
+                ? IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2_COUNTRY_VARIANT
+                : IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_COUNTRY_VARIANT,
+        .consider_2_links = std::move(consider_2_links),
+    };
+  }
+
+  GURL GetWebActuationLearnMoreUrl() const override {
+    return GetHelpCenterUrl(
+        features::kGlicWebActuationToggleLearnMoreURL.Get());
+  }
+
+  std::string_view GetWebActuationAction(
+      WebActuationAction action) const override {
+    switch (action) {
+      case WebActuationAction::kEnabled:
+        return "Glic.Settings.WebActuation.Enabled";
+      case WebActuationAction::kDisabled:
+        return "Glic.Settings.WebActuation.Disabled";
+      case WebActuationAction::kLearnMore:
+        return "Settings.AiPage.GlicShortcuts."
+               "WebActuationToggleLearnMoreClicked";
+    }
+
+    NOTREACHED();
+  }
+
  private:
   const bool can_switch_between_gemini_providers_;
   const std::unique_ptr<GlicFreStore> fre_store_ = CreateGeminiFreStore();
@@ -623,6 +696,50 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
                            GlicProvider target) const override {
     return target == GlicProvider::kGemini &&
            geic::CanSwitchBetweenGeminiProvidersInSettings(&profile);
+  }
+
+  int GetWebActuationStringId(WebActuationStringId key) const override {
+    switch (key) {
+      case WebActuationStringId::kSublabel:
+        return IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_SUBLABEL;
+      case WebActuationStringId::kSublabelLearnMoreAriaLabel:
+        return IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_LEARN_MORE_ARIA_LABEL;
+      case WebActuationStringId::kWhenOn1:
+        return IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_WHEN_ON_1;
+      case WebActuationStringId::kWhenOn2:
+        return IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_WHEN_ON_2;
+      case WebActuationStringId::kConsider1:
+        return IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_CONSIDER_1;
+      case WebActuationStringId::kConsider2:
+        return IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_CONSIDER_2;
+    }
+
+    NOTREACHED();
+  }
+
+  GlicWebActuationOptionalSettings GetWebActuationOptionalSettings()
+      const override {
+    return {
+        .sublabel_has_aria_placeholders = true,
+    };
+  }
+
+  GURL GetWebActuationLearnMoreUrl() const override {
+    return GURL(features::kGeicWebActuationToggleLearnMoreURL.Get());
+  }
+
+  std::string_view GetWebActuationAction(
+      WebActuationAction action) const override {
+    switch (action) {
+      case WebActuationAction::kEnabled:
+        return "Geic.Settings.WebActuation.Enabled";
+      case WebActuationAction::kDisabled:
+        return "Geic.Settings.WebActuation.Disabled";
+      case WebActuationAction::kLearnMore:
+        return "Settings.AiPage.Geic.WebActuationToggleLearnMoreClicked";
+    }
+
+    NOTREACHED();
   }
 
   // GeicSpec impl.

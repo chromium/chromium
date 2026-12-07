@@ -3486,6 +3486,32 @@ TEST_F(GlicEnablingWebActuationToggleGeicTest,
   EXPECT_TRUE(glic_service->enabling().ShouldShowWebActuationToggle());
 }
 
+TEST_F(GlicEnablingWebActuationToggleGeicTest,
+       UnmanagedProfile_Geic_HiddenWhenFeatureDisabledEvenWithPref) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGlicSubscriptionBenefitsEligibility,
+        {{features::kGlicActorEligibleBenefits.name, "chrome_autobrowse"}}}},
+      {features::kGeicActuation});
+
+  auto* identity_test_env = identity_test_env_adaptor_->identity_test_env();
+  AccountInfo account_info = identity_test_env->MakePrimaryAccountAvailable(
+      "test@example.com", signin::ConsentLevel::kSignin);
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  SetGlicCapability(mutator, true);
+  signin::UpdateAccountInfoForAccount(identity_test_env->identity_manager(),
+                                      account_info);
+
+  profile()->GetPrefs()->SetList(
+      subscription_eligibility::prefs::kSubscriptionBenefits,
+      base::ListValue().Append("chrome_autobrowse"));
+
+  auto* glic_service = GlicKeyedService::Get(profile());
+  glic_service->enabling().SetUserEnabledActuationOnWeb(true);
+  EXPECT_FALSE(glic_service->provider_spec().IsActuationSupported());
+  EXPECT_FALSE(glic_service->enabling().ShouldShowWebActuationToggle());
+}
+
 // Tests for the subscription benefits priority pref
 // (`kSubscriptionBenefits`), which replaces the AI subscription tier check
 // when `kGlicSubscriptionBenefitsEligibility` is enabled.

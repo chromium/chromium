@@ -13638,6 +13638,23 @@ should be able to be added at any place in this file.
   <description>Please enter the description of this user action.</description>
 </action>
 
+<action name="Geic.Settings.WebActuation.Disabled">
+  <owner>alexwchen@chromium.org</owner>
+  <owner>austinzzr@google.com</owner>
+  <description>
+    Logged when the user disables actuation on web in Gemini Enterprise
+    settings.
+  </description>
+</action>
+
+<action name="Geic.Settings.WebActuation.Enabled">
+  <owner>alexwchen@chromium.org</owner>
+  <owner>austinzzr@google.com</owner>
+  <description>
+    Logged when the user enables actuation on web in Gemini Enterprise settings.
+  </description>
+</action>
+
 <action name="Gesture_Overview">
   <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
   <description>Please enter the description of this user action.</description>
@@ -33735,6 +33752,15 @@ should be able to be added at any place in this file.
   <description>
     Reported when user clicks on the Compose row in the chrome://settings/ai
     page.
+  </description>
+</action>
+
+<action name="Settings.AiPage.Geic.WebActuationToggleLearnMoreClicked">
+  <owner>alexwchen@chromium.org</owner>
+  <owner>austinzzr@google.com</owner>
+  <description>
+    Logged when the user clicks on the 'Learn more' link associated with the Web
+    Actuation setting in chrome://settings/ai/geminienterprise.
   </description>
 </action>
 

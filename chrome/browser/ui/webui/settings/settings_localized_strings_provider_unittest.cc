@@ -5,18 +5,33 @@
 #include "chrome/browser/ui/webui/settings/settings_localized_strings_provider.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "base/check_deref.h"
+#include "base/files/file_path.h"
 #include "base/memory/raw_ref.h"
+#include "base/strings/escape.h"
+#include "base/strings/strcat.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_provider.h"
+#include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/metrics/metrics_state_manager.h"
+#include "components/metrics/startup_visibility.h"
+#include "components/metrics/test/test_enabled_state_provider.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -25,6 +40,7 @@
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/variations/service/test_variations_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_ui_data_source.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -39,6 +55,7 @@ using ::testing::AllOf;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::Not;
+using ::testing::Optional;
 using ::testing::Pointee;
 
 // ScopedResourceOverride allows overriding localized strings in the shared
@@ -310,6 +327,259 @@ TEST(SettingsLocalizedStringsProviderTest,
                 Pointee(Not(HasSubstr(kDeviceDomain))));
   }
   policy_provider.Shutdown();
+}
+
+TEST(SettingsLocalizedStringsProviderTest, GlicWebActuationStringsForConsumer) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kGlicSettingsA11yContextFix);
+
+  content::BrowserTaskEnvironment task_environment;
+  glic::ScopedGlicProviderOverride provider_override(
+      glic::GlicProvider::kGemini);
+  TestingProfile profile;
+  std::unique_ptr<content::TestWebUIDataSource> html_source =
+      content::TestWebUIDataSource::Create(chrome::kChromeUISettingsHost);
+  AddGlicStringsForTesting(html_source->GetWebUIDataSource(), &profile);
+
+  const std::string opens_in_new_tab = base::UTF16ToUTF8(base::EscapeForHTML(
+      l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB)));
+  const std::string expected_aria_description =
+      base::StrCat({"aria-description=\"", opens_in_new_tab, "\""});
+  const std::string expected_sublabel_aria_label = base::StrCat(
+      {"aria-label=\"",
+       base::UTF16ToUTF8(base::EscapeForHTML(l10n_util::GetStringUTF16(
+           IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_LEARN_MORE_ARIA_LABEL))),
+       "\""});
+  const std::string expected_safely_aria_label = base::StrCat(
+      {"aria-label=\"",
+       base::UTF16ToUTF8(base::EscapeForHTML(l10n_util::GetStringUTF16(
+           IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_SAFELY_ARIA_LABEL))),
+       "\""});
+  const std::string expected_unexpected_aria_label = base::StrCat(
+      {"aria-label=\"",
+       base::UTF16ToUTF8(base::EscapeForHTML(l10n_util::GetStringUTF16(
+           IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_UNEXPECTED_RESULTS_ARIA_LABEL))),
+       "\""});
+
+  const base::DictValue& strings = html_source->GetLocalizedStrings();
+  EXPECT_THAT(strings.FindStr("webActuationToggleSublabel"),
+              Optional(AllOf(HasSubstr("Gemini in Chrome"),
+                             HasSubstr(expected_sublabel_aria_label),
+                             HasSubstr(expected_aria_description),
+                             Not(HasSubstr("$1")), Not(HasSubstr("$2")))));
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleWhenOn1"),
+      Optional(Eq(l10n_util::GetStringUTF8(
+          IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_WHEN_ON_1))));
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleWhenOn2"),
+      Optional(Eq(l10n_util::GetStringUTF8(
+          IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_WHEN_ON_2))));
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleConsider1"),
+      Optional(Eq(l10n_util::GetStringUTF8(
+          IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_1))));
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleConsider2"),
+      Optional(AllOf(
+          HasSubstr("You are responsible for Gemini's actions"),
+          HasSubstr("href=\"https://policies.google.com/terms/generative-ai/"
+                    "use-policy\""),
+          HasSubstr("href=\"https://support.google.com/"
+                    "gemini?p=gic_unexpected_results\""),
+          HasSubstr(expected_safely_aria_label),
+          HasSubstr(expected_unexpected_aria_label),
+          HasSubstr(expected_aria_description), Not(HasSubstr("$1")),
+          Not(HasSubstr("$2")), Not(HasSubstr("$3")), Not(HasSubstr("$4")),
+          Not(HasSubstr("$5")))));
+  EXPECT_THAT(
+      strings.FindStr("webActuationLearnMoreUrl"),
+      Optional(AllOf(HasSubstr("https://support.google.com/gemini?p=gic_agent"),
+                     HasSubstr("hl="))));
+  EXPECT_THAT(strings.FindStr("webActuationEnabledAction"),
+              Optional(Eq("Glic.Settings.WebActuation.Enabled")));
+  EXPECT_THAT(strings.FindStr("webActuationDisabledAction"),
+              Optional(Eq("Glic.Settings.WebActuation.Disabled")));
+  EXPECT_THAT(
+      strings.FindStr("webActuationLearnMoreAction"),
+      Optional(Eq(
+          "Settings.AiPage.GlicShortcuts.WebActuationToggleLearnMoreClicked")));
+
+  // Legacy per-mode keys are removed.
+  EXPECT_EQ(strings.FindStr("glicWebActuationToggleSublabelV2"), std::nullopt);
+  EXPECT_EQ(strings.FindStr("glicWebActuationToggleLearnMoreUrl"),
+            std::nullopt);
+  EXPECT_EQ(strings.FindStr("glicWebActuationToggleWhenOn1"), std::nullopt);
+}
+
+TEST(SettingsLocalizedStringsProviderTest,
+     GlicWebActuationStringsForConsumerWithoutA11yFixAndEmptySafelyUrl) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGlicLearnMoreURLConfig,
+        {{"glic-actuation-on-web-toggle-things-to-consider-safely-url", ""},
+         {"glic-actuation-on-web-toggle-things-to-consider-unexpected-results-"
+          "url",
+          "https://example.com/unexpected"}}}},
+      {features::kGlicSettingsA11yContextFix});
+
+  content::BrowserTaskEnvironment task_environment;
+  glic::ScopedGlicProviderOverride provider_override(
+      glic::GlicProvider::kGemini);
+  TestingProfile profile;
+  std::unique_ptr<content::TestWebUIDataSource> html_source =
+      content::TestWebUIDataSource::Create(chrome::kChromeUISettingsHost);
+  AddGlicStringsForTesting(html_source->GetWebUIDataSource(), &profile);
+
+  const base::DictValue& strings = html_source->GetLocalizedStrings();
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleSublabel"),
+      Optional(Eq(l10n_util::GetStringUTF8(
+          IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL))));
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleConsider2"),
+      Optional(AllOf(HasSubstr("href=\"\""),
+                     HasSubstr("href=\"https://example.com/unexpected\""),
+                     Not(HasSubstr("$1")), Not(HasSubstr("$2")),
+                     Not(HasSubstr("aria-label=")))));
+}
+
+class ScopedPermanentCountryOverride {
+ public:
+  explicit ScopedPermanentCountryOverride(const std::string& country)
+      : browser_process_(CHECK_DEREF(TestingBrowserProcess::GetGlobal())),
+        metrics_state_manager_(metrics::MetricsStateManager::Create(
+            browser_process_->local_state(),
+            &enabled_state_provider_,
+            /*backup_registry_key=*/std::wstring(),
+            /*user_data_dir=*/base::FilePath(),
+            metrics::StartupVisibility::kUnknown)),
+        variations_service_(browser_process_->local_state(),
+                            metrics_state_manager_.get()) {
+    variations_service_.OverrideStoredPermanentCountry(country);
+    browser_process_->SetVariationsService(&variations_service_);
+  }
+
+  ~ScopedPermanentCountryOverride() {
+    browser_process_->SetVariationsService(nullptr);
+  }
+
+ private:
+  const raw_ref<TestingBrowserProcess> browser_process_;
+  metrics::TestEnabledStateProvider enabled_state_provider_{/*consent=*/false,
+                                                            /*enabled=*/false};
+  std::unique_ptr<metrics::MetricsStateManager> metrics_state_manager_;
+  variations::TestVariationsService variations_service_;
+};
+
+TEST(SettingsLocalizedStringsProviderTest,
+     GlicWebActuationStringsForConsumerCountryVariant) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicSettingsA11yContextFix,
+       features::kGlicWebActuationDisclosureCountryVariant},
+      {});
+
+  content::BrowserTaskEnvironment task_environment;
+  ScopedPermanentCountryOverride country_override("gb");
+
+  glic::ScopedGlicProviderOverride provider_override(
+      glic::GlicProvider::kGemini);
+  TestingProfile profile;
+  std::unique_ptr<content::TestWebUIDataSource> html_source =
+      content::TestWebUIDataSource::Create(chrome::kChromeUISettingsHost);
+  AddGlicStringsForTesting(html_source->GetWebUIDataSource(), &profile);
+
+  const base::DictValue& strings = html_source->GetLocalizedStrings();
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleConsider2"),
+      Optional(AllOf(
+          HasSubstr("It can make mistakes and produce"),
+          Not(HasSubstr("You are responsible for")),
+          HasSubstr("href=\"https://policies.google.com/terms/generative-ai/"
+                    "use-policy\""),
+          HasSubstr("href=\"https://support.google.com/"
+                    "gemini?p=gic_unexpected_results\""),
+          HasSubstr("aria-label="), HasSubstr("aria-description="))));
+}
+
+TEST(SettingsLocalizedStringsProviderTest,
+     GlicWebActuationStringsForEnterpriseCountryVariant) {
+  base::test::ScopedFeatureList feature_list(
+      features::kGlicWebActuationDisclosureCountryVariant);
+
+  content::BrowserTaskEnvironment task_environment;
+  ScopedPermanentCountryOverride country_override("gb");
+
+  glic::ScopedGlicProviderOverride provider_override(
+      glic::GlicProvider::kGeminiEnterprise);
+  TestingProfile profile;
+  std::unique_ptr<content::TestWebUIDataSource> html_source =
+      content::TestWebUIDataSource::Create(chrome::kChromeUISettingsHost);
+  AddGlicStringsForTesting(html_source->GetWebUIDataSource(), &profile);
+
+  const base::DictValue& strings = html_source->GetLocalizedStrings();
+  EXPECT_THAT(strings.FindStr("webActuationToggleConsider2"),
+              Optional(Eq(l10n_util::GetStringUTF8(
+                  IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_CONSIDER_2))));
+}
+
+TEST(SettingsLocalizedStringsProviderTest,
+     GlicWebActuationStringsForEnterprise) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicLearnMoreURLConfig,
+      {{"geic-web-actuation-toggle-learn-more-url",
+        "https://example.com/geic-actuation"}});
+
+  content::BrowserTaskEnvironment task_environment;
+  glic::ScopedGlicProviderOverride provider_override(
+      glic::GlicProvider::kGeminiEnterprise);
+  TestingProfile profile;
+  std::unique_ptr<content::TestWebUIDataSource> html_source =
+      content::TestWebUIDataSource::Create(chrome::kChromeUISettingsHost);
+  AddGlicStringsForTesting(html_source->GetWebUIDataSource(), &profile);
+
+  const std::string expected_aria_description = base::StrCat(
+      {"aria-description=\"",
+       base::UTF16ToUTF8(base::EscapeForHTML(
+           l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))),
+       "\""});
+  const std::string expected_aria_label = base::StrCat(
+      {"aria-label=\"",
+       base::UTF16ToUTF8(base::EscapeForHTML(l10n_util::GetStringUTF16(
+           IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_LEARN_MORE_ARIA_LABEL))),
+       "\""});
+
+  const base::DictValue& strings = html_source->GetLocalizedStrings();
+  EXPECT_THAT(
+      strings.FindStr("webActuationToggleSublabel"),
+      Optional(AllOf(HasSubstr("Gemini Enterprise"), HasSubstr("href=\"#\""),
+                     HasSubstr(expected_aria_label),
+                     HasSubstr(expected_aria_description), Not(HasSubstr("$1")),
+                     Not(HasSubstr("$2")))));
+  EXPECT_THAT(strings.FindStr("webActuationToggleWhenOn1"),
+              Optional(Eq(l10n_util::GetStringUTF8(
+                  IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_WHEN_ON_1))));
+  EXPECT_THAT(strings.FindStr("webActuationToggleWhenOn2"),
+              Optional(Eq(l10n_util::GetStringUTF8(
+                  IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_WHEN_ON_2))));
+  EXPECT_THAT(strings.FindStr("webActuationToggleConsider1"),
+              Optional(Eq(l10n_util::GetStringUTF8(
+                  IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_CONSIDER_1))));
+  EXPECT_THAT(strings.FindStr("webActuationToggleConsider2"),
+              Optional(Eq(l10n_util::GetStringUTF8(
+                  IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_CONSIDER_2))));
+  EXPECT_THAT(strings.FindStr("webActuationLearnMoreUrl"),
+              Optional(AllOf(HasSubstr("https://example.com/geic-actuation"),
+                             HasSubstr("hl="))));
+  EXPECT_THAT(strings.FindStr("webActuationEnabledAction"),
+              Optional(Eq("Geic.Settings.WebActuation.Enabled")));
+  EXPECT_THAT(strings.FindStr("webActuationDisabledAction"),
+              Optional(Eq("Geic.Settings.WebActuation.Disabled")));
+  EXPECT_THAT(
+      strings.FindStr("webActuationLearnMoreAction"),
+      Optional(Eq("Settings.AiPage.Geic.WebActuationToggleLearnMoreClicked")));
 }
 
 }  // namespace

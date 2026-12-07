@@ -5,7 +5,7 @@
 /**
  * @fileoverview
  * 'settings-glic-web-actuation-section' displays the Auto Browse / Web
- * Actuation toggle and disclosure on the Gemini settings subpage.
+ * Actuation toggle and disclosure.
  */
 
 import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
@@ -26,7 +26,6 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {AiPageActions} from '../ai_page/constants.js';
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
 import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
 import {MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
@@ -139,8 +138,8 @@ export class SettingsGlicWebActuationSectionElement extends
     const target = event.target as SettingsToggleButtonElement;
     const enabled = target.checked;
     this.browserProxy_.setWebActuationEnabled(enabled);
-    this.metricsBrowserProxy_.recordAction(
-        'Glic.Settings.WebActuation' + (enabled ? '.Enabled' : '.Disabled'));
+    this.metricsBrowserProxy_.recordAction(loadTimeData.getString(
+        enabled ? 'webActuationEnabledAction' : 'webActuationDisabledAction'));
   }
 
   protected onWebActuationEnabledExpandedChanged_(
@@ -154,25 +153,21 @@ export class SettingsGlicWebActuationSectionElement extends
 
   protected onWebActuationToggleSubLabelLinkClicked_() {
     this.metricsBrowserProxy_.recordAction(
-        AiPageActions.GLIC_SHORTCUTS_WEB_ACTUATION_TOGGLE_LEARN_MORE_CLICKED);
+        loadTimeData.getString('webActuationLearnMoreAction'));
     OpenWindowProxyImpl.getInstance().openUrl(
-        this.getWebActuationLearnMoreUrl_());
+        loadTimeData.getString('webActuationLearnMoreUrl'));
   }
 
   protected getWebActuationSubLabel_(): TrustedHTML {
-    return this.i18nAdvanced('glicWebActuationToggleSublabelV2', {
+    return this.i18nAdvanced('webActuationToggleSublabel', {
       attrs: ['aria-label', 'aria-description', 'target'],
     });
   }
 
   protected getWebActuationToggleConsider_(): TrustedHTML {
-    return this.i18nAdvanced('glicWebActuationToggleConsider2V2', {
+    return this.i18nAdvanced('webActuationToggleConsider2', {
       attrs: ['aria-label', 'aria-description', 'target'],
     });
-  }
-
-  private getWebActuationLearnMoreUrl_(): string {
-    return loadTimeData.getString('glicWebActuationToggleLearnMoreUrl');
   }
 
   private onWebActuationDisabledForEnterpriseChanged_(

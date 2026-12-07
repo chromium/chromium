@@ -742,6 +742,12 @@ BASE_FEATURE_PARAM(
     &kGlicLearnMoreURLConfig,
     "geic-default-tab-access-toggle-learn-more-url",
     "https://docs.cloud.google.com/gemini/enterprise/docs/get-started");
+BASE_FEATURE_PARAM(
+    std::string,
+    kGeicWebActuationToggleLearnMoreURL,
+    &kGlicLearnMoreURLConfig,
+    "geic-web-actuation-toggle-learn-more-url",
+    "https://docs.cloud.google.com/gemini/enterprise/docs/get-started");
 BASE_FEATURE_PARAM(std::string,
                    kGlicSettingsPageLearnMoreURL,
                    &kGlicLearnMoreURLConfig,

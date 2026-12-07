@@ -5,6 +5,8 @@
 #include "chrome/browser/ui/webui/settings/glic_handler.h"
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -26,6 +28,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/glic/test_support/scoped_geic_test_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -97,6 +100,27 @@ class GlicHandlerBrowserTest : public InProcessBrowserTest {
 
   GlicHandler* glic_handler() { return glic_handler_.get(); }
   content::TestWebUI* web_ui() { return web_ui_.get(); }
+
+ protected:
+  bool CallBooleanWebUiMessage(const std::string& message,
+                               std::string_view callback_id) {
+    web_ui()->ClearTrackedCalls();
+    web_ui()->ProcessWebUIMessage(GURL(), message,
+                                  base::ListValue().Append(callback_id));
+    EXPECT_FALSE(web_ui()->call_data().empty());
+    if (web_ui()->call_data().empty()) {
+      return false;
+    }
+    const content::TestWebUI::CallData& data = *web_ui()->call_data().back();
+    EXPECT_EQ("cr.webUIResponse", data.function_name());
+    EXPECT_EQ(callback_id, data.arg1()->GetString());
+    EXPECT_TRUE(data.arg2()->GetBool());
+    EXPECT_TRUE(data.arg3() && data.arg3()->is_bool());
+    if (!data.arg3() || !data.arg3()->is_bool()) {
+      return false;
+    }
+    return data.arg3()->GetBool();
+  }
 
  private:
   glic::GlicTestEnvironment glic_test_environment_;
@@ -704,6 +728,39 @@ IN_PROC_BROWSER_TEST_F(GlicHandlerBrowserTest, SwitchAssistantSelection) {
   // Marked as user-initiated.
   EXPECT_FALSE(prefs->HasPrefPath(
       glic::prefs::kGlicProviderSwitchNoticeKnownProviderKey));
+}
+
+class GlicHandlerGeicActuationDisabledBrowserTest
+    : public GlicHandlerBrowserTest {
+ public:
+  GlicHandlerGeicActuationDisabledBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlicWebActuationSetting, {}},
+         {features::kGlicActor,
+          {{features::kGlicActorEligibleTiers.name, "100,200"}}}},
+        /*disabled_features=*/{features::kGeicActuation});
+  }
+
+  void SetUpOnMainThread() override {
+    GlicHandlerBrowserTest::SetUpOnMainThread();
+    glic_handler()->RegisterMessages();
+  }
+
+ private:
+  glic::ScopedGeicTestFeatures geic_features_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicHandlerGeicActuationDisabledBrowserTest,
+    GetWebActuationVisibilityAndEnabled_HiddenWithPreservedPref) {
+  glic::GlicKeyedService::Get(browser()->GetProfile())
+      ->enabling()
+      .SetUserEnabledActuationOnWeb(true);
+
+  EXPECT_FALSE(CallBooleanWebUiMessage("getWebActuationToggleVisibility",
+                                       "visibility_cb"));
+  EXPECT_TRUE(CallBooleanWebUiMessage("getWebActuationEnabled", "enabled_cb"));
 }
 
 }  // namespace settings

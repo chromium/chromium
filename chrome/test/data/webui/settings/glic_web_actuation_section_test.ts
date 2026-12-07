@@ -5,9 +5,8 @@
 import 'chrome://settings/settings.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import type {CrCollapseElement} from 'chrome://settings/lazy_load.js';
-import {AiPageActions} from 'chrome://settings/lazy_load.js';
-import {GlicBrowserProxyImpl, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefService} from 'chrome://settings/settings.js';
+import type {CrCollapseElement, CrExpandButtonElement} from 'chrome://settings/lazy_load.js';
+import {GlicBrowserProxyImpl, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import type {SettingsGlicWebActuationSectionElement, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
@@ -15,6 +14,7 @@ import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestGlicBrowserProxy} from './test_glic_browser_proxy.js';
 import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
+import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 
 interface CreateSectionOptions {
   disallowedByAdmin: boolean;
@@ -33,7 +33,7 @@ suite('GlicWebActuationSection', function() {
     return element.shadowRoot.querySelector<T>(`#${id}`);
   }
 
-  function verifyUserAction(userAction: string) {
+  function assertUserAction(userAction: string) {
     const userActions = metricsBrowserProxy.getArgs('recordAction');
     assertEquals(1, userActions.length);
     assertTrue(userActions.includes(userAction));
@@ -75,14 +75,23 @@ suite('GlicWebActuationSection', function() {
     }
   }
 
-  suiteSetup(async function() {
-    await PrefService.getInstance().whenInitialized();
-  });
-
-  teardown(function() {
+  setup(async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       isWebActuationDisabledForEnterprise: false,
+      webActuationToggleSublabel:
+          'Gemini in Chrome <a href="#" target="_blank">Learn more</a>',
+      webActuationLearnMoreUrl: 'https://support.google.com/gemini?p=gic_agent',
+      webActuationToggleConsider2: 'Use Gemini carefully',
+      webActuationEnabledAction: 'Glic.Settings.WebActuation.Enabled',
+      webActuationDisabledAction: 'Glic.Settings.WebActuation.Disabled',
+      webActuationLearnMoreAction:
+          'Settings.AiPage.GlicShortcuts.WebActuationToggleLearnMoreClicked',
     });
+    const prefsBrowserProxy = new TestPrefsBrowserProxy([]);
+    PrefsBrowserProxy.setInstance(prefsBrowserProxy);
+    PrefService.resetInstanceForTesting();
+    await PrefService.getInstance().whenInitialized();
   });
 
   test('HiddenWhenNotVisible', async () => {
@@ -90,46 +99,6 @@ suite('GlicWebActuationSection', function() {
     assertTrue(element.hidden);
     assertFalse(isVisible(element));
     assertFalse(isVisible($('webActuationToggle')));
-  });
-
-  test('ConsumerBrandingAndMetrics', async () => {
-    await createSection({visible: true});
-    assertFalse(element.hidden);
-    const toggle = $<SettingsToggleButtonElement>('webActuationToggle');
-    const infoCard = $<CrCollapseElement>('webActuationInfoCollapse');
-    assertTrue(!!toggle);
-    assertTrue(!!infoCard);
-    assertTrue(isVisible(toggle));
-
-    const text = element.shadowRoot.textContent ?? '';
-    assertTrue(text.includes(element.i18n('glicWebActuationToggleWhenOn1')));
-    assertTrue(text.includes(element.i18n('glicWebActuationToggleConsider1')));
-
-    const link = toggle.shadowRoot.querySelector('a');
-    assertTrue(!!link);
-    link.click();
-    assertEquals(
-        AiPageActions.GLIC_SHORTCUTS_WEB_ACTUATION_TOGGLE_LEARN_MORE_CLICKED,
-        await metricsBrowserProxy.whenCalled('recordAction'));
-    assertEquals(
-        element.i18n('glicWebActuationToggleLearnMoreUrl'),
-        await openWindowProxy.whenCalled('openUrl'));
-    metricsBrowserProxy.reset();
-
-    toggle.$.control.click();
-    await microtasksFinished();
-    assertTrue(toggle.checked);
-    assertTrue(infoCard.opened);
-    assertTrue(await glicBrowserProxy.whenCalled('setWebActuationEnabled'));
-    verifyUserAction('Glic.Settings.WebActuation.Enabled');
-    glicBrowserProxy.resetResolver('setWebActuationEnabled');
-
-    toggle.$.control.click();
-    await microtasksFinished();
-    assertFalse(toggle.checked);
-    assertFalse(infoCard.opened);
-    assertFalse(await glicBrowserProxy.whenCalled('setWebActuationEnabled'));
-    verifyUserAction('Glic.Settings.WebActuation.Disabled');
   });
 
   test('DisallowedByAdminShowsDisabledToggle', async () => {
@@ -140,6 +109,83 @@ suite('GlicWebActuationSection', function() {
     assertTrue(isVisible(disabledToggle));
     assertTrue(disabledToggle.disabled);
     assertFalse(!!$('webActuationToggle'));
+  });
+
+  test('LoadTimeDataDrivesStringsUrlAndMetrics', async () => {
+    loadTimeData.overrideValues({
+      webActuationToggleSublabel:
+          'Custom sublabel <a href="#" target="_blank" ' +
+          'aria-label="Custom aria" aria-description="Opens new tab">' +
+          'Learn more</a>',
+      webActuationLearnMoreUrl: 'https://example.com/custom-actuation',
+      webActuationToggleConsider2: 'Custom plain consider 2',
+      webActuationEnabledAction: 'Custom.WebActuation.Enabled',
+      webActuationDisabledAction: 'Custom.WebActuation.Disabled',
+      webActuationLearnMoreAction: 'Custom.WebActuation.LearnMore',
+    });
+
+    await createSection({visible: true});
+    assertFalse(element.hidden);
+
+    const toggle = $<SettingsToggleButtonElement>('webActuationToggle');
+    assertTrue(!!toggle);
+    assertTrue(isVisible(toggle));
+    assertFalse(toggle.disabled);
+    assertFalse(toggle.checked);
+    assertTrue(toggle.subLabelWithLink.includes('Custom sublabel'));
+
+    const link = toggle.shadowRoot.querySelector('a');
+    assertTrue(!!link);
+    assertEquals('Custom aria', link.getAttribute('aria-label'));
+    assertEquals('Opens new tab', link.getAttribute('aria-description'));
+    link.click();
+    assertEquals(
+        'Custom.WebActuation.LearnMore',
+        await metricsBrowserProxy.whenCalled('recordAction'));
+    assertEquals(
+        'https://example.com/custom-actuation',
+        await openWindowProxy.whenCalled('openUrl'));
+    metricsBrowserProxy.reset();
+
+    const infoCard = $<CrCollapseElement>('webActuationInfoCollapse');
+    assertTrue(!!infoCard);
+    assertFalse(infoCard.opened);
+    assertTrue(infoCard.textContent.includes(
+        element.i18n('webActuationToggleWhenOn1')));
+    assertTrue(infoCard.textContent.includes(
+        element.i18n('webActuationToggleWhenOn2')));
+    assertTrue(infoCard.textContent.includes('Custom plain consider 2'));
+
+    // Host row / expand button toggles details without flipping pref.
+    toggle.click();
+    await microtasksFinished();
+    assertTrue(infoCard.opened);
+    assertFalse(toggle.checked);
+    assertEquals(0, glicBrowserProxy.getCallCount('setWebActuationEnabled'));
+
+    const expandButton = $<CrExpandButtonElement>('webActuationExpandButton');
+    assertTrue(!!expandButton);
+    expandButton.click();
+    await microtasksFinished();
+    assertFalse(infoCard.opened);
+
+    // Toggling updates proxy, collapse state, and configured user actions.
+    toggle.$.control.click();
+    await microtasksFinished();
+    assertTrue(toggle.checked);
+    assertTrue(infoCard.opened);
+    let enabled = await glicBrowserProxy.whenCalled('setWebActuationEnabled');
+    assertTrue(enabled);
+    assertUserAction('Custom.WebActuation.Enabled');
+    glicBrowserProxy.resetResolver('setWebActuationEnabled');
+
+    toggle.$.control.click();
+    await microtasksFinished();
+    assertFalse(toggle.checked);
+    assertFalse(infoCard.opened);
+    enabled = await glicBrowserProxy.whenCalled('setWebActuationEnabled');
+    assertFalse(enabled);
+    assertUserAction('Custom.WebActuation.Disabled');
   });
 
   test('WebUiListenersUpdateVisibilityEnabledAndEnterpriseLock', async () => {
@@ -155,10 +201,11 @@ suite('GlicWebActuationSection', function() {
     webUIListenerCallback('glic-web-actuation-enabled-changed', true);
     await microtasksFinished();
     let toggle = $<SettingsToggleButtonElement>('webActuationToggle');
-    const infoCard = $<CrCollapseElement>('webActuationInfoCollapse');
     assertTrue(!!toggle);
-    assertTrue(!!infoCard);
     assertTrue(toggle.checked);
+
+    const infoCard = $<CrCollapseElement>('webActuationInfoCollapse');
+    assertTrue(!!infoCard);
     assertTrue(infoCard.opened);
 
     webUIListenerCallback(

@@ -103,6 +103,7 @@ export function getHtml(this: SettingsGeicSubpageElement) {
       </div>
     </cr-collapse>
   </div>
+  <settings-glic-web-actuation-section></settings-glic-web-actuation-section>
   ${this.showDevicePolicyToggle_ ? html`
     <settings-geic-assistant-switcher id="assistantSwitcher"
         .targetSelection="${GlicAssistantSelection.CONSUMER}">

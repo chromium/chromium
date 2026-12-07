@@ -4,20 +4,32 @@
 
 import 'chrome://settings/settings.js';
 
+import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import type {CrCollapseElement, CrExpandButtonElement} from 'chrome://settings/lazy_load.js';
-import {AiSettingsSection, GlicAssistantSelection, loadTimeData, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, SettingsGlicPageFeaturePrefName as PrefName} from 'chrome://settings/settings.js';
-import type {SettingsGeicAssistantSwitcherElement, SettingsGeicSubpageElement, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
+import {AiSettingsSection, GlicAssistantSelection, GlicBrowserProxyImpl, loadTimeData, MetricsBrowserProxyImpl, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, SettingsGlicPageFeaturePrefName as PrefName} from 'chrome://settings/settings.js';
+import type {SettingsGeicAssistantSwitcherElement, SettingsGeicSubpageElement, SettingsGlicWebActuationSectionElement, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+import {TestGlicBrowserProxy} from './test_glic_browser_proxy.js';
+import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
+
+interface CreatePageOptions {
+  showDevicePolicyToggle: boolean;
+  webActuationVisible: boolean;
+  webActuationEnabled: boolean;
+  isWebActuationDisabledForEnterprise: boolean;
+}
 
 suite('GeicSubpage', function() {
   let page: SettingsGeicSubpageElement;
   let prefService: PrefService;
   let prefsBrowserProxy: TestPrefsBrowserProxy;
+  let glicBrowserProxy: TestGlicBrowserProxy;
   let openWindowProxy: TestOpenWindowProxy;
+  let metricsBrowserProxy: TestMetricsBrowserProxy;
 
   suiteSetup(function() {
     loadTimeData.overrideValues({
@@ -27,17 +39,72 @@ suite('GeicSubpage', function() {
     resetRouterForTesting();
   });
 
-  async function createPage(showDevicePolicyToggle: boolean = false) {
+  function getSection(): SettingsGlicWebActuationSectionElement {
+    const section =
+        page.shadowRoot.querySelector('settings-glic-web-actuation-section');
+    assertTrue(!!section);
+    return section;
+  }
+
+  function assertUserAction(userAction: string) {
+    const userActions = metricsBrowserProxy.getArgs('recordAction');
+    assertEquals(1, userActions.length);
+    assertTrue(userActions.includes(userAction));
+    metricsBrowserProxy.reset();
+  }
+
+  async function createPage({
+    showDevicePolicyToggle = false,
+    webActuationVisible = false,
+    webActuationEnabled = false,
+    isWebActuationDisabledForEnterprise,
+  }: Partial<CreatePageOptions> = {}): Promise<void> {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       showGeicDevicePolicyToggle: showDevicePolicyToggle,
+      ...(isWebActuationDisabledForEnterprise === undefined ?
+              {} :
+              {isWebActuationDisabledForEnterprise}),
     });
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    metricsBrowserProxy = new TestMetricsBrowserProxy();
+    MetricsBrowserProxyImpl.setInstance(metricsBrowserProxy);
+
+    glicBrowserProxy = new TestGlicBrowserProxy();
+    glicBrowserProxy.setWebActuationToggleVisibilityResponse(
+        webActuationVisible);
+    glicBrowserProxy.setWebActuationEnabledResponse(webActuationEnabled);
+    GlicBrowserProxyImpl.setInstance(glicBrowserProxy);
+
     page = document.createElement('settings-geic-subpage');
     document.body.appendChild(page);
+    await Promise.all([
+      glicBrowserProxy.whenCalled('getWebActuationToggleVisibility'),
+      glicBrowserProxy.whenCalled('getWebActuationEnabled'),
+    ]);
     await microtasksFinished();
+    const webActuationSection = getSection();
+    for (const collapse of page.shadowRoot.querySelectorAll('cr-collapse')) {
+      collapse.noAnimation = true;
+    }
+    for (const collapse of webActuationSection.shadowRoot.querySelectorAll(
+             'cr-collapse')) {
+      collapse.noAnimation = true;
+    }
   }
 
   setup(async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      isWebActuationDisabledForEnterprise: false,
+      webActuationToggleSublabel:
+          'Custom sublabel <a href="#" target="_blank">Learn more</a>',
+      webActuationLearnMoreUrl:
+          'https://docs.cloud.google.com/gemini/enterprise/docs/get-started?hl=en-US',
+      webActuationEnabledAction: 'Geic.Settings.WebActuation.Enabled',
+      webActuationDisabledAction: 'Geic.Settings.WebActuation.Disabled',
+      webActuationLearnMoreAction:
+          'Settings.AiPage.Geic.WebActuationToggleLearnMoreClicked',
+    });
     prefsBrowserProxy = new TestPrefsBrowserProxy([
       {
         key: PrefName.TABSTRIP_BUTTON_ENABLED,
@@ -184,7 +251,7 @@ suite('GeicSubpage', function() {
     });
 
     test('DevicePolicySwitcherConfigured', async () => {
-      await createPage(/*showDevicePolicyToggle=*/ true);
+      await createPage({showDevicePolicyToggle: true});
 
       const switcher =
           page.shadowRoot.querySelector<SettingsGeicAssistantSwitcherElement>(
@@ -192,6 +259,117 @@ suite('GeicSubpage', function() {
       assertTrue(!!switcher);
       assertTrue(isVisible(switcher));
       assertEquals(GlicAssistantSelection.CONSUMER, switcher.targetSelection);
+    });
+
+    test('WebActuationSectionHiddenByDefault', async () => {
+      const section = getSection();
+      assertTrue(section.hidden);
+      assertTrue(section.hasAttribute('hidden'));
+      assertFalse(isVisible(section));
+
+      const toggle =
+          section.shadowRoot.querySelector<SettingsToggleButtonElement>(
+              '#webActuationToggle');
+      assertTrue(!!toggle);
+      assertFalse(isVisible(toggle));
+
+      webUIListenerCallback(
+          'glic-web-actuation-toggle-visibility-changed', true);
+      await microtasksFinished();
+      assertFalse(section.hidden);
+      assertFalse(section.hasAttribute('hidden'));
+      assertTrue(isVisible(section));
+      assertTrue(isVisible(toggle));
+
+      webUIListenerCallback(
+          'glic-web-actuation-toggle-visibility-changed', false);
+      await microtasksFinished();
+      assertTrue(section.hidden);
+      assertTrue(section.hasAttribute('hidden'));
+      assertFalse(isVisible(section));
+      assertFalse(isVisible(toggle));
+    });
+
+    test('WebActuationSectionVisibleAndToggles', async () => {
+      await createPage({webActuationVisible: true});
+      const section = getSection();
+      assertTrue(isVisible(section));
+
+      const toggle =
+          section.shadowRoot.querySelector<SettingsToggleButtonElement>(
+              '#webActuationToggle');
+      assertTrue(!!toggle);
+      assertTrue(isVisible(toggle));
+      assertFalse(toggle.disabled);
+      assertFalse(toggle.checked);
+
+      const infoCard = section.shadowRoot.querySelector<CrCollapseElement>(
+          '#webActuationInfoCollapse');
+      assertTrue(!!infoCard);
+      assertFalse(infoCard.opened);
+
+      const link = toggle.shadowRoot.querySelector('a');
+      assertTrue(!!link);
+      link.click();
+      assertEquals(
+          'Settings.AiPage.Geic.WebActuationToggleLearnMoreClicked',
+          await metricsBrowserProxy.whenCalled('recordAction'));
+      assertEquals(
+          'https://docs.cloud.google.com/gemini/enterprise/docs/' +
+              'get-started?hl=en-US',
+          await openWindowProxy.whenCalled('openUrl'));
+      metricsBrowserProxy.reset();
+
+      toggle.$.control.click();
+      await microtasksFinished();
+      assertTrue(toggle.checked);
+      assertTrue(infoCard.opened);
+      let enabled = await glicBrowserProxy.whenCalled('setWebActuationEnabled');
+      assertTrue(enabled);
+      assertUserAction('Geic.Settings.WebActuation.Enabled');
+
+      glicBrowserProxy.resetResolver('setWebActuationEnabled');
+      toggle.$.control.click();
+      await microtasksFinished();
+      assertFalse(toggle.checked);
+      assertFalse(infoCard.opened);
+      enabled = await glicBrowserProxy.whenCalled('setWebActuationEnabled');
+      assertFalse(enabled);
+      assertUserAction('Geic.Settings.WebActuation.Disabled');
+    });
+
+    test('WebActuationSectionVisibleLockedByEnterprise', async () => {
+      await createPage({
+        webActuationVisible: true,
+        webActuationEnabled: true,
+        isWebActuationDisabledForEnterprise: true,
+      });
+      const section = getSection();
+      assertTrue(isVisible(section));
+
+      const toggle =
+          section.shadowRoot.querySelector<SettingsToggleButtonElement>(
+              '#webActuationToggle');
+      assertTrue(!!toggle);
+      assertTrue(isVisible(toggle));
+      assertTrue(toggle.disabled);
+      assertFalse(toggle.checked);
+      assertTrue(!!toggle.pref);
+      assertEquals(
+          chrome.settingsPrivate.Enforcement.ENFORCED, toggle.pref.enforcement);
+
+      const infoCard = section.shadowRoot.querySelector<CrCollapseElement>(
+          '#webActuationInfoCollapse');
+      assertTrue(!!infoCard);
+      assertFalse(infoCard.opened);
+
+      webUIListenerCallback('glic-web-actuation-enabled-changed', false);
+      await microtasksFinished();
+      assertFalse(infoCard.opened);
+      webUIListenerCallback('glic-web-actuation-enabled-changed', true);
+      await microtasksFinished();
+      assertFalse(infoCard.opened);
+      assertFalse(toggle.checked);
     });
   });
 

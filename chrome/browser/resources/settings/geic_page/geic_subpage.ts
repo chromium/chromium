@@ -6,6 +6,7 @@ import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import '../controls/settings_toggle_button.js';
+import '../glic_page/glic_web_actuation_section.js';
 import '../icons.html.js';
 import '../settings_page/settings_subpage.js';
 import './geic_assistant_switcher.js';

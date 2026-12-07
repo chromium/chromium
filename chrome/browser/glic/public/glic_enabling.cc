@@ -1349,6 +1349,9 @@ bool GlicEnabling::ShouldShowWebActuationToggle() const {
   if (!glic_service->HasActorPolicyChecker()) {
     return false;
   }
+  if (!provider_spec_->IsActuationSupported()) {
+    return false;
+  }
   if (glic_service->actor_policy_checker().CannotActOnWebReason() ==
       glic::GlicActorPolicyChecker::CannotActReason::
           kAccountCapabilityIneligible) {

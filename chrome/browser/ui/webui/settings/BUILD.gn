@@ -617,6 +617,8 @@ if (!is_android) {
       "//chrome/browser/extensions:test_support",
       "//chrome/browser/file_system_access",
       "//chrome/browser/first_run",
+      "//chrome/browser/glic/public:features",
+      "//chrome/browser/glic/test_support",
       "//chrome/browser/google",
       "//chrome/browser/hid",
       "//chrome/browser/history",

@@ -136,6 +136,7 @@
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/webui/webui_util.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -956,6 +957,95 @@ void AddGeneralStrings(content::WebUIDataSource* html_source) {
   html_source->AddLocalizedStrings(kLocalizedStrings);
 }
 
+void AddGlicWebActuationStrings(content::WebUIDataSource* html_source,
+                                Profile* profile,
+                                const std::string& application_locale) {
+  const glic::GlicProviderSpec& spec = glic::GetGlicProviderSpec(profile);
+  const glic::GlicWebActuationOptionalSettings optional_settings =
+      spec.GetWebActuationOptionalSettings();
+
+  static constexpr struct {
+    const char* name;
+    glic::WebActuationStringId key;
+  } kSimpleStrings[] = {
+      {"webActuationToggleWhenOn1", glic::WebActuationStringId::kWhenOn1},
+      {"webActuationToggleWhenOn2", glic::WebActuationStringId::kWhenOn2},
+      {"webActuationToggleConsider1", glic::WebActuationStringId::kConsider1},
+  };
+  for (const auto& entry : kSimpleStrings) {
+    html_source->AddLocalizedString(entry.name,
+                                    spec.GetWebActuationStringId(entry.key));
+  }
+
+  const int sublabel_id =
+      spec.GetWebActuationStringId(glic::WebActuationStringId::kSublabel);
+  if (optional_settings.sublabel_has_aria_placeholders) {
+    html_source->AddString(
+        "webActuationToggleSublabel",
+        l10n_util::GetStringFUTF16(
+            sublabel_id,
+            base::EscapeForHTML(
+                l10n_util::GetStringUTF16(spec.GetWebActuationStringId(
+                    glic::WebActuationStringId::kSublabelLearnMoreAriaLabel))),
+            base::EscapeForHTML(
+                l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
+  } else {
+    html_source->AddLocalizedString("webActuationToggleSublabel", sublabel_id);
+  }
+  const int consider_2_id =
+      (optional_settings.consider_2_country_variant_id.has_value() &&
+       glic::GlicEnabling::ShouldUseWebActuationDisclosureCountryVariant())
+          ? *optional_settings.consider_2_country_variant_id
+          : spec.GetWebActuationStringId(
+                glic::WebActuationStringId::kConsider2);
+  if (optional_settings.consider_2_links.has_value()) {
+    const auto& links = *optional_settings.consider_2_links;
+    if (links.aria_labels.has_value()) {
+      html_source->AddString(
+          "webActuationToggleConsider2",
+          l10n_util::GetStringFUTF16(
+              consider_2_id,
+              base::EscapeForHTML(base::UTF8ToUTF16(links.safely_url)),
+              base::EscapeForHTML(
+                  base::UTF8ToUTF16(links.unexpected_results_url)),
+              base::EscapeForHTML(
+                  l10n_util::GetStringUTF16(links.aria_labels->safely_id)),
+              base::EscapeForHTML(l10n_util::GetStringUTF16(
+                  links.aria_labels->unexpected_results_id)),
+              base::EscapeForHTML(
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
+    } else {
+      html_source->AddString(
+          "webActuationToggleConsider2",
+          l10n_util::GetStringFUTF16(
+              consider_2_id,
+              base::EscapeForHTML(base::UTF8ToUTF16(links.safely_url)),
+              base::EscapeForHTML(
+                  base::UTF8ToUTF16(links.unexpected_results_url))));
+    }
+  } else {
+    html_source->AddLocalizedString("webActuationToggleConsider2",
+                                    consider_2_id);
+  }
+  html_source->AddString(
+      "webActuationLearnMoreUrl",
+      google_util::AppendGoogleLocaleParam(spec.GetWebActuationLearnMoreUrl(),
+                                           application_locale)
+          .spec());
+  static constexpr struct {
+    const char* name;
+    glic::WebActuationAction action;
+  } kActions[] = {
+      {"webActuationEnabledAction", glic::WebActuationAction::kEnabled},
+      {"webActuationDisabledAction", glic::WebActuationAction::kDisabled},
+      {"webActuationLearnMoreAction", glic::WebActuationAction::kLearnMore},
+  };
+  for (const auto& entry : kActions) {
+    html_source->AddString(entry.name,
+                           spec.GetWebActuationAction(entry.action));
+  }
+}
+
 void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       {"glicPageTitle", IDS_SETTINGS_GLIC_PAGE_TITLE},
@@ -1077,12 +1167,6 @@ void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
       {"glicInstructionsSettingButton", IDS_SETTINGS_GLIC_INSTRUCTIONS_BUTTON},
       {"glicInstructionsSettingSublabel",
        IDS_SETTINGS_GLIC_INSTRUCTIONS_BUTTON_SUBLABEL},
-      {"glicWebActuationToggleWhenOn1",
-       IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_WHEN_ON_1},
-      {"glicWebActuationToggleWhenOn2",
-       IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_WHEN_ON_2},
-      {"glicWebActuationToggleConsider1",
-       IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_1},
       {"glicExperimentalTriggering",
        IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_TOGGLE},
       {"glicExperimentalTriggeringWhenOn1",
@@ -1172,52 +1256,7 @@ void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
                     features::kGlicSettingsPageLearnMoreURL.Get());
   add_localized_url("glicExtensionsManagementUrl",
                     features::kGlicExtensionsManagementUrl.Get());
-  add_localized_url("glicWebActuationToggleLearnMoreUrl",
-                    features::kGlicWebActuationToggleLearnMoreURL.Get());
-  const bool use_disclosure_country_variant =
-      glic::GlicEnabling::ShouldUseWebActuationDisclosureCountryVariant();
-  if (base::FeatureList::IsEnabled(features::kGlicSettingsA11yContextFix)) {
-    html_source->AddString(
-        "glicWebActuationToggleSublabelV2",
-        l10n_util::GetStringFUTF16(
-            IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL_V2,
-            base::EscapeForHTML(l10n_util::GetStringUTF16(
-                IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_LEARN_MORE_ARIA_LABEL)),
-            base::EscapeForHTML(
-                l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
-    html_source->AddString(
-        "glicWebActuationToggleConsider2V2",
-        l10n_util::GetStringFUTF16(
-            use_disclosure_country_variant
-                ? IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2_COUNTRY_VARIANT
-                : IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2,
-            base::EscapeForHTML(base::UTF8ToUTF16(
-                features::kGlicWebActuationToggleConsiderSafelyURL.Get())),
-            base::EscapeForHTML(base::UTF8ToUTF16(
-                features::kGlicWebActuationToggleConsiderUnexpectedResultsURL
-                    .Get())),
-            base::EscapeForHTML(l10n_util::GetStringUTF16(
-                IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_SAFELY_ARIA_LABEL)),
-            base::EscapeForHTML(l10n_util::GetStringUTF16(
-                IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_UNEXPECTED_RESULTS_ARIA_LABEL)),
-            base::EscapeForHTML(
-                l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
-  } else {
-    html_source->AddLocalizedString(
-        "glicWebActuationToggleSublabelV2",
-        IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL);
-    html_source->AddString(
-        "glicWebActuationToggleConsider2V2",
-        l10n_util::GetStringFUTF16(
-            use_disclosure_country_variant
-                ? IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_COUNTRY_VARIANT
-                : IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2,
-            base::EscapeForHTML(base::UTF8ToUTF16(
-                features::kGlicWebActuationToggleConsiderSafelyURL.Get())),
-            base::EscapeForHTML(base::UTF8ToUTF16(
-                features::kGlicWebActuationToggleConsiderUnexpectedResultsURL
-                    .Get()))));
-  }
+  AddGlicWebActuationStrings(html_source, profile, application_locale);
 
   const std::string experimental_triggering_learn_more_url =
       google_util::AppendGoogleLocaleParam(
@@ -4506,6 +4545,11 @@ void AddAutofillStringsForTesting(content::WebUIDataSource* html_source) {
 void AddGeicStringsForTesting(content::WebUIDataSource* html_source,
                               Profile* profile) {
   AddGeicStrings(html_source, profile);
+}
+
+void AddGlicStringsForTesting(content::WebUIDataSource* html_source,
+                              Profile* profile) {
+  AddGlicStrings(html_source, profile);
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
