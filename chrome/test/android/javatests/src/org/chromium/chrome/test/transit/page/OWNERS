@@ -1,0 +1,5 @@
+per-file CctPageStation.java=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file PdfCtaPageStation.java=file://chrome/android/java/src/org/chromium/chrome/browser/pdf/OWNERS
+per-file RecentTabsPageStation.java=file://chrome/browser/recent_tabs/OWNERS
+per-file TabFullscreenCondition.java=file://chrome/android/java/src/org/chromium/chrome/browser/fullscreen/OWNERS
+per-file WebappPageStation.java=file://chrome/android/webapk/OWNERS
