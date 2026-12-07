@@ -66,9 +66,9 @@ class ReadAnythingIphController : public ReadAnythingLifecycleObserver {
 
   // Null once ReadAnythingController is destroyed.
   raw_ptr<ReadAnythingController> read_anything_controller_;
-  // True from `Activate(true)` until `Activate(false)`. Unlike the presentation
-  // state, which only says which host owns the WebUI, this is false until the
-  // host is visible.
+  // True from `Activate(true)` until `Activate(false)`. Unlike
+  // `ReadAnythingController::GetWebUiOwner()`, this stays false until the host
+  // is visible.
   bool is_shown_ = false;
   // The last distillation state reported.
   read_anything::mojom::ReadAnythingDistillationState distillation_state_ =

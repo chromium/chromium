@@ -62,8 +62,8 @@ void RegisterReadAnythingProfilePrefs(
   }
   registry->RegisterIntegerPref(
       prefs::kAccessibilityReadAnythingLastOpenedPresentationState,
-      static_cast<int>(read_anything::mojom::ReadAnythingPresentationState::
-                           kInImmersiveOverlay),
+      static_cast<int>(
+          read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay),
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
   registry->RegisterListPref(
       prefs::kAccessibilityReadAnythingRecentUsagesStartTimes,

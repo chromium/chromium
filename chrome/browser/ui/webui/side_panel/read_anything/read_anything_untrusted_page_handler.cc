@@ -116,7 +116,7 @@ using content::TtsController;
 using read_anything::mojom::ErrorCode;
 using read_anything::mojom::InstallationState;
 using read_anything::mojom::ReadAnythingDistillationState;
-using read_anything::mojom::ReadAnythingPresentationState;
+using read_anything::mojom::ReadAnythingWebUiOwner;
 using read_anything::mojom::UntrustedPage;
 using read_anything::mojom::UntrustedPageHandler;
 using read_anything::mojom::VoicePackInstallationState;
@@ -1160,7 +1160,7 @@ void ReadAnythingUntrustedPageHandler::OnSendFeedback() {
       base::DictValue()
           .Set("presentation_state",
                std::to_underlying(
-                   read_anything_controller_->GetPresentationState()))
+                   read_anything_controller_->GetWebUiOwner().value()))
           .Set("distillation_state", std::to_underlying(distillation_state_))
           .Set("is_pdf", IsPdfContents(GetWebContents(), !!pdf_observer_))
           .Set("font_name",
@@ -1528,13 +1528,13 @@ void ReadAnythingUntrustedPageHandler::ScrollToTargetNode(
 void ReadAnythingUntrustedPageHandler::CloseUI() {
   CHECK(read_anything_controller_);
   // Because Mojo messages from the untrusted WebUI arrive asynchronously, the
-  // presentation state may have already changed away from kInImmersiveOverlay
-  // (e.g., due to tab switching or closing the overlay). Ignore stale close
-  // requests rather than DCHECK / CHECK-ing.
-  if (read_anything_controller_->GetPresentationState() !=
-      ReadAnythingController::PresentationState::kInImmersiveOverlay) {
-    VLOG(1) << "Received CloseUI request when presentation state is not "
-               "kInImmersiveOverlay";
+  // WebUI owner may have already changed away from kImmersiveOverlay (e.g., due
+  // to tab switching or closing the overlay). Ignore stale close requests
+  // rather than DCHECK / CHECK-ing.
+  if (read_anything_controller_->GetWebUiOwner() !=
+      ReadAnythingController::WebUiOwner::kImmersiveOverlay) {
+    VLOG(1) << "Received CloseUI request when WebUI owner is not "
+               "kImmersiveOverlay";
     return;
   }
   read_anything_controller_->CloseImmersiveUI(
@@ -1740,7 +1740,7 @@ void ReadAnythingUntrustedPageHandler::Activate(
     page_->OnReadingModeShown(
         static_cast<read_anything::mojom::ReadAnythingOpenTrigger>(
             open_trigger),
-        read_anything_controller_->GetPresentationState());
+        read_anything_controller_->GetWebUiOwner().value());
     tab_will_detach_ = false;
     RestoreSettingsFromPrefs();
 
@@ -1759,7 +1759,8 @@ void ReadAnythingUntrustedPageHandler::Activate(
       RecordListenToThisPagePlaybackMetric(/*successful_playback=*/false);
     }
     page_->OnReadingModeHidden(
-        tab_->IsActivated(), read_anything_controller_->GetPresentationState());
+        tab_->IsActivated(),
+        read_anything_controller_->GetWebUiOwner().value());
 
     // When Reading mode is hidden (with immersive flag enabled), we need to
     // verify that the renderer is still responsive. Waiting until the mojo
@@ -1788,7 +1789,7 @@ void ReadAnythingUntrustedPageHandler::OnPresentationTransitioned(
     ReadAnythingOpenTrigger open_trigger) {
   MaybeStartListenToThisPagePlaybackTimer(open_trigger);
   page_->OnPresentationTransitioned(
-      open_trigger, read_anything_controller_->GetPresentationState());
+      open_trigger, read_anything_controller_->GetWebUiOwner().value());
   // Sent after the page applied `open_trigger`, so that a PDF translation
   // requested from the new presentation stays behind the loading screen.
   if (distillation_state_ ==

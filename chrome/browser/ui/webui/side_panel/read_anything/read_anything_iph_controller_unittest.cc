@@ -29,7 +29,7 @@
 
 using read_anything::mojom::ReadAnythingDistillationState;
 using read_anything::mojom::ReadAnythingOpenTrigger;
-using read_anything::mojom::ReadAnythingPresentationState;
+using read_anything::mojom::ReadAnythingWebUiOwner;
 using user_education::test::MatchFeaturePromoParams;
 
 namespace {
@@ -76,11 +76,10 @@ class ReadAnythingIphControllerTest : public ChromeRenderViewHostTestHarness {
         mock_browser_window_interface_->GetUnownedUserDataHost());
     ON_CALL(*mock_side_panel_ui_,
             Show(SidePanelEntryId::kReadAnything, testing::_, testing::_))
-        .WillByDefault([this]() {
-          SetPresentationState(ReadAnythingPresentationState::kInSidePanel);
-        });
+        .WillByDefault(
+            [this]() { SetWebUiOwner(ReadAnythingWebUiOwner::kSidePanel); });
     ON_CALL(*mock_side_panel_ui_, Close).WillByDefault([this]() {
-      SetPresentationState(ReadAnythingPresentationState::kInactive);
+      SetWebUiOwner(ReadAnythingWebUiOwner::kController);
     });
 
     mock_tab_ = std::make_unique<tabs::MockTabInterface>();
@@ -101,11 +100,10 @@ class ReadAnythingIphControllerTest : public ChromeRenderViewHostTestHarness {
 
     ON_CALL(mock_immersive_observer_, OnShowImmersive)
         .WillByDefault([this](ReadAnythingOpenTrigger trigger) {
-          SetPresentationState(
-              ReadAnythingPresentationState::kInImmersiveOverlay);
+          SetWebUiOwner(ReadAnythingWebUiOwner::kImmersiveOverlay);
         });
     ON_CALL(mock_immersive_observer_, OnCloseImmersive).WillByDefault([this]() {
-      SetPresentationState(ReadAnythingPresentationState::kInactive);
+      SetWebUiOwner(ReadAnythingWebUiOwner::kController);
     });
 
     controller_->AddImmersiveActivationObserver(&mock_immersive_observer_);
@@ -116,7 +114,7 @@ class ReadAnythingIphControllerTest : public ChromeRenderViewHostTestHarness {
   void TearDown() override {
     iph_.reset();
     if (controller_) {
-      SetPresentationState(ReadAnythingPresentationState::kInactive);
+      SetWebUiOwner(ReadAnythingWebUiOwner::kController);
       controller_->RemoveImmersiveActivationObserver(&mock_immersive_observer_);
     }
     controller_.reset();
@@ -135,22 +133,20 @@ class ReadAnythingIphControllerTest : public ChromeRenderViewHostTestHarness {
 
   MockUserEducation& user_ed() { return *user_education_; }
 
-  void SetPresentationState(ReadAnythingPresentationState new_state) {
-    controller_->set_presentation_state(new_state);
+  void SetWebUiOwner(ReadAnythingWebUiOwner new_owner) {
+    controller_->set_web_ui_owner(new_owner);
   }
 
   void TogglePresentation(bool is_user_initiated) {
     controller_->TogglePresentation(is_user_initiated);
   }
 
-  void ShowInSidePanel() {
-    SetPresentationState(ReadAnythingPresentationState::kInSidePanel);
-  }
+  void ShowInSidePanel() { SetWebUiOwner(ReadAnythingWebUiOwner::kSidePanel); }
 
   void ShowInImmersive() {
     controller_->ShowImmersiveUI(ReadAnythingOpenTrigger::kOmniboxChip);
-    EXPECT_EQ(controller_->GetPresentationState(),
-              ReadAnythingPresentationState::kInImmersiveOverlay);
+    EXPECT_EQ(controller_->GetWebUiOwner(),
+              ReadAnythingWebUiOwner::kImmersiveOverlay);
   }
 
   void ExpectShow(const base::Feature& feature) {
@@ -251,7 +247,7 @@ TEST_F(ReadAnythingIphControllerTest, ShowsAndAbortsPromos_AiPlaybackFlagOff) {
 }
 
 TEST_F(ReadAnythingIphControllerTest, LineFocusPromo_WaitsUntilShown) {
-  // The immersive overlay sets the presentation state before it's visible.
+  // The immersive overlay sets the WebUI owner before it's visible.
   // Content arriving then waits for the overlay to show before showing promos.
   ShowInImmersive();
   iph_->OnDistillationStateChanged(
@@ -280,13 +276,12 @@ TEST_F(ReadAnythingIphControllerTest,
        OnPresentationTransitioned_ShowsPresentationPromo) {
   // The hosts report when Reading Mode is shown and hidden.
   ON_CALL(*mock_side_panel_ui_, Close).WillByDefault([this]() {
-    SetPresentationState(ReadAnythingPresentationState::kInactive);
+    SetWebUiOwner(ReadAnythingWebUiOwner::kController);
     controller_->OnEntryHidden();
   });
   ON_CALL(mock_immersive_observer_, OnShowImmersive)
       .WillByDefault([this](ReadAnythingOpenTrigger trigger) {
-        SetPresentationState(
-            ReadAnythingPresentationState::kInImmersiveOverlay);
+        SetWebUiOwner(ReadAnythingWebUiOwner::kImmersiveOverlay);
         controller_->OnEntryShown(trigger);
       });
   ShowInSidePanel();
@@ -302,15 +297,15 @@ TEST_F(ReadAnythingIphControllerTest,
     ExpectShow(feature_engagement::kIPHReadingModePresentationModeFeature);
   }
   TogglePresentation(/*is_user_initiated=*/true);
-  ASSERT_EQ(controller_->GetPresentationState(),
-            ReadAnythingPresentationState::kInImmersiveOverlay);
+  ASSERT_EQ(controller_->GetWebUiOwner(),
+            ReadAnythingWebUiOwner::kImmersiveOverlay);
 }
 
 TEST_F(ReadAnythingIphControllerAiPlaybackTest,
        ContentWhileInactive_TimerStartsOnlyOnceShown) {
-  // Content while Reading Mode is inactive (its WebUI exists but isn't shown)
-  // shows nothing and starts no timer.
-  SetPresentationState(ReadAnythingPresentationState::kInactive);
+  // Content while ReadAnythingController owns the WebUI (it exists but isn't
+  // shown) shows nothing and starts no timer.
+  SetWebUiOwner(ReadAnythingWebUiOwner::kController);
   iph_->OnDistillationStateChanged(
       ReadAnythingDistillationState::kDistillationWithContent);
   FastForwardBy(kAiPlaybackIphDelay);
@@ -331,13 +326,13 @@ TEST_F(ReadAnythingIphControllerAiPlaybackTest,
 TEST_F(ReadAnythingIphControllerAiPlaybackTest,
        AiPlaybackTimer_ShowsAfterDelayAndContinuesAcrossPresentationSwitch) {
   ON_CALL(mock_immersive_observer_, OnCloseImmersive).WillByDefault([this]() {
-    SetPresentationState(ReadAnythingPresentationState::kInactive);
+    SetWebUiOwner(ReadAnythingWebUiOwner::kController);
     controller_->OnEntryHidden();
   });
   ON_CALL(*mock_side_panel_ui_,
           Show(SidePanelEntryId::kReadAnything, testing::_, testing::_))
       .WillByDefault([this]() {
-        SetPresentationState(ReadAnythingPresentationState::kInSidePanel);
+        SetWebUiOwner(ReadAnythingWebUiOwner::kSidePanel);
         controller_->OnEntryShown(
             ReadAnythingOpenTrigger::kReadAnythingTogglePresentationButton);
       });
@@ -356,8 +351,7 @@ TEST_F(ReadAnythingIphControllerAiPlaybackTest,
   ExpectShow(feature_engagement::kIPHReadingModeKeyboardShortcutFeature);
   ExpectShow(feature_engagement::kIPHReadingModeLineFocusFeature);
   TogglePresentation(/*is_user_initiated=*/true);
-  ASSERT_EQ(controller_->GetPresentationState(),
-            ReadAnythingPresentationState::kInSidePanel);
+  ASSERT_EQ(controller_->GetWebUiOwner(), ReadAnythingWebUiOwner::kSidePanel);
   VerifyAndClearUserEducation();
 
   FastForwardBy(base::Seconds(19));

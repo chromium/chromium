@@ -256,10 +256,9 @@ class ReadAnythingControllerBrowserTest : public InProcessBrowserTest {
     controller->TogglePresentation(is_user_initiated);
   }
 
-  void SetPresentationState(
-      ReadAnythingController* controller,
-      ReadAnythingController::PresentationState new_state) {
-    controller->set_presentation_state(new_state);
+  void SetWebUiOwner(ReadAnythingController* controller,
+                     ReadAnythingController::WebUiOwner new_owner) {
+    controller->set_web_ui_owner(new_owner);
   }
 
   bool IsFocusOnMainPage() {
@@ -365,8 +364,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   base::RunLoop run_loop;
   EXPECT_CALL(observer, Activate(false, testing::_, testing::_))
       .WillOnce([&run_loop, controller]() {
-        EXPECT_EQ(controller->GetPresentationState(),
-                  ReadAnythingController::PresentationState::kInactive);
+        EXPECT_EQ(controller->GetWebUiOwner(),
+                  ReadAnythingController::WebUiOwner::kController);
         run_loop.Quit();
       });
   CloseImmersiveUI(controller, ReadAnythingCloseReason::kClosedByUser);
@@ -691,7 +690,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
-                       ShowImmersiveUI_SetsPresentationState) {
+                       ShowImmersiveUI_SetsWebUiOwner) {
   tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
   ASSERT_TRUE(tab);
   auto* controller = ReadAnythingController::From(tab);
@@ -699,9 +698,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
 
-  // Check presentation state.
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  // Check WebUI owner.
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -802,8 +801,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // visible to trigger the capture.
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return main_contents->IsBeingVisiblyCaptured(); }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -816,8 +815,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Show immersive mode
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   views::View* overlay_view =
       browser_view->GetWidget()->GetContentsView()->GetViewByID(
@@ -828,8 +827,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Call ShowImmersiveUI again even though it's already showing
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   // Verify overlay is still visible and has only one child (and that there's no
   // crash)
@@ -838,19 +837,19 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
-                       CloseImmersiveUI_SetsPresentationState) {
+                       CloseImmersiveUI_SetsWebUiOwner) {
   tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
   ASSERT_TRUE(tab);
   auto* controller = ReadAnythingController::From(tab);
   ASSERT_TRUE(controller);
 
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   CloseImmersiveUI(controller, ReadAnythingCloseReason::kClosedByUser);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -925,9 +924,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Close immersive mode
   CloseImmersiveUI(controller, ReadAnythingCloseReason::kClosedByUser);
 
-  // Get the WebUI wrapper again (should be inactive now)
+  // Get the WebUI wrapper again (now held by ReadAnythingController)
   ReadAnythingContentsWrapper wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInactive);
+      ReadAnythingController::WebUiOwner::kController);
   ASSERT_TRUE(wrapper->web_contents());
 
   // Verify it is the same WebContents
@@ -944,16 +943,16 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Show immersive mode on first tab
   ShowImmersiveUI(controller1, ReadAnythingOpenTrigger::kOmniboxChip);
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(controller1->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller1->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   // Add and switch to a second tab
   chrome::AddTabAt(browser(), GURL("about:blank"), /* index= */ 1,
                    /* foreground= */ true);
 
   // Verify controller1 is no longer in immersive mode
-  EXPECT_EQ(controller1->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller1->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
   // Verify overlay is hidden
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   views::View* overlay_view =
@@ -1114,14 +1113,12 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   auto* controller = ReadAnythingController::From(tab);
   ASSERT_TRUE(controller);
 
-  // Ensure state is inactive
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kUndefined);
+  // Ensure the WebUI hasn't been created yet
+  EXPECT_FALSE(controller->GetWebUiOwner().has_value());
 
   // Calling CloseImmersiveUI shouldn't crash or change state
   CloseImmersiveUI(controller, ReadAnythingCloseReason::kClosedByUser);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kUndefined);
+  EXPECT_FALSE(controller->GetWebUiOwner().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1166,7 +1163,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
-                       GetPresentationState_InitialState) {
+                       GetWebUiOwner_InitialState) {
   tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
   ASSERT_TRUE(tab);
   auto* controller = ReadAnythingController::From(tab);
@@ -1179,14 +1176,13 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   ASSERT_TRUE(tab);
   auto* controller = ReadAnythingController::From(tab);
   ASSERT_TRUE(controller);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kUndefined);
+  EXPECT_FALSE(controller->GetWebUiOwner().has_value());
 
   // The wrapper is moved to the caller, so we must keep it alive.
   ReadAnythingContentsWrapper wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInSidePanel);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1197,9 +1193,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   ASSERT_TRUE(controller);
 
   auto wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInSidePanel);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
 
   // Fake that the UI was shown so that the wrapper isn't automatically
   // recreated (which is tested in
@@ -1207,10 +1203,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   controller->OnEntryShown(ReadAnythingOpenTrigger::kOmniboxChip);
 
   controller->TransferWebUiOwnership(
-      std::move(wrapper),
-      ReadAnythingController::PresentationState::kInSidePanel);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+      std::move(wrapper), ReadAnythingController::WebUiOwner::kSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1223,7 +1218,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // 1. Create the WebUI wrapper.
   // We do NOT show it, so `has_shown_ui_` remains false (default).
   ReadAnythingContentsWrapper wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
   content::WebContents* original_contents = wrapper->web_contents();
   ASSERT_TRUE(original_contents);
 
@@ -1231,19 +1226,18 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Because `has_shown_ui_` is false, this should trigger
   // `RecreateWebUIWrapper()`.
   controller->TransferWebUiOwnership(
-      std::move(wrapper),
-      ReadAnythingController::PresentationState::kInSidePanel);
+      std::move(wrapper), ReadAnythingController::WebUiOwner::kSidePanel);
 
   // 3. Request the wrapper again.
   ReadAnythingContentsWrapper new_wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
 
   // 4. Verify that we got a FRESH wrapper (different WebContents).
   EXPECT_NE(original_contents, new_wrapper->web_contents());
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
-                       GetPresentationState_SidePanelState) {
+                       GetWebUiOwner_SidePanelState) {
   tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
   ASSERT_TRUE(tab);
   auto* controller = ReadAnythingController::From(tab);
@@ -1252,8 +1246,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   ShowSidePanelUI(controller, SidePanelOpenTrigger::kAppMenu);
 
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return controller->GetPresentationState() ==
-           ReadAnythingController::PresentationState::kInSidePanel;
+    return controller->GetWebUiOwner() ==
+           ReadAnythingController::WebUiOwner::kSidePanel;
   }));
 }
 
@@ -1265,7 +1259,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   ASSERT_TRUE(controller);
 
   ReadAnythingContentsWrapper wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInactive);
+      ReadAnythingController::WebUiOwner::kController);
   EXPECT_TRUE(wrapper);
   EXPECT_TRUE(wrapper->web_contents());
   EXPECT_TRUE(wrapper->web_contents()->GetWebUI());
@@ -1280,7 +1274,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Create the WebUI contents and get a pointer to it.
   ReadAnythingContentsWrapper wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInactive);
+      ReadAnythingController::WebUiOwner::kController);
   content::WebContents* controller_web_contents = wrapper->web_contents();
   ASSERT_TRUE(controller_web_contents);
 
@@ -1375,8 +1369,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Verify Immersive UI is closed
   AwaitAndAssertOverlayVisibility(/*visible=*/false);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 
   // Show Immersive UI again
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
@@ -1388,8 +1382,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Verify Immersive UI is closed again
   AwaitAndAssertOverlayVisibility(/*visible=*/false);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1415,8 +1409,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // Verify Immersive UI is still open (PrimaryPageChanged is not called)
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1605,8 +1599,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Open Immersive UI
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   // Get the WebUI from the immersive overlay
   content::WebContents* immersive_ui_web_contents = GetImmersiveWebContents();
@@ -1665,8 +1659,8 @@ IN_PROC_BROWSER_TEST_F(
   // still tracking tab switches in the new window.
   chrome::AddTabAt(new_browser, GURL("about:blank"), -1, true);
   AwaitAndAssertOverlayVisibility(/*visible=*/false, new_browser);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
   EXPECT_FALSE(GetImmersiveWebContents(new_browser));
 }
 
@@ -1683,8 +1677,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Verify Immersive UI is open
   AssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1702,8 +1696,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Verify Immersive UI is closed
   AssertOverlayVisibility(/*visible=*/false);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1729,8 +1723,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
     return !side_panel_ui->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1745,8 +1739,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
   AssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   // Toggle Presentation
   TogglePresentation(controller, /*is_user_initiated=*/true);
@@ -1757,8 +1751,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
     return side_panel_ui->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1775,8 +1769,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
     return side_panel_ui->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
 
   // Toggle Presentation
   TogglePresentation(controller, /*is_user_initiated=*/true);
@@ -1787,8 +1781,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
   AssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -1803,10 +1797,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   AssertOverlayVisibility(/*visible=*/false);
   ASSERT_FALSE(side_panel_ui->IsSidePanelEntryShowing(
       SidePanelEntryKey(SidePanelEntryId::kReadAnything)));
-  EXPECT_NE(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
-  EXPECT_NE(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_NE(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
+  EXPECT_NE(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
 
   // Toggle Presentation
   TogglePresentation(controller, /*is_user_initiated=*/true);
@@ -1858,8 +1852,8 @@ IN_PROC_BROWSER_TEST_F(
   TogglePresentation(controller, /*is_user_initiated=*/true);
   testing::Mock::VerifyAndClearExpectations(&observer);
   testing::Mock::VerifyAndClearExpectations(service);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
 
   // So does switching back to the immersive overlay.
   EXPECT_CALL(observer, Activate).Times(0);
@@ -1872,8 +1866,8 @@ IN_PROC_BROWSER_TEST_F(
   TogglePresentation(controller, /*is_user_initiated=*/true);
   testing::Mock::VerifyAndClearExpectations(&observer);
   testing::Mock::VerifyAndClearExpectations(service);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   // Cleanup
   controller->RemoveObserver(&observer);
@@ -1923,8 +1917,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   TogglePresentation(controller, /*is_user_initiated=*/true);
   recreate_loop.Run();
 
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
   EXPECT_NE(GetSidePanelWebContents(), original_contents);
 
   controller->RemoveObserver(&observer);
@@ -1959,8 +1953,8 @@ IN_PROC_BROWSER_TEST_F(
       .WillOnce([&side_panel_loop]() { side_panel_loop.Quit(); });
   ShowSidePanelUI(controller, SidePanelOpenTrigger::kAppMenu);
   side_panel_loop.Run();
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
   testing::Mock::VerifyAndClearExpectations(&observer);
 
   // Cleanup
@@ -3068,8 +3062,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Verify Immersive UI is closed
   AwaitAndAssertOverlayVisibility(/*visible=*/false);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -3107,8 +3101,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Verify Immersive is closed
   AwaitAndAssertOverlayVisibility(/*visible=*/false);
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInactive);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kController);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -3122,15 +3116,14 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   EXPECT_EQ(
       prefs->GetInteger(
           prefs::kAccessibilityReadAnythingLastOpenedPresentationState),
-      static_cast<int>(read_anything::mojom::ReadAnythingPresentationState::
-                           kInImmersiveOverlay));
+      static_cast<int>(
+          read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay));
 
   // 2. Open IRM.
   ShowUI(controller);
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(
-      controller->GetPresentationState(),
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
 
   // 3. Toggle to Side Panel.
   TogglePresentation(controller, /*is_user_initiated= */ true);
@@ -3138,15 +3131,14 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
     return side_panel_ui->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
   // 4. Preference should now be Side Panel.
-  EXPECT_EQ(
-      prefs->GetInteger(
-          prefs::kAccessibilityReadAnythingLastOpenedPresentationState),
-      static_cast<int>(
-          read_anything::mojom::ReadAnythingPresentationState::kInSidePanel));
+  EXPECT_EQ(prefs->GetInteger(
+                prefs::kAccessibilityReadAnythingLastOpenedPresentationState),
+            static_cast<int>(
+                read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel));
 
   // 5. Close Reading Mode.
   CloseSidePanelUI(controller, ReadAnythingCloseReason::kClosedByUser);
@@ -3163,22 +3155,21 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
     return side_panel_ui->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
   // 8. Toggle back to Immersive.
   TogglePresentation(controller, /*is_user_initiated=*/true);
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(
-      controller->GetPresentationState(),
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
 
   // 9. Preference should now be Immersive.
   EXPECT_EQ(
       prefs->GetInteger(
           prefs::kAccessibilityReadAnythingLastOpenedPresentationState),
-      static_cast<int>(read_anything::mojom::ReadAnythingPresentationState::
-                           kInImmersiveOverlay));
+      static_cast<int>(
+          read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay));
 
   // 10. Close and reopen.
   CloseImmersiveUI(controller, ReadAnythingCloseReason::kClosedByUser);
@@ -3187,9 +3178,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // 11. It should open in Immersive.
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
-  EXPECT_EQ(
-      controller->GetPresentationState(),
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
@@ -3401,9 +3391,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   chrome::ExecuteCommand(browser(), IDC_SHOW_READING_MODE_KEYBOARD);
   AwaitAndAssertOverlayVisibility(/*visible=*/true);
 
-  // Verify that presentation state is immersive.
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  // Verify that the WebUI owner is the immersive overlay.
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   // Verify focus is not in the main page.
   EXPECT_TRUE(base::test::RunUntil([&]() { return !IsFocusOnMainPage(); }));
@@ -3535,7 +3525,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Return ownership to the controller and transition back to immersive mode.
   controller->TransferWebUiOwnership(
       ReadAnythingContentsWrapper(std::move(wrapper)),
-      ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
   side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
                        /*suppress_animations=*/true);
   ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
@@ -3578,11 +3568,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // With the old `if (!IsCrashed())` check, SetHost(nullptr) was skipped and
   // GetHost() remained non-null while the view was alive.
   auto wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInImmersiveOverlay);
+      ReadAnythingController::WebUiOwner::kImmersiveOverlay);
   content::WebContents* wrapper_contents = wrapper->web_contents();
   content::WaitForLoadStop(wrapper_contents);
-  SetPresentationState(controller,
-                       ReadAnythingController::PresentationState::kInactive);
+  SetWebUiOwner(controller, ReadAnythingController::WebUiOwner::kController);
   auto immersive_view = std::make_unique<ReadAnythingImmersiveWebView>(
       base::DoNothing(), std::move(wrapper).release());
   {

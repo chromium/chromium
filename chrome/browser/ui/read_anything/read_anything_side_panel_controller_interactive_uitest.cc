@@ -150,14 +150,14 @@ IN_PROC_BROWSER_TEST_F(
       // Use the keyboard shortcut command to open the immersive overlay
       SendAccelerator(kBrowserViewElementId, reading_mode_accelerator),
 
-      // Verify that presentation state is Immersive
+      // Verify that the WebUI owner is the immersive overlay
       CheckResult(
           [this]() {
             return ReadAnythingController::From(
                        browser()->GetTabStripModel()->GetActiveTab())
-                ->GetPresentationState();
+                ->GetWebUiOwner();
           },
-          ReadAnythingController::PresentationState::kInImmersiveOverlay),
+          ReadAnythingController::WebUiOwner::kImmersiveOverlay),
 
       // Change presentation to Side Panel the same way Reading Mode's
       // presentation menu does.
@@ -169,27 +169,27 @@ IN_PROC_BROWSER_TEST_F(
                        .SetMustRemainVisible(false)),
       WaitForShow(kSidePanelElementId),
 
-      // Verify that presentation state is Side Panel
+      // Verify that the WebUI owner is the side panel
       CheckResult(
           [this]() {
             return ReadAnythingController::From(
                        browser()->GetTabStripModel()->GetActiveTab())
-                ->GetPresentationState();
+                ->GetWebUiOwner();
           },
-          ReadAnythingController::PresentationState::kInSidePanel),
+          ReadAnythingController::WebUiOwner::kSidePanel),
 
       // Use the keyboard shortcut command again to close the side panel
       SendAccelerator(kBrowserViewElementId, reading_mode_accelerator),
       WaitForHide(kSidePanelElementId),
 
-      // Verify that presentation state is Inactive
+      // Verify that the WebUI owner returned to ReadAnythingController
       CheckResult(
           [this]() {
             return ReadAnythingController::From(
                        browser()->GetTabStripModel()->GetActiveTab())
-                ->GetPresentationState();
+                ->GetWebUiOwner();
           },
-          ReadAnythingController::PresentationState::kInactive));
+          ReadAnythingController::WebUiOwner::kController));
 }
 
 class ReadAnythingSidePanelInteractiveTest
@@ -283,9 +283,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingSidePanelControllerInteractiveTest,
           [this]() {
             return ReadAnythingController::From(
                        browser()->GetTabStripModel()->GetActiveTab())
-                ->GetPresentationState();
+                ->GetWebUiOwner();
           },
-          ReadAnythingController::PresentationState::kInImmersiveOverlay));
+          ReadAnythingController::WebUiOwner::kImmersiveOverlay));
 
   // Wait for ReadAnythingImmersiveOverlayView::OnShowUI() to finish showing and
   // focusing the immersive overlay before creating and activating the second

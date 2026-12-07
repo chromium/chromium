@@ -42,7 +42,7 @@ import {getCurrentSpeechRate} from '../read_aloud/speech_presentation_rules.js';
 import {VoiceLanguageController} from '../read_aloud/voice_language_controller.js';
 import type {VoiceLanguageListener} from '../read_aloud/voice_language_controller.js';
 import {VoiceNotificationManager} from '../read_aloud/voice_notification_manager.js';
-import {Colors, HighlightGranularity, LetterSpacing, LineSpacing, ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
+import {Colors, HighlightGranularity, LetterSpacing, LineSpacing, ReadAnythingWebUiOwner} from '../read_anything_webui_enums.mojom-webui.js';
 import {getWordCount, isDistilledByReadability} from '../shared/common.js';
 import {isPlayPauseShortcut} from '../shared/keyboard_util.js';
 import {ReadAloudSettingsChange, ReadAnythingSettingsChange} from '../shared/metrics_browser_proxy.js';
@@ -212,12 +212,10 @@ export class AppElement extends AppElementBase implements SpeechListener,
   protected accessor isSpeechActive_: boolean = false;
   protected accessor isAudioCurrentlyPlaying_: boolean = false;
 
-  protected accessor presentationState_: ReadAnythingPresentationState =
-      ReadAnythingPresentationState.kUndefined;
+  protected accessor presentationState_: ReadAnythingWebUiOwner|null = null;
 
   isImmersiveMode(): boolean {
-    return this.presentationState_ ===
-        ReadAnythingPresentationState.kInImmersiveOverlay;
+    return this.presentationState_ === ReadAnythingWebUiOwner.kImmersiveOverlay;
   }
 
   constructor() {
@@ -528,10 +526,10 @@ export class AppElement extends AppElementBase implements SpeechListener,
   }
 
   private onPresentationStateReceived_(
-      presentationState: ReadAnythingPresentationState) {
+      presentationState: ReadAnythingWebUiOwner) {
     this.presentationState_ = presentationState;
     this.logger_.setHidden(
-        presentationState === ReadAnythingPresentationState.kInactive);
+        presentationState === ReadAnythingWebUiOwner.kController);
   }
 
   protected onLanguageMenuOpen_() {
@@ -821,7 +819,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   }
 
   protected onPresentationChange_(
-      event: CustomEvent<{data: ReadAnythingPresentationState}>) {
+      event: CustomEvent<{data: ReadAnythingWebUiOwner}>) {
     const presentationState = event.detail.data;
     if (presentationState !== this.presentationState_) {
       this.visualBrowserProxy_.togglePresentation();

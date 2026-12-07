@@ -157,17 +157,15 @@ class ReadAnythingAppController
   void ScreenAIServiceReady() override;
   void OnGetVoicePackInfo(
       read_anything::mojom::VoicePackInfoPtr voice_pack_info) override;
-  void OnReadingModeHidden(bool tab_active,
-                           read_anything::mojom::ReadAnythingPresentationState
-                               web_ui_owner) override;
+  void OnReadingModeHidden(
+      bool tab_active,
+      read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner) override;
   void OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-      read_anything::mojom::ReadAnythingPresentationState web_ui_owner)
-      override;
+      read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner) override;
   void OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-      read_anything::mojom::ReadAnythingPresentationState web_ui_owner)
-      override;
+      read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner) override;
   void OnTabWillDetach() override;
   void OnTabMuteStateChange(bool muted) override;
   void UpdateContent(const std::string& title,
@@ -472,7 +470,7 @@ class ReadAnythingAppController
 
   // Applies the WebUI owner that a lifecycle message carries.
   void ApplyWebUiOwner(
-      read_anything::mojom::ReadAnythingPresentationState web_ui_owner);
+      read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner);
 
   // Applies what the entry point that opened Reading Mode asks for, both when
   // it's shown and when it moves to the other presentation.

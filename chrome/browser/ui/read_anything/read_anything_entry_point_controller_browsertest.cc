@@ -96,8 +96,8 @@ class ReadAnythingEntryPointControllerTestBase
   void VerifyUIState() {
     auto* controller =
         ReadAnythingController::From(browser()->GetActiveTabInterface());
-    ASSERT_EQ(controller->GetPresentationState(),
-              ReadAnythingController::PresentationState::kInImmersiveOverlay);
+    ASSERT_EQ(controller->GetWebUiOwner(),
+              ReadAnythingController::WebUiOwner::kImmersiveOverlay);
   }
 
   void RegisterPageActionObserver() {
@@ -194,8 +194,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerBrowserTest,
     return SidePanelUI::From(browser())->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.ShowTriggered",
       ReadAnythingOpenTrigger::kAppMenu, 1);
@@ -220,8 +220,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerBrowserTest,
     return SidePanelUI::From(browser())->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.ShowTriggered",
       ReadAnythingOpenTrigger::kAppMenu, 1);
@@ -424,8 +424,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerOmniboxBrowserTest,
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
   }));
   EXPECT_EQ(ReadAnythingController::From(browser()->GetActiveTabInterface())
-                ->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+                ->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
   VerifyPromoClosedAsUsed(histogram_tester);
 }
 

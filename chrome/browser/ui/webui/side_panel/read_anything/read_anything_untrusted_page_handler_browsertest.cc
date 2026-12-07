@@ -170,11 +170,10 @@ class MockPage : public read_anything::mojom::UntrustedPage {
   MOCK_METHOD(void, SetLanguageCode, (const std::string&));
   MOCK_METHOD(void, SetDefaultLanguageCode, (const std::string&));
   MOCK_METHOD(void, ScreenAIServiceReady, ());
-  MOCK_METHOD(
-      void,
-      OnReadingModeHidden,
-      (bool tab_active,
-       read_anything::mojom::ReadAnythingPresentationState presentation_state));
+  MOCK_METHOD(void,
+              OnReadingModeHidden,
+              (bool tab_active,
+               read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner));
   MOCK_METHOD(void, OnTabWillDetach, ());
   MOCK_METHOD(void, OnTabMuteStateChange, (bool muted));
   MOCK_METHOD(void,
@@ -198,17 +197,15 @@ class MockPage : public read_anything::mojom::UntrustedPage {
               OnMainFrameSameDocumentNavigation,
               (const GURL& url),
               (override));
-  MOCK_METHOD(
-      void,
-      OnReadingModeShown,
-      (read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-       read_anything::mojom::ReadAnythingPresentationState presentation_state));
-  MOCK_METHOD(
-      void,
-      OnPresentationTransitioned,
-      (read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-       read_anything::mojom::ReadAnythingPresentationState presentation_state),
-      (override));
+  MOCK_METHOD(void,
+              OnReadingModeShown,
+              (read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
+               read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner));
+  MOCK_METHOD(void,
+              OnPresentationTransitioned,
+              (read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
+               read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner),
+              (override));
   MOCK_METHOD(void,
               OnTranslationStateChanged,
               (bool is_translated),
@@ -315,6 +312,8 @@ class FakeTtsEngineDelegate : public content::TtsEngineDelegate {
   std::string last_requested_uninstall_ = "";
 };
 
+}  // namespace
+
 // TODO: b/40927698 - Add more tests.
 class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
  public:
@@ -360,11 +359,14 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
     test_web_ui_ = std::make_unique<content::TestWebUI>();
     test_web_ui_->set_web_contents(web_contents_.get());
 
-    // Normally this would be done by the glue class as it
-    // creates the WebView, but this unit test skips that step.
-    ReadAnythingControllerGlue::CreateForWebContents(
-        web_contents_.get(),
-        ReadAnythingController::From(browser()->GetActiveTabInterface()));
+    // Normally GetOrCreateWebUIWrapper() creates the WebUI, sets the WebUI
+    // owner, and attaches the glue, but this test skips that step.
+    auto* controller =
+        ReadAnythingController::From(browser()->GetActiveTabInterface());
+    ReadAnythingControllerGlue::CreateForWebContents(web_contents_.get(),
+                                                     controller);
+    controller->set_web_ui_owner(
+        ReadAnythingController::WebUiOwner::kController);
   }
 
   void TearDownOnMainThread() override {
@@ -725,6 +727,8 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
   std::vector<mojo::PendingReceiver<translate::mojom::TranslateAgent>>
       translate_agent_receivers_;
 };
+
+namespace {
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnHandlerConstructed_SendsStoredPrefs) {
@@ -2449,17 +2453,15 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   auto* controller =
       ReadAnythingController::From(browser()->GetActiveTabInterface());
   ReadAnythingContentsWrapper web_ui = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
   Activate(true);
   page_.receiver_.FlushForTesting();
   // A closing side panel returns the WebUI before the session ends.
   controller->TransferWebUiOwnership(
-      std::move(web_ui),
-      ReadAnythingController::PresentationState::kInSidePanel);
+      std::move(web_ui), ReadAnythingController::WebUiOwner::kSidePanel);
 
-  EXPECT_CALL(page_,
-              OnReadingModeHidden(
-                  true, ReadAnythingController::PresentationState::kInactive))
+  EXPECT_CALL(page_, OnReadingModeHidden(
+                         true, ReadAnythingController::WebUiOwner::kController))
       .Times(1);
   Activate(false);
   page_.receiver_.FlushForTesting();
@@ -2529,7 +2531,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   // The side panel keeps the WebUI while its tab is in the background.
   ReadAnythingContentsWrapper web_ui =
       original_controller->GetOrCreateWebUIWrapper(
-          ReadAnythingController::PresentationState::kInSidePanel);
+          ReadAnythingController::WebUiOwner::kSidePanel);
 
   // Open a new tab.
   ui_test_utils::NavigateToURLWithDisposition(
@@ -2537,10 +2539,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
 
-  EXPECT_CALL(
-      page_,
-      OnReadingModeHidden(
-          false, ReadAnythingController::PresentationState::kInSidePanel))
+  EXPECT_CALL(page_, OnReadingModeHidden(
+                         false, ReadAnythingController::WebUiOwner::kSidePanel))
       .Times(1);
   // Indicate the original tab is now hidden.
   original_controller->OnEntryHidden();
@@ -2551,8 +2551,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
             ReadAnythingController::From(browser()->GetActiveTabInterface()));
 
   original_controller->TransferWebUiOwnership(
-      std::move(web_ui),
-      ReadAnythingController::PresentationState::kInSidePanel);
+      std::move(web_ui), ReadAnythingController::WebUiOwner::kSidePanel);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -2660,8 +2659,8 @@ IN_PROC_BROWSER_TEST_F(
   handler_->OnDistillationStateChanged(
       read_anything::mojom::ReadAnythingDistillationState::kDistillationEmpty);
 
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInSidePanel);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kSidePanel);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -2677,8 +2676,8 @@ IN_PROC_BROWSER_TEST_F(
       read_anything::mojom::ReadAnythingDistillationState::
           kDistillationWithContent);
 
-  EXPECT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  EXPECT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 }
 
 class ReadAnythingUntrustedPageHandlerTranslateEntryPointTest
@@ -2818,10 +2817,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerSendFeedbackTest,
 
   base::DictValue diagnostics =
       base::test::ParseJsonDict(*extra_diagnostics_str);
-  EXPECT_EQ(
-      diagnostics.FindInt("presentation_state"),
-      std::to_underlying(
-          ReadAnythingController::PresentationState::kInImmersiveOverlay));
+  EXPECT_EQ(diagnostics.FindInt("presentation_state"),
+            std::to_underlying(
+                ReadAnythingController::WebUiOwner::kImmersiveOverlay));
   EXPECT_EQ(diagnostics.FindInt("distillation_state"),
             std::to_underlying(expected_distillation_state));
   EXPECT_EQ(diagnostics.FindBool("is_pdf"), false);
@@ -3477,12 +3475,11 @@ IN_PROC_BROWSER_TEST_F(
       ReadAnythingController::From(browser()->GetActiveTabInterface());
   // The side panel takes the WebUI before Reading Mode is shown in it.
   ReadAnythingContentsWrapper web_ui = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
 
-  EXPECT_CALL(page_,
-              OnReadingModeShown(
-                  ReadAnythingOpenTrigger::kOmniboxChip,
-                  ReadAnythingController::PresentationState::kInSidePanel))
+  EXPECT_CALL(
+      page_, OnReadingModeShown(ReadAnythingOpenTrigger::kOmniboxChip,
+                                ReadAnythingController::WebUiOwner::kSidePanel))
       .Times(1);
 
   SidePanelOpenTrigger trigger = SidePanelOpenTrigger::kReadAnythingOmniboxChip;
@@ -3490,8 +3487,7 @@ IN_PROC_BROWSER_TEST_F(
   page_.receiver_.FlushForTesting();
 
   controller->TransferWebUiOwnership(
-      std::move(web_ui),
-      ReadAnythingController::PresentationState::kInSidePanel);
+      std::move(web_ui), ReadAnythingController::WebUiOwner::kSidePanel);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -3503,23 +3499,21 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   page_.receiver_.FlushForTesting();
   // The other host takes the WebUI when the session moves to it.
   ReadAnythingContentsWrapper web_ui = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInSidePanel);
+      ReadAnythingController::WebUiOwner::kSidePanel);
 
   // The session moves to the other presentation without being hidden or
   // shown again.
   EXPECT_CALL(page_, OnReadingModeHidden).Times(0);
   EXPECT_CALL(page_, OnReadingModeShown).Times(0);
-  EXPECT_CALL(page_,
-              OnPresentationTransitioned(
-                  ReadAnythingOpenTrigger::kAppMenu,
-                  ReadAnythingController::PresentationState::kInSidePanel))
+  EXPECT_CALL(page_, OnPresentationTransitioned(
+                         ReadAnythingOpenTrigger::kAppMenu,
+                         ReadAnythingController::WebUiOwner::kSidePanel))
       .Times(1);
   handler_->OnPresentationTransitioned(ReadAnythingOpenTrigger::kAppMenu);
   page_.receiver_.FlushForTesting();
 
   controller->TransferWebUiOwnership(
-      std::move(web_ui),
-      ReadAnythingController::PresentationState::kInSidePanel);
+      std::move(web_ui), ReadAnythingController::WebUiOwner::kSidePanel);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,

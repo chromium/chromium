@@ -93,7 +93,7 @@ void ReadAnythingImmersiveOverlayView::OnShowImmersive(
 
   if (controller_) {
     ShowUI(controller_->GetOrCreateWebUIWrapper(
-               ReadAnythingController::PresentationState::kInImmersiveOverlay),
+               ReadAnythingController::WebUiOwner::kImmersiveOverlay),
            trigger);
   }
 }
@@ -103,12 +103,12 @@ void ReadAnythingImmersiveOverlayView::OnCloseImmersive() {
   CHECK(controller_);
   if (wrapper) {
     // Return the WebUI before ending the session, as the side panel does, so
-    // Activate(false) observers see kInactive: the page handler sends it with
+    // Activate(false) observers see kController: the page handler sends it with
     // OnReadingModeHidden(), and the omnibox controller only re-shows its entry
     // point when no Reading Mode UI is showing.
     controller_->TransferWebUiOwnership(
         std::move(wrapper),
-        ReadAnythingController::PresentationState::kInImmersiveOverlay);
+        ReadAnythingController::WebUiOwner::kImmersiveOverlay);
     controller_->OnEntryHidden();
   }
 }

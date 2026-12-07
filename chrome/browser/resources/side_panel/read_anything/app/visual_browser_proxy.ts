@@ -5,7 +5,7 @@
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 
 import {EventForwarder} from '../content/read_anything_types.js';
-import type {Colors, LetterSpacing, LineFocus, LineSpacing, ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
+import type {Colors, LetterSpacing, LineFocus, LineSpacing, ReadAnythingWebUiOwner} from '../read_anything_webui_enums.mojom-webui.js';
 
 export interface OriginalPageMetrics {
   hasMathML: boolean;
@@ -18,10 +18,10 @@ export interface OriginalPageMetrics {
 export interface VisualBrowserProxy {
   onPinStateReceived: ChromeEvent<(pinState: boolean) => void>;
   onPresentationStateReceived:
-      ChromeEvent<(presentationState: ReadAnythingPresentationState) => void>;
+      ChromeEvent<(presentationState: ReadAnythingWebUiOwner) => void>;
   restoreSettingsFromPrefs: ChromeEvent<() => void>;
 
-  getActivePresentationState(): ReadAnythingPresentationState;
+  getActivePresentationState(): ReadAnythingWebUiOwner|null;
   isReadAnythingImprovedUiEnabled(): boolean;
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean;
   // TODO(crbug.com/564944081): Move the translation methods (this and
@@ -79,8 +79,8 @@ export interface VisualBrowserProxy {
 
 export class VisualBrowserProxyImpl implements VisualBrowserProxy {
   onPinStateReceived = new EventForwarder<(pinState: boolean) => void>();
-  onPresentationStateReceived = new EventForwarder<
-      (presentationState: ReadAnythingPresentationState) => void>();
+  onPresentationStateReceived =
+      new EventForwarder<(presentationState: ReadAnythingWebUiOwner) => void>();
   restoreSettingsFromPrefs = new EventForwarder<() => void>();
 
   constructor() {
@@ -98,8 +98,8 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     };
   }
 
-  getActivePresentationState(): ReadAnythingPresentationState {
-    return chrome.readingMode.activePresentationState;
+  getActivePresentationState(): ReadAnythingWebUiOwner|null {
+    return chrome.readingMode.activePresentationState || null;
   }
 
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean {

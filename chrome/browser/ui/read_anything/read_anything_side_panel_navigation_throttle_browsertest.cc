@@ -64,7 +64,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingSidePanelNavigationThrottleBrowserTest,
   ASSERT_TRUE(controller);
 
   ReadAnythingContentsWrapper wrapper = controller->GetOrCreateWebUIWrapper(
-      ReadAnythingController::PresentationState::kInactive);
+      ReadAnythingController::WebUiOwner::kController);
   content::WebContents* ra_web_contents = wrapper->web_contents();
   ASSERT_TRUE(ra_web_contents);
   content::WaitForLoadStop(ra_web_contents);

@@ -54,7 +54,7 @@ import type {TextMenuElement} from '../menus/text_menu.js';
 import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
 import type {VoiceSelectionMenuElement} from '../read_aloud/voice_selection_menu.js';
-import {Colors, HighlightGranularity, LetterSpacing, LineSpacing, ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
+import {Colors, HighlightGranularity, LetterSpacing, LineSpacing, ReadAnythingWebUiOwner} from '../read_anything_webui_enums.mojom-webui.js';
 import {spinnerDebounceTimeout} from '../shared/common.js';
 import {getNewIndex, isHorizontalArrow} from '../shared/keyboard_util.js';
 import {ReadAnythingLogger, SpeechControls, TimeFrom} from '../shared/read_anything_logger.js';
@@ -137,8 +137,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   }
 
   // Reactive properties below
-  accessor presentationState: ReadAnythingPresentationState =
-      ReadAnythingPresentationState.kUndefined;
+  accessor presentationState: ReadAnythingWebUiOwner|null = null;
   accessor availableVoices: SpeechSynthesisVoice[] = [];
   accessor enabledLangs: string[] = [];
   // If Read Aloud is playing speech.
@@ -198,12 +197,11 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   private isSetupComplete_: boolean = false;
 
   isReadingModeInactive(): boolean {
-    return this.presentationState === ReadAnythingPresentationState.kInactive;
+    return this.presentationState === ReadAnythingWebUiOwner.kController;
   }
 
   isReadingModeInSidePanel(): boolean {
-    return this.presentationState ===
-        ReadAnythingPresentationState.kInSidePanel;
+    return this.presentationState === ReadAnythingWebUiOwner.kSidePanel;
   }
 
   constructor() {

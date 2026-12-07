@@ -168,7 +168,7 @@ ReadAnythingController::ReadAnythingController(
 }
 
 ReadAnythingController::~ReadAnythingController() {
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     CloseImmersiveUI(ReadAnythingCloseReason::kControllerDestroyed);
   }
 
@@ -219,7 +219,7 @@ void ReadAnythingController::AddImmersiveActivationObserver(
 void ReadAnythingController::RemoveImmersiveActivationObserver(
     ReadAnythingImmersiveActivationObserver* observer) {
   // If the observer detaches, we need to close IRM if showing
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     CloseImmersiveUI(ReadAnythingCloseReason::kTabSwitched);
   }
 
@@ -341,8 +341,8 @@ bool ReadAnythingController::CanMoveSessionToOtherHost() const {
 
 // Lazily creates and returns the WebUIContentsWrapper for Reading Mode.
 ReadAnythingContentsWrapper ReadAnythingController::GetOrCreateWebUIWrapper(
-    PresentationState web_ui_new_presentation_state) {
-  set_presentation_state(web_ui_new_presentation_state);
+    WebUiOwner new_owner) {
+  set_web_ui_owner(new_owner);
   if (should_recreate_web_ui_ || !web_ui_wrapper_) {
     should_recreate_web_ui_ = false;
     has_shown_ui_ = false;
@@ -402,9 +402,9 @@ void ReadAnythingController::OnRendererCrashed() {
   // then recreate without issues. This is also how WebUIContentsWrapper handles
   // crashes (see WebUIContentsWrapper::PrimaryMainFrameRenderProcessGone).
   RecreateWebUIWrapper();
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     CloseImmersiveUI(ReadAnythingCloseReason::kRendererCrashed);
-  } else if (GetPresentationState() == PresentationState::kInSidePanel) {
+  } else if (GetWebUiOwner() == WebUiOwner::kSidePanel) {
     CloseSidePanelUI(ReadAnythingCloseReason::kRendererCrashed);
   }
 }
@@ -416,16 +416,16 @@ void ReadAnythingController::SetWebUIWrapperForTest(
 
 void ReadAnythingController::TransferWebUiOwnership(
     ReadAnythingContentsWrapper web_ui_wrapper,
-    PresentationState from_presentation) {
-  // Ignore the returned wrapper if it's coming from a UI that is no longer
-  // the active presentation.
-  if (GetPresentationState() != from_presentation) {
+    WebUiOwner from_owner) {
+  // Ignore the returned wrapper if it's coming from a UI that no longer owns
+  // the WebUI.
+  if (GetWebUiOwner() != from_owner) {
     return;
   }
   CHECK(web_ui_wrapper);
   CHECK(!web_ui_wrapper_);
   web_ui_wrapper_ = std::move(web_ui_wrapper);
-  set_presentation_state(PresentationState::kInactive);
+  set_web_ui_owner(WebUiOwner::kController);
 
   // If the WebUI was never shown, it likely means it was still loading when
   // we closed it. If we reuse this wrapper, we might miss the "ShowUI" signal
@@ -435,8 +435,7 @@ void ReadAnythingController::TransferWebUiOwnership(
     RecreateWebUIWrapper();
   }
 
-  // Ensure the find-in-page target is updated to reflect the new presentation
-  // state.
+  // Ensure the find-in-page target is updated to reflect the new WebUI owner.
   MaybeUpdateFindBarController();
 }
 
@@ -446,8 +445,8 @@ void ReadAnythingController::MaybeUpdateFindBarController() {
   }
 
   content::WebContents* target_contents;
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay &&
-      ra_web_ui_observer_ && ra_web_ui_observer_->web_contents()) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay && ra_web_ui_observer_ &&
+      ra_web_ui_observer_->web_contents()) {
     target_contents = ra_web_ui_observer_->web_contents();
   } else {
     // We're not in IRM so track main WebContents
@@ -478,7 +477,7 @@ void ReadAnythingController::ShowImmersiveUI(ReadAnythingOpenTrigger trigger) {
   // that the user can still see the page. Skip this when the WebUI is going to
   // be recreated, since the new WebUI will distill the page again.
   if (is_showing_empty_state_ && !should_recreate_web_ui_ &&
-      GetPresentationState() == PresentationState::kInactive) {
+      GetWebUiOwner() == WebUiOwner::kController) {
     base::UmaHistogramEnumeration(
         "Accessibility.ReadAnything.SidePanelTriggeredByEmptyState", trigger);
 
@@ -489,11 +488,11 @@ void ReadAnythingController::ShowImmersiveUI(ReadAnythingOpenTrigger trigger) {
     return;
   }
 
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     return;
   }
 
-  if (GetPresentationState() == PresentationState::kInSidePanel) {
+  if (GetWebUiOwner() == WebUiOwner::kSidePanel) {
     is_presentation_transitioning_ = CanMoveSessionToOtherHost();
     CloseSidePanelUI(ReadAnythingCloseReason::kToggledPresentation);
     // Ensure we got the web_ui_wrapper_ back from the Side Panel if one ever
@@ -509,7 +508,7 @@ void ReadAnythingController::ShowImmersiveUI(ReadAnythingOpenTrigger trigger) {
 }
 
 void ReadAnythingController::ShowSidePanelUI(SidePanelOpenTrigger trigger) {
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     is_presentation_transitioning_ = CanMoveSessionToOtherHost();
     CloseImmersiveUI(ReadAnythingCloseReason::kToggledPresentation);
     // Ensure we got the web_ui_wrapper_ back from the immersive overlay if one
@@ -538,7 +537,7 @@ void ReadAnythingController::CloseImmersiveUI(
 }
 
 void ReadAnythingController::CloseImmersiveUI(ReadAnythingCloseReason reason) {
-  if (GetPresentationState() != PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() != WebUiOwner::kImmersiveOverlay) {
     return;
   }
 
@@ -558,7 +557,7 @@ void ReadAnythingController::CloseImmersiveUI(ReadAnythingCloseReason reason) {
 }
 
 void ReadAnythingController::CloseSidePanelUI(ReadAnythingCloseReason reason) {
-  if (GetPresentationState() != PresentationState::kInSidePanel) {
+  if (GetWebUiOwner() != WebUiOwner::kSidePanel) {
     return;
   }
 
@@ -622,7 +621,7 @@ void ReadAnythingController::ShowInPreferredUI(
       prefs::kAccessibilityReadAnythingLastOpenedPresentationState);
   if (last_presentation_state ==
       static_cast<int>(
-          read_anything::mojom::ReadAnythingPresentationState::kInSidePanel)) {
+          read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel)) {
     ShowSidePanelUI(read_anything::ReadAnythingToSidePanelOpenTrigger(trigger));
   } else {
     ShowImmersiveUI(trigger);
@@ -638,9 +637,9 @@ void ReadAnythingController::ShowInSidePanel(
 void ReadAnythingController::CloseUI(
     base::PassKey<read_anything::ReadAnythingEntryPointController>,
     ReadAnythingCloseReason reason) {
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     CloseImmersiveUI(reason);
-  } else if (GetPresentationState() == PresentationState::kInSidePanel) {
+  } else if (GetWebUiOwner() == WebUiOwner::kSidePanel) {
     CloseSidePanelUI(reason);
   }
 }
@@ -652,13 +651,13 @@ void ReadAnythingController::ToggleUI(
 }
 
 void ReadAnythingController::ToggleUI(ReadAnythingOpenTrigger trigger) {
-  PresentationState state = GetPresentationState();
-  if (state == PresentationState::kInImmersiveOverlay) {
+  std::optional<WebUiOwner> owner = GetWebUiOwner();
+  if (owner == WebUiOwner::kImmersiveOverlay) {
     CloseImmersiveUI(ReadAnythingCloseReason::kClosedByUser);
     return;
   }
 
-  if (state == PresentationState::kInSidePanel) {
+  if (owner == WebUiOwner::kSidePanel) {
     CloseSidePanelUI(ReadAnythingCloseReason::kClosedByUser);
     return;
   }
@@ -673,41 +672,40 @@ void ReadAnythingController::TogglePresentation(
 }
 
 void ReadAnythingController::TogglePresentation(bool is_user_initiated) {
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     if (is_user_initiated) {
-      SavePresentationPreference(PresentationState::kInSidePanel);
+      SavePresentationPreference(WebUiOwner::kSidePanel);
     }
     ShowSidePanelUI(
         SidePanelOpenTrigger::kReadAnythingTogglePresentationButton);
-  } else if (GetPresentationState() == PresentationState::kInSidePanel) {
+  } else if (GetWebUiOwner() == WebUiOwner::kSidePanel) {
     if (is_user_initiated) {
-      SavePresentationPreference(PresentationState::kInImmersiveOverlay);
+      SavePresentationPreference(WebUiOwner::kImmersiveOverlay);
     }
     ShowImmersiveUI(
         ReadAnythingOpenTrigger::kReadAnythingTogglePresentationButton);
   }
 }
 
-void ReadAnythingController::SavePresentationPreference(
-    PresentationState state) {
-  if (state == PresentationState::kInSidePanel ||
-      state == PresentationState::kInImmersiveOverlay) {
+void ReadAnythingController::SavePresentationPreference(WebUiOwner owner) {
+  if (owner == WebUiOwner::kSidePanel ||
+      owner == WebUiOwner::kImmersiveOverlay) {
     tab_->GetBrowserWindowInterface()->GetProfile()->GetPrefs()->SetInteger(
         prefs::kAccessibilityReadAnythingLastOpenedPresentationState,
-        static_cast<int>(state));
+        static_cast<int>(owner));
   }
 }
 
-ReadAnythingController::PresentationState
-ReadAnythingController::GetPresentationState() const {
-  return presentation_state_;
+std::optional<ReadAnythingController::WebUiOwner>
+ReadAnythingController::GetWebUiOwner() const {
+  return web_ui_owner_;
 }
 
 void ReadAnythingController::PrimaryPageChanged(content::Page& page) {
   // The previous page's empty state doesn't apply to the new page, which
   // Reading Mode hasn't distilled yet.
   is_showing_empty_state_ = false;
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     CloseImmersiveUI(ReadAnythingCloseReason::kPageChanged);
   }
 }
@@ -718,7 +716,7 @@ void ReadAnythingController::OnSoftNavigation() {
   // here to differentiate them from simple fragment/anchor navigations, which
   // should *not* close Reading Mode. For true soft navigations, we close IRM if
   // it's open
-  if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     CloseImmersiveUI(ReadAnythingCloseReason::kPageChangedSoftNavigation);
   }
   // Currently, Readability doesn't redistill on soft navigations,
@@ -734,7 +732,7 @@ void ReadAnythingController::OnReadAnythingVisibilityChanged(
     // again after being occluded, we tell the renderer that the main webpage
     // needs to be treated as visible even though it's occluded, so it can
     // generate accessibility events we need for RM to function.
-    if (GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+    if (GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
       CaptureMainContentsAsVisible();
     }
   } else {
@@ -839,8 +837,7 @@ void ReadAnythingController::OnEmptyStateChanged(bool is_empty) {
 
   is_showing_empty_state_ = is_empty;
 
-  if (is_empty &&
-      GetPresentationState() == PresentationState::kInImmersiveOverlay) {
+  if (is_empty && GetWebUiOwner() == WebUiOwner::kImmersiveOverlay) {
     base::UmaHistogramEnumeration(
         "Accessibility.ReadAnything.SidePanelTriggeredByEmptyState",
         ReadAnythingOpenTrigger::kReadAnythingTogglePresentationButton);

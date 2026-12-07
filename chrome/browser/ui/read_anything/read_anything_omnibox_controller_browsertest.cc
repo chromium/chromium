@@ -182,8 +182,8 @@ class ReadAnythingOmniboxControllerTestBase
   void VerifyUIState() {
     auto* controller =
         ReadAnythingController::From(browser()->GetActiveTabInterface());
-    ASSERT_EQ(controller->GetPresentationState(),
-              ReadAnythingController::PresentationState::kInImmersiveOverlay);
+    ASSERT_EQ(controller->GetWebUiOwner(),
+              ReadAnythingController::WebUiOwner::kImmersiveOverlay);
   }
 
   void OpenRMWithOmnibox() {

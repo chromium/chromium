@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_iph_controller.h"
 
+#include <optional>
+
 #include "base/functional/bind.h"
 #include "chrome/browser/ui/read_anything/read_anything_controller.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
@@ -14,7 +16,7 @@
 namespace {
 
 using DistillationState = read_anything::mojom::ReadAnythingDistillationState;
-using PresentationState = ReadAnythingController::PresentationState;
+using WebUiOwner = ReadAnythingController::WebUiOwner;
 
 // How long Reading Mode must show content before showing the AI playback IPH.
 base::TimeDelta g_ai_playback_iph_delay = base::Seconds(30);
@@ -60,9 +62,9 @@ void ReadAnythingIphController::OnDistillationStateChanged(
     return;
   }
 
-  // The presentation state is set before the host is visible, and
-  // `Activate(true)` shows the content promos once it is, so wait for that
-  // rather than requesting them twice.
+  // The WebUI owner is set before the host is visible, and `Activate(true)`
+  // shows the content promos once it is, so wait for that rather than
+  // requesting them twice.
   if (new_state != DistillationState::kDistillationWithContent || !is_shown_) {
     return;
   }
@@ -126,16 +128,16 @@ void ReadAnythingIphController::MaybeShowPresentationPromos() {
   if (!user_ed) {
     return;
   }
-  const PresentationState state =
-      read_anything_controller_->GetPresentationState();
-  if (state == PresentationState::kInImmersiveOverlay ||
-      state == PresentationState::kInSidePanel) {
+  const std::optional<WebUiOwner> owner =
+      read_anything_controller_->GetWebUiOwner();
+  if (owner == WebUiOwner::kImmersiveOverlay ||
+      owner == WebUiOwner::kSidePanel) {
     // ReadAnythingEntryPointController::ToggleUI() tells user education when
     // the shortcut is used.
     user_ed->MaybeShowFeaturePromo(
         feature_engagement::kIPHReadingModeKeyboardShortcutFeature);
   }
-  if (state == PresentationState::kInImmersiveOverlay) {
+  if (owner == WebUiOwner::kImmersiveOverlay) {
     user_ed->MaybeShowFeaturePromo(
         feature_engagement::kIPHReadingModePresentationModeFeature);
   }

@@ -335,8 +335,7 @@ class PinnedSidePanelInteractiveTest : public InteractiveFeaturePromoTest {
           browser()->GetProfile()->GetPrefs()->SetInteger(
               prefs::kAccessibilityReadAnythingLastOpenedPresentationState,
               static_cast<int>(
-                  read_anything::mojom::ReadAnythingPresentationState::
-                      kInSidePanel));
+                  read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel));
           chrome::ExecuteCommandWithContext(
               browser(), IDC_SHOW_READING_MODE,
               actions::ActionInvocationContext::Builder()

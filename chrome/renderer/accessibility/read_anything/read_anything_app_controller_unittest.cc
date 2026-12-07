@@ -269,7 +269,7 @@ class ReadAnythingAppControllerTest : public testing::Test {
     // Open Reading Mode so distillation isn't paused and metrics are recorded.
     controller_->OnReadingModeShown(
         read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-        read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+        read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
     DoInitialDistillation();
     // Stop the distillation status logging timer started during setup to
@@ -396,14 +396,13 @@ class ReadAnythingAppControllerTest : public testing::Test {
         .Times(testing::AnyNumber());
   }
 
-  // Closes Reading Mode, then reopens it in `state`.
-  void CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState state) {
+  // Closes Reading Mode, then reopens it with the given `owner`.
+  void CloseAndReopen(read_anything::mojom::ReadAnythingWebUiOwner owner) {
     CloseReadingMode();
     controller_->OnReadingModeShown(
         read_anything::mojom::ReadAnythingOpenTrigger::
             kReadAnythingTogglePresentationButton,
-        state);
+        owner);
   }
 
   // Closes Reading Mode. Closing acks the hide. Allow that even in tests that
@@ -413,26 +412,26 @@ class ReadAnythingAppControllerTest : public testing::Test {
         .Times(testing::AnyNumber());
     controller_->OnReadingModeHidden(
         /*tab_active=*/true,
-        read_anything::mojom::ReadAnythingPresentationState::kInactive);
+        read_anything::mojom::ReadAnythingWebUiOwner::kController);
   }
 
   // Switches to another tab. By default, Reading Mode is in the side panel,
   // which keeps hosting it in the background tab. Like closing, this acks the
   // hide.
   void SwitchToAnotherTab(
-      read_anything::mojom::ReadAnythingPresentationState state =
-          read_anything::mojom::ReadAnythingPresentationState::kInSidePanel) {
+      read_anything::mojom::ReadAnythingWebUiOwner owner =
+          read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel) {
     EXPECT_CALL(page_handler_, AckReadingModeHidden())
         .Times(testing::AnyNumber());
-    controller_->OnReadingModeHidden(/*tab_active=*/false, state);
+    controller_->OnReadingModeHidden(/*tab_active=*/false, owner);
   }
 
-  // Returns to the tab, which shows Reading Mode in `state` again.
+  // Returns to the tab, showing Reading Mode again with the given `owner`.
   void ReturnToTab(
-      read_anything::mojom::ReadAnythingPresentationState state =
-          read_anything::mojom::ReadAnythingPresentationState::kInSidePanel) {
+      read_anything::mojom::ReadAnythingWebUiOwner owner =
+          read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel) {
     controller_->OnReadingModeShown(
-        read_anything::mojom::ReadAnythingOpenTrigger::kTabSwitch, state);
+        read_anything::mojom::ReadAnythingOpenTrigger::kTabSwitch, owner);
   }
 
   void SendBatchUpdates() {
@@ -510,7 +509,7 @@ class ReadAnythingAppControllerTest : public testing::Test {
   void FailAwaitedTranslation() {
     controller().OnReadingModeShown(
         read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-        read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+        read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
     controller().OnTranslationFailed();
   }
 
@@ -708,7 +707,7 @@ TEST_F(ReadAnythingAppControllerTest, OnIsAudioCurrentlyPlayingChanged) {
 
 TEST_F(ReadAnythingAppControllerTest, OnReadingModeHidden_SendsAck) {
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
   EXPECT_CALL(page_handler_, AckReadingModeHidden()).Times(1);
 }
 
@@ -718,18 +717,18 @@ TEST_F(ReadAnythingAppControllerTest,
   base::HistogramTester histogram_tester;
 
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
   EXPECT_EQ(0, histogram_tester.GetTotalSum(
                    ReadAloudAppModel::kSpeechStopSourceHistogramName));
 
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
   EXPECT_EQ(0, histogram_tester.GetTotalSum(
                    ReadAloudAppModel::kSpeechStopSourceHistogramName));
 
   read_aloud_model().SetSpeechPlaying(true);
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
   histogram_tester.ExpectUniqueSample(
       ReadAloudAppModel::kSpeechStopSourceHistogramName,
       ReadAloudAppModel::ReadAloudStopSource::kCloseReadingMode, 1);
@@ -742,7 +741,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::HistogramTester histogram_tester;
 
   controller().OnReadingModeHidden(
-      false, read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      false, read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
   EXPECT_EQ(0, histogram_tester.GetTotalSum(
                    ReadAloudAppModel::kSpeechStopSourceHistogramName));
@@ -753,7 +752,7 @@ TEST_F(ReadAnythingAppControllerTest, OnReadingModeHidden_LogsWordsSeen) {
   base::HistogramTester histogram_tester;
   controller().UpdateWordsSeen(123);
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   histogram_tester.ExpectUniqueSample(
       ReadAnythingAppController::kWordsSeenHistogramName, 123, 1);
@@ -765,7 +764,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::HistogramTester histogram_tester;
   controller().UpdateWordsSeen(123);
   controller().OnReadingModeHidden(
-      false, read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      false, read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
   histogram_tester.ExpectUniqueSample(
       ReadAnythingAppController::kWordsSeenHistogramName, 123, 1);
@@ -775,7 +774,7 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest, OnReadingModeHidden_ResetsWordsSeen) {
   controller().UpdateWordsSeen(123);
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   EXPECT_EQ(0, model().words_seen());
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
@@ -785,7 +784,7 @@ TEST_F(ReadAnythingAppControllerTest, OnReadingModeHidden_LogsWordsHeard) {
   base::HistogramTester histogram_tester;
   controller().UpdateWordsHeard(123);
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   histogram_tester.ExpectUniqueSample(
       ReadAnythingAppController::kWordsHeardHistogramName, 123, 1);
@@ -797,7 +796,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::HistogramTester histogram_tester;
   controller().UpdateWordsHeard(123);
   controller().OnReadingModeHidden(
-      false, read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      false, read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
   histogram_tester.ExpectUniqueSample(
       ReadAnythingAppController::kWordsHeardHistogramName, 123, 1);
@@ -807,7 +806,7 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest, OnReadingModeHidden_ResetsWordsHeard) {
   controller().UpdateWordsHeard(123);
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   EXPECT_EQ(0, model().words_heard());
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
@@ -832,7 +831,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::HistogramTester histogram_tester;
   StartLineFocusSession();
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.ReadAnything.LineFocusSessionLength", 1);
@@ -1377,7 +1376,7 @@ TEST_F(ReadAnythingAppControllerTest,
   EXPECT_CALL(page_handler_, AckReadingModeHidden()).Times(1);
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.ReadAnything.LineFocusSessionLength", 1);
@@ -3102,7 +3101,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -3122,7 +3121,7 @@ TEST_F(ReadAnythingAppControllerTest,
   controller().OnTranslationStateChanged(/*is_translated=*/true);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
 }
@@ -3133,7 +3132,7 @@ TEST_F(ReadAnythingAppControllerTest,
   feature_list.InitAndDisableFeature(translate::kEnableTranslatePdf);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
 }
@@ -3143,7 +3142,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kReadAnythingContextMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
 }
@@ -3160,7 +3159,7 @@ TEST_F(ReadAnythingAppControllerTest,
   // translation.
   controller().OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_TRUE(model().is_shown());
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
@@ -3169,7 +3168,7 @@ TEST_F(ReadAnythingAppControllerTest,
   controller().OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger::
           kReadAnythingTogglePresentationButton,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -3182,14 +3181,14 @@ TEST_F(ReadAnythingAppControllerTest, OnReadingModeHidden_StopsAwaiting) {
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
 }
@@ -3199,21 +3198,21 @@ TEST_F(ReadAnythingAppControllerTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
       /*tab_active=*/false,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
   // Returning to the tab keeps awaiting the pending translation.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kTabSwitch,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -3231,7 +3230,7 @@ TEST_F(ReadAnythingAppControllerTest,
                                        kFirstPage, /*is_pdf=*/true);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -3250,7 +3249,7 @@ TEST_F(ReadAnythingAppControllerTest,
                                        /*is_pdf=*/true);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -3277,7 +3276,7 @@ TEST_F(ReadAnythingAppControllerTest,
                                        /*is_pdf=*/true);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -3294,7 +3293,7 @@ TEST_F(ReadAnythingAppControllerTest, OnTranslationFailed_StopsAwaiting) {
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -3332,11 +3331,11 @@ TEST_F(ReadAnythingAppControllerTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   controller().OnTranslationFailed();
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
@@ -3359,7 +3358,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 }
@@ -3372,10 +3371,10 @@ TEST_F(ReadAnythingAppControllerTest, TranslationFailed_KeptOnTabSwitch) {
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
       /*tab_active=*/false,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kTabSwitch,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kFailed,
             model().translation_state());
 }
@@ -3388,7 +3387,7 @@ TEST_F(ReadAnythingAppControllerTest,
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
 }
@@ -3451,7 +3450,7 @@ TEST_F(ReadAnythingAppControllerTest,
   OnAXTreeDistilled(tree_id_, {2});
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
 
@@ -4015,7 +4014,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   // An update that needs distilling is queued while Reading Mode is hidden.
   ui::AXTreeUpdate update;
@@ -4040,7 +4039,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   });
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   Mock::VerifyAndClearExpectations(distiller_);
   EXPECT_TRUE(model().pending_updates_for_testing().empty());
 }
@@ -4051,7 +4050,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   Mock::VerifyAndClearExpectations(&page_handler_);
   // Set to Immersive.
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_FALSE(controller().IsUpdateProcessingPaused());
 
   // Distillation succeeded
@@ -4095,7 +4094,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   Mock::VerifyAndClearExpectations(&page_handler_);
   // Set to Immersive
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_FALSE(controller().IsUpdateProcessingPaused());
 
   // Set the distillation state to empty.
@@ -4110,7 +4109,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   page_handler_.FlushForTesting();
 
   // Confirm that the update processing is not paused when the distillation
-  // state is empty, even though the presentation state is Immersive.
+  // state is empty, even though the WebUI owner is the immersive overlay.
   EXPECT_FALSE(controller().IsUpdateProcessingPaused());
 }
 
@@ -4120,7 +4119,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   Mock::VerifyAndClearExpectations(&page_handler_);
   // Set to Immersive.
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
 
   // Simulate a successful distillation.
   EXPECT_CALL(page_handler_,
@@ -4148,8 +4147,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
                       kDistillationInProgress))
       .Times(1);
   ExpectDistill(1);
-  CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+  CloseAndReopen(read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   Mock::VerifyAndClearExpectations(distiller_);
 }
 
@@ -4159,7 +4157,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   Mock::VerifyAndClearExpectations(&page_handler_);
   // Set to Immersive.
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
 
   // Simulate a successful distillation.
   EXPECT_CALL(page_handler_,
@@ -4205,7 +4203,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   Mock::VerifyAndClearExpectations(&page_handler_);
   // 1. Start in immersive overlay with a good distillation.
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4215,11 +4213,11 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   page_handler_.FlushForTesting();
   ASSERT_TRUE(controller().IsUpdateProcessingPaused());
 
-  // 2. Close immersive view (switch to kInactive layout).
+  // 2. Close immersive view (return ownership to ReadAnythingController).
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   ASSERT_TRUE(controller().IsUpdateProcessingPaused());
 
   // 3. Send a selection change event, which should be queued, setting pending
@@ -4246,7 +4244,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // 4. Reopen immersive view. It should unpause to process the pending updates.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
 
   // 5. Verify pending selection is cleared and update processing pauses again.
   EXPECT_FALSE(model().has_pending_selection());
@@ -4260,7 +4258,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   Mock::VerifyAndClearExpectations(&page_handler_);
   // 1. Start in immersive overlay with a good distillation.
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4279,7 +4277,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   // 4. Send a user-initiated main panel selection change event.
   ui::AXTreeUpdate update;
@@ -4305,7 +4303,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // 5. Reopen immersive view.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
 
   // 6. Verify that selections_from_reading_mode_ was reset to 0 by the user
   // event.
@@ -4399,7 +4397,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
        ImmersiveMode_PdfStillLoading_KeepsProcessingUpdates) {
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   controller().OnActiveAXTreeIDChanged(tree_id_, ukm::kInvalidSourceId,
                                        /*is_pdf=*/true);
   SendPdfPages({test::TextNode(/*id=*/2, u"Page 1")}, /*loaded=*/false);
@@ -4429,7 +4427,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
 
   // 1. Set up a PDF in immersive overlay with a completed distillation.
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4461,7 +4459,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
                            testing::_));
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   ASSERT_TRUE(controller().IsUpdateProcessingPaused());
 
   // 3. A PDF viewport/scroll update with tree_data but unchanged selection
@@ -4486,7 +4484,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // 5. Reopen immersive view and verify the selection is processed.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_FALSE(model().has_pending_selection());
   EXPECT_EQ(model().unprocessed_selections_from_reading_mode(), 0);
   EXPECT_EQ(controller().StartNodeId(), 2);
@@ -4500,7 +4498,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // Set up a PDF in immersive overlay with a completed distillation, then
   // close it.
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   controller().OnActiveAXTreeIDChanged(tree_id_, ukm::kInvalidSourceId,
                                        /*is_pdf=*/true);
   ui::AXNodeData node1 = test::TextNode(/*id=*/2, u"Hello");
@@ -4511,7 +4509,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   page_handler_.FlushForTesting();
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   ASSERT_TRUE(controller().IsUpdateProcessingPaused());
 
   // A PDF selection update is queued while reading mode is closed.
@@ -4540,7 +4538,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // Reopen immersive view and verify the selection is processed.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_FALSE(model().has_pending_selection());
   EXPECT_EQ(controller().StartNodeId(), 2);
   EXPECT_EQ(controller().EndNodeId(), 3);
@@ -4555,7 +4553,7 @@ TEST_F(
   Mock::VerifyAndClearExpectations(&page_handler_);
 
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4627,7 +4625,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   Mock::VerifyAndClearExpectations(&page_handler_);
 
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4674,7 +4672,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
 TEST_F(ReadAnythingAppControllerTest,
        OnAXTreeDistilled_PdfDebouncerRunning_DoesNotSetDistillationState) {
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4697,7 +4695,7 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest,
        OnPdfDebounceFinished_UpdatesDistillationState) {
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4804,7 +4802,7 @@ TEST_F(ReadAnythingAppControllerTest,
   // Close Reading Mode.
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -4855,7 +4853,7 @@ TEST_F(ReadAnythingAppControllerTest,
           read_anything::mojom::DistillationStatus::kStillRunning, testing::_));
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   // Distillation state should not be changed by OnPdfDebounceFinished if
   // hidden.
@@ -4918,7 +4916,7 @@ class ReadAnythingAppControllerReadabilityTest
     AccessibilityEventReceived({*snapshot});
     controller().OnReadingModeShown(
         read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-        read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+        read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
     controller().OnActiveAXTreeIDChanged(tree_id_, ukm::kInvalidSourceId,
                                          /*is_pdf=*/false);
     // Stop the distillation status logging timer started during setup to
@@ -5144,11 +5142,11 @@ TEST_F(
   // `kScreen2x`, while `next_distillation_method` remains `kReadability`.
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   SetMainPageSelection(kSidebarId, 0, kSidebarId, 5);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   ASSERT_TRUE(controller().IsInSelectionMode());
   ASSERT_EQ(model().current_content_distillation_method(),
             ReadAnythingAppModel::DistillationMethod::kScreen2x);
@@ -5160,11 +5158,11 @@ TEST_F(
   // reopen rather than getting stuck queued.
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   SetMainPageSelection(kSidebarId, 0, kSidebarId, 0);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_FALSE(controller().IsInSelectionMode());
   EXPECT_EQ(model().current_content_distillation_method(),
             ReadAnythingAppModel::DistillationMethod::kReadability);
@@ -5177,7 +5175,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
 
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   SetMainPageSelection(kSidebarId, 0, kSidebarId, 5);
 
   // Because the side panel cannot be redrawn while hidden, the selection
@@ -5188,7 +5186,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
 
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_TRUE(controller().IsInSelectionMode());
   EXPECT_TRUE(model().has_selection());
 }
@@ -5200,7 +5198,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
 
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   SetMainPageSelection(kSidebarId, 0, kSidebarId, 5);
 
   EXPECT_FALSE(controller().IsInSelectionMode());
@@ -5209,7 +5207,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
 
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_TRUE(controller().IsInSelectionMode());
   EXPECT_FALSE(model().requires_post_process_selection());
 }
@@ -6195,7 +6193,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   task_environment_.FastForwardBy(base::Minutes(20));
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   OnAXTreeDistilled(new_tree_id, {1});
   ASSERT_FALSE(model().screen2x_distiller_running());
   SendUpdateWithNodes({test::TextNode(2, u"Hello World")}, new_tree_id);
@@ -6666,7 +6664,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
   // Test Immersive
   CloseAndReopen(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   controller().OnIsSpeechActiveChanged(true);
   histograms.ExpectBucketCount(
       histogram_name,
@@ -6679,12 +6677,12 @@ TEST_F(ReadAnythingAppControllerTest, LogPageDuration_PdfInSidePanel) {
 
   model().SetIsPdf(true);
   model().set_web_ui_owner(
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   model().set_page_start_time(base::TimeTicks::Now() - base::Seconds(15));
 
   EXPECT_CALL(page_handler_, AckReadingModeHidden());
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.PageDuration.PdfInSidePanel", 1);
@@ -6695,26 +6693,26 @@ TEST_F(ReadAnythingAppControllerTest,
        OnReadingModeHidden_AppliesStateAfterSessionMetrics) {
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   model().SetIsPdf(false);
   model().set_page_start_time(base::TimeTicks::Now() - base::Seconds(30));
   base::HistogramTester histograms;
 
-  // Closing the overlay records its page duration before Reading Mode becomes
-  // inactive, so the sample names the overlay.
+  // Closing the overlay records its page duration before updating the WebUI
+  // owner, so the sample names the overlay.
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.PageDuration.WebPageInFullPage", 1);
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.PageDuration.WebPageInSidePanel", 0);
   EXPECT_EQ(model().web_ui_owner(),
-            read_anything::mojom::ReadAnythingPresentationState::kInactive);
+            read_anything::mojom::ReadAnythingWebUiOwner::kController);
 }
 
 TEST_F(ReadAnythingAppControllerTest, LogPageDuration_WebPageInFullPage) {
@@ -6722,7 +6720,7 @@ TEST_F(ReadAnythingAppControllerTest, LogPageDuration_WebPageInFullPage) {
 
   model().SetIsPdf(false);
   model().set_web_ui_owner(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   model().set_page_start_time(base::TimeTicks::Now() - base::Seconds(30));
 
   controller().OnTabWillDetach();
@@ -6731,7 +6729,7 @@ TEST_F(ReadAnythingAppControllerTest, LogPageDuration_WebPageInFullPage) {
       "Accessibility.ReadAnything.PageDuration.WebPageInFullPage", 1);
   EXPECT_FALSE(model().page_start_time().has_value());
   EXPECT_EQ(model().web_ui_owner(),
-            read_anything::mojom::ReadAnythingPresentationState::kInactive);
+            read_anything::mojom::ReadAnythingWebUiOwner::kController);
 }
 
 TEST_F(ReadAnythingAppControllerTest, LogPageDuration_NoStartTimeNoLog) {
@@ -6762,7 +6760,7 @@ TEST_F(ReadAnythingAppControllerTest,
   controller().OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger::
           kReadAnythingTogglePresentationButton,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   histograms.ExpectUniqueTimeSample(
       "Accessibility.ReadAnything.PageDuration.WebPageInSidePanel",
       base::Seconds(20), 1);
@@ -6793,7 +6791,7 @@ TEST_F(ReadAnythingAppControllerTest,
   controller().OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger::
           kReadAnythingTogglePresentationButton,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_FALSE(model().page_start_time().has_value());
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.PageDuration.WebPageInSidePanel", 0);
@@ -6811,7 +6809,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   controller().OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger::
           kReadAnythingTogglePresentationButton,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -6849,7 +6847,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   controller().OnPresentationTransitioned(
       read_anything::mojom::ReadAnythingOpenTrigger::
           kReadAnythingTogglePresentationButton,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   Mock::VerifyAndClearExpectations(distiller_);
   EXPECT_TRUE(model().pending_updates_for_testing().empty());
   page_handler_.FlushForTesting();
@@ -6860,7 +6858,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // Close Reading Mode.
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   auto const id = ui::AXTreeID::CreateNewAXTreeID();
   const int word_count = 1234;
@@ -6891,12 +6889,12 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // 2. Close RM
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   // 3. Reopen RM
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   RecordScreen2xDistillationStatus();  // Nothing should log here
 }
 
@@ -6956,7 +6954,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // 2. Close RM
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   // 3. Go to new page (Page B) while RM is closed
   auto const id2 = ui::AXTreeID::CreateNewAXTreeID();
@@ -6983,7 +6981,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   ExpectDistill(1);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   RecordScreen2xDistillationStatus();  // Let the reopened status log
 }
 
@@ -7025,7 +7023,7 @@ TEST_F(ReadAnythingAppControllerTest,
   // 2. Close RM (hidden)
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
 
   // 3. Navigate to Page B (resets logged status)
   auto const id = ui::AXTreeID::CreateNewAXTreeID();
@@ -7045,7 +7043,7 @@ TEST_F(ReadAnythingAppControllerTest,
       .Times(1);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   VerifyAndClearPageHandlerExpectations();
 
   // 6. UpdateContent runs again on reopening (should NOT log)
@@ -7129,7 +7127,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   AddTree(id);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   Mock::VerifyAndClearExpectations(distiller_);
 
   // Its status is still recorded 5 seconds after Reading Mode is shown.
@@ -7156,7 +7154,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // Showing Reading Mode doesn't start a status delay for the destroyed tree.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_CALL(page_handler_, OnDistillationStatus(testing::_, testing::_))
       .Times(0);
   task_environment_.FastForwardBy(base::Seconds(6));
@@ -7184,7 +7182,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   ExpectDistill(1);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   task_environment_.FastForwardBy(base::Seconds(1));
   VerifyAndClearPageHandlerExpectations();
 
@@ -7208,9 +7206,8 @@ TEST_F(ReadAnythingAppControllerTest,
   // hasn't received a lifecycle message yet.
   controller().OnReadingModeHidden(
       /*tab_active=*/true,
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
-  model().set_web_ui_owner(
-      read_anything::mojom::ReadAnythingPresentationState::kUndefined);
+      read_anything::mojom::ReadAnythingWebUiOwner::kController);
+  model().set_web_ui_owner(std::nullopt);
 
   // Content drawn while a cold host loads isn't recorded until Reading Mode is
   // shown, so the browser has the open trigger by then.
@@ -7226,7 +7223,7 @@ TEST_F(ReadAnythingAppControllerTest,
       .Times(1);
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kOmniboxChip,
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
+      read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   page_handler_.FlushForTesting();
 }
 
@@ -7314,7 +7311,7 @@ TEST_F(ReadAnythingAppControllerScreen2xTest,
   // Page A's delay doesn't record a Screen2x status for page B.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   task_environment_.FastForwardBy(base::Seconds(5));
   page_handler_.FlushForTesting();
 }
@@ -7399,7 +7396,7 @@ TEST_F(ReadAnythingAppControllerTest,
   // while shown, and then shows the empty state.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kAppMenu,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_TRUE(IsPdfDrawDebouncerRunning());
   task_environment_.FastForwardBy(base::Seconds(1));
   EXPECT_EQ(
@@ -7486,7 +7483,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
   EXPECT_CALL(page_handler_, AckReadingModeHidden()).Times(1);
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
   EXPECT_FALSE(model().is_shown());
 
   // While hidden, LogSpeechStop should be suppressed.
@@ -7498,7 +7495,7 @@ TEST_F(ReadAnythingAppControllerTest,
   // Once Reading Mode is shown again, LogSpeechStop should log.
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kOmniboxChip,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_TRUE(model().is_shown());
 
   // LogSpeechStop should now log properly.
@@ -7517,19 +7514,19 @@ TEST_F(ReadAnythingAppControllerTest,
 
   EXPECT_CALL(page_handler_, AckReadingModeHidden()).Times(2);
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
   histogram_tester.ExpectTotalCount(
       "Accessibility.ReadAnything.LineFocusSessionLength", 1);
   ASSERT_FALSE(model().line_focus_session_start_time().has_value());
 
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kOmniboxChip,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_TRUE(model().line_focus_session_start_time().has_value());
 
   // The session from the reopened Reading Mode is logged on the next hide.
   controller().OnReadingModeHidden(
-      true, read_anything::mojom::ReadAnythingPresentationState::kInactive);
+      true, read_anything::mojom::ReadAnythingWebUiOwner::kController);
   histogram_tester.ExpectTotalCount(
       "Accessibility.ReadAnything.LineFocusSessionLength", 2);
 }
@@ -7540,7 +7537,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kOmniboxChip,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
   EXPECT_FALSE(model().line_focus_session_start_time().has_value());
 }
@@ -7556,7 +7553,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kOmniboxChip,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
 
   EXPECT_TRUE(model().line_focus_session_start_time().has_value());
   EXPECT_EQ(model().line_focus_session_start_time().value(),
@@ -7577,7 +7574,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
   controller().OnReadingModeShown(
       read_anything::mojom::ReadAnythingOpenTrigger::kOmniboxChip,
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
   EXPECT_TRUE(model().is_shown());
 
   LogSpeechStop(

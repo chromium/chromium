@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -792,11 +793,13 @@ class ReadAnythingAppModel {
   // if the web content's root AXTree has no distillable content.
   void AllowChildTreeForActiveTree(bool use_child_tree);
 
-  read_anything::mojom::ReadAnythingPresentationState web_ui_owner() const {
+  std::optional<read_anything::mojom::ReadAnythingWebUiOwner> web_ui_owner()
+      const {
     return web_ui_owner_;
   }
   void set_web_ui_owner(
-      read_anything::mojom::ReadAnythingPresentationState web_ui_owner) {
+      std::optional<read_anything::mojom::ReadAnythingWebUiOwner>
+          web_ui_owner) {
     web_ui_owner_ = web_ui_owner;
   }
 
@@ -1104,10 +1107,10 @@ class ReadAnythingAppModel {
   // Whether an early selection attempt has been logged for the current page.
   bool has_logged_early_selection_ = false;
 
-  // Tracks who owns the Reading Mode WebUI, not whether Reading Mode is shown
+  // Tracks who owns the Reading Mode WebUI, or std::nullopt before the first
+  // lifecycle message arrives. Does not track whether Reading Mode is shown
   // (see is_shown_).
-  read_anything::mojom::ReadAnythingPresentationState web_ui_owner_ =
-      read_anything::mojom::ReadAnythingPresentationState::kUndefined;
+  std::optional<read_anything::mojom::ReadAnythingWebUiOwner> web_ui_owner_;
   read_anything::mojom::ReadAnythingDistillationState distillation_state_ =
       read_anything::mojom::ReadAnythingDistillationState::kNotAttempted;
 

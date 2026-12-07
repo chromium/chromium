@@ -400,11 +400,12 @@ interface UntrustedPage {
   // because of the tab closing, OnTabWillDetach is called instead.
   // tab_active indicates whether the tab for reading mode is still the active
   // tab. If it's true, then Reading mode was closed. If false, then the tab was
-  // switched. presentation_state is the state after hiding: kInactive once the
-  // host has closed (an immersive overlay also closes on a tab switch), or
-  // kInSidePanel for a side panel tab that was switched away from.
+  // switched. web_ui_owner indicates who owns the WebUI after hiding:
+  // kController once the view has closed (an immersive overlay also closes on a
+  // tab switch), or kSidePanel for a side panel tab that was switched away
+  // from.
   OnReadingModeHidden(bool tab_active,
-                      ReadAnythingPresentationState presentation_state);
+                      ReadAnythingWebUiOwner web_ui_owner);
 
   // Notifies the WebUI that current tab will detach so it can clean up.
   OnTabWillDetach();
@@ -434,15 +435,15 @@ interface UntrustedPage {
   OnMainFrameSameDocumentNavigation(url.mojom.Url url);
 
   // Called by the browser to trigger renderer-side actions after the webui is
-  // shown. presentation_state is the host that shows Reading Mode.
+  // shown. web_ui_owner indicates which class currently owns the WebUI.
   OnReadingModeShown(ReadAnythingOpenTrigger open_trigger,
-                     ReadAnythingPresentationState presentation_state);
+                     ReadAnythingWebUiOwner web_ui_owner);
 
   // Called when a shown Reading Mode session moves to the other presentation
   // host without closing, carrying the trigger that initiated the switch.
-  // presentation_state is the host Reading Mode moved to.
+  // web_ui_owner indicates which class owns the WebUI after the transition.
   OnPresentationTransitioned(ReadAnythingOpenTrigger open_trigger,
-                             ReadAnythingPresentationState presentation_state);
+                             ReadAnythingWebUiOwner web_ui_owner);
 
   // Notifies the WebUI whether the contents of the active tab are currently
   // translated (translate::LanguageState::IsPageTranslated()). Only sent when

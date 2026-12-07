@@ -7,7 +7,7 @@ import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
 import {hasEspeakIdentifier, hasNaturalIdentifier} from '../read_aloud/voice_language_conversions.js';
-import {ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
+import {ReadAnythingWebUiOwner} from '../read_anything_webui_enums.mojom-webui.js';
 import type {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
 
 import {isDistilledByReadability} from './common.js';
@@ -225,11 +225,10 @@ export class ReadAnythingLogger {
 
     const activePresentationState =
         this.visualBrowserProxy_.getActivePresentationState();
-    const isImmersiveState = activePresentationState ===
-        ReadAnythingPresentationState.kInImmersiveOverlay;
+    const isImmersiveState =
+        activePresentationState === ReadAnythingWebUiOwner.kImmersiveOverlay;
     if (!isImmersiveState &&
-        activePresentationState !==
-            ReadAnythingPresentationState.kInSidePanel) {
+        activePresentationState !== ReadAnythingWebUiOwner.kSidePanel) {
       return;
     }
 

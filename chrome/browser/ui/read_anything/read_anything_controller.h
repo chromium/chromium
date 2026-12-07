@@ -126,7 +126,7 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
   ReadAnythingController& operator=(const ReadAnythingController&) = delete;
   ~ReadAnythingController() override;
 
-  using PresentationState = read_anything::mojom::ReadAnythingPresentationState;
+  using WebUiOwner = read_anything::mojom::ReadAnythingWebUiOwner;
 
   using ReadAnythingOpenTrigger = read_anything::mojom::ReadAnythingOpenTrigger;
 
@@ -187,10 +187,10 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
   void TogglePresentation(base::PassKey<ReadAnythingUntrustedPageHandler>,
                           bool is_user_initiated);
 
-  // Returns the current presentation_state_ of the Reading Mode feature. This
-  // refers to the current host of the WebUI, but does not guarantee that the
-  // feature is necessarily showing by the host.
-  PresentationState GetPresentationState() const;
+  // Returns who currently owns the Reading Mode WebUI, or std::nullopt if no
+  // WebUI has been created yet. This does not guarantee that Reading Mode is
+  // currently showing.
+  std::optional<WebUiOwner> GetWebUiOwner() const;
 
   // Handles OpenURL requests originating from Reading Mode WebUI instances
   // (both side panel and immersive views). Enforces security policies
@@ -218,10 +218,9 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
 
   // Lazily creates and returns the WebUIContentsWrapper for the
   // Reading Mode WebUI. Transfers ownership of the WebUIContentsWrapper to the
-  // caller, and the caller passes in the presentation that the webui will be
-  // presented in (e.g. kInSidePanel, kInImmersiveOverlay)
-  ReadAnythingContentsWrapper GetOrCreateWebUIWrapper(
-      PresentationState web_ui_new_presentation_state);
+  // caller, and the caller passes in the new owner of the WebUI (e.g.
+  // kSidePanel, kImmersiveOverlay).
+  ReadAnythingContentsWrapper GetOrCreateWebUIWrapper(WebUiOwner new_owner);
 
   // Getter for has_shown_ui_. This is used by RM host views to
   // determine if the Reading Mode is ready to be shown, or if it should wait
@@ -233,7 +232,7 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
   // Called by other host views of the Reading Mode WebUI to return ownership of
   // the WebUIContentsWrapper to this controller.
   void TransferWebUiOwnership(ReadAnythingContentsWrapper web_ui_wrapper,
-                              PresentationState from_presentation);
+                              WebUiOwner from_owner);
 
   // Recreates the WebUI on the next GetOrCreateWebUIWrapper() call. This should
   // be called if Reading mode crashes so that we don't get stuck in a crashed
@@ -259,6 +258,7 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
   friend class ReadAnythingControllerBrowserTest;
   friend class ReadAnythingControllerUnitTest;
   friend class ReadAnythingIphControllerTest;
+  friend class ReadAnythingUntrustedPageHandlerTest;
 
   // Displays the Reading Mode UI in the Side Panel.
   void ShowSidePanelUI(SidePanelOpenTrigger trigger);
@@ -281,12 +281,11 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
   // Toggles between the Immersive Reading Mode UI and the Side Panel UI.
   void TogglePresentation(bool is_user_initiated);
 
-  void set_presentation_state(PresentationState new_state) {
-    presentation_state_ = new_state;
-  }
+  void set_web_ui_owner(WebUiOwner new_owner) { web_ui_owner_ = new_owner; }
 
-  // Saves the presentation state to the user's preferences.
-  void SavePresentationPreference(PresentationState state);
+  // Saves the user's preferred presentation (side panel or immersive overlay)
+  // to prefs.
+  void SavePresentationPreference(WebUiOwner owner);
 
   // Updates the FindBarController's target WebContents if necessary. This
   // ensures that find-in-page (Cmd-F) targets the IRM overlay when it's open,
@@ -364,7 +363,7 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
   // Holds subscription for TabInterface callbacks.
   base::CallbackListSubscription tab_did_activate_subscription_;
 
-  PresentationState presentation_state_ = PresentationState::kUndefined;
+  std::optional<WebUiOwner> web_ui_owner_;
   // When a tab becomes inactive and hides IRM, this is set to true to let us
   // know we should show IRM again when the tab becomes active again.
   bool should_show_immersive_on_tab_reactivate_ = false;

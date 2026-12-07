@@ -505,10 +505,9 @@ bool ReadAnythingEntryPointController::IsUIShowing(
   if (!controller) {
     return false;
   }
-  auto state = controller->GetPresentationState();
-  return state ==
-             ReadAnythingController::PresentationState::kInImmersiveOverlay ||
-         state == ReadAnythingController::PresentationState::kInSidePanel;
+  auto owner = controller->GetWebUiOwner();
+  return owner == ReadAnythingController::WebUiOwner::kImmersiveOverlay ||
+         owner == ReadAnythingController::WebUiOwner::kSidePanel;
 }
 
 // static

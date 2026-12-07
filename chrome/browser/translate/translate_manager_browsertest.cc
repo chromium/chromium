@@ -1735,8 +1735,8 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerReadingModeBrowserTest,
   ToggleReadingMode();
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return chrome_translate_client->IsReadingModeOpen(); }));
-  ASSERT_EQ(controller->GetPresentationState(),
-            ReadAnythingController::PresentationState::kInImmersiveOverlay);
+  ASSERT_EQ(controller->GetWebUiOwner(),
+            ReadAnythingController::WebUiOwner::kImmersiveOverlay);
 
   ToggleReadingMode();
   EXPECT_TRUE(base::test::RunUntil(
@@ -1777,8 +1777,8 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(WaitForReadingModeSidePanel());
   TogglePresentationFromSidePanel();
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return controller->GetPresentationState() ==
-           ReadAnythingController::PresentationState::kInImmersiveOverlay;
+    return controller->GetWebUiOwner() ==
+           ReadAnythingController::WebUiOwner::kImmersiveOverlay;
   }));
 
   // Reading Mode was opened for the translation, so reverting the translation
@@ -2150,8 +2150,8 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerReadingModeBrowserTest,
   ASSERT_TRUE(controller);
   TogglePresentationFromSidePanel();
   EXPECT_TRUE(base::test::RunUntil([&]() -> bool {
-    return controller->GetPresentationState() ==
-           ReadAnythingController::PresentationState::kInImmersiveOverlay;
+    return controller->GetWebUiOwner() ==
+           ReadAnythingController::WebUiOwner::kImmersiveOverlay;
   }));
   EXPECT_TRUE(language_state->translation_pending());
   EXPECT_TRUE(language_state->pending_source_language().has_value());
@@ -2183,8 +2183,8 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerReadingModeBrowserTest,
   ASSERT_TRUE(controller);
   TogglePresentationFromSidePanel();
   EXPECT_TRUE(base::test::RunUntil([&]() -> bool {
-    return controller->GetPresentationState() ==
-           ReadAnythingController::PresentationState::kInImmersiveOverlay;
+    return controller->GetWebUiOwner() ==
+           ReadAnythingController::WebUiOwner::kImmersiveOverlay;
   }));
   EXPECT_TRUE(chrome_translate_client->IsReadingModeOpen());
   EXPECT_TRUE(manager->GetLanguageState()->IsPageTranslated());
@@ -2227,8 +2227,8 @@ IN_PROC_BROWSER_TEST_F(
   // translation opens it in the side panel, next to the PDF.
   GetChromeTranslateClient()->OnPdfTranslationRequested();
   EXPECT_TRUE(base::test::RunUntil([&]() {
-    return controller->GetPresentationState() ==
-           ReadAnythingController::PresentationState::kInSidePanel;
+    return controller->GetWebUiOwner() ==
+           ReadAnythingController::WebUiOwner::kSidePanel;
   }));
 }
 

@@ -4,7 +4,7 @@
 
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {ReadAnythingPresentationState, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {ReadAnythingWebUiOwner, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {PresentationMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
@@ -22,12 +22,12 @@ suite('PresentationMenuElement', () => {
 
     presentationMenu = document.createElement('presentation-menu');
     presentationMenu.presentationState =
-        ReadAnythingPresentationState.kInImmersiveOverlay;
+        ReadAnythingWebUiOwner.kImmersiveOverlay;
     document.body.appendChild(presentationMenu);
   });
 
   test('restores saved presentation state', async () => {
-    const sidePanelState = ReadAnythingPresentationState.kInSidePanel;
+    const sidePanelState = ReadAnythingWebUiOwner.kSidePanel;
     assertNotEquals(sidePanelState, presentationMenu.$.menu.selectedValue);
 
     presentationMenu.presentationState = sidePanelState;
@@ -37,7 +37,7 @@ suite('PresentationMenuElement', () => {
   });
 
   test('presentation change closes all menus', async () => {
-    const sidePanelState = ReadAnythingPresentationState.kInSidePanel;
+    const sidePanelState = ReadAnythingWebUiOwner.kSidePanel;
     const closeAllMenusPromise =
         eventToPromise(ToolbarEvent.CLOSE_ALL_MENUS, document);
     presentationMenu.$.menu.dispatchEvent(new CustomEvent(
