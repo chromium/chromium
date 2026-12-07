@@ -204,6 +204,11 @@ std::string DeviceNameDisambiguator::GetDisambiguatedDisplayName(
     return std::string();
   }
   std::string base_display_name = GetDeviceDisplayName(device);
+  if (base::TrimWhitespaceASCII(base_display_name, base::TRIM_ALL).empty()) {
+    // Avoid formatting empty or whitespace-only display names into dangling
+    // channel labels such as " (Canary)".
+    return base_display_name;
+  }
   auto base_it = base_display_name_counts_.find(base_display_name);
   if (base_it == base_display_name_counts_.end() || base_it->second <= 1) {
     // Base display name has no collisions across devices.
@@ -244,10 +249,20 @@ std::string GetDeviceDisplayName(const DeviceInfo* device) {
   }
 
   // Internal names of Apple devices are formatted as `MacbookPro2,3`,
-  // `iPhone2,1`, or `Ipad4,1`.
+  // `iPhone2,1`, or `iPad4,1`. Trim surrounding ASCII whitespace after
+  // stripping the numeric suffix and fall back to `client_name` when the result
+  // is empty (for example, an empty, whitespace, digit-, or comma-prefixed
+  // `model_name` with a generic iOS `"iPhone"` `client_name`).
   if (device->os_type() == DeviceInfo::OsType::kMac ||
       device->os_type() == DeviceInfo::OsType::kIOS) {
-    return model.substr(0, model.find_first_of("0123456789,"));
+    std::string_view stripped_model =
+        std::string_view(model).substr(0, model.find_first_of("0123456789,"));
+    std::string_view trimmed_model =
+        base::TrimWhitespaceASCII(stripped_model, base::TRIM_ALL);
+    if (!trimmed_model.empty()) {
+      return std::string(trimmed_model);
+    }
+    return device->client_name();
   }
 
   return l10n_util::GetStringFUTF8(GetDeviceNameFormatStringId(*device),

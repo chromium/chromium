@@ -23,6 +23,7 @@ namespace syncer {
 namespace {
 
 using testing::ElementsAre;
+using testing::IsEmpty;
 using testing::Test;
 
 class DeviceNameUtilTest : public Test {
@@ -93,6 +94,93 @@ TEST_F(DeviceNameUtilTest, GetDeviceDisplayName_IOS_CustomName) {
                            "Apple Inc.", "iPhone14,5");
 
   EXPECT_EQ("John's iPhone", GetDeviceDisplayName(device.get()));
+}
+
+// Tests that iOS devices with a generic `"iPhone"` or `"iPad"` `client_name`
+// and an empty `model_name` fall back to `client_name` instead of returning an
+// empty string.
+TEST_F(DeviceNameUtilTest, GetDeviceDisplayName_IOS_GenericNameWithEmptyModel) {
+  std::unique_ptr<DeviceInfo> iphone = CreateFakeDeviceInfo(
+      "guid1", "iPhone", DeviceInfo::OsType::kIOS, "Apple Inc.", "");
+  std::unique_ptr<DeviceInfo> ipad = CreateFakeDeviceInfo(
+      "guid2", "iPad", DeviceInfo::OsType::kIOS, "Apple Inc.", "",
+      DeviceInfo::DeviceType::kTablet, DeviceInfo::FormFactor::kTablet);
+
+  EXPECT_EQ("iPhone", GetDeviceDisplayName(iphone.get()));
+  EXPECT_EQ("iPad", GetDeviceDisplayName(ipad.get()));
+}
+
+// Tests that iOS devices with a generic `"iPad"` `client_name` and a
+// digit-prefixed `model_name` fall back to `client_name`.
+TEST_F(DeviceNameUtilTest,
+       GetDeviceDisplayName_IOS_GenericNameWithDigitPrefixedModel) {
+  std::unique_ptr<DeviceInfo> device = CreateFakeDeviceInfo(
+      "guid", "iPad", DeviceInfo::OsType::kIOS, "Apple Inc.", "14,1",
+      DeviceInfo::DeviceType::kTablet, DeviceInfo::FormFactor::kTablet);
+
+  EXPECT_EQ("iPad", GetDeviceDisplayName(device.get()));
+}
+
+// Tests that iOS devices with a generic `"iPhone"` `client_name` and a
+// comma-prefixed `model_name` fall back to `client_name`.
+TEST_F(DeviceNameUtilTest,
+       GetDeviceDisplayName_IOS_GenericNameWithCommaPrefixedModel) {
+  std::unique_ptr<DeviceInfo> device = CreateFakeDeviceInfo(
+      "guid", "iPhone", DeviceInfo::OsType::kIOS, "Apple Inc.", ",1");
+
+  EXPECT_EQ("iPhone", GetDeviceDisplayName(device.get()));
+}
+
+// Tests that iOS devices with a generic `"iPhone"` `client_name` and a
+// whitespace-only or leading-space `model_name` fall back to `client_name`.
+TEST_F(DeviceNameUtilTest,
+       GetDeviceDisplayName_IOS_GenericNameWithWhitespaceModel) {
+  std::unique_ptr<DeviceInfo> whitespace_only = CreateFakeDeviceInfo(
+      "guid1", "iPhone", DeviceInfo::OsType::kIOS, "Apple Inc.", "   ");
+  std::unique_ptr<DeviceInfo> leading_space = CreateFakeDeviceInfo(
+      "guid2", "iPhone", DeviceInfo::OsType::kIOS, "Apple Inc.", " 14,5");
+
+  EXPECT_EQ("iPhone", GetDeviceDisplayName(whitespace_only.get()));
+  EXPECT_EQ("iPhone", GetDeviceDisplayName(leading_space.get()));
+}
+
+// Tests that ASCII whitespace surrounding the stripped Apple model prefix is
+// trimmed before returning.
+TEST_F(DeviceNameUtilTest,
+       GetDeviceDisplayName_IOS_TrimsWhitespaceAroundStrippedModel) {
+  std::unique_ptr<DeviceInfo> space_before_digits = CreateFakeDeviceInfo(
+      "guid1", "iPhone", DeviceInfo::OsType::kIOS, "Apple Inc.", "iPhone 14,5");
+  std::unique_ptr<DeviceInfo> leading_space = CreateFakeDeviceInfo(
+      "guid2", "iPhone", DeviceInfo::OsType::kIOS, "Apple Inc.", " iPhone14,5");
+
+  EXPECT_EQ("iPhone", GetDeviceDisplayName(space_before_digits.get()));
+  EXPECT_EQ("iPhone", GetDeviceDisplayName(leading_space.get()));
+}
+
+// Tests that macOS devices whose `client_name` matches a digit-prefixed
+// `model_name` fall back to `client_name` instead of returning an empty string.
+TEST_F(DeviceNameUtilTest,
+       GetDeviceDisplayName_Mac_DigitPrefixedModelMatchesClientName) {
+  // Pass the same value for `client_name` and `model_name` so
+  // `IsClientNameHighQuality()` returns false and enters the Apple stripping
+  // branch instead of returning `client_name` early.
+  std::unique_ptr<DeviceInfo> device = CreateFakeDeviceInfo(
+      "guid", "12,1", DeviceInfo::OsType::kMac, "Apple Inc.", "12,1");
+
+  EXPECT_EQ("12,1", GetDeviceDisplayName(device.get()));
+}
+
+// Tests that Apple devices with both empty `client_name` and empty `model_name`
+// return an empty string.
+TEST_F(DeviceNameUtilTest,
+       GetDeviceDisplayName_AppleDevices_EmptyClientAndModel) {
+  std::unique_ptr<DeviceInfo> ios_device = CreateFakeDeviceInfo(
+      "guid1", "", DeviceInfo::OsType::kIOS, "Apple Inc.", "");
+  std::unique_ptr<DeviceInfo> mac_device = CreateFakeDeviceInfo(
+      "guid2", "", DeviceInfo::OsType::kMac, "Apple Inc.", "");
+
+  EXPECT_THAT(GetDeviceDisplayName(ios_device.get()), IsEmpty());
+  EXPECT_THAT(GetDeviceDisplayName(mac_device.get()), IsEmpty());
 }
 
 // Tests that when `client_name` is empty, `GetDeviceDisplayName()` falls back
@@ -702,6 +790,148 @@ TEST_F(GetDeviceDisplayNamesTest, DuplicateDevices_ReturnsDisambiguatedNames) {
 
   EXPECT_THAT(result, ElementsAre("Google Phone", "Google Phone",
                                   "Google Phone (Canary)"));
+}
+
+// Tests that duplicate iOS devices with empty `model_name` fall back to
+// `client_name` and are disambiguated by release channel.
+TEST_F(GetDeviceDisplayNamesTest,
+       DuplicateIOSDevicesWithEmptyModel_ReturnsDisambiguatedNames) {
+  std::unique_ptr<DeviceInfo> stable =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid1")
+          .WithClientName("iPhone")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("")
+          .WithSyncUserAgent("Mozilla/5.0 channel(stable)")
+          .Build();
+  std::unique_ptr<DeviceInfo> canary =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid2")
+          .WithClientName("iPhone")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("")
+          .WithSyncUserAgent("Mozilla/5.0 channel(canary)")
+          .Build();
+
+  std::vector<std::string> result =
+      GetDeviceDisplayNames({stable.get(), canary.get()},
+                            /*local_device=*/nullptr);
+
+  EXPECT_THAT(result, ElementsAre("iPhone", "iPhone (Canary)"));
+}
+
+// Tests that an iOS device with an empty `model_name` falls back to
+// `client_name` and collides with another iOS device whose `model_name` strips
+// to the same display name, triggering channel disambiguation.
+TEST_F(
+    GetDeviceDisplayNamesTest,
+    DuplicateIOSDevicesWithEmptyAndPopulatedModels_ReturnsDisambiguatedNames) {
+  std::unique_ptr<DeviceInfo> stable =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid1")
+          .WithClientName("iPhone")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("iPhone14,5")
+          .WithSyncUserAgent("Mozilla/5.0 channel(stable)")
+          .Build();
+  std::unique_ptr<DeviceInfo> canary =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid2")
+          .WithClientName("iPhone")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("")
+          .WithSyncUserAgent("Mozilla/5.0 channel(canary)")
+          .Build();
+
+  std::vector<std::string> result =
+      GetDeviceDisplayNames({stable.get(), canary.get()},
+                            /*local_device=*/nullptr);
+
+  EXPECT_THAT(result, ElementsAre("iPhone", "iPhone (Canary)"));
+}
+
+// Tests that a local iOS device with an empty `model_name` falls back to
+// `client_name` and still triggers channel disambiguation for a remote iOS
+// device sharing that display name.
+TEST_F(GetDeviceDisplayNamesTest,
+       LocalIOSDeviceWithEmptyModel_DisambiguatesRemoteDevice) {
+  std::unique_ptr<DeviceInfo> local_device =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("local_guid")
+          .WithClientName("iPhone")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("")
+          .WithSyncUserAgent("Mozilla/5.0 channel(stable)")
+          .Build();
+  std::unique_ptr<DeviceInfo> remote_canary =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("remote_guid")
+          .WithClientName("iPhone")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("iPhone14,5")
+          .WithSyncUserAgent("Mozilla/5.0 channel(canary)")
+          .Build();
+
+  std::vector<std::string> result =
+      GetDeviceDisplayNames({remote_canary.get()}, local_device.get());
+
+  EXPECT_THAT(result, ElementsAre("iPhone (Canary)"));
+}
+
+// Tests that colliding empty display names are never formatted with a dangling
+// release channel label such as `" (Canary)"`.
+TEST_F(GetDeviceDisplayNamesTest,
+       DuplicateEmptyDisplayNames_DoesNotAppendChannelLabel) {
+  std::unique_ptr<DeviceInfo> stable =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid1")
+          .WithClientName("")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("")
+          .WithSyncUserAgent("Mozilla/5.0 channel(stable)")
+          .Build();
+  std::unique_ptr<DeviceInfo> canary =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid2")
+          .WithClientName("")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("")
+          .WithSyncUserAgent("Mozilla/5.0 channel(canary)")
+          .Build();
+
+  std::vector<std::string> result =
+      GetDeviceDisplayNames({stable.get(), canary.get()},
+                            /*local_device=*/nullptr);
+
+  EXPECT_THAT(result, ElementsAre(IsEmpty(), IsEmpty()));
+}
+
+// Tests that colliding whitespace-only display names are never formatted with a
+// dangling release channel label such as `" (Canary)"`.
+TEST_F(GetDeviceDisplayNamesTest,
+       DuplicateWhitespaceDisplayNames_DoesNotAppendChannelLabel) {
+  std::unique_ptr<DeviceInfo> stable =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid1")
+          .WithClientName("   ")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("   ")
+          .WithSyncUserAgent("Mozilla/5.0 channel(stable)")
+          .Build();
+  std::unique_ptr<DeviceInfo> canary =
+      TestDeviceInfoBuilder(DeviceInfo::OsType::kIOS)
+          .WithGuid("guid2")
+          .WithClientName("   ")
+          .WithManufacturerName("Apple Inc.")
+          .WithModelName("   ")
+          .WithSyncUserAgent("Mozilla/5.0 channel(canary)")
+          .Build();
+
+  std::vector<std::string> result =
+      GetDeviceDisplayNames({stable.get(), canary.get()},
+                            /*local_device=*/nullptr);
+
+  EXPECT_THAT(result, ElementsAre("   ", "   "));
 }
 
 }  // namespace
