@@ -51,7 +51,6 @@ void IncomingPasswordSharingInvitationSyncBridge::OnSyncStarting(
   CHECK(password_receiver_service_);
 }
 
-
 std::optional<syncer::ModelError>
 IncomingPasswordSharingInvitationSyncBridge::MergeFullSyncData(
     std::unique_ptr<syncer::MetadataChangeList> metadata_change_list,
@@ -155,7 +154,10 @@ sync_pb::EntitySpecifics IncomingPasswordSharingInvitationSyncBridge::
 bool IncomingPasswordSharingInvitationSyncBridge::IsEntityDataValid(
     const syncer::EntityData& entity_data) const {
   // Verify that the invitation has some basic correct fields. All the other
-  // fields related to password data is verified by PasswordReceiverService.
+  // fields related to password data are verified by `PasswordReceiverService`.
+  if (!entity_data.specifics.has_incoming_password_sharing_invitation()) {
+    return false;
+  }
   const sync_pb::IncomingPasswordSharingInvitationSpecifics& specifics =
       entity_data.specifics.incoming_password_sharing_invitation();
   return base::Uuid::ParseLowercase(specifics.guid()).is_valid() &&

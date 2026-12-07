@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -765,18 +766,338 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     PasswordReceiverServiceImplIconUrlTest,
     testing::Values(
-        IconUrlTestCase{
-            .test_name = "AcceptSameOrigin",
-            .input_url = "https://www.test.com/favicon.ico",
-            .expected_url = "https://www.test.com/favicon.ico"},
+        IconUrlTestCase{.test_name = "AcceptSameOrigin",
+                        .input_url = "https://www.test.com/favicon.ico",
+                        .expected_url = "https://www.test.com/favicon.ico"},
         IconUrlTestCase{.test_name = "ClearCrossOrigin",
                         .input_url = "https://attacker-beacon.test/track.png",
                         .expected_url = ""},
         IconUrlTestCase{.test_name = "ClearInvalid",
                         .input_url = "javascript:alert(1)",
-                        .expected_url = ""}),
+                        .expected_url = ""},
+        IconUrlTestCase{
+            .test_name = "ClearOversized",
+            .input_url = "https://www.test.com/" + std::string(2048, 'a'),
+            .expected_url = ""}),
     [](const testing::TestParamInfo<IconUrlTestCase>& info) {
       return info.param.test_name;
     });
+
+TEST_F(PasswordReceiverServiceImplTest, ShouldAcceptValidAndroidCredential) {
+  constexpr char kAndroidOrigin[] =
+      "android://hash_value@com.example.android.app";
+  constexpr char kAndroidSignonRealm[] =
+      "android://hash_value@com.example.android.app/";
+  base::HistogramTester histogram_tester;
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  auto* element = invitation.mutable_client_only_unencrypted_data()
+                      ->mutable_password_group_data()
+                      ->mutable_element_data(0);
+  element->set_origin(kAndroidOrigin);
+  element->set_signon_realm(kAndroidSignonRealm);
+  element->set_scheme(static_cast<int>(PasswordForm::Scheme::kHtml));
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  RunUntilIdle();
+
+  ASSERT_TRUE(GetAllLoginsSync(&expected_password_store_for_syncing())
+                  .contains(kAndroidSignonRealm));
+  EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing())
+                  .at(kAndroidSignonRealm),
+              ElementsAre(AllOf(
+                  Field(&PasswordForm::signon_realm, kAndroidSignonRealm),
+                  Field(&PasswordForm::url, GURL(kAndroidOrigin)),
+                  Field(&PasswordForm::scheme, PasswordForm::Scheme::kHtml))));
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvitationAutoApproved,
+      1);
+}
+
+TEST_F(PasswordReceiverServiceImplTest,
+       ShouldAcceptHttpBasicCredentialWithMatchingOrigin) {
+  constexpr char kBasicSignonRealm[] = "https://www.test.com/ProtectedRealm";
+  base::HistogramTester histogram_tester;
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  auto* element = invitation.mutable_client_only_unencrypted_data()
+                      ->mutable_password_group_data()
+                      ->mutable_element_data(0);
+  element->set_scheme(static_cast<int>(PasswordForm::Scheme::kBasic));
+  element->set_origin("https://www.test.com/login");
+  element->set_signon_realm(kBasicSignonRealm);
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  RunUntilIdle();
+
+  ASSERT_TRUE(GetAllLoginsSync(&expected_password_store_for_syncing())
+                  .contains(kBasicSignonRealm));
+  EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing())
+                  .at(kBasicSignonRealm),
+              ElementsAre(AllOf(
+                  Field(&PasswordForm::signon_realm, kBasicSignonRealm),
+                  Field(&PasswordForm::scheme, PasswordForm::Scheme::kBasic))));
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvitationAutoApproved,
+      1);
+}
+
+TEST_F(PasswordReceiverServiceImplTest,
+       ShouldAcceptEmptySenderProfileImageUrl) {
+  base::HistogramTester histogram_tester;
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  invitation.mutable_sender_info()
+      ->mutable_user_display_info()
+      ->clear_profile_image_url();
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  RunUntilIdle();
+
+  EXPECT_EQ(GetAllLoginsSync(&expected_password_store_for_syncing()).size(),
+            1U);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvitationAutoApproved,
+      1);
+}
+
+struct InvalidOriginRealmTestCase {
+  std::string test_name;
+  int scheme;
+  std::string origin;
+  std::string signon_realm;
+};
+
+class PasswordReceiverServiceImplInvalidOriginRealmTest
+    : public PasswordReceiverServiceImplTest,
+      public testing::WithParamInterface<InvalidOriginRealmTestCase> {};
+
+TEST_P(PasswordReceiverServiceImplInvalidOriginRealmTest, RejectsInvitation) {
+  base::HistogramTester histogram_tester;
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  auto* element = invitation.mutable_client_only_unencrypted_data()
+                      ->mutable_password_group_data()
+                      ->mutable_element_data(0);
+  element->set_scheme(GetParam().scheme);
+  element->set_origin(GetParam().origin);
+  element->set_signon_realm(GetParam().signon_realm);
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  RunUntilIdle();
+
+  EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing()),
+              IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvalidInvitation,
+      1);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    PasswordReceiverServiceImplInvalidOriginRealmTest,
+    testing::Values(
+        InvalidOriginRealmTestCase{
+            .test_name = "JavascriptScheme",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "javascript:void(0)",
+            .signon_realm = "https://www.test.com/"},
+        InvalidOriginRealmTestCase{
+            .test_name = "DataScheme",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "data:text/html,test",
+            .signon_realm = "data:text/html,test"},
+        InvalidOriginRealmTestCase{
+            .test_name = "FileScheme",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "file:///etc/hosts",
+            .signon_realm = "file:///etc/hosts"},
+        InvalidOriginRealmTestCase{
+            .test_name = "ChromeScheme",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "chrome://settings/",
+            .signon_realm = "chrome://settings/"},
+        InvalidOriginRealmTestCase{
+            .test_name = "BasicSchemeMismatchedSignonRealm",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kBasic),
+            .origin = "https://www.test.com/login",
+            .signon_realm = "https://other.test/realm"},
+        InvalidOriginRealmTestCase{
+            .test_name = "DigestSchemeMismatchedSignonRealm",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kDigest),
+            .origin = "https://www.test.com/login",
+            .signon_realm = "https://other.test/realm"},
+        InvalidOriginRealmTestCase{
+            .test_name = "HttpOriginWithInvalidSignonRealm",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kBasic),
+            .origin = "https://www.test.com/",
+            .signon_realm = "not-a-valid-url"},
+        InvalidOriginRealmTestCase{
+            .test_name = "AndroidOriginMismatchedAndroidRealm",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "android://hash_one@com.example.one/",
+            .signon_realm = "android://hash_two@com.example.two/"},
+        InvalidOriginRealmTestCase{
+            .test_name = "AndroidOriginWithHttpsRealm",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "android://hash_one@com.example.one/",
+            .signon_realm = "https://www.test.com/"},
+        InvalidOriginRealmTestCase{
+            .test_name = "HttpsOriginWithAndroidRealm",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "https://www.test.com/",
+            .signon_realm = "android://hash_one@com.example.one/"},
+        InvalidOriginRealmTestCase{
+            .test_name = "AndroidOriginWithNonHtmlScheme",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kBasic),
+            .origin = "android://hash_one@com.example.one/",
+            .signon_realm = "android://hash_one@com.example.one/"},
+        InvalidOriginRealmTestCase{
+            .test_name = "MalformedAndroidOrigin",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "android://missing_package",
+            .signon_realm = "android://missing_package"},
+        InvalidOriginRealmTestCase{
+            .test_name = "OversizedOrigin",
+            .scheme = static_cast<int>(PasswordForm::Scheme::kHtml),
+            .origin = "https://www.test.com/" + std::string(2048, 'a'),
+            .signon_realm = "https://www.test.com/"}),
+    [](const testing::TestParamInfo<InvalidOriginRealmTestCase>& info) {
+      return info.param.test_name;
+    });
+
+TEST_F(PasswordReceiverServiceImplTest,
+       ShouldIgnoreInvitationWithInvalidSenderProfileImageUrl) {
+  for (const std::string& invalid_url : std::vector<std::string>{
+           "javascript:void(0)", "data:image/png;base64,AAAA",
+           "file:///tmp/avatar.png", "chrome://settings/", "not-a-url",
+           "https://sender.com/" + std::string(2048, 'a')}) {
+    SCOPED_TRACE(invalid_url);
+    base::HistogramTester histogram_tester;
+    sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+        CreateIncomingSharingInvitation();
+    invitation.mutable_sender_info()
+        ->mutable_user_display_info()
+        ->set_profile_image_url(invalid_url);
+
+    password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+    RunUntilIdle();
+
+    EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing()),
+                IsEmpty());
+    histogram_tester.ExpectUniqueSample(
+        "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+        metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+            kInvalidInvitation,
+        1);
+  }
+}
+
+TEST_F(PasswordReceiverServiceImplTest,
+       ShouldIgnoreInvitationWithInvalidSchemeValue) {
+  for (int invalid_scheme : {-1, 5, 999}) {
+    SCOPED_TRACE(invalid_scheme);
+    base::HistogramTester histogram_tester;
+    sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+        CreateIncomingSharingInvitation();
+    invitation.mutable_client_only_unencrypted_data()
+        ->mutable_password_group_data()
+        ->mutable_element_data(0)
+        ->set_scheme(invalid_scheme);
+
+    password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+    RunUntilIdle();
+
+    EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing()),
+                IsEmpty());
+    histogram_tester.ExpectUniqueSample(
+        "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+        metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+            kInvalidInvitation,
+        1);
+  }
+}
+
+TEST_F(PasswordReceiverServiceImplTest,
+       ShouldIgnoreInvitationWithOversizedSenderEmail) {
+  base::HistogramTester histogram_tester;
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  invitation.mutable_sender_info()->mutable_user_display_info()->set_email(
+      std::string(1025, 'a') + "@example.com");
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  RunUntilIdle();
+
+  EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing()),
+              IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvalidInvitation,
+      1);
+}
+
+TEST_F(PasswordReceiverServiceImplTest,
+       ShouldAcceptInvitationAtMaxElementCount) {
+  base::HistogramTester histogram_tester;
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  auto* group_data = invitation.mutable_client_only_unencrypted_data()
+                         ->mutable_password_group_data();
+  group_data->clear_element_data();
+  for (size_t i = 0; i < kMaxSharedCredentialsPerInvitation; ++i) {
+    auto* element = group_data->add_element_data();
+    std::string url = "https://site" + base::NumberToString(i) + ".test/";
+    element->set_origin(url);
+    element->set_signon_realm(url);
+  }
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  RunUntilIdle();
+
+  EXPECT_EQ(GetAllLoginsSync(&expected_password_store_for_syncing()).size(),
+            kMaxSharedCredentialsPerInvitation);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvitationAutoApproved,
+      static_cast<int>(kMaxSharedCredentialsPerInvitation));
+}
+
+TEST_F(PasswordReceiverServiceImplTest,
+       ShouldIgnoreInvitationExceedingMaxElementCount) {
+  base::HistogramTester histogram_tester;
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  auto* group_data = invitation.mutable_client_only_unencrypted_data()
+                         ->mutable_password_group_data();
+  group_data->clear_element_data();
+  for (size_t i = 0; i <= kMaxSharedCredentialsPerInvitation; ++i) {
+    auto* element = group_data->add_element_data();
+    std::string url = "https://site" + base::NumberToString(i) + ".test/";
+    element->set_origin(url);
+    element->set_signon_realm(url);
+  }
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  RunUntilIdle();
+
+  EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing()),
+              IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvalidInvitation,
+      1);
+}
 
 }  // namespace password_manager

@@ -30,6 +30,7 @@ source_set("sharing") {
   ]
   deps = [
     "//base",
+    "//components/affiliations/core/browser:affiliations",
     "//components/password_manager/core/browser:metrics_util",
     "//components/password_manager/core/browser:password_form",
     "//components/password_manager/core/browser/features:password_features",
@@ -46,6 +47,7 @@ source_set("sharing") {
     "//net/traffic_annotation",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
+    "//url",
   ]
 }
 

@@ -280,5 +280,48 @@ TEST_F(IncomingPasswordSharingInvitationSyncBridgeTest,
   CreateBridgeAndWaitForReadyToSync();
 }
 
+TEST_F(IncomingPasswordSharingInvitationSyncBridgeTest,
+       IsEntityDataValidAcceptsValidInvitations) {
+  CreateBridgeAndWaitForReadyToSync();
+  EXPECT_TRUE(bridge()->IsEntityDataValid(MakeEntityData()));
+}
+
+TEST_F(IncomingPasswordSharingInvitationSyncBridgeTest,
+       IsEntityDataValidRejectsInvalidInvitations) {
+  CreateBridgeAndWaitForReadyToSync();
+
+  // Missing invitation specifics.
+  EXPECT_FALSE(bridge()->IsEntityDataValid(syncer::EntityData()));
+  {
+    syncer::EntityData other_type;
+    other_type.specifics.mutable_password();
+    EXPECT_FALSE(bridge()->IsEntityDataValid(other_type));
+  }
+
+  // Invalid GUID.
+  {
+    auto specifics = MakeSpecifics();
+    specifics.set_guid("not-a-uuid");
+    EXPECT_FALSE(
+        bridge()->IsEntityDataValid(EntityDataFromSpecifics(specifics)));
+  }
+
+  // Missing sender email.
+  {
+    auto specifics = MakeSpecifics();
+    specifics.mutable_sender_info()->mutable_user_display_info()->clear_email();
+    EXPECT_FALSE(
+        bridge()->IsEntityDataValid(EntityDataFromSpecifics(specifics)));
+  }
+
+  // Missing `client_only_unencrypted_data`.
+  {
+    auto specifics = MakeSpecifics();
+    specifics.clear_client_only_unencrypted_data();
+    EXPECT_FALSE(
+        bridge()->IsEntityDataValid(EntityDataFromSpecifics(specifics)));
+  }
+}
+
 }  // namespace
 }  // namespace password_manager

@@ -4,6 +4,8 @@
 
 #include "components/password_manager/core/browser/sharing/password_receiver_service_impl.h"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,6 +13,7 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_ostream_operators.h"
 #include "base/strings/utf_string_conversions.h"
+#include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/affiliations/core/browser/match_type.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
@@ -35,6 +38,10 @@ namespace {
 // Copied from components/autofill/core/common/autofill_constants.h.
 constexpr size_t kMaxString16Length = 1024;
 
+// Upper bound on URL lengths in incoming invitations, matching
+// `kMaxUrlLengthForImport` used elsewhere in Password Manager.
+constexpr size_t kMaxUrlLength = 2048;
+
 bool IsValidString16(const std::u16string& str) {
   return str.size() <= kMaxString16Length;
 }
@@ -47,29 +54,69 @@ bool IsValidString(const std::string& str) {
   return str.size() <= kMaxString16Length;
 }
 
-// Returns true if `icon_url` is empty, or if it is valid, HTTP/HTTPS, and
-// same-origin with `credential_url`. If it is cross-origin or invalid, it is
-// not a valid icon URL for the shared credential and should be stripped to
-// prevent cross-user tracking beacons.
+bool IsValidHttpOrHttpsUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
+         url.spec().size() <= kMaxUrlLength;
+}
+
+std::optional<PasswordForm::Scheme> ConvertSchemeFromProto(int32_t scheme) {
+  switch (scheme) {
+    case static_cast<int32_t>(PasswordForm::Scheme::kHtml):
+      return PasswordForm::Scheme::kHtml;
+    case static_cast<int32_t>(PasswordForm::Scheme::kBasic):
+      return PasswordForm::Scheme::kBasic;
+    case static_cast<int32_t>(PasswordForm::Scheme::kDigest):
+      return PasswordForm::Scheme::kDigest;
+    case static_cast<int32_t>(PasswordForm::Scheme::kOther):
+      return PasswordForm::Scheme::kOther;
+    case static_cast<int32_t>(PasswordForm::Scheme::kUsernameOnly):
+      return PasswordForm::Scheme::kUsernameOnly;
+    default:
+      return std::nullopt;
+  }
+}
+
+// Returns true if `icon_url` is empty, or if it is a valid HTTP/HTTPS URL
+// within length limits and same-origin with `credential_url`. Non-same-origin
+// or invalid icon URLs are cleared to keep icons scoped to the credential's
+// origin.
 bool IsValidIconUrlForSharedCredential(const GURL& icon_url,
                                        const GURL& credential_url) {
   if (icon_url.is_empty()) {
     return true;
   }
-  return icon_url.is_valid() && icon_url.SchemeIsHTTPOrHTTPS() &&
+  return IsValidHttpOrHttpsUrl(icon_url) &&
          url::IsSameOriginWith(icon_url, credential_url);
 }
 
-bool IsValidSharedPasswordForm(const PasswordForm& form) {
-  if (!form.url.is_valid() || form.url.is_empty()) {
+bool IsValidAndroidCredential(const PasswordForm& form) {
+  if (form.scheme != PasswordForm::Scheme::kHtml) {
     return false;
   }
-  if (form.scheme == PasswordForm::Scheme::kHtml &&
-      form.url.SchemeIsHTTPOrHTTPS()) {
-    if (url::Origin::Create(form.url) !=
-        url::Origin::Create(GURL(form.signon_realm))) {
+  affiliations::FacetURI url_facet =
+      affiliations::FacetURI::FromPotentiallyInvalidSpec(form.url.spec());
+  affiliations::FacetURI realm_facet =
+      affiliations::FacetURI::FromPotentiallyInvalidSpec(form.signon_realm);
+  return url_facet.IsValidAndroidFacetURI() &&
+         realm_facet.IsValidAndroidFacetURI() && url_facet == realm_facet;
+}
+
+bool IsValidSharedPasswordForm(const PasswordForm& form) {
+  if (!form.url.is_valid() || form.url.is_empty() ||
+      form.url.spec().size() > kMaxUrlLength) {
+    return false;
+  }
+  if (!IsValidString(form.signon_realm) || form.signon_realm.empty()) {
+    return false;
+  }
+  if (form.url.SchemeIsHTTPOrHTTPS()) {
+    GURL signon_realm_url(form.signon_realm);
+    if (!IsValidHttpOrHttpsUrl(signon_realm_url) ||
+        !url::IsSameOriginWith(form.url, signon_realm_url)) {
       return false;
     }
+  } else if (!IsValidAndroidCredential(form)) {
+    return false;
   }
   if (!IsValidString16(form.username_element) ||
       !IsValidString16(form.username_value) ||
@@ -80,15 +127,13 @@ bool IsValidSharedPasswordForm(const PasswordForm& form) {
       form.password_value.empty()) {
     return false;
   }
-  if (!IsValidString(form.signon_realm) || form.signon_realm.empty()) {
-    return false;
-  }
   if (!IsValidString16(form.display_name) ||
-      !IsValidString16(form.sender_name)) {
+      !IsValidString16(form.sender_name) ||
+      !IsValidString16(form.sender_email)) {
     return false;
   }
   if (!form.sender_profile_image_url.is_empty() &&
-      !form.sender_profile_image_url.is_valid()) {
+      !IsValidHttpOrHttpsUrl(form.sender_profile_image_url)) {
     return false;
   }
   if (!IsValidIconUrlForSharedCredential(form.icon_url, form.url)) {
@@ -133,59 +178,63 @@ GetProcessSharingInvitationResultForIgnoredInvitations(
                    kSharedCredentialsExistWithDifferentSenderAndDifferentPassword;
 }
 
-// Converts a IncomingPasswordSharingInvitationSpecifics that represents a group
-// of credentials to a list of password forms.
-std::vector<PasswordForm> IncomingSharingInvitationToPasswordForms(
-    const sync_pb::IncomingPasswordSharingInvitationSpecifics& invitation) {
-  std::vector<PasswordForm> forms;
-  if (!invitation.client_only_unencrypted_data().has_password_group_data()) {
-    return forms;
+// Converts a single element from an
+// `IncomingPasswordSharingInvitationSpecifics` into a `PasswordForm`, or
+// returns `nullopt` if the scheme or a non-empty sender profile image URL is
+// invalid.
+std::optional<PasswordForm> IncomingSharingInvitationElementToPasswordForm(
+    const sync_pb::IncomingPasswordSharingInvitationSpecifics& invitation,
+    const sync_pb::PasswordSharingInvitationData::PasswordGroupData&
+        incoming_credentials,
+    const sync_pb::PasswordSharingInvitationData::PasswordGroupElementData&
+        password_group_element_data) {
+  std::optional<PasswordForm::Scheme> scheme =
+      ConvertSchemeFromProto(password_group_element_data.scheme());
+  if (!scheme.has_value()) {
+    return std::nullopt;
   }
 
-  const sync_pb::PasswordSharingInvitationData::PasswordGroupData&
-      incoming_credentials =
-          invitation.client_only_unencrypted_data().password_group_data();
+  PasswordForm form;
+  form.username_value =
+      base::UTF8ToUTF16(incoming_credentials.username_value());
+  form.password_value =
+      PasswordString(base::UTF8ToUTF16(incoming_credentials.password_value()));
 
-  for (const sync_pb::PasswordSharingInvitationData::PasswordGroupElementData&
-           password_group_element_data : incoming_credentials.element_data()) {
-    PasswordForm form;
-    form.username_value =
-        base::UTF8ToUTF16(incoming_credentials.username_value());
-    form.password_value = PasswordString(
-        base::UTF8ToUTF16(incoming_credentials.password_value()));
+  form.url = GURL(password_group_element_data.origin());
+  form.username_element =
+      base::UTF8ToUTF16(password_group_element_data.username_element());
+  form.password_element =
+      base::UTF8ToUTF16(password_group_element_data.password_element());
+  form.signon_realm = password_group_element_data.signon_realm();
+  form.scheme = *scheme;
+  form.display_name =
+      base::UTF8ToUTF16(password_group_element_data.display_name());
+  form.icon_url = GURL(password_group_element_data.avatar_url());
+  if (!IsValidIconUrlForSharedCredential(form.icon_url, form.url)) {
+    form.icon_url = GURL();
+  }
+  form.date_created = base::Time::Now();
+  form.type = PasswordForm::Type::kReceivedViaSharing;
+  form.skip_zero_click = true;
 
-    form.url = GURL(password_group_element_data.origin());
-    form.username_element =
-        base::UTF8ToUTF16(password_group_element_data.username_element());
-    form.password_element =
-        base::UTF8ToUTF16(password_group_element_data.password_element());
-    form.signon_realm = password_group_element_data.signon_realm();
-    form.scheme =
-        static_cast<PasswordForm::Scheme>(password_group_element_data.scheme());
-    form.display_name =
-        base::UTF8ToUTF16(password_group_element_data.display_name());
-    form.icon_url = GURL(password_group_element_data.avatar_url());
-    if (!IsValidIconUrlForSharedCredential(form.icon_url, form.url)) {
-      form.icon_url = GURL();
-    }
-    form.date_created = base::Time::Now();
-    form.type = PasswordForm::Type::kReceivedViaSharing;
-    form.skip_zero_click = true;
-
-    // Invitation metadata.
-    const sync_pb::UserDisplayInfo& sender_info =
-        invitation.sender_info().user_display_info();
-    form.sender_email = base::UTF8ToUTF16(sender_info.email());
-    form.sender_name = base::UTF8ToUTF16(sender_info.display_name());
+  // Invitation metadata.
+  const sync_pb::UserDisplayInfo& sender_info =
+      invitation.sender_info().user_display_info();
+  form.sender_email = base::UTF8ToUTF16(sender_info.email());
+  form.sender_name = base::UTF8ToUTF16(sender_info.display_name());
+  // Malformed or relative strings yield an empty invalid `GURL`, so validate
+  // before `IsValidSharedPasswordForm()`'s `is_empty()` check.
+  if (!sender_info.profile_image_url().empty()) {
     form.sender_profile_image_url = GURL(sender_info.profile_image_url());
-
-    form.date_received = base::Time::Now();
-    form.sharing_notification_displayed = false;
-
-    forms.push_back(std::move(form));
+    if (!IsValidHttpOrHttpsUrl(form.sender_profile_image_url)) {
+      return std::nullopt;
+    }
   }
 
-  return forms;
+  form.date_received = base::Time::Now();
+  form.sharing_notification_displayed = false;
+
+  return form;
 }
 
 }  // namespace
@@ -302,20 +351,38 @@ void PasswordReceiverServiceImpl::ProcessIncomingSharingInvitation(
     return;
   }
 
-  std::vector<PasswordForm> incoming_credentials_list =
-      IncomingSharingInvitationToPasswordForms(invitation);
+  if (!invitation.client_only_unencrypted_data().has_password_group_data()) {
+    return;
+  }
 
-  for (const PasswordForm& incoming_credentials : incoming_credentials_list) {
-    if (!IsValidSharedPasswordForm(incoming_credentials)) {
+  const sync_pb::PasswordSharingInvitationData::PasswordGroupData&
+      incoming_credentials =
+          invitation.client_only_unencrypted_data().password_group_data();
+  // Reject the entire invitation with a single `kInvalidInvitation` metric
+  // sample if it exceeds the element cap.
+  if (static_cast<size_t>(incoming_credentials.element_data_size()) >
+      kMaxSharedCredentialsPerInvitation) {
+    LogProcessIncomingPasswordSharingInvitationResult(
+        ProcessIncomingPasswordSharingInvitationResult::kInvalidInvitation);
+    return;
+  }
+
+  for (const sync_pb::PasswordSharingInvitationData::PasswordGroupElementData&
+           password_group_element_data : incoming_credentials.element_data()) {
+    std::optional<PasswordForm> incoming_credentials_form =
+        IncomingSharingInvitationElementToPasswordForm(
+            invitation, incoming_credentials, password_group_element_data);
+    if (!incoming_credentials_form ||
+        !IsValidSharedPasswordForm(*incoming_credentials_form)) {
       LogProcessIncomingPasswordSharingInvitationResult(
           ProcessIncomingPasswordSharingInvitationResult::kInvalidInvitation);
       continue;
     }
     auto task = std::make_unique<ProcessIncomingSharingInvitationTask>(
-        incoming_credentials, password_store,
+        std::move(*incoming_credentials_form), password_store,
         /*done_callback=*/
         base::BindOnce(&PasswordReceiverServiceImpl::RemoveTaskFromTasksList,
-                       base::Unretained(this)));
+                       weak_ptr_factory_.GetWeakPtr()));
     process_invitations_tasks_.push_back(std::move(task));
   }
 }
