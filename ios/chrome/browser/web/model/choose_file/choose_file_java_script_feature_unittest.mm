@@ -4,21 +4,31 @@
 
 #import "ios/chrome/browser/web/model/choose_file/choose_file_java_script_feature.h"
 
+#import <limits>
+
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_event.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_tab_helper.h"
+#import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/test/web_view_interaction_test_util.h"
+#import "ios/web/public/ui/crw_web_view_proxy.h"
+#import "ios/web/public/ui/crw_web_view_scroll_view_proxy.h"
 #import "ios/web/public/web_state.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 namespace {
 // A page template that contains a file input in different states.
@@ -568,3 +578,101 @@ INSTANTIATE_TEST_SUITE_P(
     ChooseFileJavaScriptFeatureTest,
     testing::Values(FeatureParam{/* test_simulated_click= */ false},
                     FeatureParam{/* test_simulated_click= */ true}));
+
+// Focused unit tests for ChooseFileJavaScriptFeature::ScriptMessageReceived.
+class ChooseFileJavaScriptFeatureMessageTest : public PlatformTest {
+ protected:
+  void SetUp() override {
+    PlatformTest::SetUp();
+    web_state_ = std::make_unique<web::FakeWebState>();
+    ChooseFileTabHelper::CreateForWebState(web_state_.get());
+  }
+
+  std::optional<ChooseFileEvent> SendMessage(NSDictionary* overrides) {
+    NSMutableDictionary* body = [@{
+      @"acceptType" : @0,
+      @"hasMultiple" : @NO,
+      @"hasWebkitdirectory" : @NO,
+      @"hasSelectedFile" : @NO,
+      @"capture" : @0,
+    } mutableCopy];
+    [body addEntriesFromDictionary:overrides];
+    const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+    web::ScriptMessage message(web::ScriptMessageValue(body),
+                               /*is_user_interacting=*/true,
+                               /*is_main_frame=*/true, origin.GetURL(), origin);
+    feature_.ScriptMessageReceived(web_state_.get(), message);
+    return ChooseFileTabHelper::FromWebState(web_state_.get())
+        ->ResetLastChooseFileEvent();
+  }
+
+  web::WebTaskEnvironment task_environment_;
+  ChooseFileJavaScriptFeature feature_;
+  std::unique_ptr<web::FakeWebState> web_state_;
+  UIScrollView* mock_scroll_view_ = nil;
+};
+
+// Tests that out-of-range acceptType/capture doubles (including values outside
+// `int` range like DBL_MAX) are rejected without recording metrics or storing
+// an event.
+TEST_F(ChooseFileJavaScriptFeatureMessageTest, RejectsOutOfRangeEnums) {
+  base::HistogramTester histogram_tester;
+  const double max_val = std::numeric_limits<double>::max();
+  for (double invalid : {max_val, -max_val, 1e20, -1e20, -1.0, 9.5, 10.0}) {
+    EXPECT_FALSE(SendMessage(@{@"acceptType" : @(invalid)}).has_value());
+    EXPECT_FALSE(SendMessage(@{@"capture" : @(invalid)}).has_value());
+  }
+  histogram_tester.ExpectTotalCount("IOS.Web.FileInput.Clicked", 0);
+}
+
+// Tests screenLocation bounds, mouse zoom overflow (including non-finite
+// post-transform values), nil scrollViewProxy, and Split View coordinates.
+TEST_F(ChooseFileJavaScriptFeatureMessageTest,
+       BoundsScreenLocationAndMouseTransform) {
+  const double max_val = std::numeric_limits<double>::max();
+  auto expect_location = [&](NSDictionary* overrides, CGPoint expected) {
+    std::optional<ChooseFileEvent> event = SendMessage(overrides);
+    ASSERT_TRUE(event.has_value());
+    EXPECT_TRUE(CGPointEqualToPoint(expected, event->screen_location));
+  };
+  auto set_scroll_proxy = [&](CGFloat zoom, CGPoint offset) {
+    mock_scroll_view_ = OCMClassMock([UIScrollView class]);
+    OCMStub([mock_scroll_view_ zoomScale]).andReturn(zoom);
+    OCMStub([mock_scroll_view_ contentOffset]).andReturn(offset);
+    CRWWebViewScrollViewProxy* scroll_proxy =
+        [[CRWWebViewScrollViewProxy alloc] init];
+    [scroll_proxy setScrollView:mock_scroll_view_];
+    id web_view_proxy = OCMProtocolMock(@protocol(CRWWebViewProxy));
+    OCMStub([web_view_proxy scrollViewProxy]).andReturn(scroll_proxy);
+    web_state_->SetWebViewProxy(web_view_proxy);
+  };
+
+  for (CGPoint bad : {CGPointMake(max_val, 100), CGPointMake(100, -max_val),
+                      CGPointMake(-1e7, 100)}) {
+    expect_location(
+        @{@"screenLocation" : @{@"x" : @(bad.x), @"y" : @(bad.y)}},
+        CGPointZero);
+  }
+  expect_location(@{@"screenLocation" : @{@"x" : @(100.0)}}, CGPointZero);
+  // Generous cap preserves valid coordinates outside empty view bounds.
+  expect_location(
+      @{@"screenLocation" : @{@"x" : @(2000.0), @"y" : @(1500.0)}},
+      CGPointMake(2000.0, 1500.0));
+
+  NSDictionary* mouse_valid = @{
+    @"pointerType" : @"mouse",
+    @"screenLocation" : @{@"x" : @(120.0), @"y" : @(240.0)},
+  };
+  set_scroll_proxy(2.0, CGPointMake(10.0, 20.0));
+  expect_location(mouse_valid, CGPointMake(230.0, 460.0));
+  expect_location(
+      @{
+        @"pointerType" : @"mouse",
+        @"screenLocation" : @{@"x" : @(6e5), @"y" : @(100.0)},
+      },
+      CGPointZero);
+  set_scroll_proxy(std::numeric_limits<CGFloat>::infinity(), CGPointZero);
+  expect_location(mouse_valid, CGPointZero);
+  web_state_->SetWebViewProxy(nil);
+  expect_location(mouse_valid, CGPointZero);
+}

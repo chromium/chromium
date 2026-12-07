@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/web/model/choose_file/choose_file_java_script_feature.h"
 
+#import <cmath>
+
 #import "base/feature_list.h"
 #import "base/logging.h"
 #import "base/metrics/histogram_functions.h"
@@ -122,6 +124,16 @@ std::vector<std::string> ParseAttributeFromValue(
   return {};
 }
 
+// Generous cap for page-world screen coordinates (covers iPad Split View
+// and external displays without overflow).
+constexpr CGFloat kMaxScreenLocationCoordinate = 1e6;
+
+bool IsBoundedScreenLocation(CGPoint point) {
+  return std::isfinite(point.x) && std::isfinite(point.y) &&
+         std::abs(point.x) <= kMaxScreenLocationCoordinate &&
+         std::abs(point.y) <= kMaxScreenLocationCoordinate;
+}
+
 }  // namespace
 
 ChooseFileJavaScriptFeature::ChooseFileJavaScriptFeature()
@@ -166,18 +178,21 @@ void ChooseFileJavaScriptFeature::ScriptMessageReceived(
       !has_selected_file || !capture) {
     return;
   }
-  int accept_type_int = static_cast<int>(*accept_type);
+  // Validate range on the double directly (IEEE-754 rejects NaN and
+  // +/-Infinity) before casting to int.
   // See AcceptType enumeration in
   // ios/chrome/browser/web/model/choose_file/resources/choose_file.ts
-  if (accept_type_int < 0 || accept_type_int > 9) {
+  if (!(*accept_type >= 0.0 && *accept_type <= 9.0)) {
     return;
   }
-  int capture_int = static_cast<int>(*capture);
   // See CaptureType enumeration in
   // ios/chrome/browser/web/model/choose_file/resources/choose_file_utils.ts
-  if (capture_int < 0 || capture_int > 2) {
+  if (!(*capture >= 0.0 &&
+        *capture <= static_cast<double>(ChooseFileCaptureType::kMaxValue))) {
     return;
   }
+  const int accept_type_int = static_cast<int>(*accept_type);
+  const int capture_int = static_cast<int>(*capture);
 
   LogChooseFileEvent(accept_type_int, *has_multiple, *has_selected_file);
 
@@ -188,8 +203,14 @@ void ChooseFileJavaScriptFeature::ScriptMessageReceived(
   CGPoint screen_location = CGPointZero;
   if (std::optional<web::ScriptMessageDictValue> screen_location_dict =
           body_dict->FindDict("screenLocation")) {
-    screen_location.x = screen_location_dict->FindDouble("x").value_or(0);
-    screen_location.y = screen_location_dict->FindDouble("y").value_or(0);
+    std::optional<double> x = screen_location_dict->FindDouble("x");
+    std::optional<double> y = screen_location_dict->FindDouble("y");
+    if (x && y) {
+      const CGPoint parsed = CGPointMake(*x, *y);
+      if (IsBoundedScreenLocation(parsed)) {
+        screen_location = parsed;
+      }
+    }
   }
   if (std::optional<std::string> attribute_value =
           body_dict->FindString("pointerType")) {
@@ -199,14 +220,21 @@ void ChooseFileJavaScriptFeature::ScriptMessageReceived(
       // "mouse" then screenX and screenY do not account for the zoom scale
       // and content offset of the document. In this case these coordinates
       // need to be converted to the browser's coordinate system.
-      const CGFloat zoom_scale =
-          web_state->GetWebViewProxy().scrollViewProxy.zoomScale;
-      const CGPoint content_offset =
-          web_state->GetWebViewProxy().scrollViewProxy.contentOffset;
-      screen_location.x *= zoom_scale;
-      screen_location.y *= zoom_scale;
-      screen_location.x -= content_offset.x;
-      screen_location.y -= content_offset.y;
+      CRWWebViewScrollViewProxy* scroll_view_proxy =
+          web_state->GetWebViewProxy().scrollViewProxy;
+      if (!scroll_view_proxy) {
+        screen_location = CGPointZero;
+      } else {
+        const CGFloat zoom_scale = scroll_view_proxy.zoomScale;
+        const CGPoint content_offset = scroll_view_proxy.contentOffset;
+        screen_location.x *= zoom_scale;
+        screen_location.y *= zoom_scale;
+        screen_location.x -= content_offset.x;
+        screen_location.y -= content_offset.y;
+        if (!IsBoundedScreenLocation(screen_location)) {
+          screen_location = CGPointZero;
+        }
+      }
     }
   }
 
