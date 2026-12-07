@@ -5,6 +5,7 @@
 #include "ash/public/cpp/default_user_image.h"
 
 #include <string>
+#include <utility>
 
 #include "url/gurl.h"
 

@@ -431,6 +431,7 @@ component("cpp") {
     "//ui/base",
     "//ui/chromeos/strings",
     "//ui/chromeos/styles:cros_tokens_color_mappings",
+    "//ui/color:color_headers",
     "//ui/decoration",
     "//ui/display",
     "//ui/events",

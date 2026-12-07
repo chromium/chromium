@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/esim_manager.h"
 
+#include <utility>
+
 #include "chromeos/ash/services/cellular_setup/in_process_esim_manager.h"
 
 namespace ash {

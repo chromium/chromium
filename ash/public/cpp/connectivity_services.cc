@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/connectivity_services.h"
 
+#include <utility>
+
 #include "chromeos/ash/services/connectivity/public/cpp/connectivity_services.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 

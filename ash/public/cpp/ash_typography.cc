@@ -4,6 +4,11 @@
 
 #include "ash/public/cpp/ash_typography.h"
 
+#include "base/check.h"
+#include "ui/color/color_id.h"
+#include "ui/gfx/font.h"
+#include "ui/gfx/font_list.h"
+
 namespace ash {
 
 void ApplyAshFontStyles(int context,

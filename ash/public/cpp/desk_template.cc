@@ -5,21 +5,23 @@
 #include "ash/public/cpp/desk_template.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
-#include "ash/constants/ash_features.h"
-#include "ash/public/cpp/window_properties.h"
+#include "base/check.h"
 #include "base/i18n/time_formatting.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "components/app_restore/app_restore_data.h"
 #include "components/app_restore/restore_data.h"
+#include "components/app_restore/window_info.h"
 #include "components/sync_device_info/local_device_info_util.h"
 #include "components/tab_groups/tab_group_info.h"
+#include "mojo/public/cpp/bindings/clone_traits.h"
 #include "ui/aura/window.h"
 
 namespace ash {
