@@ -40,6 +40,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/dialog_test.h"
 #include "ui/views/test/widget_test.h"
@@ -214,6 +215,9 @@ class WebAppInstallDialogBrowserTest
     dialog_accepted_ = accepted;
     dialog_install_info_ = std::move(install_info);
     install_result_callback_ = std::move(result_callback);
+    if (on_dialog_completed_closure_) {
+      std::move(on_dialog_completed_closure_).Run();
+    }
   }
 
   void CompleteInstall(bool success) {
@@ -225,6 +229,7 @@ class WebAppInstallDialogBrowserTest
   std::optional<bool> dialog_accepted_;
   std::unique_ptr<WebAppInstallInfo> dialog_install_info_;
   WebAppInstallationAcceptanceResultCallback install_result_callback_;
+  base::OnceClosure on_dialog_completed_closure_;
   TestWebAppScreenshotFetcher screenshot_fetcher_;
   base::WeakPtr<views::Widget> widget_ = nullptr;
   base::WeakPtr<WebAppInstallFlowDialogDelegate> delegate_ = nullptr;
@@ -302,6 +307,89 @@ IN_PROC_BROWSER_TEST_P(WebAppInstallDialogClosedTest, Success) {
   destruction_waiter.Wait();
   EXPECT_EQ(dialog_accepted_, true);
   EXPECT_TRUE(dialog_install_info_);
+}
+
+IN_PROC_BROWSER_TEST_P(WebAppInstallDialogClosedTest,
+                       SynchronousInstallFailureClosesDialog) {
+  ShowUi("Intro");
+  ASSERT_TRUE(widget_);
+  ASSERT_TRUE(delegate_);
+
+  auto* dialog_delegate = widget_->widget_delegate()->AsDialogDelegate();
+  ASSERT_TRUE(dialog_delegate);
+  if (GetOsType() != InstallOsType::kOther) {
+    dialog_delegate->AcceptDialog();
+    ASSERT_TRUE(delegate_);
+    EXPECT_EQ(delegate_->GetCurrentStepForTesting(),
+              InstallDialogStep::kInstallerOptions);
+  }
+
+  auto* promoter = webapps::MLInstallabilityPromoter::FromWebContents(
+      browser()->GetTabStripModel()->GetActiveWebContents());
+  ASSERT_TRUE(promoter);
+  EXPECT_TRUE(promoter->HasCurrentInstall());
+
+  on_dialog_completed_closure_ =
+      base::BindLambdaForTesting([&]() { CompleteInstall(/*success=*/false); });
+
+  views::test::WidgetDestroyedWaiter destruction_waiter(widget_.get());
+  dialog_delegate->AcceptDialog();
+  EXPECT_FALSE(delegate_);
+  if (widget_) {
+    EXPECT_TRUE(widget_->IsClosed());
+    // Verify `already_started_close_` stayed true so repeat accept calls do not
+    // dereference the destroyed `DialogModel`.
+    dialog_delegate->AcceptDialog();
+  }
+  destruction_waiter.Wait();
+
+  EXPECT_EQ(dialog_accepted_, true);
+  EXPECT_FALSE(promoter->HasCurrentInstall());
+}
+
+IN_PROC_BROWSER_TEST_P(WebAppInstallDialogClosedTest,
+                       SynchronousInstallSuccessAdvancesToSuccessfulStep) {
+  ShowUi("Intro");
+  ASSERT_TRUE(widget_);
+  ASSERT_TRUE(delegate_);
+
+  auto* dialog_delegate = widget_->widget_delegate()->AsDialogDelegate();
+  ASSERT_TRUE(dialog_delegate);
+  if (GetOsType() != InstallOsType::kOther) {
+    dialog_delegate->AcceptDialog();
+    ASSERT_TRUE(delegate_);
+    EXPECT_EQ(delegate_->GetCurrentStepForTesting(),
+              InstallDialogStep::kInstallerOptions);
+  }
+
+  bool reparent_called = false;
+  on_dialog_completed_closure_ = base::BindLambdaForTesting([&]() {
+    std::move(install_result_callback_)
+        .Run(/*success=*/true,
+             base::BindLambdaForTesting([&]() { reparent_called = true; }));
+  });
+
+  dialog_delegate->AcceptDialog();
+  ASSERT_TRUE(widget_);
+  ASSERT_FALSE(widget_->IsClosed());
+  ASSERT_TRUE(delegate_);
+  EXPECT_EQ(delegate_->GetCurrentStepForTesting(),
+            InstallDialogStep::kSuccessful);
+  ASSERT_TRUE(dialog_delegate->GetOkButton());
+  EXPECT_TRUE(dialog_delegate->GetOkButton()->GetVisible());
+  ASSERT_TRUE(dialog_delegate->GetCancelButton());
+  EXPECT_TRUE(dialog_delegate->GetCancelButton()->GetVisible());
+  EXPECT_FALSE(views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+      WebAppInstallFlowDialogDelegate::kLearnMoreButtonId,
+      views::ElementTrackerViews::GetContextForWidget(widget_.get()),
+      /*require_visible=*/true));
+  EXPECT_FALSE(reparent_called);
+
+  views::test::WidgetDestroyedWaiter destruction_waiter(widget_.get());
+  dialog_delegate->AcceptDialog();
+  destruction_waiter.Wait();
+
+  EXPECT_TRUE(reparent_called);
 }
 
 INSTANTIATE_TEST_SUITE_P(
