@@ -1,0 +1,199 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  /* The layout adapts to the width of the banner rather than of the window.
+   * As this keeps the banner from taking its width from its content, it fills
+   * its parent instead. */
+  container-type: inline-size;
+  display: block;
+  width: 100%;
+}
+
+#container {
+  align-items: center;
+  background-color: var(--color-sys-base-container);
+  border-radius: 24px;
+  display: flex;
+  gap: 32px;
+  overflow: hidden;
+  padding-block: 24px;
+  padding-inline: 32px 24px;
+}
+
+#text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+#eyebrow {
+  color: var(--color-sys-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+#title {
+  color: var(--color-sys-on-surface);
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: -0.24px;
+  line-height: 30px;
+  margin: 0;
+}
+
+#description {
+  color: var(--color-sys-on-surface-subtle);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+#buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#presets {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.preset {
+  background-color: var(--color-sys-surface);
+  border: none;
+  border-radius: 12px;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 6px;
+  padding: 4px 4px 8px;
+  text-align: start;
+  transition: box-shadow 150ms, transform 150ms;
+  width: 132px;
+}
+
+/* The outlines of the cards are inset shadows rather than borders so that
+ * showing an outline changes neither the size of a card nor of its thumbnail.
+ */
+.preset[aria-disabled='false']:hover {
+  box-shadow: inset 0 0 0 1px var(--color-sys-primary);
+  transform: translateY(-1px);
+}
+
+.preset[aria-disabled='true'] {
+  box-shadow: inset 0 0 0 1px var(--color-sys-tonal-outline);
+  cursor: default;
+}
+
+.preset:focus-visible {
+  outline: 2px solid var(--color-new-tab-page-focus-ring);
+  outline-offset: 2px;
+}
+
+/* The thumbnails only exist for light mode, so they get a white backdrop in
+ * every color scheme. It shows through their transparent pixels.
+ */
+.thumbnail {
+  aspect-ratio: 124 / 78;
+  background-color: white;
+  border-radius: 8px;
+  object-fit: cover;
+  width: 100%;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  padding-inline: 4px;
+}
+
+.name {
+  color: var(--color-sys-on-surface);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.description {
+  color: var(--color-sys-on-surface-subtle);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.preset[aria-disabled='true'] .description {
+  color: var(--color-sys-primary);
+}
+
+@container (max-width: 760px) {
+  #container {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .preset {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+}
+
+@container (max-width: 640px) {
+  #container {
+    border-radius: 20px;
+    padding: 16px;
+  }
+}
+
+@container (max-width: 460px) {
+  .thumbnail {
+    aspect-ratio: auto;
+    height: 48px;
+  }
+}
+
+@container (max-width: 300px) {
+  #presets {
+    flex-direction: column;
+  }
+
+  .preset {
+    align-items: center;
+    flex: none;
+    flex-direction: row;
+    gap: 10px;
+  }
+
+  .thumbnail {
+    flex: none;
+    height: 40px;
+    width: 64px;
+  }
+}
+
+@media (forced-colors: active) {
+  #container {
+    border: 1px solid CanvasText;
+  }
+
+  .preset {
+    border: 1px solid ButtonBorder;
+  }
+
+  .preset[aria-disabled='false']:hover,
+  .preset[aria-disabled='true'] {
+    border-color: Highlight;
+  }
+}

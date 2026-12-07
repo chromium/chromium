@@ -1,0 +1,10 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+widget_platform_ts_files = [
+  "modules/widget_platform/onboarding_banner.html.ts",
+  "modules/widget_platform/onboarding_banner.ts",
+]
+
+widget_platform_css_files = [ "modules/widget_platform/onboarding_banner.css" ]
