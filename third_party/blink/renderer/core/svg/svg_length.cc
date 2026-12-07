@@ -216,14 +216,19 @@ const CSSParserContext* GetSVGAttributeParserContext() {
 }  // namespace
 
 SVGParsingError SVGLength::SetValueAsString(const String& string) {
-  return SetValueAsString(string, nullptr);
+  return SetValueAsString(string, CSSPropertyID::kInvalid, nullptr);
 }
 
 SVGParsingError SVGLength::SetValueAsString(
     const String& string,
+    CSSPropertyID property_id,
     const CSSParserContext* parser_context) {
+  // If no property is specified then use parsing for 'x' as a template.
+  if (property_id == CSSPropertyID::kInvalid) {
+    property_id = CSSPropertyID::kX;
+  }
   const CSSValue* parsed = CSSParser::ParseSingleValue(
-      CSSPropertyID::kX, string, GetSVGAttributeParserContext());
+      property_id, string, GetSVGAttributeParserContext());
   const auto* new_value = DynamicTo<CSSPrimitiveValue>(parsed);
   if (!new_value) {
     if (RuntimeEnabledFeatures::SvgLengthResolveUnparsedValueEnabled()) {

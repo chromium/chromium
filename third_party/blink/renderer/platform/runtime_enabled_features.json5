@@ -7301,6 +7301,11 @@
       status: "stable",
     },
     {
+      // Reject negative SVGLengths earlier when parsing.
+      name: "SvgLengthNegativeValueHandling",
+      status: "stable",
+    },
+    {
       name: "SvgLengthResolveUnparsedValue",
       status: "stable",
     },

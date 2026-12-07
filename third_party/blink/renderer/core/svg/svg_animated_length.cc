@@ -35,6 +35,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/core/svg/svg_length.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -46,22 +47,37 @@ bool RequireNonNegative(CSSPropertyID property_id) {
          property_id == CSSPropertyID::kHeight;
 }
 
+bool InitialValueIsAuto(CSSPropertyID property_id) {
+  return property_id == CSSPropertyID::kWidth ||
+         property_id == CSSPropertyID::kHeight ||
+         property_id == CSSPropertyID::kRx || property_id == CSSPropertyID::kRy;
+}
+
 }  // namespace
 
 SVGParsingError SVGAnimatedLength::AttributeChanged(const String& value) {
-  // TODO: Use correct validator when we can set proper initial
-  // values on error (for example 'auto' for 'rx' and 'ry').
+  CSSPropertyID property_id = CSSPropertyID::kInvalid;
+  if (RuntimeEnabledFeatures::SvgLengthNegativeValueHandlingEnabled()) {
+    // Map to an appropriate property to match the negative value requirements.
+    if (SVGLength::NegativeValuesForbiddenForAnimatedLengthAttribute(
+            AttributeName())) {
+      property_id = CSSPropertyID::kR;
+    } else {
+      property_id = CSSPropertyID::kX;
+    }
+  }
 
   SVGParsingError parse_status = UpdateBaseValueFromAttribute(
       *BaseValue(), value,
-      [](const SVGLength&) { return SVGParseStatus::kNoError; },
+      [](const SVGLength&) { return SVGParseStatus::kNoError; }, property_id,
       ContextElement()
           ->GetDocument()
           .ElementSheet()
           .Contents()
           ->ParserContext());
 
-  if (SVGLength::NegativeValuesForbiddenForAnimatedLengthAttribute(
+  if (!RuntimeEnabledFeatures::SvgLengthNegativeValueHandlingEnabled() &&
+      SVGLength::NegativeValuesForbiddenForAnimatedLengthAttribute(
           AttributeName())) {
     // TODO(crbug.com/982425): Pass |kValueRangeNonNegative| to property
     // parser to handle range checking on math functions correctly, and also
@@ -76,6 +92,16 @@ SVGParsingError SVGAnimatedLength::AttributeChanged(const String& value) {
 
 const CSSValue* SVGAnimatedLength::CssValue() const {
   DCHECK(HasPresentationAttributeMapping());
+  if (RuntimeEnabledFeatures::SvgLengthNegativeValueHandlingEnabled()) {
+    // If the content attribute is set, but contains an unrecognized value and
+    // the initial value of this presentation attribute is 'auto', then return
+    // null to skip mapping this attribute (thus getting 'auto'). Allow if
+    // attribute is being animated, because then the animation value is
+    // overriding the value from the content attribute.
+    if (InitialValueIsAuto(CssPropertyId()) && !IsSpecified()) {
+      return nullptr;
+    }
+  }
   // SVG allows negative numbers for these attributes but CSS doesn't allow
   // negative <length> values for the corresponding CSS properties. So remove
   // negative values here.

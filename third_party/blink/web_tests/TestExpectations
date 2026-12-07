@@ -2399,8 +2399,6 @@ crbug.com/457475594 external/wpt/document-picture-in-picture/pip-resize.https.ht
 crbug.com/457475594 external/wpt/document-picture-in-picture/pip-size.optional.https.html [ Timeout ]
 crbug.com/457475594 external/wpt/document-picture-in-picture/pip-receives-focus.https.html [ Failure Timeout ]
 
-crbug.com/457490094 external/wpt/svg/coordinate-systems/viewBox-synthesized-in-img-001.tentative.html [ Failure ]
-
 # CSS Linked Parameters
 crbug.com/41482962 external/wpt/svg/styling/css-linked-parameters/css-linked-parameters-precedence-1.html [ Failure ]
 crbug.com/41482962 external/wpt/svg/styling/css-linked-parameters/css-linked-parameters-precedence-2.html [ Failure ]
@@ -3126,9 +3124,6 @@ crbug.com/526669136 external/wpt/css/css-fonts/small-caps-letter-spacing-001.htm
 crbug.com/526669136 external/wpt/css/css-fonts/small-caps-letter-spacing-002.html [ Failure ]
 crbug.com/526677154 [ Win ] external/wpt/html/cross-origin-opener-policy/iframe-popup-same-origin-to-unsafe-none.https.html?1-2 [ Crash Pass ]
 crbug.com/526669164 external/wpt/mathml/presentation-markup/operators/mo-fallback-font.html [ Failure ]
-crbug.com/526682331 external/wpt/svg/shapes/reftests/ellipse-auto-rx-clip-path.html [ Failure ]
-crbug.com/526682331 external/wpt/svg/shapes/reftests/ellipse-auto-rx-css-clip-path.html [ Failure ]
-crbug.com/526682331 external/wpt/svg/shapes/reftests/ellipse-auto-rx-percent-clip-path.html [ Failure ]
 crbug.com/526682331 external/wpt/svg/text/reftests/textLength-list-x-spacingAndGlyphs.svg [ Failure ]
 crbug.com/526677155 [ Mac ] external/wpt/webrtc/RTCPeerConnection-certificateStats.https.html [ Timeout ]
 crbug.com/510924299 external/wpt/html/semantics/forms/the-select-element/customizable-select/select-appearance-base-display.html [ Failure ]

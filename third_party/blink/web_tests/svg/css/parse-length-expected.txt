@@ -48,31 +48,31 @@ CONSOLE ERROR: Error: <foreignObject> attribute y: Expected length, "100   px".
 CONSOLE ERROR: Error: <foreignObject> attribute y: Expected length, "100px;".
 CONSOLE ERROR: Error: <foreignObject> attribute y: Expected length, "100px !important".
 CONSOLE ERROR: Error: <foreignObject> attribute y: Expected length, "{ 100px }".
-CONSOLE ERROR: Error: <rect> attribute rx: A negative value is not valid. ("-200px")
+CONSOLE ERROR: Error: <rect> attribute rx: Expected length, "-200px".
 CONSOLE ERROR: Error: <rect> attribute rx: Expected length, "auto".
 CONSOLE ERROR: Error: <rect> attribute rx: Expected length, "100   px".
 CONSOLE ERROR: Error: <rect> attribute rx: Expected length, "100px;".
 CONSOLE ERROR: Error: <rect> attribute rx: Expected length, "100px !important".
 CONSOLE ERROR: Error: <rect> attribute rx: Expected length, "{ 100px }".
-CONSOLE ERROR: Error: <rect> attribute ry: A negative value is not valid. ("-200px")
+CONSOLE ERROR: Error: <rect> attribute ry: Expected length, "-200px".
 CONSOLE ERROR: Error: <rect> attribute ry: Expected length, "auto".
 CONSOLE ERROR: Error: <rect> attribute ry: Expected length, "100   px".
 CONSOLE ERROR: Error: <rect> attribute ry: Expected length, "100px;".
 CONSOLE ERROR: Error: <rect> attribute ry: Expected length, "100px !important".
 CONSOLE ERROR: Error: <rect> attribute ry: Expected length, "{ 100px }".
-CONSOLE ERROR: Error: <ellipse> attribute rx: A negative value is not valid. ("-200px")
+CONSOLE ERROR: Error: <ellipse> attribute rx: Expected length, "-200px".
 CONSOLE ERROR: Error: <ellipse> attribute rx: Expected length, "auto".
 CONSOLE ERROR: Error: <ellipse> attribute rx: Expected length, "100   px".
 CONSOLE ERROR: Error: <ellipse> attribute rx: Expected length, "100px;".
 CONSOLE ERROR: Error: <ellipse> attribute rx: Expected length, "100px !important".
 CONSOLE ERROR: Error: <ellipse> attribute rx: Expected length, "{ 100px }".
-CONSOLE ERROR: Error: <ellipse> attribute ry: A negative value is not valid. ("-200px")
+CONSOLE ERROR: Error: <ellipse> attribute ry: Expected length, "-200px".
 CONSOLE ERROR: Error: <ellipse> attribute ry: Expected length, "auto".
 CONSOLE ERROR: Error: <ellipse> attribute ry: Expected length, "100   px".
 CONSOLE ERROR: Error: <ellipse> attribute ry: Expected length, "100px;".
 CONSOLE ERROR: Error: <ellipse> attribute ry: Expected length, "100px !important".
 CONSOLE ERROR: Error: <ellipse> attribute ry: Expected length, "{ 100px }".
-CONSOLE ERROR: Error: <circle> attribute r: A negative value is not valid. ("-200px")
+CONSOLE ERROR: Error: <circle> attribute r: Expected length, "-200px".
 CONSOLE ERROR: Error: <circle> attribute r: Expected length, "auto".
 CONSOLE ERROR: Error: <circle> attribute r: Expected length, "100   px".
 CONSOLE ERROR: Error: <circle> attribute r: Expected length, "100px;".
@@ -197,51 +197,51 @@ PASS computedStyle("rect", "rx", "100   ") is "100px"
 PASS computedStyle("rect", "rx", "100px") is "100px"
 PASS computedStyle("rect", "rx", "1em") is "16px"
 PASS computedStyle("rect", "rx", "20%") is "20%"
-PASS computedStyle("rect", "rx", "-200px") is "-200px"
-PASS computedStyle("rect", "rx", "auto") is "0px"
-PASS computedStyle("rect", "rx", "100   px") is "0px"
-PASS computedStyle("rect", "rx", "100px;") is "0px"
-PASS computedStyle("rect", "rx", "100px !important") is "0px"
-PASS computedStyle("rect", "rx", "{ 100px }") is "0px"
+PASS computedStyle("rect", "rx", "-200px") is "auto"
+PASS computedStyle("rect", "rx", "auto") is "auto"
+PASS computedStyle("rect", "rx", "100   px") is "auto"
+PASS computedStyle("rect", "rx", "100px;") is "auto"
+PASS computedStyle("rect", "rx", "100px !important") is "auto"
+PASS computedStyle("rect", "rx", "{ 100px }") is "auto"
 PASS computedStyle("rect", "ry", "  100") is "100px"
 PASS computedStyle("rect", "ry", "100   ") is "100px"
 PASS computedStyle("rect", "ry", "100px") is "100px"
 PASS computedStyle("rect", "ry", "1em") is "16px"
 PASS computedStyle("rect", "ry", "20%") is "20%"
-PASS computedStyle("rect", "ry", "-200px") is "-200px"
-PASS computedStyle("rect", "ry", "auto") is "0px"
-PASS computedStyle("rect", "ry", "100   px") is "0px"
-PASS computedStyle("rect", "ry", "100px;") is "0px"
-PASS computedStyle("rect", "ry", "100px !important") is "0px"
-PASS computedStyle("rect", "ry", "{ 100px }") is "0px"
+PASS computedStyle("rect", "ry", "-200px") is "auto"
+PASS computedStyle("rect", "ry", "auto") is "auto"
+PASS computedStyle("rect", "ry", "100   px") is "auto"
+PASS computedStyle("rect", "ry", "100px;") is "auto"
+PASS computedStyle("rect", "ry", "100px !important") is "auto"
+PASS computedStyle("rect", "ry", "{ 100px }") is "auto"
 PASS computedStyle("ellipse", "rx", "  100") is "100px"
 PASS computedStyle("ellipse", "rx", "100   ") is "100px"
 PASS computedStyle("ellipse", "rx", "100px") is "100px"
 PASS computedStyle("ellipse", "rx", "1em") is "16px"
 PASS computedStyle("ellipse", "rx", "20%") is "20%"
-PASS computedStyle("ellipse", "rx", "-200px") is "-200px"
-PASS computedStyle("ellipse", "rx", "auto") is "0px"
-PASS computedStyle("ellipse", "rx", "100   px") is "0px"
-PASS computedStyle("ellipse", "rx", "100px;") is "0px"
-PASS computedStyle("ellipse", "rx", "100px !important") is "0px"
-PASS computedStyle("ellipse", "rx", "{ 100px }") is "0px"
+PASS computedStyle("ellipse", "rx", "-200px") is "auto"
+PASS computedStyle("ellipse", "rx", "auto") is "auto"
+PASS computedStyle("ellipse", "rx", "100   px") is "auto"
+PASS computedStyle("ellipse", "rx", "100px;") is "auto"
+PASS computedStyle("ellipse", "rx", "100px !important") is "auto"
+PASS computedStyle("ellipse", "rx", "{ 100px }") is "auto"
 PASS computedStyle("ellipse", "ry", "  100") is "100px"
 PASS computedStyle("ellipse", "ry", "100   ") is "100px"
 PASS computedStyle("ellipse", "ry", "100px") is "100px"
 PASS computedStyle("ellipse", "ry", "1em") is "16px"
 PASS computedStyle("ellipse", "ry", "20%") is "20%"
-PASS computedStyle("ellipse", "ry", "-200px") is "-200px"
-PASS computedStyle("ellipse", "ry", "auto") is "0px"
-PASS computedStyle("ellipse", "ry", "100   px") is "0px"
-PASS computedStyle("ellipse", "ry", "100px;") is "0px"
-PASS computedStyle("ellipse", "ry", "100px !important") is "0px"
-PASS computedStyle("ellipse", "ry", "{ 100px }") is "0px"
+PASS computedStyle("ellipse", "ry", "-200px") is "auto"
+PASS computedStyle("ellipse", "ry", "auto") is "auto"
+PASS computedStyle("ellipse", "ry", "100   px") is "auto"
+PASS computedStyle("ellipse", "ry", "100px;") is "auto"
+PASS computedStyle("ellipse", "ry", "100px !important") is "auto"
+PASS computedStyle("ellipse", "ry", "{ 100px }") is "auto"
 PASS computedStyle("circle", "r", "  100") is "100px"
 PASS computedStyle("circle", "r", "100   ") is "100px"
 PASS computedStyle("circle", "r", "100px") is "100px"
 PASS computedStyle("circle", "r", "1em") is "16px"
 PASS computedStyle("circle", "r", "20%") is "20%"
-PASS computedStyle("circle", "r", "-200px") is "-200px"
+PASS computedStyle("circle", "r", "-200px") is "0px"
 PASS computedStyle("circle", "r", "auto") is "0px"
 PASS computedStyle("circle", "r", "100   px") is "0px"
 PASS computedStyle("circle", "r", "100px;") is "0px"

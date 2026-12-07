@@ -1,68 +1,220 @@
 This is a testharness.js-based test.
-Found 32 FAIL, 0 TIMEOUT, 0 NOTRUN.
+Found 108 FAIL, 0 TIMEOUT, 0 NOTRUN.
 [FAIL] rect rx: value = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect rx: value = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect rx: value = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] rect rx: valueAsString = "-20" takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect rx: valueAsString = "-20" reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect rx: valueAsString = "-20" reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] rect rx: newValueSpecifiedUnits(PX, -20) takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect rx: newValueSpecifiedUnits(PX, -20) reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect rx: newValueSpecifiedUnits(PX, -20) reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] rect rx: valueInSpecifiedUnits = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect rx: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect rx: valueInSpecifiedUnits = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] rect ry: value = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect ry: value = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect ry: value = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] rect ry: valueAsString = "-20" takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect ry: valueAsString = "-20" reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect ry: valueAsString = "-20" reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] rect ry: newValueSpecifiedUnits(PX, -20) takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect ry: newValueSpecifiedUnits(PX, -20) reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect ry: newValueSpecifiedUnits(PX, -20) reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] rect ry: valueInSpecifiedUnits = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] rect ry: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect ry: valueInSpecifiedUnits = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse rx: value = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse rx: value = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse rx: value = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse rx: valueAsString = "-20" takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse rx: valueAsString = "-20" reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse rx: valueAsString = "-20" reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse rx: newValueSpecifiedUnits(PX, -20) takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse rx: newValueSpecifiedUnits(PX, -20) reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse rx: newValueSpecifiedUnits(PX, -20) reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse rx: valueInSpecifiedUnits = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse rx: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse rx: valueInSpecifiedUnits = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse ry: value = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse ry: value = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse ry: value = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse ry: valueAsString = "-20" takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse ry: valueAsString = "-20" reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse ry: valueAsString = "-20" reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse ry: newValueSpecifiedUnits(PX, -20) takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse ry: newValueSpecifiedUnits(PX, -20) reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse ry: newValueSpecifiedUnits(PX, -20) reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] ellipse ry: valueInSpecifiedUnits = -20 takes the initial value
   assert_equals: computed value is the initial value expected "auto" but got "-20px"
+[FAIL] ellipse ry: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] ellipse ry: valueInSpecifiedUnits = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] circle r: value = -20 takes the initial value
   assert_equals: computed value is the initial value expected "0px" but got "-20px"
+[FAIL] circle r: value = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] circle r: value = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] circle r: valueAsString = "-20" takes the initial value
   assert_equals: computed value is the initial value expected "0px" but got "-20px"
+[FAIL] circle r: valueAsString = "-20" reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] circle r: valueAsString = "-20" reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] circle r: newValueSpecifiedUnits(PX, -20) takes the initial value
   assert_equals: computed value is the initial value expected "0px" but got "-20px"
+[FAIL] circle r: newValueSpecifiedUnits(PX, -20) reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] circle r: newValueSpecifiedUnits(PX, -20) reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
 [FAIL] circle r: valueInSpecifiedUnits = -20 takes the initial value
   assert_equals: computed value is the initial value expected "0px" but got "-20px"
+[FAIL] circle r: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: baseVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] circle r: valueInSpecifiedUnits = -20 reads back like markup through animVal
+  assert_equals: animVal.value matches the same value written in markup expected 0 but got -20
+[FAIL] rect width: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] rect width: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] rect width: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] rect width: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] rect height: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] rect height: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] rect height: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] rect height: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] image width: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] image width: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] image width: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] image width: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] image height: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] image height: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] image height: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] image height: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] use width: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] use width: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] use width: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] use width: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] use height: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] use height: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] use height: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] use height: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] pattern width: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] pattern width: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] pattern width: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] pattern width: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] pattern height: value = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] pattern height: valueAsString = "-20" reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
 [FAIL] pattern height: newValueSpecifiedUnits(PX, -20) reads back like markup
   assert_equals: unitType expected 1 but got 5
+[FAIL] pattern height: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: valueAsString expected "0" but got "-20"
+[FAIL] svg width: value = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
+[FAIL] svg width: valueAsString = "-20" reads back like markup
+  assert_equals: unitType expected 2 but got 1
 [FAIL] svg width: newValueSpecifiedUnits(PX, -20) reads back like markup
-  assert_equals: unitType expected 1 but got 5
+  assert_equals: unitType expected 2 but got 5
+[FAIL] svg width: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
+[FAIL] svg height: value = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
+[FAIL] svg height: valueAsString = "-20" reads back like markup
+  assert_equals: unitType expected 2 but got 1
 [FAIL] svg height: newValueSpecifiedUnits(PX, -20) reads back like markup
-  assert_equals: unitType expected 1 but got 5
+  assert_equals: unitType expected 2 but got 5
+[FAIL] svg height: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
+[FAIL] outermost svg width: value = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
+[FAIL] outermost svg width: valueAsString = "-20" reads back like markup
+  assert_equals: unitType expected 2 but got 1
 [FAIL] outermost svg width: newValueSpecifiedUnits(PX, -20) reads back like markup
-  assert_equals: unitType expected 1 but got 5
+  assert_equals: unitType expected 2 but got 5
+[FAIL] outermost svg width: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
+[FAIL] outermost svg height: value = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
+[FAIL] outermost svg height: valueAsString = "-20" reads back like markup
+  assert_equals: unitType expected 2 but got 1
 [FAIL] outermost svg height: newValueSpecifiedUnits(PX, -20) reads back like markup
-  assert_equals: unitType expected 1 but got 5
+  assert_equals: unitType expected 2 but got 5
+[FAIL] outermost svg height: valueInSpecifiedUnits = -20 reads back like markup
+  assert_equals: unitType expected 2 but got 1
 Harness: the test ran to completion.
 

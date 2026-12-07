@@ -39,6 +39,8 @@ class SVGLengthContext;
 class SVGLengthConversionData;
 class SVGLengthTearOff;
 
+enum class CSSPropertyID;
+
 class CORE_EXPORT SVGLength final : public SVGListablePropertyBase {
  public:
   typedef SVGLengthTearOff TearOffType;
@@ -92,7 +94,9 @@ class CORE_EXPORT SVGLength final : public SVGListablePropertyBase {
 
   String ValueAsString() const override;
   SVGParsingError SetValueAsString(const String&);
-  SVGParsingError SetValueAsString(const String&, const CSSParserContext*);
+  SVGParsingError SetValueAsString(const String&,
+                                   CSSPropertyID,
+                                   const CSSParserContext*);
 
   // Helper functions
   bool IsAbsoluteNumeric() const;

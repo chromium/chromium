@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/svg/properties/svg_animated_property.h"
 
 #include "third_party/blink/renderer/core/svg/svg_element.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -92,7 +93,16 @@ void SVGAnimatedPropertyBase::BaseValueChanged(
 }
 
 bool SVGAnimatedPropertyBase::IsSpecified() const {
-  return HasContentAttribute() || IsAnimating();
+  if (RuntimeEnabledFeatures::SvgLengthNegativeValueHandlingEnabled()) {
+    if (HasValidContentAttribute()) {
+      return true;
+    }
+  } else {
+    if (HasContentAttribute()) {
+      return true;
+    }
+  }
+  return IsAnimating();
 }
 
 }  // namespace blink

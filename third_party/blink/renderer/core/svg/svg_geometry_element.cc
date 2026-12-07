@@ -83,7 +83,8 @@ const CSSValue* SVGAnimatedPathLength::CssValue() const {
   // originating from animation probably ought to be clamped to the valid
   // range.
   if (CurrentValue()->Value() < 0 || !IsSpecified() ||
-      !HasValidContentAttribute()) {
+      (!RuntimeEnabledFeatures::SvgLengthNegativeValueHandlingEnabled() &&
+       !HasValidContentAttribute())) {
     return CSSIdentifierValue::Create(CSSValueID::kNone);
   }
   return CSSNumericLiteralValue::Create(CurrentValue()->Value(),
@@ -285,7 +286,8 @@ float SVGGeometryElement::AuthorPathLength() const {
   }
   // Read from the animated SVG attribute directly.
   if (!path_length_ || !path_length_->IsSpecified() ||
-      !path_length_->HasValidContentAttribute()) {
+      (!RuntimeEnabledFeatures::SvgLengthNegativeValueHandlingEnabled() &&
+       !path_length_->HasValidContentAttribute())) {
     return std::numeric_limits<float>::quiet_NaN();
   }
   float author_path_length = path_length_->CurrentValue()->Value();

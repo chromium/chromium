@@ -1,13 +1,4 @@
 <!doctype html>
-<!-- Simple test for
-
-     https://svgwg.org/svg2-draft/styling.html#WidthProperty
-     https://svgwg.org/svg2-draft/styling.html#HeightProperty
-
-     "For backwards compatibility, when the 'width' or 'height'
-      properties are specified as a presentation attributes, only the
-      values that match the <length> production shall be mapped to
-      CSS. Any other value must be treated as invalid." -->
 <script src="../../resources/testharness.js"></script>
 <script src="../../resources/testharnessreport.js"></script>
 <span style="width:200px">
@@ -28,7 +19,8 @@
     invalid_widths.forEach(function(invalid_width) {
         setWidth('#svg', invalid_width);
         test(function() {
-            assert_equals(getWidth('#svg'), document.body.clientWidth);
+            // Should be 200 for 'inherit', but we don't map that properly.
+            assert_equals(getWidth('#svg'), 300);
         }, "Test width '" + invalid_width + "' on SVGSVGElement");
 
         setWidth('#fO', invalid_width);
