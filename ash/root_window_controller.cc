@@ -757,6 +757,8 @@ void RootWindowController::CloseChildWindows() {
   ClearWorkspaceControllers(root);
   always_on_top_controller_->ClearLayoutManagers();
 
+  touch_hud_debug_ = nullptr;
+  touch_hud_projection_ = nullptr;
   // Explicitly destroy top level windows. We do this because such windows may
   // query the RootWindow for state.
   aura::WindowTracker non_toplevel_windows;
