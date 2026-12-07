@@ -12,6 +12,7 @@
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
@@ -154,6 +155,50 @@ ScopedWidget ScopedWidget::AdoptWithUnownedDelegate(
     OnCloseCallback on_close) {
   return Adopt(AdoptPassKey(), std::move(widget), /*owned_delegate=*/nullptr,
                std::move(on_close));
+}
+
+// static
+void ScopedWidget::ShowSelfOwned(Widget::InitParams params,
+                                 std::unique_ptr<WidgetDelegate> delegate,
+                                 OnCloseCallback on_close) {
+  ScopedWidget widget =
+      Create(std::move(params), std::move(delegate), std::move(on_close));
+  base::WeakPtr<Widget> weak_widget = widget->GetWeakPtr();
+  OwnSelfUntilClosed(std::move(widget));
+
+  if (weak_widget && !weak_widget->IsClosed()) {
+    weak_widget->Show();
+  }
+}
+
+// static
+void ScopedWidget::OwnSelfUntilClosed(ScopedWidget widget) {
+  if (!widget) {
+    return;
+  }
+
+  auto owned = std::make_unique<ScopedWidget>(std::move(widget));
+  OnCloseCallback existing_on_close = std::move(owned->on_close_);
+  ScopedWidget* raw = owned.get();
+  OnCloseCallback close_self = base::BindOnce(
+      [](std::unique_ptr<ScopedWidget> self, OnCloseCallback callback,
+         Widget::ClosedReason reason) {
+        if (callback) {
+          std::move(callback).Run(reason);
+        }
+
+        self->Close(reason, /*call_callback=*/false);
+      },
+      std::move(owned), std::move(existing_on_close));
+
+  // If the widget is already closed, `OnNativeWidgetDestroyed` will not fire
+  // again, so tear it down now instead of retaining a self-owning callback.
+  if ((*raw)->IsClosed()) {
+    std::move(close_self).Run((*raw)->closed_reason());
+    return;
+  }
+
+  raw->on_close_ = std::move(close_self);
 }
 
 void ScopedWidget::Close(Widget::ClosedReason reason, bool call_callback) {

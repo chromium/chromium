@@ -107,21 +107,17 @@ enum class CloseRequestResult { kCanClose, kCannotClose };
 //  Widget is a platform-independent type that communicates with a platform or
 //  context specific NativeWidget implementation.
 //
-//  All widgets should use ownership = CLIENT_OWNS_WIDGET. The client code that
-//  creates the widget should hold onto a std::unique_ptr<Widget>. The proper
-//  way to close the Widget is to reset the unique_ptr.
+//  All widgets should use ownership = CLIENT_OWNS_WIDGET. Prefer
+//  views::ScopedWidget in ui/views/widget/scoped_widget.h over a raw
+//  std::unique_ptr<Widget>. ScopedWidget owns the widget and its delegate,
+//  destroys both when the window closes, and supports asynchronous dismissal
+//  via Close.
 //
-//  The Close() and CloseWithReason() methods are problematic because they
-//  asynchronously close the widget. This means that client code has to handle
-//  the edge case of: widget is closed, but not destroyed. Use
-//  MakeCloseSynchronous() to allow the client to intercept these calls
-//  and reset the unique_ptr. Note that the point of
-//  MakeCloseSynchronous() is to intercept calls to Close() from code in
-//  //ui that client code cannot control (such as DialogDelegate). This also
-//  allows client code to have a single destruction path for widgets, which
-//  simplifies logic for code that should be written exactly once, such as
-//  logging. If Client code does not rely on DialogDelegate or similar helpers
-//  that call Widget::Close(), then MakeCloseSynchronous is unnecessary.
+//  If holding a raw std::unique_ptr<Widget> directly, close the Widget by
+//  resetting the unique_ptr and use MakeCloseSynchronous to intercept calls
+//  to Close from code in //ui such as DialogDelegate. Omitting
+//  MakeCloseSynchronous leaves the C++ Widget alive as a zombie on
+//  widget-side close.
 //
 //  Aside 1: Clients are responsible for handling the case where the parent
 //  widget is destroyed. There are common helpers like TabDialogManager that
@@ -903,6 +899,9 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   // This method is used by clients to intercept calls to Close() from other
   // code in //ui such as DialogDelegate. The callback is called when Close()
   // is called, or when the user clicks the close button.
+  //
+  // Prefer `views::ScopedWidget`, which installs close interception and reaps
+  // the Widget automatically, instead of calling this manually.
   //
   // Typically the client should reset the
   // unique_ptr<Widget> in the callback.

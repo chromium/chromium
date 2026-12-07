@@ -512,4 +512,119 @@ TEST_F(ScopedWidgetTest, ReentrantDestroyFromWidgetObserverIsSafe) {
                                   "delegate_destroyed"));
 }
 
+TEST_F(ScopedWidgetTest, ShowSelfOwnedShowsAndDefersTeardownOnClose) {
+  std::vector<std::string> events;
+  std::optional<Widget::ClosedReason> received_reason;
+  base::RunLoop run_loop;
+  auto delegate =
+      std::make_unique<TrackingWidgetDelegate>(run_loop.QuitClosure(), &events);
+  TrackingWidgetDelegate* raw_delegate = delegate.get();
+
+  ScopedWidget::ShowSelfOwned(
+      CreateWindowParams(), std::move(delegate),
+      base::BindLambdaForTesting([&](Widget::ClosedReason reason) {
+        received_reason = reason;
+        events.push_back("on_close");
+      }));
+
+  ASSERT_NE(raw_delegate->GetWidget(), nullptr);
+  base::WeakPtr<Widget> weak_widget = raw_delegate->GetWidget()->GetWeakPtr();
+  EXPECT_TRUE(weak_widget->IsVisible());
+  DestructionRecordingObserver observer(weak_widget.get(), &events);
+
+  weak_widget->CloseWithReason(Widget::ClosedReason::kCloseButtonClicked);
+  EXPECT_EQ(received_reason, Widget::ClosedReason::kCloseButtonClicked);
+  EXPECT_TRUE(weak_widget);
+  EXPECT_THAT(events, ElementsAre("on_close"));
+
+  run_loop.Run();
+  EXPECT_FALSE(weak_widget);
+  EXPECT_THAT(events, ElementsAre("on_close", "widget_destroying",
+                                  "widget_destroyed", "delegate_destroyed"));
+}
+
+TEST_F(ScopedWidgetTest, ShowSelfOwnedDoesNotShowIfClosedDuringInit) {
+  auto delegate = std::make_unique<WidgetDelegate>();
+  base::WeakPtr<Widget> weak_widget;
+  delegate->RegisterWidgetInitializedCallback(
+      base::BindLambdaForTesting([&, raw = delegate.get()]() {
+        weak_widget = raw->GetWidget()->GetWeakPtr();
+        weak_widget->Close();
+      }));
+
+  ScopedWidget::ShowSelfOwned(CreateWindowParams(), std::move(delegate));
+  EXPECT_TRUE(weak_widget && !weak_widget->IsVisible());
+  FlushCurrentTaskRunner();
+  EXPECT_FALSE(weak_widget);
+}
+
+TEST_F(ScopedWidgetTest, OwnSelfUntilClosedDoesNotForceShow) {
+  std::vector<std::string> events;
+  std::optional<Widget::ClosedReason> received_reason;
+  base::RunLoop run_loop;
+  ScopedWidget widget = ScopedWidget::Create(
+      CreateWindowParams(),
+      std::make_unique<TrackingWidgetDelegate>(run_loop.QuitClosure(), &events),
+      base::BindLambdaForTesting([&](Widget::ClosedReason reason) {
+        received_reason = reason;
+        events.push_back("on_close");
+      }));
+  base::WeakPtr<Widget> weak_widget = widget->GetWeakPtr();
+  DestructionRecordingObserver observer(weak_widget.get(), &events);
+
+  ScopedWidget::OwnSelfUntilClosed(std::move(widget));
+
+  EXPECT_TRUE(weak_widget);
+  EXPECT_FALSE(weak_widget->IsVisible());
+
+  weak_widget->CloseWithReason(Widget::ClosedReason::kEscKeyPressed);
+  EXPECT_EQ(received_reason, Widget::ClosedReason::kEscKeyPressed);
+  EXPECT_TRUE(weak_widget);
+
+  run_loop.Run();
+  EXPECT_FALSE(weak_widget);
+  EXPECT_THAT(events, ElementsAre("on_close", "widget_destroying",
+                                  "widget_destroyed", "delegate_destroyed"));
+}
+
+TEST_F(ScopedWidgetTest, OwnSelfUntilClosedReapsWhenParentDestroyed) {
+  ScopedWidget parent = ScopedWidget::Create(CreateWindowParams(), nullptr);
+  parent->Show();
+
+  base::RunLoop loop;
+  auto delegate = std::make_unique<TrackingWidgetDelegate>(loop.QuitClosure());
+  base::WeakPtr<TrackingWidgetDelegate> weak_delegate = delegate->GetWeakPtr();
+  Widget::InitParams params = CreateWindowParams();
+  params.parent = parent->GetNativeView();
+  bool closed = false;
+  ScopedWidget::ShowSelfOwned(
+      std::move(params), std::move(delegate),
+      base::BindLambdaForTesting([&](Widget::ClosedReason) { closed = true; }));
+  base::WeakPtr<Widget> weak_child = weak_delegate->GetWidget()->GetWeakPtr();
+
+  parent->CloseNow();
+  EXPECT_TRUE(closed);
+
+  loop.Run();
+  EXPECT_FALSE(weak_child);
+  EXPECT_FALSE(weak_delegate);
+}
+
+TEST_F(ScopedWidgetTest, OwnSelfUntilClosedReapsAlreadyClosedWidget) {
+  std::unique_ptr<Widget> raw =
+      CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+  base::WeakPtr<Widget> weak_widget = raw->GetWeakPtr();
+  raw->CloseNow();
+
+  bool closed = false;
+  ScopedWidget::OwnSelfUntilClosed(ScopedWidget::AdoptWithUnownedDelegate(
+      AdoptPassKey(), std::move(raw),
+      base::BindLambdaForTesting(
+          [&](Widget::ClosedReason) { closed = true; })));
+  EXPECT_TRUE(closed);
+
+  FlushCurrentTaskRunner();
+  EXPECT_FALSE(weak_widget);
+}
+
 }  // namespace views
