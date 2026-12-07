@@ -2552,8 +2552,8 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-[ Linux ] external/wpt/html-aam/accname-computation-by-element/inputs-with-placeholders.html [ Timeout ]
-[ Linux ] external/wpt/window-management/always-on-top.tentative.https.window.html [ Timeout ]
+crbug.com/594156561 [ Linux ] external/wpt/html-aam/accname-computation-by-element/inputs-with-placeholders.html [ Timeout ]
+crbug.com/594085693 [ Linux ] external/wpt/window-management/always-on-top.tentative.https.window.html [ Timeout ]
 crbug.com/593819836 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/id_outline_nested_objects.html [ Failure ]
 crbug.com/593636758 external/wpt/css/filter-effects/filter-url-cross-origin-iframe-012.tentative.sub.html [ Failure ]
 crbug.com/593636758 virtual/scalefactor200/external/wpt/css/filter-effects/filter-url-cross-origin-iframe-012.tentative.sub.html [ Failure ]
