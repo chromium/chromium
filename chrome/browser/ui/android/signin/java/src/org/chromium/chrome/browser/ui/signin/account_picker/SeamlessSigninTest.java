@@ -48,7 +48,6 @@ import androidx.test.filters.MediumTest;
 
 import org.hamcrest.Matcher;
 import org.junit.After;
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -67,6 +66,7 @@ import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -512,9 +512,8 @@ public class SeamlessSigninTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/590535524")
     public void testDefaultAccountErrorScreenShown_swipingDownDismissesSheet() {
-        // TODO(https://crbug.com/590535524): Flaky with AccountManagerFacade source.
-        Assume.assumeTrue("https://crbug.com/590535524", mIsIdentityManagerSourceOfAccounts);
         var accountConsistencyHistogram =
                 HistogramWatcher.newBuilder()
                         .expectIntRecords(
