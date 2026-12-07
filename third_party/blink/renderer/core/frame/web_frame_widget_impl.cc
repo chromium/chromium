@@ -3499,28 +3499,6 @@ void WebFrameWidgetImpl::SetSuppressFrameRequestsWorkaroundFor704763Only(
       suppress_frame_requests);
 }
 
-void WebFrameWidgetImpl::CountDroppedPointerDownForEventTiming(unsigned count) {
-  if (!local_root_ || !(local_root_->GetFrame()) ||
-      !(local_root_->GetFrame()->DomWindow())) {
-    return;
-  }
-  WindowPerformance* performance = DOMWindowPerformance::performance(
-      *(local_root_->GetFrame()->DomWindow()));
-
-  performance->eventCounts()->AddMultipleEvents(event_type_names::kPointerdown,
-                                                count);
-  // We only count dropped touchstart that can trigger pointerdown.
-  performance->eventCounts()->AddMultipleEvents(event_type_names::kTouchstart,
-                                                count);
-  // TouchEnd will not be dropped. But in touch event model only touch starts
-  // can set the target and after that the touch event always goes to that
-  // target. So if a touchstart has been dropped, the following touchend will
-  // not be dispatched. Meanwhile, the pointerup can be captured in the
-  // pointer_event_manager.
-  performance->eventCounts()->AddMultipleEvents(event_type_names::kTouchend,
-                                                count);
-}
-
 std::unique_ptr<cc::BeginMainFrameMetrics>
 WebFrameWidgetImpl::GetBeginMainFrameMetrics() {
   if (!LocalRootImpl()) {

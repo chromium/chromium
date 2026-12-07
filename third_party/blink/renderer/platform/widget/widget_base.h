@@ -369,11 +369,6 @@ class PLATFORM_EXPORT WidgetBase : public mojom::blink::Widget,
     visible_viewport_size_device_px_ = size_device_px;
   }
 
-  // Some touch start which can trigger pointerdown will not be sent to the main
-  // thread. And following touchend can't be dispatched. We want to count those
-  // touchstart, touchend and pointerdown for EventTiming.
-  void CountDroppedPointerDownForEventTiming(unsigned count);
-
   // Converts from DIPs to Blink coordinate space (ie. Viewport/Physical
   // pixels).
   gfx::PointF DIPsToBlinkSpace(const gfx::PointF& point);

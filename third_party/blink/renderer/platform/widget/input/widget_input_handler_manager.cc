@@ -63,11 +63,6 @@ using ::perfetto::protos::pbzero::ChromeLatencyInfo2;
 using ::perfetto::protos::pbzero::TrackEvent;
 
 namespace {
-// We will count dropped pointerdown by posting a task in the main thread.
-// To avoid blocking the main thread, we need a timer to send the data
-// intermittently. The time delay of the timer is 10X of the threshold of
-// long tasks which block the main thread 50 ms or longer.
-const base::TimeDelta kEventCountsTimerDelay = base::Milliseconds(500);
 
 // If enabled, restrict continuous events from setting input event as pending to
 // the compositor.
@@ -497,7 +492,6 @@ void WidgetInputHandlerManager::WillShutdown() {
     synchronous_compositor_registry_->DestroyProxy();
 #endif
   input_handler_proxy_.reset();
-  dropped_event_counts_timer_.reset();
 }
 
 void WidgetInputHandlerManager::FindScrollTargetOnMainThread(
@@ -1070,15 +1064,6 @@ void WidgetInputHandlerManager::FindScrollTargetReply(
   input_handler_proxy_->SetDeferBeginMainFrame(false);
 }
 
-void WidgetInputHandlerManager::SendDroppedPointerDownCounts() {
-  DCHECK(InputThreadTaskRunner()->BelongsToCurrentThread());
-  main_thread_task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&WidgetBase::CountDroppedPointerDownForEventTiming,
-                     widget_, dropped_pointer_down_));
-  dropped_pointer_down_ = 0;
-}
-
 void WidgetInputHandlerManager::DidHandleInputEventSentToCompositor(
     mojom::blink::WidgetInputHandler::DispatchEventCallback callback,
     InputHandlerProxy::EventDisposition event_disposition,
@@ -1100,31 +1085,6 @@ void WidgetInputHandlerManager::DidHandleInputEventSentToCompositor(
       });
 
   DCHECK(InputThreadTaskRunner()->BelongsToCurrentThread());
-
-  if (event_disposition == InputHandlerProxy::DROP_EVENT &&
-      event->Event().GetType() == blink::WebInputEvent::Type::kTouchStart) {
-    const WebTouchEvent touch_event =
-        static_cast<const WebTouchEvent&>(event->Event());
-    for (unsigned i = 0; i < touch_event.touches_length; ++i) {
-      const WebTouchPoint& touch_point = touch_event.touches[i];
-      if (touch_point.state == WebTouchPoint::State::kStatePressed) {
-        dropped_pointer_down_++;
-      }
-    }
-    if (dropped_pointer_down_ > 0) {
-      if (!dropped_event_counts_timer_) {
-        dropped_event_counts_timer_ = std::make_unique<base::OneShotTimer>();
-      }
-
-      if (!dropped_event_counts_timer_->IsRunning()) {
-        dropped_event_counts_timer_->Start(
-            FROM_HERE, kEventCountsTimerDelay,
-            base::BindOnce(
-                &WidgetInputHandlerManager::SendDroppedPointerDownCounts,
-                this));
-      }
-    }
-  }
 
   if (event_disposition == InputHandlerProxy::REQUIRES_MAIN_THREAD_HIT_TEST) {
     TRACE_EVENT_INSTANT("input", "PostingHitTestToMainThread");

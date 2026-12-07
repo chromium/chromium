@@ -314,8 +314,6 @@ class PLATFORM_EXPORT WidgetInputHandlerManager final
   void HandleInputEventWithLatencyOnInputHandlingThread(
       std::unique_ptr<WebCoalescedInputEvent>);
 
-  void SendDroppedPointerDownCounts();
-
   // The kInputBlocking task runner is for tasks which are on the critical path
   // of showing the effect of an already-received input event, and should be
   // prioritized above handling new input.
@@ -404,11 +402,6 @@ class PLATFORM_EXPORT WidgetInputHandlerManager final
   // sequence or not. This variable is only used on the input handling thread
   // (i.e. on the compositor thread if it exists).
   cc::ScrollSequenceTracker scroll_tracker_;
-
-  // Timer for count dropped events.
-  std::unique_ptr<base::OneShotTimer> dropped_event_counts_timer_;
-
-  unsigned dropped_pointer_down_ = 0;
 
 #if BUILDFLAG(IS_ANDROID)
   std::unique_ptr<SynchronousCompositorProxyRegistry>

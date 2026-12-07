@@ -30,9 +30,6 @@ class EventCounts final : public ScriptWrappable, public Maplike<EventCounts> {
 
   void Add(const AtomicString& event_type);
 
-  // Add multiple events with the same event type.
-  void AddMultipleEvents(const AtomicString& event_type, uint64_t count);
-
   // Checks if this specific event type (by name) is in the list of publicly
   // exposed events, which is already hard-coded for the
   // `performance.eventCounts` api.
