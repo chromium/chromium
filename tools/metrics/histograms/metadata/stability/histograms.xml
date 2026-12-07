@@ -892,7 +892,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Stability.iOS.UTE.OSVersion" enum="VersionComparison"
-    expires_after="2026-06-01">
+    expires_after="2027-12-07">
   <owner>michaeldo@chromium.org</owner>
   <owner>olivierrobin@chromium.org</owner>
   <summary>
@@ -905,6 +905,9 @@ chromium-metrics-reviews@google.com.
     current session's logs, configuration changes (e.g., OS version, Finch
     configurations) that might have affected the shutdown may not be correctly
     logged with the session they occurred in.
+
+    Warning: this histogram was expired from 2026-06-01 to 2026-12-07; data may
+    be missing.
   </summary>
 </histogram>
 
