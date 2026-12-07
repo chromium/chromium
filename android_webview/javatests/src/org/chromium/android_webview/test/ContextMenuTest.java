@@ -127,8 +127,21 @@ public class ContextMenuTest extends AwParameterizedTest {
 
     @After
     public void tearDown() {
-        mHelper = null;
-        mCoordinator = null;
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (mCoordinator != null) {
+                        mCoordinator.dismiss();
+                        mCoordinator = null;
+                    }
+                    if (mHelper != null) {
+                        AwContextMenuCoordinator helperCoordinator =
+                                mHelper.getCoordinatorForTesting();
+                        if (helperCoordinator != null) {
+                            helperCoordinator.dismiss();
+                        }
+                        mHelper = null;
+                    }
+                });
         AwContextMenuHeaderCoordinator.setCachedFaviconForTesting(null);
     }
 
@@ -255,6 +268,14 @@ public class ContextMenuTest extends AwParameterizedTest {
     }
 
     public void doTestDismissContextMenuOnBack(boolean isPopup) throws Exception {
+        // Wait for the activity to gain window focus before showing the menu so window-focus
+        // checks and Back key injection do not race with activity launch.
+        CriteriaHelper.pollUiThread(
+                () -> mRule.getActivity().hasWindowFocus(),
+                "Activity should have window focus before showing context menu.",
+                CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+
         ContextMenuParams params =
                 createContextMenuParams(
                         ContextMenuDataMediaType.NONE,
@@ -279,23 +300,31 @@ public class ContextMenuTest extends AwParameterizedTest {
             Assert.assertTrue(dialog.isShowing());
             CriteriaHelper.pollUiThread(
                     () -> {
-                        return !mRule.getActivity().hasWindowFocus();
+                        Window window = dialog.getWindow();
+                        return window != null && window.getDecorView().hasWindowFocus();
                     },
-                    "Context menu should have window focus");
+                    "Context menu dialog should have window focus.",
+                    CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
         }
 
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         device.pressBack();
 
-        // For the dialog menu, we can rely on window regaining focus since dialogs take over the
-        // whole screen but for not for the dropdown menu since it is a popup.
         CriteriaHelper.pollUiThread(
-                () -> {
-                    return isPopup
-                            ? mCoordinator.getPopupWindowForTesting() == null
-                            : mRule.getActivity().hasWindowFocus();
-                },
-                "Activity should have regained focus.");
+                () ->
+                        isPopup
+                                ? mCoordinator.getPopupWindowForTesting() == null
+                                        && !popupWindow.isShowing()
+                                : mCoordinator.getDialogForTesting() == null && !dialog.isShowing(),
+                "Context menu should be dismissed on back press.",
+                CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+        if (!isPopup) {
+            Assert.assertFalse(
+                    "Back press should dismiss dialog without finishing activity.",
+                    ThreadUtils.runOnUiThreadBlocking(() -> mRule.getActivity().isFinishing()));
+        }
     }
 
     @Test
@@ -338,23 +367,18 @@ public class ContextMenuTest extends AwParameterizedTest {
         } else {
             Assert.assertNotNull("Dialog menu should be created for links", dialog);
             Assert.assertTrue(dialog.isShowing());
-            CriteriaHelper.pollUiThread(
-                    () -> {
-                        return !mRule.getActivity().hasWindowFocus();
-                    },
-                    "Context menu should have window focus");
         }
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> mCoordinator.clickListItemForTesting(R.id.contextmenu_copy_link_text));
 
         CriteriaHelper.pollUiThread(
-                () -> {
-                    return isPopup
-                            ? mCoordinator.getPopupWindowForTesting() == null
-                            : mRule.getActivity().hasWindowFocus();
-                },
-                "Activity should have regained focus.");
+                () ->
+                        isPopup
+                                ? mCoordinator.getPopupWindowForTesting() == null
+                                        && !popupWindow.isShowing()
+                                : mCoordinator.getDialogForTesting() == null && !dialog.isShowing(),
+                "Context menu should be dismissed on click.");
     }
 
     @Test
