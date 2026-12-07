@@ -4,7 +4,13 @@ desc: "This policy makes it so that any URL matching one or more of the patterns
   \ filter format) will never be discarded by the browser.\n      This applies to\
   \ memory pressure and high efficiency mode discarding.\n      A discarded page is\
   \ unloaded and its resources fully reclaimed. The tab its associated with remains\
-  \ in the tabstrip, but making it visible will trigger a full reload.\n      "
+  \ in the tabstrip, but making it visible will trigger a full reload.\n      On\
+  \ Android, the operating system can still end a matching page's process when\
+  \ the device is low on memory. This policy prevents the browser from discarding\
+  \ matching pages and raises the priority of their background processes.\
+  \ Changes to this policy apply immediately to browser-initiated discarding,\
+  \ while background process priority for already-open tabs waits until a tab\
+  \ is shown, navigated, or reloaded, or until the browser restarts.\n      "
 example_value:
 - example.com
 - https://*
@@ -22,4 +28,5 @@ schema:
 supported_on:
 - chrome.*:108-
 - chrome_os:108-
+- android:161-
 tags: []

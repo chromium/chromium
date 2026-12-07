@@ -14,4 +14,8 @@ specific_include_rules = {
   "legacy_cookie_scope_browsertest\\.cc" : [
     "+content/browser/browsing_data/browsing_data_test_utils.h",
   ],
+  "tab_discarding_exceptions_policy_browsertest\\.cc": [
+    "+chrome/browser/performance_manager/policies/cannot_discard_reason.h",
+    "+chrome/browser/performance_manager/policies/discard_eligibility_policy.h",
+  ],
 }
