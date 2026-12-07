@@ -5,9 +5,7 @@
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
 
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/apps/intent_helper/intent_chip_display_prefs.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/apps/link_capturing/intent_picker_info.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -21,15 +19,8 @@
 #include "chrome/browser/apps/link_capturing/metrics/intent_handling_metrics.h"
 #endif  // #if BUILDFLAG(IS_CHROMEOS)
 
-class IntentPickerTabHelperTest : public ChromeRenderViewHostTestHarness,
-                                  public testing::WithParamInterface<
-                                      apps::test::LinkCapturingFeatureVersion> {
+class IntentPickerTabHelperTest : public ChromeRenderViewHostTestHarness {
  public:
-  IntentPickerTabHelperTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()), {});
-  }
-
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
 
@@ -57,10 +48,9 @@ class IntentPickerTabHelperTest : public ChromeRenderViewHostTestHarness,
   ui::UnownedUserDataHost user_data_host_;
   tabs::MockTabInterface tab_;
   std::unique_ptr<IntentPickerTabHelper> helper_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-TEST_P(IntentPickerTabHelperTest, ShowOrHideIcon) {
+TEST_F(IntentPickerTabHelperTest, ShowOrHideIcon) {
   IntentPickerTabHelper::ShowOrHideIcon(web_contents(),
                                         /*should_show_icon=*/true);
 
@@ -72,14 +62,14 @@ TEST_P(IntentPickerTabHelperTest, ShowOrHideIcon) {
   ASSERT_FALSE(helper()->should_show_icon());
 }
 
-TEST_P(IntentPickerTabHelperTest, ShowIconForApps) {
+TEST_F(IntentPickerTabHelperTest, ShowIconForApps) {
   NavigateAndCommit(GURL("https://www.google.com"));
   helper()->MaybeShowIconForApps(CreateTestAppList());
 
   ASSERT_TRUE(helper()->should_show_icon());
 }
 
-TEST_P(IntentPickerTabHelperTest, ShowIconForApps_ExpandedChip) {
+TEST_F(IntentPickerTabHelperTest, ShowIconForApps_ExpandedChip) {
   const GURL kTestUrl = GURL("https://www.google.com");
 
   NavigateAndCommit(kTestUrl);
@@ -88,7 +78,7 @@ TEST_P(IntentPickerTabHelperTest, ShowIconForApps_ExpandedChip) {
   ASSERT_TRUE(helper()->ShouldShowExpandedChip());
 }
 
-TEST_P(IntentPickerTabHelperTest, ShowIconForApps_CollapsedChip) {
+TEST_F(IntentPickerTabHelperTest, ShowIconForApps_CollapsedChip) {
   const GURL kTestUrl = GURL("https://www.google.com");
 
   // Simulate having seen the chip for this URL several times before, so that it
@@ -105,7 +95,7 @@ TEST_P(IntentPickerTabHelperTest, ShowIconForApps_CollapsedChip) {
   ASSERT_FALSE(helper()->ShouldShowExpandedChip());
 }
 
-TEST_P(IntentPickerTabHelperTest, ShowIntentIcon_ResetsExpandedState) {
+TEST_F(IntentPickerTabHelperTest, ShowIntentIcon_ResetsExpandedState) {
   const GURL kTestUrl = GURL("https://www.google.com");
 
   NavigateAndCommit(kTestUrl);
@@ -121,7 +111,7 @@ TEST_P(IntentPickerTabHelperTest, ShowIntentIcon_ResetsExpandedState) {
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-TEST_P(IntentPickerTabHelperTest, LinkCapturing_EntryPointShown) {
+TEST_F(IntentPickerTabHelperTest, LinkCapturing_EntryPointShown) {
   base::HistogramTester histogram_tester;
 
   NavigateAndCommit(GURL("https://www.google.com"));
@@ -215,7 +205,7 @@ TEST_P(IntentPickerTabHelperTest, LinkCapturing_EntryPointShown) {
       apps::IntentHandlingMetrics::LinkCapturingEvent::kEntryPointShown, 4);
 }
 #else
-TEST_P(IntentPickerTabHelperTest, IconShownMetricsTriggered) {
+TEST_F(IntentPickerTabHelperTest, IconShownMetricsTriggered) {
   base::HistogramTester histogram_tester;
 
   NavigateAndCommit(GURL("https://www.google.com"));
@@ -227,10 +217,3 @@ TEST_P(IntentPickerTabHelperTest, IconShownMetricsTriggered) {
       apps::IntentPickerIconEvent::kIconShown, 0);
 }
 #endif  // #if BUILDFLAG(IS_CHROMEOS)
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    IntentPickerTabHelperTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);

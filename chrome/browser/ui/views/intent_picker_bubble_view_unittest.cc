@@ -7,15 +7,11 @@
 #include <optional>
 #include <string>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
@@ -23,7 +19,6 @@
 #include "components/apps/link_capturing/intent_picker_info.h"
 #include "components/services/app_service/public/cpp/intent_util.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "ui/accessibility/ax_node_data.h"
@@ -155,7 +150,7 @@ class IntentPickerBubbleViewTest : public ChromeViewsTestBase {
   }
 
   views::LabelButton* GetLabelButtonAtIndex(size_t index) {
-    CHECK(!apps::features::ShouldShowLinkCapturingUX());
+    CHECK_EQ(bubble()->bubble_type(), BubbleType::kExternalProtocol);
     return views::AsViewClass<views::LabelButton>(GetButtonAtIndex(index));
   }
 
@@ -223,25 +218,14 @@ class IntentPickerBubbleViewTest : public ChromeViewsTestBase {
   bool last_selection_should_persist_;
 };
 
-#if !BUILDFLAG(IS_CHROMEOS)
-// This test runs only on non ChromeOS platforms, since navigation capturing has
-// not fully launched to 100% of the Stable population.
-class IntentPickerBubbleViewListTest : public IntentPickerBubbleViewTest {
- public:
-  IntentPickerBubbleViewListTest() {
-    feature_list_.InitAndDisableFeature(features::kPwaNavigationCapturing);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
+using IntentPickerBubbleViewListTest = IntentPickerBubbleViewTest;
 
 // Verifies that we didn't set up an image for any LabelButton.
 TEST_F(IntentPickerBubbleViewListTest, NullIcons) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/true,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   size_t size = GetScrollViewSize();
   for (size_t i = 0; i < size; ++i) {
@@ -254,9 +238,9 @@ TEST_F(IntentPickerBubbleViewListTest, NullIcons) {
 // Verifies that all the icons contain a non-null icon.
 TEST_F(IntentPickerBubbleViewListTest, NonNullIcons) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/true, /*show_stay_in_chrome=*/true,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   size_t size = GetScrollViewSize();
   for (size_t i = 0; i < size; ++i) {
@@ -272,9 +256,9 @@ TEST_F(IntentPickerBubbleViewListTest, NonNullIcons) {
 // represented by |chrome_package_repetitions|.
 TEST_F(IntentPickerBubbleViewListTest, LabelsPtrVectorSize) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/true, /*show_stay_in_chrome=*/true,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   size_t size = app_info().size();
 
@@ -285,9 +269,9 @@ TEST_F(IntentPickerBubbleViewListTest, LabelsPtrVectorSize) {
 // bubble.
 TEST_F(IntentPickerBubbleViewListTest, VerifyStartingInkDrop) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/true, /*show_stay_in_chrome=*/true,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   size_t size = GetScrollViewSize();
   EXPECT_EQ(GetInkDropState(0), views::InkDropState::ACTIVATED);
@@ -300,9 +284,9 @@ TEST_F(IntentPickerBubbleViewListTest, VerifyStartingInkDrop) {
 // followed by HIDDEN state after selecting other button.
 TEST_F(IntentPickerBubbleViewListTest, InkDropStateTransition) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/true, /*show_stay_in_chrome=*/true,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   size_t size = GetScrollViewSize();
   for (size_t i = 0; i < size; ++i) {
@@ -315,9 +299,9 @@ TEST_F(IntentPickerBubbleViewListTest, InkDropStateTransition) {
 // Arbitrary press a button twice, check that the InkDropState remains the same.
 TEST_F(IntentPickerBubbleViewListTest, PressButtonTwice) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/true, /*show_stay_in_chrome=*/true,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   EXPECT_EQ(GetInkDropState(1), views::InkDropState::HIDDEN);
   ClickApp(1);
@@ -328,89 +312,57 @@ TEST_F(IntentPickerBubbleViewListTest, PressButtonTwice) {
   EXPECT_EQ(GetInkDropState(1), views::InkDropState::ACTIVATED);
 }
 
-// Check that a non nullptr WebContents() has been created and observed.
-TEST_F(IntentPickerBubbleViewListTest, WebContentsTiedToBubble) {
-  AddDefaultApps();
-  auto bubble_widget =
-      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
-                       BubbleType::kLinkCapturing,
-                       /*initiating_origin=*/std::nullopt);
-  EXPECT_TRUE(bubble()->web_contents());
-
-  bubble_widget =
-      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/true,
-                       BubbleType::kLinkCapturing,
-                       /*initiating_origin=*/std::nullopt);
-  EXPECT_TRUE(bubble()->web_contents());
-}
-
-// Check that that the correct window title is shown.
+// Check that the correct window title is shown.
 TEST_F(IntentPickerBubbleViewListTest, WindowTitle) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_INTENT_PICKER_BUBBLE_VIEW_OPEN_WITH),
             bubble()->GetWindowTitle());
-
 }
 
-// Check that that the correct button labels are used.
+// Check that the correct button labels are used.
 TEST_F(IntentPickerBubbleViewListTest, ButtonLabels) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_INTENT_PICKER_BUBBLE_VIEW_OPEN),
             bubble()->GetDialogButtonLabel(ui::mojom::DialogButton::kOk));
   EXPECT_EQ(
       l10n_util::GetStringUTF16(IDS_INTENT_PICKER_BUBBLE_VIEW_STAY_IN_CHROME),
       bubble()->GetDialogButtonLabel(ui::mojom::DialogButton::kCancel));
-
 }
 
 TEST_F(IntentPickerBubbleViewListTest, InitiatingOriginView) {
   AddDefaultApps();
-  auto bubble_widget =
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        /*initiating_origin=*/std::nullopt);
-  const int children_without_origin = bubble()->children().size();
+  const size_t children_without_origin = bubble()->children().size();
 
   bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        url::Origin::Create(GURL("https://example.com")));
-  const int children_with_origin = bubble()->children().size();
+  const size_t children_with_origin = bubble()->children().size();
   EXPECT_EQ(children_without_origin + 1, children_with_origin);
 
   bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
-                       BubbleType::kLinkCapturing,
+                       BubbleType::kExternalProtocol,
                        url::Origin::Create(GURL("http://www.google.com")));
-  const int children_with_same_origin = bubble()->children().size();
+  const size_t children_with_same_origin = bubble()->children().size();
   EXPECT_EQ(children_without_origin, children_with_same_origin);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-class IntentPickerBubbleViewLayoutTest
-    : public IntentPickerBubbleViewTest,
-      public ::testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
- public:
-  IntentPickerBubbleViewLayoutTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()),
-        /*disabled_features=*/{});
-  }
+using IntentPickerBubbleViewLayoutTest = IntentPickerBubbleViewTest;
 
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-TEST_P(IntentPickerBubbleViewLayoutTest, RememberCheckbox) {
+TEST_F(IntentPickerBubbleViewLayoutTest, RememberCheckbox) {
   AddApp(apps::PickerEntryType::kDevice, "device_id", "Android Phone");
   AddApp(apps::PickerEntryType::kWeb, "web_app_id", "Web App");
   AddApp(apps::PickerEntryType::kArc, "arc_app_id", "Arc App");
@@ -437,7 +389,7 @@ TEST_P(IntentPickerBubbleViewLayoutTest, RememberCheckbox) {
   ASSERT_TRUE(checkbox->GetEnabled());
 }
 
-TEST_P(IntentPickerBubbleViewLayoutTest, AcceptDialog) {
+TEST_F(IntentPickerBubbleViewLayoutTest, AcceptDialog) {
   AddApp(apps::PickerEntryType::kWeb, "web_app_id_1", "Web App");
   AddApp(apps::PickerEntryType::kWeb, "web_app_id_2", "Web App");
   auto bubble_widget =
@@ -453,7 +405,7 @@ TEST_P(IntentPickerBubbleViewLayoutTest, AcceptDialog) {
   EXPECT_EQ(last_close_reason(), apps::IntentPickerCloseReason::OPEN_APP);
 }
 
-TEST_P(IntentPickerBubbleViewLayoutTest, AcceptDialogWithRememberSelection) {
+TEST_F(IntentPickerBubbleViewLayoutTest, AcceptDialogWithRememberSelection) {
   AddApp(apps::PickerEntryType::kArc, "arc_app_id", "ARC App");
   auto bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/true,
@@ -473,7 +425,7 @@ TEST_P(IntentPickerBubbleViewLayoutTest, AcceptDialogWithRememberSelection) {
   EXPECT_EQ(last_close_reason(), apps::IntentPickerCloseReason::OPEN_APP);
 }
 
-TEST_P(IntentPickerBubbleViewLayoutTest, CancelDialog) {
+TEST_F(IntentPickerBubbleViewLayoutTest, CancelDialog) {
   AddApp(apps::PickerEntryType::kWeb, "web_app_id_1", "Web App");
   AddApp(apps::PickerEntryType::kWeb, "web_app_id_2", "Web App");
   auto bubble_widget =
@@ -489,7 +441,7 @@ TEST_P(IntentPickerBubbleViewLayoutTest, CancelDialog) {
   EXPECT_EQ(last_close_reason(), apps::IntentPickerCloseReason::STAY_IN_CHROME);
 }
 
-TEST_P(IntentPickerBubbleViewLayoutTest, CloseDialog) {
+TEST_F(IntentPickerBubbleViewLayoutTest, CloseDialog) {
   AddApp(apps::PickerEntryType::kWeb, "web_app_id_1", "Web App");
   auto bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
@@ -509,7 +461,7 @@ TEST_P(IntentPickerBubbleViewLayoutTest, CloseDialog) {
 #else
 #define MAYBE_KeyboardNavigation KeyboardNavigation
 #endif
-TEST_P(IntentPickerBubbleViewLayoutTest, MAYBE_KeyboardNavigation) {
+TEST_F(IntentPickerBubbleViewLayoutTest, MAYBE_KeyboardNavigation) {
   AddDefaultApps();
   auto bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
@@ -533,7 +485,7 @@ TEST_P(IntentPickerBubbleViewLayoutTest, MAYBE_KeyboardNavigation) {
   EXPECT_EQ(bubble()->GetSelectedIndex(), 0u);
 }
 
-TEST_P(IntentPickerBubbleViewLayoutTest, DoubleClickToAccept) {
+TEST_F(IntentPickerBubbleViewLayoutTest, DoubleClickToAccept) {
   AddApp(apps::PickerEntryType::kWeb, "web_app_id", "Web App");
   auto bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
@@ -556,7 +508,7 @@ TEST_P(IntentPickerBubbleViewLayoutTest, DoubleClickToAccept) {
   EXPECT_EQ(last_close_reason(), apps::IntentPickerCloseReason::OPEN_APP);
 }
 
-TEST_P(IntentPickerBubbleViewLayoutTest,
+TEST_F(IntentPickerBubbleViewLayoutTest,
        DoubleClickBlockedDuringInputProtection) {
   AddApp(apps::PickerEntryType::kWeb, "web_app_id", "Web App");
   auto bubble_widget =
@@ -592,28 +544,25 @@ TEST_P(IntentPickerBubbleViewLayoutTest,
   EXPECT_EQ(last_close_reason(), apps::IntentPickerCloseReason::OPEN_APP);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    IntentPickerBubbleViewLayoutTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
+// Check that a non nullptr WebContents() has been created and observed.
+TEST_F(IntentPickerBubbleViewLayoutTest, WebContentsTiedToBubble) {
+  AddDefaultApps();
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
+      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
+                       BubbleType::kLinkCapturing,
+                       /*initiating_origin=*/std::nullopt);
+  EXPECT_TRUE(bubble()->web_contents());
 
-class IntentPickerBubbleViewGridLayoutTest
-    : public IntentPickerBubbleViewTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
- public:
-  IntentPickerBubbleViewGridLayoutTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()), {});
-  }
+  bubble_widget =
+      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/true,
+                       BubbleType::kLinkCapturing,
+                       /*initiating_origin=*/std::nullopt);
+  EXPECT_TRUE(bubble()->web_contents());
+}
 
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
+using IntentPickerBubbleViewGridLayoutTest = IntentPickerBubbleViewTest;
 
-TEST_P(IntentPickerBubbleViewGridLayoutTest, DefaultSelectionOneApp) {
+TEST_F(IntentPickerBubbleViewGridLayoutTest, DefaultSelectionOneApp) {
   AddApp(apps::PickerEntryType::kWeb, "web_app_id", "Web App");
   auto bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
@@ -623,7 +572,7 @@ TEST_P(IntentPickerBubbleViewGridLayoutTest, DefaultSelectionOneApp) {
   ASSERT_EQ(bubble()->GetSelectedIndex(), 0u);
 }
 
-TEST_P(IntentPickerBubbleViewGridLayoutTest, AccessibilityCheckedStateChange) {
+TEST_F(IntentPickerBubbleViewGridLayoutTest, AccessibilityCheckedStateChange) {
   ui::AXNodeData data;
   AddApp(apps::PickerEntryType::kWeb, "web_app_id", "Web App");
   auto bubble_widget =
@@ -648,7 +597,7 @@ TEST_P(IntentPickerBubbleViewGridLayoutTest, AccessibilityCheckedStateChange) {
   EXPECT_EQ(data.GetCheckedState(), ax::mojom::CheckedState::kFalse);
 }
 
-TEST_P(IntentPickerBubbleViewGridLayoutTest, DefaultSelectionTwoApps) {
+TEST_F(IntentPickerBubbleViewGridLayoutTest, DefaultSelectionTwoApps) {
   AddApp(apps::PickerEntryType::kWeb, "web_app_id_1", "Web App");
   AddApp(apps::PickerEntryType::kWeb, "web_app_id_2", "Web App");
 
@@ -666,7 +615,7 @@ TEST_P(IntentPickerBubbleViewGridLayoutTest, DefaultSelectionTwoApps) {
 #else
 #define MAYBE_OpenWithReturnKey OpenWithReturnKey
 #endif
-TEST_P(IntentPickerBubbleViewGridLayoutTest, MAYBE_OpenWithReturnKey) {
+TEST_F(IntentPickerBubbleViewGridLayoutTest, MAYBE_OpenWithReturnKey) {
   AddDefaultApps();
   auto bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
@@ -691,7 +640,7 @@ TEST_P(IntentPickerBubbleViewGridLayoutTest, MAYBE_OpenWithReturnKey) {
 #define MAYBE_OpenWithReturnKeyBlockedByInputProtection \
   OpenWithReturnKeyBlockedByInputProtection
 #endif
-TEST_P(IntentPickerBubbleViewGridLayoutTest,
+TEST_F(IntentPickerBubbleViewGridLayoutTest,
        MAYBE_OpenWithReturnKeyBlockedByInputProtection) {
   AddDefaultApps();
   auto bubble_widget =
@@ -716,9 +665,23 @@ TEST_P(IntentPickerBubbleViewGridLayoutTest,
   EXPECT_EQ(last_close_reason(), apps::IntentPickerCloseReason::OPEN_APP);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    IntentPickerBubbleViewGridLayoutTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
+TEST_F(IntentPickerBubbleViewGridLayoutTest, WindowTitle) {
+  AddDefaultApps();
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
+      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
+                       BubbleType::kLinkCapturing,
+                       /*initiating_origin=*/std::nullopt);
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_INTENT_PICKER_BUBBLE_VIEW_OPEN_IN_APP),
+      bubble()->GetWindowTitle());
+}
+
+TEST_F(IntentPickerBubbleViewGridLayoutTest, ButtonLabels) {
+  AddDefaultApps();
+  ChromeViewsTestBase::WidgetAutoclosePtr bubble_widget =
+      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
+                       BubbleType::kLinkCapturing,
+                       /*initiating_origin=*/std::nullopt);
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_INTENT_PICKER_BUBBLE_VIEW_OPEN),
+            bubble()->GetDialogButtonLabel(ui::mojom::DialogButton::kOk));
+}

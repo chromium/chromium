@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_base.h"
 #include "base/numerics/safe_conversions.h"
@@ -13,12 +14,10 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/intent_helper/preferred_apps_test_util.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/apps/link_capturing/metrics/intent_handling_metrics.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/arc/arc_util.h"
@@ -31,13 +30,11 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/intent_picker_bubble_view.h"
 #include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/browser/ui/views/web_apps/web_app_link_capturing_test_utils.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
@@ -46,7 +43,6 @@
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chromeos/ash/experiences/arc/session/arc_bridge_service.h"
@@ -134,10 +130,9 @@ class WidgetDestroyedWaiter : public views::WidgetObserver {
 
 }  // namespace
 
-class IntentPickerBubbleViewBrowserTestChromeOSBase
-    : public InProcessBrowserTest {
+class IntentPickerBubbleViewBrowserTestChromeOS : public InProcessBrowserTest {
  public:
-  IntentPickerBubbleViewBrowserTestChromeOSBase() = default;
+  IntentPickerBubbleViewBrowserTestChromeOS() = default;
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     arc::SetArcAvailableCommandLineForTesting(command_line);
@@ -268,14 +263,6 @@ class IntentPickerBubbleViewBrowserTestChromeOSBase
     });
   }
 
-  // Dummy method to be called upon bubble closing.
-  void OnBubbleClosed(const std::string& selected_app_package,
-                      apps::PickerEntryType entry_type,
-                      apps::IntentPickerCloseReason close_reason,
-                      bool should_persist) {
-    bubble_closed_ = true;
-  }
-
   void ShowBubbleForTesting() {
     std::vector<apps::IntentPickerAppInfo> app_info;
     app_info.emplace_back(apps::PickerEntryType::kArc, ui::ImageModel(),
@@ -287,12 +274,8 @@ class IntentPickerBubbleViewBrowserTestChromeOSBase
         std::move(app_info), /*show_stay_in_chrome=*/true,
         /*show_remember_selection=*/true,
         IntentPickerBubbleView::BubbleType::kLinkCapturing, std::nullopt,
-        base::BindOnce(
-            &IntentPickerBubbleViewBrowserTestChromeOSBase::OnBubbleClosed,
-            base::Unretained(this)));
+        base::DoNothing());
   }
-
-  bool bubble_closed() { return bubble_closed_; }
 
   void CheckStayInChrome() {
     ASSERT_TRUE(intent_picker_bubble());
@@ -333,10 +316,6 @@ class IntentPickerBubbleViewBrowserTestChromeOSBase
     return embedded_test_server()->GetURL("/web_apps/standalone/basic.html");
   }
 
-  GURL OutOfScopeAppUrl() {
-    return embedded_test_server()->GetURL("/web_apps/minimal_ui/basic.html");
-  }
-
   content::WebContents* GetWebContents() {
     return browser()->GetTabStripModel()->GetActiveWebContents();
   }
@@ -366,11 +345,7 @@ class IntentPickerBubbleViewBrowserTestChromeOSBase
   std::unique_ptr<arc::FakeIntentHelperInstance> intent_helper_instance_;
   std::unique_ptr<arc::FakeAppInstance> app_instance_;
   FakeIconLoader icon_loader_;
-  bool bubble_closed_ = false;
 };
-
-class IntentPickerBubbleViewBrowserTestChromeOS
-    : public IntentPickerBubbleViewBrowserTestChromeOSBase {};
 
 // Test that the intent picker bubble will show for ARC apps.
 //
@@ -762,27 +737,6 @@ IN_PROC_BROWSER_TEST_F(IntentPickerBubbleViewBrowserTestChromeOS,
   ASSERT_NO_FATAL_FAILURE(CheckStayInChrome());
 }
 
-class IntentPickerBubbleViewBrowserTestChromeOSParameterized
-    : public IntentPickerBubbleViewBrowserTestChromeOSBase,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
- public:
-  IntentPickerBubbleViewBrowserTestChromeOSParameterized() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
-    std::vector<base::test::FeatureRef> features_to_disable;
-    feature_list_.InitWithFeaturesAndParameters(features_to_enable,
-                                                features_to_disable);
-  }
-
-  apps::test::LinkCapturingFeatureVersion GetLinkCapturingVersionParam() const {
-    return GetParam();
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
 // Test that remember this choice checkbox works for open ARC app option.
 //
 // TODO(crbug.com/40863954): Fix timeouts under MSAN.
@@ -791,7 +745,7 @@ class IntentPickerBubbleViewBrowserTestChromeOSParameterized
 #else
 #define MAYBE_RememberOpenARCApp RememberOpenARCApp
 #endif
-IN_PROC_BROWSER_TEST_P(IntentPickerBubbleViewBrowserTestChromeOSParameterized,
+IN_PROC_BROWSER_TEST_F(IntentPickerBubbleViewBrowserTestChromeOS,
                        MAYBE_RememberOpenARCApp) {
   GURL test_url(InScopeAppUrl());
   std::string app_name = "test_name";
@@ -848,7 +802,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerBubbleViewBrowserTestChromeOSParameterized,
 
 // Test that "Remember my choice" for an ARC app records "Open in Chrome
 // browser" on an overlapping PWA that App Service removes. See b/578641259.
-IN_PROC_BROWSER_TEST_P(IntentPickerBubbleViewBrowserTestChromeOSParameterized,
+IN_PROC_BROWSER_TEST_F(IntentPickerBubbleViewBrowserTestChromeOS,
                        RememberARCRecordsChoiceOnDisplacedPWA) {
   GURL test_url(InScopeAppUrl());
   auto app_id_pwa = InstallWebApp("pwa_test_name", test_url);
@@ -891,11 +845,9 @@ IN_PROC_BROWSER_TEST_P(IntentPickerBubbleViewBrowserTestChromeOSParameterized,
 }
 
 // Test that "Remember my choice" for a PWA records "Open in app" only if App
-// Service applies it. If an overlapping ARC app is preferred: with navigation
-// capturing on by default, the ARC app blocks the change and nothing is
-// recorded. With navigation capturing off by default, the PWA replaces the ARC
-// app and the record is CAPTURE. See b/578641259.
-IN_PROC_BROWSER_TEST_P(IntentPickerBubbleViewBrowserTestChromeOSParameterized,
+// Service applies it. If an overlapping ARC app is preferred, the ARC app
+// blocks the change and nothing is recorded. See b/578641259.
+IN_PROC_BROWSER_TEST_F(IntentPickerBubbleViewBrowserTestChromeOS,
                        RememberPWAWithPreferredARCRecordsOnlyIfApplied) {
   GURL test_url(InScopeAppUrl());
   auto app_id_pwa = InstallWebApp("pwa_test_name", test_url);
@@ -924,25 +876,13 @@ IN_PROC_BROWSER_TEST_P(IntentPickerBubbleViewBrowserTestChromeOSParameterized,
   ASSERT_TRUE(provider);
   provider->command_manager().AwaitAllCommandsCompleteForTesting();
 
-  // With default-on, the ARC app blocks the change. With default-off, the PWA
-  // replaces the ARC app.
-  const bool pwa_preferred =
-      apps::AppServiceProxyFactory::GetForProfile(profile())
-          ->PreferredAppsList()
-          .IsPreferredAppForSupportedLinks(app_id_pwa);
-  EXPECT_EQ(pwa_preferred, !apps::features::IsNavigationCapturingOnByDefault());
+  // The ARC app blocks the change, so the PWA is not preferred and nothing is
+  // recorded.
+  EXPECT_FALSE(apps::AppServiceProxyFactory::GetForProfile(profile())
+                   ->PreferredAppsList()
+                   .IsPreferredAppForSupportedLinks(app_id_pwa));
   EXPECT_EQ(provider->registrar_unsafe()
                 .GetAppById(app_id_pwa)
                 ->user_link_capturing_preference(),
-            pwa_preferred
-                ? web_app::proto::NAVIGATION_CAPTURING_PREFERENCE_CAPTURE
-                : web_app::proto::NAVIGATION_CAPTURING_PREFERENCE_DEFAULT);
+            web_app::proto::NAVIGATION_CAPTURING_PREFERENCE_DEFAULT);
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    IntentPickerBubbleViewBrowserTestChromeOSParameterized,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    [](const testing::TestParamInfo<apps::test::LinkCapturingFeatureVersion>&
-           info) { return apps::test::ToString(info.param); });

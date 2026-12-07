@@ -17,7 +17,6 @@
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/location_bar/intent_chip_button_test_base.h"
@@ -26,10 +25,8 @@
 #include "chrome/browser/ui/views/web_apps/web_app_link_capturing_test_utils.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/test/web_app_navigation_browsertest.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/scope_extension_info.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
@@ -53,19 +50,11 @@
 #include "ui/views/view_utils.h"
 #endif
 
-using LinkCapturingFeatureVersion = apps::test::LinkCapturingFeatureVersion;
-
 namespace {
 
 std::string GetLinkCapturingTestName(
-    const testing::TestParamInfo<
-        std::tuple<std::string, LinkCapturingFeatureVersion>>& info) {
-  std::string test_name;
-  test_name = std::get<std::string>(info.param);
-  test_name.append("_");
-  test_name.append(
-      apps::test::ToString(std::get<LinkCapturingFeatureVersion>(info.param)));
-  return test_name;
+    const testing::TestParamInfo<std::string>& info) {
+  return info.param.empty() ? "NoRel" : info.param;
 }
 
 }  // namespace
@@ -98,8 +87,7 @@ class IntentPickerBrowserTest : public web_app::WebAppNavigationBrowserTest {
     return testing::AssertionFailure() << "Intent picker never resolved";
   }
 
-  content::WebContents* OpenNewTab(const GURL& url,
-                                   const std::string& rel = "") {
+  content::WebContents* OpenNewTab(const GURL& url) {
     chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
     content::WebContents* web_contents =
         browser()->GetTabStripModel()->GetActiveWebContents();
@@ -142,43 +130,28 @@ class IntentPickerBrowserTest : public web_app::WebAppNavigationBrowserTest {
 // not test the behavior of the intent picker bubble itself.
 // Note that behavior specific to the chip version of the icon is tested
 // separately in intent_chip_button_browsertest.cc.
-class IntentPickerIconBrowserTest
-    : public IntentPickerBrowserTest,
-      public ::testing::WithParamInterface<
-          std::tuple<std::string, LinkCapturingFeatureVersion>>,
-      public IntentChipButtonTestBase {
+class IntentPickerIconBrowserTest : public IntentPickerBrowserTest,
+                                    public IntentChipButtonTestBase {
  public:
   // TODO(crbug.com/40097608): Stop disabling Paint Holding.
   IntentPickerIconBrowserTest() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(LinkCapturingVersion());
-
-    features_to_enable.push_back({blink::features::kPaintHolding, {}});
-
-    feature_list_.InitWithFeaturesAndParameters(features_to_enable, {});
-  }
-
-  LinkCapturingFeatureVersion LinkCapturingVersion() {
-    return std::get<LinkCapturingFeatureVersion>(GetParam());
-  }
-
-  std::string rel() { return std::get<std::string>(GetParam()); }
-
-  bool IsDefaultOnEnabled() {
-#if BUILDFLAG(IS_CHROMEOS)
-    return false;
-#else
-    return LinkCapturingVersion() == LinkCapturingFeatureVersion::kV2DefaultOn;
-#endif  // BUILDFLAG(IS_CHROMEOS)
+    feature_list_.InitAndEnableFeature(blink::features::kPaintHolding);
   }
 
  private:
   base::test::ScopedFeatureList feature_list_;
 };
 
+class IntentPickerIconRelBrowserTest
+    : public IntentPickerIconBrowserTest,
+      public ::testing::WithParamInterface<std::string> {
+ public:
+  std::string rel() { return GetParam(); }
+};
+
 // Tests that clicking a link from a tabbed browser to outside the scope of an
 // installed app does not show the intent picker.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
+IN_PROC_BROWSER_TEST_P(IntentPickerIconRelBrowserTest,
                        NavigationToOutOfScopeLinkDoesNotShowIntentPicker) {
   InstallTestWebApp();
 
@@ -195,12 +168,12 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
 
 // Tests that clicking a link from a tabbed browser to within the scope of an
 // installed app shows the intent picker icon in Omnibox.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
+IN_PROC_BROWSER_TEST_P(IntentPickerIconRelBrowserTest,
                        NavigationToInScopeLinkShowsIntentPicker) {
-  if (IsDefaultOnEnabled()) {
-    GTEST_SKIP() << "Default On will launch app by default";
-  }
   InstallTestWebApp();
+  base::expected<void, std::string> result =
+      apps::test::DisableLinkCapturingByUser(profile(), test_web_app_id());
+  ASSERT_TRUE(result.has_value()) << result.error();
 
   const GURL in_scope_url =
       embedded_https_test_server().GetURL(GetAppUrlHost(), GetInScopeUrlPath());
@@ -220,7 +193,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
 
 // Tests that the intent icon updates its visibility when switching between
 // tabs.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserTest,
                        IconVisibilityAfterTabSwitching) {
   InstallTestWebApp();
 
@@ -230,10 +203,10 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
       GetAppUrlHost(), GetOutOfScopeUrlPath());
 
   // OpenNewTab opens a new tab and focus on the new tab.
-  OpenNewTab(in_scope_url, /*rel=*/rel());
+  OpenNewTab(in_scope_url);
   EXPECT_TRUE(WaitForPageActionButtonVisible(browser()));
   EXPECT_TRUE(GetIntentChip(browser()).GetVisible());
-  OpenNewTab(out_of_scope_url, /*rel=*/rel());
+  OpenNewTab(out_of_scope_url);
   EXPECT_FALSE(GetIntentChip(browser()).GetVisible());
 
   chrome::SelectPreviousTab(browser());
@@ -244,7 +217,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
 }
 
 // Tests that the navigation in iframe doesn't affect intent picker icon
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserTest,
                        IframeNavigationDoesNotAffectIntentPicker) {
   InstallTestWebApp();
 
@@ -273,7 +246,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
 
 // Tests that the intent picker icon is not visible if the navigation redirects
 // to a URL that doesn't have an installed PWA.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
+IN_PROC_BROWSER_TEST_P(IntentPickerIconRelBrowserTest,
                        DoesNotShowIntentPickerWhenRedirectedOutOfScope) {
   InstallTestWebApp(GetOtherAppUrlHost(), /*app_scope=*/"/");
 
@@ -299,7 +272,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
 
 // Test that navigating to service pages (chrome://) will hide the intent picker
 // icon.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserTest,
                        DoNotShowIconAndBubbleOnServicePages) {
   InstallTestWebApp();
 
@@ -326,7 +299,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
 }
 
 // Test that error pages do not show the intent picker icon.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest, DoNotShowIconOnErrorPages) {
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserTest, DoNotShowIconOnErrorPages) {
   InstallTestWebApp();
   InstallTestWebApp("www.google.com", "/");
 
@@ -356,7 +329,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest, DoNotShowIconOnErrorPages) {
 
 // Test that loading a page with pushState() call that changes URL updates the
 // intent picker view.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest, PushStateURLChangeTest) {
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserTest, PushStateURLChangeTest) {
   // Note: The test page is served from embedded_test_server() as https_server()
   // always returns empty responses.
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -382,7 +355,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest, PushStateURLChangeTest) {
   EXPECT_FALSE(intent_picker_view.GetVisible());
 }
 
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserTest,
                        NavigationToScopeExtensionShowsIntentPicker) {
   // Install a web app with a scope extension.
   auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
@@ -411,36 +384,19 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserTest,
 
 INSTANTIATE_TEST_SUITE_P(
     All,
-    IntentPickerIconBrowserTest,
-    testing::Combine(
-        testing::Values("", "noopener", "noreferrer", "nofollow"),
-        testing::Values(LinkCapturingFeatureVersion::kV2DefaultOff,
-                        LinkCapturingFeatureVersion::kV2DefaultOn)),
+    IntentPickerIconRelBrowserTest,
+    testing::Values("", "noopener", "noreferrer", "nofollow"),
     GetLinkCapturingTestName);
 
 #if BUILDFLAG(IS_CHROMEOS)
 // This test verifies UXes that show up when an app is not set to be the
 // preferred app for capturing links.
-class IntentPickerIconBrowserBubbleTest
-    : public IntentPickerBrowserTest,
-      public ::testing::WithParamInterface<
-          std::tuple<std::string, LinkCapturingFeatureVersion>>,
-      public IntentChipButtonTestBase {
+class IntentPickerIconBrowserBubbleTest : public IntentPickerBrowserTest,
+                                          public IntentChipButtonTestBase {
  public:
   // TODO(crbug.com/40097608): Stop disabling Paint Holding.
   IntentPickerIconBrowserBubbleTest() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(LinkCapturingVersion());
-
-    feature_list_.InitWithFeaturesAndParameters(
-        features_to_enable, {blink::features::kPaintHolding});
-  }
-
-  LinkCapturingFeatureVersion LinkCapturingVersion() const {
-    return std::get<LinkCapturingFeatureVersion>(GetParam());
-  }
-  bool LinkCapturingEnabledByDefault() const {
-    return LinkCapturingVersion() == LinkCapturingFeatureVersion::kV2DefaultOn;
+    feature_list_.InitAndDisableFeature(blink::features::kPaintHolding);
   }
 
   size_t GetItemContainerSize(IntentPickerBubbleView* bubble) {
@@ -451,22 +407,20 @@ class IntentPickerIconBrowserBubbleTest
 
   // The intent picker icon bubble shows up only when the app is not set as
   // the preferred app to capture links on ChromeOS.
-  void InstallTestWebAppAndDisableLinkCapturingIfNecessary() {
+  void InstallTestWebAppAndDisableLinkCapturing() {
     InstallTestWebApp();
-    if (LinkCapturingEnabledByDefault()) {
-      auto result =
-          apps::test::DisableLinkCapturingByUser(profile(), test_web_app_id());
-      ASSERT_TRUE(result.has_value()) << result.error();
-    }
+    base::expected<void, std::string> result =
+        apps::test::DisableLinkCapturingByUser(profile(), test_web_app_id());
+    ASSERT_TRUE(result.has_value()) << result.error();
   }
 
  private:
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserBubbleTest,
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserBubbleTest,
                        IntentChipOpensBubble) {
-  InstallTestWebAppAndDisableLinkCapturingIfNecessary();
+  InstallTestWebAppAndDisableLinkCapturing();
   const GURL in_scope_url =
       embedded_https_test_server().GetURL(GetAppUrlHost(), GetInScopeUrlPath());
 
@@ -481,10 +435,10 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserBubbleTest,
 }
 
 // Test that the "Remember this choice" checkbox works.
-IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserBubbleTest, RememberOpenWebApp) {
+IN_PROC_BROWSER_TEST_F(IntentPickerIconBrowserBubbleTest, RememberOpenWebApp) {
   base::HistogramTester histogram_tester;
 
-  InstallTestWebAppAndDisableLinkCapturingIfNecessary();
+  InstallTestWebAppAndDisableLinkCapturing();
   const GURL in_scope_url =
       embedded_https_test_server().GetURL(GetAppUrlHost(), GetInScopeUrlPath());
 
@@ -523,21 +477,10 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconBrowserBubbleTest, RememberOpenWebApp) {
       "ChromeOS.Intents.LinkCapturingEvent2",
       apps::IntentHandlingMetrics::LinkCapturingEvent::kSettingsChanged, 1);
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    IntentPickerIconBrowserBubbleTest,
-    testing::Combine(
-        testing::Values("", "noopener", "noreferrer", "nofollow"),
-        testing::Values(LinkCapturingFeatureVersion::kV2DefaultOff,
-                        LinkCapturingFeatureVersion::kV2DefaultOn)),
-    GetLinkCapturingTestName);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-// This test only works when link capturing is set to default off for desktop
-// platforms, as prerendering navigations are aborted during link captured app
-// launches. See LinkCapturingNavigationThrottle::MaybeCreate for more
-// information.
+// Link capturing is disabled per-app in this test, as prerendering navigations
+// are aborted during link captured app launches.
 // TODO(b/297256243): Investigate prerendering integration with link capturing.
 class IntentPickerIconPrerenderingBrowserTest
     : public IntentPickerIconBrowserTest {
@@ -572,9 +515,12 @@ class IntentPickerIconPrerenderingBrowserTest
   content::test::PrerenderTestHelper prerender_helper_;
 };
 
-IN_PROC_BROWSER_TEST_P(IntentPickerIconPrerenderingBrowserTest,
+IN_PROC_BROWSER_TEST_F(IntentPickerIconPrerenderingBrowserTest,
                        PrerenderingShouldNotShowIntentPicker) {
   InstallTestWebApp();
+  base::expected<void, std::string> result =
+      apps::test::DisableLinkCapturingByUser(profile(), test_web_app_id());
+  ASSERT_TRUE(result.has_value()) << result.error();
 
   const GURL initial_url =
       embedded_https_test_server().GetURL(GetAppUrlHost(), "/empty.html");
@@ -606,26 +552,7 @@ IN_PROC_BROWSER_TEST_P(IntentPickerIconPrerenderingBrowserTest,
   EXPECT_TRUE(intent_picker_icon.GetVisible());
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    IntentPickerIconPrerenderingBrowserTest,
-    testing::Combine(
-        testing::Values("", "noopener", "noreferrer", "nofollow"),
-        testing::Values(LinkCapturingFeatureVersion::kV2DefaultOff)),
-    GetLinkCapturingTestName);
-
-class IntentPickerCrashTest : public IntentPickerBrowserTest {
- public:
-  IntentPickerCrashTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            LinkCapturingFeatureVersion::kV2DefaultOn),
-        {});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
+using IntentPickerCrashTest = IntentPickerBrowserTest;
 
 IN_PROC_BROWSER_TEST_F(IntentPickerCrashTest, DoubleClickDoesNotCrash) {
   InstallTestWebApp();
