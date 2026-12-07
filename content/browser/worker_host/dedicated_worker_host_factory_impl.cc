@@ -195,7 +195,14 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
       create_worker_token
           ? service->GetDedicatedWorkerHostFromToken(*create_worker_token)
           : nullptr;
-  if (create_worker_token && !creator_worker) {
+
+  RenderFrameHostImpl* creator_rfh = nullptr;
+  if (const GlobalRenderFrameHostId* render_frame_host_id =
+          std::get_if<GlobalRenderFrameHostId>(&creator_)) {
+    creator_rfh = RenderFrameHostImpl::FromID(*render_frame_host_id);
+    CHECK(creator_rfh);
+  }
+  if (!creator_rfh && !creator_worker) {
     mojo::Remote<blink::mojom::DedicatedWorkerHostFactoryClient>(
         std::move(client))
         ->OnScriptLoadStartFailed();
@@ -226,6 +233,13 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
     }
   }
 
+  const network::PermissionsPolicy* creator_permissions_policy =
+      creator_rfh ? creator_rfh->GetPermissionsPolicy()
+                  : creator_worker->GetPermissionsPolicy();
+  if (creator_rfh) {
+    CHECK(creator_permissions_policy);
+  }
+
   bool is_opaque_origin_enabled =
       GetContentClient()->browser()->IsDataUrlInWebWorkerOpaqueOriginEnabled(
           worker_process_host->GetBrowserContext());
@@ -244,26 +258,17 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
 
   if (base::FeatureList::IsEnabled(
           blink::features::kPermissionsPolicyForDedicatedWorkers)) {
-    if (const GlobalRenderFrameHostId* render_frame_host_id =
-            std::get_if<GlobalRenderFrameHostId>(&creator_)) {
-      RenderFrameHostImpl* creator_rfh =
-          RenderFrameHostImpl::FromID(*render_frame_host_id);
-      CHECK(creator_rfh);
-      const network::PermissionsPolicy* creator_permissions_policy =
-          creator_rfh->GetPermissionsPolicy();
-      CHECK(creator_permissions_policy);
-      for (const auto& decl : allow_parameter) {
-        if (decl.Contains(renderer_origin) &&
-            !creator_permissions_policy->CanDelegateFeatureToOrigin(
-                decl.feature, renderer_origin)) {
-          mojo::ReportBadMessage("DWH_INVALID_PERMISSIONS_POLICY");
-          return;
-        }
+    if (!creator_permissions_policy) {
+      mojo::ReportBadMessage("DWH_CREATOR_PERMISSIONS_POLICY_NOT_SET");
+      return;
+    }
+    for (const auto& decl : allow_parameter) {
+      if (decl.Contains(renderer_origin) &&
+          !creator_permissions_policy->CanDelegateFeatureToOrigin(
+              decl.feature, renderer_origin)) {
+        mojo::ReportBadMessage("DWH_INVALID_PERMISSIONS_POLICY");
+        return;
       }
-    } else {
-      // TODO(crbug.com/562705553): Validate `allow_parameter` against the
-      // creator worker's permissions policy once DedicatedWorkerHost tracks
-      // its permissions policy.
     }
   }
 
@@ -276,7 +281,7 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
       creator_policies_, std::move(creator_coep_reporter_),
       creator_network_restrictions_id_,
       pending_remote_host.InitWithNewPipeAndPassReceiver(),
-      storage_access_api_status);
+      storage_access_api_status, creator_permissions_policy, allow_parameter);
   mojo::PendingRemote<blink::mojom::BrowserInterfaceBroker> broker;
   host->BindBrowserInterfaceBrokerReceiver(
       broker.InitWithNewPipeAndPassReceiver());

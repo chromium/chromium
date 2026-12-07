@@ -77,6 +77,7 @@
 #include "storage/browser/blob/blob_url_store_impl.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/service_worker/service_worker_scope_match.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -143,7 +144,9 @@ DedicatedWorkerHost::DedicatedWorkerHost(
     base::WeakPtr<CrossOriginEmbedderPolicyReporter> creator_coep_reporter,
     const base::UnguessableToken& creator_network_restrictions_id,
     mojo::PendingReceiver<blink::mojom::DedicatedWorkerHost> host,
-    net::StorageAccessApiStatus storage_access_api_status)
+    net::StorageAccessApiStatus storage_access_api_status,
+    const network::PermissionsPolicy* creator_permissions_policy,
+    network::ParsedPermissionsPolicy allow_parameter)
     : service_(service),
       token_(token),
       worker_process_host_(worker_process_host),
@@ -168,7 +171,10 @@ DedicatedWorkerHost::DedicatedWorkerHost(
           service,
           creator_,
           RenderFrameHostImpl::From(
-              ancestor_document_.AsRenderFrameHostIfValid()))) {
+              ancestor_document_.AsRenderFrameHostIfValid()))),
+      creator_permissions_policy_(network::PermissionsPolicy::CopyStateFrom(
+          creator_permissions_policy)),
+      allow_parameter_(std::move(allow_parameter)) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   CHECK(worker_process_host_, base::NotFatalUntil::M160);
   CHECK(worker_process_host_->IsInitializedAndNotDead(),
@@ -1443,6 +1449,36 @@ base::WeakPtr<CrossOriginEmbedderPolicyReporter>
 DedicatedWorkerHost::GetWorkerCoepReporter() {
   CHECK(coep_reporter_, base::NotFatalUntil::M160);
   return coep_reporter_->GetWeakPtr();
+}
+
+void DedicatedWorkerHost::SetPermissionsPolicyHeader(
+    const network::ParsedPermissionsPolicy& permissions_policy_header) {
+  if (!base::FeatureList::IsEnabled(
+          blink::features::kPermissionsPolicyForDedicatedWorkers)) {
+    mojo::ReportBadMessage("DWH_PERMISSIONS_POLICY_DISABLED");
+    return;
+  }
+  if (!final_response_url_) {
+    mojo::ReportBadMessage("DWH_PERMISSIONS_POLICY_BEFORE_SCRIPT_LOAD");
+    return;
+  }
+  if (permissions_policy_) {
+    mojo::ReportBadMessage("DWH_PERMISSIONS_POLICY_HEADER_ALREADY_SET");
+    return;
+  }
+  permissions_policy_ = network::PermissionsPolicy::CreateFromParentPolicy(
+      creator_permissions_policy_.get(),
+      final_response_url_->SchemeIsLocal() ? network::ParsedPermissionsPolicy()
+                                           : permissions_policy_header,
+      allow_parameter_, renderer_origin_,
+      network::PermissionsPolicy::IsHeaderlessUrl(*final_response_url_));
+}
+
+bool DedicatedWorkerHost::IsFeatureEnabled(
+    network::mojom::PermissionsPolicyFeature feature) const {
+  CHECK(base::FeatureList::IsEnabled(
+      blink::features::kPermissionsPolicyForDedicatedWorkers));
+  return permissions_policy_ && permissions_policy_->IsFeatureEnabled(feature);
 }
 
 void DedicatedWorkerHost::EvictFromBackForwardCache(

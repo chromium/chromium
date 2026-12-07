@@ -309,7 +309,8 @@ class HidServiceBaseTest : public testing::Test, public HidServiceTestHelper {
             /*creator_coep_reporter=*/nullptr,
             network::GetTestNetworkRestrictionsId(),
             mojo::PendingReceiver<blink::mojom::DedicatedWorkerHost>(),
-            net::StorageAccessApiStatus::kNone);
+            net::StorageAccessApiStatus::kNone, rfh->GetPermissionsPolicy(),
+            /*allow_parameter=*/network::ParsedPermissionsPolicy());
         dedicated_worker_host_->BindHidService(
             service_.BindNewPipeAndPassReceiver());
         break;

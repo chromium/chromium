@@ -76,13 +76,15 @@ class MockDedicatedWorker
       const url::Origin& origin,
       network::mojom::ClientSecurityStatePtr creator_client_security_state =
           network::mojom::ClientSecurityState::New(),
-      std::optional<GURL> script_url_override = std::nullopt)
+      std::optional<GURL> script_url_override = std::nullopt,
+      const network::ParsedPermissionsPolicy& allow_parameter = {})
       : MockDedicatedWorker(worker_process_id,
                             render_frame_host_id,
                             DedicatedWorkerCreator(render_frame_host_id),
                             origin,
                             std::move(creator_client_security_state),
-                            std::move(script_url_override)) {}
+                            std::move(script_url_override),
+                            allow_parameter) {}
 
   MockDedicatedWorker(ChildProcessId worker_process_id,
                       GlobalRenderFrameHostId render_frame_host_id,
@@ -102,7 +104,8 @@ class MockDedicatedWorker
       const url::Origin& origin,
       network::mojom::ClientSecurityStatePtr creator_client_security_state =
           network::mojom::ClientSecurityState::New(),
-      std::optional<GURL> script_url_override = std::nullopt) {
+      std::optional<GURL> script_url_override = std::nullopt,
+      const network::ParsedPermissionsPolicy& allow_parameter = {}) {
     // The COEP reporter is replaced by a placeholder connection. Reports are
     // ignored.
     auto* ancestor_rfh =
@@ -138,13 +141,14 @@ class MockDedicatedWorker
         blink::DedicatedWorkerToken(), script_url,
         network::mojom::CredentialsMode::kSameOrigin,
         std::move(fetch_client_settings_object), std::move(blob_url_token),
-        receiver_.BindNewPipeAndPassRemote(), /*allow_parameter=*/{});
+        receiver_.BindNewPipeAndPassRemote(), allow_parameter);
   }
 
   MockDedicatedWorker(
       mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory,
       const url::Origin& origin,
-      std::optional<GURL> script_url_override = std::nullopt)
+      std::optional<GURL> script_url_override = std::nullopt,
+      const network::ParsedPermissionsPolicy& allow_parameter = {})
       : factory_(std::move(factory)) {
     auto fetch_client_settings_object =
         blink::mojom::FetchClientSettingsObject::New();
@@ -162,7 +166,7 @@ class MockDedicatedWorker
         blink::DedicatedWorkerToken(), script_url,
         network::mojom::CredentialsMode::kSameOrigin,
         std::move(fetch_client_settings_object), std::move(blob_url_token),
-        receiver_.BindNewPipeAndPassRemote(), /*allow_parameter=*/{});
+        receiver_.BindNewPipeAndPassRemote(), allow_parameter);
   }
 
   ~MockDedicatedWorker() override = default;
@@ -173,6 +177,10 @@ class MockDedicatedWorker
   mojo::Remote<blink::mojom::BrowserInterfaceBroker>&
   browser_interface_broker() {
     return browser_interface_broker_;
+  }
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost>& remote_host() {
+    return remote_host_;
   }
 
   const blink::mojom::PolicyContainerPoliciesPtr& policy_container_policies()
@@ -2040,6 +2048,115 @@ TEST_F(DedicatedWorkerServiceImplTest,
     EXPECT_EQ("DWH_INVALID_PERMISSIONS_POLICY",
               bad_message_observer.WaitForBadMessage());
   }
+}
+
+TEST_F(DedicatedWorkerServiceImplTest, PermissionsPolicy) {
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kPermissionsPolicyForDedicatedWorkers);
+
+  TestDedicatedWorkerServiceObserver observer;
+  base::ScopedObservation<DedicatedWorkerService,
+                          DedicatedWorkerService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(GetDedicatedWorkerService());
+
+  const GURL kUrl("https://example.com/");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kUrl);
+  TestRenderFrameHost* render_frame_host = web_contents->GetPrimaryMainFrame();
+  const ChildProcessId render_process_host_id =
+      render_frame_host->GetProcess()->GetID();
+
+  // Create Worker 1 with `allow: "usb 'none'"` (disabling kUsb while kSerial
+  // and kHid remain delegated by default for same-origin).
+  network::ParsedPermissionsPolicy allow_parameter(1);
+  allow_parameter[0].feature = network::mojom::PermissionsPolicyFeature::kUsb;
+
+  auto worker1 = std::make_unique<MockDedicatedWorker>(
+      render_process_host_id, render_frame_host->GetGlobalId(), kOrigin,
+      network::mojom::ClientSecurityState::New(),
+      /*script_url_override=*/std::nullopt, allow_parameter);
+  observer.RunUntilWorkerEvent();
+  ASSERT_EQ(observer.dedicated_worker_infos().size(), 1u);
+  const blink::DedicatedWorkerToken token1 =
+      observer.dedicated_worker_infos().begin()->first;
+  DedicatedWorkerHost* host1 =
+      GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(token1);
+  ASSERT_TRUE(host1);
+
+  DidStartScriptLoad(host1, GURL("https://example.com/worker1.js"),
+                     /*response_head=*/nullptr);
+  worker1->FlushForTesting();
+  ASSERT_TRUE(worker1->remote_host().is_bound());
+
+  // Before SetPermissionsPolicyHeader() is called, GetPermissionsPolicy() is
+  // null and IsFeatureEnabled() returns false.
+  EXPECT_EQ(nullptr, host1->GetPermissionsPolicy());
+  EXPECT_FALSE(host1->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+
+  // Send a Permissions-Policy header that disables kHid (`hid=()`), enables
+  // kSerial (`serial=(self)`), and attempts to re-enable kUsb (`usb=(self)`).
+  network::ParsedPermissionsPolicy header_policy(3);
+  header_policy[0].feature = network::mojom::PermissionsPolicyFeature::kHid;
+  header_policy[1].feature = network::mojom::PermissionsPolicyFeature::kSerial;
+  header_policy[1].self_if_matches = kOrigin;
+  header_policy[2].feature = network::mojom::PermissionsPolicyFeature::kUsb;
+  header_policy[2].self_if_matches = kOrigin;
+  worker1->remote_host()->SetPermissionsPolicyHeader(header_policy);
+  worker1->remote_host().FlushForTesting();
+
+  ASSERT_NE(nullptr, host1->GetPermissionsPolicy());
+  // kSerial is enabled (delegated by default and allowed by header).
+  EXPECT_TRUE(host1->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  // kHid is disabled by the worker's response header.
+  EXPECT_FALSE(
+      host1->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kHid));
+  // kUsb remains disabled by `allow_parameter` despite the response header.
+  EXPECT_FALSE(
+      host1->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kUsb));
+
+  // Nested Worker 2 created by Worker 1 inherits Worker 1's permissions policy.
+  mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory2;
+  host1->CreateNestedDedicatedWorker(factory2.BindNewPipeAndPassReceiver());
+  auto worker2 =
+      std::make_unique<MockDedicatedWorker>(std::move(factory2), kOrigin);
+  observer.RunUntilWorkerEvent();
+  ASSERT_EQ(observer.dedicated_worker_infos().size(), 2u);
+  blink::DedicatedWorkerToken token2 =
+      std::ranges::find_if(observer.dedicated_worker_infos(),
+                           [&](const auto& pair) {
+                             const auto& [token, info] = pair;
+                             return token != token1;
+                           })
+          ->first;
+  DedicatedWorkerHost* host2 =
+      GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(token2);
+  ASSERT_TRUE(host2);
+
+  DidStartScriptLoad(host2, GURL("https://example.com/worker2.js"),
+                     /*response_head=*/nullptr);
+  worker2->FlushForTesting();
+  ASSERT_TRUE(worker2->remote_host().is_bound());
+  worker2->remote_host()->SetPermissionsPolicyHeader({});
+  worker2->remote_host().FlushForTesting();
+
+  ASSERT_NE(nullptr, host2->GetPermissionsPolicy());
+  EXPECT_TRUE(host2->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  EXPECT_FALSE(
+      host2->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kHid));
+  EXPECT_FALSE(
+      host2->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kUsb));
+
+  // Calling SetPermissionsPolicyHeader() a second time on Worker 1 must trigger
+  // a bad message.
+  mojo::test::BadMessageObserver bad_message_observer;
+  worker1->remote_host()->SetPermissionsPolicyHeader({});
+  worker1->remote_host().FlushForTesting();
+  EXPECT_EQ("DWH_PERMISSIONS_POLICY_HEADER_ALREADY_SET",
+            bad_message_observer.WaitForBadMessage());
 }
 
 TEST_F(DedicatedWorkerServiceImplTest,

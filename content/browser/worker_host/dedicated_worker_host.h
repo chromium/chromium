@@ -37,8 +37,11 @@
 #include "net/base/isolation_info.h"
 #include "net/storage_access_api/status.h"
 #include "services/device/public/cpp/compute_pressure/buildflags.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-forward.h"
 #include "third_party/blink/public/common/scheduler/web_scheduler_tracked_feature.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -128,7 +131,9 @@ class CONTENT_EXPORT DedicatedWorkerHost final
       base::WeakPtr<CrossOriginEmbedderPolicyReporter> creator_coep_reporter,
       const base::UnguessableToken& creator_network_restrictions_id,
       mojo::PendingReceiver<blink::mojom::DedicatedWorkerHost> host,
-      net::StorageAccessApiStatus storage_access_api_status);
+      net::StorageAccessApiStatus storage_access_api_status,
+      const network::PermissionsPolicy* creator_permissions_policy,
+      network::ParsedPermissionsPolicy allow_parameter);
 
   DedicatedWorkerHost(const DedicatedWorkerHost&) = delete;
   DedicatedWorkerHost& operator=(const DedicatedWorkerHost&) = delete;
@@ -172,6 +177,12 @@ class CONTENT_EXPORT DedicatedWorkerHost final
     return creator_cos_scope_ceiling_;
   }
   WeakDocumentPtr creator_document() const { return ancestor_document_; }
+
+  const network::PermissionsPolicy* GetPermissionsPolicy() const {
+    return permissions_policy_.get();
+  }
+
+  bool IsFeatureEnabled(network::mojom::PermissionsPolicyFeature feature) const;
 
   void CreateContentSecurityNotifier(
       mojo::PendingReceiver<blink::mojom::ContentSecurityNotifier> receiver);
@@ -273,6 +284,10 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   browser_interface_broker_receiver_for_testing() {
     return broker_receiver_;
   }
+
+  // blink::mojom::DedicatedWorkerHost:
+  void SetPermissionsPolicyHeader(const network::ParsedPermissionsPolicy&
+                                      permissions_policy_header) override;
 
   // blink::mojom::BackForwardCacheControllerHost:
   void EvictFromBackForwardCache(
@@ -547,6 +562,17 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   // The policy container host for this worker. Initialized in
   // `DidStartScriptLoad()`.
   scoped_refptr<PolicyContainerHost> policy_container_host_;
+
+  // The permissions policy of the creator context, used to compute
+  // `permissions_policy_` when `SetPermissionsPolicyHeader()` is called.
+  const std::unique_ptr<network::PermissionsPolicy> creator_permissions_policy_;
+
+  // The permissions policy parsed from the `allow` option of WorkerOptions.
+  const network::ParsedPermissionsPolicy allow_parameter_;
+
+  // The permissions policy of this worker. Initialized when
+  // `SetPermissionsPolicyHeader()` is called by the renderer.
+  std::unique_ptr<network::PermissionsPolicy> permissions_policy_;
 
   base::WeakPtrFactory<DedicatedWorkerHost> weak_factory_{this};
 };

@@ -4,7 +4,13 @@
 
 module blink.mojom;
 
+import "services/network/public/mojom/permissions_policy/permissions_policy.mojom";
+
 // Each dedicated worker has a corresponding host that is implemented in
 // the browser process.
 interface DedicatedWorkerHost {
+  // Sets the parsed Permissions-Policy header for the dedicated worker.
+  SetPermissionsPolicyHeader(
+      array<network.mojom.ParsedPermissionsPolicyDeclaration>
+          permissions_policy_header);
 };

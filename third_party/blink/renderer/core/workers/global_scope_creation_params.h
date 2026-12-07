@@ -226,6 +226,7 @@ struct CORE_EXPORT GlobalScopeCreationParams final {
   BeginFrameProviderParams begin_frame_provider_params;
 
   std::unique_ptr<network::PermissionsPolicy> worker_permissions_policy;
+  network::ParsedPermissionsPolicy worker_permissions_policy_header;
 
   // Console messages produced while parsing the worker's Permissions-Policy
   // header on the parent thread, to be logged to the worker's GlobalScope.

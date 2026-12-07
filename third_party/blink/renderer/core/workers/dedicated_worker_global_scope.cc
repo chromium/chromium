@@ -32,6 +32,7 @@
 
 #include <limits>
 #include <memory>
+#include <ranges>
 
 #include "base/check.h"
 #include "base/check_is_test.h"
@@ -134,6 +135,8 @@ DedicatedWorkerGlobalScope::ParseCreationParams(
       creation_params->direct_sockets_force_enabled_in_parent;
   parsed_creation_params.creator_document_policy =
       std::move(creation_params->creator_document_policy);
+  parsed_creation_params.worker_permissions_policy_header =
+      std::move(creation_params->worker_permissions_policy_header);
   parsed_creation_params.dedicated_worker_script_initiator_url =
       std::move(creation_params->dedicated_worker_script_initiator_url);
 
@@ -215,6 +218,13 @@ DedicatedWorkerGlobalScope::DedicatedWorkerGlobalScope(
 
   dedicated_worker_host_.Bind(std::move(dedicated_worker_host),
                               GetTaskRunner(TaskType::kInternalDefault));
+  if (RuntimeEnabledFeatures::PermissionsPolicyForDedicatedWorkersEnabled() &&
+      dedicated_worker_host_.is_bound()) {
+    dedicated_worker_host_->SetPermissionsPolicyHeader(
+        Vector<network::ParsedPermissionsPolicyDeclaration>(
+            std::views::as_rvalue(
+                parsed_creation_params.worker_permissions_policy_header)));
+  }
   back_forward_cache_controller_host_.Bind(
       std::move(back_forward_cache_controller_host),
       GetTaskRunner(TaskType::kInternalDefault));

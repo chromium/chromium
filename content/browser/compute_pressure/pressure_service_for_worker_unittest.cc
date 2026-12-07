@@ -156,7 +156,8 @@ class PressureServiceForDedicatedWorkerTest
         /*creator_coep_reporter=*/nullptr,
         network::GetTestNetworkRestrictionsId(),
         mojo::PendingReceiver<blink::mojom::DedicatedWorkerHost>(),
-        net::StorageAccessApiStatus::kNone);
+        net::StorageAccessApiStatus::kNone, rfh->GetPermissionsPolicy(),
+        /*allow_parameter=*/network::ParsedPermissionsPolicy());
     worker_host_->MarkScriptLoadStartedForTesting();
     mojo::Receiver<blink::mojom::BrowserInterfaceBroker>& bib =
         worker_host_->browser_interface_broker_receiver_for_testing();

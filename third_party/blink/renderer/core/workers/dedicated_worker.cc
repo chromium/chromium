@@ -699,6 +699,7 @@ DedicatedWorker::CreateGlobalScopeCreationParams(
             header_policy, parsed_allow_parameter_,
             worker_origin->ToUrlOrigin(),
             network::PermissionsPolicy::IsHeaderlessUrl(final_response_gurl));
+    params->worker_permissions_policy_header = std::move(header_policy);
   }
 
   // Store the creator's document policy for inheritance by local-scheme

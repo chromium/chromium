@@ -122,7 +122,9 @@ class WorkerScriptLoaderFactoryTest : public testing::Test {
         network::mojom::ClientSecurityState::New(), PolicyContainerPolicies(),
         /*creator_coep_reporter=*/nullptr, base::UnguessableToken::Create(),
         registered.remote.BindNewPipeAndPassReceiver(),
-        net::StorageAccessApiStatus::kNone);
+        net::StorageAccessApiStatus::kNone,
+        /*creator_permissions_policy=*/nullptr,
+        network::ParsedPermissionsPolicy());
     return registered;
   }
 

@@ -203,6 +203,7 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
     ExecutionContextToken parent_context_token;
     net::StorageAccessApiStatus parent_storage_access_api_status;
     DocumentPolicy::DocumentPolicyBundle creator_document_policy;
+    network::ParsedPermissionsPolicy worker_permissions_policy_header;
     bool parent_is_isolated_context = false;
     bool direct_sockets_force_enabled_in_parent = false;
     KURL dedicated_worker_script_initiator_url;
