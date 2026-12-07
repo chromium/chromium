@@ -154,10 +154,11 @@ if (is_component_build) {
 }
 
 group("protobuf_lite") {
+  public_deps = [ ":protobuf_headers_source_set"]
   if (is_component_build) {
-    public_deps = [ ":protobuf_full_and_lite_library" ]
+    public_deps += [ ":protobuf_full_and_lite_library" ]
   } else {
-    public_deps = [ ":protobuf_lite_library" ]
+    public_deps += [ ":protobuf_lite_library" ]
   }
 }
 
@@ -235,10 +236,11 @@ group("protobuf_full") {
     ]
   }
 
+  public_deps = [ ":protobuf_headers_source_set" ]
   if (is_component_build) {
-    public_deps = [ ":protobuf_full_and_lite_library" ]
+    public_deps += [ ":protobuf_full_and_lite_library" ]
   } else {
-    public_deps = [ ":protobuf_full_library" ]
+    public_deps += [ ":protobuf_full_library" ]
   }
 }
 
