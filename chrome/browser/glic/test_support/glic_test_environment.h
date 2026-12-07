@@ -45,9 +45,6 @@ struct GlicTestEnvironmentConfig {
   bool force_signin_and_glic_capability = true;
   // The default FRE status saved to prefs after profile creation.
   std::optional<prefs::FreStatus> fre_status = prefs::FreStatus::kCompleted;
-  // TODO(b/534807813): Unused; remove once external callers stop setting this
-  // field (crrev.com/c/8887646).
-  std::optional<bool> override_cookie_sync_result;
   // The hosted domain of the default account. Empty for consumer accounts.
   std::string default_account_hosted_domain;
 };

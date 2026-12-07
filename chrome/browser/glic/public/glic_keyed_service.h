@@ -119,10 +119,6 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
   // Convenience method, may return nullptr.
   static GlicKeyedService* Get(content::BrowserContext* context);
 
-  // Returns whether NoWebview mode is enabled for `context`. Returns false if
-  // `context` is null, ineligible for Glic, or has NoWebview disabled.
-  static bool IsNoWebviewEnabled(content::BrowserContext* context);
-
   // KeyedService
   void Shutdown() override;
 
@@ -261,9 +257,6 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
                          content::RenderFrameHost* frame,
                          const ::GURL& src_url);
 
-  // Returns whether NoWebview mode is enabled for this profile.
-  bool IsNoWebviewEnabled() const;
-
   void AddPreloadCallback(base::OnceCallback<void()> callback);
 
   virtual void TryPreload(GlicWarmingTrigger trigger);
@@ -363,8 +356,6 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
   std::unique_ptr<GlicActivityManagerImpl> activity_manager_;
   std::unique_ptr<LegacyGlicActivityManager> legacy_activity_manager_;
   std::unique_ptr<GlicShareImageHandler> share_image_handler_;
-
-  const bool is_no_webview_enabled_;
 
   GlicWarmingScheduler cold_warming_scheduler_;
   GlicWarmingScheduler gemini_web_warming_scheduler_;

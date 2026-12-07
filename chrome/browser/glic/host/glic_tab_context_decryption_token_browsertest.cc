@@ -11,7 +11,6 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/host/host.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -109,7 +108,6 @@ class GlicTabContextDecryptionTokenBrowserTest : public GlicBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(GlicTabContextDecryptionTokenBrowserTest,
                        AllowedOriginSubframeReceivesToken) {
-  ASSERT_TRUE(GlicKeyedService::IsNoWebviewEnabled(GetProfile()));
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
 
@@ -155,7 +153,6 @@ IN_PROC_BROWSER_TEST_F(GlicTabContextDecryptionTokenBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(GlicTabContextDecryptionTokenBrowserTest,
                        DisallowedOriginSubframeDoesNotExposeApi) {
-  ASSERT_TRUE(GlicKeyedService::IsNoWebviewEnabled(GetProfile()));
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
 
@@ -182,7 +179,6 @@ IN_PROC_BROWSER_TEST_F(GlicTabContextDecryptionTokenBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(GlicTabContextDecryptionTokenBrowserTest,
                        GaiaIdMismatchReturnsNull) {
-  ASSERT_TRUE(GlicKeyedService::IsNoWebviewEnabled(GetProfile()));
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
 

@@ -326,11 +326,6 @@ BASE_FEATURE(kGlicNoWebview,
 BASE_FEATURE(kGlicDisableHfcr, base::FEATURE_DISABLED_BY_DEFAULT);
 // Default-enabled platforms: all (appends authuser to the NoWebview guest URL).
 BASE_FEATURE(kGlicSetAuthUser, base::FEATURE_ENABLED_BY_DEFAULT);
-// Whether to disallow webview communication directly with the glic host
-// (chrome/browser/resources/glic/glic_api_impl/host). When enabled, some
-// functionality implemented by glic's webview.ts is implemented instead by c++
-// code.
-BASE_FEATURE(kGlicDisconnectedWebview, base::FEATURE_ENABLED_BY_DEFAULT);
 // Default-enabled platforms: all (sets initial guest size in NoWebview mode).
 BASE_FEATURE(kGlicGuestInitialSize, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicShakeTrigger, base::FEATURE_DISABLED_BY_DEFAULT);

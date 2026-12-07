@@ -212,7 +212,6 @@ GlicKeyedService::GlicKeyedService(
               : std::make_unique<LegacyGlicActivityManager>(
                     profile_,
                     actor_keyed_service)),
-      is_no_webview_enabled_(true),
       cold_warming_scheduler_(GlicWarmingScheduler::Options{
           .use_performance_manager = base::FeatureList::IsEnabled(
               features::kGlicColdWarmingUsePerformanceManager),
@@ -298,24 +297,6 @@ GlicKeyedService::~GlicKeyedService() = default;
 // static
 GlicKeyedService* GlicKeyedService::Get(content::BrowserContext* context) {
   return GlicKeyedServiceFactory::GetGlicKeyedService(context);
-}
-
-// static
-bool GlicKeyedService::IsNoWebviewEnabled(content::BrowserContext* context) {
-  if (!context) {
-    return false;
-  }
-  if (auto* service = GlicKeyedService::Get(context)) {
-    return service->IsNoWebviewEnabled();
-  }
-  // TODO(b/534807813): Remove IsNoWebviewEnabled() once external callers are
-  // cleaned up (crrev.com/c/8887646, crrev.com/c/8887648).
-  Profile* profile = Profile::FromBrowserContext(context);
-  return profile && profile->IsRegularProfile();
-}
-
-bool GlicKeyedService::IsNoWebviewEnabled() const {
-  return is_no_webview_enabled_;
 }
 
 void GlicKeyedService::Shutdown() {

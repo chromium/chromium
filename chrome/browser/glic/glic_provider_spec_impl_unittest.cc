@@ -106,21 +106,6 @@ TEST(GlicProviderSpecImplTest,
   }
 }
 
-TEST(GlicProviderSpecImplTest, GeminiRequiresNoWebviewWhenGlicCicEnabled) {
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(features::kGlicCic);
-    EXPECT_FALSE(
-        CreateGlicProviderSpec(GlicProvider::kGemini, {})->RequiresNoWebview());
-  }
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeature(features::kGlicCic);
-    EXPECT_TRUE(
-        CreateGlicProviderSpec(GlicProvider::kGemini, {})->RequiresNoWebview());
-  }
-}
-
 TEST(GlicProviderSpecImplTest,
      GeminiSupportsApiBundleResourceFollowsGlicApiBundleResource) {
   {

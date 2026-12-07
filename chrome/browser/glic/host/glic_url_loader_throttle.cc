@@ -17,7 +17,7 @@
 #include "chrome/browser/glic/host/guest_source.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/glic_request_headers.h"
 #include "chrome/browser/profiles/profile.h"
@@ -49,20 +49,13 @@ namespace {
 
 constexpr char kJavaScriptMimeType[] = "text/javascript";
 
-bool IsGlicHeaderInjectionEnabled(Profile* profile) {
-  return base::FeatureList::IsEnabled(features::kGlicHeader) &&
-         GlicKeyedService::IsNoWebviewEnabled(profile);
-}
-
-bool IsNoWebviewGlicGuestPrimaryMainFrame(content::RenderFrameHost* frame) {
+bool IsGlicGuestPrimaryMainFrame(content::RenderFrameHost* frame) {
   if (!frame || frame->GetParentOrOuterDocument()) {
     return false;
   }
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(frame);
-  if (!web_contents || !IsGlicGuest(web_contents) ||
-      !GlicKeyedService::IsNoWebviewEnabled(
-          web_contents->GetBrowserContext())) {
+  if (!web_contents || !IsGlicGuest(web_contents)) {
     return false;
   }
   content::RenderFrameHost* primary_main_frame =
@@ -73,14 +66,10 @@ bool IsNoWebviewGlicGuestPrimaryMainFrame(content::RenderFrameHost* frame) {
 
 // Navigation throttles run before a final RenderFrameHost is selected, so this
 // helper identifies the primary main frame via (WebContents*, FrameTreeNodeId)
-// rather than RenderFrameHost* (unlike IsNoWebviewGlicGuestPrimaryMainFrame).
+// rather than RenderFrameHost* (unlike IsGlicGuestPrimaryMainFrame).
 bool ShouldInjectGlicHeaders(content::WebContents* web_contents,
                              content::FrameTreeNodeId frame_tree_node_id) {
-  Profile* profile =
-      web_contents
-          ? Profile::FromBrowserContext(web_contents->GetBrowserContext())
-          : nullptr;
-  if (!IsGlicHeaderInjectionEnabled(profile)) {
+  if (!base::FeatureList::IsEnabled(features::kGlicHeader)) {
     return false;
   }
   if (!web_contents || !IsGlicGuest(web_contents)) {
@@ -317,7 +306,7 @@ void GlicSubresourceProxyingURLLoaderFactory::MaybeProxyRequest(
     content::RenderFrameHost* frame,
     const url::Origin& request_initiator,
     network::URLLoaderFactoryBuilder& factory_builder) {
-  if (!IsNoWebviewGlicGuestPrimaryMainFrame(frame)) {
+  if (!IsGlicGuestPrimaryMainFrame(frame)) {
     return;
   }
   content::WebContents* web_contents =
@@ -393,7 +382,7 @@ void GlicSubresourceProxyingURLLoaderFactory::HandleBundleRequest(
   // a navigation has committed, also verify the committed frame via
   // `IsFrameAllowedGlicApi`.
   const bool frame_allowed =
-      IsNoWebviewGlicGuestPrimaryMainFrame(rfh) &&
+      IsGlicGuestPrimaryMainFrame(rfh) &&
       (rfh->GetLifecycleState() ==
            content::RenderFrameHost::LifecycleState::kPendingCommit ||
        (rfh->GetLifecycleState() ==

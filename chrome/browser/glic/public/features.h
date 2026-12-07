@@ -236,7 +236,6 @@ BASE_DECLARE_FEATURE(kGlicDisableHfcr);
 // When enabled, appends the primary account email as the authuser query
 // parameter to the guest URL when NoWebview is enabled.
 BASE_DECLARE_FEATURE(kGlicSetAuthUser);
-BASE_DECLARE_FEATURE(kGlicDisconnectedWebview);
 BASE_DECLARE_FEATURE(kGlicGuestInitialSize);
 
 BASE_DECLARE_FEATURE(kGlicShakeTrigger);

@@ -1278,13 +1278,8 @@ void GlicInstanceImpl::OnExperimentalTriggeringSessionChanged(bool active) {
   }
 }
 
-// Returns the WebContents to render offscreen: the WebUI contents in webview
-// mode, or the guest contents that hosts the web client in NoWebview mode.
-// TODO(b/534807813): Remove this helper once webview is deleted and have
-// callers use host_.web_client_contents() directly.
 content::WebContents* GlicInstanceImpl::GetOffscreenRenderingContents() const {
-  return service_->IsNoWebviewEnabled() ? host_.web_client_contents()
-                                        : host_.webui_contents();
+  return host_.web_client_contents();
 }
 
 void GlicInstanceImpl::FetchZeroStateSuggestions(

@@ -56,8 +56,7 @@ class GlicGuestObserver
     ~Metrics();
 
     void DidFinishNavigation(content::NavigationHandle* navigation_handle);
-    void DocumentOnLoadCompletedInPrimaryMainFrame(
-        content::WebContents* web_contents);
+    void DocumentOnLoadCompletedInPrimaryMainFrame();
 
    private:
     const base::TimeTicks creation_time_ = base::TimeTicks::Now();

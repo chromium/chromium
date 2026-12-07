@@ -6,7 +6,6 @@
 
 #include <algorithm>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
@@ -16,7 +15,6 @@
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/guest_util_internal.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/navigation_controller.h"
@@ -29,9 +27,6 @@ namespace glic {
 // static
 void GlicGuestNavigationThrottle::MaybeCreateAndAdd(
     content::NavigationThrottleRegistry& registry) {
-  if (!base::FeatureList::IsEnabled(features::kGlicDisconnectedWebview)) {
-    return;
-  }
   content::NavigationHandle& handle = registry.GetNavigationHandle();
   if (!handle.IsInPrimaryMainFrame() && !handle.IsInPrerenderedMainFrame()) {
     return;

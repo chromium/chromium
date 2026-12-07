@@ -29,7 +29,6 @@
 #include "base/values.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
@@ -130,16 +129,14 @@ scoped_refptr<net::HttpResponseHeaders> RebuildAllowedResponseHeaders(
   return rebuilt;
 }
 
-bool IsInNoWebviewGlicGuestPrimaryPage(content::RenderFrameHost* frame,
-                                       bool* is_primary_main_frame) {
+bool IsInGlicGuestPrimaryPage(content::RenderFrameHost* frame,
+                              bool* is_primary_main_frame) {
   if (!frame || frame->IsNestedWithinFencedFrame()) {
     return false;
   }
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(frame);
-  if (!web_contents || !IsGlicGuest(web_contents) ||
-      !GlicKeyedService::IsNoWebviewEnabled(
-          web_contents->GetBrowserContext())) {
+  if (!web_contents || !IsGlicGuest(web_contents)) {
     return false;
   }
   content::RenderFrameHost* primary_main_frame =
@@ -720,7 +717,7 @@ void GlicCicProxyingURLLoaderFactory::MaybeProxyRequest(
     return;
   }
   bool is_primary_main_frame = false;
-  if (!IsInNoWebviewGlicGuestPrimaryPage(frame, &is_primary_main_frame)) {
+  if (!IsInGlicGuestPrimaryPage(frame, &is_primary_main_frame)) {
     return;
   }
   content::WebContents* web_contents =

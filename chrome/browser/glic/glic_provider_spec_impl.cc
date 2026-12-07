@@ -25,7 +25,6 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_fre_store.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -110,8 +109,7 @@ GURL MaybeAppendAuthUser(const GURL& guest_url, Profile* profile) {
   if (!profile) {
     return guest_url;
   }
-  if (!base::FeatureList::IsEnabled(features::kGlicSetAuthUser) ||
-      !GlicKeyedService::IsNoWebviewEnabled(profile)) {
+  if (!base::FeatureList::IsEnabled(features::kGlicSetAuthUser)) {
     return guest_url;
   }
   if (!guest_url.is_valid()) {
@@ -178,10 +176,6 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   std::string_view GetMetricsInfix() const override { return "Consumer"; }
 
   bool IsActuationSupported() const override { return true; }
-
-  bool RequiresNoWebview() const override {
-    return base::FeatureList::IsEnabled(features::kGlicCic);
-  }
 
   GURL GetUnlocalizedGuestUrl(Profile* profile) const override {
     auto* command_line = base::CommandLine::ForCurrentProcess();
@@ -449,8 +443,6 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
   bool IsActuationSupported() const override {
     return base::FeatureList::IsEnabled(features::kGeicActuation);
   }
-
-  bool RequiresNoWebview() const override { return true; }
 
   GURL GetUnlocalizedGuestUrl(Profile* profile) const override {
     if (!guest_url_) {

@@ -548,10 +548,6 @@ class GlicInstanceImpl : public GlicInstance,
 
   void OnActuatingChanged(bool actuating);
   void OnExperimentalTriggeringSessionChanged(bool active);
-  // Returns the WebContents to attach for offscreen rendering: the WebUI
-  // contents in webview mode, or the guest contents in NoWebview mode.
-  // TODO(b/534807813): Remove once webview is deleted; callers should use
-  // host_.web_client_contents() directly.
   content::WebContents* GetOffscreenRenderingContents() const override;
 
   using ConversationInfoChangedCallbackList =
