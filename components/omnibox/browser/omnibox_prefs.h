@@ -29,10 +29,6 @@ enum SuggestionGroupVisibility {
   SHOWN = 2,
 };
 
-// Histogram being recorded when visibility of suggestion group IDs changes.
-inline constexpr char kGroupIdToggledOnHistogram[] =
-    "Omnibox.GroupId.ToggledOn";
-
 // Many of the prefs defined above are registered locally where they're used.
 // New prefs should be added here and ordered the same as they're defined above.
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
