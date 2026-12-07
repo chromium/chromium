@@ -34,6 +34,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarManageable;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.lang.annotation.Retention;
@@ -126,6 +127,45 @@ public class GlicHelper {
         }
 
         new GlicMicPermissionDialogCoordinator(activity, modalDialogManager).show(callback);
+    }
+
+    /**
+     * Shows a Chrome-owned modal dialog asking the user for camera permission for Gemini.
+     *
+     * <p>This is a pre-prompt shown before the Android OS permission dialog so that the user
+     * understands why Gemini needs the camera.
+     *
+     * @param windowAndroid The window hosting the activity.
+     * @param callback Invoked exactly once with a {@link CameraDialogResult}: ALLOWED for "Allow",
+     *     DECLINED for "Don't allow", or DISMISSED if the dialog couldn't be shown or was closed
+     *     any other way.
+     */
+    @CalledByNative
+    static void showCameraPermissionDialog(
+            WindowAndroid windowAndroid,
+            @JniType("base::OnceCallback<void(int32_t)>&&") Callback<Integer> callback) {
+        Activity activity = windowAndroid.getActivity().get();
+        ModalDialogManager modalDialogManager = windowAndroid.getModalDialogManager();
+        if (activity == null
+                || activity.isFinishing()
+                || activity.isDestroyed()
+                || modalDialogManager == null) {
+            callback.onResult(CameraDialogResult.DISMISSED);
+            return;
+        }
+
+        new GlicMicPermissionDialogCoordinator(activity, modalDialogManager, /* forCamera= */ true)
+                .showWithDismissalCause(
+                        dismissalCause -> {
+                            if (dismissalCause == DialogDismissalCause.POSITIVE_BUTTON_CLICKED) {
+                                callback.onResult(CameraDialogResult.ALLOWED);
+                            } else if (dismissalCause
+                                    == DialogDismissalCause.NEGATIVE_BUTTON_CLICKED) {
+                                callback.onResult(CameraDialogResult.DECLINED);
+                            } else {
+                                callback.onResult(CameraDialogResult.DISMISSED);
+                            }
+                        });
     }
 
     /**

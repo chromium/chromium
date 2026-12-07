@@ -141,6 +141,8 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
             highlightPrefKey = PERMISSION_LOCATION;
         } else if (GlicNavigationUtils.FIELD_MICROPHONE_PERMISSION.equals(highlightField)) {
             highlightPrefKey = PERMISSION_MICROPHONE;
+        } else if (GlicNavigationUtils.FIELD_CAMERA_PERMISSION.equals(highlightField)) {
+            highlightPrefKey = PERMISSION_CAMERA;
         }
         if (highlightPrefKey == null) return;
 

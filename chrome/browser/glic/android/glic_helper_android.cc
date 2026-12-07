@@ -4,12 +4,15 @@
 
 #include "chrome/browser/glic/android/glic_helper_android.h"
 
+#include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/auto_reset.h"
 #include "base/check_is_test.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "ui/android/window_android.h"
 
@@ -83,6 +86,23 @@ void MicPermissionUi::ShowMicDisabledSnackbar(
   if (window_android && window_android->GetJavaObject()) {
     Java_GlicHelper_showMicDisabledSnackbar(jni_zero::AttachCurrentThread(),
                                             window_android->GetJavaObject());
+  }
+}
+
+void MicPermissionUi::ShowCameraPermissionDialog(
+    ui::WindowAndroid* window_android,
+    base::OnceCallback<void(CameraDialogResult)> callback) {
+  if (window_android && window_android->GetJavaObject()) {
+    Java_GlicHelper_showCameraPermissionDialog(
+        jni_zero::AttachCurrentThread(), window_android->GetJavaObject(),
+        base::BindOnce(
+            [](base::OnceCallback<void(CameraDialogResult)> callback,
+               int32_t result) {
+              std::move(callback).Run(static_cast<CameraDialogResult>(result));
+            },
+            std::move(callback)));
+  } else {
+    std::move(callback).Run(CameraDialogResult::kDismissed);
   }
 }
 

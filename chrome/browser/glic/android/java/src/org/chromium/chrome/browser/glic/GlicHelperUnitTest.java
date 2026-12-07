@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.glic;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
@@ -53,7 +54,14 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.Snackbar
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
+import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.modaldialog.DialogDismissalCause;
+import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
+import org.chromium.ui.modaldialog.ModalDialogProperties;
+import org.chromium.ui.modaldialog.ModalDialogProperties.ButtonType;
+import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.permissions.PermissionCallback;
 
 import java.lang.ref.WeakReference;
@@ -73,6 +81,7 @@ public class GlicHelperUnitTest {
     @Mock private PrefService mPrefServiceMock;
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
     @Mock private WindowAndroid mWindowAndroidMock;
+    @Mock private ModalDialogManager.Presenter mPresenterMock;
 
     private UserActionTester mUserActionTester;
 
@@ -315,6 +324,111 @@ public class GlicHelperUnitTest {
         assertEquals(Uri.parse("package:org.chromium.chrome"), intent.getData());
         assertEquals(
                 Intent.FLAG_ACTIVITY_NEW_TASK, intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    @Test
+    public void testShowCameraPermissionDialog_NoActivity() {
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(null));
+        List<Integer> results = new ArrayList<>();
+
+        GlicHelper.showCameraPermissionDialog(mWindowAndroidMock, results::add);
+
+        assertEquals(List.of(CameraDialogResult.DISMISSED), results);
+    }
+
+    @Test
+    public void testShowCameraPermissionDialog_NoModalDialogManager() {
+        when(mWindowAndroidMock.getActivity())
+                .thenReturn(
+                        new WeakReference<>(
+                                Robolectric.buildActivity(Activity.class).setup().get()));
+        when(mWindowAndroidMock.getModalDialogManager()).thenReturn(null);
+        List<Integer> results = new ArrayList<>();
+
+        GlicHelper.showCameraPermissionDialog(mWindowAndroidMock, results::add);
+
+        assertEquals(List.of(CameraDialogResult.DISMISSED), results);
+    }
+
+    @Test
+    public void testShowCameraPermissionDialog_ActivityAlreadyDestroyed() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup();
+        controller.pause().stop().destroy();
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(controller.get()));
+        ModalDialogManager modalDialogManager =
+                new ModalDialogManager(mPresenterMock, ModalDialogType.APP);
+        when(mWindowAndroidMock.getModalDialogManager()).thenReturn(modalDialogManager);
+        List<Integer> results = new ArrayList<>();
+
+        GlicHelper.showCameraPermissionDialog(mWindowAndroidMock, results::add);
+
+        assertEquals(List.of(CameraDialogResult.DISMISSED), results);
+        assertNull(modalDialogManager.getCurrentDialogForTest());
+    }
+
+    private PropertyModel showCameraPermissionDialog(
+            ModalDialogManager modalDialogManager, List<Integer> results) {
+        TestActivity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(activity));
+        when(mWindowAndroidMock.getModalDialogManager()).thenReturn(modalDialogManager);
+
+        GlicHelper.showCameraPermissionDialog(mWindowAndroidMock, results::add);
+
+        PropertyModel model = modalDialogManager.getCurrentDialogForTest();
+        assertNotNull("The dialog should be showing.", model);
+        assertTrue("No result before the dialog closes.", results.isEmpty());
+        return model;
+    }
+
+    @Test
+    public void testShowCameraPermissionDialog_Allow() {
+        ModalDialogManager modalDialogManager =
+                new ModalDialogManager(mPresenterMock, ModalDialogType.APP);
+        List<Integer> results = new ArrayList<>();
+        PropertyModel model = showCameraPermissionDialog(modalDialogManager, results);
+
+        model.get(ModalDialogProperties.CONTROLLER).onClick(model, ButtonType.POSITIVE);
+
+        assertEquals(List.of(CameraDialogResult.ALLOWED), results);
+    }
+
+    @Test
+    public void testShowCameraPermissionDialog_DontAllow() {
+        ModalDialogManager modalDialogManager =
+                new ModalDialogManager(mPresenterMock, ModalDialogType.APP);
+        List<Integer> results = new ArrayList<>();
+        PropertyModel model = showCameraPermissionDialog(modalDialogManager, results);
+
+        model.get(ModalDialogProperties.CONTROLLER).onClick(model, ButtonType.NEGATIVE);
+
+        assertEquals(List.of(CameraDialogResult.DECLINED), results);
+    }
+
+    @Test
+    public void testShowCameraPermissionDialog_BackOrTouchOutside() {
+        ModalDialogManager modalDialogManager =
+                new ModalDialogManager(mPresenterMock, ModalDialogType.APP);
+        List<Integer> results = new ArrayList<>();
+        PropertyModel model = showCameraPermissionDialog(modalDialogManager, results);
+
+        modalDialogManager.dismissDialog(
+                model, DialogDismissalCause.NAVIGATE_BACK_OR_TOUCH_OUTSIDE);
+
+        assertEquals(List.of(CameraDialogResult.DISMISSED), results);
+    }
+
+    @Test
+    public void testShowCameraPermissionDialog_SettingsLink() {
+        ModalDialogManager modalDialogManager =
+                new ModalDialogManager(mPresenterMock, ModalDialogType.APP);
+        List<Integer> results = new ArrayList<>();
+        PropertyModel model = showCameraPermissionDialog(modalDialogManager, results);
+
+        // The settings link closes the dialog with ACTION_ON_CONTENT.
+        modalDialogManager.dismissDialog(model, DialogDismissalCause.ACTION_ON_CONTENT);
+
+        assertEquals(List.of(CameraDialogResult.DISMISSED), results);
     }
 
     @Test

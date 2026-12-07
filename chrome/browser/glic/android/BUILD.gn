@@ -34,6 +34,7 @@ java_cpp_enum("java_enums_srcjar") {
     "//chrome/browser/glic/browser_ui/glic_nudge_controller.h",
     "//chrome/browser/glic/browser_ui/glic_split_button_ui_state.h",
     "//chrome/browser/glic/public/service/glic_activity_types.h",
+    "glic_helper_android.h",
   ]
 }
 
@@ -43,6 +44,7 @@ java_cpp_enum("glic_settings_enums_srcjar") {
 
 android_resources("java_resources") {
   sources = [
+    "java/res/drawable/glic_camera_permission_dialog_illustration.xml",
     "java/res/drawable/glic_fre_card_background.xml",
     "java/res/drawable/glic_fre_skeleton_bar.xml",
     "java/res/drawable/glic_keycap_background.xml",

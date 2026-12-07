@@ -235,6 +235,23 @@ public class GlicSettingsUnitTest {
     }
 
     @Test
+    public void testCameraHighlightParam() {
+        Bundle args = new Bundle();
+        args.putString(
+                GlicNavigationUtils.EXTRA_HIGHLIGHT_FIELD,
+                GlicNavigationUtils.FIELD_CAMERA_PERMISSION);
+
+        // Verifies launching with highlight parameters does not crash
+        GlicSettings fragment = launchFragment(args);
+
+        // Flush shadow main looper to run the posted scroll/highlight runnables
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+
+        ChromeSwitchPreference cameraPref = fragment.findPreference(GlicSettings.PERMISSION_CAMERA);
+        assertTrue("Camera preference should be visible", cameraPref.isVisible());
+    }
+
+    @Test
     public void testMicrophoneHighlightParam() {
         Bundle args = new Bundle();
         args.putString(

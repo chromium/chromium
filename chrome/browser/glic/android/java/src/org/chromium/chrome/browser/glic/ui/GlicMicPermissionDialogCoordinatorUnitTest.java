@@ -11,10 +11,12 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.os.Bundle;
 import android.text.Spanned;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import org.junit.Before;
@@ -43,6 +45,9 @@ import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modaldialog.ModalDialogProperties.ButtonType;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.text.ChromeClickableSpan;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Unit tests for {@link GlicMicPermissionDialogCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -162,5 +167,102 @@ public class GlicMicPermissionDialogCoordinatorUnitTest {
         assertNull(
                 "The dialog should be dismissed.", mModalDialogManager.getCurrentDialogForTest());
         verify(mCallbackMock).onResult(false);
+    }
+
+    @Test
+    public void testShow_Camera() {
+        mCoordinator =
+                new GlicMicPermissionDialogCoordinator(
+                        mActivity, mModalDialogManager, /* forCamera= */ true);
+        PropertyModel model = showDialog();
+
+        View customView = model.get(ModalDialogProperties.CUSTOM_VIEW);
+        ImageView illustrationView = customView.findViewById(R.id.mic_dialog_illustration);
+        assertEquals(
+                R.drawable.glic_camera_permission_dialog_illustration,
+                shadowOf(illustrationView.getDrawable()).getCreatedFromResId());
+        TextView titleView = customView.findViewById(R.id.mic_dialog_title);
+        assertEquals(
+                mActivity.getString(R.string.glic_camera_permission_dialog_title),
+                titleView.getText().toString());
+        assertEquals(
+                mActivity.getString(R.string.glic_camera_permission_dialog_deny),
+                model.get(ModalDialogProperties.NEGATIVE_BUTTON_TEXT));
+
+        TextView messageView = customView.findViewById(R.id.mic_dialog_message);
+        Spanned message = (Spanned) messageView.getText();
+        assertEquals(
+                mActivity
+                        .getString(R.string.glic_camera_permission_dialog_message)
+                        .replace("<link>", "")
+                        .replace("</link>", ""),
+                message.toString());
+        ChromeClickableSpan[] spans =
+                message.getSpans(0, message.length(), ChromeClickableSpan.class);
+        assertEquals("The message should contain a single link.", 1, spans.length);
+        spans[0].onClick(messageView);
+
+        verify(mSettingsNavigationMock)
+                .startSettings(
+                        eq(mActivity), eq(GlicSettings.class), mFragmentArgsCaptor.capture());
+        assertEquals(
+                GlicNavigationUtils.FIELD_CAMERA_PERMISSION,
+                mFragmentArgsCaptor
+                        .getValue()
+                        .getString(GlicNavigationUtils.EXTRA_HIGHLIGHT_FIELD));
+        verify(mCallbackMock).onResult(false);
+    }
+
+    @Test
+    public void testShowCamera_AllowButton_ReturnsTrue() {
+        mCoordinator =
+                new GlicMicPermissionDialogCoordinator(
+                        mActivity, mModalDialogManager, /* forCamera= */ true);
+        PropertyModel model = showDialog();
+
+        model.get(ModalDialogProperties.CONTROLLER).onClick(model, ButtonType.POSITIVE);
+
+        verify(mCallbackMock).onResult(true);
+        assertNull(mModalDialogManager.getCurrentDialogForTest());
+    }
+
+    @Test
+    public void testShowCamera_DontAllowButton_ReturnsFalse() {
+        mCoordinator =
+                new GlicMicPermissionDialogCoordinator(
+                        mActivity, mModalDialogManager, /* forCamera= */ true);
+        PropertyModel model = showDialog();
+
+        model.get(ModalDialogProperties.CONTROLLER).onClick(model, ButtonType.NEGATIVE);
+
+        verify(mCallbackMock).onResult(false);
+        assertNull(mModalDialogManager.getCurrentDialogForTest());
+    }
+
+    @Test
+    public void testShowCamera_DismissedWithoutButtonClick_ReturnsFalse() {
+        mCoordinator =
+                new GlicMicPermissionDialogCoordinator(
+                        mActivity, mModalDialogManager, /* forCamera= */ true);
+        PropertyModel model = showDialog();
+
+        mModalDialogManager.dismissDialog(
+                model, DialogDismissalCause.NAVIGATE_BACK_OR_TOUCH_OUTSIDE);
+
+        verify(mCallbackMock).onResult(false);
+    }
+
+    @Test
+    public void testShowWithDismissalCause_ReportsCause() {
+        List<Integer> causes = new ArrayList<>();
+        mCoordinator =
+                new GlicMicPermissionDialogCoordinator(
+                        mActivity, mModalDialogManager, /* forCamera= */ true);
+        mCoordinator.showWithDismissalCause(causes::add);
+        PropertyModel model = mModalDialogManager.getCurrentDialogForTest();
+
+        model.get(ModalDialogProperties.CONTROLLER).onClick(model, ButtonType.NEGATIVE);
+
+        assertEquals(List.of(DialogDismissalCause.NEGATIVE_BUTTON_CLICKED), causes);
     }
 }

@@ -48,6 +48,7 @@ public class GlicNavigationUtils {
             "org.chromium.chrome.browser.glic.highlight_field";
     public static final String FIELD_LOCATION_PERMISSION = "location_permission";
     public static final String FIELD_MICROPHONE_PERMISSION = "microphone_permission";
+    public static final String FIELD_CAMERA_PERMISSION = "camera_permission";
     private static @Nullable Supplier<SigninAndHistorySyncActivityLauncher> sLauncherSupplier;
     private static @Nullable Supplier<CustomTabLauncher> sCustomTabLauncherSupplier;
 

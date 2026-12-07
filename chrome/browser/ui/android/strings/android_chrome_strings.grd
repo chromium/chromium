@@ -8281,7 +8281,16 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_GLIC_MIC_PERMISSION_DIALOG_MESSAGE" desc="Explanation for why Gemini needs microphone permission, with a link to Settings.">
         To talk to Gemini, give it permission to use your microphone. You can also manage this in <ph name="BEGIN_LINK">&lt;link&gt;</ph>settings.<ph name="END_LINK">&lt;/link&gt;</ph>
       </message>
-      <message name="IDS_GLIC_MIC_PERMISSION_DIALOG_ALLOW" desc="Positive button text to allow microphone permission for Gemini.">
+      <message name="IDS_GLIC_CAMERA_PERMISSION_DIALOG_TITLE" desc="Title for dialog asking user for camera permission for Gemini.">
+        Gemini wants to use your camera
+      </message>
+      <message name="IDS_GLIC_CAMERA_PERMISSION_DIALOG_MESSAGE" desc="Explanation for why Gemini needs camera permission, with a link to Gemini settings in Chrome.">
+        Chrome needs permission to use your camera so you can take photos and share them with Gemini. You can also manage this in <ph name="BEGIN_LINK">&lt;link&gt;</ph>settings<ph name="END_LINK">&lt;/link&gt;</ph>.
+      </message>
+      <message name="IDS_GLIC_CAMERA_PERMISSION_DIALOG_DENY" desc="Negative button text on the dialog asking the user for camera permission for Gemini. Closes the dialog without allowing the camera.">
+        Don’t allow
+      </message>
+      <message name="IDS_GLIC_MIC_PERMISSION_DIALOG_ALLOW" desc="Positive button text to allow microphone or camera permission for Gemini.">
         Allow
       </message>
       <message name="IDS_GLIC_EXPERIMENTAL_OPT_IN_NOTIFICATION_TITLE" desc="Title of the notification shown when Gemini needs the user's permission to use Chrome on this device to complete a task, and Chrome is not open. Tapping the notification opens Chrome, where the user can give permission.">
