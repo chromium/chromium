@@ -31,6 +31,7 @@
 #include "base/debug/crash_logging.h"
 #include "base/gtest_prod_util.h"
 #include "base/time/time.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/platform/web_input_event_result.h"
@@ -505,8 +506,8 @@ class CORE_EXPORT EventHandler final : public GarbageCollected<EventHandler> {
   TouchAdjustmentResult touch_adjustment_result_;
 
   struct {
-    DOMNodeId mouse_down_target = kInvalidDOMNodeId;
-    DOMNodeId tap_target = kInvalidDOMNodeId;
+    DOMNodeIdType mouse_down_target;
+    DOMNodeIdType tap_target;
     base::TimeTicks mouse_down_time;
     base::TimeTicks tap_time;
   } discarded_events_;

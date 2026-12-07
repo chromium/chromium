@@ -33,6 +33,7 @@
 #include "base/dcheck_is_on.h"
 #include "base/notreached.h"
 #include "base/types/pass_key.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink-forward.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -222,6 +223,7 @@ class CORE_EXPORT Node : public EventTarget {
   // Returns the existing DOMNodeID for the node if it has already been
   // assigned, otherwise, assigns a new DOMNodeID and return that.
   DOMNodeId GetDomNodeId();
+  DOMNodeIdType GetTypedDomNodeId() { return DOMNodeIdType(GetDomNodeId()); }
 
   // Returns the existing DOMNodeID for the node if it has already been
   // assigned, or kInvalidDOMNodeId if one hasn't been assigned. Defined in

@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/input/pointer_event_manager.h"
 
 #include "base/metrics/field_trial_params.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-blink.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -110,7 +111,7 @@ void PointerEventManager::Clear() {
   resize_position_to_size_transform_ = {};
   skip_touch_filter_discrete_ = false;
   skip_touch_filter_all_ = false;
-  discarded_event_.target = kInvalidDOMNodeId;
+  discarded_event_.target = DOMNodeIdType();
   discarded_event_.time = base::TimeTicks();
 }
 
@@ -789,9 +790,9 @@ WebInputEventResult PointerEventManager::HandlePointerEvent(
       ComputePointerEventTarget(pointer_event);
 
   bool is_pointer_down = event.GetType() == WebInputEvent::Type::kPointerDown;
-  if (is_pointer_down && discarded_event_.target != kInvalidDOMNodeId &&
+  if (is_pointer_down && discarded_event_.target &&
       discarded_event_.target ==
-          pointer_event_target.target_element->GetDomNodeId() &&
+          pointer_event_target.target_element->GetTypedDomNodeId() &&
       pointer_event.TimeStamp() - discarded_event_.time <
           event_handling_util::kDiscardedEventMistakeInterval) {
     pointer_event_target.target_element->GetDocument().CountUse(
@@ -803,7 +804,7 @@ WebInputEventResult PointerEventManager::HandlePointerEvent(
   if (discard) {
     if (is_pointer_down) {
       discarded_event_.target =
-          pointer_event_target.target_element->GetDomNodeId();
+          pointer_event_target.target_element->GetTypedDomNodeId();
       discarded_event_.time = pointer_event.TimeStamp();
     }
     PointerEvent* core_pointer_event = pointer_event_factory_->Create(
@@ -832,7 +833,7 @@ WebInputEventResult PointerEventManager::HandlePointerEvent(
   }
 
   if (is_pointer_down) {
-    discarded_event_.target = kInvalidDOMNodeId;
+    discarded_event_.target = DOMNodeIdType();
     discarded_event_.time = base::TimeTicks();
   }
 

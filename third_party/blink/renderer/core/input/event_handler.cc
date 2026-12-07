@@ -36,6 +36,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
@@ -910,8 +911,9 @@ WebInputEventResult EventHandler::HandleMousePressEvent(
     return result;
   }
 
-  if (discarded_events_.mouse_down_target != kInvalidDOMNodeId &&
-      discarded_events_.mouse_down_target == mev.InnerNode()->GetDomNodeId() &&
+  if (discarded_events_.mouse_down_target &&
+      discarded_events_.mouse_down_target ==
+          mev.InnerNode()->GetTypedDomNodeId() &&
       mouse_event.TimeStamp() - discarded_events_.mouse_down_time <
           event_handling_util::kDiscardedEventMistakeInterval) {
     mev.InnerNode()->GetDocument().CountUse(
@@ -919,11 +921,11 @@ WebInputEventResult EventHandler::HandleMousePressEvent(
   }
   if (event_handling_util::ShouldDiscardEventTargetingFrame(mev.Event(),
                                                             *frame_)) {
-    discarded_events_.mouse_down_target = mev.InnerNode()->GetDomNodeId();
+    discarded_events_.mouse_down_target = mev.InnerNode()->GetTypedDomNodeId();
     discarded_events_.mouse_down_time = mouse_event.TimeStamp();
     return WebInputEventResult::kHandledSuppressed;
   } else {
-    discarded_events_.mouse_down_target = kInvalidDOMNodeId;
+    discarded_events_.mouse_down_target = DOMNodeIdType();
     discarded_events_.mouse_down_time = base::TimeTicks();
   }
 
@@ -1768,9 +1770,9 @@ WebInputEventResult EventHandler::HandleGestureEventInFrame(
     const GestureEventWithHitTestResults& targeted_event) {
   bool is_tap =
       targeted_event.Event().GetType() == WebInputEvent::Type::kGestureTap;
-  if (is_tap && discarded_events_.tap_target != kInvalidDOMNodeId &&
+  if (is_tap && discarded_events_.tap_target &&
       discarded_events_.tap_target ==
-          targeted_event.InnerNode()->GetDomNodeId() &&
+          targeted_event.InnerNode()->GetTypedDomNodeId() &&
       targeted_event.Event().TimeStamp() - discarded_events_.tap_time <
           event_handling_util::kDiscardedEventMistakeInterval) {
     targeted_event.InnerNode()->GetDocument().CountUse(
@@ -1779,13 +1781,14 @@ WebInputEventResult EventHandler::HandleGestureEventInFrame(
   if (event_handling_util::ShouldDiscardEventTargetingFrame(
           targeted_event.Event(), *frame_)) {
     if (is_tap) {
-      discarded_events_.tap_target = targeted_event.InnerNode()->GetDomNodeId();
+      discarded_events_.tap_target =
+          targeted_event.InnerNode()->GetTypedDomNodeId();
       discarded_events_.tap_time = targeted_event.Event().TimeStamp();
     }
     return WebInputEventResult::kHandledSuppressed;
   }
   if (is_tap) {
-    discarded_events_.tap_target = kInvalidDOMNodeId;
+    discarded_events_.tap_target = DOMNodeIdType();
     discarded_events_.tap_time = base::TimeTicks();
   }
   return gesture_manager_->HandleGestureEventInFrame(targeted_event);

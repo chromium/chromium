@@ -7,6 +7,7 @@
 
 #include <array>
 
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/input/boundary_event_dispatcher.h"
 #include "third_party/blink/renderer/core/input/touch_event_manager.h"
@@ -318,7 +319,7 @@ class CORE_EXPORT PointerEventManager final
   bool skip_touch_filter_all_ = false;
 
   struct {
-    DOMNodeId target = kInvalidDOMNodeId;
+    DOMNodeIdType target;
     base::TimeTicks time;
   } discarded_event_;
 
