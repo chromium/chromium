@@ -22,8 +22,10 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/test/scoped_key_window.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -40,6 +42,12 @@ base::FilePath GetTestFilePath() {
   return file_path;
 }
 
+// `FakeWebState` with a gMock expectation hook for `DidCoverWebContent()`.
+class MockWebState : public web::FakeWebState {
+ public:
+  MOCK_METHOD(void, DidCoverWebContent, (), (override));
+};
+
 }  // namespace
 
 class ARQuickLookCoordinatorTest : public PlatformTest {
@@ -55,7 +63,7 @@ class ARQuickLookCoordinatorTest : public PlatformTest {
 
     // The Coordinator should install itself as delegate for the existing
     // ARQuickLookTabHelper instances once started.
-    auto web_state = std::make_unique<web::FakeWebState>();
+    auto web_state = std::make_unique<testing::NiceMock<MockWebState>>();
     ARQuickLookTabHelper::CreateForWebState(web_state.get());
     browser_->GetWebStateList()->InsertWebState(std::move(web_state));
     [coordinator_ start];
@@ -63,13 +71,42 @@ class ARQuickLookCoordinatorTest : public PlatformTest {
 
   ~ARQuickLookCoordinatorTest() override { [coordinator_ stop]; }
 
-  web::WebState* web_state() {
+  MockWebState* web_state() {
     DCHECK_GE(browser_->GetWebStateList()->count(), 1);
-    return browser_->GetWebStateList()->GetWebStateAt(0);
+    return static_cast<MockWebState*>(
+        browser_->GetWebStateList()->GetWebStateAt(0));
   }
 
   ARQuickLookTabHelper* tab_helper() {
     return ARQuickLookTabHelper::FromWebState(web_state());
+  }
+
+  // Presents the test USDZ file through `tab_helper()->delegate()`.
+  void PresentTestUSDZFile() {
+    base::FilePath path = GetTestFilePath();
+    NSURL* file_url =
+        [NSURL fileURLWithPath:base::SysUTF8ToNSString(path.value())];
+    [tab_helper()->delegate() presentUSDZFileWithURL:file_url
+                                        canonicalURL:nil
+                                            webState:web_state()
+                                 allowContentScaling:YES];
+  }
+
+  // Waits until a `QLPreviewController` finishes presenting.
+  bool WaitForPreviewPresented() {
+    return WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^{
+      UIViewController* presented =
+          base_view_controller_.presentedViewController;
+      return [presented class] == [QLPreviewController class] &&
+             !presented.beingPresented;
+    });
+  }
+
+  // Waits until no view controller is presented on `base_view_controller_`.
+  bool WaitForPreviewDismissed() {
+    return WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^{
+      return base_view_controller_.presentedViewController == nil;
+    });
   }
 
   // Needed for test profile created by TestBrowser().
@@ -217,4 +254,52 @@ TEST_F(ARQuickLookCoordinatorTest, AnotherViewControllerIsPresented) {
       static_cast<base::HistogramBase::Sample32>(
           PresentQLPreviewController::kAnotherViewControllerIsPresented),
       1);
+}
+
+// Tests that stopping the coordinator dismisses a presented preview.
+TEST_F(ARQuickLookCoordinatorTest, DismissPreviewOnStop) {
+  EXPECT_CALL(*web_state(), DidCoverWebContent()).Times(1);
+  PresentTestUSDZFile();
+  ASSERT_TRUE(WaitForPreviewPresented());
+
+  [coordinator_ stop];
+  EXPECT_TRUE(WaitForPreviewDismissed());
+}
+
+// Tests that a cross-document navigation occurring mid-presentation defers
+// dismissal until presentation completes and skips `DidCoverWebContent()`.
+TEST_F(ARQuickLookCoordinatorTest, DismissPreviewOnNavigationMidPresentation) {
+  EXPECT_CALL(*web_state(), DidCoverWebContent()).Times(0);
+  browser_->GetWebStateList()->ActivateWebStateAt(0);
+  PresentTestUSDZFile();
+  ASSERT_TRUE([base_view_controller_.presentedViewController
+      isKindOfClass:[QLPreviewController class]]);
+  ASSERT_TRUE(base_view_controller_.presentedViewController.beingPresented);
+
+  web::FakeNavigationContext context;
+  context.SetIsSameDocument(false);
+  context.SetHasCommitted(true);
+  web_state()->OnNavigationFinished(&context);
+
+  EXPECT_TRUE(WaitForPreviewDismissed());
+}
+
+// Tests that a preview is dismissed and `DidCoverWebContent()` is skipped even
+// if the coordinator is stopped and deallocated mid-presentation.
+TEST_F(ARQuickLookCoordinatorTest,
+       DismissPreviewWhenDeallocatedMidPresentation) {
+  EXPECT_CALL(*web_state(), DidCoverWebContent()).Times(0);
+  __weak ARQuickLookCoordinator* weak_coordinator = coordinator_;
+  @autoreleasepool {
+    PresentTestUSDZFile();
+    ASSERT_TRUE([base_view_controller_.presentedViewController
+        isKindOfClass:[QLPreviewController class]]);
+    ASSERT_TRUE(base_view_controller_.presentedViewController.beingPresented);
+
+    [coordinator_ stop];
+    coordinator_ = nil;
+  }
+  ASSERT_EQ(nil, weak_coordinator);
+
+  EXPECT_TRUE(WaitForPreviewDismissed());
 }

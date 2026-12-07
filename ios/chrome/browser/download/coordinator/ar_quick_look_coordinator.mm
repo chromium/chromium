@@ -9,6 +9,8 @@
 
 #import <memory>
 
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/ios/block_types.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/scoped_observation.h"
@@ -21,6 +23,16 @@
 
 const char kIOSPresentQLPreviewControllerHistogram[] =
     "Download.IOSPresentQLPreviewControllerResult";
+
+@interface ARQuickLookCoordinator () <ARQuickLookMediatorDelegate,
+                                      ARQuickLookTabHelperDelegate,
+                                      TabsDependencyInstalling>
+
+// Notifies `_delegate` if `previewController` is still active, or dismisses it
+// if it was invalidated mid-presentation.
+- (void)previewPresented:(QLPreviewController*)previewController;
+
+@end
 
 namespace {
 
@@ -42,6 +54,22 @@ PresentQLPreviewController GetHistogramEnum(
   }
 
   return PresentQLPreviewController::kAnotherViewControllerIsPresented;
+}
+
+// Completes presentation or dismisses `preview_controller` if `coordinator` was
+// deallocated mid-presentation.
+void DidFinishPresentingPreview(QLPreviewController* preview_controller,
+                                ARQuickLookCoordinator* coordinator) {
+  if (!preview_controller) {
+    return;
+  }
+  if (!coordinator) {
+    [preview_controller.presentingViewController
+        dismissViewControllerAnimated:NO
+                           completion:nil];
+    return;
+  }
+  [coordinator previewPresented:preview_controller];
 }
 
 }  // namespace
@@ -128,11 +156,6 @@ PresentQLPreviewController GetHistogramEnum(
 
 @end
 
-@interface ARQuickLookCoordinator () <ARQuickLookMediatorDelegate,
-                                      ARQuickLookTabHelperDelegate,
-                                      TabsDependencyInstalling>
-@end
-
 @implementation ARQuickLookCoordinator {
   // Bridge which observes WebStateList and alerts this coordinator when this
   // needs to register the Mediator with a new WebState.
@@ -164,8 +187,7 @@ PresentQLPreviewController GetHistogramEnum(
   _dependencyInstallerBridge.StopObserving();
   [_mediator disconnect];
   _mediator = nil;
-  _previewController = nil;
-  _delegate = nil;
+  [self dismissUSDZPreview];
 }
 
 #pragma mark - TabsDependencyInstalling methods
@@ -197,9 +219,10 @@ PresentQLPreviewController GetHistogramEnum(
       kIOSPresentQLPreviewControllerHistogram,
       GetHistogramEnum(self.baseViewController, fileURL));
 
-  // Do not present if the URL is invalid or if there is already
-  // a preview in progress.
-  if (!fileURL || _delegate) {
+  // Do not present if the URL is invalid or if another modal or preview is
+  // already presented.
+  if (!fileURL || _delegate ||
+      self.baseViewController.presentedViewController) {
     return;
   }
 
@@ -213,31 +236,46 @@ PresentQLPreviewController GetHistogramEnum(
             [weakSelf previewDismissed];
           }];
 
-  _previewController = [[QLPreviewController alloc] init];
-  _previewController.dataSource = _delegate;
-  _previewController.delegate = _delegate;
+  QLPreviewController* previewController = [[QLPreviewController alloc] init];
+  previewController.dataSource = _delegate;
+  previewController.delegate = _delegate;
+  _previewController = previewController;
 
-  __weak ARQuickLookPreviewControllerDelegate* weakDelegate = _delegate;
-  [self.baseViewController presentViewController:_previewController
-                                        animated:YES
-                                      completion:^{
-                                        [weakDelegate viewPresented];
-                                      }];
+  __weak QLPreviewController* weakPreviewController = previewController;
+  [self.baseViewController
+      presentViewController:previewController
+                   animated:YES
+                 completion:base::CallbackToBlock(base::BindOnce(
+                                &DidFinishPresentingPreview,
+                                weakPreviewController, weakSelf))];
 }
 
 #pragma mark - ARQuickLookMediatorDelegate
 
 - (void)dismissUSDZPreview {
-  if (_previewController) {
-    [_previewController.presentingViewController
+  QLPreviewController* previewController = _previewController;
+  _previewController = nil;
+  _delegate = nil;
+  if (!previewController.beingPresented) {
+    [previewController.presentingViewController
         dismissViewControllerAnimated:YES
                            completion:nil];
-    _previewController = nil;
-    _delegate = nil;
   }
 }
 
 #pragma mark - Private
+
+// Notifies `_delegate` if `previewController` is still active, or dismisses it
+// if it was invalidated mid-presentation.
+- (void)previewPresented:(QLPreviewController*)previewController {
+  if (previewController != _previewController) {
+    [previewController.presentingViewController
+        dismissViewControllerAnimated:NO
+                           completion:nil];
+    return;
+  }
+  [_delegate viewPresented];
+}
 
 - (void)previewDismissed {
   _previewController = nil;
