@@ -51,7 +51,8 @@ class RemoteActorCredentialSharingBrowserTest : public InProcessBrowserTest {
   explicit RemoteActorCredentialSharingBrowserTest(
       bool enable_gemini_feature = true,
       bool enable_search_feature = false,
-      bool require_user_activation = true) {
+      bool require_user_activation = true,
+      bool enable_already_consented = true) {
     CHECK(ssl_server_.InitializeAndListen());
     std::vector<base::test::FeatureRefAndParams> enabled_features;
     std::vector<base::test::FeatureRef> disabled_features;
@@ -89,6 +90,16 @@ class RemoteActorCredentialSharingBrowserTest : public InProcessBrowserTest {
       disabled_features.emplace_back(
           password_manager::features::
               kRemoteActorCredentialSharingRequireUserActivation);
+    }
+    if (enable_already_consented) {
+      enabled_features.emplace_back(
+          password_manager::features::
+              kRemoteActorCredentialSharingAlreadyConsented,
+          base::FieldTrialParams{});
+    } else {
+      disabled_features.emplace_back(
+          password_manager::features::
+              kRemoteActorCredentialSharingAlreadyConsented);
     }
     scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                        disabled_features);
@@ -430,4 +441,121 @@ IN_PROC_BROWSER_TEST_F(
       password_manager::RemoteActorCredentialSharingResult::
           kUserIdentityOrSyncStateInvalid,
       2);
+}
+
+class RemoteActorCredentialSharingAlreadyConsentedDisabledBrowserTest
+    : public RemoteActorCredentialSharingBrowserTest {
+ public:
+  RemoteActorCredentialSharingAlreadyConsentedDisabledBrowserTest()
+      : RemoteActorCredentialSharingBrowserTest(
+            /*enable_gemini_feature=*/true,
+            /*enable_search_feature=*/false,
+            /*require_user_activation=*/true,
+            /*enable_already_consented=*/false) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    RemoteActorCredentialSharingAlreadyConsentedDisabledBrowserTest,
+    FiveArgOptionsReachBrowserWhenFeatureDisabled) {
+  constexpr char kResultHistogram[] =
+      "PasswordManager.RemoteActorCredentialSharing.Result";
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GetURLForHost(kAllowedHost, "/title1.html")));
+
+  // When `kRemoteActorCredentialSharingAlreadyConsented` is disabled, a 5-arg
+  // call must not throw: it succeeds as a 4-arg call with default options and
+  // reaches the browser (which returns false because the profile is unsigned).
+  base::HistogramTester histograms;
+  EXPECT_EQ(false, content::EvalJs(GetWebContents(), R"(
+    new Promise((resolve) => {
+      chrome.requestAgentAuthentication(
+          'gaia_id_123', 'example.com', 'task_id_456',
+          {userHasAlreadyConsented: true}, (result) => resolve(result));
+    });
+  )"));
+  histograms.ExpectUniqueSample(
+      kResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      1);
+}
+
+IN_PROC_BROWSER_TEST_F(RemoteActorCredentialSharingBrowserTest,
+                       FourArgAndFiveArgOptionsReachBrowser) {
+  constexpr char kResultHistogram[] =
+      "PasswordManager.RemoteActorCredentialSharing.Result";
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GetURLForHost(kAllowedHost, "/title1.html")));
+
+  base::HistogramTester histograms;
+
+  // 5-arg without a user gesture is rejected in the renderer and never reaches
+  // the browser (must run before any user-activated `EvalJs` on this document).
+  EXPECT_EQ(false, content::EvalJs(GetWebContents(), R"(
+    new Promise((resolve) => {
+      chrome.requestAgentAuthentication(
+          'gaia_id_123', 'example.com', 'task_id_no_gesture',
+          {userHasAlreadyConsented: true}, (success) => {
+        resolve(success);
+      });
+    });
+  )",
+                                   content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  histograms.ExpectTotalCount(kResultHistogram, 0);
+
+  // 4-arg backwards compatibility.
+  EXPECT_EQ(false, content::EvalJs(GetWebContents(), R"(
+    new Promise((resolve) => {
+      chrome.requestAgentAuthentication(
+          'gaia_id_123', 'example.com', 'task_id_4', (success) => {
+        resolve(success);
+      });
+    });
+  )"));
+
+  // 5-arg with `{userHasAlreadyConsented: true}`,
+  // `{userHasAlreadyConsented: false}`, and `{}`.
+  for (const char* options_js : {"{userHasAlreadyConsented: true}",
+                                 "{userHasAlreadyConsented: false}", "{}"}) {
+    SCOPED_TRACE(options_js);
+    EXPECT_EQ(
+        false,
+        content::EvalJs(GetWebContents(),
+                        base::StrCat({
+                            "new Promise((resolve) => {"
+                            "  chrome.requestAgentAuthentication("
+                            "      'gaia_id_123', 'example.com', 'task_id_5', ",
+                            options_js,
+                            ", (success) => { resolve(success); });"
+                            "});",
+                        })));
+  }
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::
+          kUserIdentityOrSyncStateInvalid,
+      4);
+
+  // Invalid option types throw TypeError in JS and never reach the browser.
+  for (const char* invalid_options_js :
+       {"null", "[]", "{userHasAlreadyConsented: 'true'}"}) {
+    SCOPED_TRACE(invalid_options_js);
+    EXPECT_EQ(true, content::EvalJs(
+                        GetWebContents(),
+                        base::StrCat({
+                            "(() => {"
+                            "  try {"
+                            "    chrome.requestAgentAuthentication("
+                            "        'gaia_id_123', 'example.com', 'task_id', ",
+                            invalid_options_js,
+                            ", () => {});"
+                            "    return false;"
+                            "  } catch (e) {"
+                            "    return e instanceof TypeError;"
+                            "  }"
+                            "})();",
+                        })));
+  }
+  histograms.ExpectTotalCount(kResultHistogram, 4);
 }
