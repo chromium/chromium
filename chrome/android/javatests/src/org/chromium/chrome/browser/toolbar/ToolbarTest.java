@@ -93,7 +93,6 @@ import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.MenuUtils;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
 import org.chromium.chrome.test.util.OmniboxTestUtils;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -515,7 +514,13 @@ public class ToolbarTest {
                             mActivityTestRule.getActivityTab(), Matchers.is(incognitoNtpTab));
                 });
 
-        NewTabPageTestUtils.waitForNtpLoaded(incognitoNtpTab);
+        IncognitoNewTabPageStation incognitoNtp =
+                IncognitoNewTabPageStation.newBuilder()
+                        .withTabAlreadySelected(incognitoNtpTab)
+                        .build();
+        Outcome.hopOnAt(mActivity, incognitoNtp)
+                .withoutDefaultChild(incognitoNtp.getDefaultToolbar())
+                .await();
 
         verifyBottomControlsAccessibilityOrder(toolbarPhone, incognitoNtpTab.getView());
     }
@@ -545,7 +550,13 @@ public class ToolbarTest {
                     Criteria.checkThat(
                             mActivityTestRule.getActivityTab(), Matchers.is(incognitoNtpTab));
                 });
-        NewTabPageTestUtils.waitForNtpLoaded(incognitoNtpTab);
+        IncognitoNewTabPageStation incognitoNtp =
+                IncognitoNewTabPageStation.newBuilder()
+                        .withTabAlreadySelected(incognitoNtpTab)
+                        .build();
+        Outcome.hopOnAt(mActivity, incognitoNtp)
+                .withoutDefaultChild(incognitoNtp.getDefaultToolbar())
+                .await();
 
         ToolbarPhone toolbarPhone =
                 (ToolbarPhone) mActivity.getToolbarManager().getToolbarLayoutForTesting();

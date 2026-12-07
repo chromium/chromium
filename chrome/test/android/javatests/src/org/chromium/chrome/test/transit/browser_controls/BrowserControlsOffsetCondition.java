@@ -15,6 +15,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 
+import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
@@ -80,29 +81,33 @@ public class BrowserControlsOffsetCondition<ActivityT extends ChromeActivity> ex
         if (mHeightSynced) {
             if (controlsHeight != controlsMinHeight) {
                 return notFulfilled(
-                        "Expected controls height and minHeight to be in sync."
-                                + " (height: %d) (minHeight: %d)",
-                        controlsHeight, controlsMinHeight);
+                        "Expected controls height and minHeight to be in sync. (height: %d)"
+                                + " (minHeight: %d) (%s)",
+                        controlsHeight, controlsMinHeight, describeControls(provider, position));
             }
         }
 
         if (mExpectPhysicallyShown) {
             // The offsets are clamped to 0 when the height is 0, so the check below would pass.
             if (controlsHeight <= 0) {
-                return notFulfilled("Expected controls height > 0, but got %d", controlsHeight);
+                return notFulfilled(
+                        "Expected controls height > 0, but got %d (%s)",
+                        controlsHeight, describeControls(provider, position));
             }
             if (contentOffset != controlsHeight) {
                 return notFulfilled(
-                        "Expected controls to be fully shown (content offset %d), but got %d"
-                                + " (height: %d)",
-                        controlsHeight, contentOffset, controlsHeight);
+                        "Expected controls to be fully shown (content offset %d), but got %d (%s)",
+                        controlsHeight, contentOffset, describeControls(provider, position));
             }
         } else {
             if (contentOffset != controlsMinHeight) {
                 return notFulfilled(
                         "Expected controls to be fully hidden (content offset %d), but got %d"
-                                + " (min height: %d)",
-                        controlsMinHeight, contentOffset, controlsMinHeight);
+                                + " (min height: %d) (%s)",
+                        controlsMinHeight,
+                        contentOffset,
+                        controlsMinHeight,
+                        describeControls(provider, position));
             }
         }
 
@@ -112,6 +117,19 @@ public class BrowserControlsOffsetCondition<ActivityT extends ChromeActivity> ex
                 contentOffset,
                 controlsHeight,
                 controlsMinHeight);
+    }
+
+    private static String describeControls(
+            BrowserControlsStateProvider provider, @ControlsPosition int position) {
+        return String.format(
+                Locale.US,
+                "position: %s, top height: %d, top offset: %d,"
+                        + " bottom height: %d, bottom offset: %d",
+                BrowserControlsPositionCondition.positionToString(position),
+                provider.getTopControlsHeight(),
+                provider.getContentOffset(),
+                provider.getBottomControlsHeight(),
+                BrowserControlsUtils.getBottomContentOffset(provider));
     }
 
     @Override
