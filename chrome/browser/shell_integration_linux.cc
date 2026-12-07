@@ -968,9 +968,6 @@ std::string GetDesktopFileContentsForCommandImpl(
 
   std::string output_buffer = GetFileContents(key_file);
 
-  base::ReplaceSubstringsAfterOffset(&output_buffer, 0, "@@URI_SCHEME@@",
-                                     shell_integration::GetDirectLaunchUrlScheme());
-
   g_key_file_free(key_file);
   return output_buffer;
 #else

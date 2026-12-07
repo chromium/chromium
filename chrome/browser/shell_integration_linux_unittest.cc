@@ -1235,6 +1235,25 @@ TEST(ShellIntegrationLinuxTest, GetDesktopFileContentsNeutralizesMimeType) {
                                  "https;inode/directory\"\n"));
 }
 
+TEST(ShellIntegrationLinuxTest, GetDesktopFileContentsKeepsValuesVerbatim) {
+  base::ScopedEnvironmentVariableOverride scoped_override(
+      "CHROME_WEB_APP_DESKTOP_ID_PREFIX");
+  const base::FilePath kChromeExePath("/opt/google/chrome/google-chrome");
+  std::set<web_app::DesktopActionInfo> action_info = {
+      web_app::DesktopActionInfo("action1", "Action @@URI_SCHEME@@",
+                                 GURL("https://example.com/a")),
+  };
+
+  std::string contents = GetDesktopFileContents(
+      kChromeExePath, web_app::GenerateApplicationNameFromAppId("TestAppId"),
+      GURL("https://example.com"), "TestAppId", u"App @@URI_SCHEME@@",
+      "IconName", base::FilePath("Default"), "", "image/png", false, "",
+      action_info);
+
+  EXPECT_THAT(contents, testing::HasSubstr("\nName=App @@URI_SCHEME@@\n"));
+  EXPECT_THAT(contents, testing::HasSubstr("\nName=Action @@URI_SCHEME@@\n"));
+}
+
 TEST(ShellIntegrationLinuxTest,
      GetDesktopFileContentsForUrlShortcutNeutralizesMimeType) {
   std::string contents = GetDesktopFileContentsForUrlShortcut(
