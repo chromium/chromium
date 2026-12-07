@@ -198,6 +198,12 @@ void PointerSnapshotCache::WebContentsDestroyed() {
   Clear();
 }
 
+void PointerSnapshotCache::SetMaxAgeForTesting(base::TimeDelta max_age) {
+  config_.max_age = max_age;
+  // Drops what is past the new age, and sets the timer for the rest.
+  OnExpiryTimerFired();
+}
+
 size_t PointerSnapshotCache::CompletedSnapshotCount() const {
   return static_cast<size_t>(std::ranges::count_if(
       entries_, [](const Entry& entry) { return entry.snapshot.has_value(); }));

@@ -33,6 +33,8 @@
 #include "base/test/test_timeouts.h"
 #include "base/test/values_test_util.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -3664,6 +3666,16 @@ class ToolControllerGetPointerSpeechCaptureBrowserTest
         })) {
       return nullptr;
     }
+    PointerSnapshotCache* cache = controller->pointer_snapshot_cache();
+    if (!cache) {
+      ADD_FAILURE() << "No PointerSnapshotCache: is speech_capture on?";
+      return nullptr;
+    }
+    // No test here wants snapshots to expire. By default the cache drops a
+    // word's entry 20 s after the word, also while its capture is under way,
+    // and these tests give a capture longer than that (see
+    // `CaptureTimeoutParam()`).
+    cache->SetMaxAgeForTesting(base::Hours(1));
     controller->pointer_tracker()->Clear();
     return controller;
   }
@@ -3677,10 +3689,14 @@ class ToolControllerGetPointerSpeechCaptureBrowserTest
   }
 
   // Waits until `cache` holds `count` snapshots. Fails at once, rather than
-  // when the test times out, if no capture is under way that could add one.
+  // when the test times out, if no capture is under way that could add one,
+  // and says how long it waited. That tells apart the limits on a capture
+  // that this fixture does not lift: the page context fetcher gives up on the
+  // screenshot after about 5 s, and on the page content after 30 s.
   static testing::AssertionResult WaitForSnapshots(
       const PointerSnapshotCache& cache,
       size_t count) {
+    const base::ElapsedTimer timer;
     const bool timed_out = !base::test::RunUntil([&]() {
       return cache.snapshot_count_for_testing() == count ||
              cache.pending_count_for_testing() == 0u;
@@ -3691,8 +3707,9 @@ class ToolControllerGetPointerSpeechCaptureBrowserTest
     return testing::AssertionFailure()
            << "The cache has " << cache.snapshot_count_for_testing()
            << " snapshots, not " << count << ", with "
-           << cache.pending_count_for_testing() << " captures under way"
-           << (timed_out ? " after waiting until the timeout" : "");
+           << cache.pending_count_for_testing() << " captures under way, "
+           << timer.Elapsed().InMilliseconds() << " ms into the wait"
+           << (timed_out ? ", which timed out" : "");
   }
 
  private:

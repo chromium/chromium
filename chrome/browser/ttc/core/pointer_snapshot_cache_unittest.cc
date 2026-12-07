@@ -258,6 +258,43 @@ TEST_F(PointerSnapshotCacheTest, ActivelyExpiresSnapshotsAfterMaxAge) {
   EXPECT_EQ(snapshots[0].word, "fresh");
 }
 
+TEST_F(PointerSnapshotCacheTest, SetMaxAgeForTestingChangesWhenEntriesExpire) {
+  // A snapshot that is already there when the age is set.
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  CompleteCapture(0);
+  cache_->SetMaxAgeForTesting(base::Seconds(60));
+
+  // A word detected afterwards, whose capture stays under way.
+  task_environment()->FastForwardBy(base::Seconds(10));
+  const base::TimeTicks t1 = base::TimeTicks::Now();
+  tracker_.RecordSample(t1, gfx::PointF(200, 200));
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t1);
+
+  // Both outlast the default of 20 s, and go 60 s after their words.
+  task_environment()->FastForwardBy(base::Seconds(49));
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 1u);
+  EXPECT_EQ(cache_->pending_count_for_testing(), 1u);
+  task_environment()->FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 0u);
+  EXPECT_EQ(cache_->pending_count_for_testing(), 1u);
+  task_environment()->FastForwardBy(base::Seconds(9));
+  EXPECT_EQ(cache_->pending_count_for_testing(), 1u);
+  task_environment()->FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+
+  // A shorter age drops what is past it at once.
+  const base::TimeTicks t2 = base::TimeTicks::Now();
+  tracker_.RecordSample(t2, gfx::PointF(300, 300));
+  cache_->OnWordDetected(/*slot_id=*/3, "these", t2);
+  CompleteCapture(2);
+  task_environment()->FastForwardBy(base::Seconds(25));
+  ASSERT_EQ(cache_->snapshot_count_for_testing(), 1u);
+  cache_->SetMaxAgeForTesting(base::Seconds(5));
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 0u);
+}
+
 TEST_F(PointerSnapshotCacheTest, ClearsOnTurnEndNavigationAndTabChange) {
   const base::TimeTicks t0 = base::TimeTicks::Now();
   tracker_.RecordSample(t0, gfx::PointF(100, 100));

@@ -135,6 +135,12 @@ class PointerSnapshotCache : public content::WebContentsObserver {
   size_t waiting_take_count_for_testing() const {
     return pending_take_callbacks_.size();
   }
+  // Makes entries expire `max_age` after their word instead of
+  // `Config::max_age`, from now on and for those already here. For tests that
+  // capture a real page and give the capture longer than `Config::max_age`. A
+  // shorter age can drop the last entry whose capture is under way, which
+  // answers waiting `TakeSnapshots()` callers before this returns.
+  void SetMaxAgeForTesting(base::TimeDelta max_age);
 
  private:
   // For CreateForTesting(). Leaves `capturer_` null.
@@ -173,7 +179,9 @@ class PointerSnapshotCache : public content::WebContentsObserver {
                           std::optional<actor::PointerSnapshot> snapshot);
 
   const raw_ref<const PointerTracker> pointer_tracker_;
-  const Config config_;
+  // Only `max_age` changes after construction, by `SetMaxAgeForTesting()`.
+  // `capturer_` has its own copy of `capture_timeout`.
+  Config config_;
   // Null in a cache made by CreateForTesting(). Declared before the callbacks
   // that are bound to it.
   std::unique_ptr<actor::PointerSnapshotCapturer> capturer_;
