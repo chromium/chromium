@@ -222,7 +222,8 @@ id<GREYMatcher> LocationViewEmpty();
 // Returns a matcher for Tools menu button.
 id<GREYMatcher> ToolsMenuButton();
 
-// Returns a matcher for the Tools menu button on the NTP.
+// Returns a matcher for the Tools menu button on the NTP, or the vertical
+// sidebar's in the iPhone Duo folded layout, where the NTP has none.
 id<GREYMatcher> ToolsMenuNTPButton();
 
 // Returns a matcher for the New Tab button, which can be long-pressed for a

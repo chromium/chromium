@@ -170,15 +170,10 @@ void MonitorUncommittedNavigationRequests(
   }
 }
 
-// Asserts that the toolbar Forward button is disabled (or hidden under Chrome
-// Next IA when the 5-button App Bar layout is disabled).
+// Asserts that the toolbar Forward button is disabled (or hidden when
+// `-isForwardButtonHiddenWhenDisabled`).
 void AssertForwardButtonDisabled() {
-  BOOL forwardButtonHiddenWhenDisabled =
-      [ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
-      (![ChromeEarlGrey isNextOldDesignEnabled] ||
-       ![ChromeEarlGrey isIPadIdiom]);
-  if (forwardButtonHiddenWhenDisabled) {
+  if ([ChromeEarlGrey isForwardButtonHiddenWhenDisabled]) {
     [[EarlGrey selectElementWithMatcher:ForwardButton()]
         assertWithMatcher:grey_notVisible()];
   } else {

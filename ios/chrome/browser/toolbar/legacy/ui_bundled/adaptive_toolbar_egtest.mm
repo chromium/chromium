@@ -620,10 +620,7 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
       assertWithMatcher:grey_interactable()];
 
   BOOL forwardButtonHiddenWhenDisabled =
-      [ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
-      (![ChromeEarlGrey isNextOldDesignEnabled] ||
-       ![ChromeEarlGrey isIPadIdiom]);
+      [ChromeEarlGrey isForwardButtonHiddenWhenDisabled];
 
   if (forwardButtonHiddenWhenDisabled) {
     [[EarlGrey selectElementWithMatcher:ForwardButton()]
@@ -773,6 +770,11 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
 
 // Verifies the existence and state of toolbar UI elements.
 - (void)testToolbarsUI {
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"The vertical sidebar has the toolbar buttons in "
+                           @"the iPhone Duo folded layout.");
+  }
   // Load a page to have the toolbar visible (hidden on NTP).
   [ChromeEarlGrey loadURL:GURL("chrome://version")];
 

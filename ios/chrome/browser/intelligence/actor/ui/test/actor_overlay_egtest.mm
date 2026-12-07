@@ -398,6 +398,10 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 // Test that on iPhone, toolbar buttons in the bottom toolbar (which are
 // outside the scrimmed content and primary toolbar areas) remain clickable.
 - (void)testOverlayAllowsSecondaryToolbarInteraction {
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"No App Bar in the iPhone Duo folded layout.");
+  }
   if ([ChromeEarlGrey isIPadIdiom]) {
     return;
   }
@@ -457,6 +461,10 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 // do not navigate while the active tab is actor-controlled, then re-enable once
 // inactive.
 - (void)testAppBarBackForwardDisabledDuringActuation {
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"No App Bar in the iPhone Duo folded layout.");
+  }
   if ([ChromeEarlGrey isRegularXRegularSizeClass]) {
     EARL_GREY_TEST_SKIPPED(
         @"Five-button app bar is only shown in compact size classes.");
@@ -768,6 +776,10 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 // border glow to the bottom of the screen as the portrait App Bar collapses,
 // and restores the App Bar inset when scrolling back up.
 - (void)testUserControlledGlowExpandsToBottomInFullscreen {
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"No App Bar in the iPhone Duo folded layout.");
+  }
   if ([ChromeEarlGrey isRegularXRegularSizeClass] ||
       [ChromeEarlGrey isCompactHeight]) {
     EARL_GREY_TEST_SKIPPED(

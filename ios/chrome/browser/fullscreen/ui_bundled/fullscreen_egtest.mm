@@ -383,6 +383,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // Tests that fullscreen timing histograms are logged as expected.
 - (void)testFullscreenTimingHistograms {
+  if ([ChromeEarlGrey isDuoFoldedLayout] &&
+      ![FullscreenAppInterface isFullscreenRefactoringEnabled]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"Legacy fullscreen doesn't reach the bottom of "
+                           @"the page in the iPhone Duo folded layout.");
+  }
   GREYAssertNil([MetricsAppInterface setupHistogramTester],
                 @"Failed to set up histogram tester.");
 
@@ -529,6 +535,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // Tests that scrolling to the bottom of the page twice triggers kBottomReached.
 - (void)testExitFullscreenOnBottomReached {
+  if ([ChromeEarlGrey isDuoFoldedLayout] &&
+      ![FullscreenAppInterface isFullscreenRefactoringEnabled]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"Legacy fullscreen doesn't reach the bottom of "
+                           @"the page in the iPhone Duo folded layout.");
+  }
   _responses["/tallpage"] =
       base::StringPrintf("<p style='height:%dem'>a</p><p>b</p>", kPageHeightEM);
 

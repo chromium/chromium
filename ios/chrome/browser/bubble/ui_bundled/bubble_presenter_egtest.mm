@@ -154,6 +154,11 @@ void ReloadFromOmnibox() {
 // Tests that the pull-to-refresh IPH is attempted when user taps the omnibox
 // to reload the same page, and disappears after the user navigates away.
 - (void)testPullToRefreshIPHAfterReloadFromOmniboxAndDisappearsAfterNavigation {
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"Back and forward are in the vertical sidebar in "
+                           @"the iPhone Duo folded layout.");
+  }
   [self relaunchWithIPHFeature:@"IPH_iOSPullToRefreshFeature"
                 safariSwitcher:YES];
   if ([ChromeEarlGrey isIPadIdiom]) {
@@ -281,6 +286,11 @@ void ReloadFromOmnibox() {
 // Tests that the swipe back/forward IPH is attempted on navigation, and
 // disappears when user leaves the page.
 - (void)testSwipeBackForwardIPHShowsOnNavigationAndHidesOnNavigation {
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"Back and forward are in the vertical sidebar in "
+                           @"the iPhone Duo folded layout.");
+  }
   [self relaunchWithIPHFeature:@"IPH_iOSSwipeBackForward" safariSwitcher:NO];
   [BaseEarlGreyTestCaseAppInterface disableFastAnimation];
 

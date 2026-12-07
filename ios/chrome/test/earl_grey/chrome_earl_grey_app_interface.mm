@@ -88,6 +88,7 @@
 #import "ios/chrome/browser/shared/ui/util/omnibox_util.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/sync/model/send_tab_to_self_sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/tips_notifications/model/utils.h"
@@ -1273,6 +1274,11 @@ void CollectContextMenuInteractions(
 
 + (BOOL)isDuoSimulator {
   return IsDuoSimulator();
+}
+
++ (BOOL)isDuoFoldedLayout {
+  UIWindow* window = [self keyWindow];
+  return window && IsDuoFoldedLayout(window.traitCollection);
 }
 
 + (BOOL)prepareForSimulatedDuoHingeAngle:(double)angleInDegrees {

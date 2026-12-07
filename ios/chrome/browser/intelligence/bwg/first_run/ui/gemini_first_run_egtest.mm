@@ -59,6 +59,13 @@ id<GREYMatcher> ConsentSecondaryButton() {
 // Matcher for the Gemini button.
 id<GREYMatcher> GeminiButton() {
   if ([ChromeEarlGrey isChromeNextEnabled]) {
+    if ([ChromeEarlGrey isDuoFoldedLayout]) {
+      // The vertical sidebar has the assistant button, with the toolbar's
+      // identifier, while the toolbar's own is hidden.
+      return grey_allOf(grey_accessibilityID(kToolbarAssistantButtonIdentifier),
+                        grey_accessibilityTrait(UIAccessibilityTraitButton),
+                        grey_sufficientlyVisible(), nil);
+    }
     if ([ChromeEarlGrey isIPadIdiom] && ![ChromeEarlGrey isCompactWidth]) {
       return grey_allOf(grey_accessibilityID(kToolbarAssistantButtonIdentifier),
                         grey_accessibilityTrait(UIAccessibilityTraitButton),

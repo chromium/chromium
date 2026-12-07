@@ -89,6 +89,10 @@
 // by the App Bar) in both landscape orientations when using an RTL language.
 // Regression test for crbug.com/535516021.
 - (void)testLandscapeBackButtonInRTL {
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
+    EARL_GREY_TEST_SKIPPED(@"No App Bar in the iPhone Duo folded layout.");
+  }
   if ([ChromeEarlGrey isIPadIdiom]) {
     EARL_GREY_TEST_SKIPPED(
         @"Side App Bar in landscape is only shown on iPhone.");
