@@ -25,3 +25,31 @@ source_set("logging") {
     "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "first_run_signin_logger_unittest.mm",
+    "fullscreen_signin_promo_logger_unittest.mm",
+    "user_signin_logger_unittest.mm",
+  ]
+  deps = [
+    ":logging",
+    "//base",
+    "//base/test:test_support",
+    "//components/metrics",
+    "//components/signin/public/base",
+    "//ios/chrome/browser/authentication/ui_bundled/signin:constants",
+    "//ios/chrome/browser/first_run/model",
+    "//ios/chrome/browser/shared/model/application_context",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/signin/model",
+    "//ios/chrome/browser/signin/model:fake_system_identity",
+    "//ios/chrome/browser/signin/model:fake_system_identity_manager",
+    "//ios/chrome/browser/signin/model:system_identity",
+    "//ios/chrome/test:test_support",
+    "//ios/web/public/test",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
+}
