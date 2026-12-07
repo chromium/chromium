@@ -81,7 +81,6 @@
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/request_debug_header_scope.h"
 #include "third_party/blink/renderer/core/inspector/worker_inspector_controller.h"
-#include "third_party/blink/renderer/core/inspector/worker_thread_debugger.h"
 #include "third_party/blink/renderer/core/loader/threadable_loader.h"
 #include "third_party/blink/renderer/core/loader/worker_resource_timing_notifier_impl.h"
 #include "third_party/blink/renderer/core/messaging/blink_transferable_message.h"
@@ -882,15 +881,6 @@ ServiceWorkerGlobalScope::CreateWorkerScriptCachedMetadataHandler(
       this, script_url, std::move(meta_data), std::move(encoding));
 }
 
-void ServiceWorkerGlobalScope::ExceptionThrown(
-    ErrorEvent* event,
-    SanitizeScriptErrors sanitize_script_errors) {
-  WorkerGlobalScope::ExceptionThrown(event, sanitize_script_errors);
-  if (WorkerThreadDebugger* debugger =
-          WorkerThreadDebugger::From(GetThread()->GetIsolate())) {
-    debugger->ExceptionThrown(GetThread(), event);
-  }
-}
 void ServiceWorkerGlobalScope::CountCacheStorageInstalledScript(
     uint64_t script_size,
     uint64_t script_metadata_size) {

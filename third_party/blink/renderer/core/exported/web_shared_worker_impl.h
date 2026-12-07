@@ -90,7 +90,6 @@ class CORE_EXPORT WebSharedWorkerImpl final : public WebSharedWorker {
                        const WebString& source_url,
                        int line_number,
                        int column_number,
-                       int exception_id,
                        bool is_eval_error);
   void DidFailToFetchClassicScript();
   void DidFailToFetchModuleScript();

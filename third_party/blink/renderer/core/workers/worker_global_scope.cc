@@ -254,14 +254,6 @@ const base::UnguessableToken& WorkerGlobalScope::GetDevToolsToken() const {
   return GetThread()->GetDevToolsWorkerToken();
 }
 
-void WorkerGlobalScope::ExceptionUnhandled(int exception_id) {
-  ErrorEvent* event = pending_error_events_.Take(exception_id);
-  DCHECK(event);
-  if (WorkerThreadDebugger* debugger =
-          WorkerThreadDebugger::From(GetThread()->GetIsolate()))
-    debugger->ExceptionThrown(thread_, event);
-}
-
 WorkerLocation* WorkerGlobalScope::location() const {
   if (!location_)
     location_ = MakeGarbageCollected<WorkerLocation>(Url());
@@ -1003,11 +995,12 @@ WorkerGlobalScope::WorkerGlobalScope(
 void WorkerGlobalScope::ExceptionThrown(
     ErrorEvent* event,
     SanitizeScriptErrors sanitize_script_errors) {
-  int next_id = ++last_pending_error_event_id_;
-  pending_error_events_.Set(next_id, event);
   ReportingProxy().ReportException(event->MessageForConsole(),
-                                   event->Location(), next_id,
-                                   sanitize_script_errors);
+                                   event->Location(), sanitize_script_errors);
+  if (WorkerThreadDebugger* debugger =
+          WorkerThreadDebugger::From(GetThread()->GetIsolate())) {
+    debugger->ExceptionThrown(GetThread(), event);
+  }
 }
 
 void WorkerGlobalScope::RemoveURLFromMemoryCache(const KURL& url) {
@@ -1080,7 +1073,6 @@ void WorkerGlobalScope::Trace(Visitor* visitor) const {
   visitor->Trace(location_);
   visitor->Trace(navigator_);
   visitor->Trace(system_clipboard_);
-  visitor->Trace(pending_error_events_);
   visitor->Trace(font_selector_);
   visitor->Trace(trusted_types_);
   visitor->Trace(worker_script_);
