@@ -1360,6 +1360,16 @@ TextControlElement* EnclosingTextControl(const Node* container) {
              : nullptr;
 }
 
+bool IsInTextControlInnerEditor(const Node& node) {
+  const TextControlElement* text_control = EnclosingTextControl(&node);
+  if (!text_control) {
+    return false;
+  }
+  const Element* inner_editor = text_control->InnerEditorElement();
+  return inner_editor &&
+         (&node == inner_editor || node.IsDescendantOf(inner_editor));
+}
+
 String TextControlElement::DirectionForFormData() const {
   for (const HTMLElement* element = this; element;
        element = Traversal<HTMLElement>::FirstAncestor(*element)) {

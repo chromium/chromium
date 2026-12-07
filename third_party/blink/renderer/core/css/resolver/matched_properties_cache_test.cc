@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/style_image.h"
@@ -83,13 +84,14 @@ class MatchedPropertiesCacheTestCache {
       const ComputedStyle& parent_style,
       const ComputedStyle* originating_element_style = nullptr,
       const StyleRecalcContext* style_recalc_context = nullptr,
-      PseudoId pseudo_id = kPseudoIdNone) {
+      PseudoId pseudo_id = kPseudoIdNone,
+      Element* element = nullptr) {
     StyleRequest style_request(&parent_style);
     style_request.pseudo_id = pseudo_id;
     style_request.originating_element_style = originating_element_style;
     style_request.layout_parent_override = &parent_style;
-    StyleResolverState state(document_, *document_.body(), style_recalc_context,
-                             style_request);
+    StyleResolverState state(document_, element ? *element : *document_.body(),
+                             style_recalc_context, style_request);
     state.CreateNewClonedStyle(style);
     return cache_.Find(key.InnerKey(), {ElementType::kHTMLBodyElement},
                        PseudoId::kPseudoIdNone, state);
@@ -502,6 +504,63 @@ TEST_F(MatchedPropertiesCacheTest, LocalMaskImageCacheability) {
       is_cacheable("light-dark(url(#m), url(https://example.com/mask.png))"));
   EXPECT_TRUE(is_cacheable(
       "light-dark(url(#m), url(https://example.com/mask.png))", /*dark=*/true));
+}
+
+TEST_F(MatchedPropertiesCacheTest, UserAgentShadowUserModifyCacheIsolation) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="host"></div>
+    <div id="light_after" style="-webkit-user-modify: read-write"></div>
+    <div id="light_before" style="-webkit-user-modify: read-write; color: green"></div>
+    <div id="host2"></div>
+  )HTML");
+
+  auto* host = GetElementById("host");
+  auto* ua_div = MakeGarbageCollected<HTMLDivElement>(GetDocument());
+  ua_div->setAttribute(html_names::kStyleAttr,
+                       AtomicString("-webkit-user-modify: read-write"));
+  host->EnsureUserAgentShadowRoot().AppendChild(ua_div);
+
+  auto* host2 = GetElementById("host2");
+  auto* ua_div2 = MakeGarbageCollected<HTMLDivElement>(GetDocument());
+  ua_div2->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("-webkit-user-modify: read-write; color: green"));
+  host2->EnsureUserAgentShadowRoot().AppendChild(ua_div2);
+
+  // Direct MPC lookup checks: a style-adjusted read-write entry must not hit
+  // for a UA shadow element, while a read-only entry still hits.
+  TestCache cache(GetDocument());
+  TestKey rw_key("-webkit-user-modify: read-write", 1, GetDocument());
+  TestKey ro_key("color: blue", 2, GetDocument());
+
+  auto rw_builder = CreateStyleBuilder();
+  rw_builder.SetUserModify(EUserModify::kReadWrite);
+  const auto* rw_style = rw_builder.TakeStyle();
+  const auto& parent = InitialStyle();
+
+  cache.Add(rw_key, *rw_style, parent);
+  cache.Add(ro_key, InitialStyle(), parent);
+
+  EXPECT_TRUE(cache.Find(rw_key, *rw_style, parent));
+  EXPECT_FALSE(cache.Find(rw_key, *rw_style, parent, nullptr, nullptr,
+                          kPseudoIdNone, ua_div));
+  EXPECT_TRUE(cache.Find(ro_key, InitialStyle(), parent, nullptr, nullptr,
+                         kPseudoIdNone, ua_div));
+
+  // End-to-end style resolution in both orderings (UA-before-light and
+  // light-before-UA): UA shadow elements without ShadowPseudoId must resolve
+  // to kReadOnly without poisoning light-DOM elements with matching styles.
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(EUserModify::kReadOnly,
+            ua_div->GetComputedStyle()->UsedUserModify());
+  EXPECT_EQ(
+      EUserModify::kReadWrite,
+      GetElementById("light_after")->GetComputedStyle()->UsedUserModify());
+  EXPECT_EQ(
+      EUserModify::kReadWrite,
+      GetElementById("light_before")->GetComputedStyle()->UsedUserModify());
+  EXPECT_EQ(EUserModify::kReadOnly,
+            ua_div2->GetComputedStyle()->UsedUserModify());
 }
 
 }  // namespace blink

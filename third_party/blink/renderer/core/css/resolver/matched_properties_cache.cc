@@ -228,6 +228,16 @@ MatchedPropertiesCache::FindResult MatchedPropertiesCache::Find(
       // UserModify() is the initial value.
       continue;
     }
+    if (entry.HasRunStyleAdjuster() &&
+        entry.computed_style->UserModify() !=
+            ComputedStyleInitialValues::InitialUserModify() &&
+        style_resolver_state.GetElement().IsInUserAgentShadowRoot()) {
+      // Elements in a user-agent shadow root force UserModify() to kReadOnly
+      // outside a text control's inner editor in StyleAdjuster. Do not reuse a
+      // style-adjusted cache entry with non-initial UserModify() for a UA
+      // shadow element.
+      continue;
+    }
     if (entry.parent_computed_style->IsEnsuredInDisplayNone() &&
         !style_resolver_state.ParentStyle()->IsEnsuredInDisplayNone()) {
       // If we cached a ComputedStyle in a display:none subtree, we would not
@@ -426,6 +436,10 @@ bool MatchedPropertiesCache::IsCacheable(const StyleResolverState& state) {
        (!state.GetElement().IsPseudoElement() &&
         state.GetElement().AssignedSlot())) &&
       state.StyleBuilder().UserModify() != parent_style.UserModify()) {
+    return false;
+  }
+
+  if (state.HadUAShadowUserModifyClamped()) {
     return false;
   }
 

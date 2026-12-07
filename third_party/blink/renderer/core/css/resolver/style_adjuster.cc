@@ -421,13 +421,29 @@ static bool StopPropagateTextDecorations(const ComputedStyleBuilder& builder,
 }
 
 void StyleAdjuster::AdjustStyleForEditing(ComputedStyleBuilder& builder,
-                                          Element* element) {
+                                          Element* element,
+                                          StyleResolverState* state) {
   if (element && element->editContext()) {
     // If an element is associated with an EditContext, it should
     // become editable and should have -webkit-user-modify set to
     // read-write. This overrides any other values that have been
     // specified for contenteditable or -webkit-user-modify on that element.
     builder.SetUserModify(EUserModify::kReadWrite);
+  }
+
+  // Elements inside a user-agent shadow root must not be editable unless they
+  // are (or are inside) a TextControlElement's inner editor. Otherwise, author
+  // CSS setting `-webkit-user-modify` on author-stylable UA shadow
+  // pseudo-elements (such as `details::details-content` or
+  // `select::picker(select)`) can turn internal UA shadow elements into
+  // focusable editing hosts and leak the closed UA ShadowRoot.
+  if (element && builder.UserModify() != EUserModify::kReadOnly &&
+      element->IsInUserAgentShadowRoot() &&
+      !IsInTextControlInnerEditor(*element)) {
+    builder.SetUserModify(EUserModify::kReadOnly);
+    if (state) {
+      state->SetHadUAShadowUserModifyClamped();
+    }
   }
 
   if (builder.UserModify() != EUserModify::kReadWritePlaintextOnly) {
@@ -1368,7 +1384,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
     AdjustSliderContainerStyle(*element, builder);
   }
 
-  AdjustStyleForEditing(builder, element);
+  AdjustStyleForEditing(builder, element, &state);
 
   if (IsA<MathMLElement>(element)) {
     if (builder.Display() == EDisplay::kContents) {

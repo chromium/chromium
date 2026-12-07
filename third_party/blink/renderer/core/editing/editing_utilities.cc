@@ -229,6 +229,12 @@ static bool HasEditableLevel(const Node& node, EditableLevel editable_level) {
   if (node.IsPseudoElement())
     return false;
 
+  // Nodes inside a user-agent shadow root must not be editable unless they are
+  // (or are inside) a TextControlElement's inner editor.
+  if (node.IsInUserAgentShadowRoot() && !IsInTextControlInnerEditor(node)) {
+    return false;
+  }
+
   // Ideally we'd call DCHECK(!needsStyleRecalc()) here, but
   // ContainerNode::setFocus() calls setNeedsStyleRecalc(), so the assertion
   // would fire in the middle of Document::setFocusedNode().

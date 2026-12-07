@@ -291,6 +291,13 @@ class CORE_EXPORT StyleResolverState {
     return has_unsupported_guaranteed_invalid_;
   }
 
+  void SetHadUAShadowUserModifyClamped() {
+    had_ua_shadow_user_modify_clamped_ = true;
+  }
+  bool HadUAShadowUserModifyClamped() const {
+    return had_ua_shadow_user_modify_clamped_;
+  }
+
   // The element to start the search from, when looking for a CQ size container.
   Element* NearestSizeContainer() const {
     return style_recalc_context_ ? style_recalc_context_->size_container
@@ -416,6 +423,12 @@ class CORE_EXPORT StyleResolverState {
   // Tried to apply a guaranteed-invalid value to a custom property that doesn't
   // support it.
   bool has_unsupported_guaranteed_invalid_ = false;
+
+  // True if StyleAdjuster clamped UserModify to kReadOnly for an element in a
+  // user-agent shadow root. Such styles must not be cached in the
+  // MatchedPropertiesCache, since they would mismatch non-UA elements with the
+  // same matched properties.
+  bool had_ua_shadow_user_modify_clamped_ = false;
 };
 
 }  // namespace blink

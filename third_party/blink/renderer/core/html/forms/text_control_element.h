@@ -496,6 +496,11 @@ TextControlElement* EnclosingTextControl(const Position&);
 TextControlElement* EnclosingTextControl(const PositionInFlatTree&);
 CORE_EXPORT TextControlElement* EnclosingTextControl(const Node*);
 
+// Returns true if |node| is a TextControlElement's inner editor element or a
+// descendant of it (the only nodes inside a user-agent shadow root that are
+// permitted to be editable).
+CORE_EXPORT bool IsInTextControlInnerEditor(const Node&);
+
 }  // namespace blink
 
 #endif  // THIRD_PARTY_BLINK_RENDERER_CORE_HTML_FORMS_TEXT_CONTROL_ELEMENT_H_
