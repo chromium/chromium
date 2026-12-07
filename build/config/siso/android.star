@@ -333,6 +333,15 @@ def __step_config(ctx, step_config):
             ],
             "remote_command": platform.remote_python_bin,
         },
+        {
+            "name": "android/lint",
+            "command_prefix": platform.python_bin + " obj/build/android/lint.pyz",
+            "remote": False,
+            # --mode=analyze-app and --mode=analyze-library write partial XMLs
+            # into an undeclared --lint-gen-dir and touch only an empty .stamp
+            # output that --mode=report depends on.
+            "restat_content": False,
+        },
     ])
     return step_config
 
