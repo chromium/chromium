@@ -365,7 +365,7 @@ export class ContextualActionMenuElement extends
 
   close() {
     this.unboundedOpenRequestId_++;
-    this.$.menu.close();
+    this.$.menu.close(!this.isConnected);
   }
 
   private onWindowBlur_ = this.close.bind(this);
@@ -384,8 +384,7 @@ export class ContextualActionMenuElement extends
     }
     const height = rect.height;
 
-    if (this.unboundedMenuEnabled &&
-        this.$.menu.getDialog().hasAttribute('unbounded')) {
+    if (this.isUnboundedDialog_()) {
       // Unbounded menus use CSS anchor positioning; do not stamp JS inline
       // coordinates via positionDialog_().
       if (this.shareTabsFlyoutOpen) {
@@ -620,6 +619,9 @@ export class ContextualActionMenuElement extends
       this.reposition_();
     });
     this.layoutResizeObserver_.observe(document.body);
+    if (this.isUnboundedDialog_()) {
+      this.layoutResizeObserver_.observe(this.$.menu.getDialog());
+    }
 
     if (this.contextManagementInComposeboxEnabled) {
       this.updateSharingTabsText_();
@@ -1208,6 +1210,11 @@ export class ContextualActionMenuElement extends
     }
   }
 
+  private isUnboundedDialog_(): boolean {
+    return this.unboundedMenuEnabled &&
+        this.$.menu.getDialog().hasAttribute('unbounded');
+  }
+
   private updateFlyoutPosition_() {
     this.updateComplete.then(() => {
       const trigger =
@@ -1285,13 +1292,20 @@ export class ContextualActionMenuElement extends
       let flyoutIndent = 0;
       if (this.shareTabsFlyoutPosition_ === 'bottom') {
         const rtl = getComputedStyle(this).direction === 'rtl';
+        const isUnbounded = this.isUnboundedDialog_();
         if (rtl) {
-          const maxRight = triggerRect.right - flyoutWidth - VIEWPORT_BUFFER_PX;
+          const rightAnchor = isUnbounded ?
+              (window.screenX + triggerRect.right - availLeft) :
+              triggerRect.right;
+          const maxRight = rightAnchor - flyoutWidth - VIEWPORT_BUFFER_PX;
           flyoutIndent =
               Math.max(0, Math.min(SHARE_TABS_FLYOUT_INDENT_PX, maxRight));
         } else {
-          const maxLeft = viewportWidth - triggerRect.left - flyoutWidth -
-              VIEWPORT_BUFFER_PX;
+          const availableRight = isUnbounded ?
+              (availLeft + window.screen.availWidth -
+               (window.screenX + triggerRect.left)) :
+              (viewportWidth - triggerRect.left);
+          const maxLeft = availableRight - flyoutWidth - VIEWPORT_BUFFER_PX;
           flyoutIndent =
               Math.max(0, Math.min(SHARE_TABS_FLYOUT_INDENT_PX, maxLeft));
         }

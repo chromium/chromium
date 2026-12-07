@@ -38,6 +38,7 @@ import type {UnguessableToken} from '//resources/mojo/mojo/public/mojom/base/ung
 import {getCss} from './composebox.css.js';
 import {getHtml} from './composebox.html.js';
 import {browserProxyFactory} from './omnibox_everywhere.mojom-webui.js';
+import {installContextMenuToggleCloseListeners, PostMenuHoverSuppressor} from './unbounded_menu_utils.js';
 
 export interface OmniboxEverywhereComposeboxElement {
   $: {
@@ -79,10 +80,12 @@ export class OmniboxEverywhereComposeboxElement extends
       isScreenshotMenuOpen: {
         type: Boolean,
         reflect: true,
+        attribute: 'is-screenshot-menu-open',
       },
       isContextMenuOpen: {
         type: Boolean,
         reflect: true,
+        attribute: 'is-context-menu-open',
       },
       isPendingContextUpload: {
         type: Boolean,
@@ -185,6 +188,7 @@ export class OmniboxEverywhereComposeboxElement extends
     this.hideHelpBubble('kOmniboxEverywhereLensButtonElementId');
     const anchor = e.currentTarget as HTMLElement;
     if (this.omniboxEverywhereUnboundedEnabled) {
+      this.closeContextMenu_();
       const menu = this.getScreenshotMenu_();
       if (!menu) {
         return;
@@ -227,6 +231,7 @@ export class OmniboxEverywhereComposeboxElement extends
     this.isContextMenuOpen = true;
     this.showDropdown = this.computeShowDropdown();
     if (this.omniboxEverywhereUnboundedEnabled) {
+      this.closeScreenshotMenu_();
       return;
     }
     const rect = e?.detail?.anchorRect ||
@@ -242,6 +247,7 @@ export class OmniboxEverywhereComposeboxElement extends
   }
 
   private prepareForContextUpload_() {
+    this.hoverSuppressor_.activate();
     this.closeContextMenu_();
     this.closeScreenshotMenu_();
     this.isPendingContextUpload = true;
@@ -249,6 +255,9 @@ export class OmniboxEverywhereComposeboxElement extends
   }
 
   protected onScreenshotMenuClose_() {
+    if (this.omniboxEverywhereUnboundedEnabled && this.isScreenshotMenuOpen) {
+      this.hoverSuppressor_.activate();
+    }
     this.isScreenshotMenuOpen = false;
     this.showDropdown = this.computeShowDropdown();
   }
@@ -314,6 +323,10 @@ export class OmniboxEverywhereComposeboxElement extends
     this.isScreenshotMenuOpen = false;
   }
 
+  // Close menus and collapse the dropdown immediately;
+  // `OmniboxEverywhereFileSelector` defers presenting the native picker until
+  // Blink finishes tearing down the unbounded popup window
+  // (`DidPresentFrameAfterDismissal()`).
   protected onOpenImageUpload_(e: Event) {
     this.onOpenImageUpload();
     if (this.omniboxEverywhereUnboundedEnabled) {
@@ -348,6 +361,7 @@ export class OmniboxEverywhereComposeboxElement extends
       this.showDropdown = this.computeShowDropdown();
     }
   };
+  private hoverSuppressor_ = new PostMenuHoverSuppressor(this);
 
   constructor() {
     super();
@@ -387,6 +401,7 @@ export class OmniboxEverywhereComposeboxElement extends
       this.isContextMenuOpen = false;
       this.isScreenshotMenuOpen = false;
     }
+    this.hoverSuppressor_.clear();
     this.cancelGlowAnimation_();
   }
 
@@ -405,6 +420,13 @@ export class OmniboxEverywhereComposeboxElement extends
       const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
       this.applyContextButtonBackground =
           this.webuiOmniboxSimplificationEnabled_ && !inToolMode;
+    }
+    if (this.omniboxEverywhereUnboundedEnabled &&
+        ((changedProperties.get('isContextMenuOpen') &&
+          !this.isContextMenuOpen) ||
+         (changedProperties.get('isScreenshotMenuOpen') &&
+          !this.isScreenshotMenuOpen))) {
+      this.hoverSuppressor_.activate();
     }
 
     if (changedProperties.has('isPendingContextUpload')) {
@@ -433,6 +455,12 @@ export class OmniboxEverywhereComposeboxElement extends
             },
           });
     }
+    installContextMenuToggleCloseListeners(
+        this.shadowRoot, () => this.omniboxEverywhereUnboundedEnabled,
+        () => this.getContextEntrypointElement() as
+                ContextualEntrypointAndMenuElement |
+            null,
+        () => this.isContextMenuOpen, () => this.closeContextMenu_());
   }
 
   override getActiveElement(): Element|null {
@@ -481,6 +509,11 @@ export class OmniboxEverywhereComposeboxElement extends
   override computeShowDropdown(): boolean {
     if (this.isPendingContextUpload) {
       return false;
+    }
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      // Unbounded menus render in an external popup window, so opening them
+      // does not need to expand the Composebox dropdown.
+      return super.computeShowDropdown();
     }
     return this.isContextMenuOpen || this.isScreenshotMenuOpen ||
         super.computeShowDropdown();
