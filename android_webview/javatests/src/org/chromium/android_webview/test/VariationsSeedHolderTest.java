@@ -375,23 +375,22 @@ public class VariationsSeedHolderTest {
     }
 
     // Test that updateSeed() saves the seed to the service's internal storage
-    // with the entropy sources, so SafeMode clients querying the seed will stay
+    // with the low entropy source, so SafeMode clients querying the seed will stay
     // synchronized.
     @Test
     @MediumTest
+    @SuppressWarnings("deprecation") // Checks that the deprecated field is not written.
     public void testUpdateSeed_HasEntropy() throws IOException, TimeoutException {
         TestHolder holder = new TestHolder();
         int expectedLowEntropy = AwEntropyState.getLowEntropySource();
         Assert.assertTrue(expectedLowEntropy >= 0);
-        String expectedLimitedEntropy = AwEntropyState.getLimitedEntropyRandomizationSource();
-        Assert.assertNotNull(expectedLimitedEntropy);
+        Assert.assertNotNull(AwEntropyState.getLimitedEntropyRandomizationSource());
         holder.updateSeedBlocking(VariationsTestUtils.createMockSeed());
 
         File internalSeedFile = VariationsUtils.getSeedFile();
         Assert.assertTrue("Internal seed file should exist", internalSeedFile.exists());
         AwVariationsSeed readProto = VariationsTestUtils.readProtoFromFile(internalSeedFile);
 
-        // The internal file should have the entropy sources.
         Assert.assertTrue(
                 "Internal seed file should contain low entropy source",
                 readProto.hasLowEntropySource());
@@ -399,25 +398,21 @@ public class VariationsSeedHolderTest {
                 "Internal seed file has wrong low entropy source",
                 expectedLowEntropy,
                 readProto.getLowEntropySource());
-        Assert.assertTrue(
-                "Internal seed file should contain limited entropy source",
+        Assert.assertFalse(
+                "Internal seed file should not contain limited entropy source",
                 readProto.hasLimitedEntropyRandomizationSource());
-        Assert.assertEquals(
-                "Internal seed file has wrong limited entropy source",
-                expectedLimitedEntropy,
-                readProto.getLimitedEntropyRandomizationSource());
     }
 
-    // Test that writeSeedIfNewer() serves the seed to the app with the entropy
-    // sources included.
+    // Test that writeSeedIfNewer() serves the seed to the app with the low entropy
+    // source included.
     @Test
     @MediumTest
+    @SuppressWarnings("deprecation") // Checks that the deprecated field is not written.
     public void testWriteSeed_HasEntropy() throws IOException, TimeoutException {
         TestHolder holder = new TestHolder();
         int expectedLowEntropy = AwEntropyState.getLowEntropySource();
         Assert.assertTrue(expectedLowEntropy >= 0);
-        String expectedLimitedEntropy = AwEntropyState.getLimitedEntropyRandomizationSource();
-        Assert.assertNotNull(expectedLimitedEntropy);
+        Assert.assertNotNull(AwEntropyState.getLimitedEntropyRandomizationSource());
         holder.updateSeedBlocking(VariationsTestUtils.createMockSeed());
 
         File appSeedFile = null;
@@ -426,16 +421,14 @@ public class VariationsSeedHolderTest {
 
             holder.writeSeedIfNewerBlocking(appSeedFile, Long.MIN_VALUE);
 
-            // The file written for the app should have the entropy sources.
             AwVariationsSeed readProto = VariationsTestUtils.readProtoFromFile(appSeedFile);
             Assert.assertEquals(
                     "App seed file has wrong low entropy source",
                     expectedLowEntropy,
                     readProto.getLowEntropySource());
-            Assert.assertEquals(
-                    "App seed file has wrong limited entropy source",
-                    expectedLimitedEntropy,
-                    readProto.getLimitedEntropyRandomizationSource());
+            Assert.assertFalse(
+                    "App seed file should not contain limited entropy source",
+                    readProto.hasLimitedEntropyRandomizationSource());
         } finally {
             if (appSeedFile != null) appSeedFile.delete();
         }

@@ -41,11 +41,8 @@ public class VariationsSeedHolder {
     private static void writeSeedWithoutClosing(SeedInfo seed, ParcelFileDescriptor destination) {
         // writeSeed() will close "out", but closing "out" will not close "destination".
         FileOutputStream out = new FileOutputStream(destination.getFileDescriptor());
-        VariationsUtils.writeSeed(
-                out,
-                seed,
-                AwEntropyState.getLowEntropySource(),
-                AwEntropyState.getLimitedEntropyRandomizationSource());
+        // The limited entropy randomization source is intentionally not sent to apps.
+        VariationsUtils.writeSeed(out, seed, AwEntropyState.getLowEntropySource());
     }
 
     // Use mSeedHandler to send tasks to mSeedThread.
@@ -129,13 +126,13 @@ public class VariationsSeedHolder {
                 }
                 // SafeModeVariationsSeedContentProvider serves this seed file directly to apps
                 // during FastVariationsSeed SafeMode without going through SeedWriter. Therefore,
-                // the device-level entropy sources must be persisted here so SafeMode clients
-                // stay synchronized.
+                // the device-level low entropy source must be persisted here so SafeMode clients
+                // stay synchronized. The limited entropy randomization source is intentionally
+                // not sent to apps.
                 if (!VariationsUtils.writeSeed(
                         out,
                         VariationsSeedHolder.this.mSeed,
-                        AwEntropyState.getLowEntropySource(),
-                        AwEntropyState.getLimitedEntropyRandomizationSource())) {
+                        AwEntropyState.getLowEntropySource())) {
                     Log.e(TAG, "Failed to write seed file " + newSeedFile + " for update");
                     return;
                 }

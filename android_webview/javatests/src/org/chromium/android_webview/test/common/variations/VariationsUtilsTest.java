@@ -46,20 +46,20 @@ public class VariationsUtilsTest {
         }
     }
 
-    // Test writing a seed when entropy sources ARE available.
-    // The resulting file should contain the entropy sources.
+    // Test writing a seed when the low entropy source IS available.
+    // The resulting file should contain the low entropy source.
     @Test
     @MediumTest
+    @SuppressWarnings("deprecation") // Checks that the deprecated field is not written.
     public void testWriteSeedWithEntropy() throws IOException {
         File file = null;
         try {
             file = File.createTempFile("seed", null, null);
             SeedInfo mockSeed = VariationsTestUtils.createMockSeed();
             int testEntropy = 123;
-            String testLimitedEntropy = "0123456789ABCDEF0123456789ABCDEF";
 
             try (FileOutputStream out = new FileOutputStream(file)) {
-                VariationsUtils.writeSeed(out, mockSeed, testEntropy, testLimitedEntropy);
+                VariationsUtils.writeSeed(out, mockSeed, testEntropy);
             }
 
             AwVariationsSeed readProto = VariationsTestUtils.readProtoFromFile(file);
@@ -67,22 +67,19 @@ public class VariationsUtilsTest {
                     "Seed should have low entropy source", readProto.hasLowEntropySource());
             Assert.assertEquals(
                     "Entropy source mismatch", testEntropy, readProto.getLowEntropySource());
-            Assert.assertTrue(
-                    "Seed should have limited entropy source",
+            Assert.assertFalse(
+                    "Seed should not have limited entropy source",
                     readProto.hasLimitedEntropyRandomizationSource());
-            Assert.assertEquals(
-                    "Limited entropy source mismatch",
-                    testLimitedEntropy,
-                    readProto.getLimitedEntropyRandomizationSource());
         } finally {
             if (file != null) file.delete();
         }
     }
 
-    // Test writing a seed when entropy sources are NOT available.
-    // The resulting file should not contain the entropy sources.
+    // Test writing a seed when the low entropy source is NOT available.
+    // The resulting file should not contain any entropy sources.
     @Test
     @MediumTest
+    @SuppressWarnings("deprecation") // Checks that the deprecated field is not written.
     public void testWriteSeedWithoutEntropy() throws IOException {
         File file = null;
         try {
@@ -90,11 +87,7 @@ public class VariationsUtilsTest {
             SeedInfo mockSeed = VariationsTestUtils.createMockSeed();
 
             try (FileOutputStream out = new FileOutputStream(file)) {
-                VariationsUtils.writeSeed(
-                        out,
-                        mockSeed,
-                        /* lowEntropySource= */ -1,
-                        /* limitedEntropyRandomizationSource= */ null);
+                VariationsUtils.writeSeed(out, mockSeed, /* lowEntropySource= */ -1);
             }
 
             // Verify the file does NOT contain the entropy sources.

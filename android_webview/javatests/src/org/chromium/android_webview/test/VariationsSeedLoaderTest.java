@@ -398,12 +398,15 @@ public class VariationsSeedLoaderTest extends AwParameterizedTest {
     // Verifies that native code can still parse the old format.
     @Test
     @MediumTest
+    @SuppressWarnings("deprecation") // Writes a legacy limited entropy randomization source.
     public void testHaveFreshNewFormatSeed() throws Exception {
         try {
             File oldFile = VariationsUtils.getSeedFile();
             Assert.assertTrue("Seed file already exists", oldFile.createNewFile());
 
-            // Write a seed with the new format, including entropy sources.
+            // Write a seed with the new format, including entropy sources. The limited entropy
+            // randomization source is no longer written, but seed files may still contain a
+            // legacy one.
             SeedInfo mockSeed = VariationsTestUtils.createMockSeed();
             final int lowEntropySource = 123;
             final String limitedEntropyRandomizationSource = "0123456789ABCDEF0123456789ABCDEF";

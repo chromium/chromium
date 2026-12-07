@@ -5,6 +5,7 @@
 package org.chromium.android_webview.services;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -26,10 +27,15 @@ public class AwEntropyState {
     private AwEntropyState() {} // private constructor to prevent instantiation
 
     private static final String TAG = "AwEntropyState";
-    private static final String PREFS_FILE_NAME = "AwEntropyPrefs";
+    @VisibleForTesting public static final String PREFS_FILE_NAME = "AwEntropyPrefs";
     private static final String WEBVIEW_LOW_ENTROPY_SOURCE = "webview_low_entropy_source";
-    private static final String WEBVIEW_LIMITED_ENTROPY_RANDOMIZATION_SOURCE =
+
+    @VisibleForTesting
+    public static final String LEGACY_WEBVIEW_LIMITED_ENTROPY_RANDOMIZATION_SOURCE =
             "webview_limited_entropy_randomization_source";
+
+    private static final String WEBVIEW_LIMITED_ENTROPY_RANDOMIZATION_SOURCE =
+            "webview_limited_entropy_randomization_source_v2";
 
     /**
      * Reads the low entropy source from SharedPreferences.
@@ -82,6 +88,7 @@ public class AwEntropyState {
                 .getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .remove(WEBVIEW_LOW_ENTROPY_SOURCE)
+                .remove(LEGACY_WEBVIEW_LIMITED_ENTROPY_RANDOMIZATION_SOURCE)
                 .remove(WEBVIEW_LIMITED_ENTROPY_RANDOMIZATION_SOURCE)
                 .apply();
     }
@@ -100,10 +107,18 @@ public class AwEntropyState {
 
     /**
      * Ensures the limited entropy randomization source has been generated and stored. If it doesn't
-     * exist, a new value is generated and written to SharedPreferences. This function should only
-     * be called from the non-embedded WebView.
+     * exist, a new value is generated and written to SharedPreferences. Any legacy value is deleted
+     * rather than reused. This function should only be called from the non-embedded WebView.
      */
     public static void ensureLimitedEntropyRandomizationSourceInitialized() {
+        SharedPreferences prefs =
+                ContextUtils.getApplicationContext()
+                        .getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE);
+        // TODO(crbug.com/592248356): Stop checking for the legacy value once legacy values are
+        // unlikely to remain on devices.
+        if (prefs.contains(LEGACY_WEBVIEW_LIMITED_ENTROPY_RANDOMIZATION_SOURCE)) {
+            prefs.edit().remove(LEGACY_WEBVIEW_LIMITED_ENTROPY_RANDOMIZATION_SOURCE).apply();
+        }
         if (getLimitedEntropyRandomizationSource() == null) {
             setLimitedEntropyRandomizationSource(LimitedEntropyRandomizationSource.generateValue());
         }
