@@ -34,6 +34,7 @@ extern const base::FeatureParam<std::string>
 extern const base::FeatureParam<std::string> kVideoUrlOnPrompt;
 #endif  // BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kEnablePixInCct);
+BASE_DECLARE_FEATURE(kEnablePixPayflowInGmsCore);
 BASE_DECLARE_FEATURE(kEnablePixPaymentsInLandscapeMode);
 #if BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kEwalletPayments);

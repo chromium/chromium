@@ -4496,6 +4496,11 @@
     "expiry_milestone": 160
   },
   {
+    "name": "enable-pix-payflow-in-gmscore",
+    "owners": [ "longsheng@google.com", "payments-autofill-team@google.com" ],
+    "expiry_milestone": 166
+  },
+  {
     "name": "enable-pix-payments-in-landscape-mode",
     "owners": [ "siashah@google.com", "chrome-payments-eng@google.com", "payments-autofill-team@google.com" ],
     "expiry_milestone": 160

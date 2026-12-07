@@ -2230,6 +2230,12 @@ inline constexpr char kEnablePixInCctName[] =
 inline constexpr char kEnablePixInCctDescription[] =
     "When enabled, Pix codes will be detected in Chrome custom tabs.";
 
+inline constexpr char kEnablePixPayflowInGmsCoreName[] =
+    "Enable Pix payflow in GMSCore";
+inline constexpr char kEnablePixPayflowInGmsCoreDescription[] =
+    "When enabled, Chrome delegates the Pix payment flow to the GMSCore Pay "
+    "module.";
+
 inline constexpr char kEnablePixPaymentsInLandscapeModeName[] =
     "Enable Pix payments in landscape mode";
 inline constexpr char kEnablePixPaymentsInLandscapeModeDescription[] =
