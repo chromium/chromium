@@ -6630,6 +6630,13 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 
 如果您停用此政策，系统会停用二维码生成器功能。</translation>
 <translation id="5170018694841697392">不强制在 Google 搜索中使用安全搜索功能</translation>
+<translation id="5171392554778260359">此政策让管理员能够配置 <ph name="PRODUCT_NAME" /> 主题的颜色。输入的字符串应是有效的十六进制颜色码字符串，采用“#RRGGBB”格式。
+
+      将此政策设为有效的十六进制颜色码后，系统便会自动生成基于该颜色的主题，并将其应用于浏览器。用户将无法更改由此政策设定的主题。
+
+      若不设置此政策，用户便可根据个人喜好自由更改浏览器的主题。
+
+      注意：在 Android 设备上，此政策只有在浏览器重启后才会生效。</translation>
 <translation id="5172109919208094208">此政策列出了用户可在地址栏中使用快捷字词迅速搜索的网站。用户只需在地址栏中输入快捷字词或 @快捷字词（例如 @work），然后按空格键或 Tab 键，即可发起搜索。
 
 对于每个网站，都必须填写以下字段：<ph name="NAME_SITE_SEARCH_SETTINGS_FIELD" />、<ph name="SHORTCUT_SITE_SEARCH_SETTINGS_FIELD" /> 和 <ph name="URL_SITE_SEARCH_SETTINGS_FIELD" />。
