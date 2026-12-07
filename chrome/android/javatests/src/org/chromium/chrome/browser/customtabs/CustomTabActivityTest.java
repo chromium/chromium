@@ -54,10 +54,8 @@ import android.provider.Browser;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewParent;
 import android.view.WindowManager;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.RemoteViews;
 import android.widget.TextView;
@@ -118,6 +116,7 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
@@ -132,7 +131,6 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.browserservices.verification.ChromeOriginVerifier;
-import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.compositor.layouts.Layout;
 import org.chromium.chrome.browser.contextmenu.ContextMenuCoordinator;
 import org.chromium.chrome.browser.customtabs.CustomTabActivityLifecycleUmaTracker.ClientIdentifierType;
@@ -182,7 +180,6 @@ import org.chromium.chrome.test.transit.page.CctPageStation;
 import org.chromium.chrome.test.transit.page.ReferrerCondition;
 import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
-import org.chromium.chrome.test.util.EdgeToEdgeTestUtils;
 import org.chromium.chrome.test.util.browser.contextmenu.ContextMenuUtils;
 import org.chromium.components.browser_ui.widget.CoordinatorLayoutForPointer;
 import org.chromium.components.browser_ui.widget.TintedDrawable;
@@ -508,6 +505,12 @@ public class CustomTabActivityTest {
     @Test
     @SmallTest
     @Feature({"StatusBar"})
+    // TODO(crbug.com/428281172): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281172")
+    // TODO(crbug.com/428281172): Reads color from the window; does not work with e2e everywhere.
+    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE)
     public void testToolbarColor() {
         Intent intent = createMinimalCustomTabIntent();
         final int expectedColor = Color.RED;
@@ -527,8 +530,9 @@ public class CustomTabActivityTest {
                         .shouldEmphasizeHttpsScheme());
         // Status bar color is constantly black on automotive. See b/285208454.
         int expectedStatusBarColor = DeviceInfo.isAutomotive() ? Color.BLACK : expectedColor;
-        EdgeToEdgeTestUtils.assertStatusBarColor(
-                mCustomTabActivityTestRule.getActivity(), expectedStatusBarColor);
+        assertEquals(
+                expectedStatusBarColor,
+                mCustomTabActivityTestRule.getActivity().getWindow().getStatusBarColor());
         // TODO(crbug.com/40588353): Use helper class to determine whether dark status icons
         // are supported.
 
@@ -2314,6 +2318,11 @@ public class CustomTabActivityTest {
     @SmallTest
     @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
     @EnableFeatures({ChromeFeatureList.CCT_RESIZABLE_FOR_THIRD_PARTIES})
+    // TODO(crbug.com/428281172): Test assume view hierarchy, does not work with e2e everywhere.
+    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE)
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281172")
     public void testLaunchPartialCustomTabActivity_BottomSheet() throws Exception {
         Intent intent = createMinimalCustomTabIntent();
         var token = SessionHolder.of(CustomTabsSessionToken.getSessionTokenFromIntent(intent));
@@ -2351,7 +2360,16 @@ public class CustomTabActivityTest {
                             .addSyncObserverAndPostIfNonNull(
                                     cvh -> {
                                         if (cvh == null) return;
-                                        assertPartialCustomTabViewHierarchy(cvh);
+                                        assertTrue(
+                                                "CoordinatorLayoutForPointer should be the parent"
+                                                        + " of CompositorViewHolder",
+                                                cvh.getParent()
+                                                        instanceof CoordinatorLayoutForPointer);
+                                        assertTrue(
+                                                "ContentFrameLayout should be the parent of"
+                                                        + " CoodinatorLayoutForPointer",
+                                                cvh.getParent().getParent()
+                                                        instanceof ContentFrameLayout);
                                         assertNotEquals(
                                                 "The window should have non-zero y", 0, attrs.y);
                                         eventHelper.notifyCalled();
@@ -3171,25 +3189,5 @@ public class CustomTabActivityTest {
                             assertEquals(Color.BLUE, toolbarBg.getColor());
                         });
         waitForView(withId(R.id.title_bar));
-    }
-
-    private static void assertPartialCustomTabViewHierarchy(CompositorViewHolder cvh) {
-        ViewParent parent = cvh.getParent();
-        assertTrue(
-                "CoordinatorLayoutForPointer should be the parent of CompositorViewHolder",
-                parent instanceof CoordinatorLayoutForPointer);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            parent = parent.getParent();
-            assertTrue(
-                    "FrameLayout should be the parent of CoordinatorLayoutForPointer",
-                    parent instanceof FrameLayout);
-        }
-        parent = parent.getParent();
-        assertTrue(
-                "ContentFrameLayout should be the parent of"
-                        + (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                                ? " FrameLayout"
-                                : " CoordinatorLayoutForPointer"),
-                parent instanceof ContentFrameLayout);
     }
 }
