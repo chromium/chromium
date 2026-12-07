@@ -500,7 +500,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="CustomTabs.PostMessage.RequestPostMessageChannelWithTargetOrigin"
-    enum="Boolean" expires_after="2026-07-19">
+    enum="Boolean" expires_after="2027-05-30">
   <owner>elabadysayed@chromium.org</owner>
   <owner>chrome-connective-tissue@google.com</owner>
   <summary>
@@ -508,6 +508,9 @@ chromium-metrics-reviews@google.com.
     to establish a two way postMessage channel. Emits true if the request is
     with targetOrigin specified and false otherwise. That should determine if we
     can to delete the old API (Without targetOrigin) or not.
+
+    Warning: this histogram was expired from 2026-07-19 to 2026-11-30; data may
+    be missing.
   </summary>
 </histogram>
 
