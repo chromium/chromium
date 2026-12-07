@@ -364,6 +364,7 @@
 #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
 #include "third_party/blink/renderer/core/scroll/snap_event.h"
 #include "third_party/blink/renderer/core/speculation_rules/document_speculation_rules.h"
+#include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
 #include "third_party/blink/renderer/core/svg/svg_document_extensions.h"
 #include "third_party/blink/renderer/core/svg/svg_foreign_object_element.h"
 #include "third_party/blink/renderer/core/svg/svg_script_element.h"
@@ -4548,6 +4549,17 @@ void Document::FetchDictionaryFromLinkHeader() {
 bool Document::CheckCompletedInternal() {
   if (!ShouldComplete())
     return false;
+
+  // Defer completion when script is forbidden (except for isolated SVG images,
+  // which disable script execution and expect synchronous data: URL loads
+  // during style recalc) or during style recalc / layout.
+  if (RuntimeEnabledFeatures::DeferCheckCompletedWhenScriptForbiddenEnabled() &&
+      ((ScriptForbiddenScope::IsScriptForbidden() &&
+        !SVGImage::IsInSVGImage(this)) ||
+       InStyleRecalc() || (View() && View()->IsInPerformLayout()))) {
+    CheckLoadEventSoon();
+    return false;
+  }
 
   if (GetFrame() && !UnloadStarted()) {
     GetFrame()->Client()->RunScriptsAtDocumentIdle();

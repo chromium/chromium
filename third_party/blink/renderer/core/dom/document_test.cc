@@ -2844,4 +2844,58 @@ TEST_F(DocumentTest,
   EXPECT_EQ(4, remove_focused_input(/*should_forbid_script=*/true));
 }
 
+// crbug.com/591409498
+TEST_F(DocumentSimTest, DeferCheckCompletedWhenScriptForbidden) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write("<!doctype html><div>hello</div>");
+  GetDocument().IncrementLoadEventDelayCount();
+  main_resource.Finish();
+
+  Compositor().BeginFrame();
+  ASSERT_FALSE(GetDocument().LoadEventFinished());
+
+  auto* listener = MakeGarbageCollected<CountingEventListener>();
+  Window().addEventListener(event_type_names::kLoad, listener);
+  GetDocument().body()->SetInlineStyleProperty(CSSPropertyID::kWidth, "100px");
+  ASSERT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
+
+  {
+    ScriptForbiddenScope scope;
+    GetDocument().DecrementLoadEventDelayCountAndCheckLoadEvent();
+    EXPECT_FALSE(GetDocument().LoadEventFinished());
+    EXPECT_EQ(0, listener->Count());
+    // DispatchLoadEventAndFinalize() must not synchronously force layout.
+    EXPECT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
+  }
+
+  test::RunPendingTasks();
+  EXPECT_TRUE(GetDocument().LoadEventFinished());
+  EXPECT_EQ(1, listener->Count());
+}
+
+// crbug.com/591409498
+TEST_F(DocumentSimTest, CheckCompletedSyncWhenKillswitchDisabled) {
+  ScopedDeferCheckCompletedWhenScriptForbiddenForTest defer_check_completed(
+      false);
+
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write("<!doctype html><div>hello</div>");
+  GetDocument().IncrementLoadEventDelayCount();
+  main_resource.Finish();
+
+  ASSERT_FALSE(GetDocument().LoadEventFinished());
+
+  auto* listener = MakeGarbageCollected<CountingEventListener>();
+  Window().addEventListener(event_type_names::kLoad, listener);
+
+  {
+    ScriptForbiddenScope scope;
+    GetDocument().DecrementLoadEventDelayCountAndCheckLoadEvent();
+    EXPECT_TRUE(GetDocument().LoadEventFinished());
+    EXPECT_EQ(1, listener->Count());
+  }
+}
+
 }  // namespace blink
