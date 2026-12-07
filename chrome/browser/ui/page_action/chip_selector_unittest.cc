@@ -58,6 +58,9 @@ class DefaultChipSelectorTest : public testing::Test {
   void ShowChipCallback(actions::ActionId page_action_id,
                         const SuggestionChipConfig& config) {
     calls.emplace_back("show_chip", page_action_id);
+    if (!on_chip_show_.is_null()) {
+      on_chip_show_.Run(page_action_id);
+    }
   }
 
   void HideChipCallback(actions::ActionId page_action_id) {
@@ -71,11 +74,16 @@ class DefaultChipSelectorTest : public testing::Test {
 
   void HideAnchoredMessageCallback(actions::ActionId page_action_id) {
     calls.emplace_back("hide_anchored_message", page_action_id);
+    if (!on_anchored_message_hide_.is_null()) {
+      on_anchored_message_hide_.Run(page_action_id);
+    }
   }
 
  public:
   std::unique_ptr<internal::DefaultChipSelector> selector;
   std::vector<std::pair<std::string, actions::ActionId>> calls;
+  base::RepeatingCallback<void(actions::ActionId)> on_chip_show_;
+  base::RepeatingCallback<void(actions::ActionId)> on_anchored_message_hide_;
 };
 
 TEST_F(DefaultChipSelectorTest, ShowSingleChip) {
@@ -218,6 +226,166 @@ TEST_F(DefaultChipSelectorTest, DowngradeQueuedAnchoredMessageRequests) {
   calls.clear();
   selector->RequestAnchoredMessageHide(0);
   EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 0)));
+}
+
+TEST_F(DefaultChipSelectorTest, UserInteractionDowngradeReentryShowsChip) {
+  selector->RequestAnchoredMessageShow(0, AnchoredMessageConfig{});
+  calls.clear();
+
+  // Mirrors FilterUiController::OnPageActionAnchoredMessageHidden(), which
+  // synchronously requests a suggestion chip for the hidden anchored message.
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([this](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestChipShow(0, SuggestionChipConfig{});
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(
+      calls, ElementsAre(Pair("hide_anchored_message", 0), Pair("show_chip", 0),
+                         Pair("show_anchored_message", 1)));
+
+  calls.clear();
+  selector->RequestAnchoredMessageHide(1);
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 1)));
+}
+
+TEST_F(DefaultChipSelectorTest,
+       UserInteractionDowngradeReentryHidesAnchoredMessage) {
+  selector->RequestAnchoredMessageShow(0, AnchoredMessageConfig{});
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([this](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageHide(0);
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(
+      calls, ElementsAre(Pair("hide_anchored_message", 0), Pair("show_chip", 0),
+                         Pair("show_anchored_message", 1)));
+}
+
+TEST_F(DefaultChipSelectorTest,
+       UserInteractionDowngradeQueuedTargetReentryHidesCurrent) {
+  selector->RequestAnchoredMessageShow(0, AnchoredMessageConfig{});
+  selector->RequestAnchoredMessageShow(1, AnchoredMessageConfig{});
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([this](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageHide(0);
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(
+      calls, ElementsAre(Pair("hide_anchored_message", 0), Pair("show_chip", 0),
+                         Pair("show_anchored_message", 1)));
+
+  // Hiding action 1 must not reveal a duplicate queued entry for action 1.
+  calls.clear();
+  selector->RequestAnchoredMessageHide(1);
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 1)));
+}
+
+TEST_F(DefaultChipSelectorTest,
+       UserInteractionDowngradeShowChipReentryHidesCurrent) {
+  selector->RequestAnchoredMessageShow(0, AnchoredMessageConfig{});
+  calls.clear();
+
+  on_chip_show_ = base::BindLambdaForTesting([this](actions::ActionId id) {
+    if (id == 0) {
+      selector->RequestAnchoredMessageHide(0);
+    }
+  });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(
+      calls, ElementsAre(Pair("hide_anchored_message", 0), Pair("show_chip", 0),
+                         Pair("show_anchored_message", 1)));
+}
+
+TEST_F(DefaultChipSelectorTest,
+       UserInteractionDowngradeReentryPreservesQueuedMessage) {
+  selector->RequestAnchoredMessageShow(0, AnchoredMessageConfig{});
+  selector->RequestAnchoredMessageShow(2, AnchoredMessageConfig{});
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([this](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestChipShow(0, SuggestionChipConfig{});
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(
+      calls, ElementsAre(Pair("hide_anchored_message", 0), Pair("show_chip", 0),
+                         Pair("show_anchored_message", 1)));
+
+  // Hiding action 1 should advance to the previously queued action 2.
+  calls.clear();
+  selector->RequestAnchoredMessageHide(1);
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 1),
+                                 Pair("show_anchored_message", 2)));
+}
+
+TEST_F(DefaultChipSelectorTest,
+       UserInteractionDowngradeReentryCancelsRequestingAnchoredMessage) {
+  selector->RequestAnchoredMessageShow(0, AnchoredMessageConfig{});
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([this](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageHide(1);
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 0),
+                                 Pair("hide_anchored_message", 1),
+                                 Pair("show_chip", 0)));
+}
+
+TEST_F(DefaultChipSelectorTest,
+       UserInteractionDowngradeReentryReshowsPreviousAnchoredMessage) {
+  selector->RequestAnchoredMessageShow(0, AnchoredMessageConfig{});
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([this](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageShow(
+              0, AnchoredMessageConfig(
+                     PageActionPriorityCategory::kUserInteraction));
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(
+      calls, ElementsAre(Pair("hide_anchored_message", 0),
+                         Pair("hide_anchored_message", 1), Pair("show_chip", 1),
+                         Pair("show_anchored_message", 0)));
 }
 
 class PriorityChipSelectorTest : public testing::Test {

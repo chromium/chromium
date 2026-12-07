@@ -80,14 +80,24 @@ void DefaultChipSelector::RequestAnchoredMessageShow(
       show_anchored_message_callback_.Run(page_action_id, config);
       return;
     } else {
-      // Downgrade anchored message
-      hide_anchored_message_callback_.Run(anchored_message_queue_[0]);
-      show_chip_callback_.Run(anchored_message_queue_[0], {});
+      // Downgrade currently visible anchored message. Update the queue before
+      // invoking callbacks so re-entrant calls cannot observe a stale front
+      // entry or leave the queue empty before indexing.
+      const actions::ActionId previous_id = anchored_message_queue_[0];
       // Remove this page action from the queue (if it's there).
       std::erase(anchored_message_queue_, page_action_id);
       anchored_message_queue_[0] = page_action_id;
+
+      hide_anchored_message_callback_.Run(previous_id);
+      if (!active_chips_.contains(previous_id) &&
+          !std::ranges::contains(anchored_message_queue_, previous_id)) {
+        show_chip_callback_.Run(previous_id, {});
+      }
     }
-    show_anchored_message_callback_.Run(page_action_id, config);
+    if (!anchored_message_queue_.empty() &&
+        anchored_message_queue_[0] == page_action_id) {
+      show_anchored_message_callback_.Run(page_action_id, config);
+    }
     return;
   }
   if (std::ranges::contains(anchored_message_queue_, page_action_id)) {
