@@ -232,7 +232,7 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
                 imageSupplier.getVectorIcon(
                         suggestion,
                         mBookmarkState.isBookmarked(suggestion.getUrl()),
-                        mUiContext.resourceProvider.getEdgeSizeDp(IconSize.MEDIUM));
+                        mUiContext.resourceProvider.getEdgeSize(IconSize.MEDIUM));
         return drawable == null ? null : OmniboxDrawableState.forVectorIcon(drawable);
     }
 

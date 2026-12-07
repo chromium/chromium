@@ -195,20 +195,21 @@ void AutocompleteMatch::OnClipboardSuggestionContentUpdated(
 }
 
 SkBitmap AutocompleteMatch::GetVectorIconBitmap(bool is_bookmark,
-                                                int size_dip,
-                                                float scale) const {
+                                                int size_px) const {
   const gfx::VectorIcon* icon =
       is_bookmark ? java_bookmark_vector_icon_ : java_vector_icon_;
-  if (!icon || icon->is_empty() || size_dip <= 0 || scale <= 0) {
+  if (!icon || icon->is_empty() || size_px <= 0) {
     return SkBitmap();
   }
   // Vector icons are a list of SkPath drawing commands; PaintVectorIcon()
-  // replays them onto a Skia-backed canvas sized `size_dip` @ `scale`. The
-  // icon is painted in black and tinted by the consumer on the Java side (see
+  // replays them onto a Skia-backed canvas. The canvas uses a scale of 1 so the
+  // bitmap is exactly `size_px` wide and the icon fills it edge to edge,
+  // matching the size of the Java ImageView that hosts it. The icon is painted
+  // in black and tinted by the consumer on the Java side (see
   // OmniboxDrawableState#allowTint).
-  gfx::Canvas canvas(gfx::Size(size_dip, size_dip), scale,
+  gfx::Canvas canvas(gfx::Size(size_px, size_px), /*image_scale=*/1.0f,
                      /*is_opaque=*/false);
-  gfx::PaintVectorIcon(&canvas, *icon, size_dip, SK_ColorBLACK);
+  gfx::PaintVectorIcon(&canvas, *icon, size_px, SK_ColorBLACK);
   return canvas.GetBitmap();
 }
 

@@ -19,6 +19,7 @@ import android.graphics.drawable.shapes.PathShape;
 import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
+import androidx.annotation.Px;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.Callback;
@@ -394,29 +395,26 @@ public class OmniboxImageSupplier {
     /**
      * Returns the native vector icon associated with the supplied match, rasterized at the
      * requested size, or {@code null} if native is not ready or the match has no vector icon.
-     * Rasterized icons are cached per icon name and size for the lifetime of this supplier, so
-     * repeated requests for the same icon are served without a native round trip.
+     * Rasterized icons are cached per icon name and pixel size for the lifetime of this supplier,
+     * so repeated requests for the same icon are served without a native round trip.
      *
      * @param match The match to retrieve the vector icon for.
      * @param isBookmark Whether the match destination is bookmarked.
-     * @param sizeDp Requested edge length of the (square) icon, in dp.
+     * @param sizePx Requested edge length of the (square) icon, in physical pixels.
      */
     public @Nullable Drawable getVectorIcon(
-            AutocompleteMatch match, boolean isBookmark, int sizeDp) {
-        if (!mNativeInitialized || sizeDp <= 0) return null;
+            AutocompleteMatch match, boolean isBookmark, @Px int sizePx) {
+        if (!mNativeInitialized || sizePx <= 0) return null;
 
         String iconName = match.getVectorIconName(isBookmark);
         if (TextUtils.isEmpty(iconName)) return null;
 
         Resources resources = mContext.getResources();
-        String cacheKey = String.format(Locale.US, VECTOR_ICON_CACHE_KEY_FORMAT, iconName, sizeDp);
+        String cacheKey = String.format(Locale.US, VECTOR_ICON_CACHE_KEY_FORMAT, iconName, sizePx);
         Drawable.ConstantState cachedState = mDrawableCache.get(cacheKey);
         if (cachedState != null) return cachedState.newDrawable(resources);
 
-        Bitmap bitmap =
-                match.getVectorIconBitmap(
-                        isBookmark, sizeDp, resources.getDisplayMetrics().density);
-        return cacheVectorIcon(cacheKey, bitmap);
+        return cacheVectorIcon(cacheKey, match.getVectorIconBitmap(isBookmark, sizePx));
     }
 
     /**
@@ -430,11 +428,11 @@ public class OmniboxImageSupplier {
     private @Nullable Drawable cacheVectorIcon(String cacheKey, @Nullable Bitmap bitmap) {
         if (bitmap == null) return null;
 
-        Resources resources = mContext.getResources();
-        // The bitmap is rasterized at the display density; mark it as such so the drawable
-        // reports an intrinsic size equal to the requested dp.
-        bitmap.setDensity(resources.getDisplayMetrics().densityDpi);
-        Drawable drawable = new BitmapDrawable(resources, bitmap);
+        // The bitmap is rasterized at an exact pixel size. Opt out of density scaling so the
+        // drawable reports that size as its intrinsic size at any display density, which keeps
+        // cached entries valid when the density changes.
+        bitmap.setDensity(Bitmap.DENSITY_NONE);
+        Drawable drawable = new BitmapDrawable(mContext.getResources(), bitmap);
         Drawable.ConstantState state = drawable.getConstantState();
         if (state != null) mDrawableCache.put(cacheKey, state);
         return drawable;

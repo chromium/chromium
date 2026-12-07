@@ -355,12 +355,10 @@ struct AutocompleteMatch {
       const base::android::JavaRef<jobject>& j_callback);
 
   // Rasterizes the vector icon resolved for the Java object (see
-  // GetOrCreateJavaObject()) into a square bitmap of `size_dip` device
-  // independent pixels at `scale`. Returns an empty SkBitmap (null on the Java
-  // side) if the match has no vector icon.
-  SkBitmap GetVectorIconBitmap(bool is_bookmark,
-                               int size_dip,
-                               float scale) const;
+  // GetOrCreateJavaObject()) into a square bitmap exactly `size_px` physical
+  // pixels wide. Returns an empty SkBitmap (null on the Java side) if the match
+  // has no vector icon.
+  SkBitmap GetVectorIconBitmap(bool is_bookmark, int size_px) const;
 
   // Update the Java object with clipboard content.
   void UpdateClipboardContent(JNIEnv* env);

@@ -7,6 +7,7 @@ package org.chromium.components.omnibox;
 import android.graphics.Bitmap;
 import android.text.TextUtils;
 
+import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 import androidx.collection.ArrayMap;
 import androidx.collection.ArraySet;
@@ -678,13 +679,11 @@ public class AutocompleteMatch {
      * {@code null} when the native counterpart is gone or no vector icon is available.
      *
      * @param isBookmark Whether the match destination is bookmarked.
-     * @param sizeDip Edge length of the requested icon, in device independent pixels.
-     * @param scale Display density the icon should be rasterized at.
+     * @param sizePx Edge length of the requested icon, in physical pixels.
      */
-    public @Nullable Bitmap getVectorIconBitmap(boolean isBookmark, int sizeDip, float scale) {
+    public @Nullable Bitmap getVectorIconBitmap(boolean isBookmark, @Px int sizePx) {
         if (mNativeMatch == 0) return null;
-        return AutocompleteMatchJni.get()
-                .getVectorIconBitmap(mNativeMatch, isBookmark, sizeDip, scale);
+        return AutocompleteMatchJni.get().getVectorIconBitmap(mNativeMatch, isBookmark, sizePx);
     }
 
     @Override
@@ -722,6 +721,6 @@ public class AutocompleteMatch {
 
         @JniType("SkBitmap")
         @Nullable Bitmap getVectorIconBitmap(
-                long nativeAutocompleteMatch, boolean isBookmark, int sizeDip, float scale);
+                long nativeAutocompleteMatch, boolean isBookmark, int sizePx);
     }
 }

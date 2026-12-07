@@ -865,14 +865,6 @@ public class OmniboxResourceProviderUnitTest {
     }
 
     @Test
-    public void getEdgeSizeDp_bySizeClass() {
-        OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
-        assertEquals(24, mProvider.getEdgeSizeDp(IconSize.SMALL));
-        assertEquals(26, mProvider.getEdgeSizeDp(IconSize.MEDIUM));
-        assertEquals(36, mProvider.getEdgeSizeDp(IconSize.LARGE));
-    }
-
-    @Test
     public void getIconRoundingRadius_bySizeClass() {
         Resources res = mContext.getResources();
         int small = res.getDimensionPixelSize(R.dimen.omnibox_small_icon_rounding_radius);

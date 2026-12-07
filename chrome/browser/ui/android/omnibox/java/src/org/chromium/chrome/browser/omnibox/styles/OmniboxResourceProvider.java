@@ -578,16 +578,6 @@ public class OmniboxResourceProvider implements ComponentCallbacks2 {
     }
 
     /**
-     * Gets the edge size of a suggestion icon of the supplied size class, in dp.
-     *
-     * @param size The {@link IconSize} class of the icon.
-     */
-    public int getEdgeSizeDp(@IconSize int size) {
-        float density = mContext.getResources().getDisplayMetrics().density;
-        return Math.round(getEdgeSize(size) / density);
-    }
-
-    /**
      * Gets the rounding radius of a suggestion icon of the supplied size class.
      *
      * @param size The {@link IconSize} class of the icon.

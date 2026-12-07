@@ -12,7 +12,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -43,6 +42,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
+import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
@@ -584,9 +584,9 @@ public final class OmniboxImageSupplierUnitTest {
 
     @Test
     public void getVectorIcon_nullWhenNativeNotInitialized() {
-        assertNull(mSupplier.getVectorIcon(mMatch, false, 26));
+        assertNull(mSupplier.getVectorIcon(mMatch, false, 68));
         verify(mAutocompleteMatchJni, never())
-                .getVectorIconBitmap(anyLong(), anyBoolean(), anyInt(), anyFloat());
+                .getVectorIconBitmap(anyLong(), anyBoolean(), anyInt());
     }
 
     @Test
@@ -595,9 +595,9 @@ public final class OmniboxImageSupplierUnitTest {
         mMatch = new AutocompleteMatchBuilder().build();
         mMatch.updateNativeObjectRef(NATIVE_MATCH);
 
-        assertNull(mSupplier.getVectorIcon(mMatch, false, 26));
+        assertNull(mSupplier.getVectorIcon(mMatch, false, 68));
         verify(mAutocompleteMatchJni, never())
-                .getVectorIconBitmap(anyLong(), anyBoolean(), anyInt(), anyFloat());
+                .getVectorIconBitmap(anyLong(), anyBoolean(), anyInt());
     }
 
     @Test
@@ -605,18 +605,17 @@ public final class OmniboxImageSupplierUnitTest {
         mSupplier.onNativeInitialized();
         doReturn(mBitmap1)
                 .when(mAutocompleteMatchJni)
-                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(true), eq(26), anyFloat());
+                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(true), eq(68));
 
-        Drawable first = mSupplier.getVectorIcon(mMatch, true, 26);
+        Drawable first = mSupplier.getVectorIcon(mMatch, true, 68);
         assertSame(mBitmap1, ((BitmapDrawable) first).getBitmap());
-        verify(mAutocompleteMatchJni)
-                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(true), eq(26), anyFloat());
+        verify(mAutocompleteMatchJni).getVectorIconBitmap(eq(NATIVE_MATCH), eq(true), eq(68));
         clearInvocations(mAutocompleteMatchJni);
 
         // Same icon and size: no second native round trip, but a distinct Drawable instance.
-        Drawable second = mSupplier.getVectorIcon(mMatch, true, 26);
+        Drawable second = mSupplier.getVectorIcon(mMatch, true, 68);
         verify(mAutocompleteMatchJni, never())
-                .getVectorIconBitmap(anyLong(), anyBoolean(), anyInt(), anyFloat());
+                .getVectorIconBitmap(anyLong(), anyBoolean(), anyInt());
         assertNotSame(first, second);
         assertSame(mBitmap1, ((BitmapDrawable) second).getBitmap());
     }
@@ -626,13 +625,13 @@ public final class OmniboxImageSupplierUnitTest {
         mSupplier.onNativeInitialized();
         doReturn(mBitmap1)
                 .when(mAutocompleteMatchJni)
-                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(26), anyFloat());
+                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(68));
         doReturn(mBitmap2)
                 .when(mAutocompleteMatchJni)
-                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(36), anyFloat());
+                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(94));
 
-        Drawable small = mSupplier.getVectorIcon(mMatch, false, 26);
-        Drawable large = mSupplier.getVectorIcon(mMatch, false, 36);
+        Drawable small = mSupplier.getVectorIcon(mMatch, false, 68);
+        Drawable large = mSupplier.getVectorIcon(mMatch, false, 94);
         assertSame(mBitmap1, ((BitmapDrawable) small).getBitmap());
         assertSame(mBitmap2, ((BitmapDrawable) large).getBitmap());
     }
@@ -642,13 +641,31 @@ public final class OmniboxImageSupplierUnitTest {
         mSupplier.onNativeInitialized();
         doReturn(null)
                 .when(mAutocompleteMatchJni)
-                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(26), anyFloat());
+                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(68));
 
-        assertNull(mSupplier.getVectorIcon(mMatch, false, 26));
+        assertNull(mSupplier.getVectorIcon(mMatch, false, 68));
         clearInvocations(mAutocompleteMatchJni);
 
-        assertNull(mSupplier.getVectorIcon(mMatch, false, 26));
-        verify(mAutocompleteMatchJni)
-                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(26), anyFloat());
+        assertNull(mSupplier.getVectorIcon(mMatch, false, 68));
+        verify(mAutocompleteMatchJni).getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(68));
+    }
+
+    @Test
+    public void getVectorIcon_reportsBitmapPixelSizeAtAnyDensity() {
+        mSupplier.onNativeInitialized();
+        Bitmap bitmap = Bitmap.createBitmap(68, 68, Bitmap.Config.ARGB_8888);
+        doReturn(bitmap)
+                .when(mAutocompleteMatchJni)
+                .getVectorIconBitmap(eq(NATIVE_MATCH), eq(false), eq(68));
+
+        Drawable first = mSupplier.getVectorIcon(mMatch, false, 68);
+        assertEquals(68, first.getIntrinsicWidth());
+        assertEquals(68, first.getIntrinsicHeight());
+
+        // A cached icon keeps its exact pixel size after a display density change.
+        RuntimeEnvironment.setQualifiers("xxxhdpi");
+        Drawable second = mSupplier.getVectorIcon(mMatch, false, 68);
+        assertEquals(68, second.getIntrinsicWidth());
+        assertEquals(68, second.getIntrinsicHeight());
     }
 }

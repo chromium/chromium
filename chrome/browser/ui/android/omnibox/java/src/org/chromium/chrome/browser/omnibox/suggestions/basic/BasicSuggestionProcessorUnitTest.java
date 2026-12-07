@@ -715,14 +715,14 @@ public class BasicSuggestionProcessorUnitTest {
     public void vectorIcons_shownAsMediumIconsWhenEnabled() {
         mProcessor.onNativeInitialized();
         mIsBookmarked.mState = true;
-        int sizeDp = mResourceProvider.getEdgeSizeDp(IconSize.MEDIUM);
+        int sizePx = mResourceProvider.getEdgeSize(IconSize.MEDIUM);
         doReturn(new BitmapDrawable(ContextUtils.getApplicationContext().getResources(), mBitmap))
                 .when(mImageSupplier)
-                .getVectorIcon(any(), eq(true), eq(sizeDp));
+                .getVectorIcon(any(), eq(true), eq(sizePx));
 
         createUrlSuggestion(OmniboxSuggestionType.URL_WHAT_YOU_TYPED, "");
 
-        verify(mImageSupplier).getVectorIcon(eq(mSuggestion), eq(true), eq(sizeDp));
+        verify(mImageSupplier).getVectorIcon(eq(mSuggestion), eq(true), eq(sizePx));
         OmniboxDrawableState icon = mModel.get(BaseSuggestionViewProperties.ICON);
         assertNotNull(icon);
         assertEquals(IconSize.MEDIUM, icon.size);
@@ -734,10 +734,10 @@ public class BasicSuggestionProcessorUnitTest {
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_NATIVE_VECTOR_ICONS)
     public void vectorIcons_doNotOverrideSuggestionImages() {
         mProcessor.onNativeInitialized();
-        int sizeDp = mResourceProvider.getEdgeSizeDp(IconSize.MEDIUM);
+        int sizePx = mResourceProvider.getEdgeSize(IconSize.MEDIUM);
         doReturn(new BitmapDrawable(ContextUtils.getApplicationContext().getResources(), mBitmap))
                 .when(mImageSupplier)
-                .getVectorIcon(any(), eq(false), eq(sizeDp));
+                .getVectorIcon(any(), eq(false), eq(sizePx));
         // Simulate an image served synchronously from the in-memory cache.
         Drawable image = new ColorDrawable(0xFF0000FF);
         doAnswer(
