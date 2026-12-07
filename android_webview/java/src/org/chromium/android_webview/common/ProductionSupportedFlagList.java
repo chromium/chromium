@@ -377,6 +377,10 @@ public final class ProductionSupportedFlagList {
                 AutofillFeatures.AUTOFILL_GREEK_REGEXES,
                 "When enabled, Greek regexes are used for parsing in branded builds."),
         Flag.baseFeature(
+                AutofillFeatures.AUTOFILL_IMPROVE_CLASSIFICATION_FOR_TWO_WORD_LAST_NAMES,
+                "When enabled, corrects misclassification of NAME_LAST as NAME_LAST_SECOND"
+                        + " when NAME_LAST_FIRST is absent."),
+        Flag.baseFeature(
                 AutofillFeatures.AUTOFILL_IMPROVE_ZIP_CODE_REGEX_PRECISION,
                 "When enabled, stricter zip code regex patterns are applied to avoid false"
                         + " positives."),
