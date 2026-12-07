@@ -226,4 +226,37 @@ TEST_F(LayoutSVGContainerTest,
   EXPECT_EQ(SK_ColorGREEN, paint_center_pixel());
 }
 
+TEST_F(LayoutSVGContainerTest, SVGBlockNotEligibleForContainment) {
+  ScopedDisplayLockLayoutObjectEligibilityForTest enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <svg id="root" width="100" height="100">
+      <g id="group"></g>
+      <text id="text">hello</text>
+      <foreignObject id="fo" width="50" height="50">
+        <div>content</div>
+      </foreignObject>
+    </svg>
+  )HTML");
+
+  auto* root = GetLayoutObjectByElementId("root");
+  auto* group = GetLayoutObjectByElementId("group");
+  auto* text = GetLayoutObjectByElementId("text");
+  auto* fo = GetLayoutObjectByElementId("fo");
+  ASSERT_TRUE(root);
+  ASSERT_TRUE(group);
+  ASSERT_TRUE(text);
+  ASSERT_TRUE(fo);
+
+  EXPECT_TRUE(root->IsEligibleForPaintOrLayoutContainment());
+  EXPECT_TRUE(root->IsEligibleForSizeContainment());
+
+  EXPECT_FALSE(group->IsEligibleForPaintOrLayoutContainment());
+  EXPECT_FALSE(group->IsEligibleForSizeContainment());
+
+  EXPECT_FALSE(text->IsEligibleForPaintOrLayoutContainment());
+  EXPECT_FALSE(text->IsEligibleForSizeContainment());
+  EXPECT_FALSE(fo->IsEligibleForPaintOrLayoutContainment());
+  EXPECT_FALSE(fo->IsEligibleForSizeContainment());
+}
+
 }  // namespace blink

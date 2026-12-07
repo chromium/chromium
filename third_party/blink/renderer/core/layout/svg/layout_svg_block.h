@@ -21,6 +21,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_SVG_LAYOUT_SVG_BLOCK_H_
 
 #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -82,6 +83,19 @@ class LayoutSVGBlock : public LayoutBlockFlow {
   bool IsSVG() const final {
     NOT_DESTROYED();
     return true;
+  }
+
+  // Per CSS Contain (https://drafts.csswg.org/css-contain-2/#contain-applies)
+  // and https://github.com/w3c/csswg-drafts/issues/2987, containment only
+  // applies to <svg> elements with an associated CSS layout box
+  // (LayoutSVGRoot), not to other SVG elements like <text> or <foreignObject>.
+  bool IsEligibleForPaintOrLayoutContainment() const final {
+    NOT_DESTROYED();
+    return !RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled();
+  }
+  bool IsEligibleForSizeContainment() const final {
+    NOT_DESTROYED();
+    return !RuntimeEnabledFeatures::DisplayLockLayoutObjectEligibilityEnabled();
   }
 
   bool CheckForImplicitTransformChange(const SVGLayoutInfo&,

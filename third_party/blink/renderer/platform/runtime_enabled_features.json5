@@ -2786,6 +2786,12 @@
       status: { "Android": "stable" },
     },
     {
+      // Killswitch for validating display lock containment eligibility against
+      // the LayoutObject rather than style heuristics.
+      name: "DisplayLockLayoutObjectEligibility",
+      status: "stable",
+    },
+    {
       name: "DisplayLockPropagateDirtyBitsWhenAllowed",
       status: "stable",
     },
