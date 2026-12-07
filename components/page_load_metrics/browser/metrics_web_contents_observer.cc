@@ -340,7 +340,6 @@ void MetricsWebContentsObserver::DidStartNavigationImpl(
 
   // Prepare ukm::SourceId that is based on outermost page's navigation ID.
   ukm::SourceId source_id = ukm::kInvalidSourceId;
-  base::WeakPtr<PageLoadTracker> parent_tracker;
   if (navigation_handle->IsInPrimaryMainFrame()) {
     // Primary pages use own page's navigation ID.
     source_id = ukm::ConvertToSourceId(navigation_handle->GetNavigationId(),
@@ -374,7 +373,7 @@ void MetricsWebContentsObserver::DidStartNavigationImpl(
           PageLoadTracker::IsFirstNavigationInWebContentsBool{!has_navigated_},
           PageLoadTracker::IsReloadAfterDiscardBool{
               navigation_handle->ExistingDocumentWasDiscarded()},
-          navigation_handle, user_initiated_info, source_id, parent_tracker)));
+          navigation_handle, user_initiated_info, source_id)));
   CHECK(insertion_result.second)
       << "provisional_loads_ already contains NavigationHandle.";
   for (auto& observer : lifecycle_observers_) {
@@ -1132,11 +1131,11 @@ void MetricsWebContentsObserver::OnTimingUpdated(
   }
 
   if (PageLoadTracker* tracker = GetPageLoadTrackerIfValid(render_frame_host)) {
-    tracker->UpdateMetrics(
-        render_frame_host, std::move(timing), std::move(metadata),
-        std::move(new_features), resources, std::move(render_data),
-        std::move(cpu_timing), std::move(event_timings),
-        subresource_load_metrics, std::move(soft_navigation_metrics),
+    tracker->metrics_update_dispatcher()->UpdateMetrics(
+        render_frame_host, std::move(timing), std::move(metadata), new_features,
+        resources, std::move(render_data), std::move(cpu_timing),
+        std::move(event_timings), subresource_load_metrics,
+        std::move(soft_navigation_metrics),
         std::move(soft_largest_contentful_paint),
         std::move(font_loading_metrics));
     tracker->AddCustomUserTimings(std::move(user_timings));
@@ -1353,11 +1352,7 @@ PageLoadTracker* MetricsWebContentsObserver::GetPageLoadTrackerIfValid(
     content::RenderFrameHost* render_frame_host) {
   // Replacing this call by GetPageLoadTracker breaks some tests.
   //
-  // Note that if a PLMO only observes events at outermost page, misusing
-  // primary page's PageLoadTracker for OnTimingUpdated is safe because
-  // PageLoadTracker::UpdateMetrics forwards events unconditionally and
-  // unmodified, and outermost page's MetricsUpdateDispatcher manages all
-  // subframe's timing update.
+  // The primary tracker also handles timing updates from its subframes.
   PageLoadTracker* tracker = GetPageLoadTrackerLegacy(render_frame_host);
   // We may receive notifications from frames that have been navigated away
   // from or have not yet committed. In that case the PageLoadTracker is

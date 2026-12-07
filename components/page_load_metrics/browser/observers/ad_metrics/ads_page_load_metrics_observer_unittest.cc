@@ -902,12 +902,7 @@ class AdsPageLoadMetricsObserverTest
     observer->SetHeavyAdThresholdNoiseProviderForTesting(
         std::make_unique<MockNoiseProvider>(/*noise=*/base::ByteSize(0)));
 
-    // Install the observer into each PageLoadTracker, but as now tests are
-    // interested only in behaviors of the observer for the outermost page,
-    // we'd take the only pointer of the outermost tracker.
-    if (tracker->IsOutermostTracker()) {
-      ads_observer_ = observer.get();
-    }
+    ads_observer_ = observer.get();
 
     tracker->AddObserver(std::move(observer));
 

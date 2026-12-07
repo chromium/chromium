@@ -31,8 +31,6 @@ class PageLoadMetricsEmbedderInterface;
 
 namespace internal {
 
-enum class PageLoadTrackerPageType;
-
 // Used to track the status of PageLoadTimings received from the render process.
 //
 // These values are recorded in histograms. Entries should not be renumbered
@@ -198,8 +196,7 @@ class PageLoadMetricsUpdateDispatcher {
       std::vector<mojom::SoftNavigationMetricsPtr> soft_navigation_metrics,
       std::vector<mojom::LargestContentfulPaintTimingPtr>
           soft_largest_contentful_paint,
-      mojom::FontLoadingMetricsPtr font_loading_metrics,
-      internal::PageLoadTrackerPageType page_type);
+      mojom::FontLoadingMetricsPtr font_loading_metrics);
 
   // This method is only intended to be called for PageLoadFeatures being
   // recorded directly from the browser process. Features coming from the
@@ -260,8 +257,7 @@ class PageLoadMetricsUpdateDispatcher {
   void FlushSoftNavigationMetrics();
 
  private:
-  void UpdateMainFrameTiming(mojom::PageLoadTimingPtr new_timing,
-                             internal::PageLoadTrackerPageType page_type);
+  void UpdateMainFrameTiming(mojom::PageLoadTimingPtr new_timing);
   void UpdateSubFrameTiming(content::RenderFrameHost* render_frame_host,
                             mojom::PageLoadTimingPtr new_timing);
   void UpdateFrameCpuTiming(content::RenderFrameHost* render_frame_host,
@@ -335,9 +331,6 @@ class PageLoadMetricsUpdateDispatcher {
 
   // FontLoadingMetrics for the main frame.
   mojom::FontLoadingMetricsPtr font_loading_metrics_;
-
-  // True if this page load started in prerender.
-  const bool is_prerendered_page_load_;
 
   // In general, page_render_data_ contains combined data across all frames on
   // the page, while main_frame_render_data_ contains data specific to the main

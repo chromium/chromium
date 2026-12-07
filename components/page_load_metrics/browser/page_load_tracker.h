@@ -58,12 +58,6 @@ enum class PageLoadPrerenderEvent {
   kMaxValue = kPrerenderActivationNavigation,
 };
 
-enum class PageLoadTrackerPageType {
-  kPrimaryPage = 0,
-  kPrerenderPage = 1,
-  kMaxValue = kPrerenderPage,
-};
-
 extern const char kErrorEvents[];
 extern const char kPageLoadPrerender2Event[];
 
@@ -204,8 +198,7 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
       IsReloadAfterDiscardBool is_reload_after_discard,
       content::NavigationHandle* navigation_handle,
       UserInitiatedInfo user_initiated_info,
-      ukm::SourceId source_id,
-      base::WeakPtr<PageLoadTracker> parent_tracker);
+      ukm::SourceId source_id);
 
   PageLoadTracker(const PageLoadTracker&) = delete;
   PageLoadTracker& operator=(const PageLoadTracker&) = delete;
@@ -438,25 +431,6 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
   // Called when the page tracked was just activated after being prerendered.
   void DidActivatePrerenderedPage(content::NavigationHandle* navigation_handle);
 
-  // Checks if this tracker is for outermost pages.
-  bool IsOutermostTracker() const { return !parent_tracker_; }
-
-  void UpdateMetrics(
-      content::RenderFrameHost* render_frame_host,
-      mojom::PageLoadTimingPtr new_timing,
-      mojom::FrameMetadataPtr new_metadata,
-      const std::vector<blink::UseCounterFeature>& new_features,
-      const std::vector<mojom::ResourceDataUpdatePtr>& resources,
-      mojom::FrameRenderDataUpdatePtr render_data,
-      mojom::CpuTimingPtr new_cpu_timing,
-      std::vector<mojom::EventTimingPtr> event_timings,
-      const std::optional<blink::SubresourceLoadMetrics>&
-          subresource_load_metrics,
-      std::vector<mojom::SoftNavigationMetricsPtr> soft_navigation_metrics,
-      std::vector<mojom::LargestContentfulPaintTimingPtr>
-          soft_largest_contentful_paint,
-      mojom::FontLoadingMetricsPtr font_loading_metrics);
-
   void AddCustomUserTimings(
       std::vector<mojom::CustomUserTimingMarkPtr> custom_timings);
 
@@ -470,9 +444,6 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
 
   // Gets a bound ukm::SourceId without any check for testing.
   ukm::SourceId GetPageUkmSourceIdForTesting() const { return source_id_; }
-
-  // Obtains a weak pointer for this instance.
-  base::WeakPtr<PageLoadTracker> GetWeakPtr();
 
  private:
   // This function converts a TimeTicks value taken in the browser process
@@ -546,7 +517,7 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
   std::optional<base::TimeTicks> first_foreground_time_;
   std::vector<BackForwardCacheRestore> back_forward_cache_restores_;
   const bool started_in_foreground_;
-  PrerenderingState prerendering_state_ = PrerenderingState::kNoPrerendering;
+  PrerenderingState prerendering_state_;
   // Holds the page's visibility at activation.
   PageVisibility visibility_at_activation_ = PageVisibility::kNotInitialized;
   std::optional<base::TimeDelta> activation_start_ = std::nullopt;
@@ -598,14 +569,6 @@ class PageLoadTracker : public PageLoadMetricsUpdateDispatcher::Client,
   // by their token to their UKM source ids.
   std::map<base::UnguessableToken, ukm::SourceId>
       source_id_by_same_document_metrics_token_;
-
-  // TODO(crbug.com/590985090): Fold the page type into PrerenderingState and
-  // remove the parent tracker now that only outermost pages are tracked.
-  const internal::PageLoadTrackerPageType page_type_;
-
-  const base::WeakPtr<PageLoadTracker> parent_tracker_;
-
-  base::WeakPtrFactory<PageLoadTracker> weak_factory_{this};
 };
 
 }  // namespace page_load_metrics

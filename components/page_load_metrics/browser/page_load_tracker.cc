@@ -230,14 +230,6 @@ void DispatchObserverTimingCallbacks(PageLoadMetricsObserverInterface* observer,
   }
 }
 
-internal::PageLoadTrackerPageType CalculatePageType(
-    content::NavigationHandle* navigation_handle) {
-  if (navigation_handle->IsInPrerenderedMainFrame()) {
-    return internal::PageLoadTrackerPageType::kPrerenderPage;
-  }
-  return internal::PageLoadTrackerPageType::kPrimaryPage;
-}
-
 bool CalculateIsOriginVisit(bool is_first_navigation,
                             ui::PageTransition transition) {
   if (is_first_navigation) {
@@ -273,8 +265,7 @@ PageLoadTracker::PageLoadTracker(
     IsReloadAfterDiscardBool is_reload_after_discard,
     content::NavigationHandle* navigation_handle,
     UserInitiatedInfo user_initiated_info,
-    ukm::SourceId source_id,
-    base::WeakPtr<PageLoadTracker> parent_tracker)
+    ukm::SourceId source_id)
     : did_stop_tracking_(false),
       navigation_id_(navigation_handle->GetNavigationId()),
       navigation_start_(navigation_handle->NavigationStart()),
@@ -286,6 +277,9 @@ PageLoadTracker::PageLoadTracker(
       page_end_reason_(END_NONE),
       page_end_user_initiated_info_(UserInitiatedInfo::NotUserInitiated()),
       started_in_foreground_(in_foreground),
+      prerendering_state_(navigation_handle->IsInPrerenderedMainFrame()
+                              ? PrerenderingState::kInPrerendering
+                              : PrerenderingState::kNoPrerendering),
       last_dispatched_merged_page_timing_(CreatePageLoadTiming()),
       user_initiated_info_(user_initiated_info),
       embedder_interface_(embedder_interface),
@@ -298,49 +292,42 @@ PageLoadTracker::PageLoadTracker(
           CalculateIsOriginVisit(*is_first_navigation_in_web_contents,
                                  navigation_handle->GetPageTransition())),
       navigation_scenario_(
-          embedder_interface->GetNavigationScenario(navigation_handle)),
-      page_type_(CalculatePageType(navigation_handle)),
-      parent_tracker_(std::move(parent_tracker)) {
+          embedder_interface->GetNavigationScenario(navigation_handle)) {
   DCHECK(!navigation_handle->HasCommitted());
   if (!started_in_foreground_) {
     metrics_update_dispatcher_.OnHidden(base::TimeDelta());
   }
   RegisterObservers(this, embedder_interface, navigation_handle);
-  switch (page_type_) {
-    case internal::PageLoadTrackerPageType::kPrimaryPage:
-      CHECK_NE(ukm::kInvalidSourceId, source_id_);
-      InvokeAndPruneObservers(
-          "PageLoadMetricsObserver::OnStart",
-          base::BindRepeating(
-              [](content::NavigationHandle* navigation_handle,
-                 const GURL& currently_committed_url,
-                 bool started_in_foreground,
-                 PageLoadMetricsObserverInterface* observer) {
-                return observer->OnStart(navigation_handle,
-                                         currently_committed_url,
-                                         started_in_foreground);
-              },
-              navigation_handle, currently_committed_url,
-              started_in_foreground_));
-      break;
-    case internal::PageLoadTrackerPageType::kPrerenderPage:
-      CHECK(!started_in_foreground_);
-      CHECK_EQ(ukm::kInvalidSourceId, source_id_);
-      prerendering_state_ = PrerenderingState::kInPrerendering;
-      InvokeAndPruneObservers(
-          "PageLoadMetricsObserver::OnPrerenderStart",
-          base::BindRepeating(
-              [](content::NavigationHandle* navigation_handle,
-                 const GURL& currently_committed_url,
-                 PageLoadMetricsObserverInterface* observer) {
-                return observer->OnPrerenderStart(navigation_handle,
-                                                  currently_committed_url);
-              },
-              navigation_handle, currently_committed_url));
-      base::UmaHistogramEnumeration(
-          internal::kPageLoadPrerender2Event,
-          internal::PageLoadPrerenderEvent::kNavigationInPrerenderedMainFrame);
-      break;
+  if (prerendering_state_ == PrerenderingState::kInPrerendering) {
+    CHECK(!started_in_foreground_);
+    CHECK_EQ(ukm::kInvalidSourceId, source_id_);
+    InvokeAndPruneObservers("PageLoadMetricsObserver::OnPrerenderStart",
+                            base::BindRepeating(
+                                [](content::NavigationHandle* navigation_handle,
+                                   const GURL& currently_committed_url,
+                                   PageLoadMetricsObserverInterface* observer) {
+                                  return observer->OnPrerenderStart(
+                                      navigation_handle,
+                                      currently_committed_url);
+                                },
+                                navigation_handle, currently_committed_url));
+    base::UmaHistogramEnumeration(
+        internal::kPageLoadPrerender2Event,
+        internal::PageLoadPrerenderEvent::kNavigationInPrerenderedMainFrame);
+  } else {
+    CHECK_NE(ukm::kInvalidSourceId, source_id_);
+    InvokeAndPruneObservers(
+        "PageLoadMetricsObserver::OnStart",
+        base::BindRepeating(
+            [](content::NavigationHandle* navigation_handle,
+               const GURL& currently_committed_url, bool started_in_foreground,
+               PageLoadMetricsObserverInterface* observer) {
+              return observer->OnStart(navigation_handle,
+                                       currently_committed_url,
+                                       started_in_foreground);
+            },
+            navigation_handle, currently_committed_url,
+            started_in_foreground_));
   }
 }
 
@@ -472,11 +459,6 @@ void PageLoadTracker::PageShown() {
 }
 
 void PageLoadTracker::RenderFrameDeleted(content::RenderFrameHost* rfh) {
-  if (parent_tracker_) {
-    // Notify the parent of a deletion of RenderFrameHost of a subframe.
-    parent_tracker_->RenderFrameDeleted(rfh);
-  }
-
   for (const auto& observer : observers_) {
     observer->OnRenderFrameDeleted(rfh);
   }
@@ -484,14 +466,6 @@ void PageLoadTracker::RenderFrameDeleted(content::RenderFrameHost* rfh) {
 
 void PageLoadTracker::FrameTreeNodeDeleted(
     content::FrameTreeNodeId frame_tree_node_id) {
-  if (parent_tracker_) {
-    // Notify the parent of a deletion of FrameTreeNode of a subframe.
-    //
-    // Note that deletion of main frames are forwarded by
-    // MetrcisWebContentsObserver.
-    parent_tracker_->FrameTreeNodeDeleted(frame_tree_node_id);
-  }
-
   metrics_update_dispatcher_.OnSubFrameDeleted(frame_tree_node_id);
   largest_contentful_paint_handler_.OnSubFrameDeleted(frame_tree_node_id);
   for (const auto& observer : observers_) {
@@ -506,23 +480,8 @@ void PageLoadTracker::WillProcessNavigationResponse(
 }
 
 void PageLoadTracker::Commit(content::NavigationHandle* navigation_handle) {
-  // We don't deliver OnCommit() for activation. Prerendered pages will see
-  // DidActivatePrerenderedPage() instead.
-  // Event records below are also not needed as we did them for the initial
-  // navigation on starting prerendering.
-  DCHECK(!navigation_handle->IsPrerenderedPageActivation());
-
-  if (parent_tracker_) {
-    // Notify the parent of the inner main frame navigation as a sub-frame
-    // navigation.
-    parent_tracker_->DidFinishSubFrameNavigation(navigation_handle);
-  } else if (navigation_handle->IsPrerenderedPageActivation()) {
-    // We don't deliver OnCommit() for activation. Prerendered pages will see
-    // DidActivatePrerenderedPage() instead.
-    // Event records below are also not needed as we did them for the initial
-    // navigation on starting prerendering.
-    NOTREACHED();
-  }
+  // Activation uses `DidActivatePrerenderedPage()` on the existing tracker.
+  CHECK(!navigation_handle->IsPrerenderedPageActivation());
 
   did_commit_ = true;
   url_ = navigation_handle->GetURL();
@@ -597,12 +556,6 @@ void PageLoadTracker::DidActivatePrerenderedPage(
 
 void PageLoadTracker::DidCommitSameDocumentNavigation(
     content::NavigationHandle* navigation_handle) {
-  if (parent_tracker_) {
-    // Notify the parent of the inner main frame navigation as a sub-frame
-    // navigation.
-    parent_tracker_->DidFinishSubFrameNavigation(navigation_handle);
-  }
-
   // For main frame same document navigations, maintain a mapping to their UKM
   // Source ID. This allows us to later record soft navigations with their
   // correct URL. We use the same document metrics token for this mapping
@@ -626,12 +579,6 @@ void PageLoadTracker::DidCommitSameDocumentNavigation(
 
 void PageLoadTracker::DidInternalNavigationAbort(
     content::NavigationHandle* navigation_handle) {
-  if (parent_tracker_) {
-    // Notify the parent of the inner main frame navigation as a sub-frame
-    // navigation.
-    parent_tracker_->DidFinishSubFrameNavigation(navigation_handle);
-  }
-
   for (const auto& observer : observers_) {
     observer->OnDidInternalNavigationAbort(navigation_handle);
   }
@@ -639,10 +586,6 @@ void PageLoadTracker::DidInternalNavigationAbort(
 
 void PageLoadTracker::ReadyToCommitNavigation(
     content::NavigationHandle* navigation_handle) {
-  // Don't notify the parent as inner main frame's events are converted to
-  // sub-frames events for the parent, but this event is only for the main
-  // frame.
-
   for (const auto& observer : observers_) {
     observer->ReadyToCommitNextNavigation(navigation_handle);
   }
@@ -650,10 +593,6 @@ void PageLoadTracker::ReadyToCommitNavigation(
 
 void PageLoadTracker::DidFinishSubFrameNavigation(
     content::NavigationHandle* navigation_handle) {
-  if (parent_tracker_) {
-    // Notify the parent of inner frame navigations.
-    parent_tracker_->DidFinishSubFrameNavigation(navigation_handle);
-  }
   metrics_update_dispatcher_.DidFinishSubFrameNavigation(navigation_handle);
   largest_contentful_paint_handler_.OnDidFinishSubFrameNavigation(
       navigation_handle, navigation_start_);
@@ -668,11 +607,6 @@ void PageLoadTracker::FailedProvisionalLoad(
     content::NavigationHandle* navigation_handle,
     base::TimeTicks failed_load_time) {
   DCHECK(!failed_provisional_load_info_);
-  if (parent_tracker_) {
-    // Notify the parent of the inner main frame navigation as a sub-frame
-    // navigation.
-    parent_tracker_->DidFinishSubFrameNavigation(navigation_handle);
-  }
   CHECK(navigation_handle->GetNavigationDiscardReason().has_value());
   failed_provisional_load_info_ = std::make_unique<FailedProvisionalLoadInfo>(
       failed_load_time - navigation_handle->NavigationStart(),
@@ -1407,40 +1341,6 @@ void PageLoadTracker::OnRestoreFromBackForwardCache(
   page_end_time_ = base::TimeTicks();
 }
 
-void PageLoadTracker::UpdateMetrics(
-    content::RenderFrameHost* render_frame_host,
-    mojom::PageLoadTimingPtr new_timing,
-    mojom::FrameMetadataPtr new_metadata,
-    const std::vector<blink::UseCounterFeature>& features,
-    const std::vector<mojom::ResourceDataUpdatePtr>& resources,
-    mojom::FrameRenderDataUpdatePtr render_data,
-    mojom::CpuTimingPtr cpu_timing,
-    std::vector<mojom::EventTimingPtr> event_timings,
-    const std::optional<blink::SubresourceLoadMetrics>&
-        subresource_load_metrics,
-    std::vector<mojom::SoftNavigationMetricsPtr> soft_navigation_metrics,
-    std::vector<mojom::LargestContentfulPaintTimingPtr>
-        soft_largest_contentful_paint,
-    mojom::FontLoadingMetricsPtr font_loading_metrics) {
-  if (parent_tracker_) {
-    parent_tracker_->UpdateMetrics(
-        render_frame_host, new_timing.Clone(), new_metadata.Clone(), features,
-        resources, render_data.Clone(), cpu_timing.Clone(),
-        mojo::Clone(event_timings), subresource_load_metrics,
-        mojo::Clone(soft_navigation_metrics),
-        mojo::Clone(soft_largest_contentful_paint),
-        font_loading_metrics.Clone());
-  }
-
-  metrics_update_dispatcher_.UpdateMetrics(
-      render_frame_host, std::move(new_timing), std::move(new_metadata),
-      std::move(features), resources, std::move(render_data),
-      std::move(cpu_timing), std::move(event_timings), subresource_load_metrics,
-      std::move(soft_navigation_metrics),
-      std::move(soft_largest_contentful_paint), std::move(font_loading_metrics),
-      page_type_);
-}
-
 void PageLoadTracker::AddCustomUserTimings(
     std::vector<mojom::CustomUserTimingMarkPtr> custom_timings) {
   for (const auto& observer : observers_) {
@@ -1450,10 +1350,6 @@ void PageLoadTracker::AddCustomUserTimings(
 
 void PageLoadTracker::SetPageMainFrame(content::RenderFrameHost* rfh) {
   page_main_frame_id_ = rfh->GetGlobalId();
-}
-
-base::WeakPtr<PageLoadTracker> PageLoadTracker::GetWeakPtr() {
-  return weak_factory_.GetWeakPtr();
 }
 
 void PageLoadTracker::InvokeAndPruneObservers(
