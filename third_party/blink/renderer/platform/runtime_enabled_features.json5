@@ -6075,6 +6075,13 @@
       status: "stable",
     },
     {
+      // Prevent TouchEvent touch lists from leaking shadow DOM nodes after
+      // DOM mutations or post-dispatch.
+      // crbug.com/591913137
+      name: "RetargetTouchEventLists",
+      status: "stable",
+    },
+    {
       // If enabled, makes the root scrollbars' foreground elements follow the
       // browser
       name: "RootScrollbarFollowsBrowserTheme",

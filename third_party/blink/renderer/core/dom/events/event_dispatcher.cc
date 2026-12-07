@@ -56,6 +56,8 @@
 #include "third_party/blink/renderer/core/events/pointer_event_context.h"
 #include "third_party/blink/renderer/core/events/simulated_event_util.h"
 #include "third_party/blink/renderer/core/events/text_event.h"
+#include "third_party/blink/renderer/core/events/touch_event.h"
+#include "third_party/blink/renderer/core/events/touch_event_context.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -63,6 +65,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/input/touch_list.h"
 #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
 #include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/core/layout/layout_shift_tracker.h"
@@ -590,7 +593,21 @@ inline void EventDispatcher::DispatchEventPostProcess(
   // 16. If target's root is a shadow root, then set event's target attribute
   // and event's relatedTarget to null.
   event_->SetTarget(event_->GetEventPath().GetWindowEventContext().Target());
-  if (RuntimeEnabledFeatures::RetargetEventsInPointerEventListsEnabled()) {
+  if (event_->IsTouchEvent() &&
+      RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
+    if (TouchEventContext* touch_event_context = event_->GetEventPath()
+                                                     .GetWindowEventContext()
+                                                     .GetTouchEventContext()) {
+      touch_event_context->HandleLocalEvents(*event_);
+    } else if (!event_->RawTarget() && event_->isTrusted()) {
+      auto* touch_event = To<TouchEvent>(event_);
+      touch_event->SetTouches(TouchList::Create());
+      touch_event->SetTargetTouches(TouchList::Create());
+      touch_event->SetChangedTouches(TouchList::Create());
+    }
+  } else if (event_->IsPointerEvent() &&
+             RuntimeEnabledFeatures::
+                 RetargetEventsInPointerEventListsEnabled()) {
     if (PointerEventContext* pointer_event_context =
             event_->GetEventPath()
                 .GetWindowEventContext()
