@@ -647,7 +647,8 @@ bool HostResolver::MayUseNAT64ForIPv4Literal(HostResolverFlags flags,
 // static
 const scoped_refptr<base::SingleThreadTaskRunner>& HostResolver::GetTaskRunner(
     RequestPriority priority) {
-  if (base::FeatureList::IsEnabled(features::kNetTaskSchedulerHostResolver)) {
+  if (base::FeatureList::IsEnabled(features::kNetTaskSchedulerHostResolver) &&
+      net::IsOnNetTaskSchedulerThread()) {
     return net::GetTaskRunner(priority);
   }
   return base::SingleThreadTaskRunner::GetCurrentDefault();

@@ -20,6 +20,7 @@
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/sequence_checker_impl.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
@@ -37,6 +38,7 @@
 #include "net/base/network_anonymization_key.h"
 #include "net/base/network_handle.h"
 #include "net/base/network_interfaces.h"
+#include "net/base/scheduler/task_runner.h"
 #include "net/base/sys_addrinfo.h"
 #include "net/base/trace_constants.h"
 #include "net/dns/address_info.h"
@@ -64,6 +66,14 @@ scoped_refptr<base::TaskRunner>& GetSystemDnsResolutionTaskRunnerOverride() {
   return *system_dns_resolution_task_runner;
 }
 
+scoped_refptr<base::SequencedTaskRunner> GetSystemTaskRunner(
+    RequestPriority priority) {
+  if (net::IsOnNetTaskSchedulerThread()) {
+    return HostResolver::GetTaskRunner(priority);
+  }
+  return base::SequencedTaskRunner::GetCurrentDefault();
+}
+
 // Posts a synchronous callback to a thread pool task runner created with
 // MayBlock, USER_BLOCKING, and CONTINUE_ON_SHUTDOWN. This task runner can be
 // overridden by assigning to GetSystemDnsResolutionTaskRunnerOverride().
@@ -72,22 +82,8 @@ scoped_refptr<base::TaskRunner>& GetSystemDnsResolutionTaskRunnerOverride() {
 void PostSystemDnsResolutionTaskAndReply(
     base::OnceCallback<int(AddressList* addrlist, int* os_error)>
         system_dns_resolution_callback,
-    SystemDnsResultsCallback results_cb) {
-  auto addr_list = std::make_unique<net::AddressList>();
-  net::AddressList* addr_list_ptr = addr_list.get();
-  auto os_error = std::make_unique<int>();
-  int* os_error_ptr = os_error.get();
-
-  // This callback owns |addr_list| and |os_error| and just calls |results_cb|
-  // with the results.
-  auto call_with_results_cb = base::BindOnce(
-      [](SystemDnsResultsCallback results_cb,
-         std::unique_ptr<net::AddressList> addr_list,
-         std::unique_ptr<int> os_error, int net_error) {
-        std::move(results_cb).Run(std::move(*addr_list), *os_error, net_error);
-      },
-      std::move(results_cb), std::move(addr_list), std::move(os_error));
-
+    SystemDnsResultsCallback results_cb,
+    RequestPriority priority) {
   scoped_refptr<base::TaskRunner> system_dns_resolution_task_runner =
       GetSystemDnsResolutionTaskRunnerOverride();
   if (!system_dns_resolution_task_runner) {
@@ -99,11 +95,20 @@ void PostSystemDnsResolutionTaskAndReply(
         {base::MayBlock(), base::TaskPriority::USER_BLOCKING,
          base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN});
   }
-  system_dns_resolution_task_runner->PostTaskAndReplyWithResult(
+
+  system_dns_resolution_task_runner->PostTask(
       FROM_HERE,
-      base::BindOnce(std::move(system_dns_resolution_callback), addr_list_ptr,
-                     os_error_ptr),
-      std::move(call_with_results_cb));
+      base::BindOnce(
+          [](base::OnceCallback<int(AddressList*, int*)> resolve_cb,
+             SystemDnsResultsCallback results_cb) {
+            AddressList addr_list;
+            int os_error = 0;
+            int net_error = std::move(resolve_cb).Run(&addr_list, &os_error);
+            std::move(results_cb).Run(addr_list, os_error, net_error);
+          },
+          std::move(system_dns_resolution_callback),
+          base::BindPostTask(GetSystemTaskRunner(priority),
+                             std::move(results_cb))));
 }
 
 int ResolveOnWorkerThread(scoped_refptr<HostResolverProc> resolver_proc,
@@ -408,7 +413,7 @@ void HostResolverSystemTask::StartLookupAttempt() {
   // Use a WeakPtr to avoid keeping the HostResolverSystemTask alive after
   // completion or cancellation.
   if (attempt_number_ <= params_.max_retry_attempts) {
-    HostResolver::GetTaskRunner(priority_)->PostDelayedTask(
+    GetSystemTaskRunner(priority_)->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&HostResolverSystemTask::StartLookupAttempt,
                        weak_ptr_factory_.GetWeakPtr()),
@@ -432,10 +437,8 @@ void HostResolverSystemTask::StartLookupAttempt() {
         base::BindOnce(&ResolveOnWorkerThread, params_.resolver_proc, hostname_,
                        address_family_, flags_, network_);
 
-    // TODO(crbug.com/450428442): Prioritize the reply callback on the network
-    // thread.
-    PostSystemDnsResolutionTaskAndReply(std::move(resolve_cb),
-                                        std::move(lookup_complete_cb));
+    PostSystemDnsResolutionTaskAndReply(
+        std::move(resolve_cb), std::move(lookup_complete_cb), priority_);
   }
 }
 

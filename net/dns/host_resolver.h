@@ -677,9 +677,10 @@ class NET_EXPORT HostResolver {
                                         HostResolverSource source,
                                         const IPAddress& ip_address);
 
-  // Returns the prioritized SingleThreadTaskRunner matching `priority` if the
-  // HostResolver task scheduler experiment is enabled. Falls back to the
-  // current default SingleThreadTaskRunner.
+  // Returns the prioritized `SingleThreadTaskRunner` matching `priority` if the
+  // `HostResolver` task scheduler experiment is enabled and called on the
+  // `NetTaskScheduler` thread. Falls back to the current default
+  // `SingleThreadTaskRunner` otherwise.
   static const scoped_refptr<base::SingleThreadTaskRunner>& GetTaskRunner(
       RequestPriority priority);
 
