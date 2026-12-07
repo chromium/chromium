@@ -21,6 +21,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
@@ -211,6 +212,10 @@ void CheckDirectoryForCanaries(const base::FilePath& root,
 
 }  // namespace
 
+HttpsRequestHandler::HttpsRequestHandler() = default;
+
+HttpsRequestHandler::~HttpsRequestHandler() = default;
+
 IsolatedModeBrowsingDataBrowserTestBase::
     IsolatedModeBrowsingDataBrowserTestBase() {
   feature_list_.InitWithFeatures(
@@ -226,6 +231,15 @@ void IsolatedModeBrowsingDataBrowserTestBase::SetUp() {
     https_server_.SetCertHostnames(std::move(cert_hostnames));
   }
   net::test_server::RegisterDefaultHandlers(&https_server_);
+  request_handler_ = CreateHttpsRequestHandler();
+  if (request_handler_) {
+    // Safe because `request_handler_` is never reset and outlives
+    // `https_server_`, whose destructor shuts down and joins its IO thread
+    // first.
+    https_server_.RegisterRequestHandler(
+        base::BindRepeating(&HttpsRequestHandler::HandleRequest,
+                            base::Unretained(request_handler_.get())));
+  }
   ASSERT_TRUE(https_server_.InitializeAndListen());
 
   InProcessBrowserTest::SetUp();
@@ -283,6 +297,11 @@ IsolatedModeBrowsingDataBrowserTestBase::GetActiveWebContents(
 std::vector<std::string>
 IsolatedModeBrowsingDataBrowserTestBase::GetHttpsCertHostnames() const {
   return {};
+}
+
+std::unique_ptr<HttpsRequestHandler>
+IsolatedModeBrowsingDataBrowserTestBase::CreateHttpsRequestHandler() {
+  return nullptr;
 }
 
 BrowserWindowInterface*

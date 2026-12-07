@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/safe_browsing/buildflags.gni")
+
 source_set("isolated_mode") {
   sources = [
     "isolated_mode_settings_service_factory.cc",
@@ -41,5 +43,21 @@ if (is_win || is_mac || is_linux) {
       "//testing/gtest",
       "//url",
     ]
+
+    if (safe_browsing_mode == 1) {
+      sources += [ "isolated_mode_url_lookup_data_browsertest.cc" ]
+      deps += [
+        "//chrome/browser/policy",
+        "//chrome/browser/safe_browsing:verdict_cache_manager_factory",
+        "//components/enterprise/connectors/core:constants",
+        "//components/policy/core/common",
+        "//components/prefs",
+        "//components/safe_browsing/core/browser:verdict_cache_manager",
+        "//components/safe_browsing/core/common:switches",
+        "//components/safe_browsing/core/common/proto:realtimeapi_proto",
+        "//net",
+        "//net:test_support",
+      ]
+    }
   }
 }

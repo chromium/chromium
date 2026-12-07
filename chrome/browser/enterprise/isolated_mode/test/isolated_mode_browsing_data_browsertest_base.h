@@ -30,7 +30,29 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace net::test_server {
+struct HttpRequest;
+class HttpResponse;
+}  // namespace net::test_server
+
 namespace enterprise_isolated_mode {
+
+// Standalone request handler for `IsolatedModeBrowsingDataBrowserTestBase`'s
+// embedded HTTPS server. Owned by the base fixture in a member declared before
+// `https_server_` so `~EmbeddedTestServer()` shuts down and joins its IO
+// thread before the handler (and any state it owns) is destroyed.
+class HttpsRequestHandler {
+ public:
+  HttpsRequestHandler();
+  HttpsRequestHandler(const HttpsRequestHandler&) = delete;
+  HttpsRequestHandler& operator=(const HttpsRequestHandler&) = delete;
+  virtual ~HttpsRequestHandler();
+
+  // Handles `request` on `https_server_`'s IO thread. Returns `nullptr` to
+  // fall through to default static file handlers.
+  virtual std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) = 0;
+};
 
 // Base fixture for end-to-end disk and in-memory forensic browsertests in
 // Enterprise Isolated Mode. Sets up Isolated Mode feature flags, forensic
@@ -59,6 +81,10 @@ class IsolatedModeBrowsingDataBrowserTestBase : public InProcessBrowserTest {
   // Returns additional subjectAltName hostnames for `https_server_`'s test
   // certificate. Called in `SetUp()` before `InitializeAndListen()`.
   virtual std::vector<std::string> GetHttpsCertHostnames() const;
+
+  // Returns an optional custom request handler for `https_server_`. Called in
+  // `SetUp()` before `InitializeAndListen()`.
+  virtual std::unique_ptr<HttpsRequestHandler> CreateHttpsRequestHandler();
 
   // Opens an Isolated Mode window and validates that it runs on an Enterprise
   // Isolated Mode OTR profile rather than standard Incognito.
@@ -101,6 +127,9 @@ class IsolatedModeBrowsingDataBrowserTestBase : public InProcessBrowserTest {
   std::unique_ptr<base::ScopedPathOverride> temp_dir_override_;
   std::vector<std::string> post_shutdown_canaries_;
 
+  // Must be declared before `https_server_` so `~EmbeddedTestServer()` shuts
+  // down and joins its IO thread before `request_handler_` is destroyed.
+  std::unique_ptr<HttpsRequestHandler> request_handler_;
   net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
 };
 
