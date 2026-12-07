@@ -933,7 +933,7 @@ export class ReadonlyOmniboxElement extends CrLitElement {
   private updateStateFromTextInput(): boolean {
     let changed = false;
     const inputState = this.$.textInput.lastInput();
-    const newUserText = inputState ? inputState.text : '';
+    const newUserText = inputState.text;
     const oldValue = this.userText;
     const oldInline = this.omniboxViewState.inlineAutocompletion;
     const oldAll = oldValue + oldInline;
@@ -943,7 +943,7 @@ export class ReadonlyOmniboxElement extends CrLitElement {
       this.omniboxViewState.inlineAutocompletion =
           oldAll.substring(newUserText.length);
     } else {
-      const newInlineAutocompletion = inputState ? inputState.inline : '';
+      const newInlineAutocompletion = inputState.inline;
       if (this.userText !== newUserText ||
           this.omniboxViewState.inlineAutocompletion !==
               newInlineAutocompletion) {

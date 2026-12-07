@@ -1493,8 +1493,8 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
      */
     acceptInlineAutocomplete(e: KeyboardEvent): boolean {
       const input = this.getInputElement();
-      const lastInput = input?.lastInput();
-      if (!lastInput?.inline) {
+      const lastInput = input.lastInput();
+      if (!lastInput.inline) {
         return false;
       }
 

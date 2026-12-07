@@ -842,7 +842,7 @@ export class OmniboxPopupSearchboxElement extends
   override shouldKeepInlineAutocompletionWithoutMatches(
       previousResult: AutocompleteResult|null): boolean {
     const input = this.getInputElement().lastInput();
-    return !!input?.inline && previousResult?.input === input.text &&
+    return !!input.inline && previousResult?.input === input.text &&
         previousResult.matches[0]?.inlineAutocompletion === input.inline;
   }
 
@@ -1959,7 +1959,7 @@ export class OmniboxPopupSearchboxElement extends
     // changes selection away from the default inline selection range, accept
     // the inline autocomplete as user input and commit the current edit.
     const lastInput = this.getInputElement().lastInput();
-    if (lastInput && lastInput.inline && !this.isUndoRedo_) {
+    if (lastInput.inline && !this.isUndoRedo_) {
       const fullText = lastInput.text + lastInput.inline;
       const isInlineSelection =
           start === lastInput.text.length && end === fullText.length;
@@ -2024,7 +2024,7 @@ export class OmniboxPopupSearchboxElement extends
     if (this.hasDirectUserDomInput_ && state.userInputInProgress &&
         !state.isTabSwitch) {
       const lastInput = this.getInputElement().lastInput();
-      const userTypedVal = this.lastInputText_ || lastInput?.text ||
+      const userTypedVal = this.lastInputText_ || lastInput.text ||
           this.getInputElement().getInputValue();
       if (userTypedVal) {
         if (!userTypedVal.startsWith(state.text)) {
@@ -2658,7 +2658,7 @@ export class OmniboxPopupSearchboxElement extends
     }
 
     const lastInput = this.getInputElement().lastInput();
-    const hasInline = !!lastInput?.inline;
+    const hasInline = !!lastInput.inline;
     const oldText = this.lastInputText_;
     const oldSelection = hasInline ?
         {start: oldText.length, end: oldText.length} :

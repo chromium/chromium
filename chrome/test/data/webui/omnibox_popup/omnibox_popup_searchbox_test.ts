@@ -209,7 +209,6 @@ suite('OmniboxPopupSearchboxTest', function() {
 
     // Ensure input element was updated with correct text and selection.
     const lastInput = searchbox.$.input.lastInput();
-    assertTrue(!!lastInput);
     assertEquals(testText, lastInput.text);
     const input = searchbox.$.input.inputElement;
     assertEquals(0, input.selectionStart);
@@ -804,7 +803,6 @@ suite('OmniboxPopupSearchboxTest', function() {
     assertTrue(searchbox.dropdownIsVisible);
     assertEquals('example.com', searchbox.$.input.inputElement.value);
     const lastInput = searchbox.$.input.lastInput();
-    assertTrue(!!lastInput);
     assertEquals('mple.com', lastInput.inline);
   }
 
@@ -821,7 +819,6 @@ suite('OmniboxPopupSearchboxTest', function() {
     assertFalse(searchbox.dropdownIsVisible);
     assertEquals('example.com', searchbox.$.input.inputElement.value);
     const lastInput = searchbox.$.input.lastInput();
-    assertTrue(!!lastInput);
     assertEquals('exa', lastInput.text);
     assertEquals('mple.com', lastInput.inline);
   });
@@ -846,7 +843,6 @@ suite('OmniboxPopupSearchboxTest', function() {
         assertFalse(searchbox.dropdownIsVisible);
         assertEquals('exam', searchbox.$.input.inputElement.value);
         const lastInput = searchbox.$.input.lastInput();
-        assertTrue(!!lastInput);
         assertEquals('', lastInput.inline);
       });
 
@@ -3648,8 +3644,8 @@ suite('OmniboxPopupSearchboxTest', function() {
    await microtasksFinished();
    assertTrue(searchbox.dropdownIsVisible);
    assertEquals('testing', searchbox.getInputElement().getInputValue());
-   assertEquals('test', searchbox.getInputElement().lastInput()?.text);
-   assertEquals('ing', searchbox.getInputElement().lastInput()?.inline);
+   assertEquals('test', searchbox.getInputElement().lastInput().text);
+   assertEquals('ing', searchbox.getInputElement().lastInput().inline);
 
    // Simulate `Enter` with Alt + Shift keys (background tab).
    searchbox.navigateToMatch(
@@ -3659,8 +3655,8 @@ suite('OmniboxPopupSearchboxTest', function() {
    await microtasksFinished();
    assertTrue(searchbox.dropdownIsVisible);
    assertEquals('testing', searchbox.getInputElement().getInputValue());
-   assertEquals('test', searchbox.getInputElement().lastInput()?.text);
-   assertEquals('ing', searchbox.getInputElement().lastInput()?.inline);
+   assertEquals('test', searchbox.getInputElement().lastInput().text);
+   assertEquals('ing', searchbox.getInputElement().lastInput().inline);
 
    // Simulate `Enter` with Meta key and without Shift key (background tab).
    searchbox.navigateToMatch(
@@ -3670,8 +3666,8 @@ suite('OmniboxPopupSearchboxTest', function() {
    await microtasksFinished();
    assertTrue(searchbox.dropdownIsVisible);
    assertEquals('testing', searchbox.getInputElement().getInputValue());
-   assertEquals('test', searchbox.getInputElement().lastInput()?.text);
-   assertEquals('ing', searchbox.getInputElement().lastInput()?.inline);
+   assertEquals('test', searchbox.getInputElement().lastInput().text);
+   assertEquals('ing', searchbox.getInputElement().lastInput().inline);
 
    // Simulate a normal Enter key (foreground tab).
    searchbox.navigateToMatch(0, new KeyboardEvent('keydown', {key: 'Enter'}));
@@ -5305,9 +5301,9 @@ suite('OmniboxPopupSearchboxTest', function() {
 
        // Check that internal state matches original query, meaning slicing
        // worked properly and https:// wasn't prepended.
-       assertEquals('hello', searchbox.getInputElement().lastInput()?.text);
+       assertEquals('hello', searchbox.getInputElement().lastInput().text);
        assertEquals(
-           'world.com', searchbox.getInputElement().lastInput()?.inline);
+           'world.com', searchbox.getInputElement().lastInput().inline);
      });
 
  // Like the native omnibox, when the default match inline autocompletes the
@@ -6033,7 +6029,7 @@ suite('OmniboxPopupSearchboxTest', function() {
    // Ensure result is null, dropdown is closed, and input text is cleared.
    assertFalse(searchbox.dropdownIsVisible);
    assertFalse(!!searchbox.result);
-   assertEquals('', searchbox.$.input.lastInput()?.text ?? '');
+   assertEquals('', searchbox.$.input.lastInput().text);
  });
 
  test('ClearsAutocompleteMatchesOnSetInputState', async () => {
@@ -6451,7 +6447,6 @@ suite('OmniboxPopupSearchboxTest', function() {
 
    assertFalse(shiftTabEvent.defaultPrevented);
    const lastInput = searchbox.getInputElement().lastInput();
-   assertTrue(!!lastInput);
    assertEquals('', lastInput.inline);
    assertEquals('you', lastInput.text);
  });
