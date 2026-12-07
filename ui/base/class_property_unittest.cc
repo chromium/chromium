@@ -12,11 +12,13 @@
 
 #include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/class_properties.h"
 
 DEFINE_UI_CLASS_PROPERTY_TYPE(const char*)
+DEFINE_UI_CLASS_PROPERTY_TYPE(base::TimeTicks)
 
 namespace {
 
@@ -353,5 +355,20 @@ TEST(PropertyTest, DISABLED_CheckedOwnedProperties) {
   EXPECT_EQ(nullptr, h.GetProperty(kOwnedKey));
 }
 
-} // namespace test
-} // namespace ui
+DEFINE_UI_CLASS_PROPERTY_KEY(base::TimeTicks, kTimeTicksKey, base::TimeTicks())
+
+TEST(PropertyTest, TimeTicksPropertyRoundTripAndDefault) {
+  PropertyHandler h;
+  EXPECT_TRUE(h.GetProperty(kTimeTicksKey).is_null());
+
+  const base::TimeTicks expected =
+      base::TimeTicks() + base::Microseconds(1234567);
+  h.SetProperty(kTimeTicksKey, expected);
+  EXPECT_EQ(expected, h.GetProperty(kTimeTicksKey));
+
+  h.ClearProperty(kTimeTicksKey);
+  EXPECT_TRUE(h.GetProperty(kTimeTicksKey).is_null());
+}
+
+}  // namespace test
+}  // namespace ui

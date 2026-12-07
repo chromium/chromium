@@ -205,6 +205,17 @@ class ClassPropertyCaster<base::TimeDelta> {
   static int64_t ToInt64(base::TimeDelta x) { return x.InMicroseconds(); }
   static base::TimeDelta FromInt64(int64_t x) { return base::Microseconds(x); }
 };
+
+template <>
+class ClassPropertyCaster<base::TimeTicks> {
+ public:
+  static int64_t ToInt64(base::TimeTicks x) {
+    return x.since_origin().InMicroseconds();
+  }
+  static base::TimeTicks FromInt64(int64_t x) {
+    return base::TimeTicks() + base::Microseconds(x);
+  }
+};
 template <>
 class ClassPropertyCaster<float> {
  public:

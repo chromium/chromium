@@ -423,9 +423,7 @@ bool ShouldShowSkillsAndExtensions(Profile* profile) {
 // if unknown.
 base::TimeTicks GetInvocationEventTime(
     const actions::ActionInvocationContext& context) {
-  const base::TimeTicks* event_time =
-      context.GetProperty(chrome::kActionInvocationEventTimeKey);
-  return event_time ? *event_time : base::TimeTicks();
+  return context.GetProperty(chrome::kActionInvocationEventTimeKey);
 }
 
 }  // namespace

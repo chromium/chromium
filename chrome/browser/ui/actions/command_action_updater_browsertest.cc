@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/time/time.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
@@ -351,4 +352,28 @@ IN_PROC_BROWSER_TEST_F(CommandActionUpdaterBrowserTest,
   EXPECT_TRUE(dialog_controller->IsShowingMediaRouterDialog());
 
   dialog_controller->HideMediaRouterDialog();
+}
+
+IN_PROC_BROWSER_TEST_F(CommandActionUpdaterBrowserTest,
+                       ExecuteCommandWithContextForwardsEventTimeOnlyWhenSet) {
+  chrome::BrowserCommandController::From(browser())->UpdateCommandEnabled(
+      IDC_BACK, true);
+
+  action_invoked_ = false;
+  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_BACK));
+  EXPECT_TRUE(action_invoked_);
+  EXPECT_TRUE(last_context_.GetProperty(chrome::kActionInvocationEventTimeKey)
+                  .is_null());
+
+  action_invoked_ = false;
+  const base::TimeTicks expected_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  EXPECT_TRUE(chrome::ExecuteCommandWithContext(
+      browser(), IDC_BACK,
+      actions::ActionInvocationContext::Builder()
+          .SetProperty(chrome::kActionInvocationEventTimeKey, expected_time)
+          .Build()));
+  EXPECT_TRUE(action_invoked_);
+  EXPECT_EQ(expected_time,
+            last_context_.GetProperty(chrome::kActionInvocationEventTimeKey));
 }
