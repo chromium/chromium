@@ -5,6 +5,7 @@
 #ifndef IOS_COMPONENTS_SECURITY_INTERSTITIALS_SAFE_BROWSING_SAFE_BROWSING_TAB_HELPER_H_
 #define IOS_COMPONENTS_SECURITY_INTERSTITIALS_SAFE_BROWSING_SAFE_BROWSING_TAB_HELPER_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <list>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "base/containers/unique_ptr_adapters.h"
+#include "base/feature_list.h"
 #import "base/functional/function_ref.h"
 #import "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
@@ -25,13 +27,24 @@
 #include "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace safe_browsing {
 class ClientSideDetectionHostBase;
 }
 
+namespace web {
+class NavigationContext;
+}
+
 class SafeBrowsingClient;
 @protocol SafeBrowsingTabHelperDelegate;
+
+// Retains incomplete asynchronous main-frame Safe Browsing queries from a
+// superseded committed document across renderer-initiated, same-origin
+// cross-document navigations so late verdicts continue to be processed.
+// Declared here for unit tests.
+BASE_DECLARE_FEATURE(kSafeBrowsingRetainSameOriginAsyncQueries);
 
 // Used to identify which redirect chain logic branch should be used. For
 // example, `kPendingMainFrame` will use logic related to
@@ -82,7 +95,8 @@ class SafeBrowsingTabHelper
   std::vector<GURL> GetRedirectChain() const;
 
   // Returns whether any non-cancelled main-frame Safe Browsing URL check is
-  // still in flight for the current or pending navigation.
+  // still in flight for the current, pending, or retained superseded
+  // same-origin navigation.
   bool HasPendingMainFrameChecks() const;
 
   // Returns whether `url` belongs to a non-cancelled current or pending
@@ -123,12 +137,16 @@ class SafeBrowsingTabHelper
     bool IsQueryStale(const SafeBrowsingQueryManager::QueryData& query_data);
 
     // Commits the pending or to-be-committed redirect chain as
-    // `committed_redirect_chain_` and records `navigation_id` as its owner in
-    // `committed_navigation_id_` when `committed_url` can be checked by Safe
-    // Browsing, or clears both if there is no checkable chain to commit.
-    // Pending and to-be-committed state is always reset.
-    void SetCommittedRedirectChain(int64_t navigation_id,
-                                   const GURL& committed_url);
+    // `committed_redirect_chain_` and records `navigation_context`'s ID as its
+    // owner in `committed_navigation_id_` when the committed URL can be checked
+    // by Safe Browsing and is not a Safe Browsing error page or cancelled
+    // request commit (clearing both otherwise). Incomplete asynchronous queries
+    // from an uncancelled outgoing committed chain are retained in
+    // `superseded_committed_async_queries_` across renderer-initiated,
+    // non-opaque, same-origin cross-document navigations; otherwise retained
+    // queries are cleared. Pending and to-be-committed state is always reset.
+    void SetCommittedRedirectChain(
+        const web::NavigationContext& navigation_context);
 
     // Records check completion on `previous_main_frame_query_` if a candidate
     // redirect source finishes its check before `DidRedirectNavigation()` moves
@@ -141,7 +159,8 @@ class SafeBrowsingTabHelper
     std::vector<GURL> GetRedirectChain() const;
 
     // Returns whether any non-cancelled main-frame Safe Browsing URL check is
-    // still in flight for the current or pending navigation.
+    // still in flight for the current, pending, or retained superseded
+    // same-origin navigation.
     bool HasPendingMainFrameChecks() const;
 
     // Returns whether `url` belongs to a non-cancelled current or pending
@@ -178,17 +197,15 @@ class SafeBrowsingTabHelper
         const SafeBrowsingQueryManager::QueryData& query_data,
         const web::WebStatePolicyDecider::PolicyDecision& policy_decision);
 
-    // Notifies the policy decider that a new main frame document
-    // (`committed_url`) has been loaded for `navigation_id`. `is_error_page`
-    // indicates whether the committed navigation resulted in an error page. An
-    // error page whose `navigation_id` matches `committed_navigation_id_` is a
-    // post-commit failure of the already committed navigation. In that case,
-    // all Safe Browsing state (committed, pending, and reload-on-commit) is
-    // left untouched so that late verdicts for the committed document are still
+    // Notifies the policy decider that a new main frame document has committed
+    // for `navigation_context`. A non-Safe-Browsing error page whose navigation
+    // ID matches `committed_navigation_id_` is a post-commit failure of the
+    // already committed navigation. In that case, all Safe Browsing state
+    // (committed, superseded async, pending, and reload-on-commit) is left
+    // untouched so that late verdicts for the committed document are still
     // honored.
-    void UpdateForMainFrameDocumentChange(int64_t navigation_id,
-                                          const GURL& committed_url,
-                                          bool is_error_page);
+    void UpdateForMainFrameDocumentChange(
+        const web::NavigationContext& navigation_context);
 
     // Notifies the policy decider that the most recent main frame query is
     // a server redirect of the previous main frame query.
@@ -208,8 +225,22 @@ class SafeBrowsingTabHelper
       MainFrameUrlQuery& operator=(MainFrameUrlQuery&& other);
       ~MainFrameUrlQuery();
 
+      // Returns whether this request was cancelled immediately in
+      // `ShouldAllowRequest()` without starting a Safe Browsing check, or has
+      // received a cancelling policy decision.
+      bool IsCancelled() const;
+
+      // Returns whether this entry has a started asynchronous Safe Browsing
+      // check that has not yet completed.
+      bool HasIncompleteAsyncCheck() const;
+
+      // Returns whether this entry matches `query` by exact query ID and URL.
+      // Entries without an assigned `query_id` never match.
+      bool MatchesQuery(const SafeBrowsingQueryManager::Query& query) const;
+
       GURL url;
       std::string http_method;
+      std::optional<size_t> query_id;
       std::optional<web::WebStatePolicyDecider::PolicyDecision> decision;
       web::WebStatePolicyDecider::PolicyDecisionCallback response_callback;
       bool has_sync_check = false;
@@ -266,6 +297,11 @@ class SafeBrowsingTabHelper
     MainFrameUrlQuery* GetOldestPendingCommittedQuery(
         const SafeBrowsingQueryManager::QueryData& query_data);
 
+    // Returns an iterator to the matching incomplete asynchronous query in
+    // `superseded_committed_async_queries_`, or `end()` if none matches.
+    std::map<size_t, GURL>::iterator GetPendingSupersededCommittedQuery(
+        const SafeBrowsingQueryManager::QueryData& query_data);
+
     // Iterates through the `redirect_chain` and uses `query_data` to return an
     // unanswered sync or async query.
     MainFrameUrlQuery* GetUnansweredQueryForRedirectChain(
@@ -304,6 +340,12 @@ class SafeBrowsingTabHelper
     // received from an async check.
     void OnMainFrameUrlAsyncQueryDecided(
         const SafeBrowsingQueryManager::QueryData& query_data,
+        web::WebStatePolicyDecider::PolicyDecision decision);
+
+    // Notifies the client and reloads `url` when an asynchronous verdict for a
+    // committed or retained superseded query requires cancellation.
+    void HandleCommittedAsyncQueryDecision(
+        const GURL& url,
         web::WebStatePolicyDecider::PolicyDecision decision);
 
     // Updates a MainFrameUrlQuery's components and the related policy
@@ -350,6 +392,21 @@ class SafeBrowsingTabHelper
     // `to_be_committed_redirect_chain_`.
     void UpdateToBeCommittedRedirectChain();
 
+    // Retains incomplete asynchronous queries from an uncancelled
+    // `committed_redirect_chain_` in `superseded_committed_async_queries_` when
+    // committing a renderer-initiated, non-opaque, same-origin document;
+    // otherwise clears `superseded_committed_async_queries_`. Must be called
+    // before `committed_redirect_chain_` and `committed_origin_` are updated.
+    void MaybeRetainSupersededAsyncQueries(bool is_error_page,
+                                           bool is_cancelled_request_commit,
+                                           bool is_renderer_initiated,
+                                           const url::Origin& new_origin);
+
+    // Clears all tracked main-frame query state before triggering an
+    // interstitial reload, moving callback-bearing queries onto the stack so
+    // member state is cleared before any pending response callback runs.
+    void ClearTrackedQueriesForReload();
+
     // The associated web state.
     raw_ptr<web::WebState> web_state_;
     // The safe browsing client.
@@ -370,10 +427,17 @@ class SafeBrowsingTabHelper
     // A list of queries corresponding to the redirect chain saved after
     // DidFinishNavigation() is called.
     std::list<MainFrameUrlQuery> committed_redirect_chain_;
+    // Incomplete asynchronous queries (keyed by `query_id` -> canonical URL)
+    // retained from superseded committed documents across renderer-initiated,
+    // same-origin cross-document navigations.
+    std::map<size_t, GURL> superseded_committed_async_queries_;
     std::optional<GURL> reload_url_on_commit_;
     // The navigation ID of the navigation that populated
     // `committed_redirect_chain_`, if any.
     std::optional<int64_t> committed_navigation_id_;
+    // The origin of the most recently committed non-error, uncancelled
+    // main-frame document, or an opaque origin otherwise.
+    url::Origin committed_origin_;
   };
 
   // Helper object that observes results of URL check queries.

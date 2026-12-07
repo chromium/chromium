@@ -2555,6 +2555,509 @@ TEST_P(SafeBrowsingTabHelperTest,
   EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(url));
 }
 
+// Tests that when a committed page with an in-flight async Safe Browsing check
+// performs a renderer-initiated, same-origin cross-document navigation, the
+// late unsafe verdict still reloads the flagged URL while keeping
+// `GetRedirectChain()` and `IsUrlInCurrentOrPendingNavigation()` scoped to the
+// newly committed document.
+TEST_P(SafeBrowsingTabHelperTest,
+       SameOriginRendererCrossDocumentNavigationRetainsLateAsyncVerdict) {
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/phishing.html");
+  GURL innocent_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/innocent.html");
+
+  auto commit_navigation = [&](const GURL& url, bool is_renderer_initiated) {
+    EXPECT_TRUE(ShouldAllowRequestUrl(url).ShouldAllowNavigation());
+    ASSERT_FALSE(client_.sync_completion_callbacks_.empty());
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(^() {
+          client_.run_sync_callbacks();
+        }));
+    if (SafeBrowsingDecisionArrivesBeforeResponse()) {
+      ASSERT_TRUE(base::test::RunUntil(
+          [&] { return client_.sync_completion_callbacks_.empty(); }));
+    }
+    EXPECT_TRUE(ShouldAllowResponseUrl(url).ShouldAllowNavigation());
+
+    navigation_manager_->AddItem(url, ui::PAGE_TRANSITION_LINK);
+    web::NavigationItem* item = navigation_manager_->GetItemAtIndex(
+        navigation_manager_->GetItemCount() - 1);
+    navigation_manager_->SetLastCommittedItem(item);
+
+    web::FakeNavigationContext context;
+    context.SetUrl(url);
+    context.SetHasCommitted(true);
+    context.SetIsRendererInitiated(is_renderer_initiated);
+    web_state_.OnNavigationFinished(&context);
+  };
+
+  commit_navigation(phishing_url, /*is_renderer_initiated=*/false);
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 1u);
+
+  commit_navigation(innocent_url, /*is_renderer_initiated=*/true);
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 2u);
+
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({innocent_url}));
+  EXPECT_FALSE(tab_helper->IsUrlInCurrentOrPendingNavigation(phishing_url));
+  EXPECT_TRUE(tab_helper->IsUrlInCurrentOrPendingNavigation(innocent_url));
+  EXPECT_TRUE(tab_helper->HasPendingMainFrameChecks());
+
+  // Deliver only `phishing_url`'s late async verdict (unsafe).
+  base::OnceClosure phishing_async_callback =
+      std::move(client_.async_completion_callbacks_.front());
+  client_.async_completion_callbacks_.erase(
+      client_.async_completion_callbacks_.begin());
+  std::move(phishing_async_callback).Run();
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return navigation_manager_->LoadURLWithParamsWasCalled(); }));
+  EXPECT_TRUE(client_.main_frame_cancellation_decided_called());
+  auto last_params = navigation_manager_->GetLastLoadURLWithParams();
+  ASSERT_TRUE(last_params.has_value());
+  EXPECT_EQ(phishing_url, last_params->url);
+  EXPECT_EQ(static_cast<int>(ui::PAGE_TRANSITION_RELOAD),
+            static_cast<int>(last_params->transition_type));
+
+  auto reload_decision =
+      ShouldAllowRequestUrl(phishing_url, /*for_main_frame=*/true,
+                            ui::PageTransition::PAGE_TRANSITION_RELOAD);
+  EXPECT_TRUE(reload_decision.ShouldCancelNavigation());
+  EXPECT_TRUE(reload_decision.ShouldDisplayError());
+}
+
+// Tests that a retained in-flight async check survives multiple consecutive
+// renderer-initiated, same-origin cross-document navigations.
+TEST_P(SafeBrowsingTabHelperTest,
+       MultiHopSameOriginRendererNavigationRetainsLateAsyncVerdict) {
+  GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/phishing.html");
+  GURL hop1_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                "/hop1.html");
+  GURL hop2_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                "/hop2.html");
+
+  auto commit_navigation = [&](const GURL& url, bool is_renderer_initiated) {
+    EXPECT_TRUE(ShouldAllowRequestUrl(url).ShouldAllowNavigation());
+    client_.run_sync_callbacks();
+    EXPECT_TRUE(ShouldAllowResponseUrl(url).ShouldAllowNavigation());
+    navigation_manager_->AddItem(url, ui::PAGE_TRANSITION_LINK);
+    navigation_manager_->SetLastCommittedItem(
+        navigation_manager_->GetItemAtIndex(
+            navigation_manager_->GetItemCount() - 1));
+    web::FakeNavigationContext context;
+    context.SetUrl(url);
+    context.SetHasCommitted(true);
+    context.SetIsRendererInitiated(is_renderer_initiated);
+    web_state_.OnNavigationFinished(&context);
+  };
+
+  commit_navigation(phishing_url, /*is_renderer_initiated=*/false);
+  commit_navigation(hop1_url, /*is_renderer_initiated=*/true);
+  commit_navigation(hop2_url, /*is_renderer_initiated=*/true);
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 3u);
+
+  base::OnceClosure phishing_async_callback =
+      std::move(client_.async_completion_callbacks_.front());
+  client_.async_completion_callbacks_.erase(
+      client_.async_completion_callbacks_.begin());
+  std::move(phishing_async_callback).Run();
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return navigation_manager_->LoadURLWithParamsWasCalled(); }));
+  auto last_params = navigation_manager_->GetLastLoadURLWithParams();
+  ASSERT_TRUE(last_params.has_value());
+  EXPECT_EQ(phishing_url, last_params->url);
+}
+
+// Tests that safe late async verdicts for retained same-origin navigations
+// clear `HasPendingMainFrameChecks()` without reloading.
+TEST_P(SafeBrowsingTabHelperTest,
+       SafeSameOriginRendererNavigationClearsPendingChecks) {
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  GURL first_url("http://safe.chromium.test/first.html");
+  GURL second_url("http://safe.chromium.test/second.html");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(first_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(first_url).ShouldAllowNavigation());
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(first_url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(second_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(second_url).ShouldAllowNavigation());
+  web::FakeNavigationContext second_context;
+  second_context.SetUrl(second_url);
+  second_context.SetHasCommitted(true);
+  second_context.SetIsRendererInitiated(true);
+  web_state_.OnNavigationFinished(&second_context);
+
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 2u);
+  EXPECT_TRUE(tab_helper->HasPendingMainFrameChecks());
+
+  // Complete `second_url` first; `first_url` should keep pending checks true.
+  base::OnceClosure second_cb =
+      std::move(client_.async_completion_callbacks_.back());
+  client_.async_completion_callbacks_.pop_back();
+  std::move(second_cb).Run();
+  EXPECT_TRUE(tab_helper->HasPendingMainFrameChecks());
+
+  // Complete `first_url`; pending checks should now clear with no reload.
+  client_.run_async_callbacks();
+  EXPECT_FALSE(tab_helper->HasPendingMainFrameChecks());
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+}
+
+// Tests that a cross-origin renderer-initiated navigation clears retained
+// superseded async checks so a late unsafe verdict does not reload over the
+// new origin (while still recording the pending decision for the old origin).
+TEST_P(SafeBrowsingTabHelperTest,
+       CrossOriginRendererNavigationClearsSupersededAsyncQuery) {
+  GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/phishing.html");
+  GURL other_origin_url("http://safe.chromium.test/innocent.html");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(phishing_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(phishing_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(phishing_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(phishing_url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(other_origin_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(other_origin_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(other_origin_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext second_context;
+  second_context.SetUrl(other_origin_url);
+  second_context.SetHasCommitted(true);
+  second_context.SetIsRendererInitiated(true);
+  web_state_.OnNavigationFinished(&second_context);
+
+  client_.run_async_callbacks();
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(phishing_url));
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(client_.main_frame_cancellation_decided_called());
+}
+
+// Tests that a browser-initiated same-origin navigation clears retained
+// superseded async checks so a late unsafe verdict for the prior document does
+// not reload over the new navigation.
+TEST_P(SafeBrowsingTabHelperTest,
+       BrowserInitiatedSameOriginNavigationClearsSupersededAsyncQuery) {
+  GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/phishing.html");
+  GURL innocent_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/innocent.html");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(phishing_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(phishing_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(phishing_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(phishing_url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(innocent_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(innocent_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(innocent_url, ui::PAGE_TRANSITION_TYPED);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext second_context;
+  second_context.SetUrl(innocent_url);
+  second_context.SetHasCommitted(true);
+  second_context.SetIsRendererInitiated(false);
+  web_state_.OnNavigationFinished(&second_context);
+
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 2u);
+  base::OnceClosure phishing_async_callback =
+      std::move(client_.async_completion_callbacks_.front());
+  client_.async_completion_callbacks_.erase(
+      client_.async_completion_callbacks_.begin());
+  std::move(phishing_async_callback).Run();
+
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(phishing_url));
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(client_.main_frame_cancellation_decided_called());
+}
+
+// Tests that rapid same-URL navigations are disambiguated by `query_id` so a
+// stale async completion from the first navigation does not complete the
+// second committed navigation's pending check.
+TEST_P(SafeBrowsingTabHelperTest, SameUrlRapidNavigationDisambiguatesQueryIds) {
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  GURL url("http://safe.chromium.test/page.html");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(url).ShouldAllowNavigation());
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(url).ShouldAllowNavigation());
+  web::FakeNavigationContext second_context;
+  second_context.SetUrl(url);
+  second_context.SetHasCommitted(true);
+  second_context.SetIsRendererInitiated(false);
+  web_state_.OnNavigationFinished(&second_context);
+
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 2u);
+  base::OnceClosure first_cb =
+      std::move(client_.async_completion_callbacks_.front());
+  client_.async_completion_callbacks_.erase(
+      client_.async_completion_callbacks_.begin());
+  std::move(first_cb).Run();
+
+  // First query was superseded by a browser-initiated commit, so the second
+  // query must still be pending.
+  EXPECT_TRUE(tab_helper->HasPendingMainFrameChecks());
+
+  client_.run_async_callbacks();
+  EXPECT_FALSE(tab_helper->HasPendingMainFrameChecks());
+}
+
+// Tests that committing a Safe Browsing error page clears retained superseded
+// async checks.
+TEST_P(SafeBrowsingTabHelperTest,
+       SafeBrowsingErrorPageClearsSupersededAsyncQuery) {
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  GURL first_url("http://safe.chromium.test/first.html");
+  GURL second_url("http://safe.chromium.test/second.html");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(first_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(first_url).ShouldAllowNavigation());
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(first_url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(second_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(second_url).ShouldAllowNavigation());
+  web::FakeNavigationContext second_context;
+  second_context.SetUrl(second_url);
+  second_context.SetHasCommitted(true);
+  second_context.SetIsRendererInitiated(true);
+  web_state_.OnNavigationFinished(&second_context);
+  EXPECT_TRUE(tab_helper->HasPendingMainFrameChecks());
+
+  web::FakeNavigationContext error_context;
+  error_context.SetUrl(second_url);
+  error_context.SetHasCommitted(true);
+  error_context.SetIsRendererInitiated(true);
+  error_context.SetError([NSError
+      errorWithDomain:kSafeBrowsingErrorDomain
+                 code:static_cast<NSInteger>(
+                          SafeBrowsingErrorCode::kUnsafeResource)
+             userInfo:nil]);
+  web_state_.OnNavigationFinished(&error_context);
+
+  EXPECT_FALSE(tab_helper->HasPendingMainFrameChecks());
+  EXPECT_TRUE(tab_helper->GetRedirectChain().empty());
+}
+
+// Tests that disabling `kSafeBrowsingRetainSameOriginAsyncQueries` restores the
+// prior behavior of clearing superseded async queries on same-origin commits.
+TEST_P(SafeBrowsingTabHelperTest,
+       SameOriginNavigationClearsSupersededAsyncQueryWhenFeatureDisabled) {
+  base::test::ScopedFeatureList disabled_feature_list;
+  disabled_feature_list.InitAndDisableFeature(
+      kSafeBrowsingRetainSameOriginAsyncQueries);
+
+  GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/phishing.html");
+  GURL innocent_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/innocent.html");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(phishing_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(phishing_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(phishing_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(phishing_url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(innocent_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(innocent_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(innocent_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext second_context;
+  second_context.SetUrl(innocent_url);
+  second_context.SetHasCommitted(true);
+  second_context.SetIsRendererInitiated(true);
+  web_state_.OnNavigationFinished(&second_context);
+
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 2u);
+  base::OnceClosure phishing_async_callback =
+      std::move(client_.async_completion_callbacks_.front());
+  client_.async_completion_callbacks_.erase(
+      client_.async_completion_callbacks_.begin());
+  std::move(phishing_async_callback).Run();
+
+  ASSERT_TRUE(WaitForPendingUnsafeNavigationDecision(phishing_url));
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+  EXPECT_FALSE(client_.main_frame_cancellation_decided_called());
+}
+
+// Tests that a renderer-initiated navigation to a same-origin `blob:` URL
+// retains the outgoing page's in-flight async Safe Browsing check even though
+// `blob:` URLs themselves are not checked by Safe Browsing.
+TEST_P(SafeBrowsingTabHelperTest,
+       SameOriginBlobNavigationRetainsLateAsyncVerdict) {
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/phishing.html");
+  GURL blob_url("blob:http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                "/00000000-0000-0000-0000-000000000001");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(phishing_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(phishing_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(phishing_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(phishing_url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 1u);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(blob_url).ShouldAllowNavigation());
+  EXPECT_TRUE(ShouldAllowResponseUrl(blob_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(blob_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext blob_context;
+  blob_context.SetUrl(blob_url);
+  blob_context.SetHasCommitted(true);
+  blob_context.SetIsRendererInitiated(true);
+  web_state_.OnNavigationFinished(&blob_context);
+
+  EXPECT_TRUE(tab_helper->GetRedirectChain().empty());
+  EXPECT_TRUE(tab_helper->HasPendingMainFrameChecks());
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 1u);
+
+  client_.run_async_callbacks();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return navigation_manager_->LoadURLWithParamsWasCalled(); }));
+  EXPECT_TRUE(client_.main_frame_cancellation_decided_called());
+  auto last_params = navigation_manager_->GetLastLoadURLWithParams();
+  ASSERT_TRUE(last_params.has_value());
+  EXPECT_EQ(phishing_url, last_params->url);
+  EXPECT_EQ(static_cast<int>(ui::PAGE_TRANSITION_RELOAD),
+            static_cast<int>(last_params->transition_type));
+
+  auto reload_decision =
+      ShouldAllowRequestUrl(phishing_url, /*for_main_frame=*/true,
+                            ui::PageTransition::PAGE_TRANSITION_RELOAD);
+  EXPECT_TRUE(reload_decision.ShouldCancelNavigation());
+  EXPECT_TRUE(reload_decision.ShouldDisplayError());
+}
+
+// Tests that a non-Safe-Browsing post-commit error page reusing the active
+// committed navigation ID preserves retained superseded async checks.
+TEST_P(SafeBrowsingTabHelperTest,
+       NonSafeBrowsingPostCommitErrorPagePreservesSupersededAsyncQuery) {
+  SafeBrowsingTabHelper* tab_helper =
+      SafeBrowsingTabHelper::FromWebState(&web_state_);
+  ASSERT_TRUE(tab_helper);
+
+  GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/phishing.html");
+  GURL innocent_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
+                    "/innocent.html");
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(phishing_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(phishing_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(phishing_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext first_context;
+  first_context.SetUrl(phishing_url);
+  first_context.SetHasCommitted(true);
+  web_state_.OnNavigationFinished(&first_context);
+
+  EXPECT_TRUE(ShouldAllowRequestUrl(innocent_url).ShouldAllowNavigation());
+  client_.run_sync_callbacks();
+  EXPECT_TRUE(ShouldAllowResponseUrl(innocent_url).ShouldAllowNavigation());
+  navigation_manager_->AddItem(innocent_url, ui::PAGE_TRANSITION_LINK);
+  navigation_manager_->SetLastCommittedItem(navigation_manager_->GetItemAtIndex(
+      navigation_manager_->GetItemCount() - 1));
+  web::FakeNavigationContext second_context;
+  second_context.SetUrl(innocent_url);
+  second_context.SetHasCommitted(true);
+  second_context.SetIsRendererInitiated(true);
+  web_state_.OnNavigationFinished(&second_context);
+
+  // Reuse `second_context` to simulate a non-Safe-Browsing post-commit error
+  // page carrying the same navigation ID.
+  second_context.SetError([NSError
+      errorWithDomain:NSURLErrorDomain
+                 code:NSURLErrorNetworkConnectionLost
+             userInfo:nil]);
+  web_state_.OnNavigationFinished(&second_context);
+
+  EXPECT_EQ(tab_helper->GetRedirectChain(), std::vector<GURL>({innocent_url}));
+  EXPECT_TRUE(tab_helper->HasPendingMainFrameChecks());
+  EXPECT_FALSE(navigation_manager_->LoadURLWithParamsWasCalled());
+
+  ASSERT_EQ(client_.async_completion_callbacks_.size(), 2u);
+  base::OnceClosure phishing_async_callback =
+      std::move(client_.async_completion_callbacks_.front());
+  client_.async_completion_callbacks_.erase(
+      client_.async_completion_callbacks_.begin());
+  std::move(phishing_async_callback).Run();
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return navigation_manager_->LoadURLWithParamsWasCalled(); }));
+  EXPECT_TRUE(client_.main_frame_cancellation_decided_called());
+  auto last_params = navigation_manager_->GetLastLoadURLWithParams();
+  ASSERT_TRUE(last_params.has_value());
+  EXPECT_EQ(phishing_url, last_params->url);
+  EXPECT_EQ(static_cast<int>(ui::PAGE_TRANSITION_RELOAD),
+            static_cast<int>(last_params->transition_type));
+}
+
 INSTANTIATE_TEST_SUITE_P(
     All,
     SafeBrowsingTabHelperTest,

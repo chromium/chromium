@@ -27,6 +27,8 @@ source_set("safe_browsing") {
     "url_checker_delegate_impl.mm",
   ]
 
+  public_deps = [ "//url" ]
+
   deps = [
     "//base",
     "//build:branding_buildflags",
