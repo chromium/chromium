@@ -65,8 +65,7 @@ GlanceablesKeyedServiceFactory::GlanceablesKeyedServiceFactory()
           "GlanceablesKeyedService",
           ProfileSelections::Builder()
               .WithRegular(ProfileSelection::kOriginalOnly)
-              // TODO(crbug.com/41488885): Check if this service is needed for
-              // Ash Internals.
+              .WithGuest(ProfileSelection::kNone)
               .WithAshInternals(ProfileSelection::kNone)
               .Build()) {
   // LINT.IfChange(Deps)
@@ -88,8 +87,8 @@ GlanceablesKeyedServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   auto* profile = Profile::FromBrowserContext(context);
   // The service is created only for the regular user's original Profile
-  // (Guest Profiles, both original and OTR, are excluded by the default
-  // ProfileSelections), so AppService is always available.
+  // (Guest Profiles, both original and OTR, are excluded by ProfileSelections),
+  // so AppService is always available.
   CHECK(apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile));
   return std::make_unique<GlanceablesKeyedService>(
       BrowserContextHelper::Get()
