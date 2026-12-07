@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
 
@@ -722,6 +723,7 @@ TEST_F(ReplaceSelectionCommandTest, NormalizeNbspSkippedForTextarea) {
 
 TEST_F(ReplaceSelectionCommandTest,
        TrivialReplaceWithParkableTextMutatedDuringBlur) {
+  ScopedAvoidSynchronousBlurOnFieldsetChangeForTest avoid_sync_blur(false);
   GetPage().GetFocusController().SetActive(true);
   GetPage().GetFocusController().SetFocused(true);
   SetBodyContent(
@@ -765,6 +767,7 @@ TEST_F(ReplaceSelectionCommandTest,
 
 TEST_F(ReplaceSelectionCommandTest,
        TrivialReplaceWithTargetTextShortenedDuringBlur) {
+  ScopedAvoidSynchronousBlurOnFieldsetChangeForTest avoid_sync_blur(false);
   GetPage().GetFocusController().SetActive(true);
   GetPage().GetFocusController().SetFocused(true);
   SetBodyContent(
@@ -808,6 +811,7 @@ TEST_F(ReplaceSelectionCommandTest,
 
 TEST_F(ReplaceSelectionCommandTest,
        TrivialReplaceWithTargetTextRemovedDuringBlur) {
+  ScopedAvoidSynchronousBlurOnFieldsetChangeForTest avoid_sync_blur(false);
   GetPage().GetFocusController().SetActive(true);
   GetPage().GetFocusController().SetFocused(true);
   SetBodyContent(
