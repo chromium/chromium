@@ -46,8 +46,10 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
+import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowSortOrder;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState.BookmarkUiMode;
@@ -105,7 +107,8 @@ public class BookmarkToolbarMediatorTest {
 
     @Spy private Context mContext;
 
-    private final BookmarkManagerOpener mBookmarkManagerOpener = new BookmarkManagerOpenerImpl();
+    private final BookmarkManagerOpener mBookmarkManagerOpener =
+            spy(new BookmarkManagerOpenerImpl());
     private FakeBookmarkModel mBookmarkModel;
     private BookmarkToolbarMediator mMediator;
     private PropertyModel mModel;
@@ -182,10 +185,11 @@ public class BookmarkToolbarMediatorTest {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
     }
 
-    private void verifyActivityLaunched(Class clazz) {
+    private Intent verifyActivityLaunched(Class clazz) {
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
         verify(mContext).startActivity(intentCaptor.capture());
-        assertEquals(clazz.getName(), intentCaptor.getValue().getComponent().getClassName());
+        Intent intent = intentCaptor.getValue();
+        assertEquals(clazz.getName(), intent.getComponent().getClassName());
 
         mMediator =
                 new BookmarkToolbarMediator(
@@ -205,6 +209,7 @@ public class BookmarkToolbarMediatorTest {
                         mSnackbarManager,
                         mClipboard,
                         /* bookmarkDeleteObserver= */ null);
+        return intent;
     }
 
     @Test
@@ -248,6 +253,23 @@ public class BookmarkToolbarMediatorTest {
         mMediator.onUiModeChanged(BookmarkUiMode.FOLDER);
         verify(mPropertyObserver, never())
                 .onPropertyChanged(any(), eq(BookmarkToolbarProperties.SOFT_KEYBOARD_VISIBLE));
+
+        mMediator.onSelectionStateChange(Collections.emptyList());
+        verify(mPropertyObserver)
+                .onPropertyChanged(mModel, BookmarkToolbarProperties.SOFT_KEYBOARD_VISIBLE);
+        assertFalse(mModel.get(BookmarkToolbarProperties.SOFT_KEYBOARD_VISIBLE));
+
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getDesktopFolderId(),
+                        /* index= */ 0,
+                        /* title= */ "Test",
+                        JUnitTestGURLs.URL_1);
+        setCurrentSelection(bookmarkId);
+        mMediator.onSelectionStateChange(Collections.singletonList(bookmarkId));
+        verify(mPropertyObserver, times(2))
+                .onPropertyChanged(mModel, BookmarkToolbarProperties.SOFT_KEYBOARD_VISIBLE);
+        assertFalse(mModel.get(BookmarkToolbarProperties.SOFT_KEYBOARD_VISIBLE));
 
         mModel.removeObserver(mPropertyObserver);
     }
@@ -525,7 +547,7 @@ public class BookmarkToolbarMediatorTest {
         assertTrue(
                 mModel.get(BookmarkToolbarProperties.MENU_ID_CLICKED_FUNCTION)
                         .apply(R.id.close_menu_id));
-        // Difficult to verify that the activity has been finished, especially in a unit test.
+        verify(mBookmarkManagerOpener).finishActivityOnPhone(mContext);
     }
 
     @Test
@@ -554,11 +576,23 @@ public class BookmarkToolbarMediatorTest {
 
     @Test
     public void testOnMenuItemClick_selectionModeMoveMenu() {
-        BookmarkId bookmarkId = new BookmarkId(7, BookmarkType.NORMAL);
-        setCurrentSelection(bookmarkId);
-        assertTrue(
-                mModel.get(BookmarkToolbarProperties.MENU_ID_CLICKED_FUNCTION)
-                        .apply(R.id.selection_mode_move_menu_id));
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            BookmarkId bookmarkId = new BookmarkId(/* id= */ 7, BookmarkType.NORMAL);
+            setCurrentSelection(bookmarkId);
+            assertTrue(
+                    mModel.get(BookmarkToolbarProperties.MENU_ID_CLICKED_FUNCTION)
+                            .apply(R.id.selection_mode_move_menu_id));
+            Intent intent = verifyActivityLaunched(BookmarkFolderPickerActivity.class);
+            assertEquals(
+                    Collections.singletonList(bookmarkId.toString()),
+                    intent.getStringArrayListExtra(
+                            BookmarkFolderPickerActivity.INTENT_BOOKMARK_IDS));
+            assertEquals(
+                    1, userActionTester.getActionCount("MobileBookmarkManagerMoveToFolderBulk"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     @Test
@@ -628,19 +662,17 @@ public class BookmarkToolbarMediatorTest {
     }
 
     @Test
-    public void testOnMenuItemClick_addNewFolder() {
-        assertTrue(mMediator.onMenuIdClick(R.id.create_new_folder_menu_id));
-        verify(mBookmarkAddNewFolderCoordinator).show(any());
-    }
-
-    @Test
     public void testAddNewFolder() {
-        mMediator.onFolderStateSet(
-                mBookmarkModel.addFolder(new BookmarkId(7, BookmarkType.NORMAL), 0, ""));
+        BookmarkId folderId =
+                mBookmarkModel.addFolder(
+                        new BookmarkId(/* id= */ 7, BookmarkType.NORMAL),
+                        /* index= */ 0,
+                        /* title= */ "");
+        mMediator.onFolderStateSet(folderId);
         assertTrue(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
         assertTrue(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
         assertTrue(mMediator.onMenuIdClick(R.id.create_new_folder_menu_id));
-        verify(mBookmarkAddNewFolderCoordinator).show(any());
+        verify(mBookmarkAddNewFolderCoordinator).show(folderId);
 
         mMediator.onFolderStateSet(mBookmarkModel.getLocalOrSyncableReadingListFolder());
         assertTrue(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
