@@ -19,6 +19,7 @@ BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSearch);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingAlreadyConsented);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSaveNewCredential);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential);
+BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation);
 
 BASE_DECLARE_FEATURE_PARAM(std::string, kRemoteActorGeminiConfigJson);
 BASE_DECLARE_FEATURE_PARAM(std::string, kRemoteActorSearchConfigJson);
@@ -55,6 +56,11 @@ bool RemoteActorCredentialSharingSaveNewCredentialEnabled();
 // (`kRemoteActorCredentialSharingUploadNewCredential`). Always returns false on
 // platforms where the feature is not available.
 bool RemoteActorCredentialSharingUploadNewCredentialEnabled();
+
+// Returns whether transient/popup user activation is required for remote actor
+// credential sharing requests (`chrome.requestAgentAuthentication()`). Disabled
+// by default; returns true on platforms where the feature is not available.
+bool RemoteActorCredentialSharingRequireUserActivationEnabled();
 
 }  // namespace password_manager::features
 

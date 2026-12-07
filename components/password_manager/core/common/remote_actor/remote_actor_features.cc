@@ -37,6 +37,13 @@ BASE_FEATURE(kRemoteActorCredentialSharingSaveNewCredential,
 BASE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, requires transient/popup user activation for
+// `chrome.requestAgentAuthentication()` in both the renderer and browser
+// processes. Disabled by default so requests do not require user activation
+// unless explicitly enabled.
+BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Optional JSON dictionary overriding Gemini (`RemoteActorType::kGemini`)
 // configuration and origin allowlists. Supported keys:
 // - "allowed_hosts": JSON array of additional HTTPS origin or host strings
@@ -109,6 +116,15 @@ bool RemoteActorCredentialSharingUploadNewCredentialEnabled() {
       kRemoteActorCredentialSharingUploadNewCredential);
 #else
   return false;
+#endif
+}
+
+bool RemoteActorCredentialSharingRequireUserActivationEnabled() {
+#if !BUILDFLAG(IS_ANDROID)
+  return base::FeatureList::IsEnabled(
+      kRemoteActorCredentialSharingRequireUserActivation);
+#else
+  return true;
 #endif
 }
 
