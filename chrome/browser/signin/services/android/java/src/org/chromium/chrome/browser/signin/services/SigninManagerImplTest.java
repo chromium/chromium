@@ -45,6 +45,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
@@ -123,7 +124,10 @@ public class SigninManagerImplTest {
     @After
     public void tearDown() {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> mSigninManager.removeSignInStateObserver(mSignInStateObserver));
+                () -> {
+                    mSigninManager.removeSignInStateObserver(mSignInStateObserver);
+                    LocalStatePrefs.get().clearPref(Pref.FORCE_BROWSER_SIGNIN);
+                });
     }
 
     @Test
@@ -402,8 +406,15 @@ public class SigninManagerImplTest {
     public void testSignInIsSupportedWithGooglePlayServicesAvailable() {
         mExternalAuthUtils.setCanUseGooglePlayServices(true);
 
-        assertTrue(mSigninManager.isSigninSupported(/* requireUpdatedPlayServices= */ true));
-        assertTrue(mSigninManager.isSigninSupported(/* requireUpdatedPlayServices= */ false));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ true));
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                });
     }
 
     @Test
@@ -411,8 +422,15 @@ public class SigninManagerImplTest {
     public void testSignInIsSupportedWithGooglePlayServicesNotAvailable() {
         mExternalAuthUtils.setCanUseGooglePlayServices(false);
 
-        assertFalse(mSigninManager.isSigninSupported(/* requireUpdatedPlayServices= */ true));
-        assertTrue(mSigninManager.isSigninSupported(/* requireUpdatedPlayServices= */ false));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertFalse(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ true));
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                });
     }
 
     @Test
@@ -458,6 +476,129 @@ public class SigninManagerImplTest {
         mSigninTestRule.setAddingAccountsAllowed(false);
 
         assertTrue(mSigninManager.canAddAccount());
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testIsSigninSupported_noAccountsAndAddingBlocked_flagEnabled() {
+        mExternalAuthUtils.setCanUseGooglePlayServices(true);
+        mSigninTestRule.setAddingAccountsAllowed(false);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertFalse(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertFalse(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ true));
+                    assertFalse(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testIsSigninSupported_noAccountsAndAddingBlocked_flagDisabled() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertTrue(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testIsSigninSupported_noAccountsAndAddingAllowed() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertTrue(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testIsSigninSupported_accountOnDeviceAndAddingBlocked() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertTrue(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testIsSigninSupported_accountFetchFailedAndAddingBlocked() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+        mSigninTestRule.setAccountFetchFailed();
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertTrue(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testIsSigninSupported_forcedSigninAndAddingBlocked() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> LocalStatePrefs.get().setBoolean(Pref.FORCE_BROWSER_SIGNIN, true));
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertTrue(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    @SigninTestRule.BlockGetAccounts
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testIsSigninSupported_accountsLoadingAndAddingBlocked() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+
+        // The answer isn't known while the account list is loading.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertTrue(mSigninManager.isSigninAllowed());
+                });
+
+        mSigninTestRule.unblockGetAccounts();
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertFalse(
+                            mSigninManager.isSigninSupported(
+                                    /* requireUpdatedPlayServices= */ false));
+                    assertFalse(mSigninManager.isSigninAllowed());
+                });
     }
 
     @Test

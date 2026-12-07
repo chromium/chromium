@@ -70,26 +70,33 @@ public interface SigninManager {
      * Returns true if sign in flow can be started right away, meaning that:
      *
      * <p>1. No sign-in is in progress; 2. No account is already signed-in; 3. Sign-in is not
-     * disabled manually via the settings toggle; 4. Sign-in is not disabled by policy; 5. Google
-     * Play Services are available.
+     * disabled manually via the settings toggle; 4. Sign-in is not disabled by policy; 5. Sign-in
+     * is supported, see {@link #isSigninSupported(boolean)}.
      */
+    @MainThread
     boolean isSigninAllowed();
 
     /**
      * Returns whether the user can sign-in (maybe after an update to Google Play services).
      *
+     * <p>Returns false also when the device has no accounts and {@link #canAddAccount()} is false,
+     * if sign-in isn't forced by policy. While the account list is loading, and after a failed
+     * fetch, this case counts as supported.
+     *
      * @param requireUpdatedPlayServices Indicates whether an updated version of play services is
      *     required or not.
      */
+    @MainThread
     boolean isSigninSupported(boolean requireUpdatedPlayServices);
 
     /**
      * Returns true if switching to the given account is allowed, meaning that:
      *
      * <p>1. No sign-in is in progress; 2. Sign-in is not disabled manually via the settings toggle;
-     * 3. Sign-in is not disabled by policy; 4. Google Play Services are available; 5. Sign out is
-     * allowed.
+     * 3. Sign-in is not disabled by policy; 4. Sign-in is supported, see {@link
+     * #isSigninSupported(boolean)}; 5. Sign out is allowed.
      */
+    @MainThread
     boolean isSwitchAccountAllowed();
 
     /**

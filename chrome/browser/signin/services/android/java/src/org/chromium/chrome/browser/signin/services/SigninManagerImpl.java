@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.components.externalauth.ExternalAuthUtils;
 import org.chromium.components.prefs.PrefChangeRegistrar;
@@ -248,11 +249,34 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
 
     @Override
     public boolean isSigninSupported(boolean requireUpdatedPlayServices) {
+        return isGooglePlayServicesAvailable(requireUpdatedPlayServices)
+                && !isSigninBlockedByAddAccountRestriction();
+    }
+
+    private static boolean isGooglePlayServicesAvailable(boolean requireUpdatedPlayServices) {
         if (requireUpdatedPlayServices) {
             return ExternalAuthUtils.getInstance().canUseGooglePlayServices();
         }
         return !ExternalAuthUtils.getInstance()
                 .isGooglePlayServicesMissing(ContextUtils.getApplicationContext());
+    }
+
+    /**
+     * Returns whether sign-in can't work because the device has no accounts and doesn't allow
+     * adding one. Returns false while the account list is loading, after a failed fetch, and when
+     * sign-in is forced by policy, because the user must not use Chrome signed out then.
+     */
+    private boolean isSigninBlockedByAddAccountRestriction() {
+        final var accountsPromise = mAccountManagerFacade.getAccounts();
+        if (!accountsPromise.isFulfilled()
+                || !didAccountsFetchSucceed()
+                || !accountsPromise.getResult().isEmpty()) {
+            return false;
+        }
+        if (LocalStatePrefs.get().getBoolean(Pref.FORCE_BROWSER_SIGNIN)) {
+            return false;
+        }
+        return !canAddAccount();
     }
 
     @Override
