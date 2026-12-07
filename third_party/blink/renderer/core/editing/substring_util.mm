@@ -77,9 +77,6 @@ NSAttributedString* AttributedSubstringFromRange(LocalFrame* frame,
                                                  const EphemeralRange& range) {
   NSMutableAttributedString* string = [[NSMutableAttributedString alloc] init];
   NSMutableDictionary* attrs = [NSMutableDictionary dictionary];
-  size_t length = range.EndPosition().ComputeOffsetInContainerNode() -
-                  range.StartPosition().ComputeOffsetInContainerNode();
-
   wtf_size_t position = 0;
 
   // TODO(editing-dev): The use of updateStyleAndLayout
@@ -87,8 +84,8 @@ NSAttributedString* AttributedSubstringFromRange(LocalFrame* frame,
   range.StartPosition().GetDocument()->UpdateStyleAndLayout(
       DocumentUpdateReason::kEditing);
 
-  for (TextIterator it(range.StartPosition(), range.EndPosition());
-       !it.AtEnd() && [string length] < length; it.Advance()) {
+  for (TextIterator it(range.StartPosition(), range.EndPosition()); !it.AtEnd();
+       it.Advance()) {
     wtf_size_t num_characters = it.length();
     if (!num_characters) {
       continue;
@@ -259,11 +256,17 @@ SubstringUtil::AttributedWordAtPoint(WebFrameWidgetImpl* frame_widget,
     return base::apple::ScopedCFTypeRef<CFAttributedStringRef>();
   }
 
-  // Expand to word under point.
+  // Expand to the word under the point. Like a double click, this expands a
+  // caret, here the one in front of the character at the point. Expanding the
+  // character's range instead would also take in what follows a word's last
+  // character: a space, punctuation, or the paragraph break.
   const SelectionInDomTree selection = ExpandWithGranularity(
-      SelectionInDomTree::Builder().SetBaseAndExtent(range).Build(),
+      SelectionInDomTree::Builder().Collapse(range.StartPosition()).Build(),
       TextGranularity::kWord);
   const EphemeralRange word_range = NormalizeRange(selection);
+  if (word_range.IsNull()) {
+    return base::apple::ScopedCFTypeRef<CFAttributedStringRef>();
+  }
 
   // Convert to CFAttributedStringRef.
   NSAttributedString* string = AttributedSubstringFromRange(frame, word_range);

@@ -6,12 +6,16 @@
 
 #import <Cocoa/Cocoa.h>
 #include <CoreFoundation/CoreFoundation.h>
+#import <Foundation/Foundation.h>
 
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/apple/bridging.h"
 #include "base/apple/scoped_cftyperef.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_plugin.h"
@@ -22,6 +26,7 @@
 #include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
+#include "third_party/blink/renderer/core/exported/web_view_impl.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -58,6 +63,48 @@ class SubStringUtilTest : public testing::Test {
                WebString::FromUtf8(file_name))
         .GetString()
         .Utf8();
+  }
+
+  // Loads `body` into a page with a 40px font and 100px high lines, and
+  // returns the main frame.
+  WebLocalFrameImpl* LoadBody(const std::string& body) {
+    WebViewImpl* web_view = web_view_helper_.Initialize();
+    web_view->MainFrameWidget()->Resize(gfx::Size(800, 600));
+    frame_test_helpers::LoadHTMLString(
+        web_view->MainFrameImpl(),
+        "<!doctype html><style>body { margin: 0; font: 40px/100px Helvetica; }"
+        "</style>" +
+            body,
+        url_test_helpers::ToKURL(base_url_));
+    web_view->MainFrameWidget()->UpdateAllLifecyclePhases(
+        DocumentUpdateReason::kTest);
+    return web_view->MainFrameImpl();
+  }
+
+  static std::string ToString(CFAttributedStringRef string) {
+    return String(base::apple::CFToNSPtrCast(string).string).Utf8();
+  }
+
+  // Returns what AttributedWordAtPoint() finds at the points of the first
+  // line of `frame` from left to right, without consecutive duplicates and
+  // without the points that have no word.
+  static std::vector<std::string> WordsAlongFirstLine(
+      WebLocalFrameImpl* frame) {
+    std::vector<std::string> words;
+    for (int x = 0; x < 800; ++x) {
+      gfx::Point baseline_point;
+      base::apple::ScopedCFTypeRef<CFAttributedStringRef> result =
+          SubstringUtil::AttributedWordAtPoint(
+              frame->FrameWidgetImpl(), gfx::Point(x, 50), baseline_point);
+      if (!result) {
+        continue;
+      }
+      std::string word = ToString(result.get());
+      if (words.empty() || words.back() != word) {
+        words.push_back(std::move(word));
+      }
+    }
+    return words;
   }
 
   test::TaskEnvironment task_environment_;
@@ -170,6 +217,65 @@ TEST_F(SubStringUtilTest, SubstringUtilWithDirtyStyle) {
                                                 baseline_point);
   ASSERT_TRUE(result);
   EXPECT_EQ(3, CFAttributedStringGetLength(result.get()));
+}
+
+// Every point of a word gives that word and nothing else: not the space, the
+// punctuation or the paragraph break after the word's last character.
+TEST_F(SubStringUtilTest, AttributedWordAtPointIsWholeWord) {
+  EXPECT_THAT(WordsAlongFirstLine(LoadBody("<div>jam kite</div>")),
+              testing::ElementsAre("jam", " ", "kite"));
+  EXPECT_THAT(
+      WordsAlongFirstLine(LoadBody("<div>jam, kite.</div><div>next</div>")),
+      testing::ElementsAre("jam", ",", " ", "kite", "."));
+  EXPECT_THAT(WordsAlongFirstLine(LoadBody("<div>jam</div><div>kite</div>")),
+              testing::ElementsAre("jam"));
+}
+
+// A word can be in more than one node.
+TEST_F(SubStringUtilTest, AttributedWordAtPointAcrossNodes) {
+  EXPECT_THAT(
+      WordsAlongFirstLine(LoadBody("<div><b>ja</b>m k<i>it</i>e</div>")),
+      testing::ElementsAre("jam", " ", "kite"));
+  EXPECT_THAT(
+      WordsAlongFirstLine(LoadBody("<div>j<b>am</b></div><div>kite</div>")),
+      testing::ElementsAre("jam"));
+}
+
+// A range can start and end in different nodes.
+TEST_F(SubStringUtilTest, AttributedSubstringInRangeAcrossNodes) {
+  WebLocalFrameImpl* frame =
+      LoadBody("<div><i>jam</i> and <b>tin</b></div><div>kite</div>");
+
+  gfx::Point baseline_point;
+  base::apple::ScopedCFTypeRef<CFAttributedStringRef> result =
+      SubstringUtil::AttributedSubstringInRange(frame->GetFrame(), 0, 11,
+                                                baseline_point);
+  ASSERT_TRUE(result);
+  EXPECT_EQ("jam and tin", ToString(result.get()));
+
+  result = SubstringUtil::AttributedSubstringInRange(frame->GetFrame(), 4, 7,
+                                                     baseline_point);
+  ASSERT_TRUE(result);
+  EXPECT_EQ("and tin", ToString(result.get()));
+
+  result = SubstringUtil::AttributedSubstringInRange(frame->GetFrame(), 8, 8,
+                                                     baseline_point);
+  ASSERT_TRUE(result);
+  EXPECT_EQ("tin\nkite", ToString(result.get()));
+}
+
+// A triple click on a line that ends with a <br> selects the line and the line
+// break. That range ends at the start of the text node after the <br>, so it
+// starts and ends in different nodes.
+TEST_F(SubStringUtilTest, AttributedSubstringInRangeWithLineBreak) {
+  WebLocalFrameImpl* frame = LoadBody("<h1>jam tin<br>kite</h1>");
+
+  gfx::Point baseline_point;
+  base::apple::ScopedCFTypeRef<CFAttributedStringRef> result =
+      SubstringUtil::AttributedSubstringInRange(frame->GetFrame(), 0, 8,
+                                                baseline_point);
+  ASSERT_TRUE(result);
+  EXPECT_EQ("jam tin\n", ToString(result.get()));
 }
 
 TEST_F(SubStringUtilTest, SubstringUtilIframe) {
