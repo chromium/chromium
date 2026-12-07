@@ -115,7 +115,10 @@ source_set("popup_impl") {
   ]
 
   if (use_aura) {
-    deps += [ ":html_form_popup_observer" ]
+    deps += [
+      ":html_form_popup_observer",
+      "//ui/aura",
+    ]
   }
 
   if (use_ozone) {
@@ -526,6 +529,10 @@ source_set("browser_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (use_aura) {
+    deps += [ "//ui/aura" ]
+  }
 
   if (enable_extensions) {
     sources += [ "custom_cursor_suppressor_browsertest.cc" ]
