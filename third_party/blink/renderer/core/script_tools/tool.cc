@@ -7,13 +7,58 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_annotations.h"
 #include "third_party/blink/renderer/core/frame/dom_window.h"
+#include "third_party/blink/renderer/core/frame/frame.h"
+#include "third_party/blink/renderer/core/script_tools/json_helpers.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "v8/include/v8-exception.h"
 
 namespace blink {
 
-Tool::Tool(DOMWindow* source,
+// static
+Tool* Tool::TryCreate(ScriptState& script_state,
+                      const mojom::blink::ExposedScriptTool& exposed_tool) {
+  CHECK(script_state.ContextIsValid());
+
+  // The frame can be gone if its document was discarded since the browser sent
+  // `exposed_tool`.
+  Frame* frame = Frame::ResolveFrame(exposed_tool.tool_owner_frame_token);
+  if (!frame) {
+    return nullptr;
+  }
+
+  ScriptValue input_schema;
+  ScriptValue output_schema;
+  if (const mojom::blink::NaturalLanguageProperties*
+          natural_language_properties =
+              exposed_tool.tool->natural_language_properties.get()) {
+    if (!natural_language_properties->input_schema.IsNull()) {
+      v8::TryCatch try_catch(script_state.GetIsolate());
+      input_schema = JSONStringToScriptObject(
+          &script_state, natural_language_properties->input_schema);
+      if (try_catch.HasCaught() || input_schema.IsEmpty()) {
+        return nullptr;
+      }
+    }
+
+    if (!natural_language_properties->output_schema.IsNull()) {
+      v8::TryCatch try_catch(script_state.GetIsolate());
+      output_schema = JSONStringToScriptObject(
+          &script_state, natural_language_properties->output_schema);
+      if (try_catch.HasCaught() || output_schema.IsEmpty()) {
+        return nullptr;
+      }
+    }
+  }
+
+  return MakeGarbageCollected<Tool>(
+      PassKey(), frame->DomWindow(), exposed_tool.origin,
+      exposed_tool.tool->Clone(), input_schema, output_schema);
+}
+
+Tool::Tool(PassKey,
+           DOMWindow* source,
            scoped_refptr<const SecurityOrigin> origin,
            mojom::blink::ScriptToolPtr script_tool,
            const ScriptValue& input_schema,

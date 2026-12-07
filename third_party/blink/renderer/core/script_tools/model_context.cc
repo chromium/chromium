@@ -41,6 +41,7 @@
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/script_tools/dom_model_context.h"
 #include "third_party/blink/renderer/core/script_tools/dom_tool_manager.h"
+#include "third_party/blink/renderer/core/script_tools/json_helpers.h"
 #include "third_party/blink/renderer/core/script_tools/model_context_supplement.h"
 #include "third_party/blink/renderer/core/script_tools/model_context_tool_invocation.h"
 #include "third_party/blink/renderer/core/script_tools/script_tool_context.h"
@@ -127,30 +128,6 @@ String ValidateAndStringifyValue(ScriptState* script_state,
   }
 
   return result;
-}
-
-ScriptObject JSONStringToScriptObject(ScriptState* script_state,
-                                      const String& json_string) {
-  v8::Local<v8::String> v8_json_string =
-      V8String(script_state->GetIsolate(), json_string);
-
-  v8::Local<v8::Value> parsed_value;
-  if (!v8::JSON::Parse(script_state->GetContext(), v8_json_string)
-           .ToLocal(&parsed_value)) {
-    return ScriptObject();
-  }
-
-  // `v8::JSON::Parse()` parses any valid JSON primitive, which means
-  // `parsed_value` could be a Number, a String, etc. We want to explicitly
-  // reject non-objects. Note that arrays are considered objects by v8 and
-  // ECMAScript; see
-  // `external/wpt/webmcp/imperative/object-arguments.https.html`.
-  if (!parsed_value->IsObject()) {
-    return ScriptObject();
-  }
-
-  v8::Local<v8::Object> v8_object = v8::Local<v8::Object>::Cast(parsed_value);
-  return ScriptObject(script_state->GetIsolate(), v8_object);
 }
 
 String ComputeScriptToolResult(const Document& document) {
@@ -1307,50 +1284,10 @@ void ModelContext::OnGetScriptToolsCompleted(
   ScriptState* script_state = resolver->GetScriptState();
   ScriptState::Scope scope(script_state);
 
-  for (auto& exposed_tool : tools) {
-    mojom::blink::ScriptToolPtr& t = exposed_tool->tool;
-    Frame* frame = Frame::ResolveFrame(exposed_tool->tool_owner_frame_token);
-    // If we can't resolve the token into a concrete frame, that means the
-    // document could have been discarded by the time the response IPC comes
-    // back to the renderer. In that case, the tool is unusable from our
-    // perspective, so exclude it from `result_tools`.
-    if (!frame) {
-      continue;
+  for (const auto& exposed_tool : tools) {
+    if (Tool* tool = Tool::TryCreate(*script_state, *exposed_tool)) {
+      result_tools.push_back(tool);
     }
-
-    const mojom::blink::NaturalLanguageProperties* natural_language_properties =
-        t->natural_language_properties.get();
-    const String input_schema_json =
-        natural_language_properties ? natural_language_properties->input_schema
-                                    : String();
-    ScriptValue input_schema;
-    if (!input_schema_json.IsNull()) {
-      v8::TryCatch try_catch(script_state->GetIsolate());
-      auto script_object =
-          JSONStringToScriptObject(script_state, input_schema_json);
-      input_schema = script_object;
-      if (try_catch.HasCaught() || input_schema.IsEmpty()) {
-        continue;
-      }
-    }
-
-    const String output_schema_json =
-        natural_language_properties ? natural_language_properties->output_schema
-                                    : String();
-    ScriptValue output_schema;
-    if (!output_schema_json.IsNull()) {
-      v8::TryCatch try_catch(script_state->GetIsolate());
-      auto script_object =
-          JSONStringToScriptObject(script_state, output_schema_json);
-      output_schema = script_object;
-      if (try_catch.HasCaught() || output_schema.IsEmpty()) {
-        continue;
-      }
-    }
-
-    result_tools.push_back(MakeGarbageCollected<Tool>(
-        frame->DomWindow(), std::move(exposed_tool->origin), std::move(t),
-        input_schema, output_schema));
   }
 
   resolver->Resolve(result_tools);

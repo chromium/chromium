@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_SCRIPT_TOOLS_TOOL_H_
 
 #include "base/memory/scoped_refptr.h"
+#include "base/types/pass_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -23,11 +24,10 @@ class ScriptState;
 class ScriptValue;
 class SecurityOrigin;
 
-// The web-exposed representation of a tool registered via WebMCP, returned by
-// `ModelContext.getTools()`. See `tool.idl`.
+// The web-exposed representation of a tool registered via WebMCP.
 //
 // A `Tool` is an immutable snapshot: it holds a copy of the
-// `mojom::blink::ScriptTool` as it existed when `getTools()` resolved, and
+// `mojom::blink::ScriptTool` as it existed when it is provided to script, and
 // nothing mutates it afterwards.
 //
 // Critically, a `Tool` carries the non-web-exposed `tool_id` of the tool it
@@ -40,13 +40,22 @@ class CORE_EXPORT Tool final : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
+  using PassKey = base::PassKey<Tool>;
+
+  // Creates a `Tool` for `exposed_tool` in `script_state`'s realm, which must
+  // be valid and entered. Returns null on failure: if `exposed_tool`'s frame no
+  // longer exists, or its schemas can't be parsed.
+  static Tool* TryCreate(ScriptState& script_state,
+                         const mojom::blink::ExposedScriptTool& exposed_tool);
+
   // `source` is the (non-null) window of the document that registered the
   // tool, and `origin` is that document's origin; `script_tool` is a snapshot
   // of the tool's state. `input_schema` and `output_schema` are the
   // `input_schema` and `output_schema` of `script_tool`'s natural language
   // properties already parsed into script values, and are each empty iff the
   // corresponding member is null or absent.
-  Tool(DOMWindow* source,
+  Tool(PassKey,
+       DOMWindow* source,
        scoped_refptr<const SecurityOrigin> origin,
        mojom::blink::ScriptToolPtr script_tool,
        const ScriptValue& input_schema,
