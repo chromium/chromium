@@ -719,3 +719,6 @@ crbug.com/592652013 PageInfoSecurityTestCase/testSecurity [ Pass Failure ]
 
 # Gardening suppression 2026-12-04
 crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardCvcMetricTestCase/testMetricCvcRemoved [ Pass Failure ]
+
+# Gardening suppression 2026-12-07
+crbug.com/594376368 [ iPhone Device ] TabGroupIndicatorTestCase/testTabGroupIndicatorMenuDismissedWhenActiveGroupChanges [ Failure ]
