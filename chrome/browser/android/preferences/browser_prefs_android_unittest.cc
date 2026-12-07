@@ -24,35 +24,6 @@ namespace {
 using shared_preferences::SharedPreferenceType;
 using enum SharedPreferenceType;
 
-struct MigratedPref {
-  const char* shared_preference_key;
-  const char* pref_name;
-  SharedPreferenceType type;
-};
-
-// Every migration in MigrateSharedPreferencesToProfilePrefs().
-constexpr MigratedPref kMigratedPrefs[] = {
-    {"history_home_show_info", prefs::kHistoryHomeShowInfo, kBoolean},
-    {"Chrome.History.AppSpecificInfoSeen", prefs::kHistoryAppSpecificInfoSeen,
-     kBoolean},
-    {"Chrome.ReaderMode.ActionShowCount", prefs::kReaderModeActionShowCount,
-     kInt},
-    {"Chrome.ReaderMode.ActionFirstShownTimestamp",
-     prefs::kReaderModeActionFirstShownTimestamp, kLong},
-    {"Chrome.ReaderMode.ActionSuppressionCount",
-     prefs::kReaderModeActionSuppressionCount, kInt},
-    {"Chrome.ReaderMode.ActionSuppressionEndTimestamp",
-     prefs::kReaderModeActionSuppressionEndTimestamp, kLong},
-    {"Chrome.CrossDeviceImport.FinishedAllSettings",
-     prefs::kCrossDeviceImportFinishedAllSettings, kBoolean},
-    {"Chrome.CrossDeviceImport.FinishedNonNtpSettings",
-     prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
-    {"Chrome.CrossDeviceImport.FinishedBottomOmnibox",
-     prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
-    {"Chrome.Sharing.LastSharedComponentName",
-     prefs::kSharingLastSharedComponentName, kString},
-};
-
 class BrowserPrefsAndroidTest : public testing::Test {
  protected:
   void SetUp() override {
@@ -77,7 +48,7 @@ class BrowserPrefsAndroidTest : public testing::Test {
   }
 
   void ClearSharedPreferences() {
-    for (const MigratedPref& pref : kMigratedPrefs) {
+    for (const MigratedPref& pref : GetMigratedPrefs()) {
       shared_prefs_.RemoveKey(pref.shared_preference_key);
     }
   }
@@ -116,17 +87,17 @@ class BrowserPrefsAndroidTest : public testing::Test {
       shared_preferences::GetChromeSharedPreferences();
 };
 
-// Migrates every key in kMigratedPrefs, to check that the SharedPreferences and
-// pref types match and nothing crashes.
+// Migrates every key in GetMigratedPrefs(), to check that the SharedPreferences
+// and pref types match and nothing crashes.
 TEST_F(BrowserPrefsAndroidTest, Integration) {
-  for (const MigratedPref& pref : kMigratedPrefs) {
+  for (const MigratedPref& pref : GetMigratedPrefs()) {
     WriteNonDefaultValue(pref);
   }
 
   MigrateSharedPreferencesToProfilePrefs(&prefs_, initial_profile_path_);
   RunPostedTasks();
 
-  for (const MigratedPref& pref : kMigratedPrefs) {
+  for (const MigratedPref& pref : GetMigratedPrefs()) {
     EXPECT_TRUE(prefs_.HasPrefPath(pref.pref_name)) << pref.pref_name;
   }
 }

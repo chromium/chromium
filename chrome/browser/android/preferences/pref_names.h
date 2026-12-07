@@ -7,45 +7,9 @@
 
 // Android-only profile prefs, typically migrated from SharedPreferences, that
 // don't belong in a feature-specific prefs header. Available in Java as
-// org.chromium.chrome.browser.preferences.Pref.
+// org.chromium.chrome.browser.preferences.Pref. Keep sorted by name, so that
+// CLs adding prefs rarely conflict.
 namespace prefs {
-
-// Boolean that is true if the History page shows its info header (privacy
-// disclaimers). Toggled from the History page's info button. Migrated from the
-// Android SharedPreferences key "history_home_show_info".
-inline constexpr char kHistoryHomeShowInfo[] = "history.home_show_info";
-
-// Boolean that is true once the app-specific History page has shown its info
-// header for the first time. Migrated from the Android SharedPreferences key
-// "Chrome.History.AppSpecificInfoSeen".
-inline constexpr char kHistoryAppSpecificInfoSeen[] =
-    "history.app_specific_info_seen";
-
-// Integer number of times the reader mode contextual page action has been shown
-// in the current tracking window. Migrated from the Android SharedPreferences
-// key "Chrome.ReaderMode.ActionShowCount".
-inline constexpr char kReaderModeActionShowCount[] =
-    "reader_mode.action_show_count";
-
-// Int64 time in milliseconds since the Unix epoch when the reader mode
-// contextual page action was first shown in the current tracking window, or -1
-// if unset. Migrated from the Android SharedPreferences key
-// "Chrome.ReaderMode.ActionFirstShownTimestamp".
-inline constexpr char kReaderModeActionFirstShownTimestamp[] =
-    "reader_mode.action_first_shown_timestamp";
-
-// Integer number of times the reader mode contextual page action has been
-// temporarily suppressed. Migrated from the Android SharedPreferences key
-// "Chrome.ReaderMode.ActionSuppressionCount".
-inline constexpr char kReaderModeActionSuppressionCount[] =
-    "reader_mode.action_suppression_count";
-
-// Int64 time in milliseconds since the Unix epoch until which the reader mode
-// contextual page action is suppressed, or -1 if unset. Migrated from the
-// Android SharedPreferences key
-// "Chrome.ReaderMode.ActionSuppressionEndTimestamp".
-inline constexpr char kReaderModeActionSuppressionEndTimestamp[] =
-    "reader_mode.action_suppression_end_timestamp";
 
 // Boolean that is false while the Synced Set Up cross-device setting import
 // (for all settings, including NTP settings) is still pending after the First
@@ -61,6 +25,43 @@ inline constexpr char kCrossDeviceImportFinishedAllSettings[] =
 // "Chrome.CrossDeviceImport.FinishedBottomOmnibox").
 inline constexpr char kCrossDeviceImportFinishedNonNtpSettings[] =
     "cross_device_import.finished_non_ntp_settings";
+
+// Boolean that is true once the app-specific History page has shown its info
+// header for the first time. Migrated from the Android SharedPreferences key
+// "Chrome.History.AppSpecificInfoSeen".
+inline constexpr char kHistoryAppSpecificInfoSeen[] =
+    "history.app_specific_info_seen";
+
+// Boolean that is true if the History page shows its info header (privacy
+// disclaimers). Toggled from the History page's info button. Migrated from the
+// Android SharedPreferences key "history_home_show_info".
+inline constexpr char kHistoryHomeShowInfo[] = "history.home_show_info";
+
+// Int64 time in milliseconds since the Unix epoch when the reader mode
+// contextual page action was first shown in the current tracking window, or -1
+// if unset. Migrated from the Android SharedPreferences key
+// "Chrome.ReaderMode.ActionFirstShownTimestamp".
+inline constexpr char kReaderModeActionFirstShownTimestamp[] =
+    "reader_mode.action_first_shown_timestamp";
+
+// Integer number of times the reader mode contextual page action has been shown
+// in the current tracking window. Migrated from the Android SharedPreferences
+// key "Chrome.ReaderMode.ActionShowCount".
+inline constexpr char kReaderModeActionShowCount[] =
+    "reader_mode.action_show_count";
+
+// Integer number of times the reader mode contextual page action has been
+// temporarily suppressed. Migrated from the Android SharedPreferences key
+// "Chrome.ReaderMode.ActionSuppressionCount".
+inline constexpr char kReaderModeActionSuppressionCount[] =
+    "reader_mode.action_suppression_count";
+
+// Int64 time in milliseconds since the Unix epoch until which the reader mode
+// contextual page action is suppressed, or -1 if unset. Migrated from the
+// Android SharedPreferences key
+// "Chrome.ReaderMode.ActionSuppressionEndTimestamp".
+inline constexpr char kReaderModeActionSuppressionEndTimestamp[] =
+    "reader_mode.action_suppression_end_timestamp";
 
 // String containing the flattened ComponentName of the app that was last used
 // to share from Chrome. Empty if no app has been used yet. Migrated from the

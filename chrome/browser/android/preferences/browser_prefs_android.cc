@@ -27,73 +27,83 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
 
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   NotificationPlatformBridgeAndroid::RegisterProfilePrefs(registry);
-  registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
-  registry->RegisterBooleanPref(prefs::kHistoryHomeShowInfo, true);
-  registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
-  registry->RegisterIntegerPref(prefs::kReaderModeActionShowCount, 0);
-  registry->RegisterInt64Pref(prefs::kReaderModeActionFirstShownTimestamp, -1);
-  registry->RegisterIntegerPref(prefs::kReaderModeActionSuppressionCount, 0);
-  registry->RegisterInt64Pref(prefs::kReaderModeActionSuppressionEndTimestamp,
-                              -1);
+  // Keep sorted by pref name, so that CLs adding prefs rarely conflict.
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedAllSettings,
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
                                 false);
+  registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
+  registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
+  registry->RegisterBooleanPref(prefs::kHistoryHomeShowInfo, true);
+  registry->RegisterInt64Pref(prefs::kReaderModeActionFirstShownTimestamp, -1);
+  registry->RegisterIntegerPref(prefs::kReaderModeActionShowCount, 0);
+  registry->RegisterIntegerPref(prefs::kReaderModeActionSuppressionCount, 0);
+  registry->RegisterInt64Pref(prefs::kReaderModeActionSuppressionEndTimestamp,
+                              -1);
   registry->RegisterStringPref(prefs::kSharingLastSharedComponentName,
                                std::string());
+}
+
+base::span<const MigratedPref> GetMigratedPrefs() {
+  using enum shared_preferences::SharedPreferenceType;
+  // Keep sorted by SharedPreferences key, so that CLs adding keys rarely
+  // conflict. Mark each entry with the date it was added, and remove it after
+  // about a year.
+  static constexpr MigratedPref kMigratedPrefs[] = {
+      // Added 12/2026.
+      {"Chrome.CrossDeviceImport.FinishedAllSettings",
+       prefs::kCrossDeviceImportFinishedAllSettings, kBoolean},
+      // Added 12/2026. Only copied if "FinishedNonNtpSettings" is unset, see
+      // MigrateSharedPreferencesToProfilePrefs().
+      {"Chrome.CrossDeviceImport.FinishedBottomOmnibox",
+       prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
+      // Added 12/2026.
+      {"Chrome.CrossDeviceImport.FinishedNonNtpSettings",
+       prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
+      // Added 12/2026.
+      {"Chrome.History.AppSpecificInfoSeen", prefs::kHistoryAppSpecificInfoSeen,
+       kBoolean},
+      // Added 12/2026.
+      {"Chrome.ReaderMode.ActionFirstShownTimestamp",
+       prefs::kReaderModeActionFirstShownTimestamp, kLong},
+      // Added 12/2026.
+      {"Chrome.ReaderMode.ActionShowCount", prefs::kReaderModeActionShowCount,
+       kInt},
+      // Added 12/2026.
+      {"Chrome.ReaderMode.ActionSuppressionCount",
+       prefs::kReaderModeActionSuppressionCount, kInt},
+      // Added 12/2026.
+      {"Chrome.ReaderMode.ActionSuppressionEndTimestamp",
+       prefs::kReaderModeActionSuppressionEndTimestamp, kLong},
+      // Added 12/2026.
+      {"Chrome.Sharing.LastSharedComponentName",
+       prefs::kSharingLastSharedComponentName, kString},
+      // Added 12/2026.
+      {"history_home_show_info", prefs::kHistoryHomeShowInfo, kBoolean},
+  };
+  return kMigratedPrefs;
 }
 
 void MigrateSharedPreferencesToProfilePrefs(
     PrefService* profile_prefs,
     const base::FilePath& profile_path) {
-  shared_preferences::SharedPreferencesMigrator migrator(profile_prefs,
-                                                         profile_path);
-  // Added 12/2026.
-  migrator.Migrate("history_home_show_info", prefs::kHistoryHomeShowInfo,
-                   shared_preferences::SharedPreferenceType::kBoolean);
-  migrator.Migrate("Chrome.History.AppSpecificInfoSeen",
-                   prefs::kHistoryAppSpecificInfoSeen,
-                   shared_preferences::SharedPreferenceType::kBoolean);
-
-  // Added 12/2026.
-  migrator.Migrate("Chrome.ReaderMode.ActionShowCount",
-                   prefs::kReaderModeActionShowCount,
-                   shared_preferences::SharedPreferenceType::kInt);
-  migrator.Migrate("Chrome.ReaderMode.ActionFirstShownTimestamp",
-                   prefs::kReaderModeActionFirstShownTimestamp,
-                   shared_preferences::SharedPreferenceType::kLong);
-  migrator.Migrate("Chrome.ReaderMode.ActionSuppressionCount",
-                   prefs::kReaderModeActionSuppressionCount,
-                   shared_preferences::SharedPreferenceType::kInt);
-  migrator.Migrate("Chrome.ReaderMode.ActionSuppressionEndTimestamp",
-                   prefs::kReaderModeActionSuppressionEndTimestamp,
-                   shared_preferences::SharedPreferenceType::kLong);
-
-  // Added 12/2026.
-  migrator.Migrate("Chrome.CrossDeviceImport.FinishedAllSettings",
-                   prefs::kCrossDeviceImportFinishedAllSettings,
-                   shared_preferences::SharedPreferenceType::kBoolean);
-  // The deprecated "FinishedBottomOmnibox" key was only read as the fallback
-  // for an unset "FinishedNonNtpSettings" key, so it is dropped if that key is
-  // set. This checks the key rather than the pref, since the migration below
-  // doesn't copy a value equal to the pref's default. Dropping the key from any
-  // profile is fine since its value is unused.
+  // Added 12/2026. The deprecated "FinishedBottomOmnibox" key was only read as
+  // the fallback for an unset "FinishedNonNtpSettings" key, so it is dropped if
+  // that key is set. This checks the key rather than the pref, since the
+  // migration doesn't copy a value equal to the pref's default. Dropping the
+  // key from any profile is fine since its value is unused.
   if (shared_preferences::ContainsKey(
           "Chrome.CrossDeviceImport.FinishedNonNtpSettings")) {
     shared_preferences::ClearKey(
         "Chrome.CrossDeviceImport.FinishedBottomOmnibox");
   }
-  migrator.Migrate("Chrome.CrossDeviceImport.FinishedNonNtpSettings",
-                   prefs::kCrossDeviceImportFinishedNonNtpSettings,
-                   shared_preferences::SharedPreferenceType::kBoolean);
-  migrator.Migrate("Chrome.CrossDeviceImport.FinishedBottomOmnibox",
-                   prefs::kCrossDeviceImportFinishedNonNtpSettings,
-                   shared_preferences::SharedPreferenceType::kBoolean);
 
-  // Added 11/2026.
-  migrator.Migrate("Chrome.Sharing.LastSharedComponentName",
-                   prefs::kSharingLastSharedComponentName,
-                   shared_preferences::SharedPreferenceType::kString);
+  shared_preferences::SharedPreferencesMigrator migrator(profile_prefs,
+                                                         profile_path);
+  for (const MigratedPref& pref : GetMigratedPrefs()) {
+    migrator.Migrate(pref.shared_preference_key, pref.pref_name, pref.type,
+                     pref.copy_default_value);
+  }
 }
 
 }  // namespace android
