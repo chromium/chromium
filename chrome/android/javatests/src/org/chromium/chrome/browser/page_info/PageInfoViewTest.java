@@ -361,6 +361,9 @@ public class PageInfoViewTest {
                     return !container.isPageChangeInProgress() && !container.isLayoutRequested();
                 });
         RecyclerView recyclerView = getPageInfoView().findViewById(R.id.recycler_view);
+        if (recyclerView == null) {
+            recyclerView = getPageInfoView().findViewById(R.id.history_page_recycler_view);
+        }
         if (recyclerView != null) {
             // Subpages populate their RecyclerView asynchronously after the transition animation,
             // which grows the Gravity.CENTER dialog and shifts its top coordinate upward.
@@ -1447,6 +1450,7 @@ public class PageInfoViewTest {
         onViewWaiting(allOf(withText(containsString("Last visited")), isDisplayed()));
         onView(withId(PageInfoHistoryController.HISTORY_ROW_ID)).perform(click());
         onViewWaiting(allOf(withText(containsString("Jun 4, 2021")), isDisplayed()));
+        waitForPageChangeFinished();
         int callCount = onDidStartNavigationHelper.getCallCount();
         onView(
                         allOf(
