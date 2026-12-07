@@ -7224,29 +7224,6 @@
             ]
         }
     ],
-    "DelayMainJobFollowup": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "EnabledWith50ms",
-                    "params": {
-                        "AdditionalDelay": "50ms"
-                    },
-                    "enable_features": [
-                        "AdditionalDelayMainJob"
-                    ]
-                }
-            ]
-        }
-    ],
     "DelegatedCompositingOnWindows": [
         {
             "platforms": [

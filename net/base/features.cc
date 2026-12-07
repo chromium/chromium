@@ -922,16 +922,16 @@ BASE_FEATURE_PARAM(bool,
                    "http_cache_transaction",
                    false);
 
-// Since we are seeing consistent wins on Android, enable by default. We are
-// reiterating the experiment on other platforms to gather more data so that we
-// can make a launch decision.
-#if BUILDFLAG(IS_ANDROID)
+// Enable by default with a 50ms additional delay on Desktop and Android based
+// on DelayMainJobFollowup experiment results. Keep disabled on iOS where it
+// has not been evaluated.
+#if !BUILDFLAG(IS_IOS)
 inline constexpr auto kDelayMainJob = base::FEATURE_ENABLED_BY_DEFAULT;
-inline constexpr auto kDefaultAdditionalDelay = base::Milliseconds(100);
-#else   // !BUILDFLAG(IS_ANDROID)
+inline constexpr auto kDefaultAdditionalDelay = base::Milliseconds(50);
+#else   // BUILDFLAG(IS_IOS)
 inline constexpr auto kDelayMainJob = base::FEATURE_DISABLED_BY_DEFAULT;
 inline constexpr auto kDefaultAdditionalDelay = base::Milliseconds(0);
-#endif  // BUILDFLAG(IS_ANDROID)
+#endif  // !BUILDFLAG(IS_IOS)
 BASE_FEATURE(kAdditionalDelayMainJob, kDelayMainJob);
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kAdditionalDelay,
