@@ -69,7 +69,7 @@ perfetto::protos::pbzero::BlinkTaskScope::TaskScopeType ToProtoEnum(
 
 int64_t TaskStateIdForTracing(TaskAttributionTaskState* state) {
   TaskAttributionInfo* info = state ? state->GetTaskAttributionInfo() : nullptr;
-  return info ? info->Id().value() : 0;
+  return info ? static_cast<int64_t>(info->Id().value()) : 0;
 }
 
 void BeginBlinkTaskStateTrace(TaskAttributionTaskState* task_state,

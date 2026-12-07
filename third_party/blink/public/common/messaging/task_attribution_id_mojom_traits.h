@@ -16,7 +16,7 @@ template <>
 struct BLINK_COMMON_EXPORT
     StructTraits<blink::mojom::TaskAttributionId::DataView,
                  blink::scheduler::TaskAttributionId> {
-  static uint32_t value(const blink::scheduler::TaskAttributionId& input) {
+  static uint64_t value(const blink::scheduler::TaskAttributionId& input) {
     return input.value();
   }
 

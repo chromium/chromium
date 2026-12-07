@@ -405,6 +405,7 @@ source_set("common_unittests_sources") {
     "mediastream/media_devices_unittest.cc",
     "mediastream/media_stream_mojom_traits_unittest.cc",
     "messaging/message_port_descriptor_unittest.cc",
+    "messaging/task_attribution_id_mojom_traits_unittest.cc",
     "mime_util/mime_util_unittest.cc",
     "navigation/commit_url_unittest.cc",
     "navigation/preloading_headers_unittest.cc",
