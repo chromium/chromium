@@ -14,8 +14,10 @@
 #include "components/contextual_search/input_state_model_routing.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
+#include "components/lens/lens_overlay_mime_type.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
 #include "url/gurl.h"
 
@@ -61,6 +63,15 @@ class ComposeboxQueryControllerBridgeTest : public testing::Test {
     ComposeboxQueryControllerBridge::ApplyInputStateToRequest(model_.get(),
                                                               *request_info);
     return request_info;
+  }
+
+  // Attaches one image.
+  void AttachImage() {
+    std::vector<contextual_search::FileInfo> files(1);
+    files[0].mime_type = lens::MimeType::kImage;
+    ON_CALL(session_handle_, GetUploadedContextFileInfos())
+        .WillByDefault(testing::Return(files));
+    model_->OnContextChanged();
   }
 
   contextual_search::MockContextualSearchSessionHandle session_handle_;
@@ -116,6 +127,36 @@ TEST_F(ComposeboxQueryControllerBridgeTest, NoModelLeavesRequestUnchanged) {
 
   EXPECT_EQ(request_info.search_url_type, SearchUrlType::kAim);
   EXPECT_EQ(request_info.additional_params, (UrlParams{{"oq", "q"}}));
+}
+
+// A server SRP input mode of NONE sends every attachment to AIM, including a
+// single image.
+TEST_F(ComposeboxQueryControllerBridgeTest, EnableUsesServerSrpInputMode) {
+  omnibox::AimEligibilityResponse response;
+  response.set_srp_input_mode(
+      omnibox::AimEligibilityResponse::SRP_INPUT_MODE_NONE);
+
+  ComposeboxQueryControllerBridge::EnableDynamicAimFulfillment(*model_,
+                                                               response);
+  AttachImage();
+
+  EXPECT_TRUE(model_->dynamic_aim_fulfillment_enabled());
+  EXPECT_EQ(model_->server_srp_input_mode(),
+            contextual_search::SrpInputMode::kNone);
+  EXPECT_TRUE(model_->GetInputState().will_fulfill_in_aim);
+}
+
+// Without a server SRP input mode, the model uses the `srp_input_mode` param,
+// which sends a single image to SRP by default.
+TEST_F(ComposeboxQueryControllerBridgeTest,
+       EnableWithoutServerSrpInputModeUsesParam) {
+  ComposeboxQueryControllerBridge::EnableDynamicAimFulfillment(
+      *model_, omnibox::AimEligibilityResponse());
+  AttachImage();
+
+  EXPECT_TRUE(model_->dynamic_aim_fulfillment_enabled());
+  EXPECT_EQ(model_->server_srp_input_mode(), std::nullopt);
+  EXPECT_FALSE(model_->GetInputState().will_fulfill_in_aim);
 }
 
 }  // namespace

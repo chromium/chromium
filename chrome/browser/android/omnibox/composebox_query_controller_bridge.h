@@ -26,6 +26,10 @@ namespace content {
 class WebContents;
 }  //  namespace content
 
+namespace omnibox {
+class AimEligibilityResponse;
+}  // namespace omnibox
+
 namespace optimization_guide::proto {
 class PageContext;
 }  // namespace optimization_guide::proto
@@ -72,6 +76,12 @@ class ComposeboxQueryControllerBridge
   static void ApplyInputStateToRequest(
       contextual_search::InputStateModel* model,
       ComposeboxQueryController::CreateSearchUrlRequestInfo& request_info);
+  // Enables dynamic AIM fulfillment on `InputStateModel` and sets its server
+  // SRP input mode from `AimEligibilityResponse`. If the response has no SRP
+  // input mode, `InputStateModel` uses the `srp_input_mode` feature param.
+  static void EnableDynamicAimFulfillment(
+      contextual_search::InputStateModel& model,
+      const omnibox::AimEligibilityResponse& response);
   void RemoveAttachment(const std::string& token);
   bool IsFuseboxEligible();
   void SetActiveTool(omnibox::ToolKey tool_mode);

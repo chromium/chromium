@@ -470,6 +470,15 @@ void ComposeboxQueryControllerBridge::ApplyInputStateToRequest(
   }
 }
 
+// static
+void ComposeboxQueryControllerBridge::EnableDynamicAimFulfillment(
+    contextual_search::InputStateModel& model,
+    const omnibox::AimEligibilityResponse& response) {
+  model.EnableDynamicAimFulfillment();
+  model.SetServerSrpInputMode(
+      contextual_search::ServerSrpInputModeFromResponse(response));
+}
+
 void ComposeboxQueryControllerBridge::RemoveAttachment(
     const std::string& token) {
   std::optional<base::UnguessableToken> unguessable_token =
@@ -746,7 +755,8 @@ void ComposeboxQueryControllerBridge::InitializeInputStateModel() {
       GURL(), profile_ ? profile_->IsOffTheRecord() : false, is_signed_in,
       browser_identity_matches_aim_identity);
   if (omnibox::IsDynamicAimFulfillmentEnabledForAndroidOmnibox()) {
-    input_state_model_->EnableDynamicAimFulfillment();
+    EnableDynamicAimFulfillment(*input_state_model_,
+                                aim_service->GetMostRecentResponse());
   }
   input_state_subscription_ = input_state_model_->Subscribe(
       base::BindRepeating(&ComposeboxQueryControllerBridge::OnInputStateChanged,
