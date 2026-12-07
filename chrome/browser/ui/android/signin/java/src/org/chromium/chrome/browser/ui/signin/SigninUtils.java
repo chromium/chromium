@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.customtabs.CustomTabsIntentUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.components.sync.UserActionableError;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.util.ColorUtils;
@@ -227,5 +228,20 @@ public final class SigninUtils {
     public static void showCantAddAccountToast(Context context) {
         Toast.makeText(context, R.string.signin_cant_add_account_toast_message, Toast.LENGTH_LONG)
                 .show();
+    }
+
+    /**
+     * Opens the device's Settings page with all accounts, unless adding accounts is disabled (see
+     * {@link SigninManager#canAddAccount()}).
+     *
+     * @param activity Activity to use when starting the Activity.
+     * @param signinManager The {@link SigninManager} that tells whether adding is blocked.
+     */
+    public static void openDeviceSettingsForAllAccountsUnlessBlocked(
+            Activity activity, SigninManager signinManager) {
+        if (!signinManager.canAddAccount()) {
+            return;
+        }
+        openSettingsForAllAccounts(activity);
     }
 }
