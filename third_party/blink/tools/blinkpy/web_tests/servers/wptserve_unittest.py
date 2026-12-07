@@ -42,7 +42,7 @@ class TestWPTServe(LoggingTestCase):
         expected_start_cmd = [
             self.port.python3_command(),
             '-u',
-            '/mock-checkout/third_party/wpt_tools/wpt/wpt',
+            '/mock-checkout/third_party/wpt_tools/src/wpt',
             '--skip-venv-setup',
             '--venv',
             '/tmp/WebKit/deps',
@@ -64,7 +64,7 @@ class TestWPTServe(LoggingTestCase):
         expected_start_cmd = [
             self.port.python3_command(),
             '-u',
-            '/mock-checkout/third_party/wpt_tools/wpt/wpt',
+            '/mock-checkout/third_party/wpt_tools/src/wpt',
             '--skip-venv-setup',
             '--venv',
             '/tmp/WebKit/deps',

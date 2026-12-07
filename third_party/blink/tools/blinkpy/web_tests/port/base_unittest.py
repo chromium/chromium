@@ -1072,7 +1072,7 @@ class PortTest(LoggingTestCase):
         with mock.patch.object(port.host, 'git', return_value=mock_git):
             self.assertTrue(port.should_update_manifest('external/wpt'))
         digest_path = (
-            '/mock-checkout/third_party/wpt_tools/wpt/'
+            '/mock-checkout/third_party/wpt_tools/src/'
             '.wptcache/external/wpt/digest'
         )
         digest = self._wpt_digest(f"""\
@@ -1089,7 +1089,7 @@ class PortTest(LoggingTestCase):
         port = self.make_port(with_tests=True)
         fs = port.host.filesystem
         digest_path = (
-            '/mock-checkout/third_party/wpt_tools/wpt/'
+            '/mock-checkout/third_party/wpt_tools/src/'
             '.wptcache/external/wpt/digest'
         )
         digest = self._wpt_digest(f"""\
@@ -1152,7 +1152,7 @@ class PortTest(LoggingTestCase):
         port = self.make_port(with_tests=True)
         fs = port.host.filesystem
         digest_path = (
-            '/mock-checkout/third_party/wpt_tools/wpt/'
+            '/mock-checkout/third_party/wpt_tools/src/'
             '.wptcache/wpt_internal/digest'
         )
         digest = self._wpt_digest(f"""\

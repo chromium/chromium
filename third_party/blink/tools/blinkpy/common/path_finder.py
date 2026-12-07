@@ -90,7 +90,7 @@ def bootstrap_wpt_imports():
         os.path.basename(path).lower() == 'wpt' for path in sys.path
     ):
         sys.path.insert(0, path)
-    # This module is under `//third_party/wpt_tools/wpt/tools`, and has the side
+    # This module is under `//third_party/wpt_tools/src/tools`, and has the side
     # effect of inserting wpt-related directories into `sys.path`.
     from tools import localpaths  # noqa: F401
 
@@ -157,7 +157,7 @@ def get_blink_tools_dir():
 
 def get_wpt_tools_wpt_dir():
     return os.path.join(
-        get_chromium_src_dir(), 'third_party', 'wpt_tools', 'wpt'
+        get_chromium_src_dir(), 'third_party', 'wpt_tools', 'src'
     )
 
 

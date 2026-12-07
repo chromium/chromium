@@ -99,7 +99,7 @@ external/wpt/html/rendering/replaced-elements/svg-embedded-sizing/svg-in-object-
 external/wpt/html/rendering/replaced-elements/svg-embedded-sizing/svg-in-object-percentage.html [ Skip ]
 
 # The wpt tools (including manifest and wptserve) and some resources are
-# checked into `//third_party/wpt_tools/wpt` so that we can manually update them
+# checked into `//third_party/wpt_tools/src` so that we can manually update them
 # and keep a stable pinned version.
 external/wpt/tools [ Skip ]
 external/wpt/wpt [ Skip ]

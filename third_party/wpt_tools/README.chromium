@@ -5,13 +5,13 @@ Version: N/A
 Revision: 014392209697fc89f5faa223d41aab8b5122f2eb
 Update Mechanism: Manual (https://crbug.com/492538741)
 License: BSD-3-Clause
-License File: wpt/LICENSE.md
+License File: src/LICENSE.md
 Security Critical: no
 Shipped: no
 Description: This includes code for the manifest tool, lint tool, and wptserve.
     Used to run all supported web-platform-tests as part of Blink
-    web tests. The wpt/wpt directory only contains the tools, whereas
-    web_tests/external/wpt contains the tests. Also see wpt/README.chromium
-    for more details on maintenance.
+    web tests. The src/ directory only contains the tools, whereas
+    web_tests/external/wpt contains the tests. Also see README.md for more
+    details on maintenance.
 Local Modifications:
-- Removed all files except for those listed in wpt/WPTIncludeList.
+- Removed all files except for those listed in WPTIncludeList.

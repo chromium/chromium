@@ -89,7 +89,7 @@ def main():
     if yesno not in ['N', 'n']:
         return 1
     chromium_src_dir = pathlib.Path(__file__).resolve().parents[2]
-    tools_resources_dir = pathlib.Path(path_to_wpt_tools_dir, "wpt",
+    tools_resources_dir = pathlib.Path(path_to_wpt_tools_dir, "src",
                                        "resources")
     tests_resources_dir = pathlib.Path(chromium_src_dir, "third_party", "blink",
                                        "web_tests", "external", "wpt",
@@ -149,16 +149,16 @@ def patch(path_to_wpt_tools_dir: str):
     Patching should be a last resort workaround when Chromium's infrastructure
     is incompatible with those of WPT/other vendors (e.g., Python dependency
     cannot be upgraded). Patches should contain paths relative to
-    `//third_party/wpt_tools/wpt/` so that they are easy to upstream to the
+    `//third_party/wpt_tools/src/` so that they are easy to upstream to the
     GitHub repo if needed. For example,
-      $ cd third_party/wpt_tools/wpt
+      $ cd third_party/wpt_tools/src
       $ git diff --relative HEAD^ > ../patches/0001-description.patch
     """
     path_to_wpt_tools_dir = os.path.abspath(path_to_wpt_tools_dir)
     patch_pattern = os.path.join(path_to_wpt_tools_dir, 'patches', '*.patch')
     for patch_path in sorted(filter(os.path.isfile, glob.iglob(patch_pattern))):
         subprocess.check_call(['patch', '-p1', '--fuzz=0', f'--input={patch_path}'],
-                              cwd=os.path.join(path_to_wpt_tools_dir, 'wpt'))
+                              cwd=os.path.join(path_to_wpt_tools_dir, 'src'))
 
 
 if __name__ == '__main__':

@@ -1603,9 +1603,9 @@ class Port(object):
             return manifest_update
 
         # `.wptcache` is the default cache directory for `wpt manifest`, and
-        # it's gitignored by `//third_party/wpt_tools/wpt/.gitignore`.
+        # it's gitignored by `//third_party/wpt_tools/src/.gitignore`.
         last_digest_file = self._path_finder.path_from_chromium_base(
-            'third_party', 'wpt_tools', 'wpt', '.wptcache', path, 'digest'
+            'third_party', 'wpt_tools', 'src', '.wptcache', path, 'digest'
         )
         self._filesystem.maybe_make_directory(
             self._filesystem.dirname(last_digest_file)

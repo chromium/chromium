@@ -44,7 +44,7 @@ def _TestWPTManifest(input_api, output_api):
     f.close()
 
     wpt_tools_dir = input_api.os_path.join(
-        input_api.change.RepositoryRoot(), 'third_party', 'wpt_tools', 'wpt')
+        input_api.change.RepositoryRoot(), 'third_party', 'wpt_tools', 'src')
     wpt_exec_path = input_api.os_path.join(wpt_tools_dir, 'wpt')
     wpt_venv = input_api.os_path.join(wpt_tools_dir, '_venv3')
     external_wpt = input_api.os_path.join(
@@ -73,7 +73,7 @@ def _TestWPTRolled(input_api, output_api):
                                         'WPTIncludeList')
   rolled_files = {pathlib.PurePosixPath(line)
                   for line in input_api.ReadFile(include_file).splitlines()}
-  wpt_dir = pathlib.Path(input_api.PresubmitLocalPath()) / 'wpt'
+  wpt_dir = pathlib.Path(input_api.PresubmitLocalPath()) / 'src'
 
   def exclude_unrolled_files(affected_file):
     try:
@@ -81,13 +81,13 @@ def _TestWPTRolled(input_api, output_api):
         affected_file.AbsoluteLocalPath()).relative_to(wpt_dir)
       return pathlib.PurePosixPath(path_from_wpt.as_posix()) in rolled_files
     except ValueError:
-      # Exclude file relative to `wpt_tools` but not to `wpt_tools/wpt`.
+      # Exclude file relative to `wpt_tools` but not to `wpt_tools/src`.
       return False
 
   if input_api.AffectedFiles(file_filter=exclude_unrolled_files):
     message = textwrap.dedent(
       """\
-      Thanks for your patch to `//third_party/wpt_tools/wpt`. This directory is
+      Thanks for your patch to `//third_party/wpt_tools/src`. This directory is
       semiregularly overwritten by rolls from the upstream repo:
         https://github.com/web-platform-tests/wpt
 

@@ -476,7 +476,7 @@ class WPTManifest:
         """Generates MANIFEST.json on the specified directory."""
         fs = port.host.filesystem
         wpt_tools_dir = PathFinder(fs).path_from_chromium_base(
-            'third_party', 'wpt_tools', 'wpt'
+            'third_party', 'wpt_tools', 'src'
         )
         cmd = [
             port.python3_command(),

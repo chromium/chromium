@@ -39,7 +39,7 @@
     },
     {
       "url-path": "/resources/testdriver.js",
-      "local-dir": "../../wpt_tools/wpt/resources"
+      "local-dir": "../../wpt_tools/src/resources"
     },
     {
       "url-path": "/resources/testdriver-vendor.js",
@@ -47,7 +47,7 @@
     },
     {
       "url-path": "/resources/testdriver-actions.js",
-      "local-dir": "../../wpt_tools/wpt/resources"
+      "local-dir": "../../wpt_tools/src/resources"
     },
     {
       "url-path": "/common/vendor-prefix.js",

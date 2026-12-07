@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 _THIS_DIR = os.path.dirname(__file__)
-sys.path.append(os.path.join(_THIS_DIR, 'wpt', 'tools', 'wptserve', 'wptserve'))
+sys.path.append(os.path.join(_THIS_DIR, 'src', 'tools', 'wptserve', 'wptserve'))
 from sslutils.openssl import OpenSSLEnvironment
 
 

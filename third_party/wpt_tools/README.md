@@ -23,7 +23,7 @@ This file.
 checkout.sh
 ===========
 Running this script without arguments will remove the existing checkout
-(//third_party/wpt_tools/wpt) and perform a fresh one. See "Rolling in WPT".
+(//third_party/wpt_tools/src) and perform a fresh one. See "Rolling in WPT".
 
 WPTIncludeList
 ==============

@@ -43,8 +43,8 @@ from unittest.mock import patch
 MOCK_WEB_TESTS = '/mock-checkout/' + RELATIVE_WEB_TESTS
 MANIFEST_INSTALL_CMD = [
     'python3',
-    '/mock-checkout/third_party/wpt_tools/wpt/wpt',
-    '--venv=/mock-checkout/third_party/wpt_tools/wpt/_venv3',
+    '/mock-checkout/third_party/wpt_tools/src/wpt',
+    '--venv=/mock-checkout/third_party/wpt_tools/src/_venv3',
     '--skip-venv-setup',
     'manifest',
     '-v',

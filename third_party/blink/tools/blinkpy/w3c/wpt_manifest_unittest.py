@@ -31,8 +31,8 @@ class WPTManifestUnitTest(unittest.TestCase):
             [
                 [
                     port.python3_command(),
-                    '/mock-checkout/third_party/wpt_tools/wpt/wpt',
-                    '--venv=/mock-checkout/third_party/wpt_tools/wpt/_venv3',
+                    '/mock-checkout/third_party/wpt_tools/src/wpt',
+                    '--venv=/mock-checkout/third_party/wpt_tools/src/_venv3',
                     '--skip-venv-setup',
                     'manifest',
                     '-v',
@@ -66,8 +66,8 @@ class WPTManifestUnitTest(unittest.TestCase):
             [
                 [
                     port.python3_command(),
-                    '/mock-checkout/third_party/wpt_tools/wpt/wpt',
-                    '--venv=/mock-checkout/third_party/wpt_tools/wpt/_venv3',
+                    '/mock-checkout/third_party/wpt_tools/src/wpt',
+                    '--venv=/mock-checkout/third_party/wpt_tools/src/_venv3',
                     '--skip-venv-setup',
                     'manifest',
                     '-v',
@@ -95,8 +95,8 @@ class WPTManifestUnitTest(unittest.TestCase):
             [
                 [
                     port.python3_command(),
-                    '/mock-checkout/third_party/wpt_tools/wpt/wpt',
-                    '--venv=/mock-checkout/third_party/wpt_tools/wpt/_venv3',
+                    '/mock-checkout/third_party/wpt_tools/src/wpt',
+                    '--venv=/mock-checkout/third_party/wpt_tools/src/_venv3',
                     '--skip-venv-setup',
                     'manifest',
                     '-v',

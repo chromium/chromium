@@ -131,7 +131,7 @@ cert_path = os.path.join(
   GetChromiumSrcDir(),
   'third_party',
   'wpt_tools',
-  'wpt',
+  'src',
   'tools',
   'certs',
   'cacert.pem',

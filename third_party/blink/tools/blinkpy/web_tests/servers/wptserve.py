@@ -60,7 +60,7 @@ class WPTServe(server_base.ServerBase):
         self.path_to_wpt_support = finder.path_from_chromium_base(
             'third_party', 'wpt_tools'
         )
-        path_to_wpt_root = fs.join(self.path_to_wpt_support, 'wpt')
+        path_to_wpt_root = fs.join(self.path_to_wpt_support, 'src')
         wpt_script = fs.join(path_to_wpt_root, 'wpt')
         start_cmd = [
             self._port_obj.python3_command(),

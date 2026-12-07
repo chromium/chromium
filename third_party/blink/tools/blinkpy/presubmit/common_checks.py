@@ -11,7 +11,7 @@ def lint_wpt_root(input_api, output_api, repo_root: Optional[str] = None):
     """Run `wpt lint` against the specified directory."""
     repo_root = repo_root or input_api.PresubmitLocalPath()
     wpt_root = input_api.os_path.join(
-        input_api.change.RepositoryRoot(), 'third_party', 'wpt_tools', 'wpt'
+        input_api.change.RepositoryRoot(), 'third_party', 'wpt_tools', 'src'
     )
     wpt_executable = input_api.os_path.join(wpt_root, 'wpt')
 

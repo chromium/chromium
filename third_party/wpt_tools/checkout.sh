@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Removes ./wpt/ directory containing the reduced web-platform-tests tree and
+# Removes ./src/ directory containing the reduced web-platform-tests tree and
 # starts a new checkout. Only files in WPTIncludeList are retained. The
 # revisions getting checked out are defined in WPTHeads.
 # TODO(weizhong): consider updating WPTIncludeList if there is new file added at
@@ -9,7 +9,7 @@
 DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
 cd $DIR
 
-TARGET_DIR=$DIR/wpt
+TARGET_DIR=$DIR/src
 REMOTE_REPO="https://github.com/web-platform-tests/wpt.git"
 if [ "$1" == "" ]
 then
