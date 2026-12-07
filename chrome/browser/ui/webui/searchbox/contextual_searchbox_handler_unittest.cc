@@ -2368,16 +2368,6 @@ TEST_F(ContextualSearchboxHandlerTest,
   file2->size_bytes = 100;
   files.push_back(std::move(file2));
 
-  // 3. Invalid file (untrusted thumbnail URL)
-  auto file3 = drive_picker_host::mojom::DriveFile::New();
-  file3->id = "valid_id_3";
-  file3->name = "untrusted_thumb_name";
-  file3->mime_type = "image/jpeg";
-  file3->type = "photo";
-  file3->size_bytes = 100;
-  file3->thumbnail_url = GURL("https://malicious.com/thumb.jpg");
-  files.push_back(std::move(file3));
-
   // Expect only file 1 to be processed because processing aborts on invalid
   // file 2.
   EXPECT_CALL(query_controller(), StartFileUploadFlow).Times(1);

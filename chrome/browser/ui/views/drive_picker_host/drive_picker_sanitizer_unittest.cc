@@ -41,7 +41,6 @@ TEST_F(DrivePickerSanitizerTest, SanitizeValidDocument) {
   EXPECT_EQ(sanitized->file_name, "test.pdf");
   EXPECT_EQ(sanitized->size_bytes, 1024u);
   EXPECT_EQ(sanitized->resource_key, "valid-key");
-  EXPECT_FALSE(sanitized->thumbnail_url.has_value());
 }
 
 TEST_F(DrivePickerSanitizerTest, SanitizeValidFile) {
@@ -59,152 +58,42 @@ TEST_F(DrivePickerSanitizerTest, SanitizeValidFile) {
   EXPECT_EQ(sanitized->file_name, "test.zip");
   EXPECT_EQ(sanitized->size_bytes, 1024u);
   EXPECT_EQ(sanitized->resource_key, "valid-key");
-  EXPECT_FALSE(sanitized->thumbnail_url.has_value());
 }
 
-TEST_F(DrivePickerSanitizerTest, SanitizeValidPhotoWithThumbnail) {
+TEST_F(DrivePickerSanitizerTest, SanitizeValidPhoto) {
   auto file = CreateValidFile();
   file->type = "photo";
-  GURL valid_url(
-      "https://lh3.googleusercontent.com/drive-storage/"
-      "AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP-ZYLdkxOcPlUxsVOMr5jn-"
-      "i261zxtYVcpA0kZeP"
-      "sVWT2Ghrxdg03aoJYX7t9vlc4ojecNyW7QNrP6muY9-"
-      "wvmO77SsiXHrwnU2GbRCt2V9NDv62u2"
-      "R96rpvI=s220");
-  file->thumbnail_url = valid_url;
+  file->mime_type = "image/jpeg";
+  file->name = "test.jpg";
+  GURL valid_icon_url(
+      "https://drive-thirdparty.googleusercontent.com/16/type/image/jpeg");
+  file->icon_url = valid_icon_url;
 
   auto sanitized = DrivePickerSanitizer::Sanitize(file);
 
   ASSERT_TRUE(sanitized.has_value());
-  ASSERT_TRUE(sanitized->thumbnail_url.has_value());
-  EXPECT_EQ(sanitized->thumbnail_url.value(), valid_url);
+  EXPECT_EQ(sanitized->mime_type, "image/jpeg");
+  EXPECT_EQ(sanitized->file_name, "test.jpg");
+  ASSERT_TRUE(sanitized->icon_url.has_value());
+  EXPECT_EQ(sanitized->icon_url.value(), valid_icon_url);
 }
 
-TEST_F(DrivePickerSanitizerTest, SanitizeValidPhotoWithDThumbnail) {
-  auto file = CreateValidFile();
-  file->type = "photo";
-  GURL valid_url(
-      "https://lh3.googleusercontent.com/d/"
-      "1aBcD2eFgH3iJkL4mN-oPqR5sTuvWxYz0=s220");
-  file->thumbnail_url = valid_url;
-
-  auto sanitized = DrivePickerSanitizer::Sanitize(file);
-
-  ASSERT_TRUE(sanitized.has_value());
-  ASSERT_TRUE(sanitized->thumbnail_url.has_value());
-  EXPECT_EQ(sanitized->thumbnail_url.value(), valid_url);
-}
-
-TEST_F(DrivePickerSanitizerTest, BlocksInvalidThumbnailUrl) {
-  {
-    auto file = CreateValidFile();
-    file->type = "photo";
-    file->thumbnail_url = GURL("https://malicious.com/not-drive-storage/AJQWt");
-    auto sanitized = DrivePickerSanitizer::Sanitize(file);
-    ASSERT_TRUE(sanitized.has_value());
-    EXPECT_FALSE(sanitized->thumbnail_url.has_value());
-  }
-  // Blocks http scheme even if host is valid.
-  {
-    auto file = CreateValidFile();
-    file->type = "photo";
-    file->thumbnail_url =
-        GURL("http://lh3.googleusercontent.com/drive-storage/AJQWt");
-    auto sanitized = DrivePickerSanitizer::Sanitize(file);
-    ASSERT_TRUE(sanitized.has_value());
-    EXPECT_FALSE(sanitized->thumbnail_url.has_value());
-  }
-  // Blocks chrome-extension scheme even if host is valid.
-  {
-    auto file = CreateValidFile();
-    file->type = "photo";
-    file->thumbnail_url = GURL(
-        "chrome-extension://lh3.googleusercontent.com/drive-storage/AJQWt");
-    auto sanitized = DrivePickerSanitizer::Sanitize(file);
-    ASSERT_TRUE(sanitized.has_value());
-    EXPECT_FALSE(sanitized->thumbnail_url.has_value());
-  }
-}
-
-TEST_F(DrivePickerSanitizerTest, BlocksThumbnailForNonPhotoOrVideo) {
-  auto file = CreateValidFile();
-  file->type = "document";
-  file->thumbnail_url = GURL(
-      "https://lh3.googleusercontent.com/drive-storage/"
-      "AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP-ZYLdkxOcPlUxsVOMr5jn-"
-      "i261zxtYVcpA0kZeP"
-      "sVWT2Ghrxdg03aoJYX7t9vlc4ojecNyW7QNrP6muY9-"
-      "wvmO77SsiXHrwnU2GbRCt2V9NDv62u2"
-      "R96rpvI=s220");
-
-  auto sanitized = DrivePickerSanitizer::Sanitize(file);
-
-  ASSERT_TRUE(sanitized.has_value());
-  EXPECT_FALSE(sanitized->thumbnail_url.has_value());
-}
-
-TEST_F(DrivePickerSanitizerTest, SanitizeValidVideoWithThumbnail) {
+TEST_F(DrivePickerSanitizerTest, SanitizeValidVideo) {
   auto file = CreateValidFile();
   file->type = "video";
-  GURL valid_url(
-      "https://lh3.googleusercontent.com/drive-storage/"
-      "AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP-ZYLdkxOcPlUxsVOMr5jn-"
-      "i261zxtYVcpA0kZeP"
-      "sVWT2Ghrxdg03aoJYX7t9vlc4ojecNyW7QNrP6muY9-"
-      "wvmO77SsiXHrwnU2GbRCt2V9NDv62u2"
-      "R96rpvI=s220");
-  file->thumbnail_url = valid_url;
+  file->mime_type = "video/mp4";
+  file->name = "test.mp4";
+  GURL valid_icon_url(
+      "https://drive-thirdparty.googleusercontent.com/16/type/video/mp4");
+  file->icon_url = valid_icon_url;
 
   auto sanitized = DrivePickerSanitizer::Sanitize(file);
 
   ASSERT_TRUE(sanitized.has_value());
-  ASSERT_TRUE(sanitized->thumbnail_url.has_value());
-  EXPECT_EQ(sanitized->thumbnail_url.value(), valid_url);
-}
-
-TEST_F(DrivePickerSanitizerTest, BlocksInvalidThumbnailUrlForVideo) {
-  auto file = CreateValidFile();
-  file->type = "video";
-  file->thumbnail_url = GURL("https://malicious.com/not-drive-storage/AJQWt");
-  auto sanitized = DrivePickerSanitizer::Sanitize(file);
-  ASSERT_TRUE(sanitized.has_value());
-  EXPECT_FALSE(sanitized->thumbnail_url.has_value());
-}
-
-TEST_F(DrivePickerSanitizerTest, AllowsCorrectDriveGoogleComUrls) {
-  auto valid_cases = {"https://drive.google.com/thumbnail",
-                      "https://drive.google.com/thumbnail?id=123"};
-
-  for (const auto* url : valid_cases) {
-    auto file = CreateValidFile();
-    file->type = "photo";
-    file->thumbnail_url = GURL(url);
-    auto sanitized = DrivePickerSanitizer::Sanitize(file);
-    ASSERT_TRUE(sanitized.has_value());
-    EXPECT_TRUE(sanitized->thumbnail_url.has_value()) << "Failed for: " << url;
-  }
-}
-
-TEST_F(DrivePickerSanitizerTest, BlocksInvalidDriveGoogleComUrls) {
-  auto invalid_cases = {
-      "https://drive.google.com/thumbnail_abc",
-      "https://drive.google.com/file/d/ABC-123_xyz=/edit",
-      "https://drive.google.com/file/d//view",
-      "https://drive.google.com/file/d/abc^def/view",
-      "https://drive.google.com/file/d/ABC-123_xyz=/view",
-      "https://drive.google.com/file/d/ABC-123_xyz=/preview",
-      "https://drive.google.com/file/d/ABC-123_xyz=/view?usp=sharing"};
-
-  for (const auto* url : invalid_cases) {
-    auto file = CreateValidFile();
-    file->type = "photo";
-    file->thumbnail_url = GURL(url);
-    auto sanitized = DrivePickerSanitizer::Sanitize(file);
-    ASSERT_TRUE(sanitized.has_value());
-    EXPECT_FALSE(sanitized->thumbnail_url.has_value())
-        << "Should have failed for: " << url;
-  }
+  EXPECT_EQ(sanitized->mime_type, "video/mp4");
+  EXPECT_EQ(sanitized->file_name, "test.mp4");
+  ASSERT_TRUE(sanitized->icon_url.has_value());
+  EXPECT_EQ(sanitized->icon_url.value(), valid_icon_url);
 }
 
 TEST_F(DrivePickerSanitizerTest, ThrowsOnInvalidId) {
