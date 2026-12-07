@@ -234,6 +234,7 @@ void MimeHandlerStreamManager::AddStreamContainer(
     std::unique_ptr<StreamContainer> stream_container,
     std::unique_ptr<MimeHandlerStreamDelegate> delegate,
     int64_t navigation_id) {
+  CHECK(!internal_id.empty());
   CHECK(stream_container);
   CHECK(delegate);
 
@@ -741,6 +742,14 @@ void MimeHandlerStreamManager::DidFinishNavigation(
   content::RenderFrameHost* about_blank_host =
       navigation_handle->GetRenderFrameHost();
   if (!about_blank_host) {
+    return;
+  }
+
+  // Verify that `about_blank_host` is the placeholder iframe created for this
+  // stream so unrelated child frames cannot preempt the extension host.
+  if (about_blank_host->GetFrameOwnerElementType() !=
+          blink::FrameOwnerElementType::kIframe ||
+      about_blank_host->GetFrameName() != stream_info->internal_id()) {
     return;
   }
 

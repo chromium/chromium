@@ -61,6 +61,7 @@
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace extensions::mime_handler {
 
@@ -194,18 +195,31 @@ class MimeHandlerStreamManagerTest : public content::RenderViewHostTestHarness {
         ->SetDidExtensionFinishNavigation();
   }
 
-  content::RenderFrameHost* CreateChildRenderFrameHost(
-      content::RenderFrameHost* parent_host) {
+  content::RenderFrameHost* CreateChildRenderFrameHostWithName(
+      content::RenderFrameHost* parent_host,
+      const std::string& frame_name) {
     auto* parent_host_tester = content::RenderFrameHostTester::For(parent_host);
     parent_host_tester->InitializeRenderFrameIfNeeded();
-    return parent_host_tester->AppendChild("");
+    return parent_host_tester->AppendChild(frame_name);
+  }
+
+  content::RenderFrameHost* CreateChildRenderFrameHost(
+      content::RenderFrameHost* parent_host) {
+    return CreateChildRenderFrameHostWithName(parent_host, "");
+  }
+
+  content::RenderFrameHost* CreateAndNavigateChildWithName(
+      content::RenderFrameHost* parent,
+      const GURL& url,
+      const std::string& frame_name) {
+    auto* child = CreateChildRenderFrameHostWithName(parent, frame_name);
+    return NavigateAndCommit(child, url);
   }
 
   content::RenderFrameHost* CreateAndNavigateChild(
       content::RenderFrameHost* parent,
       const GURL& url) {
-    auto* child = CreateChildRenderFrameHost(parent);
-    return NavigateAndCommit(child, url);
+    return CreateAndNavigateChildWithName(parent, url, "");
   }
 
   void SetUpSimpleStream(content::RenderFrameHost* embedder_host,
@@ -1399,7 +1413,8 @@ TEST_F(MimeHandlerStreamManagerTest,
   auto* embedder_host = NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
   auto* initiator_host =
       CreateAndNavigateChild(embedder_host, GURL(kOriginalUrl2));
-  auto* child_host = CreateAndNavigateChild(embedder_host, GURL(kOriginalUrl3));
+  auto* child_host = CreateAndNavigateChildWithName(
+      embedder_host, GURL(kOriginalUrl3), "internal_id");
   ASSERT_NE(embedder_host->GetProcess(), initiator_host->GetProcess());
   ASSERT_NE(initiator_host->GetProcess(), child_host->GetProcess());
 
@@ -1430,6 +1445,33 @@ TEST_F(MimeHandlerStreamManagerTest,
   EXPECT_FALSE(stream_info->DidExtensionStartNavigation());
   EXPECT_FALSE(stream_info->extension_host_frame_tree_node_id());
   EXPECT_FALSE(web_contents()->GetController().GetPendingEntry());
+}
+
+// `DidFinishNavigation()` must only bind the extension host to the placeholder
+// `<iframe>` whose frame name matches the stream's `internal_id`.
+TEST_F(MimeHandlerStreamManagerTest,
+       DidFinishNavigationRequiresMatchingPlaceholderIframe) {
+  content::RenderFrameHost* embedder_host =
+      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  SetUpSimpleStream(embedder_host, /*container_number=*/1, /*embedded=*/true);
+
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+  auto* stream_info = manager->GetClaimedStreamInfoForTesting(embedder_host);
+  ASSERT_TRUE(stream_info);
+
+  // An about:blank child iframe with a non-matching name must be ignored.
+  CreateAndNavigateChildWithName(embedder_host, GURL(url::kAboutBlankURL),
+                                 "other_name");
+  EXPECT_FALSE(stream_info->DidExtensionStartNavigation());
+  EXPECT_FALSE(stream_info->extension_host_frame_tree_node_id());
+
+  // The placeholder about:blank iframe whose name matches `internal_id` is
+  // registered as the extension host.
+  content::RenderFrameHost* matching_child = CreateAndNavigateChildWithName(
+      embedder_host, GURL(url::kAboutBlankURL), "internal_id");
+  EXPECT_TRUE(stream_info->DidExtensionStartNavigation());
+  EXPECT_EQ(stream_info->extension_host_frame_tree_node_id(),
+            matching_child->GetFrameTreeNodeId());
 }
 
 // Verify `MimeHandlerStreamManager::PluginCanSave()` defaults to false
