@@ -217,13 +217,27 @@ suite('HistoryClustersTest', () => {
       key: 'Enter',
       shiftKey: true,
     });
+    assertFalse(shiftEnter.defaultPrevented);
     urlVisitHeader!.dispatchEvent(shiftEnter);
+    assertTrue(shiftEnter.defaultPrevented);
 
     // Navigates to the first match is selected.
     const openHistoryUrlArgs = await handler.whenCalled('openHistoryUrl');
 
     assertEquals(urlVisit!.$.url.innerHTML, openHistoryUrlArgs[0]);
     assertEquals(true, openHistoryUrlArgs[1].shiftKey);
+    assertEquals(1, handler.getCallCount('openHistoryUrl'));
+
+    // Non-Enter keys (such as Space) should not prevent default or open the
+    // visit.
+    const spaceKey = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      key: ' ',
+    });
+    urlVisitHeader!.dispatchEvent(spaceKey);
+    assertFalse(spaceKey.defaultPrevented);
     assertEquals(1, handler.getCallCount('openHistoryUrl'));
   });
 

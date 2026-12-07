@@ -95,6 +95,9 @@ export class SearchQueryElement extends SearchQueryElementBase {
       return;
     }
 
+    // Prevent default browser action (synthesizing a click on the anchor).
+    e.preventDefault();
+
     this.getRipple().uiDownAction();
 
     // To record metrics.

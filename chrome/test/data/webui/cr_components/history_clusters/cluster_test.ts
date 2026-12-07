@@ -165,4 +165,35 @@ suite('cluster element', () => {
     await microtasksFinished();
     assertFalse(menu.open);
   });
+
+  test('Enter keydown on search query prevents default link activation',
+       async () => {
+         await microtasksFinished();
+         const queries = cluster.shadowRoot.querySelectorAll('search-query');
+         assertEquals(2, queries.length);
+
+         const enterEvent = new KeyboardEvent('keydown', {
+           bubbles: true,
+           cancelable: true,
+           composed: true,
+           key: 'Enter',
+         });
+         assertFalse(enterEvent.defaultPrevented);
+         queries[0]!.$.searchQueryLink.dispatchEvent(enterEvent);
+         assertTrue(enterEvent.defaultPrevented);
+
+         const params = await handler.whenCalled('openHistoryUrl');
+         assertEquals('https://www.google.com', params[0]);
+         assertEquals(1, handler.getCallCount('openHistoryUrl'));
+
+         const spaceEvent = new KeyboardEvent('keydown', {
+           bubbles: true,
+           cancelable: true,
+           composed: true,
+           key: ' ',
+         });
+         queries[0]!.$.searchQueryLink.dispatchEvent(spaceEvent);
+         assertFalse(spaceEvent.defaultPrevented);
+         assertEquals(1, handler.getCallCount('openHistoryUrl'));
+       });
 });

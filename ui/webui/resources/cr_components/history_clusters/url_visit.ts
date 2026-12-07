@@ -158,6 +158,9 @@ export class UrlVisitElement extends ClusterMenuElementBase {
       return;
     }
 
+    // Prevent default browser action (synthesizing a click on the anchor).
+    e.preventDefault();
+
     // To record metrics.
     this.fireVisitClickedEvent_();
 
