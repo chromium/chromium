@@ -96,7 +96,6 @@ HandleRawRemoteResponse(const network::SimpleURLLoader* source,
 base::expected<SearchSuggestionParser::SuggestResults,
                RemoteSuggestionsServiceSimple::Error>
 ParseZeroSuggestionsResponse(AutocompleteProviderClient* client,
-                             const bool allow_empty_suggestion,
                              std::optional<std::string> response) {
   using enum ::action_chips::RemoteSuggestionsServiceSimple::ParseFailureReason;
   CHECK(response, base::NotFatalUntil::M162);
@@ -123,8 +122,8 @@ ParseZeroSuggestionsResponse(AutocompleteProviderClient* client,
           *response_data, *kInputForZeroSuggest, client->GetSchemeClassifier(),
           /*default_result_relevance=*/
           omnibox::kDefaultRemoteZeroSuggestRelevance,
-          /*is_keyword_result=*/false,
-          {.allow_empty_suggestion = allow_empty_suggestion}, &results)) {
+          /*is_keyword_result=*/false, {.allow_empty_suggestion = true},
+          &results)) {
     return base::unexpected(RemoteSuggestionsServiceSimple::ParseError{
         .parse_failure_reason = kSchemaMismatch});
   }
@@ -179,51 +178,18 @@ RemoteSuggestionsServiceSimpleImpl::RemoteSuggestionsServiceSimpleImpl(
 RemoteSuggestionsServiceSimpleImpl::~RemoteSuggestionsServiceSimpleImpl() =
     default;
 
-std::unique_ptr<network::SimpleURLLoader>
-RemoteSuggestionsServiceSimpleImpl::GetDeepdiveChipSuggestionsForTab(
-    const std::u16string_view title,
-    const GURL& url,
-    base::OnceCallback<
-        void(RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>
-        callback) {
-  TemplateURLRef::SearchTermsArgs search_terms_args;
-  search_terms_args.current_page_url = url.spec();
-  search_terms_args.additional_query_params =
-      base::StrCat({"ctxus=1&pageTitle=", GenerateTruncatedTitle(title)});
-  search_terms_args.page_classification = metrics::OmniboxEventProto::OTHER;
-  search_terms_args.focus_type = metrics::OmniboxFocusType::INTERACTION_FOCUS;
-
-  const TemplateURLService* template_url_service =
-      client_->GetTemplateURLService();
-
-  const base::TimeDelta timeout = GetSuggestTimeout();
-  return client_->GetRemoteSuggestionsService(/*create_if_necessary=*/true)
-      ->StartZeroPrefixSuggestionsRequest(
-          RemoteRequestType::kZeroSuggestPrefetch, client_->IsOffTheRecord(),
-          template_url_service->GetDefaultSearchProvider(), search_terms_args,
-          template_url_service->search_terms_data(),
-          base::BindOnce(&RemoteSuggestionsServiceSimpleImpl::
-                             HandleActionChipSuggestionsResponse,
-                         this->weak_ptr_factory_.GetWeakPtr(),
-                         std::move(callback),
-                         /*allow_empty_suggestion=*/false),
-          /*timeout=*/timeout);
-}
-
 void RemoteSuggestionsServiceSimpleImpl::HandleActionChipSuggestionsResponse(
     base::OnceCallback<
         void(RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>
         callback,
-    const bool allow_empty_suggestion,
     const network::SimpleURLLoader* source,
     int response_code,
     std::optional<std::string> response_body) {
   std::move(callback).Run(
       HandleRawRemoteResponse(source, response_code, std::move(response_body))
-          .and_then([this, allow_empty_suggestion](
-                        std::optional<std::string> response) {
-            return ParseZeroSuggestionsResponse(
-                this->client_, allow_empty_suggestion, std::move(response));
+          .and_then([this](std::optional<std::string> response) {
+            return ParseZeroSuggestionsResponse(this->client_,
+                                                std::move(response));
           }));
 }
 
@@ -260,7 +226,7 @@ RemoteSuggestionsServiceSimpleImpl::GetActionChipSuggestions(
           base::BindOnce(&RemoteSuggestionsServiceSimpleImpl::
                              HandleActionChipSuggestionsResponse,
                          this->weak_ptr_factory_.GetWeakPtr(),
-                         std::move(callback), /*allow_empty_suggestion=*/true),
+                         std::move(callback)),
           /*timeout=*/timeout);
 }
 

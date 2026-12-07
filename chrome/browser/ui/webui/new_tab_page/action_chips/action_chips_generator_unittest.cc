@@ -176,12 +176,6 @@ class MockRemoteSuggestionsServiceSimple
   MockRemoteSuggestionsServiceSimple() = default;
   ~MockRemoteSuggestionsServiceSimple() override = default;
 
-  MOCK_METHOD(std::unique_ptr<network::SimpleURLLoader>,
-              GetDeepdiveChipSuggestionsForTab,
-              (const std::u16string_view title,
-               const GURL& url,
-               base::OnceCallback<void(ActionChipSuggestionsResult&&)>),
-              (override));
   MOCK_METHOD(
       std::unique_ptr<network::SimpleURLLoader>,
       GetActionChipSuggestions,

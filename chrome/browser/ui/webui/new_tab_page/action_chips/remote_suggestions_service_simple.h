@@ -7,7 +7,6 @@
 
 #include <optional>
 #include <string>
-#include <string_view>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
@@ -53,18 +52,6 @@ class RemoteSuggestionsServiceSimple {
   using ActionChipSuggestionsResult =
       base::expected<SearchSuggestionParser::SuggestResults, Error>;
 
-  // Makes a call to a suggestions endpoint to retrieve suggestions used for
-  // deep dive chips.
-  // Args:
-  // - title: the title of a tab
-  // - url: the url of a tab
-  // - callback: the callback run when the remote call is complete.
-  virtual std::unique_ptr<network::SimpleURLLoader>
-  GetDeepdiveChipSuggestionsForTab(
-      const std::u16string_view title,
-      const GURL& url,
-      base::OnceCallback<void(ActionChipSuggestionsResult&&)> callback) = 0;
-
   // Makes a call to a suggestions endpoint to retrieve suggestions used by the
   // steady/deep-dive state.
   // Args:
@@ -101,13 +88,6 @@ class RemoteSuggestionsServiceSimpleImpl
       AutocompleteProviderClient* client);
   ~RemoteSuggestionsServiceSimpleImpl() override;
 
-  std::unique_ptr<network::SimpleURLLoader> GetDeepdiveChipSuggestionsForTab(
-      const std::u16string_view title,
-      const GURL& url,
-      base::OnceCallback<
-          void(RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>
-          callback) override;
-
   std::unique_ptr<network::SimpleURLLoader> GetActionChipSuggestions(
       base::optional_ref<const std::u16string> title,
       base::optional_ref<const GURL> url,
@@ -127,7 +107,6 @@ class RemoteSuggestionsServiceSimpleImpl
       base::OnceCallback<
           void(RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>
           callback,
-      const bool allow_empty_suggestion,
       const network::SimpleURLLoader* source,
       int response_code,
       std::optional<std::string> response_body);

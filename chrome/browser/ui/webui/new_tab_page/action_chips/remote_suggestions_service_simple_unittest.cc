@@ -116,20 +116,12 @@ GURL GetSuggestURL(const GetSuggestURLOptions& options,
 
   std::vector<std::string> additional_query_params;
 
-  if (options.allowed_tools.empty()) {
-    search_terms_args.focus_type = metrics::OmniboxFocusType::INTERACTION_FOCUS;
-    search_terms_args.page_classification = metrics::OmniboxEventProto::OTHER;
-    additional_query_params.push_back("ctxus=1");
-    if (options.title.has_value()) {
-      additional_query_params.push_back(base::StrCat(
-          {"pageTitle=", url::UriComponentEncoder(*options.title).view()}));
-    }
-  } else {
-    search_terms_args.page_classification =
-        metrics::OmniboxEventProto::NTP_ACTION_CHIPS;
-    search_terms_args.request_source =
-        SearchTermsData::RequestSource::NTP_ACTION_CHIPS;
+  search_terms_args.page_classification =
+      metrics::OmniboxEventProto::NTP_ACTION_CHIPS;
+  search_terms_args.request_source =
+      SearchTermsData::RequestSource::NTP_ACTION_CHIPS;
 
+  if (!options.allowed_tools.empty()) {
     std::vector<std::string> allowed_tools_strings;
     allowed_tools_strings.reserve(options.allowed_tools.size());
     for (const auto& tool : options.allowed_tools) {
@@ -137,25 +129,25 @@ GURL GetSuggestURL(const GetSuggestURLOptions& options,
     }
     additional_query_params.push_back(
         base::StrCat({"ats=", base::JoinString(allowed_tools_strings, ",")}));
+  }
 
-    if (!options.allowed_inputs.empty()) {
-      std::vector<std::string> allowed_inputs_strings;
-      allowed_inputs_strings.reserve(options.allowed_inputs.size());
-      for (const auto& input : options.allowed_inputs) {
-        allowed_inputs_strings.push_back(base::NumberToString(input));
-      }
-      additional_query_params.push_back(base::StrCat(
-          {"aits=", base::JoinString(allowed_inputs_strings, ",")}));
+  if (!options.allowed_inputs.empty()) {
+    std::vector<std::string> allowed_inputs_strings;
+    allowed_inputs_strings.reserve(options.allowed_inputs.size());
+    for (const auto& input : options.allowed_inputs) {
+      allowed_inputs_strings.push_back(base::NumberToString(input));
     }
+    additional_query_params.push_back(
+        base::StrCat({"aits=", base::JoinString(allowed_inputs_strings, ",")}));
+  }
 
-    if (options.title.has_value()) {
-      additional_query_params.push_back(base::StrCat(
-          {"pageTitle=", url::UriComponentEncoder(*options.title).view()}));
-    }
-    if (options.page_vertical.has_value()) {
-      additional_query_params.push_back(base::StrCat(
-          {"pageVertical=", base::NumberToString(*options.page_vertical)}));
-    }
+  if (options.title.has_value()) {
+    additional_query_params.push_back(base::StrCat(
+        {"pageTitle=", url::UriComponentEncoder(*options.title).view()}));
+  }
+  if (options.page_vertical.has_value()) {
+    additional_query_params.push_back(base::StrCat(
+        {"pageVertical=", base::NumberToString(*options.page_vertical)}));
   }
 
   search_terms_args.additional_query_params =
@@ -210,15 +202,6 @@ class EnvironmentFixture {
 class ServiceTestContext {
  public:
   FakeAutocompleteProviderClient& client() { return client_; }
-  void GetDeepdiveChipSuggestionsForTab(
-      const std::u16string_view title,
-      const GURL& url,
-      base::OnceCallback<
-          void(RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>
-          callback) {
-    loader_ = service_.GetDeepdiveChipSuggestionsForTab(title, url,
-                                                        std::move(callback));
-  }
 
   void GetActionChipSuggestions(
       base::optional_ref<const std::u16string> title,
@@ -266,60 +249,6 @@ struct HappyPathTestCase {
   const std::string response;
   const std::vector<ExpectedSuggestion> expected_suggestions;
 };
-
-using GetDeepdiveChipSuggestionsForTabHappyPathTest =
-    testing::TestWithParam<HappyPathTestCase>;
-
-TEST_P(GetDeepdiveChipSuggestionsForTabHappyPathTest,
-       ReturnsParsedResultWhenValidResponseIsReturned) {
-  EnvironmentFixture env;
-  ServiceTestContext context;
-
-  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  const std::u16string title = u"title with spaces";
-  const GURL current_url("https://example.com/");
-  context.GetDeepdiveChipSuggestionsForTab(
-      title, current_url,
-      base::BindLambdaForTesting(
-          [&actual,
-           &env](RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&
-                     result) {
-            actual = std::move(result);
-            env.run_loop().Quit();
-          }));
-  const GURL suggest_url = GetSuggestURL(
-      {.page_url = current_url.spec(), .title = base::UTF16ToUTF8(title)},
-      context.client());
-  ASSERT_TRUE(
-      context.client().test_url_loader_factory()->IsPending(suggest_url.spec()))
-      << GeneratePendingRequestsDebugMsg(
-             *context.client().test_url_loader_factory(), suggest_url.spec());
-  context.client().test_url_loader_factory()->AddResponse(suggest_url.spec(),
-                                                          GetParam().response);
-  env.run_loop().Run();
-
-  std::vector<Matcher<const SearchSuggestionParser::SuggestResult>> matchers;
-  for (const ExpectedSuggestion& s : GetParam().expected_suggestions) {
-    matchers.push_back(
-        AllOf(Property(&SearchSuggestionParser::SuggestResult::suggestion,
-                       s.suggestion),
-              Property(&SearchSuggestionParser::SuggestResult::type, s.type)));
-  }
-  EXPECT_THAT(actual, ValueIs(ElementsAreArray(matchers)));
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    RemoteSuggestionsServiceSimpleTests,
-    GetDeepdiveChipSuggestionsForTabHappyPathTest,
-    testing::Values(
-        HappyPathTestCase{
-            kSampleSuggestionsResponse,
-            {ExpectedSuggestion{u"suggestion 1",
-                                omnibox::AutocompleteMatchType::kSearchSuggest},
-             ExpectedSuggestion{
-                 u"suggestion 2",
-                 omnibox::AutocompleteMatchType::kSearchSuggest}}},
-        HappyPathTestCase{kEmptySuggestionsResponse, {}}));
 
 using GetActionChipSuggestionsHappyPathTest =
     testing::TestWithParam<HappyPathTestCase>;
@@ -380,197 +309,6 @@ INSTANTIATE_TEST_SUITE_P(
              ExpectedSuggestion{
                  u"", omnibox::AutocompleteMatchType::kSearchSuggest}}},
         HappyPathTestCase{kEmptySuggestionsResponse, {}}));
-
-TEST(RemoteSuggestionsServiceSimpleTest,
-     GetDeepdiveChipSuggestionsForTabTimesOutAfterDefault2Seconds) {
-  EnvironmentFixture env;
-  ServiceTestContext context;
-
-  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  bool callback_called = false;
-  context.GetDeepdiveChipSuggestionsForTab(
-      u"title", GURL("https://example.com/"),
-      base::BindLambdaForTesting(
-          [&actual, &callback_called,
-           &env](RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&
-                     result) {
-            actual = std::move(result);
-            callback_called = true;
-            env.run_loop().Quit();
-          }));
-
-  // Should not time out after 1.5 seconds (< 2s default).
-  env.FastForwardBy(base::Milliseconds(1500));
-  EXPECT_FALSE(callback_called);
-
-  // Should time out after reaching 2 seconds.
-  env.FastForwardBy(base::Milliseconds(600));
-  env.run_loop().Run();
-
-  EXPECT_TRUE(callback_called);
-  EXPECT_THAT(actual, ErrorIs(VariantWith<NetworkError>(
-                          FieldsAre(net::Error::ERR_TIMED_OUT, 0))));
-}
-
-TEST(RemoteSuggestionsServiceSimpleTest,
-     GetDeepdiveChipSuggestionsForTabReturnsTimeoutErrorWhenKillSwitchDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      ntp_features::kNtpActionChipsSuggestTimeout);
-
-  EnvironmentFixture env;
-  ServiceTestContext context;
-
-  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  bool callback_called = false;
-  context.GetDeepdiveChipSuggestionsForTab(
-      u"title", GURL("https://example.com/"),
-      base::BindLambdaForTesting(
-          [&actual, &callback_called,
-           &env](RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&
-                     result) {
-            actual = std::move(result);
-            callback_called = true;
-            env.run_loop().Quit();
-          }));
-
-  // Should not time out after 1.0 second (< 1.2s fallback).
-  env.FastForwardBy(base::Milliseconds(1000));
-  EXPECT_FALSE(callback_called);
-
-  // Should time out after reaching 1.2 seconds.
-  env.FastForwardBy(base::Milliseconds(300));
-  env.run_loop().Run();
-
-  EXPECT_TRUE(callback_called);
-  EXPECT_THAT(actual, ErrorIs(VariantWith<NetworkError>(
-                          FieldsAre(net::Error::ERR_TIMED_OUT, 0))));
-}
-
-TEST(RemoteSuggestionsServiceSimpleTest,
-     GetDeepdiveChipSuggestionsForTabFailsOnNetworkError) {
-  EnvironmentFixture env;
-  ServiceTestContext context;
-
-  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  context.GetDeepdiveChipSuggestionsForTab(
-      u"title", GURL("https://example.com/"),
-      base::BindLambdaForTesting(
-          [&actual,
-           &env](RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&
-                     result) {
-            actual = std::move(result);
-            env.run_loop().Quit();
-          }));
-
-  const GURL suggest_url = GetSuggestURL(
-      {.page_url = "https://example.com/", .title = "title"}, context.client());
-  ASSERT_TRUE(
-      context.client().test_url_loader_factory()->IsPending(suggest_url.spec()))
-      << GeneratePendingRequestsDebugMsg(
-             *context.client().test_url_loader_factory(), suggest_url.spec());
-  context.client().test_url_loader_factory()->AddResponse(
-      suggest_url, network::mojom::URLResponseHead::New(), "",
-      network::URLLoaderCompletionStatus(net::Error::ERR_FAILED));
-  env.run_loop().Run();
-
-  EXPECT_THAT(
-      actual,
-      ErrorIs(VariantWith<NetworkError>(FieldsAre(net::Error::ERR_FAILED, 0))));
-}
-
-TEST(RemoteSuggestionsServiceSimpleTest,
-     GetDeepdiveChipSuggestionsForTabFailsOnHttpError) {
-  EnvironmentFixture env;
-  ServiceTestContext context;
-
-  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  context.GetDeepdiveChipSuggestionsForTab(
-      u"title", GURL("https://example.com/"),
-      base::BindLambdaForTesting(
-          [&actual,
-           &env](RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&
-                     result) {
-            actual = std::move(result);
-            env.run_loop().Quit();
-          }));
-
-  const GURL suggest_url = GetSuggestURL(
-      {.page_url = "https://example.com/", .title = "title"}, context.client());
-  ASSERT_TRUE(
-      context.client().test_url_loader_factory()->IsPending(suggest_url.spec()))
-      << GeneratePendingRequestsDebugMsg(
-             *context.client().test_url_loader_factory(), suggest_url.spec());
-  context.client().test_url_loader_factory()->AddResponse(
-      suggest_url.spec(), "", net::HTTP_NOT_FOUND);
-  env.run_loop().Run();
-
-  EXPECT_THAT(actual,
-              ErrorIs(VariantWith<NetworkError>(FieldsAre(
-                  net::ERR_HTTP_RESPONSE_CODE_FAILURE, net::HTTP_NOT_FOUND))));
-}
-
-TEST(RemoteSuggestionsServiceSimpleTest,
-     GetDeepdiveChipSuggestionsForTabFailsOnMalformedJson) {
-  EnvironmentFixture env;
-  ServiceTestContext context;
-
-  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  context.GetDeepdiveChipSuggestionsForTab(
-      u"title", GURL("https://example.com/"),
-      base::BindLambdaForTesting(
-          [&actual,
-           &env](RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&
-                     result) {
-            actual = std::move(result);
-            env.run_loop().Quit();
-          }));
-
-  const GURL suggest_url = GetSuggestURL(
-      {.page_url = "https://example.com/", .title = "title"}, context.client());
-  ASSERT_TRUE(
-      context.client().test_url_loader_factory()->IsPending(suggest_url.spec()))
-      << GeneratePendingRequestsDebugMsg(
-             *context.client().test_url_loader_factory(), suggest_url.spec());
-  context.client().test_url_loader_factory()->AddResponse(suggest_url.spec(),
-                                                          "invalid json");
-  env.run_loop().Run();
-
-  EXPECT_THAT(actual, ErrorIs(VariantWith<ParseError>(
-                          FieldsAre(RemoteSuggestionsServiceSimple::
-                                        ParseFailureReason::kMalformedJson))));
-}
-
-TEST(RemoteSuggestionsServiceSimpleTest,
-     GetDeepdiveChipSuggestionsForTabFailsOnParseFailure) {
-  EnvironmentFixture env;
-  ServiceTestContext context;
-
-  RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult actual;
-  context.GetDeepdiveChipSuggestionsForTab(
-      u"title", GURL("https://example.com/"),
-      base::BindLambdaForTesting(
-          [&actual,
-           &env](RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&
-                     result) {
-            actual = std::move(result);
-            env.run_loop().Quit();
-          }));
-
-  const GURL suggest_url = GetSuggestURL(
-      {.page_url = "https://example.com/", .title = "title"}, context.client());
-  ASSERT_TRUE(
-      context.client().test_url_loader_factory()->IsPending(suggest_url.spec()))
-      << GeneratePendingRequestsDebugMsg(
-             *context.client().test_url_loader_factory(), suggest_url.spec());
-  context.client().test_url_loader_factory()->AddResponse(suggest_url.spec(),
-                                                          "[]");
-  env.run_loop().Run();
-
-  EXPECT_THAT(actual, ErrorIs(VariantWith<ParseError>(
-                          FieldsAre(RemoteSuggestionsServiceSimple::
-                                        ParseFailureReason::kSchemaMismatch))));
-}
 
 TEST(RemoteSuggestionsServiceSimpleTest,
      GetActionChipSuggestionsReturnsParsedResult) {
@@ -995,41 +733,6 @@ TEST(RemoteSuggestionsServiceSimpleTest,
   env.run_loop().Run();
 
   EXPECT_TRUE(actual.has_value());
-}
-
-TEST(
-    RemoteSuggestionsServiceSimpleTest,
-    GetDeepdiveChipSuggestionsForTabDoesNotCrashOnServiceDestructionDuringFetch) {
-  EnvironmentFixture env;
-  FakeAutocompleteProviderClient client;
-  base::MockCallback<base::OnceCallback<void(
-      RemoteSuggestionsServiceSimple::ActionChipSuggestionsResult&&)>>
-      callback;
-
-  auto service = std::make_unique<RemoteSuggestionsServiceSimpleImpl>(&client);
-
-  EXPECT_CALL(callback, Run(_)).Times(0);
-
-  std::unique_ptr<network::SimpleURLLoader> loader =
-      service->GetDeepdiveChipSuggestionsForTab(
-          u"title", GURL("https://example.com/"), callback.Get());
-
-  // Destroy the service.
-  service.reset();
-
-  // Fast forward time to ensure any pending tasks would have run.
-  env.FastForwardBy(base::Seconds(100));
-
-  // Also complete the network request to ensure it doesn't trigger callback on
-  // dead object.
-  const GURL suggest_url = GetSuggestURL(
-      {.page_url = "https://example.com/", .title = "title"}, client);
-  if (client.test_url_loader_factory()->IsPending(suggest_url.spec())) {
-    client.test_url_loader_factory()->AddResponse(suggest_url.spec(),
-                                                  kSampleSuggestionsResponse);
-  }
-
-  // Verify callback was not called.
 }
 
 TEST(RemoteSuggestionsServiceSimpleTest,
