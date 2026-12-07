@@ -207,6 +207,9 @@ void FakeLocalFrameHost::DidChangeFrameOwnerProperties(
 void FakeLocalFrameHost::DidChangeOpener(
     const std::optional<LocalFrameToken>& opener_frame) {}
 
+void FakeLocalFrameHost::DidChangeName(const String& name,
+                                       const String& unique_name) {}
+
 void FakeLocalFrameHost::DidChangeIframeAttributes(
     const blink::FrameToken& child_frame_token,
     mojom::blink::IframeAttributesPtr) {}

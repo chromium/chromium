@@ -16742,19 +16742,38 @@ TEST_F(WebFrameTest, DidFinishLoadForPrinting) {
 
 namespace {
 
-class TestUniqueNameFrameClient
-    : public frame_test_helpers::TestWebFrameClient {
+class TestUniqueNameLocalFrameHost : public FakeLocalFrameHost {
  public:
   struct RecordedNameChange {
     String name;
     String unique_name;
   };
 
+  void DidChangeName(const String& name, const String& unique_name) override {
+    name_changes_.push_back(RecordedNameChange{name, unique_name});
+  }
+
+  const Vector<RecordedNameChange>& name_changes() const {
+    return name_changes_;
+  }
+  void ClearNameChanges() { name_changes_.clear(); }
+
+ private:
+  Vector<RecordedNameChange> name_changes_;
+};
+
+class TestUniqueNameFrameClient
+    : public frame_test_helpers::TestWebFrameClient {
+ public:
   struct CreatedChildRecord {
     String name;
     String unique_name;
     bool is_created_by_script = false;
   };
+
+  TestUniqueNameFrameClient() {
+    host_.Init(GetRemoteNavigationAssociatedInterfaces());
+  }
 
   void set_defer_begin_navigation(bool defer) {
     defer_begin_navigation_ = defer;
@@ -16763,20 +16782,12 @@ class TestUniqueNameFrameClient
     child_defer_begin_navigation_ = defer;
   }
 
-  const Vector<RecordedNameChange>& name_changes() const {
-    return name_changes_;
-  }
-  void ClearNameChanges() { name_changes_.clear(); }
+  TestUniqueNameLocalFrameHost& host() { return host_; }
   const Vector<CreatedChildRecord>& created_children() const {
     return created_children_;
   }
   TestUniqueNameFrameClient* child_client(wtf_size_t index) const {
     return child_clients_[index].get();
-  }
-
-  void DidChangeName(const WebString& name) override {
-    name_changes_.push_back(
-        RecordedNameChange{String(name), String(Frame()->UniqueName())});
   }
 
   void BeginNavigation(std::unique_ptr<WebNavigationInfo> info) override {
@@ -16809,7 +16820,7 @@ class TestUniqueNameFrameClient
   }
 
  private:
-  Vector<RecordedNameChange> name_changes_;
+  TestUniqueNameLocalFrameHost host_;
   Vector<CreatedChildRecord> created_children_;
   Vector<std::unique_ptr<TestUniqueNameFrameClient>> child_clients_;
   bool defer_begin_navigation_ = false;
@@ -16841,11 +16852,42 @@ TEST_F(WebFrameTest, MainFrameUniqueNameAlwaysEmpty) {
       url_test_helpers::ToKURL("http://example.com/"));
 
   main_frame->SetName(WebString::FromUtf8("main_name"));
+  main_client.host().FlushForTesting();
 
   EXPECT_TRUE(main_frame->UniqueName().IsEmpty());
-  ASSERT_EQ(1u, main_client.name_changes().size());
-  EXPECT_EQ("main_name", main_client.name_changes()[0].name);
-  EXPECT_EQ("", main_client.name_changes()[0].unique_name);
+  ASSERT_EQ(1u, main_client.host().name_changes().size());
+  EXPECT_EQ("main_name", main_client.host().name_changes()[0].name);
+  EXPECT_FALSE(main_client.host().name_changes()[0].name.IsNull());
+  EXPECT_EQ("", main_client.host().name_changes()[0].unique_name);
+  EXPECT_FALSE(main_client.host().name_changes()[0].unique_name.IsNull());
+
+  web_view_helper.Reset();
+}
+
+TEST_F(WebFrameTest, DidChangeNameNullWebStringSendsNonNullEmptyStrings) {
+  TestUniqueNameFrameClient main_client;
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.Initialize(&main_client);
+  WebLocalFrameImpl* main_frame = web_view_helper.LocalMainFrame();
+  frame_test_helpers::LoadHTMLString(
+      main_frame, "<html><body></body></html>",
+      url_test_helpers::ToKURL("http://example.com/"));
+
+  // Start from a non-empty name so resetting to a null WebString triggers
+  // DidChangeName (as WebFrameTestProxy does on teardown/reset) and verify it
+  // sends non-null empty strings over Mojo without failing validation.
+  main_frame->SetName(WebString::FromUtf8("initial"));
+  main_client.host().FlushForTesting();
+  main_client.host().ClearNameChanges();
+
+  main_frame->SetName(WebString());
+  main_client.host().FlushForTesting();
+
+  ASSERT_EQ(1u, main_client.host().name_changes().size());
+  EXPECT_EQ("", main_client.host().name_changes()[0].name);
+  EXPECT_FALSE(main_client.host().name_changes()[0].name.IsNull());
+  EXPECT_EQ("", main_client.host().name_changes()[0].unique_name);
+  EXPECT_FALSE(main_client.host().name_changes()[0].unique_name.IsNull());
 
   web_view_helper.Reset();
 }
@@ -16905,11 +16947,14 @@ TEST_F(WebFrameTest, DidChangeNameUpdatesUniqueNameBeforeCommit) {
   TestUniqueNameFrameClient* child_client = main_client.child_client(0);
 
   child->SetName(WebString::FromUtf8("before_commit"));
+  RunPendingTasks();
+  child_client->host().FlushForTesting();
 
   EXPECT_EQ("before_commit", child->UniqueName().Utf8());
-  ASSERT_EQ(1u, child_client->name_changes().size());
-  EXPECT_EQ("before_commit", child_client->name_changes()[0].name);
-  EXPECT_EQ("before_commit", child_client->name_changes()[0].unique_name);
+  ASSERT_EQ(1u, child_client->host().name_changes().size());
+  EXPECT_EQ("before_commit", child_client->host().name_changes()[0].name);
+  EXPECT_EQ("before_commit",
+            child_client->host().name_changes()[0].unique_name);
 
   web_view_helper.Reset();
 }
@@ -16931,12 +16976,14 @@ TEST_F(WebFrameTest, DidChangeNameBeforeCommitDeduplicatesConflict) {
   TestUniqueNameFrameClient* child1_client = main_client.child_client(1);
 
   child1->SetName(WebString::FromUtf8("taken"));
+  RunPendingTasks();
+  child1_client->host().FlushForTesting();
 
   EXPECT_EQ("<!--framePath //<!--frame1-->-->", child1->UniqueName().Utf8());
-  ASSERT_EQ(1u, child1_client->name_changes().size());
-  EXPECT_EQ("taken", child1_client->name_changes()[0].name);
+  ASSERT_EQ(1u, child1_client->host().name_changes().size());
+  EXPECT_EQ("taken", child1_client->host().name_changes()[0].name);
   EXPECT_EQ("<!--framePath //<!--frame1-->-->",
-            child1_client->name_changes()[0].unique_name);
+            child1_client->host().name_changes()[0].unique_name);
 
   web_view_helper.Reset();
 }
@@ -16964,14 +17011,17 @@ TEST_F(WebFrameTest, DidChangeNameFreezesUniqueNameAfterCommit) {
   child->UpdateCurrentHistoryItem();
 
   child->SetName(WebString::FromUtf8("after_commit"));
+  RunPendingTasks();
+  child_client->host().FlushForTesting();
 
   HistoryItem* item = child->GetCurrentHistoryItem();
   ASSERT_TRUE(item);
   EXPECT_EQ("frozen_target", item->Target());
   EXPECT_EQ("frozen_target", child->UniqueName().Utf8());
-  ASSERT_EQ(1u, child_client->name_changes().size());
-  EXPECT_EQ("after_commit", child_client->name_changes()[0].name);
-  EXPECT_EQ("frozen_target", child_client->name_changes()[0].unique_name);
+  ASSERT_EQ(1u, child_client->host().name_changes().size());
+  EXPECT_EQ("after_commit", child_client->host().name_changes()[0].name);
+  EXPECT_EQ("frozen_target",
+            child_client->host().name_changes()[0].unique_name);
 
   web_view_helper.Reset();
 }
@@ -17019,6 +17069,8 @@ TEST_F(WebFrameTest, ScriptCreatedChildFreezesUniqueNameImmediately) {
   // Even while the navigation is uncommitted, renaming a script-created child
   // keeps its unique name frozen.
   child->SetName(WebString::FromUtf8("script_renamed"));
+  RunPendingTasks();
+  child_client->host().FlushForTesting();
 
   ASSERT_EQ(1u, main_client.created_children().size());
   EXPECT_TRUE(main_client.created_children()[0].is_created_by_script);
@@ -17028,9 +17080,10 @@ TEST_F(WebFrameTest, ScriptCreatedChildFreezesUniqueNameImmediately) {
               testing::AllOf(testing::StartsWith("<!--dynamicFrame"),
                              testing::EndsWith("-->")));
   EXPECT_EQ(initial_unique_name.Utf8(), child->UniqueName().Utf8());
-  ASSERT_EQ(1u, child_client->name_changes().size());
-  EXPECT_EQ("script_renamed", child_client->name_changes()[0].name);
-  EXPECT_EQ(initial_unique_name, child_client->name_changes()[0].unique_name);
+  ASSERT_EQ(1u, child_client->host().name_changes().size());
+  EXPECT_EQ("script_renamed", child_client->host().name_changes()[0].name);
+  EXPECT_EQ(initial_unique_name,
+            child_client->host().name_changes()[0].unique_name);
 
   web_view_helper.Reset();
 }

@@ -2474,6 +2474,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
       blink::mojom::FrameOwnerPropertiesPtr frame_owner_properties) override;
   void DidChangeOpener(
       const std::optional<blink::LocalFrameToken>& opener_frame) override;
+  void DidChangeName(const std::string& name,
+                     const std::string& unique_name) override;
   void DidChangeIframeAttributes(
       const blink::FrameToken& child_frame_token,
       blink::mojom::IframeAttributesPtr attributes) override;
@@ -3573,8 +3575,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
                                   net::CertStatus cert_status) override;
   void ResourceLoadComplete(
       blink::mojom::ResourceLoadInfoPtr resource_load_info) override;
-  void DidChangeName(const std::string& name,
-                     const std::string& unique_name) override;
   void DidInferColorScheme(
       blink::mojom::PreferredColorScheme color_scheme) override;
   void UpdateState(const blink::PageState& state) override;

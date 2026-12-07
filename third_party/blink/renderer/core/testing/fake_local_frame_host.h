@@ -153,6 +153,7 @@ class FakeLocalFrameHost : public mojom::blink::LocalFrameHost {
       mojom::blink::FrameOwnerPropertiesPtr frame_owner_properties) override;
   void DidChangeOpener(
       const std::optional<LocalFrameToken>& opener_frame) override;
+  void DidChangeName(const String& name, const String& unique_name) override;
   void DidChangeIframeAttributes(const blink::FrameToken& child_frame_token,
                                  mojom::blink::IframeAttributesPtr) override;
   void DidChangeFramePolicy(const blink::FrameToken& child_frame_token,

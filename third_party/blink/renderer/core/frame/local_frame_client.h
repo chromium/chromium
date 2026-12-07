@@ -333,8 +333,6 @@ class CORE_EXPORT LocalFrameClient : public FrameClient {
     return false;
   }
 
-  virtual void DidChangeName(const String&) {}
-
   virtual std::unique_ptr<WebServiceWorkerProvider>
   CreateServiceWorkerProvider() = 0;
 

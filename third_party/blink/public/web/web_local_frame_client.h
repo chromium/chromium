@@ -304,9 +304,6 @@ class BLINK_EXPORT WebLocalFrameClient {
   // associated with this frame.
   virtual void FrameDetached(DetachReason detach_reason) {}
 
-  // This frame's name has changed.
-  virtual void DidChangeName(const WebString& name) {}
-
   // Navigational queries ------------------------------------------------
 
   // Requests the client to begin a navigation for this frame.

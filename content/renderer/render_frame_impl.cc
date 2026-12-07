@@ -3652,10 +3652,6 @@ void RenderFrameImpl::FrameDetached(blink::DetachReason detach_reason) {
   // Object is invalid after this point.
 }
 
-void RenderFrameImpl::DidChangeName(const blink::WebString& name) {
-  GetFrameHost()->DidChangeName(name.Utf8(), frame_->UniqueName().Utf8());
-}
-
 void RenderFrameImpl::DidCreateDocumentLoader(
     blink::WebDocumentLoader* document_loader) {
   DocumentState* document_state =

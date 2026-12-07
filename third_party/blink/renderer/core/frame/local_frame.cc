@@ -4774,6 +4774,7 @@ String LocalFrame::GenerateNewChildFrameUniqueName(
 
 void LocalFrame::DidChangeName(base::PassKey<FrameTree>,
                                const AtomicString& name) {
+  String non_null_name = name.IsNull() ? g_empty_string : String(name);
   auto* web_frame = WebLocalFrameImpl::FromFrame(this);
   if (!web_frame || !web_frame->HasCurrentHistoryItem()) {
     // Once a navigation has committed, the unique name must no longer change to
@@ -4781,7 +4782,7 @@ void LocalFrame::DidChangeName(base::PassKey<FrameTree>,
     unique_name_frame_adapter_->helper().UpdateName(
         name.Utf8(Utf8ConversionMode::kStrictReplacingErrors));
   }
-  Client()->DidChangeName(name);
+  GetLocalFrameHostRemote().DidChangeName(non_null_name, UniqueName());
 }
 
 }  // namespace blink

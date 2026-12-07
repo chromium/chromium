@@ -793,9 +793,6 @@ interface FrameHost {
   // Sent when a resource load finished, successfully or not.
   ResourceLoadComplete(blink.mojom.ResourceLoadInfo url_load_info);
 
-  // Sent when the frame changes its window.name.
-  DidChangeName(string name, string unique_name);
-
   // Updates information to determine whether a user gesture should carryover to
   // future navigations. This is needed so navigations within a certain
   // timeframe of a request initiated by a gesture will be treated as if they

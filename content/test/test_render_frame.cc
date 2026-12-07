@@ -198,9 +198,6 @@ class MockFrameHost : public mojom::FrameHost {
   void ResourceLoadComplete(
       blink::mojom::ResourceLoadInfoPtr resource_load_info) override {}
 
-  void DidChangeName(const std::string& name,
-                     const std::string& unique_name) override {}
-
   void UpdateState(const blink::PageState& state) override {
     is_page_state_updated_ = true;
   }

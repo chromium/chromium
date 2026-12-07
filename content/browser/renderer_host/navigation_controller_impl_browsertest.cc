@@ -113,6 +113,7 @@
 #include "third_party/blink/public/common/page_state/page_state_serialization.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-test-utils.h"
+#include "third_party/blink/public/mojom/frame/frame.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_update_types.mojom.h"
 #include "ui/display/display_util.h"
 #include "url/url_constants.h"
@@ -26356,7 +26357,7 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   // previous unique name, and navigate it to b.com. Its first commit updates
   // `c_frame_entry` in place (see https://crbug.com/849430), which is still
   // the c.com subframe's last committed FrameNavigationEntry.
-  static_cast<mojom::FrameHost*>(c_frame->current_frame_host())
+  static_cast<blink::mojom::LocalFrameHost*>(c_frame->current_frame_host())
       ->DidChangeName("renamed", "renamed");
   ASSERT_EQ("renamed", c_frame->unique_name());
   ASSERT_TRUE(ExecJs(root, R"(
@@ -26366,7 +26367,7 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   )"));
   ASSERT_EQ(2u, root->child_count());
   FrameTreeNode* b_frame = root->child_at(1);
-  static_cast<mojom::FrameHost*>(b_frame->current_frame_host())
+  static_cast<blink::mojom::LocalFrameHost*>(b_frame->current_frame_host())
       ->DidChangeName(unique_name, unique_name);
   ASSERT_EQ(unique_name, b_frame->unique_name());
   GURL b_url(embedded_test_server()->GetURL(
@@ -26429,7 +26430,7 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   // FrameNavigationEntry both belong to the b.com document. The browser must
   // not send the target one to the c.com process, which would also grant that
   // process access to the chosen file.
-  static_cast<mojom::FrameHost*>(c_frame->current_frame_host())
+  static_cast<blink::mojom::LocalFrameHost*>(c_frame->current_frame_host())
       ->DidChangeName(unique_name, unique_name);
   ASSERT_EQ(unique_name, c_frame->unique_name());
   ASSERT_EQ(b_pushed_url, controller.GetEntryAtIndex(b_pushed_index)

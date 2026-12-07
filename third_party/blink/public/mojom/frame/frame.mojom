@@ -660,6 +660,12 @@ interface LocalFrameHost {
   // the frame disowns its opener for the lifetime of the window.
   DidChangeOpener(blink.mojom.LocalFrameToken? opener_frame);
 
+  // Sent when the frame changes its browsing context name (e.g. via
+  // window.name). `unique_name` is the quasi-stable unique name used to match
+  // session history items; it only changes while the frame is still on its
+  // initial empty document before any navigation has committed.
+  DidChangeName(string name, string unique_name);
+
   // Notifies the browser that sandbox flags or container policy have changed
   // for a subframe of this frame.
   DidChangeFramePolicy(blink.mojom.FrameToken child_frame_token,
