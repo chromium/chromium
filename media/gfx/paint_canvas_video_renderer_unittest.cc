@@ -428,6 +428,45 @@ TEST_F(PaintCanvasVideoRendererTest, LazyYUVToRGBAF16) {
   EXPECT_TRUE(success);
 }
 
+TEST_F(PaintCanvasVideoRendererTest, PaintReadBackDisallowed) {
+  FillFrameWithColor(natural_frame(), kRed);
+
+  auto paint_and_record = [&](bool is_read_back_disallowed) {
+    cc::RecordPaintCanvas record_canvas;
+    PaintCanvasVideoRenderer::PaintParams params;
+    params.dest_rect = kNaturalRect;
+    params.is_read_back_disallowed = is_read_back_disallowed;
+    renderer_.Paint(natural_frame(), &record_canvas, cc::PaintFlags(), params,
+                    nullptr);
+    return record_canvas.ReleaseAsRecord();
+  };
+
+  auto raster_filtered_pixel = [](const cc::PaintRecord& record) {
+    cc::PaintRecord filtered = record.buffer().DeepCopyAsRecord(
+        /*strip_read_back_disallowed_ops=*/true);
+    EXPECT_FALSE(filtered.has_read_back_disallowed_content());
+    SkBitmap out = AllocBitmap(kWidth, kHeight, kN32_SkColorType);
+    out.eraseColor(SK_ColorTRANSPARENT);
+    SkCanvas canvas(out);
+    filtered.Playback(&canvas);
+    return out.getColor(0, 0);
+  };
+
+  cc::PaintRecord allowed_record = paint_and_record(false);
+  EXPECT_FALSE(allowed_record.has_read_back_disallowed_content());
+  EXPECT_EQ(SK_ColorRED, raster_filtered_pixel(allowed_record));
+
+  cc::PaintRecord disallowed_record = paint_and_record(true);
+  EXPECT_TRUE(disallowed_record.has_read_back_disallowed_content());
+  EXPECT_EQ(SK_ColorTRANSPARENT, raster_filtered_pixel(disallowed_record));
+
+  // Verify painting with is_read_back_disallowed=true does not mutate the
+  // cached PaintImage for subsequent allowed paints.
+  cc::PaintRecord allowed_again_record = paint_and_record(false);
+  EXPECT_FALSE(allowed_again_record.has_read_back_disallowed_content());
+  EXPECT_EQ(SK_ColorRED, raster_filtered_pixel(allowed_again_record));
+}
+
 TEST_F(PaintCanvasVideoRendererTest, RGBAF16_N32_Output) {
   SkBitmap bitmap = AllocBitmap(kWidth, kHeight, kN32_SkColorType);
   cc::SkiaPaintCanvas canvas(bitmap);

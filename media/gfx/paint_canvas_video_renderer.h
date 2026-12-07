@@ -83,6 +83,9 @@ class MEDIA_EXPORT PaintCanvasVideoRenderer {
     // a viz::RasterContextProvider. This allows it to be passed to a different
     // thread, to be bound and used on that thread.
     bool acquire_texture_backing = false;
+    // If true, mark the painted PaintImage as read-back disallowed so
+    // cross-origin video pixels cannot be read back via canvas draw ops.
+    bool is_read_back_disallowed = false;
     // The transformation to apply to the video before the copy.
     VideoTransformation transformation = media::kNoTransformation;
   };

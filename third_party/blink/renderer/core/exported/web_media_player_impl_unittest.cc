@@ -32,6 +32,8 @@
 #include "base/trace_event/memory_dump_manager.h"
 #include "build/build_config.h"
 #include "cc/layers/layer.h"
+#include "cc/paint/paint_flags.h"
+#include "cc/paint/record_paint_canvas.h"
 #include "components/viz/test/test_context_provider.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/key_systems_impl.h"
@@ -634,6 +636,8 @@ class WebMediaPlayerImplTest
   void SetDelegateState(WebMediaPlayerImpl::DelegateState state) {
     wmpi_->SetDelegateState(state, false);
   }
+
+  void SetOriginTainted() { wmpi_->is_origin_tainted_ = true; }
 
   void SetUpMediaSuspend(bool enable) {
     is_background_suspend_enabled_ = enable;
@@ -3076,6 +3080,28 @@ TEST_F(WebMediaPlayerImplTest,
   ForegroundPlayer(BackgroundBehaviorType::Frame);
   EXPECT_FALSE(IsPausedBecausePageHidden());
   EXPECT_FALSE(IsPausedBecauseFrameHidden());
+}
+
+TEST_F(WebMediaPlayerImplTest, PaintMarksReadBackDisallowedWhenOriginTainted) {
+  InitializeWebMediaPlayerImpl();
+  auto frame = media::VideoFrame::CreateColorFrame(gfx::Size(16, 16), 76, 84,
+                                                   255, base::TimeDelta());
+  EXPECT_CALL(*compositor_, GetCurrentFrameOnAnyThread())
+      .WillRepeatedly(Return(frame));
+
+  auto paint_and_record = [&]() {
+    cc::RecordPaintCanvas record_canvas;
+    wmpi_->Paint(&record_canvas, gfx::Rect(16, 16), cc::PaintFlags(),
+                 /*acquire_texture_backing=*/false);
+    return record_canvas.ReleaseAsRecord();
+  };
+
+  ASSERT_FALSE(wmpi_->WouldTaintOrigin());
+  EXPECT_FALSE(paint_and_record().has_read_back_disallowed_content());
+
+  SetOriginTainted();
+  ASSERT_TRUE(wmpi_->WouldTaintOrigin());
+  EXPECT_TRUE(paint_and_record().has_read_back_disallowed_content());
 }
 
 TEST_F(WebMediaPlayerImplTest,

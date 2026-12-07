@@ -1006,6 +1006,12 @@ void PaintCanvasVideoRenderer::Paint(
                 .TakePaintImage();
   }
 
+  if (params.is_read_back_disallowed) {
+    image = cc::PaintImageBuilder::WithCopy(image)
+                .set_is_read_back_disallowed(true)
+                .TakePaintImage();
+  }
+
   if (params.acquire_texture_backing && cache_->texture_backing) {
     cc::PaintImage::ContentId content_id =
         image.GetContentIdForFrame(cc::PaintImage::kDefaultFrameIndex);

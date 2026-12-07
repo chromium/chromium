@@ -1589,6 +1589,7 @@ void WebMediaPlayerImpl::Paint(cc::PaintCanvas* canvas,
   paint_params.transformation =
       pipeline_metadata_.video_decoder_config.video_transformation();
   paint_params.acquire_texture_backing = acquire_texture_backing;
+  paint_params.is_read_back_disallowed = WouldTaintOrigin();
 
   video_renderer_.Paint(video_frame, canvas, flags, paint_params,
                         raster_context_provider_.get());

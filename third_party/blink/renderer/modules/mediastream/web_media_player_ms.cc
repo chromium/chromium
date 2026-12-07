@@ -1159,6 +1159,7 @@ void WebMediaPlayerMS::Paint(cc::PaintCanvas* canvas,
   paint_params.dest_rect = gfx::RectF(rect);
   paint_params.transformation = GetFrameTransformation(frame);
   paint_params.acquire_texture_backing = acquire_texture_backing;
+  paint_params.is_read_back_disallowed = WouldTaintOrigin();
   video_renderer_.Paint(frame, canvas, flags, paint_params, provider.get());
 }
 
