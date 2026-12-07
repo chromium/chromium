@@ -9063,6 +9063,23 @@
             ]
         }
     ],
+    "EnterpriseSigninDialogsRefresh": [
+        {
+            "platforms": [
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "EnterpriseSigninDialogsRefresh"
+                    ]
+                }
+            ]
+        }
+    ],
     "EnumerateDevicesUseNameInDeviceComparison": [
         {
             "platforms": [
