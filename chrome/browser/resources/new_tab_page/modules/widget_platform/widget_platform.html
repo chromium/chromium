@@ -15,12 +15,14 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
           ?lifted="${this.isCardLifted_(item.key)}"
           ?dropping="${this.isCardDropping_(item.key)}"
           @pointerdown="${this.onCardPointerdown_}"
-          @dragstart="${this.onCardDragstart_}">
+          @dragstart="${this.onCardDragstart_}"
+          @widget-span-changed="${this.onCardWidgetSpanChanged_}">
       </ntp-module-wrapper>
     `)}
     ${this.draggedKey_ !== null ? html`
       <div class="drag-placeholder"
           style="${this.getPlaceholderStyle_()}"></div>
     ` : ''}
+    <slot id="trailingSlot" @slotchange="${this.onTrailingSlotchange_}"></slot>
   </div>
 </div>

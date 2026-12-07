@@ -1476,4 +1476,81 @@ suite('NewTabPageModulesModulesV2Test', () => {
           ['bar', 'foo'], items.map(item => item.dataset['moduleId']));
     });
   });
+
+  suite('TrailingSlot', () => {
+    setup(() => {
+      loadTimeData.overrideValues({
+        waitToLoadModules: false,
+        widgetPlatformEnabled: true,
+      });
+    });
+
+    test(
+        'slotted element forwards into ntp-widget-platform at wide width ' +
+            'when no modules are shown',
+        async () => {
+          handler.setResultFor('getModulesIdNames', {data: []});
+          const modulesElement =
+              await createModulesElement([], true, SAMPLE_SCREEN_WIDTH);
+
+          const slotted = createElement();
+          modulesElement.appendChild(slotted);
+          await microtasksFinished();
+
+          assertFalse(modulesElement.modulesShownToUser);
+          assertEquals(WIDE_WIDTH.name, slotted.getAttribute('format'));
+          assertEquals('span 3', slotted.style.gridColumn);
+          assertEquals(952, slotted.clientWidth);
+        });
+
+    test(
+        'slotted element shares row with one module and removing it leaves ' +
+            'module unchanged',
+        async () => {
+          const fooDescriptor = new ModuleDescriptor('foo', initNullModule);
+          const moduleElement = createElement();
+          handler.setResultFor('getModulesIdNames', {
+            data: [{id: fooDescriptor.id, name: fooDescriptor.id}],
+          });
+          const modulesElement = await createModulesElement(
+              [{descriptor: fooDescriptor, elements: [moduleElement]}], true,
+              SAMPLE_SCREEN_WIDTH);
+
+          const slotted = createElement();
+          modulesElement.appendChild(slotted);
+          await microtasksFinished();
+
+          // SAMPLE_SCREEN_WIDTH (1080) - 96 = 984 -> breakpointCols = 3 ->
+          // 1 module takes 1 track (312px) and slotted spans remaining 2 cols:
+          // 2 * 312 + 8 = 632px.
+          assertTrue(modulesElement.modulesShownToUser);
+          assertEquals(NARROW_WIDTH.name, moduleElement.getAttribute('format'));
+          assertEquals(NARROW_WIDTH.value, moduleElement.clientWidth);
+          assertEquals(WIDE_WIDTH.name, slotted.getAttribute('format'));
+          assertEquals('span 2', slotted.style.gridColumn);
+          assertEquals(632, slotted.clientWidth);
+
+          slotted.remove();
+          await microtasksFinished();
+
+          assertFalse(slotted.isConnected);
+          assertEquals(NARROW_WIDTH.name, moduleElement.getAttribute('format'));
+          assertEquals(NARROW_WIDTH.value, moduleElement.clientWidth);
+        });
+
+    test(
+        'does not render trailing slot when widgetPlatformEnabled is false',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: false,
+          });
+          handler.setResultFor('getModulesIdNames', {data: []});
+          const modulesElement =
+              await createModulesElement([], true, SAMPLE_SCREEN_WIDTH);
+
+          assertTrue(!!modulesElement.shadowRoot.querySelector('#container'));
+          assertFalse(
+              !!modulesElement.shadowRoot.querySelector('#trailingSlot'));
+        });
+  });
 });

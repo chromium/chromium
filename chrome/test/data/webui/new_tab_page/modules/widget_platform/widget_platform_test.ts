@@ -801,4 +801,387 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertEquals('', cardA.style.order);
     assertDeepEquals([], emitted);
   });
+
+  test('slotted element alone spans all columns at wide width', async () => {
+    const grid = await createGrid([], 1280);
+    const slotted = createElement();
+    grid.appendChild(slotted);
+    await microtasksFinished();
+
+    assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+    assertEquals('span 3', slotted.style.gridColumn);
+    assertEquals('wide', slotted.getAttribute('format'));
+    assertEquals(952, slotted.clientWidth);
+  });
+
+  test(
+      'slotted element pre-attached before initial render is sized on first ' +
+          'render',
+      async () => {
+        const grid = document.createElement('ntp-widget-platform');
+        grid.containerWidth = 1280;
+        grid.disabledModules = {all: false, ids: []};
+        grid.moduleInstances = [];
+        const slotted = createElement();
+        grid.appendChild(slotted);
+        document.body.appendChild(grid);
+        await microtasksFinished();
+
+        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals('span 3', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(952, slotted.clientWidth);
+      });
+
+  test(
+      'slotted element spans remaining columns alongside 1x1 modules',
+      async () => {
+        // 1 module (1x1) + 1 slotted at 1280px (3 cols) -> module stays 312px
+        // narrow, slotted spans remaining 2 cols: 2 * 312 + 8 = 632px.
+        const grid = await createGrid(['a'], 1280);
+        const slotted = createElement();
+        grid.appendChild(slotted);
+        await microtasksFinished();
+
+        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals(
+            'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
+        assertEquals(312, grid.moduleInstances[0]!.element.clientWidth);
+        assertEquals('span 2', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(632, slotted.clientWidth);
+
+        // 2 modules (1x1) + 1 slotted at 1280px (3 cols) -> slotted occupies
+        // remaining 1 col at 312px narrow.
+        grid.moduleInstances = [createInstance('a'), createInstance('b')];
+        await microtasksFinished();
+
+        assertEquals('', slotted.style.gridColumn);
+        assertEquals('narrow', slotted.getAttribute('format'));
+        assertEquals(312, slotted.clientWidth);
+      });
+
+  test(
+      'slotted element respects colSpan of preceding wide module', async () => {
+        const grid =
+            await createGrid(['a'], 1280, {a: {colSpan: 2, rowSpan: 1}});
+        const slotted = createElement();
+        grid.appendChild(slotted);
+        await microtasksFinished();
+
+        assertEquals('', slotted.style.gridColumn);
+        assertEquals('narrow', slotted.getAttribute('format'));
+        assertEquals(312, slotted.clientWidth);
+      });
+
+  test(
+      'removing slotted element keeps grid columns unchanged and updates ' +
+          'remaining slotted span',
+      async () => {
+        const grid = await createGrid(['a'], 1280);
+        const firstSlotted = createElement();
+        const secondSlotted = createElement();
+        grid.appendChild(firstSlotted);
+        grid.appendChild(secondSlotted);
+        await microtasksFinished();
+
+        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals('', firstSlotted.style.gridColumn);
+        assertEquals(312, firstSlotted.clientWidth);
+        assertEquals('', secondSlotted.style.gridColumn);
+        assertEquals(312, secondSlotted.clientWidth);
+
+        secondSlotted.remove();
+        await microtasksFinished();
+
+        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals('span 2', firstSlotted.style.gridColumn);
+        assertEquals('wide', firstSlotted.getAttribute('format'));
+        assertEquals(632, firstSlotted.clientWidth);
+
+        firstSlotted.remove();
+        await microtasksFinished();
+
+        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals(
+            'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
+        assertEquals(312, grid.moduleInstances[0]!.element.clientWidth);
+      });
+
+  test('hidden slotted element is excluded from slotted layout', async () => {
+    const grid = await createGrid(['a'], 1280);
+    const visibleSlotted = createElement();
+    const hiddenSlotted = createElement();
+    hiddenSlotted.hidden = true;
+    grid.appendChild(visibleSlotted);
+    grid.appendChild(hiddenSlotted);
+    await microtasksFinished();
+
+    assertEquals('span 2', visibleSlotted.style.gridColumn);
+    assertEquals('wide', visibleSlotted.getAttribute('format'));
+    assertEquals(632, visibleSlotted.clientWidth);
+    assertEquals('', hiddenSlotted.style.gridColumn);
+    assertEquals(null, hiddenSlotted.getAttribute('format'));
+  });
+
+  test(
+      'final slotted element spans remaining columns in last row', async () => {
+        // 3 modules + 1 slotted at 1280px (3 cols) -> slotted spans all 3 cols
+        // on the second row: 3 * 312 + 2 * 8 = 952px.
+        const grid = await createGrid(['a', 'b', 'c'], 1280);
+        const slotted = createElement();
+        grid.appendChild(slotted);
+        await microtasksFinished();
+
+        assertEquals('span 3', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(952, slotted.clientWidth);
+
+        // 4 modules + 1 slotted at 1280px (3 cols) -> slotted spans 2 remaining
+        // cols on the second row: 2 * 312 + 8 = 632px.
+        grid.moduleInstances = [
+          createInstance('a'),
+          createInstance('b'),
+          createInstance('c'),
+          createInstance('d'),
+        ];
+        await microtasksFinished();
+
+        assertEquals('span 2', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(632, slotted.clientWidth);
+
+        // 5 modules + 1 slotted at 1280px (3 cols) -> 1 remaining col, clears
+        // span and keeps narrow 312px width.
+        grid.moduleInstances = [
+          createInstance('a'),
+          createInstance('b'),
+          createInstance('c'),
+          createInstance('d'),
+          createInstance('e'),
+        ];
+        await microtasksFinished();
+
+        assertEquals('', slotted.style.gridColumn);
+        assertEquals('narrow', slotted.getAttribute('format'));
+        assertEquals('100%', slotted.style.width);
+        assertEquals(312, slotted.clientWidth);
+      });
+
+  test(
+      'window resize changing column count updates slotted span and format',
+      async () => {
+        document.body.style.width = '1400px';
+        try {
+          const grid = document.createElement('ntp-widget-platform');
+          grid.containerWidth = null;
+          grid.disabledModules = {all: false, ids: []};
+          grid.moduleInstances = [
+            createInstance('a'),
+            createInstance('b'),
+            createInstance('c'),
+          ];
+          const slotted = createElement();
+          grid.appendChild(slotted);
+          document.body.appendChild(grid);
+          await microtasksFinished();
+
+          assertEquals('4', grid.style.getPropertyValue('--ntp-grid-cols'));
+          assertEquals('', slotted.style.gridColumn);
+          assertEquals('narrow', slotted.getAttribute('format'));
+          assertEquals(312, slotted.clientWidth);
+
+          document.body.style.width = '1280px';
+          window.dispatchEvent(new Event('resize'));
+          await microtasksFinished();
+
+          assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+          assertEquals('span 3', slotted.style.gridColumn);
+          assertEquals('wide', slotted.getAttribute('format'));
+          assertEquals(952, slotted.clientWidth);
+        } finally {
+          document.body.style.width = '';
+        }
+      });
+
+  test(
+      'multiple slotted elements only span the final slotted element',
+      async () => {
+        const grid = await createGrid(['a', 'b', 'c'], 1280);
+        const firstSlotted = createElement();
+        const secondSlotted = createElement();
+        grid.appendChild(firstSlotted);
+        grid.appendChild(secondSlotted);
+        await microtasksFinished();
+
+        assertEquals('', firstSlotted.style.gridColumn);
+        assertEquals('narrow', firstSlotted.getAttribute('format'));
+        assertEquals(312, firstSlotted.clientWidth);
+
+        assertEquals('span 2', secondSlotted.style.gridColumn);
+        assertEquals('wide', secondSlotted.getAttribute('format'));
+        assertEquals(632, secondSlotted.clientWidth);
+      });
+
+  test(
+      'resizing a module column span updates trailing slotted element',
+      async () => {
+        const grid = await createGrid(['a'], 1280);
+        const slotted = createElement();
+        grid.appendChild(slotted);
+        await microtasksFinished();
+
+        assertEquals('span 2', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(632, slotted.clientWidth);
+
+        const cardA = getCard(grid, 'a');
+        const handle =
+            cardA.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
+        assertTrue(!!handle);
+
+        // Grow `a` from 1x1 to 2x1 (cells are 312px wide with 8px gap).
+        const rect = cardA.getBoundingClientRect();
+        const startX = rect.right - 4;
+        const startY = rect.bottom - 4;
+        handle.dispatchEvent(new PointerEvent('pointerdown', {
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          bubbles: true,
+          composed: true,
+          clientX: startX,
+          clientY: startY,
+          pointerId: 1,
+        }));
+        await microtasksFinished();
+
+        handle.dispatchEvent(new PointerEvent('pointermove', {
+          buttons: 1,
+          bubbles: true,
+          composed: true,
+          clientX: startX + 320,
+          clientY: startY,
+          pointerId: 1,
+        }));
+        await microtasksFinished();
+
+        assertEquals(2, cardA.colSpan);
+        assertEquals('', slotted.style.gridColumn);
+        assertEquals('narrow', slotted.getAttribute('format'));
+        assertEquals(312, slotted.clientWidth);
+        assertNearPx(
+            cardA.getBoundingClientRect().top,
+            slotted.getBoundingClientRect().top);
+
+        handle.dispatchEvent(new PointerEvent('pointerup', {
+          button: 0,
+          bubbles: true,
+          composed: true,
+          clientX: startX + 320,
+          clientY: startY,
+          pointerId: 1,
+        }));
+        await waitForDrop(grid);
+
+        // Shrink `a` from 2x1 back to 1x1 via a fresh resize drag.
+        const wideRect = cardA.getBoundingClientRect();
+        const shrinkStartX = wideRect.right - 4;
+        const shrinkStartY = wideRect.bottom - 4;
+        handle.dispatchEvent(new PointerEvent('pointerdown', {
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          bubbles: true,
+          composed: true,
+          clientX: shrinkStartX,
+          clientY: shrinkStartY,
+          pointerId: 2,
+        }));
+        await microtasksFinished();
+
+        handle.dispatchEvent(new PointerEvent('pointermove', {
+          buttons: 1,
+          bubbles: true,
+          composed: true,
+          clientX: shrinkStartX - 320,
+          clientY: shrinkStartY,
+          pointerId: 2,
+        }));
+        await microtasksFinished();
+
+        assertEquals(1, cardA.colSpan);
+        assertEquals('span 2', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(632, slotted.clientWidth);
+
+        handle.dispatchEvent(new PointerEvent('pointerup', {
+          button: 0,
+          bubbles: true,
+          composed: true,
+          clientX: shrinkStartX - 320,
+          clientY: shrinkStartY,
+          pointerId: 2,
+        }));
+        await waitForDrop(grid);
+      });
+
+  test(
+      'resizing a module row span updates trailing slotted element',
+      async () => {
+        const grid = await createGrid(['a', 'b', 'c'], 1280);
+        const slotted = createElement();
+        grid.appendChild(slotted);
+        await microtasksFinished();
+
+        assertEquals('span 3', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(952, slotted.clientWidth);
+
+        const cardA = getCard(grid, 'a');
+        const handle =
+            cardA.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
+        assertTrue(!!handle);
+
+        // Grow `a` from 1x1 to 1x2 (rows are 276px tall with 8px gap).
+        const rect = cardA.getBoundingClientRect();
+        const startX = rect.right - 4;
+        const startY = rect.bottom - 4;
+        handle.dispatchEvent(new PointerEvent('pointerdown', {
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          bubbles: true,
+          composed: true,
+          clientX: startX,
+          clientY: startY,
+          pointerId: 1,
+        }));
+        await microtasksFinished();
+
+        handle.dispatchEvent(new PointerEvent('pointermove', {
+          buttons: 1,
+          bubbles: true,
+          composed: true,
+          clientX: startX,
+          clientY: startY + 284,
+          pointerId: 1,
+        }));
+        await microtasksFinished();
+
+        assertEquals(2, cardA.rowSpan);
+        assertEquals('span 2', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(632, slotted.clientWidth);
+
+        handle.dispatchEvent(new PointerEvent('pointerup', {
+          button: 0,
+          bubbles: true,
+          composed: true,
+          clientX: startX,
+          clientY: startY + 284,
+          pointerId: 1,
+        }));
+        await waitForDrop(grid);
+      });
 });

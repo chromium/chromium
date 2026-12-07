@@ -148,11 +148,16 @@ export class ModuleWrapperElement extends CrLitElement {
   }
 
   private applySpan_(span: WidgetSpan) {
+    const changed =
+        this.colSpan !== span.colSpan || this.rowSpan !== span.rowSpan;
     this.colSpan = span.colSpan;
     this.rowSpan = span.rowSpan;
     if (this.module) {
       this.module.colSpan = span.colSpan;
       this.module.rowSpan = span.rowSpan;
+    }
+    if (changed) {
+      this.fire('widget-span-changed');
     }
   }
 

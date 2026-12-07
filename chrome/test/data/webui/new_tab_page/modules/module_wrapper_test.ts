@@ -236,6 +236,76 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
         });
 
     test(
+        'pointer resize fires widget-span-changed only when span changes',
+        async () => {
+          const module: ModuleInstance = {
+            descriptor: new ModuleDescriptor('foo', initNullModule),
+            element: createElement(),
+            initialized: false,
+            impressed: false,
+          };
+          const moduleWrapper = createModuleWrapper(module);
+          moduleWrapper.widgetPlatformEnabled = true;
+          moduleWrapper.maxColSpan = 4;
+          moduleWrapper.style.width = '220px';
+          moduleWrapper.style.height = '276px';
+          document.body.appendChild(moduleWrapper);
+          await microtasksFinished();
+
+          let spanChangedCount = 0;
+          moduleWrapper.addEventListener('widget-span-changed', () => {
+            spanChangedCount++;
+          });
+
+          const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
+              '#resizeHandle')!;
+          handle.dispatchEvent(new PointerEvent('pointerdown', {
+            button: 0,
+            buttons: 1,
+            pointerId: 1,
+            clientX: 220,
+            clientY: 276,
+          }));
+          await microtasksFinished();
+
+          // Small move within snap threshold stays 1x1 and emits no event.
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 1,
+            clientX: 230,
+            clientY: 280,
+          }));
+          await microtasksFinished();
+          assertEquals(0, spanChangedCount);
+
+          // Move past threshold to snap to 2x2; emits once.
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 1,
+            clientX: 460,
+            clientY: 570,
+          }));
+          await microtasksFinished();
+          assertEquals(1, spanChangedCount);
+          assertEquals(2, moduleWrapper.colSpan);
+          assertEquals(2, moduleWrapper.rowSpan);
+
+          // Moving further within 2x2 does not emit a duplicate event.
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 1,
+            clientX: 470,
+            clientY: 580,
+          }));
+          await microtasksFinished();
+          assertEquals(1, spanChangedCount);
+
+          handle.dispatchEvent(
+              new PointerEvent('lostpointercapture', {pointerId: 1}));
+          await microtasksFinished();
+        });
+
+    test(
         'calculateSnappedSpan snaps at 30% threshold and clamps bounds', () => {
           // Growing from 1x1 (stepX=232, stepY=288 => 30% is ~70px / ~86px).
           // Below 30% stays 1x1; past 30% snaps to 2x2.

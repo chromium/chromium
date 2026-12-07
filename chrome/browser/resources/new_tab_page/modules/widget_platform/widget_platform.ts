@@ -164,6 +164,14 @@ export class WidgetPlatformElement extends CrLitElement {
     }
   }
 
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    if (this.getSlottedElements_().length > 0) {
+      this.recomputeLayout_();
+      this.applySlottedStyles_();
+    }
+  }
+
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
@@ -173,6 +181,12 @@ export class WidgetPlatformElement extends CrLitElement {
         changedProperties.has('moduleInstances') ||
         changedProperties.has('disabledModules')) {
       this.syncCardOrderStyles_();
+    }
+    if (changedPrivateProperties.has('dragPreviewOrder_') ||
+        changedProperties.has('moduleInstances') ||
+        changedProperties.has('disabledModules') ||
+        changedProperties.has('containerWidth')) {
+      this.applySlottedStyles_();
     }
 
     this.dragController_.onHostUpdated();
@@ -255,6 +269,27 @@ export class WidgetPlatformElement extends CrLitElement {
       const idx = order ? order.indexOf(card.dataset['moduleId'] ?? '') : -1;
       card.style.order = idx >= 0 ? String(idx) : '';
     }
+    const slotted = this.getSlottedElements_();
+    slotted.forEach((element, index) => {
+      element.style.order = order ? String(order.length + index) : '';
+    });
+  }
+
+  private getSlottedElements_(): HTMLElement[] {
+    const slot =
+        this.shadowRoot.querySelector<HTMLSlotElement>('#trailingSlot');
+    if (!slot) {
+      return [];
+    }
+    return slot.assignedElements({flatten: true})
+        .filter(
+            (el): el is HTMLElement => el instanceof HTMLElement && !el.hidden);
+  }
+
+  protected onTrailingSlotchange_() {
+    this.recomputeLayout_();
+    this.syncCardOrderStyles_();
+    this.applySlottedStyles_();
   }
 
   private isInstanceVisible_(instance: ModuleInstance): boolean {
@@ -368,11 +403,13 @@ export class WidgetPlatformElement extends CrLitElement {
         Math.floor(
             (avail + GRID_GAP_WIDTH) /
             (GRID_NARROW_COLUMN_WIDTH + GRID_GAP_WIDTH)));
-    // Use every column that fits, even with few modules, so cards can be
+    // Use every column that fits, even with few items, so cards can be
     // resized across the full width. All tracks share the same width so spans
     // are exact multiples of a cell; `<ntp-module-wrapper>` sizes each module
     // and sets its `format` from its span.
-    const cols = this.visibleEntries_.length === 0 ? 0 : breakpointCols;
+    const totalItemCount =
+        this.visibleEntries_.length + this.getSlottedElements_().length;
+    const cols = totalItemCount === 0 ? 0 : breakpointCols;
 
     // Skip no-op recomputations, e.g. `resize` events that do not cross a
     // layout threshold.
@@ -381,11 +418,62 @@ export class WidgetPlatformElement extends CrLitElement {
       return;
     }
 
+    const prevCols = this.activeColumnCount_;
     this.breakpointCols_ = breakpointCols;
     this.activeColumnCount_ = cols;
     if (cols > 0) {
       this.style.setProperty('--ntp-grid-cols', `${cols}`);
+      if (this.hasUpdated && cols !== prevCols) {
+        this.applySlottedStyles_();
+      }
     }
+  }
+
+  /**
+   * Sizes trailing slotted elements to fill their grid track(s), spanning
+   * the final visible slotted element across any remaining free columns in
+   * its row and setting `format` (`'wide'` when spanning multiple columns,
+   * matching `<ntp-module-wrapper>`).
+   */
+  private applySlottedStyles_() {
+    const slotted = this.getSlottedElements_();
+    if (slotted.length === 0 || this.activeColumnCount_ <= 0) {
+      return;
+    }
+    const cols = this.activeColumnCount_;
+    const lastIndex = slotted.length - 1;
+    const spans = this.getCardSpans_(cols);
+    const order = this.getActiveOrder_();
+    const slotKeys = slotted.map((_, i) => `\0slot-${i}`);
+    const finalKey = slotKeys[lastIndex]!;
+    const placements = placeGridItems([...order, ...slotKeys], cols, spans);
+    const last = placements.get(finalKey);
+
+    let remainingCols = 1;
+    if (last) {
+      const rowOccupied = new Set<number>();
+      for (const [key, p] of placements) {
+        if (key !== finalKey && p.row <= last.row &&
+            last.row < p.row + p.rowSpan) {
+          for (let c = p.col; c < p.col + p.colSpan; c++) {
+            rowOccupied.add(c);
+          }
+        }
+      }
+      remainingCols = 0;
+      while (last.col + remainingCols < cols &&
+             !rowOccupied.has(last.col + remainingCols)) {
+        remainingCols++;
+      }
+      remainingCols = Math.max(1, remainingCols);
+    }
+
+    slotted.forEach((element, index) => {
+      const span = index === lastIndex ? remainingCols : 1;
+      element.style.width = '100%';
+      element.style.gridColumn = span > 1 ? `span ${span}` : '';
+      element.setAttribute('format', span > 1 ? 'wide' : 'narrow');
+    });
   }
 
   protected onCardPointerdown_(e: PointerEvent) {
@@ -394,6 +482,10 @@ export class WidgetPlatformElement extends CrLitElement {
 
   protected onCardDragstart_(e: DragEvent) {
     this.dragController_.onCardDragstart(e);
+  }
+
+  protected onCardWidgetSpanChanged_() {
+    this.applySlottedStyles_();
   }
 }
 
