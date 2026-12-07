@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] RTL paragraphs separated by blank line (plaintext-all): plain ArrowLeft sweep
+  assert_false: RTL blank line (plaintext-all) ArrowLeft sweep step 6 [0@0 -> 0.0@1 -> 0.0@2 -> 0@1 -> 1@0 -> 0@1 -> 1@0]: entered cycle (repeated 0@1->1@0) expected false got true
+[FAIL] RTL paragraphs separated by digit-only plaintext line: plain ArrowLeft sweep
+  assert_false: RTL digit-only middle line ArrowLeft sweep step 6 [0@0 -> 0.0@1 -> 0.0@2 -> 0@1 -> 1@0 -> 0@1 -> 1@0]: entered cycle (repeated 0@1->1@0) expected false got true
+[FAIL] Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowRight sweep
+  assert_false: Opposite-script paragraphs ArrowRight sweep step 6 [0@0 -> 0.0@1 -> 0.0@2 -> 0@1 -> 1@0 -> 0@1 -> 1@0]: entered cycle (repeated 0@1->1@0) expected false got true
+[FAIL] Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowRight sweep
+  assert_false: Opposite-script paragraphs word-right sweep step 4 [0@0 -> 0@1 -> 1@0 -> 0@1 -> 1@0]: entered cycle (repeated 0@1->1@0) expected false got true
+Harness: the test ran to completion.
+
