@@ -62,3 +62,12 @@ Only specify the `compress` attribute to override the default (for example
 Compressed resources are uncompressed at a fairly low layer within
 ResourceBundle, and WebUI authors typically do not need to do anything special
 to serve those files to the UI.
+
+## Preloading and Prewarming
+
+Bundling and compression reduce transfer and parse costs once a WebUI loads, but
+non-tab browser UIs (such as bubbles, side panels, and toolbar panels) often
+need near-instant first paint. See
+[Preloading and Prewarming WebUIs](preloading_web_uis.md) for how to opt into
+`WebUIContentsPreloadManager`, choose between preloading, prewarming, and pool
+patterns, and handle profile/browser-window lifecycle edge cases.

@@ -342,6 +342,9 @@ used when committed.
     technologies (i.e. chrome:// URLs).
 *   [Optimizing Chrome Web UIs](webui/optimizing_web_uis.md) - Notes on making
     WebUIs more performant
+*   [Preloading and Prewarming WebUIs](webui/preloading_web_uis.md) - Guide to
+    Top Chrome and custom WebUI preloading architectures, trade-offs, and edge
+    cases.
 *   [Trusted Types on WebUI](webui/trusted_types_on_webui.md) - Tips for coding
     in WebUI with Trusted Types in mind.
 *   [chrome-untrusted:// FAQ](webui/chrome_untrusted.md) - Explainer on the
