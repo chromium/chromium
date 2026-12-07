@@ -72,11 +72,13 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/service_worker/service_worker_embedded_worker_status_mojom_traits.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_event_status.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration_options.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_running_status_callback.mojom.h"
 #include "url/origin.h"
 
 namespace content {
@@ -326,8 +328,9 @@ class FetchEventServiceWorker : public FakeServiceWorker {
   }
 
   void RunUntilFetchEvent() {
-    if (has_received_fetch_event_)
+    if (has_received_fetch_event_) {
       return;
+    }
     base::RunLoop run_loop;
     quit_closure_for_fetch_event_ = run_loop.QuitClosure();
     run_loop.Run();
@@ -358,8 +361,9 @@ class FetchEventServiceWorker : public FakeServiceWorker {
     EXPECT_TRUE(params->request->is_main_resource_load);
 
     has_received_fetch_event_ = true;
-    if (params->request->body)
+    if (params->request->body) {
       request_body_ = params->request->body;
+    }
 
     auto timing = blink::mojom::ServiceWorkerFetchEventTiming::New();
     auto now = base::TimeTicks::Now();
@@ -463,8 +467,9 @@ class FetchEventServiceWorker : public FakeServiceWorker {
         break;
     }
 
-    if (quit_closure_for_fetch_event_)
+    if (quit_closure_for_fetch_event_) {
       std::move(quit_closure_for_fetch_event_).Run();
+    }
   }
 
  private:
@@ -696,8 +701,9 @@ class ServiceWorkerMainResourceLoaderTest : public testing::Test {
   network::mojom::URLLoaderFactory* Fallback(ResponseHeadUpdateParams params) {
     did_call_fallback_callback_ = true;
     response_head_update_params_ = std::move(params);
-    if (quit_closure_for_fallback_callback_)
+    if (quit_closure_for_fallback_callback_) {
       std::move(quit_closure_for_fallback_callback_).Run();
+    }
     return fake_url_loader_factory_.get();
   }
 
@@ -841,8 +847,9 @@ class ServiceWorkerMainResourceLoaderTest : public testing::Test {
   // calls the |fallback_callback| given to it. The argument passed to
   // |fallback_callback| is saved in |reset_subresurce_loader_params_|.
   void RunUntilFallbackCallback() {
-    if (did_call_fallback_callback_)
+    if (did_call_fallback_callback_) {
       return;
+    }
     base::RunLoop run_loop;
     quit_closure_for_fallback_callback_ = run_loop.QuitClosure();
     run_loop.Run();
@@ -2427,9 +2434,9 @@ TEST_F(ServiceWorkerMainResourceLoaderTest,
   StartRequest(std::move(request));
 
   EXPECT_TRUE(handler_called);
-  EXPECT_EQ(service_worker_client()->fetch_handler_bypass_option(),
-            blink::mojom::ServiceWorkerFetchHandlerBypassOption::
-                kSyntheticResponse);
+  EXPECT_EQ(
+      service_worker_client()->fetch_handler_bypass_option(),
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption::kSyntheticResponse);
 }
 
 // Verifies that a real (non-synthetic) service worker version bypasses
@@ -2848,9 +2855,8 @@ INSTANTIATE_TEST_SUITE_P(
         TimingAllowTestCase{std::nullopt,
                             network::mojom::FetchResponseType::kBasic,
                             std::nullopt, false},
-        TimingAllowTestCase{std::nullopt,
-                            network::mojom::FetchResponseType::kCors, "*",
-                            false},
+        TimingAllowTestCase{
+            std::nullopt, network::mojom::FetchResponseType::kCors, "*", false},
 
         // 4. Responses where response->timing_allow_passed is false:
         // Even with same-origin initiator or valid TAO headers, they fail.
@@ -2929,6 +2935,56 @@ TEST_F(ServiceWorkerMainResourceLoaderTest,
   ASSERT_TRUE(client_.response_head());
   EXPECT_TRUE(
       client_.response_head()->cache_storage_side_data_writer.is_valid());
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderTest,
+       ControllerInfoClearedForDeniedWorkerProcess) {
+  SetupStaticRoutingRules(
+      network::mojom::ServiceWorkerRouterSourceType::kCache);
+  SetupStoragePartition();
+  SetupNetworkResponse();
+
+  StartWorkerRequestFromProcess(/*sandboxed_process=*/true);
+  auto [container_info, controller_info] =
+      service_worker_client_->CommitResponseAndRelease(
+          /*rfh_id=*/std::nullopt, PolicyContainerPolicies(),
+          /*coep_reporter=*/{}, /*dip_reporter=*/{}, ukm::kInvalidSourceId);
+  ASSERT_TRUE(controller_info);
+  EXPECT_EQ(controller_info->mode,
+            blink::mojom::ControllerServiceWorkerMode::kNoController);
+  EXPECT_FALSE(controller_info->remote_controller.is_valid());
+  EXPECT_FALSE(controller_info->need_router_evaluate);
+  EXPECT_FALSE(controller_info->router_data);
+
+  // Verify the resulting `ControllerServiceWorkerInfo` passes Mojo send
+  // validation without crashing on non-nullable `remote_cache_storage`.
+  mojo::Remote<blink::mojom::ServiceWorkerContainer> container;
+  std::ignore = container.BindNewPipeAndPassReceiver();
+  container->SetController(std::move(controller_info),
+                           /*should_notify_controllerchange=*/false);
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderTest,
+       ControllerInfoPopulatedForAllowedWorkerProcess) {
+  SetupStaticRoutingRules(
+      network::mojom::ServiceWorkerRouterSourceType::kCache);
+  SetupStoragePartition();
+  SetupNetworkResponse();
+
+  StartWorkerRequestFromProcess(/*sandboxed_process=*/false);
+  auto [container_info, controller_info] =
+      service_worker_client_->CommitResponseAndRelease(
+          /*rfh_id=*/std::nullopt, PolicyContainerPolicies(),
+          /*coep_reporter=*/{}, /*dip_reporter=*/{}, ukm::kInvalidSourceId);
+  ASSERT_TRUE(controller_info);
+  EXPECT_TRUE(controller_info->need_router_evaluate);
+  ASSERT_TRUE(controller_info->router_data);
+  EXPECT_TRUE(controller_info->router_data->remote_cache_storage.is_valid());
+
+  mojo::Remote<blink::mojom::ServiceWorkerContainer> container;
+  std::ignore = container.BindNewPipeAndPassReceiver();
+  container->SetController(std::move(controller_info),
+                           /*should_notify_controllerchange=*/false);
 }
 
 class ServiceWorkerMainResourceLoaderInterceptedHeaderTest

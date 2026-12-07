@@ -17,6 +17,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_client.h"
 #include "content/browser/service_worker/service_worker_consts.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
@@ -465,8 +466,9 @@ void ServiceWorkerContainerHostForClient::OnVersionAttributesChanged(
     ServiceWorkerRegistration* registration,
     blink::mojom::ChangedServiceWorkerObjectsMaskPtr changed_mask) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!get_ready_callback_ || get_ready_callback_->is_null())
+  if (!get_ready_callback_ || get_ready_callback_->is_null()) {
     return;
+  }
   if (changed_mask->active && registration->active_version()) {
     // Wait until the state change so we don't send the get for ready
     // registration complete message before set version attributes message.
@@ -525,6 +527,16 @@ ServiceWorkerContainerHostForClient::CreateControllerServiceWorkerInfo() {
 
   auto controller_info = blink::mojom::ControllerServiceWorkerInfo::New();
   controller_info->client_id = service_worker_client().client_uuid();
+  if (service_worker_client().IsContainerForWorkerClient() &&
+      !ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessDataForOrigin(
+          service_worker_client().GetProcessId().GetUnsafeValue(),
+          service_worker_client().key().origin()) &&
+      !service_worker_security_utils::IsWebSecurityDisabled() &&
+      base::FeatureList::IsEnabled(
+          features::kEnforceWorkerScriptSameOriginCheck)) {
+    return controller_info;
+  }
+
   controller_info->mode = controller()->GetControllerMode();
   controller_info->fetch_handler_type = controller()->fetch_handler_type();
   controller_info->fetch_handler_bypass_option =
@@ -741,8 +753,9 @@ ServiceWorkerObjectManager::GetOrCreateHost(
 
   const int64_t version_id = version->version_id();
   auto existing_object_host = service_worker_object_hosts_.find(version_id);
-  if (existing_object_host != service_worker_object_hosts_.end())
+  if (existing_object_host != service_worker_object_hosts_.end()) {
     return existing_object_host->second->AsWeakPtr();
+  }
 
   service_worker_object_hosts_[version_id] =
       std::make_unique<ServiceWorkerObjectHost>(container_host_->context(),
@@ -929,12 +942,14 @@ ServiceWorkerContainerHostForServiceWorker::top_frame_origin() const {
 
 void ServiceWorkerContainerHostForClient::ReturnRegistrationForReadyIfNeeded() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!get_ready_callback_ || get_ready_callback_->is_null())
+  if (!get_ready_callback_ || get_ready_callback_->is_null()) {
     return;
+  }
   ServiceWorkerRegistration* registration =
       service_worker_client().MatchRegistration();
-  if (!registration || !registration->active_version())
+  if (!registration || !registration->active_version()) {
     return;
+  }
   // ServiceWorkerContainerHost::GetRegistrationForReady
   TRACE_EVENT_INSTANT(
       "ServiceWorker", "ServiceWorkerContainerHost::ReturnRegistrationForReady",
