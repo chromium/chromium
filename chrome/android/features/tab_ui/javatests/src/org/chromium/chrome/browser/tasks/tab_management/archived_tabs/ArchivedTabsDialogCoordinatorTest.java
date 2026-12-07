@@ -76,13 +76,13 @@ import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorTestingRobot;
-import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.hub.ArchivedTabsDialogStation;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.UndoSnackbarFacility;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
@@ -964,7 +964,8 @@ public class ArchivedTabsDialogCoordinatorTest {
         addArchivedTab(new GURL("https://google.com"), "test 3");
 
         RegularTabSwitcherStation tabSwitcherStation = mInitialPage.openRegularTabSwitcher();
-        tabSwitcherStation.expectArchiveMessageCard().openArchivedTabsDialog();
+        ArchivedTabsDialogStation dialog =
+                tabSwitcherStation.expectArchiveMessageCard().openArchivedTabsDialog();
 
         assertEquals(1, getTabCountOnUiThread(mRegularTabModel));
         assertEquals(3, getTabCountOnUiThread(mArchivedTabModel));
@@ -989,9 +990,10 @@ public class ArchivedTabsDialogCoordinatorTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> notifyTabGroupSyncObserversWithChangedGroup(savedTabGroup));
 
-        mRobot.resultRobot
-                .verifyAdapterHasItemCount(1)
-                .verifyUndoSnackbarWithTextIsShown("1 tab group, 2 tabs closed");
+        mRobot.resultRobot.verifyAdapterHasItemCount(1);
+        UndoSnackbarFacility<ArchivedTabsDialogStation> undoSnackbar =
+                dialog.noopTo()
+                        .enterFacility(new UndoSnackbarFacility<>("1 tab group, 2 tabs closed"));
         assertEquals(1, getTabCountOnUiThread(mRegularTabModel));
         assertEquals(1, getTabCountOnUiThread(mArchivedTabModel));
         histogramExpectation.assertExpected();
@@ -1001,7 +1003,7 @@ public class ArchivedTabsDialogCoordinatorTest {
         assertTrue(
                 snackbarManager.getCurrentSnackbarForTesting().getController()
                         instanceof SavedTabGroupUndoBarController);
-        CriteriaHelper.pollInstrumentationThread(TabUiTestHelper::verifyUndoBarShowingAndClickUndo);
+        undoSnackbar.pressUndo();
         CriteriaHelper.pollUiThread(() -> 3 == getTabCountOnUiThread(mArchivedTabModel));
         verify(mTabGroupSyncService).updateArchivalStatus(SYNC_GROUP_ID1, true);
         savedTabGroup.archivalTimeMs = System.currentTimeMillis();
@@ -1020,7 +1022,8 @@ public class ArchivedTabsDialogCoordinatorTest {
         addArchivedTab(new GURL("https://google.com"), "test 1");
 
         RegularTabSwitcherStation tabSwitcherStation = mInitialPage.openRegularTabSwitcher();
-        tabSwitcherStation.expectArchiveMessageCard().openArchivedTabsDialog();
+        ArchivedTabsDialogStation dialog =
+                tabSwitcherStation.expectArchiveMessageCard().openArchivedTabsDialog();
 
         assertEquals(1, getTabCountOnUiThread(mRegularTabModel));
         assertEquals(1, getTabCountOnUiThread(mArchivedTabModel));
@@ -1042,9 +1045,10 @@ public class ArchivedTabsDialogCoordinatorTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> notifyTabGroupSyncObserversWithChangedGroup(savedTabGroup));
 
-        mRobot.resultRobot
-                .verifyAdapterHasItemCount(1)
-                .verifyUndoSnackbarWithTextIsShown("My Group tab group closed");
+        mRobot.resultRobot.verifyAdapterHasItemCount(1);
+        UndoSnackbarFacility<ArchivedTabsDialogStation> undoSnackbar =
+                dialog.noopTo()
+                        .enterFacility(new UndoSnackbarFacility<>("My Group tab group closed"));
         assertEquals(1, getTabCountOnUiThread(mRegularTabModel));
         assertEquals(1, getTabCountOnUiThread(mArchivedTabModel));
         histogramExpectation.assertExpected();
@@ -1054,7 +1058,7 @@ public class ArchivedTabsDialogCoordinatorTest {
         assertTrue(
                 snackbarManager.getCurrentSnackbarForTesting().getController()
                         instanceof SavedTabGroupUndoBarController);
-        CriteriaHelper.pollInstrumentationThread(TabUiTestHelper::verifyUndoBarShowingAndClickUndo);
+        undoSnackbar.pressUndo();
         verify(mTabGroupSyncService).updateArchivalStatus(SYNC_GROUP_ID1, true);
         savedTabGroup.archivalTimeMs = System.currentTimeMillis();
         ThreadUtils.runOnUiThreadBlocking(
@@ -1075,7 +1079,8 @@ public class ArchivedTabsDialogCoordinatorTest {
         addArchivedTab(new GURL("https://google.com"), "test 1");
 
         RegularTabSwitcherStation tabSwitcherStation = mInitialPage.openRegularTabSwitcher();
-        tabSwitcherStation.expectArchiveMessageCard().openArchivedTabsDialog();
+        ArchivedTabsDialogStation dialog =
+                tabSwitcherStation.expectArchiveMessageCard().openArchivedTabsDialog();
 
         assertEquals(1, getTabCountOnUiThread(mRegularTabModel));
         assertEquals(1, getTabCountOnUiThread(mArchivedTabModel));
@@ -1103,9 +1108,9 @@ public class ArchivedTabsDialogCoordinatorTest {
                     notifyTabGroupSyncObserversWithChangedGroup(savedTabGroup2);
                 });
 
-        mRobot.resultRobot
-                .verifyAdapterHasItemCount(1)
-                .verifyUndoSnackbarWithTextIsShown("2 tab groups closed");
+        mRobot.resultRobot.verifyAdapterHasItemCount(1);
+        UndoSnackbarFacility<ArchivedTabsDialogStation> undoSnackbar =
+                dialog.noopTo().enterFacility(new UndoSnackbarFacility<>("2 tab groups closed"));
         assertEquals(1, getTabCountOnUiThread(mRegularTabModel));
         assertEquals(1, getTabCountOnUiThread(mArchivedTabModel));
         histogramExpectation.assertExpected();
@@ -1115,7 +1120,7 @@ public class ArchivedTabsDialogCoordinatorTest {
         assertTrue(
                 snackbarManager.getCurrentSnackbarForTesting().getController()
                         instanceof SavedTabGroupUndoBarController);
-        CriteriaHelper.pollInstrumentationThread(TabUiTestHelper::verifyUndoBarShowingAndClickUndo);
+        undoSnackbar.pressUndo();
         verify(mTabGroupSyncService).updateArchivalStatus(SYNC_GROUP_ID1, true);
         verify(mTabGroupSyncService).updateArchivalStatus(SYNC_GROUP_ID2, true);
         savedTabGroup1.archivalTimeMs = System.currentTimeMillis();
