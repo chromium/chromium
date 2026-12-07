@@ -21,3 +21,6 @@ use_libfuzzer = true
 generate_fuzzer_owners = false
 enable_platform_dts_audio = true
 v8_enable_generated_code_validator = true
+
+# Incompatible with win
+tint_build_fuzzer_vulkan_support = false

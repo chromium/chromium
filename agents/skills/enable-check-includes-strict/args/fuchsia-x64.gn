@@ -16,3 +16,6 @@ target_cpu = "x64"
 
 # Maximize target coverage
 optimize_for_fuzzing = true
+
+# Incompatible with fuchsia
+build_with_internal_shape_detection = false

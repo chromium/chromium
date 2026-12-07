@@ -12,3 +12,6 @@ import("//agents/skills/enable-check-includes-strict/args/linux-x64.gn")
 
 is_debug = true
 is_component_build = true
+
+# Incompatible with is_component_build = true
+enable_linux_installer = false

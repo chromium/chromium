@@ -16,8 +16,10 @@ target_cpu = "arm64"
 # Maximize target coverage
 proprietary_codecs = true
 ffmpeg_branding = "Chrome"
-enable_android_secondary_abi = true
 enable_vr = true
 optimize_for_fuzzing = true
 enable_platform_dts_audio = true
 v8_enable_verification_features = true
+
+# Incompatible with android
+enable_print_media_l10n = false

@@ -24,5 +24,8 @@ use_bundled_weston = true
 use_bundled_mutter = true
 v8_enable_generated_code_validator = true
 enable_linux_installer = true
-use_v4l2_codec = true
 enable_platform_dts_audio = true
+
+# Incompatible with use_libfuzzer = true (-fsanitize=fuzzer-no-link adds
+# libresolv.so.2)
+enable_distro_version_check = false

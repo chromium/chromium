@@ -20,7 +20,6 @@ tint_build_fuzztest = true
 build_with_internal_optimization_guide = true
 build_with_internal_shape_detection = true
 enable_print_media_l10n = true
-enable_qr_print = true
 use_blink_extensions_webview = true
 build_angle_deqp_tests = true
 build_angle_end2end_tests_library = true

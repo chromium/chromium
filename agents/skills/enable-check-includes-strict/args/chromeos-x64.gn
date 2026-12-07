@@ -17,6 +17,8 @@ target_cpu = "x64"
 proprietary_codecs = true
 ffmpeg_branding = "ChromeOS"
 optimize_for_fuzzing = true
-use_v4l2_codec = true
 enable_platform_dts_audio = true
 v8_enable_generated_code_validator = true
+
+# Incompatible with chromeos
+enable_mojom_fuzzer = false
