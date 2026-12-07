@@ -1593,6 +1593,38 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, ShowFaviconInTab) {
   ASSERT_FALSE(favicon.IsEmpty());
 }
 
+// Verifies BrowserViewLayoutImpl::GetDialogPosition() returns widget-space
+// coordinates (accounting for non-client frame/CSD insets) while BrowserView's
+// dialog anchor stays centered in BrowserView-local coordinates.
+IN_PROC_BROWSER_TEST_F(BrowserViewTest,
+                       GetDialogPositionUsesWidgetCoordinates) {
+  views::test::RunScheduledLayout(browser_view());
+
+  const gfx::Rect browser_bounds =
+      browser_view()->ConvertRectToWidget(browser_view()->GetLocalBounds());
+  const gfx::Rect toolbar_bounds =
+      browser_view()->toolbar()->ConvertRectToWidget(
+          browser_view()->toolbar()->GetLocalBounds());
+  constexpr gfx::Size kDialogSize(200, 100);
+  const gfx::Point dialog_pos =
+      browser_view()->GetWebContentsModalDialogHost()->GetDialogPosition(
+          kDialogSize);
+  EXPECT_EQ(
+      dialog_pos.x(),
+      browser_bounds.x() + (browser_bounds.width() - kDialogSize.width()) / 2);
+  // Dialog overlaps the bottom of the toolbar by kConstrainedWindowOverlap.
+  EXPECT_EQ(dialog_pos.y(), toolbar_bounds.bottom() - 3);
+
+  auto* const anchor =
+      ui::ElementTracker::GetElementTracker()->GetFirstMatchingElement(
+          kBrowserDialogAnchorElementId, browser_view()->GetElementContext());
+  ASSERT_TRUE(anchor);
+  const gfx::Rect anchor_bounds = anchor->GetScreenBounds();
+  const gfx::Rect browser_screen_bounds = browser_view()->GetBoundsInScreen();
+  EXPECT_EQ(anchor_bounds.CenterPoint().x(),
+            browser_screen_bounds.x() + browser_screen_bounds.width() / 2);
+}
+
 // On Mac, voiceover treats tab modal dialogs as native windows, so setting an
 // accessible title for tab-modal dialogs is not necessary.
 #if !BUILDFLAG(IS_MAC)

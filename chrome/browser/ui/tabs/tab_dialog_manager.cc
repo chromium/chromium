@@ -117,38 +117,46 @@ gfx::Rect GetModalDialogBounds(views::Widget* widget,
 
   gfx::Rect dialog_bounds(position, size);
 
-  if (widget->is_top_level() && SupportsGlobalScreenCoordinates()) {
+  if (widget->is_top_level()) {
     views::Widget* const host_widget =
         BrowserElementsViews::From(host_browser_window)
             ->GetPrimaryWindowWidget();
+    // DesktopScreenPositionClient::SetBounds() subtracts the host root window
+    // origin for top-level embedded widgets, and Wayland child surface
+    // positioning translates bounds relative to the parent window origin.
+    // Always offset by the host's screen origin even when global screen
+    // coordinates are not supported.
     gfx::Rect dialog_screen_bounds =
         dialog_bounds +
         host_widget->GetClientAreaBoundsInScreen().OffsetFromOrigin();
-    const gfx::Rect host_screen_bounds = host_widget->GetWindowBoundsInScreen();
+    if (SupportsGlobalScreenCoordinates()) {
+      const gfx::Rect host_screen_bounds =
+          host_widget->GetWindowBoundsInScreen();
 
-    // The requested dialog bounds should never fall outside the bounds of the
-    // transient parent.
-    // TODO(crbug.com/591571692): CHECK-exclusion: Convert to a CHECK once we
-    // are confident it won't be triggered.
-    DCHECK(dialog_screen_bounds.Intersects(host_screen_bounds));
+      // The requested dialog bounds should never fall outside the bounds of the
+      // transient parent.
+      // TODO(crbug.com/591571692): CHECK-exclusion: Convert to a CHECK once
+      // confident it won't be triggered.
+      DCHECK(dialog_screen_bounds.Intersects(host_screen_bounds));
 
-    // Adjust the dialog bound to ensure it remains visible on the display.
-    const gfx::Rect display_work_area =
-        host_widget->GetNearestDisplay().value().work_area();
-    if (!display_work_area.Contains(dialog_screen_bounds)) {
-      dialog_screen_bounds.AdjustToFit(display_work_area);
-    }
+      // Adjust the dialog bound to ensure it remains visible on the display.
+      const gfx::Rect display_work_area =
+          host_widget->GetNearestDisplay().value().work_area();
+      if (!display_work_area.Contains(dialog_screen_bounds)) {
+        dialog_screen_bounds.AdjustToFit(display_work_area);
+      }
 
-    // For platforms that clip transient children to the viewport we must
-    // maximize its bounds on the display whilst keeping it within the host
-    // bounds to avoid viewport clipping.
-    // In the case that the host window bounds do not have sufficient overlap
-    // with the display, and the dialog cannot be shown in its entirety, this is
-    // a recoverable state as users are still able to reposition the host window
-    // back onto the display.
-    if (PlatformClipsChildrenToViewport() &&
-        !host_screen_bounds.Contains(dialog_screen_bounds)) {
-      dialog_screen_bounds.AdjustToFit(host_screen_bounds);
+      // For platforms that clip transient children to the viewport, maximize
+      // the bounds on the display whilst keeping them within the host bounds
+      // to avoid viewport clipping.
+      // In the case that the host window bounds do not have sufficient overlap
+      // with the display, and the dialog cannot be shown in its entirety, this
+      // is a recoverable state as users are still able to reposition the host
+      // window back onto the display.
+      if (PlatformClipsChildrenToViewport() &&
+          !host_screen_bounds.Contains(dialog_screen_bounds)) {
+        dialog_screen_bounds.AdjustToFit(host_screen_bounds);
+      }
     }
 
     // Readjust the position of the dialog.

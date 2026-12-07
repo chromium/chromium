@@ -48,6 +48,21 @@ class TestConstrainedWindowViewsClient
   }
 };
 
+#if !BUILDFLAG(IS_APPLE)
+class OffsetModalDialogHost : public web_modal::TestWebContentsModalDialogHost {
+ public:
+  OffsetModalDialogHost(gfx::NativeView host_view, gfx::Point position)
+      : TestWebContentsModalDialogHost(host_view), position_(position) {}
+
+  gfx::Point GetDialogPosition(const gfx::Size& size) override {
+    return position_;
+  }
+
+ private:
+  const gfx::Point position_;
+};
+#endif  // !BUILDFLAG(IS_APPLE)
+
 // ViewsDelegate to provide context to dialog creation functions such as
 // CreateBrowserModalDialogViews() which do not allow InitParams to be set, and
 // pass a null |context| argument to DialogDelegate::CreateDialogWidget().
@@ -285,9 +300,50 @@ TEST_F(ConstrainedWindowViewsTest, ClampDialogHostWindowToNearestDisplay) {
   } else {
     // The dialog with bounds set using relative positioning should fit within
     // the bounds of the host.
-    host_bounds.set_origin({0, 0});
     EXPECT_TRUE(host_bounds.Contains(dialog_bounds));
   }
 }
+
+#if !BUILDFLAG(IS_APPLE)
+// Top-level embedded modal dialogs must include the host widget's screen origin
+// even when global screen coordinates are unavailable (e.g. Wayland), because
+// DesktopScreenPositionClient::SetBounds() subtracts the host root origin.
+// Window-modal dialogs on Apple platforms are Cocoa sheets positioned by the
+// parent window rather than UpdateWidgetModalDialogPosition().
+TEST_F(ConstrainedWindowViewsTest, TopLevelModalDialogMatchesHostOrigin) {
+  test_views_delegate()->set_use_desktop_native_widgets(true);
+  auto host_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                       views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  const gfx::Rect work_area = GetPrimaryDisplayWorkArea();
+  host_widget->SetBounds(
+      gfx::Rect(work_area.x() + 100, work_area.y() + 80, 500, 400));
+  host_widget->Show();
+
+  test_views_delegate()->set_use_desktop_native_widgets(false);
+  auto dialog_delegate = std::make_unique<views::DialogDelegate>();
+  dialog_delegate->SetModalType(ui::mojom::ModalType::kWindow);
+  auto* dialog_contents = dialog_delegate->SetContentsView(
+      std::make_unique<views::StaticSizedView>());
+  dialog_contents->SetPreferredSize(gfx::Size(200, 100));
+  Widget* dialog_widget = views::DialogDelegate::CreateDialogWidget(
+      dialog_delegate.get(), gfx::NativeWindow(), host_widget->GetNativeView());
+  ASSERT_TRUE(dialog_widget->is_top_level());
+
+  constexpr gfx::Point kDialogPos(60, 40);
+  OffsetModalDialogHost host(host_widget->GetNativeView(), kDialogPos);
+  UpdateWidgetModalDialogPosition(dialog_widget, &host);
+
+  const int top_inset =
+      dialog_widget->non_client_view()->frame_view()->GetInsets().top();
+  const gfx::Point expected_origin =
+      host_widget->GetClientAreaBoundsInScreen().origin() +
+      gfx::Vector2d(kDialogPos.x(), kDialogPos.y() - top_inset);
+  EXPECT_EQ(dialog_widget->GetWindowBoundsInScreen().origin(), expected_origin);
+
+  dialog_widget->CloseNow();
+  host_widget->CloseNow();
+}
+#endif  // !BUILDFLAG(IS_APPLE)
 
 }  // namespace constrained_window

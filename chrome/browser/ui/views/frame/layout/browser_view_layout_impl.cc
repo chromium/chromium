@@ -398,6 +398,11 @@ gfx::Point BrowserViewLayoutImpl::GetDialogPosition(
   gfx::Rect dialog_rect(dialog_x, dialog_top_, dialog_size.width(),
                         dialog_size.height());
 
+  // Convert to widget coordinates as required by ModalDialogHost.
+  if (views().browser_view) {
+    dialog_rect = views().browser_view->ConvertRectToWidget(dialog_rect);
+  }
+
   // TODO: consider whether this should change in RTL?
   return gfx::Point(dialog_rect.origin());
 }

@@ -4947,10 +4947,11 @@ void BrowserView::Layout(PassKey) {
     // This needs to be enough that any bubble is visually overlapping the
     // toolbar, to keep it from rendering entirely in the contents area.
     constexpr int kAdditionalDialogToolbarOverlap = 3;
-    gfx::Rect rect(GetBrowserViewLayout()
-                       ->GetWebContentsModalDialogHost()
-                       ->GetDialogPosition(gfx::Size()),
-                   gfx::Size());
+    gfx::Point dialog_pos = GetBrowserViewLayout()
+                                ->GetWebContentsModalDialogHost()
+                                ->GetDialogPosition(gfx::Size());
+    views::View::ConvertPointFromWidget(this, &dialog_pos);
+    gfx::Rect rect(dialog_pos, gfx::Size());
     // Move up and make its size nonzero.
     rect.Outset(gfx::Outsets::TLBR(1, 1, 0, 1));
 
