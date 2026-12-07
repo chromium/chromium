@@ -4,7 +4,8 @@
 
 #include "ash/public/cpp/test/test_tab_strip_delegate.h"
 
-#include "ash/public/cpp/ash_public_export.h"
+#include <vector>
+
 #include "ash/public/cpp/tab_strip_delegate.h"
 
 namespace ash {

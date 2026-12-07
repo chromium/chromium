@@ -4,7 +4,12 @@
 
 #include "ash/public/cpp/test/test_keyboard_controller_observer.h"
 
-#include "base/run_loop.h"
+#include <set>
+
+#include "ash/public/cpp/keyboard/keyboard_config.h"
+#include "ash/public/cpp/keyboard/keyboard_controller.h"
+#include "ash/public/cpp/keyboard/keyboard_types.h"
+#include "base/scoped_observation.h"
 
 namespace ash {
 

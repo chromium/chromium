@@ -4,9 +4,10 @@
 
 #include "ash/public/cpp/test/test_new_window_delegate.h"
 
+#include <string>
 #include <utility>
 
-#include "ui/aura/window.h"
+#include "base/functional/callback.h"
 
 namespace ash {
 

@@ -5,13 +5,19 @@
 #include "ash/public/cpp/test/test_saved_desk_delegate.h"
 
 #include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "ash/public/cpp/desk_template.h"
 #include "ash/public/cpp/window_properties.h"
+#include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "components/app_restore/app_launch_info.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
-#include "ui/color/color_provider.h"
 #include "ui/gfx/image/image_skia.h"
 
 namespace ash {

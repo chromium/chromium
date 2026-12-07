@@ -4,8 +4,11 @@
 
 #include "ash/public/cpp/test/test_cast_config_controller.h"
 
+#include <string>
 #include <utility>
+#include <vector>
 
+#include "ash/public/cpp/cast_config_controller.h"
 #include "base/functional/callback.h"
 
 namespace ash {

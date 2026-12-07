@@ -4,8 +4,11 @@
 
 #include "ash/public/cpp/test/test_nearby_share_delegate.h"
 
+#include <string>
+#include <vector>
+
 #include "base/time/time.h"
-#include "test_nearby_share_delegate.h"
+#include "chromeos/ash/services/nearby/public/mojom/nearby_share_settings.mojom-shared.h"
 #include "ui/gfx/vector_icon_types.h"
 
 namespace ash {

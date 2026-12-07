@@ -4,7 +4,12 @@
 
 #include "ash/public/cpp/test/test_system_tray_client.h"
 
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
+
+#include "components/access_code_cast/common/access_code_cast_metrics.h"
 
 namespace ash {
 

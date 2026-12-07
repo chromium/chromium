@@ -4,11 +4,17 @@
 
 #include "ash/public/cpp/test/test_shelf_item_delegate.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
+#include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/types/expected.h"
 #include "ui/aura/window.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace ash {
 
