@@ -758,8 +758,6 @@ chromium-metrics-reviews@google.com.
       summary="Only counting memory used by Session storage API."/>
   <variant name=".Sqlite"
       summary="Only counting memory used by Sqlite databases."/>
-  <variant name=".TabRestore"
-      summary="Only counting memory used by tab restore page states."/>
   <variant name=".TileMemory" summary="GPU memory used for tiles."/>
   <variant name=".UI"
       summary="Only counting memory used by Android UI bitmaps."/>

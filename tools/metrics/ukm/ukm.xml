@@ -14146,11 +14146,6 @@ be describing additional metrics about the same event.
       Measure of memory used by Sync storage.
     </summary>
   </metric>
-  <metric name="TabRestore">
-    <summary>
-      Approximate measure of memory used by Tab restore service.
-    </summary>
-  </metric>
   <metric name="TimeSinceLastNavigation">
     <summary>
       The time in seconds since the Tab navigated. Only emitted for tabs that

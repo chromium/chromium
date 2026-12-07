@@ -679,8 +679,6 @@ const Metric kAllocatorDumpNamesForMetrics[] = {
      EmitTo::kSizeInUkmAndUma, &Memory_Experimental::SetSqlite},
     {"sync", "Sync", MetricSize::kLarge, kEffectiveSize,
      EmitTo::kSizeInUkmAndUma, &Memory_Experimental::SetSync},
-    {"tab_restore", "TabRestore", MetricSize::kSmall, kEffectiveSize,
-     EmitTo::kSizeInUkmAndUma, &Memory_Experimental::SetTabRestore},
     {"ui", "UI", MetricSize::kSmall, kEffectiveSize, EmitTo::kSizeInUkmAndUma,
      &Memory_Experimental::SetUI},
     {"v8", "V8", MetricSize::kLarge, kEffectiveSize, EmitTo::kSizeInUkmAndUma,
