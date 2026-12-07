@@ -7,17 +7,20 @@ import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import {browserProxyFactory} from 'chrome://resources/cr_components/help_bubble/help_bubble.mojom-webui.js';
 import type {HelpBubbleHandlerInterface} from 'chrome://resources/cr_components/help_bubble/help_bubble.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import type {TrackedElementIdentifier} from 'chrome://resources/mojo/ui/webui/resources/js/tracked_element/tracked_element.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AppMenuIconType, AppMenuSeverity, AvatarToolbarButtonState, BrowserProxyImpl, COLOR_PROVIDER_CHANGED, ColorChangeUpdater, ContentSettingImageType, createDefaultLocationBarState, INVALID_FOCUS_REQUEST_HANDLE, PageActionAnimationStyle, PageActionId, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AppMenuIconType, AppMenuSeverity, AvatarToolbarButtonState, BrowserProxyImpl, COLOR_PROVIDER_CHANGED, ColorChangeUpdater, ContentSettingImageType, createDefaultLocationBarState, FocusRequestTarget, PageActionAnimationStyle, PageActionId, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {FocusRequestListener, GlicActorTaskIconElement, GlicButtonElement, ToolbarAppElement, ToolbarStateListener} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy as BaseTestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
 
 class TestToolbarBrowserProxy extends BaseTestToolbarBrowserProxy {
   private listener_: ToolbarStateListener|null = null;
+  private focusListeners_: Map<number, FocusRequestListener> = new Map();
+  private nextFocusListenerHandle_ = 1;
 
   override addToolbarStateListener(listener: ToolbarStateListener) {
     this.methodCalled('addToolbarStateListener', listener);
@@ -27,7 +30,9 @@ class TestToolbarBrowserProxy extends BaseTestToolbarBrowserProxy {
 
   override addFocusRequestListener(listener: FocusRequestListener) {
     this.methodCalled('addFocusRequestListener', listener);
-    return INVALID_FOCUS_REQUEST_HANDLE;
+    const handle = this.nextFocusListenerHandle_++;
+    this.focusListeners_.set(handle, listener);
+    return handle;
   }
 
   override removeToolbarStateListener(handle: number) {
@@ -37,11 +42,19 @@ class TestToolbarBrowserProxy extends BaseTestToolbarBrowserProxy {
 
   override removeFocusRequestListener(handle: number) {
     this.methodCalled('removeFocusRequestListener', handle);
+    assertTrue(this.focusListeners_.has(handle));
+    this.focusListeners_.delete(handle);
   }
 
   fireToolbarStateListener(iconUpdates: any[], state: any) {
     if (this.listener_) {
       this.listener_(iconUpdates, state);
+    }
+  }
+
+  fireFocusRequestListeners(target: FocusRequestTarget) {
+    for (const listener of this.focusListeners_.values()) {
+      listener(target);
     }
   }
 }
@@ -139,6 +152,7 @@ function createMockToolbarState() {
     layoutConstantsVersion: 0,
     pinnedToolbarActionsState: [],
     controlsAppearInactive: false,
+    keyboardNavigable: false,
   };
 }
 
@@ -1362,6 +1376,54 @@ suite('ToolbarAppTest', () => {
     for (const name of Object.keys(colors)) {
       rootStyle.removeProperty(name);
     }
+  });
+
+  test('out-of-date focusFirst is cancelled', async () => {
+    // We have to be careful to only pay attention to DOM focus --- and not
+    // via events --- here, since this isn't an interactive_ui_test.
+
+    app = document.createElement('toolbar-app');
+    document.body.appendChild(app);
+    const state = createMockToolbarState();
+    state.keyboardNavigable = true;
+    state.backForwardControlState.forwardButtonState.enabled = true;
+    browserProxy.fireToolbarStateListener([], state);
+    await microtasksFinished();
+
+    // Focus forward button to start with.
+    browserProxy.fireFocusRequestListeners(FocusRequestTarget.kFirstFocusable);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    let active = getDeepActiveElement();
+    assertEquals('button', active?.localName);
+    assertEquals('Forward', active?.getAttribute('aria-label'));
+
+    // Send another focus first request, and then immediately after request
+    // the location bar, which should win, despite the asynchrony in focus
+    // first.
+    browserProxy.fireFocusRequestListeners(FocusRequestTarget.kFirstFocusable);
+    browserProxy.fireFocusRequestListeners(FocusRequestTarget.kLocationBar);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    active = getDeepActiveElement();
+    assertEquals('input', active?.localName);
+  });
+
+  test('pending focusFirst is cancelled on disconnect', async () => {
+    // We have to be careful to only pay attention to DOM focus --- and not
+    // via DOM events --- here, since this isn't an interactive_ui_test.
+
+    app = document.createElement('toolbar-app');
+    document.body.appendChild(app);
+    const state = createMockToolbarState();
+    state.keyboardNavigable = true;
+    state.backForwardControlState.forwardButtonState.enabled = true;
+    browserProxy.fireToolbarStateListener([], state);
+    await microtasksFinished();
+
+    // Send a focus first request, and then immediately after disconnect.
+    browserProxy.fireFocusRequestListeners(FocusRequestTarget.kFirstFocusable);
+    app.remove();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertEquals(0, browserProxy.toolbarUIHandler.getCallCount('focusOut'));
   });
 
   test('ControlsAppearInactiveLabels', async () => {

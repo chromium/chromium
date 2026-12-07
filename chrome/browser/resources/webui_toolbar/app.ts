@@ -353,6 +353,10 @@ export class ToolbarAppElement extends AppElementBase {
 
   private isRtl_: boolean = loadTimeData.getString('textdirection') === 'rtl';
 
+  // Set to something other than -1 if we're in between
+  // onFocusRequest_(kFirstFocusable) and `focusFirst_()`.
+  private focusFirstRequest_: number = -1;
+
   get browserProxyForTesting(): BrowserProxy {
     return this.browserProxy_;
   }
@@ -722,6 +726,8 @@ export class ToolbarAppElement extends AppElementBase {
   override disconnectedCallback() {
     super.disconnectedCallback();
 
+    this.cancelAnyFocusFirstRequest_();
+
     delete window.__webuiToolbarApplyBoundProfile;
     clearBoundColorsCss();
 
@@ -890,18 +896,29 @@ export class ToolbarAppElement extends AppElementBase {
     }
 
     event.preventDefault();
+    this.cancelAnyFocusFirstRequest_();
     focusableElements[nextIndex]!.focus();
   }
 
+  private cancelAnyFocusFirstRequest_() {
+    if (this.focusFirstRequest_ !== -1) {
+      cancelAnimationFrame(this.focusFirstRequest_);
+      this.focusFirstRequest_ = -1;
+    }
+  }
+
   private onFocusRequest_(target: FocusRequestTarget) {
+    this.cancelAnyFocusFirstRequest_();
+
     if (target === FocusRequestTarget.kFirstFocusable) {
       // updateComplete won't catch the update of tabIndex of
       // location bar chips.
-      requestAnimationFrame(() => this.focusFirst_());
+      this.focusFirstRequest_ = requestAnimationFrame(() => this.focusFirst_());
     }
   }
 
   private focusFirst_() {
+    this.focusFirstRequest_ = -1;
     const focusableElements = this.getDeepFocusableElements(this.shadowRoot);
     if (focusableElements.length) {
       focusableElements[0]!.focus({focusVisible: true});
