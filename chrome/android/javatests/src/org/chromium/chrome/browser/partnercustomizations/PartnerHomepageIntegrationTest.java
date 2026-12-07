@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.partnercustomizations;
 
 import android.net.Uri;
-import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.MediumTest;
@@ -26,7 +25,6 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
@@ -40,15 +38,14 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
 import org.chromium.chrome.test.partnercustomizations.TestPartnerBrowserCustomizationsProvider;
+import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
-import org.chromium.chrome.test.util.BottomBarTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
-import org.chromium.content_public.browser.test.util.TouchCommon;
-import org.chromium.content_public.browser.test.util.UiUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 
 import java.util.concurrent.TimeoutException;
@@ -62,8 +59,8 @@ import java.util.concurrent.TimeoutException;
         ChromeFeatureList.HOME_BUTTON_REMOVAL
                 + ":set_default_to_false_on_homepage_on_desktop/false")
 public class PartnerHomepageIntegrationTest {
-    private final ChromeTabbedActivityTestRule mActivityTestRule =
-            new ChromeTabbedActivityTestRule();
+    private final FreshCtaTransitTestRule mActivityTestRule =
+            ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
     private final BasePartnerBrowserCustomizationIntegrationTestRule
             mPartnerBrowserCustomizationRule =
@@ -79,11 +76,21 @@ public class PartnerHomepageIntegrationTest {
 
     private static final String TEST_PAGE = "/chrome/test/data/android/about.html";
 
+    private WebPageStation mPage;
+
     @Before
     public void setUp() {
         // TODO(crbug.com/447670141): Figure out why this is necessary.
         ContextUtils.getAppSharedPreferences().edit().clear().apply();
-        mActivityTestRule.startMainActivityFromLauncher();
+        mPage =
+                mActivityTestRule
+                        .startFromLauncherTo()
+                        .arriveAt(
+                                WebPageStation.newBuilder()
+                                        .initForEntryPointUrl(
+                                                TestPartnerBrowserCustomizationsProvider
+                                                        .HOMEPAGE_URI)
+                                        .build());
     }
 
     /** Homepage is loaded on startup. */
@@ -93,8 +100,7 @@ public class PartnerHomepageIntegrationTest {
     public void testHomepageInitialLoading() {
         Assert.assertEquals(
                 Uri.parse(TestPartnerBrowserCustomizationsProvider.HOMEPAGE_URI),
-                Uri.parse(
-                        ChromeTabUtils.getUrlStringOnUiThread(mActivityTestRule.getActivityTab())));
+                Uri.parse(ChromeTabUtils.getUrlStringOnUiThread(mPage.getTab())));
     }
 
     /** Clicking the homepage button should load homepage in the current tab. */
@@ -106,34 +112,22 @@ public class PartnerHomepageIntegrationTest {
                 EmbeddedTestServer.createAndStartServer(
                         ApplicationProvider.getApplicationContext());
         // Load non-homepage URL.
-        mActivityTestRule.loadUrl(testServer.getURL(TEST_PAGE));
-        UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        Assert.assertNotSame(
-                Uri.parse(TestPartnerBrowserCustomizationsProvider.HOMEPAGE_URI),
-                Uri.parse(
-                        ChromeTabUtils.getUrlStringOnUiThread(mActivityTestRule.getActivityTab())));
+        mPage = mPage.loadWebPageProgrammatically(testServer.getURL(TEST_PAGE));
         // Click homepage button.
-        ChromeTabUtils.waitForTabPageLoaded(
-                mActivityTestRule.getActivityTab(),
-                TestPartnerBrowserCustomizationsProvider.HOMEPAGE_URI,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        View homeButton =
-                                BottomBarTestUtils.findViewById(
-                                        mActivityTestRule.getActivity(), R.id.home_button);
-                        Assert.assertNotNull("Homepage button should not be null", homeButton);
-                        Assert.assertEquals(
-                                "Homepage button is not shown",
-                                View.VISIBLE,
-                                homeButton.getVisibility());
-                        TouchCommon.singleClickView(homeButton);
-                    }
-                });
+        mPage =
+                mPage.getToolbar()
+                        .homeButtonElement
+                        .clickTo()
+                        .arriveAt(
+                                WebPageStation.newBuilder()
+                                        .initForLoadingUrlOnSameTab(
+                                                TestPartnerBrowserCustomizationsProvider
+                                                        .HOMEPAGE_URI,
+                                                mPage)
+                                        .build());
         Assert.assertEquals(
                 Uri.parse(TestPartnerBrowserCustomizationsProvider.HOMEPAGE_URI),
-                Uri.parse(
-                        ChromeTabUtils.getUrlStringOnUiThread(mActivityTestRule.getActivityTab())));
+                Uri.parse(ChromeTabUtils.getUrlStringOnUiThread(mPage.getTab())));
     }
 
     /**
@@ -150,31 +144,14 @@ public class PartnerHomepageIntegrationTest {
 
         // Assert no homepage button.
         Assert.assertFalse(homepageManager.isHomepageEnabled());
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    View homeButton =
-                            BottomBarTestUtils.findViewById(
-                                    mActivityTestRule.getActivity(), R.id.home_button);
-                    Assert.assertEquals(
-                            "Homepage button is shown",
-                            View.GONE,
-                            homeButton != null ? homeButton.getVisibility() : View.GONE);
-                });
+        mPage.getToolbar().homeButtonElement.checkAbsent();
 
         // Enable homepage.
         toggleHomepageSwitchPreference(true);
 
         // Assert homepage button.
         Assert.assertTrue(homepageManager.isHomepageEnabled());
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    View homeButton =
-                            BottomBarTestUtils.findViewById(
-                                    mActivityTestRule.getActivity(), R.id.home_button);
-                    Assert.assertNotNull("Homepage button should not be null", homeButton);
-                    Assert.assertEquals(
-                            "Homepage button is shown", View.VISIBLE, homeButton.getVisibility());
-                });
+        mPage.getToolbar().homeButtonElement.checkPresent();
     }
 
     /** Closing the last tab should also close Chrome on Tabbed mode. */
