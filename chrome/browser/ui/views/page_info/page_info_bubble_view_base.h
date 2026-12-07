@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_PAGE_INFO_PAGE_INFO_BUBBLE_VIEW_BASE_H_
 #define CHROME_BROWSER_UI_VIEWS_PAGE_INFO_PAGE_INFO_BUBBLE_VIEW_BASE_H_
 
+#include "base/process/kill.h"
 #include "components/page_info/page_info_ui.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -77,11 +78,16 @@ class PageInfoBubbleViewBase : public views::BubbleDialogDelegateView,
   // WebContentsObserver:
   void WebContentsDestroyed() final;
 
+  // Called from WebContentsDestroyed() before the bubble is synchronously
+  // closed. Subclasses may override this to record state prior to closure.
+  virtual void OnWebContentsDestroyed() {}
+
  private:
   friend class SafetyTipPageInfoBubbleViewBrowserTest;
 
   // WebContentsObserver:
-  void RenderFrameDeleted(content::RenderFrameHost* render_frame_host) override;
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override;
   void OnVisibilityChanged(content::Visibility visibility) override;
   void PrimaryPageChanged(content::Page& page) override;
 
