@@ -31,6 +31,7 @@
 #include "base/run_loop.h"
 #include "base/strings/safe_sprintf.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/system/sys_info.h"
@@ -9448,6 +9449,333 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   handler.OnTraceToStreamComplete(handle_ref);
   EXPECT_TRUE(flushed);
   EXPECT_EQ(expected_handle, channel.completed_stream_handle());
+}
+
+// Fetch.requestPaused at Response: getResponseBody then continueResponse.
+// Covers Collect UAF (POST+body), Resume-null, and continue after upstream
+// OnComplete (must CompleteRequest or the renderer fetch hangs).
+class DevToolsFetchGetResponseBodyTest : public DevToolsProtocolTest {
+ public:
+  void DispatchProtocolMessage(DevToolsAgentHost* agent_host,
+                               base::span<const uint8_t> message) override {
+    if (!auto_handle_paused_ || in_auto_handle_) {
+      DevToolsProtocolTest::DispatchProtocolMessage(agent_host, message);
+      return;
+    }
+
+    std::optional<base::Value> parsed = base::JSONReader::Read(
+        base::as_string_view(message), base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+    if (parsed && parsed->is_dict()) {
+      std::optional<std::string_view> method =
+          parsed->GetDict().FindStr("method");
+      if (method && *method == "Fetch.requestPaused") {
+        const base::DictValue* params = parsed->GetDict().FindDict("params");
+        std::optional<std::string_view> request_id =
+            params ? params->FindStr("requestId") : std::nullopt;
+        if (request_id) {
+          in_auto_handle_ = true;
+          if (get_body_) {
+            base::DictValue body_params;
+            body_params.Set("requestId", *request_id);
+            SendCommandSync("Fetch.getResponseBody", std::move(body_params));
+            got_body_++;
+          }
+
+          if (defer_continue_) {
+            std::string id(*request_id);
+            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                FROM_HERE, base::BindOnce(
+                               [](DevToolsFetchGetResponseBodyTest* self,
+                                  std::string request_id) {
+                                 if (!self->auto_handle_paused_) {
+                                   return;
+                                 }
+                                 base::DictValue cont;
+                                 cont.Set("requestId", request_id);
+                                 self->SendCommandSync("Fetch.continueResponse",
+                                                       std::move(cont));
+                                 self->continued_++;
+                               },
+                               base::Unretained(this), std::move(id)));
+          } else {
+            base::DictValue cont;
+            cont.Set("requestId", *request_id);
+            SendCommandSync("Fetch.continueResponse", std::move(cont));
+            continued_++;
+          }
+          in_auto_handle_ = false;
+        }
+      }
+    }
+
+    DevToolsProtocolTest::DispatchProtocolMessage(agent_host, message);
+  }
+
+ protected:
+  void EnableFetchResponseInterception() {
+    base::DictValue enable_params;
+    base::ListValue patterns;
+    {
+      base::DictValue p;
+      p.Set("requestStage", "Response");
+      p.Set("resourceType", "Fetch");
+      patterns.Append(std::move(p));
+    }
+    {
+      base::DictValue p;
+      p.Set("requestStage", "Response");
+      p.Set("resourceType", "XHR");
+      patterns.Append(std::move(p));
+    }
+    enable_params.Set("patterns", std::move(patterns));
+    SendCommandSync("Fetch.enable", std::move(enable_params));
+    ASSERT_FALSE(error());
+  }
+
+  bool get_body_ = true;
+  bool auto_handle_paused_ = false;
+  bool defer_continue_ = false;
+  bool in_auto_handle_ = false;
+  int got_body_ = 0;
+  int continued_ = 0;
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsFetchGetResponseBodyTest,
+                       PostWithBodyGetResponseBodyThenContinue) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  GURL echo_url = embedded_test_server()->GetURL("/echo");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), page_url, 1);
+
+  Attach();
+  EnableFetchResponseInterception();
+  auto_handle_paused_ = true;
+
+  std::string script = base::StringPrintf(
+      R"((async () => {
+        const r = await fetch('%s', {
+          method: 'POST',
+          credentials: 'omit',
+          headers: {'content-type': 'application/json'},
+          body: JSON.stringify({payload: 'x'.repeat(64)}),
+        });
+        return await r.text();
+      })())",
+      echo_url.spec().c_str());
+
+  EXPECT_EQ("{\"payload\":\"" + std::string(64, 'x') + "\"}",
+            EvalJs(shell(), script));
+  auto_handle_paused_ = false;
+  EXPECT_GE(got_body_, 1);
+  EXPECT_GE(continued_, 1);
+  SendCommandSync("Fetch.disable");
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsFetchGetResponseBodyTest,
+                       GetWithoutBodyGetResponseBodyThenContinue) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  GURL get_url = embedded_test_server()->GetURL("/title1.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), page_url, 1);
+
+  Attach();
+  EnableFetchResponseInterception();
+  auto_handle_paused_ = true;
+
+  std::string script = base::StringPrintf(
+      R"((async () => {
+        const r = await fetch('%s', {credentials: 'omit'});
+        return await r.text();
+      })())",
+      get_url.spec().c_str());
+
+  std::string expected_body;
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    ASSERT_TRUE(base::ReadFileToString(GetTestFilePath("", "title1.html"),
+                                       &expected_body));
+  }
+  EXPECT_EQ(expected_body, EvalJs(shell(), script));
+  auto_handle_paused_ = false;
+  EXPECT_GE(got_body_, 1);
+  EXPECT_GE(continued_, 1);
+  SendCommandSync("Fetch.disable");
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsFetchGetResponseBodyTest,
+                       DeferredContinueAfterGetResponseBodyCompletes) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  GURL get_url = embedded_test_server()->GetURL("/title1.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), page_url, 1);
+
+  Attach();
+  EnableFetchResponseInterception();
+  defer_continue_ = true;
+  auto_handle_paused_ = true;
+
+  std::string script = base::StringPrintf(
+      R"((async () => {
+        const r = await fetch('%s', {credentials: 'omit'});
+        return await r.text();
+      })())",
+      get_url.spec().c_str());
+
+  std::string expected_body;
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    ASSERT_TRUE(base::ReadFileToString(GetTestFilePath("", "title1.html"),
+                                       &expected_body));
+  }
+  EXPECT_EQ(expected_body, EvalJs(shell(), script));
+  auto_handle_paused_ = false;
+  EXPECT_GE(got_body_, 1);
+  EXPECT_GE(continued_, 1);
+  SendCommandSync("Fetch.disable");
+}
+
+// Fetch.enable (Response) + failed POST with a body must not UAF
+// InterceptionJob when continueResponse runs re-entrantly during Collect.
+class DevToolsFetchFailedRequestsTest
+    : public DevToolsFetchGetResponseBodyTest {};
+
+IN_PROC_BROWSER_TEST_F(DevToolsFetchFailedRequestsTest,
+                       ResponseStageFailedPostWithBodyDoesNotUseAfterFree) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  GURL post_url = embedded_test_server()->GetURL("/rum-post");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), page_url, 1);
+  ASSERT_TRUE(embedded_test_server()->ShutdownAndWaitUntilComplete());
+
+  Attach();
+
+  EnableFetchResponseInterception();
+  get_body_ = false;
+  auto_handle_paused_ = true;
+
+  std::string script = base::StringPrintf(
+      R"((async () => {
+        try {
+          await fetch('%s', {
+            method: 'POST',
+            credentials: 'omit',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({payload: 'x'.repeat(64)}),
+          });
+        } catch (e) {}
+        return 'done';
+      })())",
+      post_url.spec().c_str());
+
+  EXPECT_EQ("done", EvalJs(shell(), script));
+  auto_handle_paused_ = false;
+  EXPECT_GE(continued_, 1);
+  SendCommandSync("Fetch.disable");
+}
+
+// Fetch.takeResponseBodyAsStream after Fetch.getResponseBody: the body reader
+// already owns the body, so the stream request is rejected and the page still
+// gets the full body after continueResponse.
+IN_PROC_BROWSER_TEST_F(DevToolsFetchGetResponseBodyTest,
+                       TakeResponseBodyAsStreamAfterGetResponseBodyIsRejected) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), page_url, 1);
+
+  Attach();
+  EnableFetchResponseInterception();
+  ExecuteScriptAsync(shell(),
+                     JsReplace("window.bodyPromise = fetch($1, {credentials: "
+                               "'omit'}).then(r => r.text());",
+                               page_url));
+
+  base::DictValue paused = WaitForNotification("Fetch.requestPaused", true);
+  std::optional<std::string_view> request_id_ptr = paused.FindStr("requestId");
+  ASSERT_TRUE(request_id_ptr);
+  const std::string request_id(*request_id_ptr);
+
+  base::DictValue body_params;
+  body_params.Set("requestId", request_id);
+  SendCommandSync("Fetch.getResponseBody", std::move(body_params));
+  ASSERT_FALSE(error());
+
+  base::DictValue take_params;
+  take_params.Set("requestId", request_id);
+  SendCommandSync("Fetch.takeResponseBodyAsStream", std::move(take_params));
+  ASSERT_TRUE(error());
+  std::optional<std::string_view> message = error()->FindStr("message");
+  ASSERT_TRUE(message);
+  EXPECT_EQ("Response body is already being read by getResponseBody", *message);
+
+  base::DictValue continue_params;
+  continue_params.Set("requestId", request_id);
+  SendCommandSync("Fetch.continueResponse", std::move(continue_params));
+  EXPECT_FALSE(error());
+
+  std::string expected_body;
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    ASSERT_TRUE(base::ReadFileToString(GetTestFilePath("", "title1.html"),
+                                       &expected_body));
+  }
+  EXPECT_EQ(expected_body, EvalJs(shell(), "window.bodyPromise"));
+  SendCommandSync("Fetch.disable");
+}
+
+// Fetch.continueResponse before the response body ends. The buffered response
+// must be forwarded once both body EOF and upstream completion arrive.
+IN_PROC_BROWSER_TEST_F(DevToolsFetchGetResponseBodyTest,
+                       ContinueBeforeBodyEndDeliversFullBody) {
+  net::test_server::ControllableHttpResponse response(embedded_test_server(),
+                                                      "/slow-body");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  NavigateToURLBlockUntilNavigationsComplete(
+      shell(), embedded_test_server()->GetURL("/title1.html"), 1);
+
+  Attach();
+  EnableFetchResponseInterception();
+  ExecuteScriptAsync(shell(),
+                     "window.bodyPromise = fetch('/slow-body', {credentials: "
+                     "'omit'}).then(r => r.text());");
+
+  const std::string first_part(64, 'a');
+  const std::string second_part(64, 'b');
+  response.WaitForRequest();
+  response.Send(
+      base::StringPrintf("HTTP/1.1 200 OK\r\n"
+                         "Content-Type: text/plain\r\n"
+                         "X-Content-Type-Options: nosniff\r\n"
+                         "Content-Length: %zu\r\n\r\n",
+                         first_part.size() + second_part.size()));
+  response.Send(first_part);
+
+  base::DictValue paused = WaitForNotification("Fetch.requestPaused", true);
+  std::optional<std::string_view> request_id_ptr = paused.FindStr("requestId");
+  ASSERT_TRUE(request_id_ptr);
+  const std::string request_id(*request_id_ptr);
+
+  // Start reading the body, then continue before the body has ended.
+  const int responses_before = received_responses_count();
+  base::DictValue body_params;
+  body_params.Set("requestId", request_id);
+  SendCommandAsync("Fetch.getResponseBody", std::move(body_params));
+  base::DictValue continue_params;
+  continue_params.Set("requestId", request_id);
+  SendCommandSync("Fetch.continueResponse", std::move(continue_params));
+  EXPECT_FALSE(error());
+  EXPECT_EQ(responses_before + 1, received_responses_count());
+
+  response.Send(second_part);
+  response.Done();
+
+  EXPECT_EQ(first_part + second_part, EvalJs(shell(), "window.bodyPromise"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return received_responses_count() == responses_before + 2; }));
+  ASSERT_TRUE(result());
+  std::optional<std::string_view> body = result()->FindStr("body");
+  ASSERT_TRUE(body);
+  EXPECT_EQ(base::Base64Encode(first_part + second_part), *body);
+  SendCommandSync("Fetch.disable");
 }
 
 }  // namespace content
