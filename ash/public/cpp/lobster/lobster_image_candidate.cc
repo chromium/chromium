@@ -4,6 +4,9 @@
 
 #include "ash/public/cpp/lobster/lobster_image_candidate.h"
 
+#include <cstdint>
+#include <string>
+
 namespace ash {
 
 LobsterImageCandidate::LobsterImageCandidate(uint32_t id,

@@ -4,6 +4,9 @@
 
 #include "ash/public/cpp/lobster/lobster_feedback_preview.h"
 
+#include <map>
+#include <string>
+
 namespace ash {
 
 LobsterFeedbackPreview::LobsterFeedbackPreview() {}

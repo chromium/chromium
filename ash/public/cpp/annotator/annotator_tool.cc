@@ -4,10 +4,11 @@
 
 #include "ash/public/cpp/annotator/annotator_tool.h"
 
+#include <cstdint>
 #include <string>
 
-#include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
+#include "third_party/skia/include/core/SkColor.h"
 
 namespace ash {
 

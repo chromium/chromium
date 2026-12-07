@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/projector/projector_new_screencast_precondition.h"
 
+#include <vector>
+
 namespace ash {
 
 NewScreencastPrecondition::NewScreencastPrecondition() = default;
