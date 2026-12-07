@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/page_info/coordinator/page_info_coordinator.h"
 
 #import "base/feature_list.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
@@ -62,6 +63,10 @@
 
   // Mediator for the Last Visited feature.
   PageInfoHistoryMediator* _pageInfoHistoryMediator;
+
+  // The `WebState` Page Info was opened for. Page Info keeps describing it even
+  // if another tab becomes active.
+  base::WeakPtr<web::WebState> _webState;
 }
 
 #pragma mark - ChromeCoordinator
@@ -69,9 +74,18 @@
 - (void)start {
   web::WebState* webState =
       self.browser->GetWebStateList()->GetActiveWebState();
+  if (!webState) {
+    return;
+  }
 
   _siteSecurityDescription =
       [PageInfoSiteSecurityMediator configurationForWebState:webState];
+  // Entry points only offer Page Info once a page has committed. Bail out
+  // rather than describe a page that is not displayed yet.
+  if (!_siteSecurityDescription) {
+    return;
+  }
+  _webState = webState->GetWeakPtr();
 
   self.viewController = [[PageInfoViewController alloc]
       initWithSiteSecurityDescription:_siteSecurityDescription];
@@ -86,8 +100,9 @@
       self.viewController;
 
   self.dispatcher = self.browser->GetCommandDispatcher();
-  self.viewController.pageInfoCommandsHandler =
+  id<PageInfoCommands> pageInfoHandler =
       HandlerForProtocol(self.dispatcher, PageInfoCommands);
+  self.viewController.pageInfoCommandsHandler = pageInfoHandler;
 
   self.permissionsMediator = [[PageInfoPermissionsMediator alloc]
             initWithWebState:webState
@@ -96,6 +111,7 @@
                                  .get()];
   self.viewController.permissionsDelegate = self.permissionsMediator;
   self.permissionsMediator.consumer = self.viewController;
+  self.permissionsMediator.pageInfoHandler = pageInfoHandler;
 
   if (IsAboutThisSiteFeatureEnabled()) {
     page_info::AboutThisSiteService* service =
@@ -123,7 +139,7 @@
         ios::HistoryServiceFactory::GetForProfile(self.profile);
 
     const GURL& siteURL =
-        webState->GetNavigationManager()->GetVisibleItem()->GetURL();
+        webState->GetNavigationManager()->GetLastCommittedItem()->GetURL();
     _pageInfoHistoryMediator =
         [[PageInfoHistoryMediator alloc] initWithHistoryService:historyService
                                                         siteURL:siteURL];
@@ -141,6 +157,9 @@
 }
 
 - (void)stop {
+  // `start` bails out without presenting anything when there is no committed
+  // page, in which case `PageInfo.Opened` was never recorded either.
+  const BOOL wasShown = self.viewController != nil;
   [self.permissionsMediator disconnect];
   [self.navigationController.presentingViewController
       dismissViewControllerAnimated:YES
@@ -159,7 +178,9 @@
   [self.lastVisitedCoordinator stop];
   self.lastVisitedCoordinator = nil;
 
-  base::RecordAction(base::UserMetricsAction("PageInfo.Closed"));
+  if (wasShown) {
+    base::RecordAction(base::UserMetricsAction("PageInfo.Closed"));
+  }
 }
 
 #pragma mark - PageInfoPresentationCommands
@@ -218,9 +239,12 @@
 }
 
 - (PageInfoSiteSecurityDescription*)updatedSiteSecurityDescription {
-  web::WebState* webState =
-      self.browser->GetWebStateList()->GetActiveWebState();
-  return [PageInfoSiteSecurityMediator configurationForWebState:webState];
+  if (!_webState) {
+    return _siteSecurityDescription;
+  }
+  PageInfoSiteSecurityDescription* description =
+      [PageInfoSiteSecurityMediator configurationForWebState:_webState.get()];
+  return description ?: _siteSecurityDescription;
 }
 
 - (void)showLastVisitedPage {

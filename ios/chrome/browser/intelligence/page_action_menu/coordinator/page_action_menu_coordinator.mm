@@ -70,6 +70,10 @@ constexpr NSTimeInterval kEligibilityPollTimeout = 5.0;
   ReaderModeOptionsMediator* _readerModeOptionsMediator;
   // Timer that polls for workspace policy check completion.
   NSTimer* _eligibilityPollTimer;
+  // Whether the Gemini entry flow (sign-in, consent), owned by another
+  // coordinator, was started from the menu and has not reported a result yet.
+  // The flow may be presented over the menu or still running without UI.
+  BOOL _geminiEntryFlowInProgress;
 }
 
 #pragma mark - ChromeCoordinator
@@ -190,6 +194,7 @@ constexpr NSTimeInterval kEligibilityPollTimeout = 5.0;
     [self.baseViewController dismissViewControllerAnimated:YES
                                                 completion:completion];
   }
+  [self stopGeminiEntryFlowIfNeeded];
   _viewController = nil;
   [_mediator disconnect];
   _mediator = nil;
@@ -221,11 +226,18 @@ constexpr NSTimeInterval kEligibilityPollTimeout = 5.0;
 
 // Starts the Gemini entry flow via the generalized GeminiCommands method.
 - (void)startGeminiEntryFlowViaCommand {
+  // Starting a new flow would cancel the current one, whose result would then
+  // clear `_geminiEntryFlowInProgress` while the new flow runs.
+  if (_geminiEntryFlowInProgress) {
+    return;
+  }
+
   __weak __typeof(self) weakSelf = self;
 
   id<GeminiCommands> geminiHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), GeminiCommands);
 
+  _geminiEntryFlowInProgress = YES;
   [geminiHandler
       startGeminiEntryFlowWithStartupState:
           [[GeminiStartupState alloc]
@@ -239,6 +251,7 @@ constexpr NSTimeInterval kEligibilityPollTimeout = 5.0;
 
 // Handles the result of the Gemini entry flow for the PAM context.
 - (void)handleEntryFlowResult:(GeminiEntryFlowResult)result {
+  _geminiEntryFlowInProgress = NO;
   switch (result) {
     case kGeminiEntryFlowResultSuccess:
       // Dismiss PAM. Gemini session is started by BrowserCoordinator
@@ -329,6 +342,23 @@ constexpr NSTimeInterval kEligibilityPollTimeout = 5.0;
 - (void)stopEligibilityPolling {
   [_eligibilityPollTimer invalidate];
   _eligibilityPollTimer = nil;
+}
+
+// Stops the Gemini entry flow started from the menu, if it has not reported a
+// result yet. The flow is owned by another coordinator and may be presented
+// over the menu, or still running without UI (e.g. waiting for the workspace
+// policy check). Once the menu is gone, the flow must neither present from it
+// nor start a Gemini session for a page the menu no longer describes. Every
+// exit of the flow reports a result, so `_geminiEntryFlowInProgress` is
+// reliable and no unrelated Gemini UI is dismissed.
+- (void)stopGeminiEntryFlowIfNeeded {
+  if (!_geminiEntryFlowInProgress) {
+    return;
+  }
+  _geminiEntryFlowInProgress = NO;
+  id<GeminiCommands> geminiHandler =
+      HandlerForProtocol(self.browser->GetCommandDispatcher(), GeminiCommands);
+  [geminiHandler dismissGeminiFlowWithCompletion:nil];
 }
 
 // Polls until the workspace policy check resolves, then updates the

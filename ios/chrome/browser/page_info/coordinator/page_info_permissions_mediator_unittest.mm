@@ -14,8 +14,10 @@
 #import "ios/chrome/browser/permissions/ui_bundled/permission_info.h"
 #import "ios/chrome/browser/permissions/ui_bundled/permissions_consumer.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/public/commands/page_info_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/web/public/permissions/permissions.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -26,6 +28,8 @@
 
 namespace {
 constexpr char kTestUrl[] = "https://example.com/";
+constexpr char kSameOriginUrl[] = "https://example.com/other_page";
+constexpr char kOtherOriginUrl[] = "https://attacker.test/";
 }  // namespace
 
 // Tests for Permissions mediator for the page info.
@@ -49,14 +53,47 @@ class PageInfoPermissionsTest : public PlatformTest {
     web_state_->SetStateForPermission(web::PermissionStateNotAccessible,
                                       web::PermissionMicrophone);
 
-    mediator_ =
-        [[PageInfoPermissionsMediator alloc] initWithWebState:web_state_
-                                       hostContentSettingsMap:settings_map()];
+    ReopenMediator();
+  }
+
+  // Replaces the mediator with one opened on the currently committed URL, as
+  // if Page Info was reopened.
+  void ReopenMediator() {
+    [mediator_ disconnect];
+    mediator_ = [[PageInfoPermissionsMediator alloc]
+              initWithWebState:fake_web_state_.get()
+        hostContentSettingsMap:settings_map()];
   }
 
   PageInfoPermissionsMediator* mediator() { return mediator_; }
 
   web::WebState* web_state() { return fake_web_state_.get(); }
+
+  web::FakeWebState* fake_web_state() { return fake_web_state_.get(); }
+
+  // Returns a `PermissionInfo` for `permission` with `state` and `setting`.
+  PermissionInfo* CreatePermissionInfo(
+      web::Permission permission,
+      web::PermissionState state,
+      SitePermissionSetting setting = SitePermissionSetting::kAllowOnce) {
+    PermissionInfo* permission_info = [[PermissionInfo alloc] init];
+    permission_info.permission = permission;
+    permission_info.state = state;
+    permission_info.setting = setting;
+    return permission_info;
+  }
+
+  // Destroys the web state, notifying its observers.
+  void DestroyWebState() { fake_web_state_.reset(); }
+
+  // Simulates a navigation finishing in the web state.
+  void FinishNavigation(bool has_committed, bool is_same_document) {
+    web::FakeNavigationContext context;
+    context.SetWebState(fake_web_state_.get());
+    context.SetHasCommitted(has_committed);
+    context.SetIsSameDocument(is_same_document);
+    fake_web_state_->OnNavigationFinished(&context);
+  }
 
   HostContentSettingsMap* settings_map() {
     return ios::HostContentSettingsMapFactory::GetForProfile(profile_.get())
@@ -225,7 +262,8 @@ TEST_F(PageInfoPermissionsTest, TestBlockedWebStateWithAskContentSetting) {
 // or modify `HostContentSettingsMap`.
 TEST_F(PageInfoPermissionsTest, TestInvalidUrlHandling) {
   base::test::ScopedFeatureList feature_list(kDomainLevelSitePermissions);
-  static_cast<web::FakeWebState*>(web_state())->SetCurrentURL(GURL());
+  fake_web_state()->SetCurrentURL(GURL());
+  ReopenMediator();
 
   id consumer = OCMProtocolMock(@protocol(PermissionsConsumer));
   OCMExpect([consumer
@@ -275,4 +313,131 @@ TEST_F(PageInfoPermissionsTest,
 
   mediator().consumer = consumer;
   EXPECT_OCMOCK_VERIFY(consumer);
+}
+
+// Tests that a permission change made after the page navigated to another
+// origin is dropped: nothing is persisted for either origin, the web state is
+// not updated and no metric is recorded.
+TEST_F(PageInfoPermissionsTest,
+       TestCrossOriginNavigationBlocksPermissionChange) {
+  base::test::ScopedFeatureList feature_list(kDomainLevelSitePermissions);
+  base::HistogramTester histogram_tester;
+  const GURL initial_url(kTestUrl);
+  const GURL other_url(kOtherOriginUrl);
+  fake_web_state()->SetCurrentURL(other_url);
+
+  [mediator() updatePermissionInfo:CreatePermissionInfo(
+                                       web::PermissionCamera,
+                                       web::PermissionStateAllowed,
+                                       SitePermissionSetting::kAlwaysAllow)];
+
+  EXPECT_EQ(settings_map()->GetContentSetting(
+                other_url, other_url, ContentSettingsType::MEDIASTREAM_CAMERA),
+            CONTENT_SETTING_ASK);
+  EXPECT_EQ(
+      settings_map()->GetContentSetting(
+          initial_url, initial_url, ContentSettingsType::MEDIASTREAM_CAMERA),
+      CONTENT_SETTING_ASK);
+  histogram_tester.ExpectTotalCount(
+      kPermissionPageInfoSettingChangedCameraHistogram, 0);
+
+  // A blocking change must not reach the web state of the other origin either.
+  [mediator() updatePermissionInfo:CreatePermissionInfo(
+                                       web::PermissionCamera,
+                                       web::PermissionStateBlocked,
+                                       SitePermissionSetting::kNeverAllow)];
+  EXPECT_EQ(web_state()->GetStateForPermission(web::PermissionCamera),
+            web::PermissionStateAllowed);
+}
+
+// Tests that a permission change is still applied after a navigation that
+// stays on the same origin (e.g. a same-document URL change).
+TEST_F(PageInfoPermissionsTest,
+       TestSameOriginNavigationAllowsPermissionChange) {
+  base::test::ScopedFeatureList feature_list(kDomainLevelSitePermissions);
+  const GURL same_origin_url(kSameOriginUrl);
+  fake_web_state()->SetCurrentURL(same_origin_url);
+
+  [mediator() updatePermissionInfo:CreatePermissionInfo(
+                                       web::PermissionCamera,
+                                       web::PermissionStateAllowed,
+                                       SitePermissionSetting::kAlwaysAllow)];
+
+  EXPECT_EQ(settings_map()->GetContentSetting(
+                same_origin_url, same_origin_url,
+                ContentSettingsType::MEDIASTREAM_CAMERA),
+            CONTENT_SETTING_ALLOW);
+}
+
+// Tests that permission state changes are not forwarded to the consumer once
+// another origin committed, as Page Info still describes the initial one.
+TEST_F(PageInfoPermissionsTest, TestCrossOriginPermissionStateNotForwarded) {
+  id consumer = OCMProtocolMock(@protocol(PermissionsConsumer));
+  mediator().consumer = consumer;
+  fake_web_state()->SetCurrentURL(GURL(kOtherOriginUrl));
+  OCMReject([consumer permissionStateChanged:[OCMArg any]]);
+
+  web_state()->SetStateForPermission(web::PermissionStateBlocked,
+                                     web::PermissionCamera);
+
+  EXPECT_OCMOCK_VERIFY(consumer);
+}
+
+// Tests that permission changes still apply on a page with an opaque origin
+// (e.g. `about:blank`) as long as the committed URL did not change.
+TEST_F(PageInfoPermissionsTest, TestOpaqueOriginAllowsPermissionChange) {
+  fake_web_state()->SetCurrentURL(GURL("about:blank"));
+  ReopenMediator();
+
+  [mediator()
+      updatePermissionInfo:CreatePermissionInfo(web::PermissionCamera,
+                                                web::PermissionStateBlocked)];
+
+  EXPECT_EQ(web_state()->GetStateForPermission(web::PermissionCamera),
+            web::PermissionStateBlocked);
+}
+
+// Tests that a committed cross-document navigation closes Page Info.
+TEST_F(PageInfoPermissionsTest, TestCrossDocumentNavigationHidesPageInfo) {
+  id handler = OCMStrictProtocolMock(@protocol(PageInfoCommands));
+  mediator().pageInfoHandler = handler;
+  OCMExpect([handler hidePageInfo]);
+
+  FinishNavigation(/*has_committed=*/true, /*is_same_document=*/false);
+
+  EXPECT_OCMOCK_VERIFY(handler);
+}
+
+// Tests that same-document and uncommitted navigations keep Page Info open.
+TEST_F(PageInfoPermissionsTest, TestNonCommittingNavigationKeepsPageInfo) {
+  id handler = OCMStrictProtocolMock(@protocol(PageInfoCommands));
+  mediator().pageInfoHandler = handler;
+
+  FinishNavigation(/*has_committed=*/true, /*is_same_document=*/true);
+  FinishNavigation(/*has_committed=*/false, /*is_same_document=*/false);
+
+  EXPECT_OCMOCK_VERIFY(handler);
+}
+
+// Tests that hiding the web state keeps Page Info open: it also happens when a
+// full-screen flow is presented over Page Info, and permission changes stay
+// bound to the original web state anyway.
+TEST_F(PageInfoPermissionsTest, TestWebStateHiddenKeepsPageInfo) {
+  id handler = OCMStrictProtocolMock(@protocol(PageInfoCommands));
+  mediator().pageInfoHandler = handler;
+
+  web_state()->WasHidden();
+
+  EXPECT_OCMOCK_VERIFY(handler);
+}
+
+// Tests that destroying the web state closes Page Info.
+TEST_F(PageInfoPermissionsTest, TestWebStateDestroyedHidesPageInfo) {
+  id handler = OCMStrictProtocolMock(@protocol(PageInfoCommands));
+  mediator().pageInfoHandler = handler;
+  OCMExpect([handler hidePageInfo]);
+
+  DestroyWebState();
+
+  EXPECT_OCMOCK_VERIFY(handler);
 }

@@ -1123,4 +1123,30 @@ void AddEntryToHistoryService(GURL url, base::Time timestamp) {
       assertWithMatcher:grey_sufficientlyVisible()];
 }
 
+// Tests that Page Info is dismissed when the page navigates to another document
+// while Page Info is open, so that it never describes a page that is no longer
+// displayed.
+- (void)testPageNavigationDismissesPageInfo {
+  GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
+  const GURL URL1 = self.testServer->GetURL(kURL1);
+  const GURL URL2 = self.testServer->GetURL(kURL2);
+
+  [ChromeEarlGrey loadURL:URL2];
+  [ChromeEarlGreyUI openPageInfo];
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kPageInfoViewAccessibilityIdentifier)]
+      assertWithMatcher:grey_sufficientlyVisible()];
+
+  // Let the page navigate itself, as a timer-driven page would.
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:
+          [NSString stringWithFormat:@"window.location.href = '%@';",
+                                     base::SysUTF8ToNSString(URL1.spec())]];
+
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:
+          grey_accessibilityID(kPageInfoViewAccessibilityIdentifier)];
+  [ChromeEarlGrey waitForWebStateContainingText:kContentOfURL1];
+}
+
 @end

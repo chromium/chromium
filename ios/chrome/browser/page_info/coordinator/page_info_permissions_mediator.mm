@@ -9,11 +9,14 @@
 #import "components/content_settings/core/common/content_settings.h"
 #import "components/content_settings/core/common/content_settings_pattern.h"
 #import "ios/chrome/browser/permissions/model/permissions_metrics.h"
+#import "ios/chrome/browser/permissions/model/permissions_origin_util.h"
 #import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
 #import "ios/chrome/browser/permissions/ui_bundled/permission_info.h"
 #import "ios/chrome/browser/permissions/ui_bundled/permission_metrics_util.h"
 #import "ios/chrome/browser/permissions/ui_bundled/permissions_consumer.h"
+#import "ios/chrome/browser/shared/public/commands/page_info_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_observer_bridge.h"
@@ -69,6 +72,9 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
   raw_ptr<web::WebState> _webState;
   raw_ptr<HostContentSettingsMap> _hostContentSettingsMap;
   std::unique_ptr<web::WebStateObserverBridge> _observer;
+  // URL committed when Page Info was opened. The header and disclaimer name
+  // this site, so the permission settings shown and edited are its own.
+  GURL _initialURL;
 }
 
 - (instancetype)initWithWebState:(web::WebState*)webState
@@ -78,6 +84,7 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
   if (self) {
     _webState = webState;
     _hostContentSettingsMap = hostContentSettingsMap;
+    _initialURL = webState->GetLastCommittedURL();
     _observer = std::make_unique<web::WebStateObserverBridge>(self);
     _webState->AddObserver(_observer.get());
   }
@@ -105,7 +112,23 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
 #pragma mark - CRWWebStateObserver
 
 - (void)webState:(web::WebState*)webState
+    didFinishNavigation:(web::NavigationContext*)navigationContext {
+  // Page Info describes the document it was opened on. Close it once another
+  // document commits, as Desktop does, so that it never presents a stale site.
+  if (!navigationContext->HasCommitted() ||
+      navigationContext->IsSameDocument()) {
+    return;
+  }
+  [self.pageInfoHandler hidePageInfo];
+}
+
+- (void)webState:(web::WebState*)webState
     didChangeStateForPermission:(web::Permission)permission {
+  // Permission states of another origin must not be shown in a Page Info that
+  // describes the initial one.
+  if (!_webState || ![self isOnInitialOrigin]) {
+    return;
+  }
   PermissionInfo* permissionsDescription = [[PermissionInfo alloc] init];
   permissionsDescription.permission = permission;
   permissionsDescription.state = _webState->GetStateForPermission(permission);
@@ -116,17 +139,14 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
 }
 
 - (void)webStateDestroyed:(web::WebState*)webState {
-  if (_webState && _observer) {
-    _webState->RemoveObserver(_observer.get());
-    _observer.reset();
-    _webState = nullptr;
-  }
+  [self disconnect];
+  [self.pageInfoHandler hidePageInfo];
 }
 
 #pragma mark - PermissionsDelegate
 
 - (void)updatePermissionInfo:(PermissionInfo*)permissionInfo {
-  if (!_webState) {
+  if (!_webState || ![self isOnInitialOrigin]) {
     return;
   }
 
@@ -147,6 +167,13 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
 }
 
 #pragma mark - Private
+
+// Returns whether the document committed in `_webState` is still on the origin
+// Page Info was opened for. This guards permission changes against a
+// navigation that commits before Page Info is closed.
+- (BOOL)isOnInitialOrigin {
+  return IsSameOriginOrSameURL(_webState->GetLastCommittedURL(), _initialURL);
+}
 
 // Helper that creates and dispatches initial permissions information to the
 // consumer.
@@ -184,7 +211,7 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
       !IsDomainLevelSitePermissionsEnabled()) {
     return NO;
   }
-  const GURL& url = _webState->GetLastCommittedURL();
+  const GURL& url = _initialURL;
   if (!url.is_valid()) {
     return NO;
   }
@@ -203,7 +230,7 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
       web::PermissionStateBlocked) {
     return SitePermissionSetting::kNeverAllow;
   }
-  const GURL& url = _webState->GetLastCommittedURL();
+  const GURL& url = _initialURL;
   if (!url.is_valid()) {
     return SitePermissionSetting::kAllowOnce;
   }
@@ -220,7 +247,7 @@ IOSPermissionSetting IOSPermissionSettingForSitePermissionSetting(
   if (!_hostContentSettingsMap || !_webState) {
     return;
   }
-  const GURL& url = _webState->GetLastCommittedURL();
+  const GURL& url = _initialURL;
   if (!url.is_valid()) {
     return;
   }

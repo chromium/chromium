@@ -281,6 +281,7 @@ class OverflowMenuMediatorTest : public PlatformTest {
     navigation_item_->SetURL(url);
     navigation_item_->SetUserAgentType(web::UserAgentType::MOBILE);
     navigation_manager->SetVisibleItem(navigation_item_.get());
+    navigation_manager->SetLastCommittedItem(navigation_item_.get());
 
     std::unique_ptr<web::FakeWebState> test_web_state =
         std::make_unique<web::FakeWebState>();
@@ -829,6 +830,51 @@ TEST_F(OverflowMenuMediatorTest, TestItemsStatusOnWebPage) {
 
   EXPECT_TRUE(HasItem(kToolsMenuNewTabId, /*enabled=*/YES));
   EXPECT_TRUE(HasItem(kToolsMenuSiteInformation, /*enabled=*/YES));
+}
+
+// Tests that Site Information is not offered while the first navigation of the
+// tab is pending, as Page Info describes the committed page.
+TEST_F(OverflowMenuMediatorTest, TestSiteInformationHiddenBeforeFirstCommit) {
+  static_cast<web::FakeNavigationManager*>(web_state_->GetNavigationManager())
+      ->SetLastCommittedItem(nullptr);
+  CreateMediator(/*incognito=*/NO);
+  SetUpActiveWebState();
+  mediator_.webStateList = browser_->GetWebStateList();
+
+  // Force model update.
+  mediator_.model = model_;
+
+  web::FakeNavigationContext context;
+  web_state_->OnNavigationFinished(&context);
+
+  EXPECT_TRUE(HasItem(kToolsMenuNewTabId, /*enabled=*/YES));
+  EXPECT_FALSE(HasItem(kToolsMenuSiteInformation, /*enabled=*/YES));
+}
+
+// Tests that Site Information is not offered while navigating away from the
+// NTP, as Page Info would describe the committed NTP.
+TEST_F(OverflowMenuMediatorTest, TestSiteInformationHiddenLeavingNTP) {
+  auto* navigation_manager = static_cast<web::FakeNavigationManager*>(
+      web_state_->GetNavigationManager());
+  navigation_item_->SetURL(GURL("chrome://newtab/"));
+  std::unique_ptr<web::NavigationItem> pending_item =
+      web::NavigationItem::Create();
+  pending_item->SetURL(GURL("https://chromium.test"));
+  navigation_manager->SetVisibleItem(pending_item.get());
+  CreateMediator(/*incognito=*/NO);
+  SetUpActiveWebState();
+  mediator_.webStateList = browser_->GetWebStateList();
+
+  // Force model update.
+  mediator_.model = model_;
+
+  web::FakeNavigationContext context;
+  web_state_->OnNavigationFinished(&context);
+
+  EXPECT_FALSE(HasItem(kToolsMenuSiteInformation, /*enabled=*/YES));
+
+  // `pending_item` is destroyed before the navigation manager.
+  navigation_manager->SetVisibleItem(navigation_item_.get());
 }
 
 // Tests that the "Set Reminder" action is visible in regular mode.

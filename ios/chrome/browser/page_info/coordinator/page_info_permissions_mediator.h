@@ -7,6 +7,7 @@
 
 #import "ios/chrome/browser/permissions/ui_bundled/permissions_delegate.h"
 
+@protocol PageInfoCommands;
 @protocol PermissionsConsumer;
 class HostContentSettingsMap;
 
@@ -14,16 +15,23 @@ namespace web {
 class WebState;
 }
 
-// Mediator for the page info permissions.
+// Mediator for the page info permissions. Permission changes only apply to the
+// origin that was committed when the mediator was created.
 @interface PageInfoPermissionsMediator : NSObject <PermissionsDelegate>
 
 // Consumer that is configured by this mediator.
 @property(nonatomic, weak) id<PermissionsConsumer> consumer;
 
+// Handler used to close Page Info once it no longer describes the displayed
+// page (cross-document navigation, or the WebState being destroyed).
+@property(nonatomic, weak) id<PageInfoCommands> pageInfoHandler;
+
 - (instancetype)init NS_UNAVAILABLE;
 
 // Designated initializer that reads information from `webState` and
-// `hostContentSettingsMap` to establish the permissions state.
+// `hostContentSettingsMap` to establish the permissions state. The last
+// committed URL of `webState` at this point defines the origin that permission
+// changes are bound to.
 - (instancetype)initWithWebState:(web::WebState*)webState
           hostContentSettingsMap:(HostContentSettingsMap*)hostContentSettingsMap
     NS_DESIGNATED_INITIALIZER;

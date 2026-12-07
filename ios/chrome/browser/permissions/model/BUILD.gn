@@ -15,6 +15,14 @@ source_set("permissions") {
   ]
 }
 
+source_set("origin_util") {
+  sources = [
+    "permissions_origin_util.h",
+    "permissions_origin_util.mm",
+  ]
+  deps = [ "//url" ]
+}
+
 source_set("infobar_delegate") {
   sources = [
     "permissions_infobar_delegate.h",
@@ -119,12 +127,14 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "geolocation_system_permission_infobar_delegate_unittest.mm",
+    "permissions_origin_util_unittest.mm",
     "permissions_tab_helper_unittest.mm",
     "permissions_unittest.mm",
   ]
   deps = [
     ":infobar_delegate",
     ":js_tests",
+    ":origin_util",
     ":permissions",
     ":tab_helper",
     "//base",
@@ -147,6 +157,7 @@ source_set("unit_tests") {
     "//ios/web/public/test/fakes",
     "//testing/gtest",
     "//ui/base",
+    "//url",
   ]
 }
 

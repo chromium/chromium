@@ -54,7 +54,10 @@
   }
 
   web::NavigationItem* navItem =
-      _webState->GetNavigationManager()->GetVisibleItem();
+      _webState->GetNavigationManager()->GetLastCommittedItem();
+  if (!navItem) {
+    return;
+  }
   const GURL& URL = navItem->GetURL();
   std::optional<page_info::proto::SiteInfo> aboutThisPageInfo =
       _service->GetAboutThisSiteInfo(

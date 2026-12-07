@@ -70,8 +70,13 @@ NSString* BuildMessage(NSArray<NSString*>* messageComponents) {
 
 + (PageInfoSiteSecurityDescription*)configurationForWebState:
     (web::WebState*)webState {
+  // Page Info describes the committed document, whose permissions it edits,
+  // rather than a pending navigation that may never commit.
   web::NavigationItem* navItem =
-      webState->GetNavigationManager()->GetVisibleItem();
+      webState->GetNavigationManager()->GetLastCommittedItem();
+  if (!navItem) {
+    return nil;
+  }
   const GURL& URL = navItem->GetVirtualURL();
   web::SSLStatus& status = navItem->GetSSL();
   PageInfoSiteSecurityDescription* dataHolder =

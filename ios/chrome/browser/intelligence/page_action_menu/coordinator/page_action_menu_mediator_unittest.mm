@@ -39,6 +39,7 @@
 #import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
+#import "ios/chrome/browser/shared/public/commands/page_action_menu_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -50,11 +51,14 @@
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/permissions/permissions.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/navigation_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // Fake consumer that absorbs delegate events during testing.
 @interface FakePageActionMenuConsumer : NSObject <PageActionMenuConsumer>
@@ -69,6 +73,12 @@
 @end
 
 namespace {
+
+// URL committed in the web state when the menu is opened.
+constexpr char kInitialURL[] = "https://example.com";
+
+// URL on another origin than `kInitialURL`.
+constexpr char kOtherOriginURL[] = "https://attacker.test";
 
 // Returns the camera permission feature among `features`, or nil if the camera
 // row is not shown.
@@ -126,11 +136,10 @@ class PageActionMenuMediatorTest : public PlatformTest {
         GeminiServiceFactory::GetForProfile(browser_state_));
     web_state_ = std::make_unique<web::FakeWebState>();
     web_state_->SetBrowserState(browser_state_);
+    web_state_->SetCurrentURL(GURL(kInitialURL));
     web_state_->WasShown();
 
-    // Set up search engines environment and content settings map.
-    TemplateURLService* template_url_service =
-        search_engines_test_environment_.template_url_service();
+    // Set up the content settings map.
     settings_map_ =
         ios::HostContentSettingsMapFactory::GetForProfile(browser_state_).get();
     ASSERT_TRUE(settings_map_);
@@ -139,12 +148,19 @@ class PageActionMenuMediatorTest : public PlatformTest {
     GeminiTabHelper::CreateForWebState(web_state_.get());
     gemini_tab_helper_ = GeminiTabHelper::FromWebState(web_state_.get());
 
-    // Initialize the default mediator with the fake web state and services.
+    ReopenMediator();
+  }
+
+  // Replaces the mediator with one opened on the currently committed URL, as
+  // if the menu was reopened.
+  void ReopenMediator() {
+    [mediator_ disconnect];
     mediator_ = [[PageActionMenuMediator alloc]
               initWithWebState:web_state_.get()
          authenticationService:auth_service_
             profilePrefService:pref_service_
-            templateURLService:template_url_service
+            templateURLService:search_engines_test_environment_
+                                   .template_url_service()
                  geminiService:fake_gemini_service_.get()
                geminiTabHelper:gemini_tab_helper_
            readerModeTabHelper:nil
@@ -184,6 +200,15 @@ class PageActionMenuMediatorTest : public PlatformTest {
         options_builder.Build(base::SysNSStringToUTF8(identity.userEmail)));
 
     auth_service_->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
+  }
+
+  // Simulates a navigation finishing in the web state.
+  void FinishNavigation(bool has_committed, bool is_same_document) {
+    web::FakeNavigationContext context;
+    context.SetWebState(web_state_.get());
+    context.SetHasCommitted(has_committed);
+    context.SetIsSameDocument(is_same_document);
+    web_state_->OnNavigationFinished(&context);
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -470,11 +495,153 @@ TEST_F(PageActionMenuMediatorTest, PermissionFeatureToggle) {
 // preserving non-trivial subdomains.
 TEST_F(PageActionMenuMediatorTest, CurrentSiteDomainOmitsTrivialSubdomains) {
   web_state_->SetCurrentURL(GURL("https://www.example.com/path?q=1"));
+  ReopenMediator();
   EXPECT_NSEQ([mediator_ currentSiteDomain], @"example.com");
 
   web_state_->SetCurrentURL(GURL("https://m.example.com/path"));
+  ReopenMediator();
   EXPECT_NSEQ([mediator_ currentSiteDomain], @"m.example.com");
 
   [mediator_ disconnect];
   EXPECT_NSEQ([mediator_ currentSiteDomain], nil);
+}
+
+// Tests that permission changes made after the page navigated to another
+// origin are dropped: nothing is persisted, the web state is not updated and no
+// metric is recorded.
+TEST_F(PageActionMenuMediatorTest,
+       CrossOriginNavigationBlocksPermissionChange) {
+  scoped_feature_list_.InitWithFeatures(
+      {kPageActionMenu, kDomainLevelSitePermissions}, {});
+  base::HistogramTester histogram_tester;
+  const GURL initial_url(kInitialURL);
+  const GURL other_url(kOtherOriginURL);
+  web_state_->SetStateForPermission(web::PermissionStateAllowed,
+                                    web::PermissionCamera);
+  web_state_->SetCurrentURL(other_url);
+
+  [mediator_
+      updatePermissionSetting:PageActionMenuPermissionSetting::kAlwaysAllow
+                   forFeature:PageActionMenuCameraPermission];
+  [mediator_
+      updatePermissionSetting:PageActionMenuPermissionSetting::kNeverAllow
+                   forFeature:PageActionMenuMicrophonePermission];
+  [mediator_ updatePermission:NO forFeature:PageActionMenuCameraPermission];
+
+  EXPECT_EQ(settings_map_->GetContentSetting(
+                other_url, other_url, ContentSettingsType::MEDIASTREAM_CAMERA),
+            CONTENT_SETTING_ASK);
+  EXPECT_EQ(settings_map_->GetContentSetting(
+                other_url, other_url, ContentSettingsType::MEDIASTREAM_MIC),
+            CONTENT_SETTING_ASK);
+  EXPECT_EQ(
+      settings_map_->GetContentSetting(initial_url, initial_url,
+                                       ContentSettingsType::MEDIASTREAM_CAMERA),
+      CONTENT_SETTING_ASK);
+  EXPECT_EQ(web_state_->GetStateForPermission(web::PermissionCamera),
+            web::PermissionStateAllowed);
+  histogram_tester.ExpectTotalCount(
+      kPermissionPageActionMenuSettingChangedCameraHistogram, 0);
+  histogram_tester.ExpectTotalCount(
+      kPermissionPageActionMenuSettingChangedMicrophoneHistogram, 0);
+}
+
+// Tests that a committed cross-document navigation dismisses the menu.
+TEST_F(PageActionMenuMediatorTest, CrossDocumentNavigationDismissesMenu) {
+  id handler = OCMStrictProtocolMock(@protocol(PageActionMenuCommands));
+  mediator_.pageActionMenuHandler = handler;
+  OCMExpect([handler dismissPageActionMenuWithCompletion:nil]);
+
+  FinishNavigation(/*has_committed=*/true, /*is_same_document=*/false);
+
+  EXPECT_OCMOCK_VERIFY(handler);
+}
+
+// Tests that same-document and uncommitted navigations keep the menu open.
+TEST_F(PageActionMenuMediatorTest, NonCommittingNavigationKeepsMenu) {
+  id handler = OCMStrictProtocolMock(@protocol(PageActionMenuCommands));
+  mediator_.pageActionMenuHandler = handler;
+
+  FinishNavigation(/*has_committed=*/true, /*is_same_document=*/true);
+  FinishNavigation(/*has_committed=*/false, /*is_same_document=*/false);
+
+  EXPECT_OCMOCK_VERIFY(handler);
+}
+
+// Tests that hiding the web state keeps the menu open: it also happens when a
+// full-screen flow is presented over the menu.
+TEST_F(PageActionMenuMediatorTest, WebStateHiddenKeepsMenu) {
+  id handler = OCMStrictProtocolMock(@protocol(PageActionMenuCommands));
+  mediator_.pageActionMenuHandler = handler;
+
+  web_state_->WasHidden();
+
+  EXPECT_OCMOCK_VERIFY(handler);
+}
+
+// Tests that the site name and the persisted permission setting used by the
+// menu stay those of the initial origin after a cross-origin commit, and that
+// permission state changes of the new page are not forwarded to the consumer.
+// Whether a permission row is shown still follows the live WebState state,
+// which is acceptable as the menu is closed when another document commits.
+TEST_F(PageActionMenuMediatorTest, CrossOriginNavigationKeepsInitialSite) {
+  scoped_feature_list_.InitWithFeatures(
+      {kPageActionMenu, kDomainLevelSitePermissions}, {});
+  const GURL other_url(kOtherOriginURL);
+  settings_map_->SetContentSettingDefaultScope(
+      other_url, other_url, ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_ALLOW);
+  web_state_->SetCurrentURL(other_url);
+
+  EXPECT_NSEQ([mediator_ currentSiteDomain], @"example.com");
+  web_state_->SetStateForPermission(web::PermissionStateAllowed,
+                                    web::PermissionCamera);
+  PageActionMenuFeature* feature = CameraFeature([mediator_ activeFeatures]);
+  ASSERT_TRUE(feature);
+  EXPECT_EQ(feature.permissionSetting,
+            PageActionMenuPermissionSetting::kAllowOnce);
+  EXPECT_FALSE(fake_consumer_.permissionStateChangedCalled);
+}
+
+// Tests that permission changes still apply after a navigation that stays on
+// the same origin (e.g. a same-document URL change).
+TEST_F(PageActionMenuMediatorTest, SameOriginNavigationAllowsPermissionChange) {
+  scoped_feature_list_.InitWithFeatures(
+      {kPageActionMenu, kDomainLevelSitePermissions}, {});
+  const GURL same_origin_url("https://example.com/other_page");
+  web_state_->SetCurrentURL(same_origin_url);
+
+  [mediator_
+      updatePermissionSetting:PageActionMenuPermissionSetting::kAlwaysAllow
+                   forFeature:PageActionMenuCameraPermission];
+
+  EXPECT_EQ(
+      settings_map_->GetContentSetting(same_origin_url, same_origin_url,
+                                       ContentSettingsType::MEDIASTREAM_CAMERA),
+      CONTENT_SETTING_ALLOW);
+}
+
+// Tests that permission changes still apply on a page with an opaque origin
+// (e.g. `about:blank`) as long as the committed URL did not change.
+TEST_F(PageActionMenuMediatorTest, OpaqueOriginAllowsPermissionChange) {
+  scoped_feature_list_.InitWithFeatures({kPageActionMenu}, {});
+  web_state_->SetCurrentURL(GURL("about:blank"));
+  ReopenMediator();
+
+  [mediator_ updatePermission:YES forFeature:PageActionMenuCameraPermission];
+
+  EXPECT_EQ(web_state_->GetStateForPermission(web::PermissionCamera),
+            web::PermissionStateAllowed);
+}
+
+// Tests that destroying the web state dismisses the menu.
+TEST_F(PageActionMenuMediatorTest, WebStateDestroyedDismissesMenu) {
+  id handler = OCMStrictProtocolMock(@protocol(PageActionMenuCommands));
+  mediator_.pageActionMenuHandler = handler;
+  OCMExpect([handler dismissPageActionMenuWithCompletion:nil]);
+
+  gemini_tab_helper_ = nullptr;
+  web_state_.reset();
+
+  EXPECT_OCMOCK_VERIFY(handler);
 }

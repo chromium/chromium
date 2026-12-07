@@ -36,7 +36,18 @@ class PageInfoSiteSecurityMediatorTest : public PlatformTest {
     fake_web_state_->SetNavigationManager(std::move(fake_navigation_manager));
   }
 
-  void SetVisibleURL(const GURL& url) {
+  // Commits a navigation item for `url`, which is also the visible item.
+  void SetCommittedURL(const GURL& url) {
+    auto item = web::NavigationItem::Create();
+    item->SetVirtualURL(url);
+    fake_navigation_manager_->SetLastCommittedItem(item.get());
+    fake_navigation_manager_->SetVisibleItem(item.get());
+    items_.push_back(std::move(item));
+  }
+
+  // Adds a pending navigation item for `url`, which becomes the visible item
+  // without being committed.
+  void SetPendingURL(const GURL& url) {
     auto item = web::NavigationItem::Create();
     item->SetVirtualURL(url);
     fake_navigation_manager_->SetVisibleItem(item.get());
@@ -53,7 +64,7 @@ class PageInfoSiteSecurityMediatorTest : public PlatformTest {
 
 // Tests configuration for an internal Chrome page.
 TEST_F(PageInfoSiteSecurityMediatorTest, TestChromePageConfiguration) {
-  SetVisibleURL(GURL("chrome://version"));
+  SetCommittedURL(GURL("chrome://version"));
 
   PageInfoSiteSecurityDescription* config =
       [PageInfoSiteSecurityMediator configurationForWebState:web_state()];
@@ -69,7 +80,7 @@ TEST_F(PageInfoSiteSecurityMediatorTest, TestChromePageConfiguration) {
 
 // Tests configuration for a standard web page.
 TEST_F(PageInfoSiteSecurityMediatorTest, TestWebPageConfiguration) {
-  SetVisibleURL(GURL("https://example.com/path"));
+  SetCommittedURL(GURL("https://example.com/path"));
 
   PageInfoSiteSecurityDescription* config =
       [PageInfoSiteSecurityMediator configurationForWebState:web_state()];
@@ -81,7 +92,7 @@ TEST_F(PageInfoSiteSecurityMediatorTest, TestWebPageConfiguration) {
 
 // Tests configuration for an Internationalized Domain Name (IDN) web page.
 TEST_F(PageInfoSiteSecurityMediatorTest, TestIDNWebPageConfiguration) {
-  SetVisibleURL(GURL("https://xn--e1afmkfd.xn--p1ai/"));
+  SetCommittedURL(GURL("https://xn--e1afmkfd.xn--p1ai/"));
 
   PageInfoSiteSecurityDescription* config =
       [PageInfoSiteSecurityMediator configurationForWebState:web_state()];
@@ -93,16 +104,35 @@ TEST_F(PageInfoSiteSecurityMediatorTest, TestIDNWebPageConfiguration) {
 
 // Tests that `siteDomain` omits "www." while `siteURL` preserves the full host.
 TEST_F(PageInfoSiteSecurityMediatorTest, TestSiteDomainOmitsTrivialSubdomains) {
-  SetVisibleURL(GURL("https://www.example.com/path"));
+  SetCommittedURL(GURL("https://www.example.com/path"));
   PageInfoSiteSecurityDescription* config =
       [PageInfoSiteSecurityMediator configurationForWebState:web_state()];
   EXPECT_NSEQ(@"www.example.com", config.siteURL);
   EXPECT_NSEQ(@"example.com", config.siteDomain);
 
-  SetVisibleURL(GURL("https://m.example.com/path"));
+  SetCommittedURL(GURL("https://m.example.com/path"));
   config = [PageInfoSiteSecurityMediator configurationForWebState:web_state()];
   EXPECT_NSEQ(@"m.example.com", config.siteURL);
   EXPECT_NSEQ(@"m.example.com", config.siteDomain);
+}
+
+// Tests that the configuration describes the committed page, not a pending
+// navigation.
+TEST_F(PageInfoSiteSecurityMediatorTest, TestPendingNavigationIsIgnored) {
+  SetCommittedURL(GURL("https://example.com/path"));
+  SetPendingURL(GURL("https://other.test/path"));
+
+  PageInfoSiteSecurityDescription* config =
+      [PageInfoSiteSecurityMediator configurationForWebState:web_state()];
+  EXPECT_NSEQ(@"example.com", config.siteURL);
+}
+
+// Tests that no configuration is returned before the first commit.
+TEST_F(PageInfoSiteSecurityMediatorTest, TestReturnsNilWithoutCommittedItem) {
+  SetPendingURL(GURL("https://example.com/path"));
+
+  EXPECT_NSEQ(
+      nil, [PageInfoSiteSecurityMediator configurationForWebState:web_state()]);
 }
 
 // Tests navigation item title view with both title and URL labels.

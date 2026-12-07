@@ -42,6 +42,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/page_info/last_visited",
     "//ios/chrome/browser/page_info/model",
     "//ios/chrome/browser/page_info/ui",
+    "//ios/chrome/browser/permissions/model:origin_util",
     "//ios/chrome/browser/permissions/model:tab_helper",
     "//ios/chrome/browser/permissions/ui_bundled",
     "//ios/chrome/browser/permissions/ui_bundled:permission_info",
@@ -67,6 +68,7 @@ source_set("coordinator") {
     "//ios/components/webui:url_constants",
     "//ios/web",
     "//ios/web/public",
+    "//ios/web/public/navigation",
     "//ios/web/public/permissions",
     "//ios/web/public/security",
     "//ui/base",
@@ -78,14 +80,20 @@ source_set("coordinator") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "page_info_about_this_site_mediator_unittest.mm",
     "page_info_permissions_mediator_unittest.mm",
     "page_info_site_security_mediator_unittest.mm",
   ]
   deps = [
     ":coordinator",
+    "//base",
     "//base/test:test_support",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/optimization_guide/core:hints",
+    "//components/page_info/core",
+    "//components/search_engines",
+    "//components/search_engines:test_support",
     "//components/strings",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/content_settings/model",
@@ -94,6 +102,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/permissions/ui_bundled",
     "//ios/chrome/browser/permissions/ui_bundled:permission_info",
     "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/test:test_support",
     "//ios/web/public/navigation",

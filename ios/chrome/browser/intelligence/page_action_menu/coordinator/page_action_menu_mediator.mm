@@ -35,6 +35,7 @@
 #import "ios/chrome/browser/overlays/model/public/overlay_modality.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
 #import "ios/chrome/browser/permissions/model/permissions_metrics.h"
+#import "ios/chrome/browser/permissions/model/permissions_origin_util.h"
 #import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_observer_bridge.h"
@@ -47,10 +48,12 @@
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/translate/model/chrome_ios_translate_client.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_observer_bridge.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -118,6 +121,10 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
 
   // The host content settings map for managing site permissions.
   raw_ptr<HostContentSettingsMap> _hostContentSettingsMap;
+
+  // URL committed when the menu was opened. The site name and permission
+  // settings shown and edited by the menu are those of this URL.
+  GURL _initialURL;
 }
 
 - (instancetype)initWithWebState:(web::WebState*)webState
@@ -140,6 +147,7 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
     _geminiTabHelper = geminiTabHelper;
     _readerModeTabHelper = readerModeTabHelper;
     _hostContentSettingsMap = hostContentSettingsMap;
+    _initialURL = webState->GetLastCommittedURL();
     _webStateObserver = std::make_unique<web::WebStateObserverBridge>(self);
     _webState->AddObserver(_webStateObserver.get());
 
@@ -340,7 +348,7 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
   if (!_webState) {
     return nil;
   }
-  GURL url = _webState->GetLastCommittedURL();
+  const GURL& url = _initialURL;
   return base::SysUTF16ToNSString(
       url_formatter::FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains(
           url));
@@ -348,7 +356,7 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
 
 - (void)updatePermission:(BOOL)granted
               forFeature:(PageActionMenuFeatureType)featureType {
-  if (!_webState) {
+  if (!_webState || ![self isOnInitialOrigin]) {
     return;
   }
 
@@ -379,7 +387,7 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
 - (void)updatePermissionSetting:(PageActionMenuPermissionSetting)setting
                      forFeature:(PageActionMenuFeatureType)featureType {
   CHECK(IsDomainLevelSitePermissionsEnabled());
-  if (!_webState) {
+  if (!_webState || ![self isOnInitialOrigin]) {
     return;
   }
 
@@ -489,6 +497,17 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
 
 #pragma mark - CRWWebStateObserver
 
+- (void)webState:(web::WebState*)webState
+    didFinishNavigation:(web::NavigationContext*)navigationContext {
+  // The menu describes the document it was opened on (site name, permission
+  // settings), so it must not stay open once another document commits.
+  if (!navigationContext->HasCommitted() ||
+      navigationContext->IsSameDocument()) {
+    return;
+  }
+  [self.pageActionMenuHandler dismissPageActionMenuWithCompletion:nil];
+}
+
 - (void)webStateDidStartLoading:(web::WebState*)webState {
   [self.consumer pageLoadStatusChanged];
 }
@@ -499,6 +518,11 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
 
 - (void)webState:(web::WebState*)webState
     didChangeStateForPermission:(web::Permission)permission {
+  // Permission states of another origin must not be shown in a menu that
+  // describes the initial one.
+  if (!_webState || ![self isOnInitialOrigin]) {
+    return;
+  }
   [self.consumer permissionStateChanged];
 }
 
@@ -509,9 +533,18 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
 
 #pragma mark - Private
 
+// Returns whether the document committed in `_webState` is still on the origin
+// the menu was opened for. This guards permission changes against a navigation
+// that commits before the menu is closed.
+- (BOOL)isOnInitialOrigin {
+  return IsSameOriginOrSameURL(_webState->GetLastCommittedURL(), _initialURL);
+}
+
 // Stops observing the associated WebState, resets it and resets the observation
 // bridge.
 - (void)detachFromWebState {
+  // The tab helper is owned by the WebState, so it is destroyed with it.
+  _geminiTabHelper = nullptr;
   if (_webState) {
     if (_webStateObserver) {
       _webState->RemoveObserver(_webStateObserver.get());
@@ -561,7 +594,7 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
     return PageActionMenuPermissionSetting::kNeverAllow;
   }
 
-  GURL url = _webState->GetLastCommittedURL();
+  const GURL& url = _initialURL;
   if (_hostContentSettingsMap && url.is_valid()) {
     ContentSetting contentSetting = _hostContentSettingsMap->GetContentSetting(
         url, url, ContentSettingsTypeForPermission(permission));
@@ -584,7 +617,7 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
   if (!_webState || !_hostContentSettingsMap) {
     return;
   }
-  GURL url = _webState->GetLastCommittedURL();
+  const GURL& url = _initialURL;
   if (!url.is_valid()) {
     return;
   }

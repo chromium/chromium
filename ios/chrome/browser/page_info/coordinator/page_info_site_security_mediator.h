@@ -20,7 +20,8 @@ class WebState;
 // For now this object only have static method.
 - (instancetype)init NS_UNAVAILABLE;
 
-// Returns a configuration based on the given WebState.
+// Returns a configuration describing the last committed page of `webState`, or
+// nil if `webState` has no committed page yet.
 + (PageInfoSiteSecurityDescription*)configurationForWebState:
     (web::WebState*)webState;
 
