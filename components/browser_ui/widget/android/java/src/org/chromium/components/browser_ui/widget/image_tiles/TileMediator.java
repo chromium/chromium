@@ -7,7 +7,6 @@ package org.chromium.components.browser_ui.widget.image_tiles;
 import android.graphics.Bitmap;
 
 import org.chromium.base.Callback;
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.browser_ui.widget.image_tiles.ImageTileCoordinator.TileVisualsProvider;
@@ -46,17 +45,6 @@ class TileMediator {
     }
 
     private void getVisuals(ImageTile tile, Callback<List<Bitmap>> callback) {
-        mTileVisualsProvider.getVisuals(
-                tile,
-                visuals -> {
-                    boolean visualsAvailable = visuals != null && !visuals.isEmpty();
-                    recordTileVisuals(visualsAvailable);
-                    callback.onResult(visuals);
-                });
-    }
-
-    private void recordTileVisuals(boolean visualsAvailable) {
-        RecordHistogram.recordBooleanHistogram(
-                "Search." + mConfig.umaPrefix + ".Bitmap.Available", visualsAvailable);
+        mTileVisualsProvider.getVisuals(tile, callback);
     }
 }

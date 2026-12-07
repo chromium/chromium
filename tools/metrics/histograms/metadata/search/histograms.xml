@@ -1738,15 +1738,6 @@ https://chromium.googlesource.com/chromium/src/tools/+/HEAD/metrics/histograms/R
   <token key="Profile" variants="ProfileIndex"/>
 </histogram>
 
-<histogram name="Search.QueryTiles.{TileUiSurface}Bitmap.Available"
-    enum="BooleanAvailable" expires_after="2022-10-31">
-  <owner>shaktisahu@chromium.org</owner>
-  <owner>chrome-upboarding-eng@google.com</owner>
-  <summary>
-    Indicates whether or not a bitmap could be shown for a tile. {TileUiSurface}
-  </summary>
-</histogram>
-
 <histogram name="Search.QueryTiles.{TileUiSurface}Tile.Clicked" units="index"
     expires_after="2023-08-31">
   <owner>shaktisahu@chromium.org</owner>
