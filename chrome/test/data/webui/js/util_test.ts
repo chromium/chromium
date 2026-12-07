@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {isMac} from 'chrome://resources/js/platform.js';
-import {$, getRequiredElement, isUndoKeyboardEvent, quoteString as quoteStringJs, quoteString} from 'chrome://resources/js/util.js';
+import {$, getRequiredElement, htmlEscape, isUndoKeyboardEvent, quoteString as quoteStringJs, quoteString} from 'chrome://resources/js/util.js';
 import {assertEquals, assertFalse, assertThrows, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import type {Modifier} from 'chrome://webui-test/keyboard_mock_interactions.js';
@@ -22,6 +22,20 @@ suite('UtilTest', function() {
 
     // getRequiredElement should throw.
     assertThrows(() => getRequiredElement('bar'));
+  });
+
+  test('htmlEscape', function() {
+    assertEquals('', htmlEscape(''));
+    assertEquals('plain text 123', htmlEscape('plain text 123'));
+    assertEquals('&amp;', htmlEscape('&'));
+    assertEquals('&lt;', htmlEscape('<'));
+    assertEquals('&gt;', htmlEscape('>'));
+    assertEquals('&quot;', htmlEscape('"'));
+    assertEquals('&#39;', htmlEscape('\''));
+    assertEquals('&amp;&lt;&gt;&quot;&#39;', htmlEscape('&<>"\''));
+    assertEquals(
+        'A &amp; B &lt;tag attr=&quot;1&quot;&gt;&#39;x&#39;&lt;/tag&gt;',
+        htmlEscape('A & B <tag attr="1">\'x\'</tag>'));
   });
 
   test('quote string', function() {

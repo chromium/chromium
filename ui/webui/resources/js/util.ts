@@ -96,17 +96,28 @@ export function ensureTransitionEndEvent(
   }, timeOut);
 }
 
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  '\'': '&#39;',
+};
+
+const HTML_ESCAPE_TEST_REGEX = /[&<>"']/;
+const HTML_ESCAPE_REPLACE_REGEX = /[&<>"']/g;
+
 /**
  * Replaces '&', '<', '>', '"', and ''' characters with their HTML encoding.
  * @param original The original string.
  * @return The string with all the characters mentioned above replaced.
  */
 export function htmlEscape(original: string): string {
-  return original.replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  if (!HTML_ESCAPE_TEST_REGEX.test(original)) {
+    return original;
+  }
+  return original.replace(
+      HTML_ESCAPE_REPLACE_REGEX, ch => HTML_ESCAPE_MAP[ch]!);
 }
 
 /**
