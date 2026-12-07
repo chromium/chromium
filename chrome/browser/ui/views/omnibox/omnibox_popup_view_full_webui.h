@@ -71,6 +71,7 @@ class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
   void ClearSavedSelectionForFocusChange() override;
   bool RequestWebUIContextMenu(const gfx::Point& screen_point,
                                ui::mojom::MenuSourceType source_type) override;
+  bool HandleCutCopyPasteCommand(int command_id) override;
   // Called when the WebUI page handler establishes its Mojo connection.
   void OnPopupHandlerReady() override;
   bool IsPopupHandlerReady() const override;

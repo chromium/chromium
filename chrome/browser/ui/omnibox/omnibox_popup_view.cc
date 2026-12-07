@@ -48,3 +48,7 @@ bool OmniboxPopupView::RequestWebUIContextMenu(
     ui::mojom::MenuSourceType source_type) {
   return false;
 }
+
+bool OmniboxPopupView::HandleCutCopyPasteCommand(int command_id) {
+  return false;
+}

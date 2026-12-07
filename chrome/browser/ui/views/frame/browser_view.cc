@@ -3320,6 +3320,16 @@ void BrowserView::Paste() {
 // won't do anything. We'll need something like an overall clipboard command
 // manager to do that.
 void BrowserView::CutCopyPaste(int command_id) {
+  // The WebUI omnibox input isn't reachable through this window's focus
+  // manager, so let the omnibox popup handle the command first.
+  if (LocationBar* const location_bar = GetLocationBar()) {
+    if (OmniboxPopupView* const popup_view =
+            location_bar->GetOmniboxPopupView();
+        popup_view && popup_view->HandleCutCopyPasteCommand(command_id)) {
+      return;
+    }
+  }
+
 #if BUILDFLAG(IS_MAC)
   // The command is forwarded to NSApp below, which dispatches it to the first
   // responder of whichever window is key at that time, not necessarily this

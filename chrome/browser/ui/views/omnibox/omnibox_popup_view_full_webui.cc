@@ -11,11 +11,14 @@
 
 #include "base/auto_reset.h"
 #include "base/functional/callback.h"
+#include "base/notreached.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
@@ -23,6 +26,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
@@ -631,6 +635,43 @@ void OmniboxPopupViewFullWebUI::OnBlur() {
 void OmniboxPopupViewFullWebUI::ClearSavedSelectionForFocusChange() {
   saved_selection_for_focus_change_ = gfx::Range::InvalidRange();
   saved_show_full_url_for_focus_change_ = false;
+}
+
+bool OmniboxPopupViewFullWebUI::HandleCutCopyPasteCommand(int command_id) {
+  if (!IsPopupHandlerReady() || !controller()->edit_model()->has_focus()) {
+    return false;
+  }
+  // Drop the command if the user has left this window.
+  OmniboxPopupHost* host = popup_host();
+  if (!host || !host->IsBrowserOrPopupActive()) {
+    return false;
+  }
+  // The omnibox hosted in the location bar is reached through the browser
+  // window's focus.
+  // TODO(crbug.com/593492701): Remove this method once the omnibox is always
+  // hosted in the location bar.
+  if (omnibox::ShouldHostUnboundedOmniboxInLocationBar()) {
+    return false;
+  }
+  OmniboxPopupWebUIBaseContent* content = host->GetWebUIContent();
+  content::WebContents* web_contents =
+      content ? content->GetWrappedWebContents() : nullptr;
+  if (!web_contents) {
+    return false;
+  }
+  switch (command_id) {
+    case IDC_CUT:
+      web_contents->Cut();
+      return true;
+    case IDC_COPY:
+      web_contents->Copy();
+      return true;
+    case IDC_PASTE:
+      web_contents->Paste();
+      return true;
+    default:
+      NOTREACHED();
+  }
 }
 
 bool OmniboxPopupViewFullWebUI::RequestWebUIContextMenu(
