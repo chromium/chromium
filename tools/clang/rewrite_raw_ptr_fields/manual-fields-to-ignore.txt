@@ -201,7 +201,6 @@ base::internal::BasicMovableAutoLock::lock_
 base::MemoryMappedFile::bytes_
 base::PersistentMemoryAllocator::mem_base_
 blink::GCInfoTable::table_
-cc::(anonymous namespace)::BitmapRasterBufferImpl::pixels_
 # TODO(bartekn): This one has a malloc() path, consider rewriting after all.
 disk_cache::MappedFile::buffer_
 network::MojoToNetPendingBuffer::buffer_
@@ -239,9 +238,6 @@ base::sequence_manager::internal::WorkQueue::TaskPusher::work_queue_
 cc::(anonymous namespace)::DependentIterator::current_node_
 cc::(anonymous namespace)::DependentIterator::graph_
 cc::(anonymous namespace)::DependentIterator::task_
-cc::LayerListIterator::current_layer_
-cc::ListContainerHelper::CharAllocator::last_list_
-cc::ListContainerHelper::PositionInCharAllocator::item_iterator
 cc::ListContainerHelper::PositionInCharAllocator::ptr_to_container
 cc::PaintOpBuffer::Iterator::buffer_
 cc::PaintOpBuffer::Iterator::ptr_
@@ -249,10 +245,9 @@ cc::PaintOpBuffer::OffsetIterator::buffer_
 cc::PaintOpBuffer::OffsetIterator::offsets_
 cc::PaintOpBuffer::OffsetIterator::ptr_
 cc::PaintOpBuffer::PlaybackFoldingIterator::current_op_
-cc::PlaybackParams::image_provider
 cc::ResourcePool::InUsePoolResource::resource_
-cc::TilingCoverageIterator::current_tile_;
-cc::TilingCoverageIterator::tiling_;
+cc::TilingCoverageIterator::current_tile_
+cc::TilingCoverageIterator::tiling_
 cc::TilingSetEvictionQueue::EvictionRectIterator::tilings_
 cc::TilingSetRasterQueueAll::OnePriorityRectIterator::tiling_
 cc::TilingSetRasterQueueAll::OnePriorityRectIterator::tiling_data_
@@ -272,7 +267,6 @@ tracing::(anonymous namespace)::LazyLegacyEventInitializer::track_event_
 url::StdStringCanonOutput::str_
 base::Pickle::header_
 base::internal::TimerBase::task_destruction_detector_
-cc::TilingSetRasterQueueAll::tiling_set_
 site_engagement::SiteEngagementScore::clock_
 site_engagement::SiteEngagementScore::settings_map_
 extensions::LazyContextTaskQueue::ContextInfo::render_process_host
@@ -307,16 +301,10 @@ prefs::DictionaryValueUpdate::value_
 # Hammering down visible nails in stack samples. Thought to hurt renderer
 # performance unacceptably.
 # See https://crrev.com/c/5271003 and https://crbug.com/549165467
-cc::EffectTreeLayerListIterator::layer_tree_impl_
-cc::EffectTreeLayerListIterator::effect_tree_
-cc::HeadsUpDisplayLayerImpl::placeholder_quad_
 cc::TilingSetCoverageIterator::tilings_
 cc::PrioritizedTile::tile_
 cc::PrioritizedTile::source_tiling_
-cc::FrameData::render_surface_list
 cc::PropertyTree::property_trees_
-cc::FrameData::will_draw_layers
-cc::LayerTreeImpl::render_surface_list_
 viz::(anonymous namespace)::BspTreePerfTest::base_list_
 
 #######
@@ -378,7 +366,6 @@ cc::PictureLayerTilingSet::StateSinceLastTilePriorityUpdate::AutoClear::state_to
 cc::Tile::CreateInfo::tiling
 cc::Tile::tile_manager_
 cc::Tile::tiling_
-cc::OcclusionTracker::StackObject::target
 safe_browsing::ConnectorDataPipeGetter::InternalMemoryMappedFile::data_
 ScreenshotArea::window
 ExtensionSettingsOverriddenDialog::Params::icon
@@ -486,7 +473,7 @@ mojo::internal::MultiplexRouter::InterfaceEndpoint::router_
 # crrev.com/c/5553525
 cc::PlaybackImageProvider::cache_
 # crrev.com/c/5552926
-cc::(anonymous namespace)::OopPixelTest::RasterOptions::image_cache
+cc::(anonymous namespace)::GpuRasterPixelTest::RasterOptions::image_cache
 cc::ImageController::cache_
 cc::LayerTreeHostImpl::ImageDecodeCacheHolder::image_decode_cache_ptr_
 blink::FakeWebGraphicsContext3DProvider::image_decode_cache_

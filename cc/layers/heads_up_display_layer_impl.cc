@@ -15,7 +15,6 @@
 
 #include "base/containers/span.h"
 #include "base/logging.h"
-#include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"

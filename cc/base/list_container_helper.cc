@@ -14,7 +14,6 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/memory/aligned_memory.h"
-#include "base/memory/raw_ptr_exclusion.h"
 
 namespace {
 const size_t kDefaultNumElementTypesToReserve = 32;
