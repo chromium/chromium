@@ -225,7 +225,6 @@ MagicStackCardIntent CardIntentForModuleType(
   raw_ptr<AppStoreBundleService, DanglingUntriaged> _appStoreBundleService;
   raw_ptr<AuthenticationService, DanglingUntriaged> _authService;
   raw_ptr<PrefService, DanglingUntriaged> _prefService;
-  raw_ptr<PrefService, DanglingUntriaged> _localState;
   // The latest module ranking returned from the SegmentationService.
   NSArray<NSNumber*>* _magicStackOrderFromSegmentation;
   // The latest raw module scores returned from the SegmentationService when
@@ -269,7 +268,6 @@ MagicStackCardIntent CardIntentForModuleType(
                    shoppingService:(commerce::ShoppingService*)shoppingService
                        authService:(AuthenticationService*)authenticationService
                        prefService:(PrefService*)prefService
-                        localState:(PrefService*)localState
                    moduleMediators:(NSArray*)moduleMediators
                        tipsManager:(TipsManagerIOS*)tipsManager
                 templateURLService:(TemplateURLService*)templateURLService
@@ -285,7 +283,6 @@ MagicStackCardIntent CardIntentForModuleType(
     _appStoreBundleService = appStoreBundleService;
     _authService = authenticationService;
     _prefService = prefService;
-    _localState = localState;
     _ephemeralCardToShow = ContentSuggestionsModuleType::kInvalid;
     _templateURLService = templateURLService;
     _bookmarkModel = bookmarkModel;
@@ -939,14 +936,11 @@ MagicStackCardIntent CardIntentForModuleType(
       segmentation_platform::kTabResumptionFreshness,
       segmentation_platform::processing::ProcessedValue::FromFloat(
           tabResumptionFreshnessImpressionCount));
-  // TODO(crbug.com/398880309): This pref is deprecated and will always have its
-  // default value - remove its usage here.
-  int parcelTrackingFreshnessImpressionCount = _localState->GetInteger(
-      prefs::kIosMagicStackSegmentationParcelTrackingImpressionsSinceFreshness);
+  // TODO(crbug.com/398880309): Parcel tracking is deprecated; keep passing -1
+  // until `kParcelTrackingFreshness` is removed from the segmentation model.
   inputContext->metadata_args.emplace(
       segmentation_platform::kParcelTrackingFreshness,
-      segmentation_platform::processing::ProcessedValue::FromFloat(
-          parcelTrackingFreshnessImpressionCount));
+      segmentation_platform::processing::ProcessedValue::FromFloat(-1));
   int shopCardFreshnessImpressionCount = _prefService->GetInteger(
       prefs::kIosMagicStackSegmentationShopCardImpressionsSinceFreshness);
   inputContext->metadata_args.emplace(
@@ -964,7 +958,6 @@ MagicStackCardIntent CardIntentForModuleType(
   // Ignores tab resumption freshness since local tab always logs a freshness
   // signal for Start.
   BOOL hasNoFreshnessSignal = shortcutsFreshnessImpressionCount != 0 &&
-                              parcelTrackingFreshnessImpressionCount != 0 &&
                               levelUpFreshnessImpressionCount != 0;
   hasNoFreshnessSignal =
       hasNoFreshnessSignal && safetyCheckFreshnessImpressionCount != 0;

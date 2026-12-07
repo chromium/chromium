@@ -54,7 +54,6 @@ class HomeBackgroundCustomizationService;
                    shoppingService:(commerce::ShoppingService*)shoppingService
                        authService:(AuthenticationService*)authenticationService
                        prefService:(PrefService*)prefService
-                        localState:(PrefService*)localState
                    moduleMediators:(NSArray*)moduleMediators
                        tipsManager:(TipsManagerIOS*)tipsManager
                 templateURLService:(TemplateURLService*)templateURLService

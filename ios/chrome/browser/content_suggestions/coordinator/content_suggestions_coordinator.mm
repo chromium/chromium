@@ -529,7 +529,6 @@ using segmentation_platform::TipIdentifier;
                                          GetForProfile(profile)
                          authService:self.authService
                          prefService:prefs
-                          localState:GetApplicationContext()->GetLocalState()
                      moduleMediators:moduleMediators
                          tipsManager:TipsManagerIOSFactory::GetForProfile(
                                          profile)

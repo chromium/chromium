@@ -475,11 +475,6 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterTimePref(prefs::kLastRecordedActiveDay, base::Time());
   registry->RegisterIntegerPref(prefs::kLastRecordedActiveDaysInPast28Days, -1);
 
-  // Deprecated 02/2025.
-  registry->RegisterIntegerPref(
-      prefs::kIosMagicStackSegmentationParcelTrackingImpressionsSinceFreshness,
-      -1);
-
   registry->RegisterBooleanPref(prefs::kMigrateWidgetsPrefs, false);
 
   registry->RegisterTimePref(prefs::kLensOverlayLastPresented, base::Time());
@@ -962,10 +957,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 void MigrateObsoleteLocalStatePrefs(PrefService* prefs) {
   // This function is not allowed to block.
   base::ScopedDisallowBlocking disallow_blocking;
-
-  // Added 02/2025.
-  prefs->ClearPref(
-      prefs::kIosMagicStackSegmentationParcelTrackingImpressionsSinceFreshness);
 
   // Added 01/2026.
   prefs->ClearPref(kMagicStackSafetyCheckNotificationsShown);

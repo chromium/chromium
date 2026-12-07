@@ -517,7 +517,6 @@ class MagicStackRankingModelTest : public PlatformTest {
                                            GetForProfile(GetProfile())
                            authService:authenticationService
                            prefService:GetProfile()->GetPrefs()
-                            localState:GetLocalState()
                        moduleMediators:@[
                          _shortcutsMediator,
                          _setUpListMediator,
@@ -607,7 +606,6 @@ class MagicStackRankingModelTest : public PlatformTest {
                            authService:AuthenticationServiceFactory::
                                            GetForProfile(GetProfile())
                            prefService:GetProfile()->GetPrefs()
-                            localState:GetLocalState()
                        moduleMediators:@[
                          _shortcutsMediator,
                          _setUpListMediator,
@@ -907,7 +905,6 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleRanking) {
                          authService:AuthenticationServiceFactory::
                                          GetForProfile(GetProfile())
                          prefService:GetProfile()->GetPrefs()
-                          localState:GetLocalState()
                      moduleMediators:@[
                        _shortcutsMediator,
                        _setUpListMediator,
@@ -964,7 +961,6 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleRankingOptedOut) {
                          authService:AuthenticationServiceFactory::
                                          GetForProfile(GetProfile())
                          prefService:GetProfile()->GetPrefs()
-                          localState:GetLocalState()
                      moduleMediators:@[
                        _shortcutsMediator,
                        _setUpListMediator,
@@ -1021,7 +1017,6 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleRemovalOnOptOut) {
                          authService:AuthenticationServiceFactory::
                                          GetForProfile(GetProfile())
                          prefService:GetProfile()->GetPrefs()
-                          localState:GetLocalState()
                      moduleMediators:@[
                        _shortcutsMediator,
                        _setUpListMediator,
@@ -1091,7 +1086,6 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleInsertionOnOptIn) {
                          authService:AuthenticationServiceFactory::
                                          GetForProfile(GetProfile())
                          prefService:GetProfile()->GetPrefs()
-                          localState:GetLocalState()
                      moduleMediators:@[
                        _shortcutsMediator,
                        _setUpListMediator,
@@ -1155,7 +1149,6 @@ TEST_F(MagicStackRankingModelTest,
                          authService:AuthenticationServiceFactory::
                                          GetForProfile(GetProfile())
                          prefService:GetProfile()->GetPrefs()
-                          localState:GetLocalState()
                      moduleMediators:@[
                        _shortcutsMediator,
                        _setUpListMediator,

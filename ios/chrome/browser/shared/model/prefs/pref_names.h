@@ -307,12 +307,6 @@ inline constexpr char kIOSLastKnownNTPWebStateIndex[] =
 inline constexpr char kIosMagicStackSegmentationMVTImpressionsSinceFreshness[] =
     "ios.magic_stack_segmentation.most_visited_sites_freshness";
 
-// Integer representing the number of impressions of the Parcel Tracking module
-// since a freshness signal.
-inline constexpr char
-    kIosMagicStackSegmentationParcelTrackingImpressionsSinceFreshness[] =
-        "ios.magic_stack_segmentation.parcel_tracking_freshness";
-
 // Integer representing the number of impressions of the ShopCard module
 // since a freshness signal.
 inline constexpr char

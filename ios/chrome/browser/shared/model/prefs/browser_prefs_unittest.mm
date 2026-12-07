@@ -75,31 +75,6 @@ TEST_F(BrowserPrefsTest, RenameCustomLinksAiModeTileIndexProfilePref) {
             test_value);
 }
 
-// [2] Local-state pref migrations and cleanup (triggered by
-// `MigrateObsoleteLocalStatePrefs()`).
-
-TEST_F(BrowserPrefsTest, CleanupObsoleteLocalStatePrefs) {
-  local_state()->SetInteger(
-      prefs::kIosMagicStackSegmentationParcelTrackingImpressionsSinceFreshness,
-      4);
-
-  ASSERT_FALSE(
-      local_state()
-          ->FindPreference(
-              prefs::
-                  kIosMagicStackSegmentationParcelTrackingImpressionsSinceFreshness)
-          ->IsDefaultValue());
-
-  MigrateObsoleteLocalStatePrefs(local_state());
-
-  EXPECT_TRUE(
-      local_state()
-          ->FindPreference(
-              prefs::
-                  kIosMagicStackSegmentationParcelTrackingImpressionsSinceFreshness)
-          ->IsDefaultValue());
-}
-
 TEST_F(BrowserPrefsTest, RegisterPersonalContextPrefs) {
   EXPECT_NE(profile_prefs()->FindPreference(
                 personal_context::prefs::
