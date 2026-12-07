@@ -2,10 +2,12 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/apple/compile_entitlements.gni")
 import("//build/config/apple/arch.gni")
 import("//build/config/apple/symbols.gni")
 import("//build/config/c++/c++.gni")
 import("//build/config/mac/mac_sdk.gni")
+import("//build/config/mac/memory_tagging.gni")
 import("//build/config/sysroot.gni")
 import("//build/toolchain/rbe.gni")
 import("//build/toolchain/siso.gni")
@@ -121,5 +123,36 @@ if (use_system_xcode && current_toolchain == host_toolchain) {
     if (use_system_xcode) {
       public_deps = [ ":sdk_inputs($host_toolchain)" ]
     }
+  }
+}
+
+if (is_mac && mac_adhoc_codesign_mte_entitlements) {
+  compile_entitlements("mte_entitlements_plist") {
+    visibility = [ ":mte_entitlements" ]
+    entitlements_templates = [ "entitlements_mte.plist" ]
+    if (mac_memory_tagging_soft_mode) {
+      entitlements_templates += [ "entitlements_mte_soft_mode.plist" ]
+    }
+    output_name = "$target_gen_dir/mte-entitlements.plist"
+  }
+
+  config("mte_entitlements_config") {
+    visibility = [ ":mte_entitlements" ]
+    _entitlements_files = get_target_outputs(":mte_entitlements_plist")
+    inputs = _entitlements_files
+    ldflags = [ "-Wcrl,entitlements," +
+                rebase_path(_entitlements_files[0], root_build_dir) ]
+  }
+}
+
+# Adds ad-hoc MTE entitlements at link time when enabled (a no-op otherwise).
+# Must be depended on directly by executable targets (never shared_library,
+# loadable_module, or private deps of a source_set). Bundles signed post-link
+# (for example via sign_chrome.py) should merge entitlements_mte.plist into
+# their own signing entitlements instead.
+group("mte_entitlements") {
+  if (is_mac && mac_adhoc_codesign_mte_entitlements) {
+    public_deps = [ ":mte_entitlements_plist" ]
+    public_configs = [ ":mte_entitlements_config" ]
   }
 }

@@ -87,6 +87,15 @@ LINKER_DRIVER_COMPILER_ARG_PREFIX = '-Wcrl,driver,'
 #
 # -Wcrl,tocname,<tocname>
 #    Output TOC for solink.
+#
+# -Wcrl,codesignpath,<codesign_path>
+#    Sets the path to codesign to run with -Wcrl,entitlements, in which case
+#    `xcrun` is not used to invoke it.
+#
+# -Wcrl,entitlements,<entitlements_path>
+#    After linking and stripping, ad-hoc codesigns the linker output with the
+#    given entitlements plist on macOS hosts so LC_CODE_SIGNATURE carries both
+#    XML and DER entitlement blobs.
 
 
 class LinkerDriver(object):
@@ -109,6 +118,7 @@ class LinkerDriver(object):
             ('installnametoolpath,', self.set_install_name_tool_path),
             ('dsymutilpath,', self.set_dsymutil_path),
             ('strippath,', self.set_strip_path),
+            ('codesignpath,', self.set_codesign_path),
             ('otoolpath,', self.set_otool_path),
             ('nmpath,', self.set_nm_path),
         ]
@@ -122,6 +132,7 @@ class LinkerDriver(object):
             ('dsym,', self.run_dsymutil),
             ('unstripped,', self.run_save_unstripped),
             ('strip,', self.run_strip),
+            ('entitlements,', self.run_codesign_entitlements),
             ('tocname,', self.output_toc),
         ]
 
@@ -132,6 +143,8 @@ class LinkerDriver(object):
         self._install_name_tool_cmd = ['xcrun', 'install_name_tool']
         self._dsymutil_cmd = ['xcrun', 'dsymutil']
         self._strip_cmd = ['xcrun', 'strip']
+        self._codesign_cmd = ['xcrun', 'codesign']
+        self._custom_codesign_cmd = False
 
         # The linker output file, lazily computed in self._get_linker_output().
         self._linker_output = None
@@ -218,7 +231,8 @@ class LinkerDriver(object):
         except:
             # If a linker driver action failed, remove all the outputs to make
             # the build step atomic.
-            map(_remove_path, linker_driver_outputs)
+            for output in linker_driver_outputs:
+                _remove_path(output)
 
             # Re-report the original failure.
             raise
@@ -458,6 +472,53 @@ class LinkerDriver(object):
             strip_path: string, The path to the strip binary to run
         """
         self._strip_cmd = [strip_path]
+
+    def set_codesign_path(self, codesign_path):
+        """Linker driver pre-action for -Wcrl,codesignpath,<codesign_path>.
+
+        Sets the invocation command for codesign, which allows the caller to
+        specify an alternate codesign tool. This pre-action is always processed
+        before run_codesign_entitlements.
+
+        Args:
+            codesign_path: string, The path to the codesign binary to run.
+        """
+        if not codesign_path:
+            raise ValueError('Unspecified codesign path')
+        self._codesign_cmd = [codesign_path]
+        self._custom_codesign_cmd = True
+
+    def run_codesign_entitlements(self, entitlements_path):
+        """Linker driver action for -Wcrl,entitlements,<entitlements_path>.
+
+        Ad-hoc codesigns the linker output with the specified entitlements plist
+        after linking and stripping.
+
+        Args:
+            entitlements_path: string, Path to the entitlements plist file.
+
+        Returns:
+            list of string, Build step outputs.
+        """
+        if not entitlements_path:
+            raise ValueError('Unspecified entitlements file')
+        if sys.platform != 'darwin' and not self._custom_codesign_cmd:
+            sys.stderr.write(
+                'Note: skipping ad-hoc codesign with entitlements on %s.\n'
+                % sys.platform
+            )
+            return []
+        command = list(self._codesign_cmd) + [
+            '--force',
+            '--sign',
+            '-',
+            '--timestamp=none',
+            '--entitlements',
+            entitlements_path,
+            self._get_linker_output(),
+        ]
+        subprocess.check_call(command)
+        return []
 
     def set_otool_path(self, otool_path):
         """Linker driver pre-action for -Wcrl,otoolpath,<otool_path>.

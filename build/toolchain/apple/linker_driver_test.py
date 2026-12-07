@@ -280,5 +280,195 @@ class LinkerDriverNoDsymTest(unittest.TestCase):
                 driver.run()
 
 
+class LinkerDriverEntitlementsTest(unittest.TestCase):
+    def test_entitlements_runs_after_strip_on_darwin(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,strip,-x',
+                '-Wcrl,entitlements,mte.plist',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with mock.patch.object(sys, 'platform', 'darwin'):
+            with mock.patch('subprocess.check_call') as mock_check_call:
+                driver.run()
+
+        self.assertEqual(
+            [call[0][0] for call in mock_check_call.call_args_list],
+            [
+                ['clang++', 'main.o', '-o', 'prog'],
+                ['xcrun', 'strip', '-x', 'prog'],
+                [
+                    'xcrun',
+                    'codesign',
+                    '--force',
+                    '--sign',
+                    '-',
+                    '--timestamp=none',
+                    '--entitlements',
+                    'mte.plist',
+                    'prog',
+                ],
+            ],
+        )
+
+    def test_codesignpath_overrides_default_command(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,codesignpath,/usr/bin/codesign',
+                '-Wcrl,entitlements,mte.plist',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with mock.patch.object(sys, 'platform', 'linux'):
+            with mock.patch('subprocess.check_call') as mock_check_call:
+                driver.run()
+
+        self.assertEqual(
+            [call[0][0] for call in mock_check_call.call_args_list],
+            [
+                ['clang++', 'main.o', '-o', 'prog'],
+                [
+                    '/usr/bin/codesign',
+                    '--force',
+                    '--sign',
+                    '-',
+                    '--timestamp=none',
+                    '--entitlements',
+                    'mte.plist',
+                    'prog',
+                ],
+            ],
+        )
+
+    def test_codesignpath_after_entitlements_flag(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,entitlements,mte.plist',
+                '-Wcrl,codesignpath,/custom/codesign',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with mock.patch.object(sys, 'platform', 'linux'):
+            with mock.patch('subprocess.check_call') as mock_check_call:
+                driver.run()
+
+        self.assertEqual(
+            [call[0][0] for call in mock_check_call.call_args_list],
+            [
+                ['clang++', 'main.o', '-o', 'prog'],
+                [
+                    '/custom/codesign',
+                    '--force',
+                    '--sign',
+                    '-',
+                    '--timestamp=none',
+                    '--entitlements',
+                    'mte.plist',
+                    'prog',
+                ],
+            ],
+        )
+
+    def test_entitlements_skipped_on_non_darwin(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,entitlements,mte.plist',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with mock.patch.object(sys, 'platform', 'linux'):
+            with mock.patch('subprocess.check_call') as mock_check_call:
+                driver.run()
+
+        self.assertEqual(mock_check_call.call_count, 1)
+
+    def test_entitlements_requires_path(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,entitlements,',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with mock.patch('subprocess.check_call'):
+            with self.assertRaises(ValueError):
+                driver.run()
+
+    def test_codesignpath_requires_path(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,codesignpath,',
+                '-Wcrl,entitlements,mte.plist',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with mock.patch('subprocess.check_call'):
+            with self.assertRaises(ValueError):
+                driver.run()
+
+    def test_duplicate_entitlements_raises(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,entitlements,a.plist',
+                '-Wcrl,entitlements,b.plist',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with self.assertRaises(AssertionError):
+            driver.run()
+
+    def test_entitlements_failure_removes_output(self):
+        driver = linker_driver.LinkerDriver(
+            [
+                'linker_driver.py',
+                '-Wcrl,driver,clang++',
+                '-Wcrl,entitlements,mte.plist',
+                'main.o',
+                '-o',
+                'prog',
+            ]
+        )
+        with mock.patch.object(sys, 'platform', 'darwin'):
+            with mock.patch(
+                'subprocess.check_call',
+                side_effect=[None, RuntimeError('codesign failed')],
+            ):
+                with mock.patch.object(
+                    linker_driver, '_remove_path'
+                ) as mock_remove_path:
+                    with self.assertRaises(RuntimeError):
+                        driver.run()
+
+        mock_remove_path.assert_called_once_with('prog')
+
+
 if __name__ == '__main__':
     unittest.main()

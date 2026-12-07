@@ -1,0 +1,53 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/chrome_build.gni")
+import("//build_overrides/build.gni")
+
+_default_mac_mte = false
+if (build_with_chromium) {
+  import("//base/allocator/partition_allocator/partition_alloc.gni")
+  _default_mac_mte = target_os == "mac" && use_full_mte
+}
+
+declare_args() {
+  # Enable hardware memory tagging (MTE) on supported arm64 macOS hardware via
+  # the com.apple.security.hardened-process.checked-allocations entitlement.
+  # Applies to browser, non-renderer helper, and test executables. To also tag
+  # PartitionAlloc memory, set enable_apple_mte = true and enable the
+  # PartitionAllocMemoryTagging feature.
+  mac_enable_memory_tagging = _default_mac_mte
+
+  # Also include MTE entitlements on the macOS renderer helper process (consumed
+  # by //chrome/BUILD.gn). Left off unless opted in explicitly or via
+  # use_full_mte, since renderer MTE carries a measurable performance cost.
+  mac_enable_renderer_memory_tagging = _default_mac_mte
+
+  # Controls whether macOS hardware memory tagging uses soft mode (generates a
+  # crash report on tag check faults without terminating the process), intended
+  # for staged crash-reporting experiments.
+  mac_memory_tagging_soft_mode = false
+}
+
+declare_args() {
+  # Ad-hoc codesign arm64 macOS executables with MTE entitlements at link time
+  # when building on a macOS host. Ad-hoc signing removes the linker-signed
+  # flag, which conflicts with official release signing (sign_chrome.py runs
+  # codesign without --force). Specialized official builds that do not run
+  # sign_chrome.py (such as perf benchmarks) may override this to true.
+  mac_adhoc_codesign_mte_entitlements =
+      mac_enable_memory_tagging && is_mac && host_os == "mac" &&
+      current_cpu == "arm64" && (!is_official_build || !is_chrome_branded)
+}
+
+if (current_toolchain == default_toolchain) {
+  assert(!mac_memory_tagging_soft_mode || mac_enable_memory_tagging,
+         "mac_memory_tagging_soft_mode requires mac_enable_memory_tagging")
+  assert(
+      !mac_enable_renderer_memory_tagging || mac_enable_memory_tagging,
+      "mac_enable_renderer_memory_tagging requires mac_enable_memory_tagging")
+  assert(
+      !mac_adhoc_codesign_mte_entitlements || mac_enable_memory_tagging,
+      "mac_adhoc_codesign_mte_entitlements requires mac_enable_memory_tagging")
+}
