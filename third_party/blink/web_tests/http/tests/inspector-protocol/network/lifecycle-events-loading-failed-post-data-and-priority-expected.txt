@@ -1,0 +1,64 @@
+Tests the content of Network.loadingFailed for a blocked request, a canceled request and a CORS failure, of Network.requestWillBeSent for a POST request with and without maxPostDataSize, and of Network.resourceChangedPriority.
+--- request that Network.setBlockedURLs blocks
+events: requestWillBeSent > loadingFailed
+request: GET hello-world.html?blocked-by-inspector, type: Fetch
+loadingFailed.type: Fetch
+loadingFailed.errorText: ""
+loadingFailed.canceled: false
+loadingFailed.blockedReason: inspector
+loadingFailed.corsErrorStatus: undefined
+--- canceled request
+events: requestWillBeSent > loadingFailed
+request: GET resource.php?wait=5000&canceled, type: Fetch
+loadingFailed.type: Fetch
+loadingFailed.errorText: "net::ERR_ABORTED"
+loadingFailed.canceled: true
+loadingFailed.blockedReason: undefined
+loadingFailed.corsErrorStatus: undefined
+--- script with a 404 response
+events: requestWillBeSent > responseReceived > loadingFailed
+request: GET 404.pl?failures, type: Script
+loadingFailed.type: Script
+loadingFailed.errorText: "net::ERR_ABORTED"
+loadingFailed.canceled: true
+loadingFailed.blockedReason: undefined
+loadingFailed.corsErrorStatus: undefined
+--- CORS failure
+events: requestWillBeSent > loadingFailed
+request: GET hello-world.html?cors-failure, type: Fetch
+loadingFailed.type: Fetch
+loadingFailed.errorText: "net::ERR_FAILED"
+loadingFailed.canceled: false
+loadingFailed.blockedReason: undefined
+loadingFailed.corsErrorStatus: {"corsError":"MissingAllowOriginHeader","failedParameter":""}
+--- request that the content security policy blocks
+events: requestWillBeSent > loadingFailed
+request: GET abe.png?blocked-by-csp, type: Image
+loadingFailed.type: Image
+loadingFailed.errorText: ""
+loadingFailed.canceled: false
+loadingFailed.blockedReason: csp
+loadingFailed.corsErrorStatus: undefined
+--- POST request
+method: POST
+hasPostData: true
+postData: post body
+postDataEntries: ["post body"]
+Content-Type: text/plain
+--- POST request with a body over maxPostDataSize
+method: POST
+hasPostData: true
+postData: undefined
+postDataEntries: []
+Content-Type: text/plain
+--- POST request with a body of maxPostDataSize
+method: POST
+hasPostData: true
+postData: post body
+postDataEntries: ["post body"]
+Content-Type: text/plain
+--- priority change
+initialPriority: Low
+resourceChangedPriority events: 1
+newPriority: High, timestamp: true
+
