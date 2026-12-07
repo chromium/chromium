@@ -4,16 +4,23 @@
 
 #include "ash/public/cpp/views_text_services_context_menu_ash.h"
 
+#include <stddef.h>
+
+#include <memory>
+#include <optional>
+#include <utility>
+
 #include "ash/public/cpp/clipboard_history_controller.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "chromeos/ui/clipboard_history/clipboard_history_submenu_model.h"
 #include "chromeos/ui/clipboard_history/clipboard_history_types.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/menu_source_utils.h"
+#include "ui/menus/simple_menu_model.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/touch_selection/touch_editing_controller.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/controls/views_text_services_context_menu_base.h"
 
 namespace ash {
 

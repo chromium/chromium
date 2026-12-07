@@ -7,6 +7,7 @@
 #include "ash/constants/ash_switches.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/run_loop.h"
 #include "ui/display/screen.h"
 #include "ui/display/tablet_state.h"
 

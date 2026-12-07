@@ -6,10 +6,9 @@
 
 #include "ash/constants/ash_switches.h"
 #include "base/command_line.h"
-#include "ui/display/display.h"
 #include "ui/events/devices/device_data_manager.h"
+#include "ui/events/devices/input_device.h"
 #include "ui/events/devices/touchscreen_device.h"
-#include "ui/gfx/geometry/point.h"
 
 namespace ash {
 namespace stylus_utils {

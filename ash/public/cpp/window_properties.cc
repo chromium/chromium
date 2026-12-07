@@ -4,15 +4,23 @@
 
 #include "ash/public/cpp/window_properties.h"
 
+#include <stdint.h>
+
+#include <string>
+
+#include "ash/public/cpp/arc_game_controls_flag.h"
+#include "ash/public/cpp/arc_resize_lock_type.h"
+#include "ash/public/cpp/ash_public_export.h"
 #include "ash/public/cpp/resize_shadow_type.h"
 #include "ash/public/cpp/shelf_types.h"
 #include "ash/public/cpp/window_backdrop.h"
-#include "chromeos/ui/base/chromeos_ui_constants.h"
+#include "base/memory/weak_ptr.h"
 #include "chromeos/ui/base/window_state_type.h"
-#include "chromeos/ui/frame/immersive/immersive_fullscreen_controller.h"
 #include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/window.h"
-#include "ui/wm/core/window_properties.h"
+#include "ui/base/class_property.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 
 DEFINE_EXPORTED_UI_CLASS_PROPERTY_TYPE(ASH_PUBLIC_EXPORT, SkRegion*)
 DEFINE_EXPORTED_UI_CLASS_PROPERTY_TYPE(ASH_PUBLIC_EXPORT,

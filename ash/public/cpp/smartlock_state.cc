@@ -4,6 +4,8 @@
 
 #include "ash/public/cpp/smartlock_state.h"
 
+#include <ostream>
+
 namespace ash {
 
 std::ostream& operator<<(std::ostream& stream, const SmartLockState& state) {

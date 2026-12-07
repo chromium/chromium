@@ -5,6 +5,9 @@
 #include "ash/public/cpp/window_backdrop.h"
 
 #include "ash/public/cpp/window_properties.h"
+#include "base/check.h"
+#include "base/observer_list.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
 
 namespace ash {
