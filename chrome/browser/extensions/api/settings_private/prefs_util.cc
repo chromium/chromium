@@ -1334,21 +1334,25 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
       settings_api::PrefType::kNumber;
 
   // AI settings.
-  (*s_allowlist)[optimization_guide::prefs::GetSettingEnabledPrefName(
-      optimization_guide::UserVisibleFeatureKey::kCompose)] =
+  (*s_allowlist)[std::string(
+      optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::kCompose))] =
       settings_api::PrefType::kNumber;
-  (*s_allowlist)[optimization_guide::prefs::GetSettingEnabledPrefName(
-      optimization_guide::UserVisibleFeatureKey::kWallpaperSearch)] =
+  (*s_allowlist)[std::string(
+      optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::kWallpaperSearch))] =
       settings_api::PrefType::kNumber;
-  (*s_allowlist)[optimization_guide::prefs::GetSettingEnabledPrefName(
-      optimization_guide::UserVisibleFeatureKey::kPasswordChangeSubmission)] =
-      settings_api::PrefType::kNumber;
+  (*s_allowlist)[std::string(
+      optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::
+              kPasswordChangeSubmission))] = settings_api::PrefType::kNumber;
   (*s_allowlist)[contextual_tasks::kContextualTasksShareOpenTabsEveryThread] =
       settings_api::PrefType::kBoolean;
   (*s_allowlist)[contextual_tasks::kContextualTasksSiteExclusions] =
       settings_api::PrefType::kDictionary;
-  (*s_allowlist)[optimization_guide::prefs::GetSettingEnabledPrefName(
-      optimization_guide::UserVisibleFeatureKey::kContextualCueing)] =
+  (*s_allowlist)[std::string(
+      optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::kContextualCueing))] =
       settings_api::PrefType::kNumber;
 
   (*s_allowlist)[skills::prefs::kChromeSkillsEnabled] =

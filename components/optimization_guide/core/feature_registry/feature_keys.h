@@ -8,7 +8,7 @@
 #include <array>
 #include <optional>
 #include <ostream>
-#include <string>
+#include <string_view>
 
 #include "base/component_export.h"
 #include "base/notreached.h"
@@ -280,9 +280,9 @@ enum class FeatureOptInState {
 };
 
 // Returns the name of the pref that stores the user's setting opt-in state for
-// the given `feature`.
+// the given `feature`. The returned view refers to a string literal.
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
-std::string GetSettingEnabledPrefName(UserVisibleFeatureKey feature);
+std::string_view GetSettingEnabledPrefName(UserVisibleFeatureKey feature);
 
 // Registers the setting opt-in state prefs.
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)

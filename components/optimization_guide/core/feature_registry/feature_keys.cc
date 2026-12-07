@@ -4,6 +4,8 @@
 
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
 
+#include <string_view>
+
 #include "base/notreached.h"
 #include "components/prefs/pref_registry_simple.h"
 
@@ -11,7 +13,7 @@ namespace optimization_guide::prefs {
 
 // TODO(b/354704993): Move this to the SettingsUiMetadata.
 // Pref that contains user opt-in state for different features.
-std::string GetSettingEnabledPrefName(UserVisibleFeatureKey feature) {
+std::string_view GetSettingEnabledPrefName(UserVisibleFeatureKey feature) {
   switch (feature) {
     case UserVisibleFeatureKey::kCompose:
       return "optimization_guide.compose_setting_state";
