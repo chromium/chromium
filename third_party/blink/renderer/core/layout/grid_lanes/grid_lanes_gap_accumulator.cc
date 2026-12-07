@@ -195,9 +195,15 @@ void EnsureCrossGapsOrdered(Vector<CrossGap>& gaps,
 }
 
 // Stably merges two ordered cross-gap streams.
-Vector<CrossGap> MergeCrossGaps(const Vector<CrossGap>& first,
-                                const Vector<CrossGap>& second,
+Vector<CrossGap> MergeCrossGaps(Vector<CrossGap>&& first,
+                                Vector<CrossGap>&& second,
                                 GridTrackSizingDirection direction) {
+  if (first.empty()) {
+    return std::move(second);
+  }
+  if (second.empty()) {
+    return std::move(first);
+  }
   Vector<CrossGap> merged;
   merged.ReserveInitialCapacity(first.size() + second.size());
   std::ranges::merge(first, second, std::back_inserter(merged),
@@ -548,11 +554,12 @@ Vector<CrossGap> GridLanesGapAccumulator::BuildArtificialCrossGaps(
     }
     return boundaries;
   };
-  const auto start_boundaries = build_spanner_boundaries(spanner_starts);
-  const auto end_boundaries = build_spanner_boundaries(spanner_ends);
+  auto start_boundaries = build_spanner_boundaries(spanner_starts);
+  auto end_boundaries = build_spanner_boundaries(spanner_ends);
   return MergeCrossGaps(
-      item_boundaries,
-      MergeCrossGaps(start_boundaries, end_boundaries, cross_direction),
+      std::move(item_boundaries),
+      MergeCrossGaps(std::move(start_boundaries), std::move(end_boundaries),
+                     cross_direction),
       cross_direction);
 }
 
