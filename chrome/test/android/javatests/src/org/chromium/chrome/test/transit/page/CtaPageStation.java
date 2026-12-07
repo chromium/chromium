@@ -201,14 +201,14 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
         return expectTabStrip().openTabSearchOverlay();
     }
 
-    /** Opens the Tab Search overlay via keyboard shortcut (Alt+Shift+A). */
+    /** Opens the Tab Search overlay via keyboard shortcut (Ctrl+Shift+A). */
     public TabSearchOverlayFacility<CtaPageStation> openTabSearchOverlayViaShortcut() {
         assert ChromeFeatureList.sTabSearchForDesktop.isEnabled();
         return runOnUiThreadTo(
                         () -> {
                             ChromeTabbedActivity activity = getActivity();
                             long now = SystemClock.uptimeMillis();
-                            int metaState = KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON;
+                            int metaState = KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON;
                             activity.dispatchKeyEvent(
                                     new KeyEvent(
                                             now,

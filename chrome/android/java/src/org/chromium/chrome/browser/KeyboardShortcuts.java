@@ -516,16 +516,12 @@ public class KeyboardShortcuts {
                     new KeyCombo(KeyEvent.KEYCODE_BUTTON_B, NO_MODIFIER),
                 });
 
-        // Tab search start anchored side UI is opened with Ctrl+Shift+A or Alt+Shift+A.
+        // Tab search start anchored side UI is opened with Ctrl+Shift+A.
         new KeyboardShortcutDefinition(
                 KeyboardShortcutsSemanticMeaning.TAB_SEARCH_SIDE_UI,
                 new KeyCombo(KeyEvent.KEYCODE_A, (KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON)),
                 R.string.keyboard_shortcut_tab_search,
-                R.string.keyboard_shortcut_tab_group_header,
-                new KeyCombo[] {
-                    new KeyCombo(
-                            KeyEvent.KEYCODE_A, (KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON)),
-                });
+                R.string.keyboard_shortcut_tab_group_header);
         new KeyboardShortcutDefinition(
                 KeyboardShortcutsSemanticMeaning.TOGGLE_VERTICAL_TABS_COLLAPSE,
                 new KeyCombo(KeyEvent.KEYCODE_L, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON));

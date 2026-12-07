@@ -381,16 +381,8 @@ public class KeyboardShortcutsTest {
     @SmallTest
     @Features.DisableFeatures({ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP})
     public void testTabSearchSideUI_disabled() {
-        // Primary shortcut: Ctrl+Shift+A
         assertTrue(
                 keyDown(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON, true));
-        verify(mMenuOrKeyboardActionController, times(1))
-                .onMenuOrKeyboardAction(/* id= */ eq(R.id.tab_search), /* fromMenu= */ eq(false));
-
-        // Alternate shortcut: Alt+Shift+A
-        clearInvocations(mMenuOrKeyboardActionController);
-        assertTrue(
-                keyDown(KeyEvent.KEYCODE_A, KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON, true));
         verify(mMenuOrKeyboardActionController, times(1))
                 .onMenuOrKeyboardAction(/* id= */ eq(R.id.tab_search), /* fromMenu= */ eq(false));
     }
@@ -399,17 +391,8 @@ public class KeyboardShortcutsTest {
     @SmallTest
     @Features.EnableFeatures({ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP})
     public void testTabSearchSideUI_enabled() {
-        // Primary shortcut: Ctrl+Shift+A
         assertTrue(
                 keyDown(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON, true));
-        verify(mMenuOrKeyboardActionController, times(1))
-                .onMenuOrKeyboardAction(
-                        /* id= */ eq(R.id.tab_search_side_ui), /* fromMenu= */ eq(false));
-
-        // Alternate shortcut: Alt+Shift+A
-        clearInvocations(mMenuOrKeyboardActionController);
-        assertTrue(
-                keyDown(KeyEvent.KEYCODE_A, KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON, true));
         verify(mMenuOrKeyboardActionController, times(1))
                 .onMenuOrKeyboardAction(
                         /* id= */ eq(R.id.tab_search_side_ui), /* fromMenu= */ eq(false));
