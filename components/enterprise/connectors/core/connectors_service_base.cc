@@ -162,6 +162,19 @@ ConnectorsServiceBase::GetNetworkRequestAnalysisSettings(
           GetUrlToMatch(tab_url), request_url),
       AnalysisConnector::NETWORK_REQUEST);
 }
+
+bool ConnectorsServiceBase::CanTabTriggerNetworkRequestAnalysis(
+    const GURL& tab_url) {
+  return ConnectorsEnabled() &&
+         !IsURLExemptFromAnalysis(tab_url,
+                                  AnalysisConnector::NETWORK_REQUEST) &&
+         GetDmToken(
+             AnalysisConnectorScopePref(AnalysisConnector::NETWORK_REQUEST))
+             .has_value() &&
+         connectors_manager_base_->CanTabTriggerNetworkRequestAnalysis(
+             GetUrlToMatch(tab_url));
+}
+
 #endif  // !BUILDFLAG(IS_IOS)
 
 std::optional<AnalysisSettings>

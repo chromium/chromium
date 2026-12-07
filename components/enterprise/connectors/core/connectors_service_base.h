@@ -95,6 +95,13 @@ class ConnectorsServiceBase {
   std::optional<AnalysisSettings> GetNetworkRequestAnalysisSettings(
       const GURL& tab_url,
       const GURL& request_url);
+
+  // Returns whether the "OnNetworkRequestEnterpriseConnector" policy can
+  // trigger a scan for `tab_url` based on its current value. This returns false
+  // if Connectors are disabled, if `tab_url` is exempt from analysis, if the
+  // policy doesn't match `tab_url`, or if there is no DM token to use for the
+  // scope of the policy.
+  bool CanTabTriggerNetworkRequestAnalysis(const GURL& tab_url);
 #endif  // !BUILDFLAG(IS_IOS)
 
   virtual std::optional<std::string> GetBrowserDmToken() const = 0;

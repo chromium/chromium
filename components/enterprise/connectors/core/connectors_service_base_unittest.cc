@@ -262,6 +262,8 @@ TEST_F(ConnectorsServiceBaseNetworkRequestDisabledTest, FeatureDisabled) {
 
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://bar.org")));
+  EXPECT_FALSE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
 }
 
 using ConnectorsServiceBaseNetworkRequestEnabledTest =
@@ -275,6 +277,8 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, ConnectorsDisabled) {
 
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://bar.org")));
+  EXPECT_FALSE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
 }
 
 TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, NoPolicy) {
@@ -282,6 +286,8 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, NoPolicy) {
 
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://bar.org")));
+  EXPECT_FALSE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
 }
 
 TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest,
@@ -293,6 +299,8 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest,
 
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://bar.org")));
+  EXPECT_FALSE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
 }
 
 TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, MachinePolicy) {
@@ -309,6 +317,11 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, MachinePolicy) {
   EXPECT_EQ(1u, settings->tags.size());
   EXPECT_EQ(1u, settings->tags.count("dlp"));
   EXPECT_EQ(BlockUntilVerdict::kNoBlock, settings->block_until_verdict);
+
+  EXPECT_TRUE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://foo.com/page")));
+  EXPECT_FALSE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://bar.org/upload")));
 }
 
 TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, ProfilePolicy) {
@@ -325,6 +338,11 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, ProfilePolicy) {
   EXPECT_EQ(1u, settings->tags.size());
   EXPECT_EQ(1u, settings->tags.count("dlp"));
   EXPECT_EQ(BlockUntilVerdict::kNoBlock, settings->block_until_verdict);
+
+  EXPECT_TRUE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://foo.com/page")));
+  EXPECT_FALSE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://bar.org/upload")));
 }
 
 TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, NoMatchingRule) {
@@ -335,14 +353,20 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, NoMatchingRule) {
   // Tab URL mismatch.
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("https://nonmatching.com"), GURL("https://bar.org")));
+  EXPECT_FALSE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://nonmatching.com")));
 
   // Request URL mismatch.
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("https://foo.com"), GURL("https://nonmatching.org")));
+  EXPECT_TRUE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("https://foo.com")));
 
   // The tab and request URLs are not interchangeable.
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("https://bar.org"), GURL("https://foo.com")));
+  EXPECT_FALSE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("https://bar.org")));
 }
 
 TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, ExemptTabUrl) {
@@ -354,6 +378,11 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, ExemptTabUrl) {
       GURL("https://any.com"), GURL("https://bar.org")));
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("chrome://settings"), GURL("https://bar.org")));
+
+  EXPECT_TRUE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("https://any.com")));
+  EXPECT_FALSE(
+      service().CanTabTriggerNetworkRequestAnalysis(GURL("chrome://settings")));
 }
 
 TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, InnerTabUrl) {
@@ -367,12 +396,20 @@ TEST_F(ConnectorsServiceBaseNetworkRequestEnabledTest, InnerTabUrl) {
   EXPECT_TRUE(service().GetNetworkRequestAnalysisSettings(
       GURL("filesystem:https://foo.com/temporary/file.txt"),
       GURL("https://bar.org")));
+  EXPECT_TRUE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("blob:https://foo.com/0123-4567")));
+  EXPECT_TRUE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("filesystem:https://foo.com/temporary/file.txt")));
 
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("blob:https://nonmatching.com/0123-4567"), GURL("https://bar.org")));
   EXPECT_FALSE(service().GetNetworkRequestAnalysisSettings(
       GURL("filesystem:https://nonmatching.com/temporary/file.txt"),
       GURL("https://bar.org")));
+  EXPECT_FALSE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("blob:https://nonmatching.com/0123-4567")));
+  EXPECT_FALSE(service().CanTabTriggerNetworkRequestAnalysis(
+      GURL("filesystem:https://nonmatching.com/temporary/file.txt")));
 }
 #endif  // !BUILDFLAG(IS_IOS)
 
