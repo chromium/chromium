@@ -109,6 +109,14 @@ size_t DecoderBufferAdapter::data_size() const {
   return buffer_->size();
 }
 
+base::span<const uint8_t> DecoderBufferAdapter::data_span() const {
+  return base::span(*buffer_);
+}
+
+base::span<uint8_t> DecoderBufferAdapter::writable_span() {
+  return buffer_->writable_span();
+}
+
 const CastDecryptConfig* DecoderBufferAdapter::decrypt_config() const {
   return decrypt_config_.get();
 }

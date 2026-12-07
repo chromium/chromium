@@ -56,6 +56,7 @@ cast_source_set("unittests") {
     "decoder/cast_audio_decoder_unittest.cc",
     "pipeline/audio_video_pipeline_impl_unittest.cc",
     "pipeline/backend_decryptor_unittest.cc",
+    "pipeline/decrypt_util_unittest.cc",
     "pipeline/media_pipeline_impl_unittest.cc",
   ]
 

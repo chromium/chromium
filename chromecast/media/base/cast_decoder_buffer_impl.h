@@ -5,6 +5,11 @@
 #ifndef CHROMECAST_MEDIA_BASE_CAST_DECODER_BUFFER_IMPL_H_
 #define CHROMECAST_MEDIA_BASE_CAST_DECODER_BUFFER_IMPL_H_
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include "base/containers/heap_array.h"
+#include "base/containers/span.h"
 #include "base/time/time.h"
 #include "chromecast/media/api/decoder_buffer_base.h"
 
@@ -29,6 +34,8 @@ class CastDecoderBufferImpl : public DecoderBufferBase {
   const uint8_t* data() const override;
   uint8_t* writable_data() const override;
   size_t data_size() const override;
+  base::span<const uint8_t> data_span() const override;
+  base::span<uint8_t> writable_span() override;
   const CastDecryptConfig* decrypt_config() const override;
   bool end_of_stream() const override;
   bool is_key_frame() const override;
@@ -39,8 +46,8 @@ class CastDecoderBufferImpl : public DecoderBufferBase {
   ~CastDecoderBufferImpl() override;
 
   const StreamId stream_id_;
-  const size_t size_;
-  const std::unique_ptr<uint8_t[]> data_;
+  const bool end_of_stream_ = false;
+  base::HeapArray<uint8_t> data_;
   base::TimeDelta timestamp_;
 };
 

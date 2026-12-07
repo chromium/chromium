@@ -4,6 +4,7 @@
 
 #include "chromecast/media/cma/backend/proxy/proxy_call_translator.h"
 
+#include <array>
 #include <memory>
 
 #include "base/compiler_specific.h"
@@ -201,9 +202,7 @@ TEST_F(ProxyCallTranslatorTest, TestExternalSetVolume) {
 TEST_F(ProxyCallTranslatorTest, TestExternalPushBuffer) {
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(3, StreamId::kPrimary));
-  buffer->writable_data()[0] = 1;
-  UNSAFE_TODO(buffer->writable_data()[1]) = 2;
-  UNSAFE_TODO(buffer->writable_data()[2]) = 3;
+  buffer->writable_span().copy_from(std::to_array<uint8_t>({1, 2, 3}));
   EXPECT_EQ(translator_.PushBuffer(buffer, 1),
             CmaBackend::BufferStatus::kBufferSuccess);
 

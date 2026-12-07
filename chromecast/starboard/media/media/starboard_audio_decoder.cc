@@ -217,13 +217,7 @@ BufferStatus StarboardAudioDecoder::PushBuffer(CastDecoderBuffer* buffer) {
     }
   }
 
-  // SAFETY: This is not safe, but is necessary since the CastDecoderBuffer API
-  // only exposes its data as a pointer + size.
-  //
-  // TODO(crbug.com/323610278): once CMA is deprecated, we will not need this
-  // class.
-  auto buffer_span = UNSAFE_BUFFERS(
-      base::span<const uint8_t>(buffer->data(), buffer->data_size()));
+  base::span<const uint8_t> buffer_span = buffer->data_span();
   base::HeapArray<uint8_t> data_copy;
 
   if (audio_sample_info_->codec == kStarboardAudioCodecPcm) {

@@ -47,6 +47,7 @@ test("cast_media_unittests") {
   sources = [
     "audio/cast_audio_manager_unittest.cc",
     "audio/cast_audio_output_stream_unittest.cc",
+    "base/cast_decoder_buffer_impl_unittest.cc",
     "base/slew_volume_unittest.cc",
     "base/supported_codec_profile_levels_memo_unittest.cc",
     "cdm/chromecast_init_data_unittest.cc",

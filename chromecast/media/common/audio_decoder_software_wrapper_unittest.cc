@@ -51,6 +51,8 @@ class TestDecoderBuffer : public DecoderBufferBase {
   void set_timestamp(base::TimeDelta timestamp) override {}
   const uint8_t* data() const override { return nullptr; }
   uint8_t* writable_data() const override { return nullptr; }
+  base::span<const uint8_t> data_span() const override { return {}; }
+  base::span<uint8_t> writable_span() override { return {}; }
   size_t data_size() const override { return 0; }
   const CastDecryptConfig* decrypt_config() const override { return nullptr; }
   bool end_of_stream() const override { return false; }

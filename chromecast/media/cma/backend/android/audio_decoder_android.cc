@@ -487,14 +487,14 @@ void AudioDecoderAndroid::OnBufferDecoded(
             base::NotFatalUntil::M163);
       const int playout_channel =
           backend_->AudioChannel() == AudioChannel::kLeft ? 0 : 1;
+      const size_t channel_size = decoded->data_size() / config_.channel_number;
+      base::span<uint8_t> decoded_span = decoded->writable_span();
+      base::span<const uint8_t> playout_span =
+          decoded_span.subspan(playout_channel * channel_size, channel_size);
       for (int c = 0; c < config_.channel_number; ++c) {
         if (c != playout_channel) {
-          const size_t channel_size =
-              decoded->data_size() / config_.channel_number;
-          UNSAFE_TODO(std::memcpy(
-              decoded->writable_data() + c * channel_size,
-              decoded->writable_data() + playout_channel * channel_size,
-              channel_size));
+          decoded_span.subspan(c * channel_size, channel_size)
+              .copy_from_nonoverlapping(playout_span);
         }
       }
     }
@@ -526,10 +526,7 @@ void AudioDecoderAndroid::OnBufferDecoded(
             pool_);
     buffer->set_timestamp(base::TimeDelta());
     const size_t channel_data_size = input_frames * sizeof(float);
-    // TODO(crbug.com/567978202): Spanify `CastDecoderBuffer` and
-    // `DecoderBufferBase`.
-    base::span<const uint8_t> decoded_data =
-        UNSAFE_TODO(base::span(decoded->data(), decoded->data_size()));
+    base::span<const uint8_t> decoded_data = decoded->data_span();
     for (int c = 0; c < config_.channel_number; ++c) {
       buffer->planar_channel(c).copy_from_nonoverlapping(
           decoded_data.take_first(channel_data_size));
@@ -632,15 +629,18 @@ void AudioDecoderAndroid::PushRateShifted() {
   CHECK_GE(possible_output_frames, rate_info->output_frames,
            base::NotFatalUntil::M163);
 
-  int channel_data_size = out_frames * sizeof(float);
+  size_t channel_data_size = out_frames * sizeof(float);
   scoped_refptr<DecoderBufferBase> output_buffer(
       new DecoderBufferAdapter(base::MakeRefCounted<::media::DecoderBuffer>(
           channel_data_size * config_.channel_number)));
+  base::span<uint8_t> output_span = output_buffer->writable_span();
   for (int c = 0; c < config_.channel_number; ++c) {
-    UNSAFE_TODO(memcpy(output_buffer->writable_data() + c * channel_data_size,
-                       rate_shifter_output_->channel(c).data(),
-                       channel_data_size));
+    output_span.take_first(channel_data_size)
+        .copy_from_nonoverlapping(base::as_byte_span(
+            base::allow_nonunique_obj, rate_shifter_output_->channel(c).first(
+                                           static_cast<size_t>(out_frames))));
   }
+  CHECK(output_span.empty());
   pending_output_frames_ = out_frames;
   sink_->WritePcm(output_buffer);
 

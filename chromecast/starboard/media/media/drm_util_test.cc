@@ -258,6 +258,7 @@ class FakeCastDecoderBuffer : public CastDecoderBuffer {
   StreamId stream_id() const override { return kPrimary; }
   int64_t timestamp() const override { return 0; }
   const uint8_t* data() const override { return data_.data(); }
+  base::span<const uint8_t> data_span() const override { return data_; }
   size_t data_size() const override { return data_.size(); }
   const CastDecryptConfig* decrypt_config() const override {
     return decrypt_config_.get();

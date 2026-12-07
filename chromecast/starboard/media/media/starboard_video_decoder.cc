@@ -274,14 +274,8 @@ BufferStatus StarboardVideoDecoder::PushBuffer(CastDecoderBuffer* buffer) {
 
   DCHECK(video_sample_info_);
 
-  // SAFETY: This is not safe, but is necessary since the CastDecoderBuffer API
-  // only exposes its data as a pointer + size.
-  //
-  // TODO(crbug.com/323610278): once CMA is deprecated, we will not need this
-  // class.
   base::HeapArray<uint8_t> data_copy =
-      base::HeapArray<uint8_t>::CopiedFrom(UNSAFE_BUFFERS(
-          base::span<const uint8_t>(buffer->data(), buffer->data_size())));
+      base::HeapArray<uint8_t>::CopiedFrom(buffer->data_span());
 
   StarboardSampleInfo sample = {};
   sample.type = kStarboardMediaTypeVideo;
@@ -324,12 +318,11 @@ void StarboardVideoDecoder::SetDelegate(Delegate* delegate) {
 
 void StarboardVideoDecoder::CheckForInBandResolutionChange(
     const CastDecoderBuffer& buffer) {
-  if (buffer.end_of_stream() || !buffer.data() || buffer.data_size() == 0 ||
+  if (buffer.end_of_stream() || buffer.data_span().empty() ||
       buffer.decrypt_config()) {
     return;
   }
-  // SAFETY: CastDecoderBuffer provides buffer.data() and verified data_size().
-  auto data = UNSAFE_BUFFERS(base::span(buffer.data(), buffer.data_size()));
+  base::span<const uint8_t> data = buffer.data_span();
   if (config_.codec == kCodecH264) {
     ::media::H264Parser parser;
     parser.SetStream(data.first(std::min<size_t>(data.size(), 1024)));

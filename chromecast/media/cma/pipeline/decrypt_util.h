@@ -29,6 +29,8 @@ class DecoderBufferClear : public DecoderBufferBase {
   const uint8_t* data() const override;
   uint8_t* writable_data() const override;
   size_t data_size() const override;
+  base::span<const uint8_t> data_span() const override;
+  base::span<uint8_t> writable_span() override;
   const CastDecryptConfig* decrypt_config() const override;
   bool end_of_stream() const override;
   bool is_key_frame() const override;

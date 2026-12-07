@@ -57,7 +57,7 @@ class DecoderBufferExternalMemory
       : buffer_(std::move(buffer)) {}
 
   const base::span<const uint8_t> Span() const override {
-    return UNSAFE_TODO({buffer_->data(), buffer_->data_size()});
+    return buffer_->data_span();
   }
 
  private:

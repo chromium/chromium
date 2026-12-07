@@ -4,7 +4,7 @@
 
 #include "chromecast/media/cma/base/decoder_buffer_adapter.h"
 
-#include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "chromecast/public/media/cast_decrypt_config.h"
 #include "media/base/decoder_buffer.h"
@@ -38,8 +38,7 @@ TEST(DecoderBufferAdapterTest, Default) {
 
   EXPECT_EQ(kPrimary, buffer_adapter->stream_id());
   EXPECT_EQ(kBufferTimestampUs, buffer_adapter->timestamp());
-  EXPECT_EQ(0, UNSAFE_TODO(memcmp(buffer_adapter->data(), kBufferData,
-                                  kBufferDataSize)));
+  EXPECT_EQ(buffer_adapter->data_span(), base::span(kBufferData));
   EXPECT_EQ(kBufferDataSize, buffer_adapter->data_size());
   EXPECT_EQ(nullptr, buffer_adapter->decrypt_config());
   EXPECT_FALSE(buffer_adapter->end_of_stream());
@@ -64,16 +63,13 @@ TEST(DecoderBufferAdapterTest, Timestamp) {
 TEST(DecoderBufferAdapterTest, Data) {
   scoped_refptr<DecoderBufferAdapter> buffer_adapter(
       new DecoderBufferAdapter(MakeDecoderBuffer()));
-  EXPECT_EQ(0, UNSAFE_TODO(memcmp(buffer_adapter->data(), kBufferData,
-                                  kBufferDataSize)));
+  EXPECT_EQ(buffer_adapter->data_span(), base::span(kBufferData));
   EXPECT_EQ(kBufferDataSize, buffer_adapter->data_size());
 
   const uint8_t kTestBufferData[] = "world";
   const size_t kTestBufferDataSize = std::size(kTestBufferData);
-  UNSAFE_TODO(memcpy(buffer_adapter->writable_data(), kTestBufferData,
-                     kTestBufferDataSize));
-  EXPECT_EQ(0, UNSAFE_TODO(memcmp(buffer_adapter->data(), kTestBufferData,
-                                  kTestBufferDataSize)));
+  buffer_adapter->writable_span().copy_from(kTestBufferData);
+  EXPECT_EQ(buffer_adapter->data_span(), base::span(kTestBufferData));
   EXPECT_EQ(kTestBufferDataSize, buffer_adapter->data_size());
 }
 
@@ -164,8 +160,7 @@ TEST(DecoderBufferAdapterTest, RejectInvalidDecryptConfig) {
 
   // Make a buffer that is too small for these subsamples
   scoped_refptr<::media::DecoderBuffer> buffer =
-      ::media::DecoderBuffer::CopyFrom(
-          UNSAFE_BUFFERS(base::span<const uint8_t>(kBufferData, 5u)));
+      ::media::DecoderBuffer::CopyFrom(base::span(kBufferData).first(5u));
 
   std::unique_ptr<::media::DecryptConfig> decrypt_config =
       ::media::DecryptConfig::CreateCencConfig("key-id", kIv, subsamples);

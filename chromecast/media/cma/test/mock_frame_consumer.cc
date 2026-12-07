@@ -83,9 +83,7 @@ void MockFrameConsumer::OnNewFrame(
   EXPECT_EQ(buffer->end_of_stream(), ref_buffer->end_of_stream());
   if (!ref_buffer->end_of_stream()) {
     EXPECT_EQ(buffer->timestamp(), ref_buffer->timestamp());
-    ASSERT_EQ(buffer->data_size(), ref_buffer->data_size());
-    for (size_t k = 0; k < ref_buffer->data_size(); k++)
-      UNSAFE_TODO(EXPECT_EQ(buffer->data()[k], ref_buffer->data()[k]));
+    EXPECT_EQ(buffer->data_span(), ref_buffer->data_span());
   }
 
   bool delayed = delayed_task_pattern_[pattern_idx_];

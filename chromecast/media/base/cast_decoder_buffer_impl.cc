@@ -8,15 +8,13 @@ namespace chromecast {
 namespace media {
 
 CastDecoderBufferImpl::CastDecoderBufferImpl(size_t size, StreamId stream_id)
-    : stream_id_(stream_id),
-      size_(size),
-      data_(std::make_unique<uint8_t[]>(size_)) {}
+    : stream_id_(stream_id), data_(base::HeapArray<uint8_t>::WithSize(size)) {}
 
 CastDecoderBufferImpl::CastDecoderBufferImpl(size_t size)
     : CastDecoderBufferImpl(size, kPrimary) {}
 
 CastDecoderBufferImpl::CastDecoderBufferImpl(StreamId stream_id)
-    : stream_id_(stream_id), size_(0), data_(nullptr) {}
+    : stream_id_(stream_id), end_of_stream_(true) {}
 
 CastDecoderBufferImpl::~CastDecoderBufferImpl() = default;
 
@@ -47,17 +45,27 @@ void CastDecoderBufferImpl::set_timestamp(base::TimeDelta timestamp) {
 
 const uint8_t* CastDecoderBufferImpl::data() const {
   CHECK(!end_of_stream(), base::NotFatalUntil::M163);
-  return data_.get();
+  return data_.data();
 }
 
 uint8_t* CastDecoderBufferImpl::writable_data() const {
   CHECK(!end_of_stream(), base::NotFatalUntil::M163);
-  return data_.get();
+  return const_cast<uint8_t*>(data_.data());
 }
 
 size_t CastDecoderBufferImpl::data_size() const {
   CHECK(!end_of_stream(), base::NotFatalUntil::M163);
-  return size_;
+  return data_.size();
+}
+
+base::span<const uint8_t> CastDecoderBufferImpl::data_span() const {
+  CHECK(!end_of_stream(), base::NotFatalUntil::M163);
+  return data_.as_span();
+}
+
+base::span<uint8_t> CastDecoderBufferImpl::writable_span() {
+  CHECK(!end_of_stream(), base::NotFatalUntil::M163);
+  return data_.as_span();
 }
 
 const CastDecryptConfig* CastDecoderBufferImpl::decrypt_config() const {
@@ -65,7 +73,7 @@ const CastDecryptConfig* CastDecoderBufferImpl::decrypt_config() const {
 }
 
 bool CastDecoderBufferImpl::end_of_stream() const {
-  return data_ == nullptr;
+  return end_of_stream_;
 }
 
 bool CastDecoderBufferImpl::is_key_frame() const {

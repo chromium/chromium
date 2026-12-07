@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "base/containers/span.h"
 #include "stream_id.h"
 
 namespace chromecast {
@@ -40,6 +41,9 @@ class CastDecoderBuffer {
 
   // Returns the size of the frame in bytes.
   virtual size_t data_size() const = 0;
+
+  // Returns a read-only span over the frame data buffer.
+  virtual base::span<const uint8_t> data_span() const = 0;
 
   // Returns the decrypt configuration.
   // Returns nullptr if and only if the buffer is unencrypted.

@@ -742,9 +742,7 @@ TEST_F(StarboardVideoDecoderTest, InBandH264SpsUpdatesResolution) {
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kSpsBuffer)));
-  // SAFETY: In unit test, buffer has sufficient size for constant test array.
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kSpsBuffer))
-                     .copy_from(base::span(kSpsBuffer)));
+  buffer->writable_span().copy_from(kSpsBuffer);
 
   // Pushing this buffer containing in-band SPS must notify delegate of (320,
   // 240).
@@ -796,9 +794,7 @@ TEST_F(StarboardVideoDecoderTest, InBandVp9UpdatesResolution) {
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kVp9KeyframeBuffer)));
-  // SAFETY: In unit test, buffer has sufficient size for constant test array.
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kVp9KeyframeBuffer))
-                     .copy_from(base::span(kVp9KeyframeBuffer)));
+  buffer->writable_span().copy_from(kVp9KeyframeBuffer);
 
   // Pushing this buffer containing in-band VP9 keyframe header must notify
   // delegate of (320, 240).
@@ -839,9 +835,7 @@ TEST_F(StarboardVideoDecoderTest, InBandVp8UpdatesResolution) {
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kVp8KeyframeBuffer)));
-  // SAFETY: In unit test, buffer has sufficient size for constant test array.
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kVp8KeyframeBuffer))
-                     .copy_from(base::span(kVp8KeyframeBuffer)));
+  buffer->writable_span().copy_from(kVp8KeyframeBuffer);
 
   // Pushing this buffer containing in-band VP8 keyframe header must notify
   // delegate of (320, 240).
@@ -877,15 +871,11 @@ TEST_F(StarboardVideoDecoderTest, InBandResolutionChangeIsIdempotent) {
 
   scoped_refptr<CastDecoderBufferImpl> buffer1(
       new CastDecoderBufferImpl(sizeof(kVp8KeyframeBuffer)));
-  UNSAFE_BUFFERS(
-      base::span(buffer1->writable_data(), sizeof(kVp8KeyframeBuffer))
-          .copy_from(base::span(kVp8KeyframeBuffer)));
+  buffer1->writable_span().copy_from(kVp8KeyframeBuffer);
 
   scoped_refptr<CastDecoderBufferImpl> buffer2(
       new CastDecoderBufferImpl(sizeof(kVp8KeyframeBuffer)));
-  UNSAFE_BUFFERS(
-      base::span(buffer2->writable_data(), sizeof(kVp8KeyframeBuffer))
-          .copy_from(base::span(kVp8KeyframeBuffer)));
+  buffer2->writable_span().copy_from(kVp8KeyframeBuffer);
 
   // Delegate must only be notified ONCE when resolution does not change.
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
@@ -972,8 +962,7 @@ TEST_F(StarboardVideoDecoderTest, InBandTruncatedVp8BufferDoesNotCrash) {
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kTruncatedBuffer)));
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kTruncatedBuffer))
-                     .copy_from(base::span(kTruncatedBuffer)));
+  buffer->writable_span().copy_from(kTruncatedBuffer);
 
   // Initial SetConfig resolution is reported on the first buffer, but truncated
   // VP8 header does not trigger any new resolution change.
@@ -1021,9 +1010,7 @@ TEST_F(StarboardVideoDecoderTest, InBandVp8InterframeDoesNotChangeResolution) {
   };
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kVp8InterframeBuffer)));
-  UNSAFE_BUFFERS(
-      base::span(buffer->writable_data(), sizeof(kVp8InterframeBuffer))
-          .copy_from(base::span(kVp8InterframeBuffer)));
+  buffer->writable_span().copy_from(kVp8InterframeBuffer);
 
   // Interframe should NOT trigger any resolution change.
   EXPECT_CALL(delegate, OnVideoResolutionChanged).Times(0);
@@ -1064,8 +1051,7 @@ TEST_F(StarboardVideoDecoderTest, InBandH264NonSpsDoesNotChangeResolution) {
   constexpr uint8_t kNonSpsNalu[] = {0x00, 0x00, 0x00, 0x01, 0x01, 0xff, 0xff};
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kNonSpsNalu)));
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kNonSpsNalu))
-                     .copy_from(base::span(kNonSpsNalu)));
+  buffer->writable_span().copy_from(kNonSpsNalu);
 
   // Non-SPS NALU should NOT trigger any resolution change.
   EXPECT_CALL(delegate, OnVideoResolutionChanged).Times(0);
@@ -1104,8 +1090,7 @@ TEST_F(StarboardVideoDecoderTest, InBandTruncatedH264BufferDoesNotCrash) {
   constexpr uint8_t kTruncatedH264[] = {0x00, 0x00};
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kTruncatedH264)));
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kTruncatedH264))
-                     .copy_from(base::span(kTruncatedH264)));
+  buffer->writable_span().copy_from(kTruncatedH264);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged).Times(0);
   EXPECT_EQ(decoder.PushBuffer(buffer.get()),
@@ -1142,8 +1127,7 @@ TEST_F(StarboardVideoDecoderTest, InBandTruncatedVp9BufferDoesNotCrash) {
   constexpr uint8_t kTruncatedVp9[] = {0x82};
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kTruncatedVp9)));
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kTruncatedVp9))
-                     .copy_from(base::span(kTruncatedVp9)));
+  buffer->writable_span().copy_from(kTruncatedVp9);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged).Times(0);
   EXPECT_EQ(decoder.PushBuffer(buffer.get()),
@@ -1176,9 +1160,7 @@ TEST_F(StarboardVideoDecoderTest, InBandVp8ScaleCodeAppliesMultiplier) {
   };
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kVp8ScaledKeyframeBuffer)));
-  UNSAFE_BUFFERS(
-      base::span(buffer->writable_data(), sizeof(kVp8ScaledKeyframeBuffer))
-          .copy_from(base::span(kVp8ScaledKeyframeBuffer)));
+  buffer->writable_span().copy_from(kVp8ScaledKeyframeBuffer);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(400)),
@@ -1212,8 +1194,7 @@ TEST_F(StarboardVideoDecoderTest, InBandMultiStepResolutionSwitching) {
   };
   scoped_refptr<CastDecoderBufferImpl> buffer1(
       new CastDecoderBufferImpl(sizeof(kFrame320x240)));
-  UNSAFE_BUFFERS(base::span(buffer1->writable_data(), sizeof(kFrame320x240))
-                     .copy_from(base::span(kFrame320x240)));
+  buffer1->writable_span().copy_from(kFrame320x240);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(320)),
@@ -1230,8 +1211,7 @@ TEST_F(StarboardVideoDecoderTest, InBandMultiStepResolutionSwitching) {
   };
   scoped_refptr<CastDecoderBufferImpl> buffer2(
       new CastDecoderBufferImpl(sizeof(kFrame640x480)));
-  UNSAFE_BUFFERS(base::span(buffer2->writable_data(), sizeof(kFrame640x480))
-                     .copy_from(base::span(kFrame640x480)));
+  buffer2->writable_span().copy_from(kFrame640x480);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(640)),
@@ -1326,9 +1306,7 @@ TEST_F(StarboardVideoDecoderTest,
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(superframe.size()));
-  // SAFETY: In unit test, buffer was allocated with exactly superframe.size().
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), superframe.size())
-                     .copy_from(base::span(superframe)));
+  buffer->writable_span().copy_from(superframe);
 
   // The resolution from the second frame must still be reported.
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
@@ -1362,10 +1340,7 @@ TEST_F(StarboardVideoDecoderTest, ReinitializationRestoresContainerResolution) {
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kVp9Keyframe320x240)));
-  // SAFETY: In unit test, buffer has sufficient size for constant test array.
-  UNSAFE_BUFFERS(
-      base::span(buffer->writable_data(), sizeof(kVp9Keyframe320x240))
-          .copy_from(base::span(kVp9Keyframe320x240)));
+  buffer->writable_span().copy_from(kVp9Keyframe320x240);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(320)),
@@ -1410,10 +1385,7 @@ TEST_F(StarboardVideoDecoderTest,
   // Push buffer BEFORE decoder.Initialize() has been called (player is null).
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kVp9Keyframe320x240)));
-  // SAFETY: In unit test, buffer has sufficient size for constant test array.
-  UNSAFE_BUFFERS(
-      base::span(buffer->writable_data(), sizeof(kVp9Keyframe320x240))
-          .copy_from(base::span(kVp9Keyframe320x240)));
+  buffer->writable_span().copy_from(kVp9Keyframe320x240);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(320)),
@@ -1596,8 +1568,7 @@ TEST_F(StarboardVideoDecoderTest,
       BuildVp9KeyframeHeader(320, 240, 320, 240);
   scoped_refptr<CastDecoderBufferImpl> kf_buffer(
       new CastDecoderBufferImpl(keyframe.size()));
-  UNSAFE_BUFFERS(base::span(kf_buffer->writable_data(), keyframe.size())
-                     .copy_from(base::span(keyframe)));
+  kf_buffer->writable_span().copy_from(keyframe);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(320)),
@@ -1650,8 +1621,7 @@ TEST_F(StarboardVideoDecoderTest,
       BuildVp9KeyframeHeader(320, 240, 640, 480);
   scoped_refptr<CastDecoderBufferImpl> kf_buffer(
       new CastDecoderBufferImpl(keyframe.size()));
-  UNSAFE_BUFFERS(base::span(kf_buffer->writable_data(), keyframe.size())
-                     .copy_from(base::span(keyframe)));
+  kf_buffer->writable_span().copy_from(keyframe);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(640)),
@@ -1673,9 +1643,7 @@ TEST_F(StarboardVideoDecoderTest,
   constexpr uint8_t kShowExistingSlot0[] = {0x88};
   scoped_refptr<CastDecoderBufferImpl> sef_buffer(
       new CastDecoderBufferImpl(sizeof(kShowExistingSlot0)));
-  UNSAFE_BUFFERS(
-      base::span(sef_buffer->writable_data(), sizeof(kShowExistingSlot0))
-          .copy_from(base::span(kShowExistingSlot0)));
+  sef_buffer->writable_span().copy_from(kShowExistingSlot0);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged).Times(0);
   EXPECT_EQ(decoder.PushBuffer(sef_buffer.get()),
@@ -1685,8 +1653,7 @@ TEST_F(StarboardVideoDecoderTest,
       BuildVp9InterframeHeader(480, 360, 480, 360);
   scoped_refptr<CastDecoderBufferImpl> inter_buffer(
       new CastDecoderBufferImpl(interframe.size()));
-  UNSAFE_BUFFERS(base::span(inter_buffer->writable_data(), interframe.size())
-                     .copy_from(base::span(interframe)));
+  inter_buffer->writable_span().copy_from(interframe);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged).Times(0);
   EXPECT_EQ(decoder.PushBuffer(inter_buffer.get()),
@@ -1761,8 +1728,7 @@ TEST_F(StarboardVideoDecoderTest,
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kMultiSpsBuffer)));
-  UNSAFE_BUFFERS(base::span(buffer->writable_data(), sizeof(kMultiSpsBuffer))
-                     .copy_from(base::span(kMultiSpsBuffer)));
+  buffer->writable_span().copy_from(kMultiSpsBuffer);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(320)),
@@ -1813,9 +1779,7 @@ TEST_F(StarboardVideoDecoderTest,
 
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kSliceWithEmbeddedSpsBytes)));
-  UNSAFE_BUFFERS(
-      base::span(buffer->writable_data(), sizeof(kSliceWithEmbeddedSpsBytes))
-          .copy_from(base::span(kSliceWithEmbeddedSpsBytes)));
+  buffer->writable_span().copy_from(kSliceWithEmbeddedSpsBytes);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged).Times(0);
   EXPECT_EQ(decoder.PushBuffer(buffer.get()),
@@ -1846,9 +1810,7 @@ TEST_F(StarboardVideoDecoderTest,
       BuildVp9KeyframeHeader(320, 240, 640, 480, /*show_frame=*/false);
   scoped_refptr<CastDecoderBufferImpl> kf_buffer(
       new CastDecoderBufferImpl(invisible_keyframe.size()));
-  UNSAFE_BUFFERS(
-      base::span(kf_buffer->writable_data(), invisible_keyframe.size())
-          .copy_from(base::span(invisible_keyframe)));
+  kf_buffer->writable_span().copy_from(invisible_keyframe);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(640)),
@@ -1881,9 +1843,7 @@ TEST_F(StarboardVideoDecoderTest,
   // container resolution.
   scoped_refptr<CastDecoderBufferImpl> buffer(
       new CastDecoderBufferImpl(sizeof(kVp9Keyframe320x240)));
-  UNSAFE_BUFFERS(
-      base::span(buffer->writable_data(), sizeof(kVp9Keyframe320x240))
-          .copy_from(base::span(kVp9Keyframe320x240)));
+  buffer->writable_span().copy_from(kVp9Keyframe320x240);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(320)),
@@ -1949,8 +1909,7 @@ TEST_F(StarboardVideoDecoderTest,
       BuildVp9KeyframeHeader(576, 1024, 576, 1024);
   scoped_refptr<CastDecoderBufferImpl> portrait_buf(
       new CastDecoderBufferImpl(portrait_kf.size()));
-  UNSAFE_BUFFERS(base::span(portrait_buf->writable_data(), portrait_kf.size())
-                     .copy_from(base::span(portrait_kf)));
+  portrait_buf->writable_span().copy_from(portrait_kf);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(576)),
@@ -1971,8 +1930,7 @@ TEST_F(StarboardVideoDecoderTest,
       BuildVp9KeyframeHeader(1280, 720, 1280, 720);
   scoped_refptr<CastDecoderBufferImpl> landscape_buf(
       new CastDecoderBufferImpl(landscape_kf.size()));
-  UNSAFE_BUFFERS(base::span(landscape_buf->writable_data(), landscape_kf.size())
-                     .copy_from(base::span(landscape_kf)));
+  landscape_buf->writable_span().copy_from(landscape_kf);
 
   EXPECT_CALL(delegate, OnVideoResolutionChanged(
                             AllOf(Field(&chromecast::Size::width, Eq(1280)),

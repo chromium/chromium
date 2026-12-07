@@ -10,6 +10,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/memory/ref_counted.h"
 #include "base/time/time.h"
 #include "chromecast/public/media/cast_decoder_buffer.h"
@@ -36,6 +37,9 @@ class DecoderBufferBase : public CastDecoderBuffer,
 
   // Gets a pointer to the frame data buffer.
   virtual uint8_t* writable_data() const = 0;
+
+  // Returns a writable span over the frame data buffer.
+  virtual base::span<uint8_t> writable_span() = 0;
 
  protected:
   friend class base::RefCountedThreadSafe<DecoderBufferBase>;

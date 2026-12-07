@@ -56,6 +56,14 @@ size_t DecoderBufferClear::data_size() const {
   return buffer_->data_size();
 }
 
+base::span<const uint8_t> DecoderBufferClear::data_span() const {
+  return buffer_->data_span();
+}
+
+base::span<uint8_t> DecoderBufferClear::writable_span() {
+  return buffer_->writable_span();
+}
+
 const CastDecryptConfig* DecoderBufferClear::decrypt_config() const {
   // Buffer is clear so no decryption info.
   return nullptr;
