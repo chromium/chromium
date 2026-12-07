@@ -5,12 +5,11 @@
 #include "chrome/browser/ui/webui/discards/site_data_provider_impl.h"
 
 #include "base/byte_size.h"
+#include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
 #include "components/performance_manager/persistence/site_data/site_data.pb.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
-#include "components/performance_manager/public/graph/graph.h"
-#include "components/performance_manager/public/graph/page_node.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_holder.h"
 #include "components/performance_manager/public/persistence/site_data/site_data_reader.h"
 #include "url/gurl.h"
 
@@ -86,28 +85,18 @@ discards::mojom::SiteDataEntryPtr ConvertEntryFromProto(SiteDataProto* proto) {
 }  // namespace
 
 SiteDataProviderImpl::SiteDataProviderImpl(
-    const base::UnguessableToken& profile_id)
-    : profile_id_(profile_id) {}
+    mojo::PendingReceiver<discards::mojom::SiteDataProvider> receiver,
+    content::BrowserContext* browser_context)
+    : browser_context_(CHECK_DEREF(browser_context)),
+      receiver_(this, std::move(receiver)) {}
 
 SiteDataProviderImpl::~SiteDataProviderImpl() = default;
-
-// static
-void SiteDataProviderImpl::CreateAndBind(
-    mojo::PendingReceiver<discards::mojom::SiteDataProvider> receiver,
-    const base::UnguessableToken& profile_id_,
-    performance_manager::Graph* graph) {
-  std::unique_ptr<SiteDataProviderImpl> site_data_provider =
-      std::make_unique<SiteDataProviderImpl>(profile_id_);
-
-  site_data_provider->Bind(std::move(receiver));
-  graph->PassToGraph(std::move(site_data_provider));
-}
 
 void SiteDataProviderImpl::GetSiteDataArray(
     const std::vector<std::string>& explicitly_requested_origins,
     GetSiteDataArrayCallback callback) {
   performance_manager::SiteDataCache* data_cache =
-      performance_manager::SiteDataCacheRegistry::Get(profile_id_);
+      performance_manager::SiteDataCacheHolder::Get(&browser_context_.get());
   if (!data_cache) {
     // Early return with a nullptr if there's no data cache.
     std::move(callback).Run(nullptr);
@@ -158,7 +147,7 @@ void SiteDataProviderImpl::GetSiteDataArray(
 void SiteDataProviderImpl::GetSiteDataDatabaseSize(
     GetSiteDataDatabaseSizeCallback callback) {
   performance_manager::SiteDataCache* data_cache =
-      performance_manager::SiteDataCacheRegistry::Get(profile_id_);
+      performance_manager::SiteDataCacheHolder::Get(&browser_context_.get());
   if (!data_cache) {
     // Early return with a nullptr if there's no data cache.
     std::move(callback).Run(nullptr);
@@ -181,17 +170,4 @@ void SiteDataProviderImpl::GetSiteDataDatabaseSize(
       std::move(callback));
 
   data_cache->GetDataStoreSize(std::move(data_cache_callback));
-}
-
-// static
-void SiteDataProviderImpl::OnConnectionError(SiteDataProviderImpl* impl) {
-  std::unique_ptr<performance_manager::GraphOwned> owned_impl =
-      impl->GetOwningGraph()->TakeFromGraph(impl);
-}
-
-void SiteDataProviderImpl::Bind(
-    mojo::PendingReceiver<discards::mojom::SiteDataProvider> receiver) {
-  receiver_.Bind(std::move(receiver));
-  receiver_.set_disconnect_handler(base::BindOnce(
-      &SiteDataProviderImpl::OnConnectionError, base::Unretained(this)));
 }

@@ -8,8 +8,8 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
-#include "base/unguessable_token.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -24,7 +24,7 @@ class SiteDataCache;
 class SiteDataCacheImpl;
 
 // Owns the SiteDataCache of a browser context, registers it in the
-// SiteDataCacheRegistry and clears it when history is deleted. Off the record
+// SiteDataCacheHolder and clears it when history is deleted. Off the record
 // browser contexts that have this service get a NonRecordingSiteDataCache that
 // reads from the cache of their parent browser context.
 class SiteDataCacheService : public KeyedService,
@@ -57,7 +57,7 @@ class SiteDataCacheService : public KeyedService,
   // directly by ClearAllSiteDataForTesting().
   void ClearAllSiteData();
 
-  const base::UnguessableToken browser_context_id_;
+  const raw_ref<content::BrowserContext> browser_context_;
 
   std::unique_ptr<SiteDataCache> cache_;
 

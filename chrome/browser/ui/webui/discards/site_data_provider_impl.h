@@ -7,31 +7,30 @@
 
 #include <memory>
 
-#include "base/unguessable_token.h"
+#include "base/containers/flat_map.h"
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/webui/discards/site_data.mojom.h"
-#include "components/performance_manager/public/graph/graph.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 
+namespace content {
+class BrowserContext;
+}  // namespace content
+
 namespace performance_manager {
-class Graph;
 class SiteDataReader;
 }  // namespace performance_manager
 
-class SiteDataProviderImpl : public discards::mojom::SiteDataProvider,
-                             public performance_manager::GraphOwnedDefaultImpl {
+// Services `receiver` with the site data of `browser_context`, which must
+// outlive this object.
+class SiteDataProviderImpl : public discards::mojom::SiteDataProvider {
  public:
-  explicit SiteDataProviderImpl(const base::UnguessableToken& profile_id);
+  SiteDataProviderImpl(
+      mojo::PendingReceiver<discards::mojom::SiteDataProvider> receiver,
+      content::BrowserContext* browser_context);
   ~SiteDataProviderImpl() override;
   SiteDataProviderImpl(const SiteDataProviderImpl& other) = delete;
   SiteDataProviderImpl& operator=(const SiteDataProviderImpl&) = delete;
-
-  // Creates a new SiteDataProviderImpl to service |receiver| and passes its
-  // ownership to |graph|.
-  static void CreateAndBind(
-      mojo::PendingReceiver<discards::mojom::SiteDataProvider> receiver,
-      const base::UnguessableToken& profile_id_,
-      performance_manager::Graph* graph);
 
   void GetSiteDataArray(
       const std::vector<std::string>& explicitly_requested_origins,
@@ -44,19 +43,14 @@ class SiteDataProviderImpl : public discards::mojom::SiteDataProvider,
   using OriginToReaderMap =
       base::flat_map<std::string, std::unique_ptr<SiteDataReader>>;
 
-  static void OnConnectionError(SiteDataProviderImpl* impl);
-
-  // Binds |receiver_| by consuming |receiver|, which must be valid.
-  void Bind(mojo::PendingReceiver<discards::mojom::SiteDataProvider> receiver);
-
   // This map pins requested readers and their associated data in memory until
   // after the next read finishes. This is necessary to allow the database reads
   // to go through and populate the requested entries.
   OriginToReaderMap requested_origins_;
 
-  base::UnguessableToken profile_id_;
+  const raw_ref<content::BrowserContext> browser_context_;
 
-  mojo::Receiver<discards::mojom::SiteDataProvider> receiver_{this};
+  mojo::Receiver<discards::mojom::SiteDataProvider> receiver_;
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_DISCARDS_SITE_DATA_PROVIDER_IMPL_H_

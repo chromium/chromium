@@ -19,7 +19,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "components/performance_manager/graph/page_node_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_holder.h"
 #include "components/performance_manager/persistence/site_data/site_data_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_writer.h"
 #include "components/performance_manager/persistence/site_data/tab_visibility.h"
@@ -152,8 +152,7 @@ class SiteDataRecorderTest : public PerformanceManagerTestHarness {
     recorder_ = PerformanceManager::GetGraph()->PassToGraph(
         std::make_unique<SiteDataRecorder>());
 
-    SiteDataCacheRegistry::Register(GetBrowserContext()->UniqueToken(),
-                                    &mock_data_cache_);
+    SiteDataCacheHolder::Set(GetBrowserContext(), &mock_data_cache_);
 
     SetContents(CreateTestWebContents());
     base::WeakPtr<PageNode> page_node =
@@ -167,7 +166,7 @@ class SiteDataRecorderTest : public PerformanceManagerTestHarness {
   void TearDown() override {
     DeleteContents();
     recorder_ = nullptr;
-    SiteDataCacheRegistry::Unregister(GetBrowserContext()->UniqueToken());
+    SiteDataCacheHolder::Clear(GetBrowserContext());
     PerformanceManagerTestHarness::TearDown();
   }
 

@@ -68,6 +68,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/process_type.h"
 #include "content/public/common/url_constants.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
@@ -695,8 +696,6 @@ DiscardsUI::DiscardsUI(content::WebUI* web_ui)
   content::URLDataSource::Add(
       profile, std::make_unique<FaviconSource>(
                    profile, chrome::FaviconUrlFormat::kFavicon2));
-
-  profile_id_ = profile->UniqueToken();
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(DiscardsUI)
@@ -711,12 +710,12 @@ void DiscardsUI::BindInterface(
 
 void DiscardsUI::BindInterface(
     mojo::PendingReceiver<discards::mojom::SiteDataProvider> receiver) {
-  if (performance_manager::PerformanceManager::IsAvailable()) {
-    // Forward the interface receiver directly to the service.
-    SiteDataProviderImpl::CreateAndBind(
-        std::move(receiver), profile_id_,
-        performance_manager::PerformanceManager::GetGraph());
+  if (site_data_provider_) {
+    mojo::ReportBadMessage("SiteDataProvider already bound.");
+    return;
   }
+  site_data_provider_ = std::make_unique<SiteDataProviderImpl>(
+      std::move(receiver), Profile::FromWebUI(web_ui()));
 }
 
 void DiscardsUI::BindInterface(

@@ -5,7 +5,8 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_DISCARDS_DISCARDS_UI_H_
 #define CHROME_BROWSER_UI_WEBUI_DISCARDS_DISCARDS_UI_H_
 
-#include "base/unguessable_token.h"
+#include <memory>
+
 #include "chrome/browser/ui/webui/discards/discards.mojom-forward.h"
 #include "chrome/browser/ui/webui/discards/site_data.mojom-forward.h"
 #include "chrome/common/webui_url_constants.h"
@@ -14,6 +15,7 @@
 #include "ui/webui/mojo_web_ui_controller.h"
 
 class DiscardsUI;
+class SiteDataProviderImpl;
 
 class DiscardsUIConfig
     : public content::DefaultInternalWebUIConfig<DiscardsUI> {
@@ -49,7 +51,7 @@ class DiscardsUI : public ui::MojoWebUIController {
       mojo::PendingReceiver<discards::mojom::GraphDump> receiver);
 
  private:
-  base::UnguessableToken profile_id_;
+  std::unique_ptr<SiteDataProviderImpl> site_data_provider_;
 
   WEB_UI_CONTROLLER_TYPE_DECL();
 };

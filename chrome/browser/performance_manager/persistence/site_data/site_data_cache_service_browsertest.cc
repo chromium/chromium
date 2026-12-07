@@ -24,7 +24,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_holder.h"
 #include "components/performance_manager/persistence/site_data/site_data_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_writer.h"
 #include "components/performance_manager/public/decorators/site_data_recorder.h"
@@ -147,11 +147,10 @@ class SiteDataCacheServiceBrowserTest : public InProcessBrowserTest {
   void ExpectSiteData(const std::string& site,
                       SiteFeatureUsage expected_updates_title_in_background,
                       bool expected_is_dirty) {
-    const auto browser_context_id = browser()->GetProfile()->UniqueToken();
     const url::Origin origin = embedded_test_server()->GetOrigin(site);
 
     // Look up the reader and writer for `origin`.
-    SiteDataCache* cache = SiteDataCacheRegistry::Get(browser_context_id);
+    SiteDataCache* cache = SiteDataCacheHolder::Get(browser()->GetProfile());
     ASSERT_TRUE(cache);
     std::unique_ptr<SiteDataReader> reader = cache->GetReaderForOrigin(origin);
     ASSERT_TRUE(reader);

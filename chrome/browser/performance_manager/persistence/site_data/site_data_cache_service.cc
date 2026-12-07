@@ -8,13 +8,14 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/run_loop.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/incognito_helpers.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/performance_manager/persistence/site_data/non_recording_site_data_cache.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_holder.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache_impl.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 
@@ -22,12 +23,12 @@ namespace performance_manager {
 
 SiteDataCacheService::SiteDataCacheService(
     content::BrowserContext* browser_context)
-    : browser_context_id_(browser_context->UniqueToken()) {
+    : browser_context_(CHECK_DEREF(browser_context)) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
 
   if (browser_context->IsOffTheRecord()) {
-    SiteDataCache* parent_cache = SiteDataCacheRegistry::Get(
-        GetBrowserContextRedirectedInIncognito(browser_context)->UniqueToken());
+    SiteDataCache* parent_cache = SiteDataCacheHolder::Get(
+        GetBrowserContextRedirectedInIncognito(browser_context));
     CHECK(parent_cache);
     cache_ = std::make_unique<NonRecordingSiteDataCache>(*parent_cache);
   } else {
@@ -36,7 +37,7 @@ SiteDataCacheService::SiteDataCacheService(
     recording_cache_ = recording_cache.get();
     cache_ = std::move(recording_cache);
   }
-  SiteDataCacheRegistry::Register(browser_context_id_, cache_.get());
+  SiteDataCacheHolder::Set(&browser_context_.get(), cache_.get());
 
   history::HistoryService* history =
       HistoryServiceFactory::GetForProfileWithoutCreating(
@@ -48,7 +49,7 @@ SiteDataCacheService::SiteDataCacheService(
 
 SiteDataCacheService::~SiteDataCacheService() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  SiteDataCacheRegistry::Unregister(browser_context_id_);
+  SiteDataCacheHolder::Clear(&browser_context_.get());
 }
 
 bool SiteDataCacheService::IsDataCacheRecordingForTesting() const {
@@ -65,10 +66,10 @@ void SiteDataCacheService::WaitUntilCacheInitializedForTesting() {
 
 void SiteDataCacheService::SetCacheForTesting(
     std::unique_ptr<SiteDataCacheImpl> cache) {
-  SiteDataCacheRegistry::Unregister(browser_context_id_);
+  SiteDataCacheHolder::Clear(&browser_context_.get());
   recording_cache_ = cache.get();
   cache_ = std::move(cache);
-  SiteDataCacheRegistry::Register(browser_context_id_, cache_.get());
+  SiteDataCacheHolder::Set(&browser_context_.get(), cache_.get());
 }
 
 void SiteDataCacheService::OnHistoryDeletions(
