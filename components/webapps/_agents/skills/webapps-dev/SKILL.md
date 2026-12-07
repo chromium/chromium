@@ -105,5 +105,12 @@ applicable bot.
 - For security code reviews, vulnerability fix verification, or variation
   audits, invoke `security_reviewer` (`agents/agents/security_reviewer.md`) or
   use the `security-review` skill (`agents/skills/security-review/SKILL.md`).
+- Keep reviewer subagent prompts open-ended: lead by asking for an independent
+  review of the full change or document (goal, architecture, and simpler
+  alternatives) so the reviewer does not over-fit to a narrow checklist. List
+  specific concerns or prior feedback as secondary context without pre-answering
+  them, and reserve narrow interdiff checks for trivial edits (see
+  [over-specific review prompts](/components/webapps/_agents/_harness/skills/harness-project/SKILL.md#gotchas)
+  for a bad/good example).
 - After structural changes or new directories, audit links and maps with
   `harness-updater`.

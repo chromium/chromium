@@ -68,7 +68,11 @@ ______________________________________________________________________
 1. **Invoke Design Reviewer:**
    - Spawn the `chromium_design_reviewer` subagent (or evaluate against the
      [review standards](../../REVIEWS.md)).
-   - Provide the complete draft proposal to the reviewer.
+   - Provide the complete draft proposal with an open-ended prompt so the
+     reviewer stays open to simpler alternatives. Include specific concerns or
+     prior feedback as secondary context without pre-answering them (see
+     [over-specific review prompts](../harness-project/SKILL.md#gotchas) for an
+     example).
 2. **Review Feedback:**
    - Inspect the findings across the 6 critique dimensions:
      1. **Requirements & Scope Completeness** (Functional/non-functional
