@@ -7,8 +7,8 @@
 
 #import "ios/chrome/app/application_delegate/observing_app_state_agent.h"
 
-// App agent that advertises all signed-in profiles' hashed GAIA IDs in the
-// shared common App Group NSUserDefaults.
+// App agent that advertises loaded, signed-in, policy-eligible profiles' hashed
+// GAIA IDs in the shared common App Group NSUserDefaults.
 @interface RemoteActorAppAgent : ObservingAppAgent
 @end
 
