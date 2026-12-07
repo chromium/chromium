@@ -488,7 +488,8 @@ RenderProcessHost* SpareRenderProcessHostManagerImpl::WarmupSpare(
 
   // Don't create a spare renderer if we're using --single-process or if we've
   // got too many processes.
-  if (RenderProcessHost::IsProcessLimitReached()) {
+  if (RenderProcessHost::IsProcessLimitReached() ||
+      RenderProcessHostImpl::AreAllShardsAtProcessLimit(browser_context)) {
     no_spare_renderer_reason_ = NoSpareRendererReason::kProcessLimit;
     return nullptr;
   }

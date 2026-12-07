@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_BROWSER_CONTEXT_IMPL_H_
 #define CONTENT_BROWSER_BROWSER_CONTEXT_IMPL_H_
 
+#include <stddef.h>
+
 #include <memory>
 #include <string>
 
@@ -189,6 +191,10 @@ class CONTENT_EXPORT BrowserContextImpl {
   // Callers should use SiteInfo::GetShardForUrlInfo() rather than calling this
   // directly, so that shards are computed consistently.
   SiteShard GetShardForSite(const net::SchemefulSite& site) const;
+
+  // Returns the number of shards in this BrowserContext. This is 1 unless
+  // SetSitesForEmbedderShard() was called.
+  size_t GetShardCount() const;
 
   // Returns true if any sites are assigned to a non-default shard in this
   // BrowserContext. When this returns false, GetShardForSite() always returns

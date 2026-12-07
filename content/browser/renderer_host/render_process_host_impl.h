@@ -178,6 +178,7 @@ class SiteInfo;
 class SiteInstance;
 class SiteInstanceImpl;
 enum class ProcessReusePolicy;
+enum class SiteShard;
 struct ChildProcessTerminationInfo;
 struct GlobalRenderFrameHostId;
 
@@ -514,6 +515,24 @@ class CONTENT_EXPORT RenderProcessHostImpl
   // GetMaxRendererProcessCount, taking into account any processes the embedder
   // wants to ignore via ContentBrowserClient::GetProcessCountToIgnoreForLimit.
   static size_t GetProcessCountForLimit();
+
+  // Returns the per-shard renderer process limit for `browser_context`, or 0 if
+  // there is none.
+  static size_t GetMaxRendererProcessCountPerShard(
+      BrowserContext* browser_context);
+
+  // Returns true if `shard` of `browser_context` has reached the per-shard
+  // renderer process limit. A process counts towards the limit of the shard it
+  // is used for. An unused process counts towards the limit of every shard, as
+  // it can still be used for any of them. Spares and processes that are locked
+  // to a site are not counted.
+  static bool IsPerShardProcessLimitReached(BrowserContext* browser_context,
+                                            SiteShard shard);
+
+  // Returns true if all shards of `browser_context` have reached the per-shard
+  // renderer process limit (see IsPerShardProcessLimitReached()). No spare
+  // should be created for `browser_context` then.
+  static bool AreAllShardsAtProcessLimit(BrowserContext* browser_context);
 
   // Returns true if |host| is suitable for rendering a page in the given
   // |isolation_context|, where the page would utilize |site_info.site_url()| as

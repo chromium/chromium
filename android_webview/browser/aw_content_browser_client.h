@@ -237,6 +237,8 @@ class AwContentBrowserClient : public content::ContentBrowserClient {
   bool ShouldLockProcessToSite(content::BrowserContext* browser_context,
                                const GURL& effective_url) override;
   size_t GetMaxRendererProcessCountOverride() override;
+  size_t GetMaxRendererProcessCountPerShardOverride(
+      content::BrowserContext* browser_context) override;
   bool AllowSharedWorker(
       const GURL& worker_url,
       const net::SiteForCookies& site_for_cookies,

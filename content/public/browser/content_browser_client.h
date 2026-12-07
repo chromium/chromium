@@ -893,6 +893,14 @@ class CONTENT_EXPORT ContentBrowserClient {
   // existing processes will be reused whenever possible.
   virtual size_t GetMaxRendererProcessCountOverride();
 
+  // Allows the embedder to limit the number of renderer processes per shard in
+  // `browser_context` (see BrowserContext::SetSitesForEmbedderShard()). Only
+  // processes that are not locked to a site count towards the limit. Only
+  // applies if it is set to a non-zero value. Once a shard reaches the limit,
+  // existing processes will be reused whenever possible.
+  virtual size_t GetMaxRendererProcessCountPerShardOverride(
+      BrowserContext* browser_context);
+
   // Indicates whether a file path should be accessible via file URL given a
   // request from a browser context which lives within |profile_path|.
   //

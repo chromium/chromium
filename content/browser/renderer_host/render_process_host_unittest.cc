@@ -1661,4 +1661,166 @@ TEST_F(SpareRenderProcessHostUnitTest, AtProcessLimit) {
             contents2->GetPrimaryMainFrame()->GetProcess());
 }
 
+class PerShardLimitBrowserClient : public ContentBrowserClient {
+ public:
+  size_t GetMaxRendererProcessCountPerShardOverride(
+      BrowserContext* browser_context) override {
+    return limit_;
+  }
+
+  void set_limit(size_t limit) { limit_ = limit; }
+
+ private:
+  size_t limit_ = 1;
+};
+
+// Tests for a per-shard renderer process limit. These tests put the
+// isolated.com and isolated2.com sites in the embedder shard. All other sites
+// are in the default shard.
+class SpareRenderProcessHostShardUnitTest
+    : public SpareRenderProcessHostUnitTest {
+ public:
+  SpareRenderProcessHostShardUnitTest() {
+    feature_list_.InitAndDisableFeature(features::kDefaultSiteInstanceGroups);
+    // Make sure that the switches below take effect even if an earlier test in
+    // this process has already read them.
+    SiteIsolationPolicy::DisableFlagCachingForTesting();
+    scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
+        switches::kDisableSiteIsolation);
+    scoped_command_line_.GetProcessCommandLine()->RemoveSwitch(
+        switches::kSitePerProcess);
+  }
+
+  void SetUp() override {
+    SpareRenderProcessHostUnitTest::SetUp();
+    browser_context()->SetSitesForEmbedderShard({
+        net::SchemefulSite(GURL("http://isolated.com")),
+        net::SchemefulSite(GURL("http://isolated2.com")),
+    });
+    ASSERT_FALSE(ShouldUseDefaultSiteInstanceGroup());
+    ASSERT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
+    browser_client_setting_.emplace(&browser_client_);
+  }
+
+  void TearDown() override {
+    browser_client_setting_.reset();
+    SpareRenderProcessHostUnitTest::TearDown();
+  }
+
+  scoped_refptr<SiteInstanceImpl> CreateForUrl(BrowserContext* context,
+                                               const GURL& url) {
+    return SiteInstanceImpl::CreateForTesting(context, url);
+  }
+
+ protected:
+  PerShardLimitBrowserClient browser_client_;
+
+ private:
+  std::optional<ScopedContentBrowserClientSetting> browser_client_setting_;
+  base::test::ScopedFeatureList feature_list_;
+  base::test::ScopedCommandLine scoped_command_line_;
+};
+
+// Tests that a spare can be created while a shard is below the limit, and that
+// a shard at the limit reuses its process instead of taking that spare.
+TEST_F(SpareRenderProcessHostShardUnitTest, WarmupSpareForShardBelowLimit) {
+  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
+
+  scoped_refptr<SiteInstanceImpl> isolated_si =
+      CreateForUrl(browser_context(), GURL("http://isolated.com"));
+  RenderProcessHost* isolated_host =
+      isolated_si->GetOrCreateProcessForTesting();
+  RenderProcessHost* spare = spare_manager.WarmupSpare(browser_context());
+  ASSERT_TRUE(spare);
+
+  scoped_refptr<SiteInstanceImpl> isolated_si2 =
+      CreateForUrl(browser_context(), GURL("http://isolated2.com"));
+  EXPECT_EQ(isolated_host, isolated_si2->GetOrCreateProcessForTesting());
+  EXPECT_THAT(spare_manager.GetSpares(), testing::ElementsAre(spare));
+
+  scoped_refptr<SiteInstanceImpl> default_si =
+      CreateForUrl(browser_context(), GURL("http://unisolated.com"));
+  EXPECT_EQ(spare, default_si->GetOrCreateProcessForTesting());
+
+  // Both shards are at the limit now.
+  EXPECT_FALSE(spare_manager.WarmupSpare(browser_context()));
+}
+
+// Tests that a BrowserContext without shards is limited as a single shard, and
+// that the limit applies to each BrowserContext separately.
+TEST_F(SpareRenderProcessHostShardUnitTest, LimitWithoutShards) {
+  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
+  TestBrowserContext unsharded_context;
+
+  scoped_refptr<SiteInstanceImpl> si1 =
+      CreateForUrl(&unsharded_context, GURL("http://a.com"));
+  RenderProcessHost* host = si1->GetOrCreateProcessForTesting();
+  EXPECT_FALSE(spare_manager.WarmupSpare(&unsharded_context));
+  scoped_refptr<SiteInstanceImpl> si2 =
+      CreateForUrl(&unsharded_context, GURL("http://b.com"));
+  EXPECT_EQ(host, si2->GetOrCreateProcessForTesting());
+
+  EXPECT_TRUE(spare_manager.WarmupSpare(browser_context()));
+
+  // Release the process of `unsharded_context` before the context is destroyed.
+  si2.reset();
+  si1.reset();
+  host->Cleanup();
+  PruneDeadRenderProcessHosts();
+}
+
+// Tests that no spare is created while an unused process exists, and that
+// several processes in one shard don't use up the slot of the other shard.
+TEST_F(SpareRenderProcessHostShardUnitTest, WarmupSpareWithUnusedProcess) {
+  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
+
+  std::unique_ptr<WebContents> contents1 = CreateTestWebContents();
+  ASSERT_TRUE(contents1->GetPrimaryMainFrame()->GetProcess()->IsUnused());
+  EXPECT_FALSE(spare_manager.WarmupSpare(browser_context()));
+
+  static_cast<TestWebContents*>(contents1.get())
+      ->NavigateAndCommit(GURL("http://isolated.com"));
+  std::unique_ptr<WebContents> contents2 = CreateTestWebContents();
+  static_cast<TestWebContents*>(contents2.get())
+      ->NavigateAndCommit(GURL("http://isolated2.com"));
+  ASSERT_NE(contents1->GetPrimaryMainFrame()->GetProcess(),
+            contents2->GetPrimaryMainFrame()->GetProcess());
+  EXPECT_TRUE(spare_manager.WarmupSpare(browser_context()));
+}
+
+TEST_F(SpareRenderProcessHostShardUnitTest, LimitGreaterThanOne) {
+  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
+  browser_client_.set_limit(2);
+
+  scoped_refptr<SiteInstanceImpl> si1 =
+      CreateForUrl(browser_context(), GURL("http://isolated.com"));
+  RenderProcessHost* host1 = si1->GetOrCreateProcessForTesting();
+
+  // The embedder shard is below the limit, so it takes the spare.
+  RenderProcessHost* spare = spare_manager.WarmupSpare(browser_context());
+  ASSERT_TRUE(spare);
+  scoped_refptr<SiteInstanceImpl> si2 =
+      CreateForUrl(browser_context(), GURL("http://isolated2.com"));
+  EXPECT_EQ(spare, si2->GetOrCreateProcessForTesting());
+
+  // The embedder shard is at the limit now, so it reuses one of its processes.
+  scoped_refptr<SiteInstanceImpl> si3 =
+      CreateForUrl(browser_context(), GURL("http://isolated.com"));
+  EXPECT_THAT(si3->GetOrCreateProcessForTesting(),
+              testing::AnyOf(host1, spare));
+}
+
+// Tests that an explicit global limit takes precedence over the per-shard
+// limit.
+TEST_F(SpareRenderProcessHostShardUnitTest, GlobalLimitOverride) {
+  RenderProcessHost::SetMaxRendererProcessCount(2);
+
+  scoped_refptr<SiteInstanceImpl> si1 =
+      CreateForUrl(browser_context(), GURL("http://a.com"));
+  scoped_refptr<SiteInstanceImpl> si2 =
+      CreateForUrl(browser_context(), GURL("http://b.com"));
+  EXPECT_NE(si1->GetOrCreateProcessForTesting(),
+            si2->GetOrCreateProcessForTesting());
+}
+
 }  // namespace content

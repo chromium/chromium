@@ -3193,6 +3193,7 @@ TEST_F(SiteInstanceShardTest, NoShardsConfigured) {
   BrowserContextImpl* other_context_impl =
       BrowserContextImpl::From(&other_context);
   EXPECT_FALSE(other_context_impl->HasShards());
+  EXPECT_EQ(1u, other_context_impl->GetShardCount());
   EXPECT_EQ(SiteShard::kDefault,
             other_context_impl->GetShardForSite(
                 net::SchemefulSite(GURL("https://isolated.com"))));
@@ -3207,6 +3208,8 @@ TEST_F(SiteInstanceShardTest, NoShardsConfigured) {
 
   // Shards are per BrowserContext, so context() is unaffected.
   EXPECT_TRUE(BrowserContextImpl::From(context())->HasShards());
+  EXPECT_EQ(kSiteShardCount,
+            BrowserContextImpl::From(context())->GetShardCount());
   EXPECT_EQ(SiteShard::kEmbedderSites, GetShard(GURL("https://isolated.com/")));
 }
 

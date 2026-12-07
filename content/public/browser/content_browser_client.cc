@@ -456,6 +456,11 @@ size_t ContentBrowserClient::GetMaxRendererProcessCountOverride() {
   return 0u;
 }
 
+size_t ContentBrowserClient::GetMaxRendererProcessCountPerShardOverride(
+    BrowserContext* browser_context) {
+  return 0u;
+}
+
 bool ContentBrowserClient::IsFileAccessAllowed(
     const base::FilePath& path,
     const base::FilePath& absolute_path,

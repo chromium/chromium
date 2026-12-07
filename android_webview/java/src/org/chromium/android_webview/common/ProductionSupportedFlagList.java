@@ -1607,6 +1607,10 @@ public final class ProductionSupportedFlagList {
                 AwFeatures.WEBVIEW_RENDER_DOCUMENT,
                 "If enabled, same-site navigations will change RenderFrameHosts"),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_RENDERER_PROCESS_LIMIT_PER_SHARD,
+                "Enforces WebView's renderer process limit per shard in each profile rather than"
+                        + " globally."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_RESTRICT_CLIPBOARD_PASTE,
                 "Restricts clipboard paste to focused frames."),
         Flag.baseFeature(

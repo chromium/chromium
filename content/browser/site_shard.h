@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_SITE_SHARD_H_
 #define CONTENT_BROWSER_SITE_SHARD_H_
 
+#include <cstddef>
 #include <ostream>
 #include <string_view>
 
@@ -26,7 +27,11 @@ enum class SiteShard {
   // The shard containing the sites passed to
   // BrowserContext::SetSitesForEmbedderShard().
   kEmbedderSites,
+  kMaxValue = kEmbedderSites,
 };
+
+inline constexpr size_t kSiteShardCount =
+    static_cast<size_t>(SiteShard::kMaxValue) + 1;
 
 // Returns a human-readable name for `shard`, for logging and debugging.
 CONTENT_EXPORT std::string_view SiteShardToString(SiteShard shard);

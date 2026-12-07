@@ -28,9 +28,12 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.content_public.browser.test.util.ChildProcessUtils;
 import org.chromium.content_public.browser.test.util.RenderProcessHostUtils;
+import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.net.test.util.TestWebServer;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 @RunWith(Parameterized.class)
 @UseParametersRunnerFactory(AwJUnit4ClassRunnerWithParameters.Factory.class)
@@ -56,15 +59,15 @@ public class SpareRendererTest extends AwParameterizedTest {
         assertEquals(1, RenderProcessHostUtils.getSpareRenderProcessHostCount());
 
         final AwContents firstAwContents = mRule.createAwContents();
-        TestWebServer webServer = TestWebServer.start();
-        String path = "/test.html";
-        String responseStr = "<html><head><title>TEST!</title></head><body>HELLO!</body></html>";
-        String url = webServer.setResponse(path, responseStr, new ArrayList<>());
-        mRule.loadUrlSync(firstAwContents, mContentsClient.getOnPageFinishedHelper(), url);
-        assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
-        assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
-
-        webServer.shutdown();
+        try (TestWebServer webServer = TestWebServer.start()) {
+            String path = "/test.html";
+            String responseStr =
+                    "<html><head><title>TEST!</title></head><body>HELLO!</body></html>";
+            String url = webServer.setResponse(path, responseStr, new ArrayList<>());
+            mRule.loadUrlSync(firstAwContents, mContentsClient.getOnPageFinishedHelper(), url);
+            assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+            assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+        }
     }
 
     @Test
@@ -74,22 +77,115 @@ public class SpareRendererTest extends AwParameterizedTest {
     public void testProcessCountLimit() throws Throwable {
         mRule.startBrowserProcess();
         final AwContents firstAwContents = mRule.createAwContents();
-        TestWebServer webServer = TestWebServer.start();
-        String path = "/test.html";
-        String responseStr = "<html><head><title>TEST!</title></head><body>HELLO!</body></html>";
-        String url = webServer.setResponse(path, responseStr, new ArrayList<>());
-        mRule.loadUrlSync(firstAwContents, mContentsClient.getOnPageFinishedHelper(), url);
-        assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
-        assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+        try (TestWebServer webServer = TestWebServer.start()) {
+            String path = "/test.html";
+            String responseStr =
+                    "<html><head><title>TEST!</title></head><body>HELLO!</body></html>";
+            String url = webServer.setResponse(path, responseStr, new ArrayList<>());
+            mRule.loadUrlSync(firstAwContents, mContentsClient.getOnPageFinishedHelper(), url);
+            assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+            assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
 
-        // The call should not start a new process as we are currently limited to one renderer per
-        // browser context.
+            // The call should not start a new process as we are limited to one renderer per browser
+            // context unless opted into more site isolation.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> AwBrowserContext.getDefault().warmUpSpareRenderer());
+            assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+            assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+        }
+    }
+
+    private static void warmUpSpareRenderer(AwBrowserContext profile) {
+        ThreadUtils.runOnUiThreadBlocking(profile::warmUpSpareRenderer);
+    }
+
+    private void loadInNewWebView(AwBrowserContext profile, String url) throws Throwable {
+        mRule.loadUrlSync(
+                mRule.createAwContents(profile), mContentsClient.getOnPageFinishedHelper(), url);
+    }
+
+    // Loads a page from each of the two hosts in turn, with isolated.test as the only isolated
+    // site, and checks that a spare renderer can be warmed up before each of the two loads.
+    private void doTestWarmUpSpareWithIsolatedSites(String firstHost, String secondHost)
+            throws Throwable {
+        mRule.startBrowserProcess();
+        AwBrowserContext profile = AwBrowserContext.getDefault();
         ThreadUtils.runOnUiThreadBlocking(
-                () -> AwBrowserContext.getDefault().warmUpSpareRenderer());
-        assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
-        assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+                () ->
+                        profile.configureSiteIsolationPolicy(
+                                /* enablePartialSiteIsolation= */ false,
+                                Set.of("http://isolated.test")));
+        try (TestWebServer webServer = TestWebServer.start()) {
+            webServer.setServerHost("isolated.test");
+            String url = webServer.setResponse("/test.html", "<html></html>", new ArrayList<>());
+            for (String host : List.of(firstHost, secondHost)) {
+                warmUpSpareRenderer(profile);
+                assertEquals(1, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+                loadInNewWebView(profile, url.replace("isolated.test", host));
+                assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+            }
+            assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
 
-        webServer.shutdown();
+            // Each of the two shards has a renderer now.
+            warmUpSpareRenderer(profile);
+            assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+        }
+    }
+
+    @Test
+    @MediumTest
+    @OnlyRunIn(MULTI_PROCESS)
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({
+        ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1",
+        "enable-features=WebViewRendererProcessLimitPerShard",
+        "disable-features=CreateSpareRendererForDefaultProfile"
+    })
+    public void testWarmUpSpareWithIsolatedSites() throws Throwable {
+        doTestWarmUpSpareWithIsolatedSites("isolated.test", "unisolated.test");
+    }
+
+    @Test
+    @MediumTest
+    @OnlyRunIn(MULTI_PROCESS)
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({
+        ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1",
+        "enable-features=WebViewRendererProcessLimitPerShard",
+        "disable-features=CreateSpareRendererForDefaultProfile"
+    })
+    public void testWarmUpSpareWithIsolatedSites_unisolatedFirst() throws Throwable {
+        doTestWarmUpSpareWithIsolatedSites("unisolated.test", "isolated.test");
+    }
+
+    @Test
+    @MediumTest
+    @OnlyRunIn(MULTI_PROCESS)
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({
+        "enable-features=WebViewRendererProcessLimitPerShard",
+        "disable-features=CreateSpareRendererForDefaultProfile"
+    })
+    public void testProcessCountLimitIsPerProfile() throws Throwable {
+        mRule.startBrowserProcess();
+        AwBrowserContext defaultProfile = AwBrowserContext.getDefault();
+        try (TestWebServer webServer = TestWebServer.start()) {
+            String url = webServer.setResponse("/test.html", "<html></html>", new ArrayList<>());
+
+            // A profile without isolated sites is limited to one renderer.
+            loadInNewWebView(defaultProfile, url);
+            warmUpSpareRenderer(defaultProfile);
+            assertEquals(0, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+            loadInNewWebView(defaultProfile, url);
+            assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+
+            // Another profile can still have a renderer of its own.
+            AwBrowserContext otherProfile = mRule.getProfileSync("other", true);
+            warmUpSpareRenderer(otherProfile);
+            assertEquals(1, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+            loadInNewWebView(otherProfile, url);
+            assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
+        }
     }
 
     @Test

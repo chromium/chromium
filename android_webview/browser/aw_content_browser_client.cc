@@ -1160,12 +1160,28 @@ size_t AwContentBrowserClient::GetMaxRendererProcessCountOverride() {
   // enabling this in production.
   if (content::SiteIsolationPolicy::UseDedicatedProcessesForAllSites() ||
       content::SiteIsolationPolicy::AreIsolatedOriginsEnabled() ||
-      content::SiteIsolationPolicy::IsStrictOriginIsolationEnabled()) {
-    // Do not restrict the max renderer process count for these site isolation
-    // modes. This allows OOPIFs to happen on android webview.
+      content::SiteIsolationPolicy::IsStrictOriginIsolationEnabled() ||
+      base::FeatureList::IsEnabled(
+          features::kWebViewRendererProcessLimitPerShard)) {
+    // Do not restrict the global max renderer process count for these site
+    // isolation modes or when limits are enforced per shard instead.
     return 0u;  // Use default.
   }
   return 1u;
+}
+
+size_t AwContentBrowserClient::GetMaxRendererProcessCountPerShardOverride(
+    content::BrowserContext* browser_context) {
+  if (content::SiteIsolationPolicy::UseDedicatedProcessesForAllSites() ||
+      content::SiteIsolationPolicy::AreIsolatedOriginsEnabled() ||
+      content::SiteIsolationPolicy::IsStrictOriginIsolationEnabled()) {
+    return 0u;
+  }
+  if (base::FeatureList::IsEnabled(
+          features::kWebViewRendererProcessLimitPerShard)) {
+    return 1u;
+  }
+  return 0u;
 }
 
 bool AwContentBrowserClient::AllowSharedWorker(

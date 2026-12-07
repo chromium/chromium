@@ -137,6 +137,7 @@
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/site_info.h"
 #include "content/browser/site_instance_impl.h"
+#include "content/browser/site_shard.h"
 #include "content/browser/theme_helper.h"
 #include "content/browser/tracing/background_tracing_manager_impl.h"
 #include "content/browser/websockets/websocket_connector_impl.h"
@@ -1657,6 +1658,19 @@ void RenderProcessHost::SetMaxRendererProcessCount(size_t count) {
     SpareRenderProcessHostManagerImpl::Get().CleanupSpares(
         SpareRendererDispatchResult::kDestroyedProcessLimit);
   }
+}
+
+// static
+size_t RenderProcessHostImpl::GetMaxRendererProcessCountPerShard(
+    BrowserContext* browser_context) {
+  if (g_max_renderer_count_override) {
+    // As in GetMaxRendererProcessCount(), an explicit override takes
+    // precedence over the embedder's limit.
+    return 0u;
+  }
+  return GetContentClient()
+      ->browser()
+      ->GetMaxRendererProcessCountPerShardOverride(browser_context);
 }
 
 // static
@@ -5393,6 +5407,52 @@ bool RenderProcessHost::IsProcessLimitReached() {
 }
 
 // static
+bool RenderProcessHostImpl::IsPerShardProcessLimitReached(
+    BrowserContext* browser_context,
+    SiteShard shard) {
+  const size_t limit = GetMaxRendererProcessCountPerShard(browser_context);
+  if (limit == 0) {
+    return false;
+  }
+
+  size_t count = 0;
+  for (iterator iter(AllHostsIterator()); !iter.IsAtEnd(); iter.Advance()) {
+    RenderProcessHost* host = iter.GetCurrentValue();
+    if (host->GetBrowserContext() != browser_context || host->IsSpare()) {
+      continue;
+    }
+    const ProcessLock process_lock = host->GetProcessLock();
+    if (!process_lock.IsLockedToSite() &&
+        (host->IsUnused() || process_lock.shard() == shard)) {
+      if (++count >= limit) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// static
+bool RenderProcessHostImpl::AreAllShardsAtProcessLimit(
+    BrowserContext* browser_context) {
+  // The shards of `browser_context` are the first GetShardCount() values of
+  // SiteShard. For a BrowserContext without an embedder shard, that has to be
+  // the default shard, which is why it must be the first value.
+  static_assert(static_cast<size_t>(SiteShard::kDefault) == 0u);
+  const size_t shard_count =
+      BrowserContextImpl::From(browser_context)->GetShardCount();
+  // TODO(crbug.com/590120856): Only check the shard that the spare is meant
+  // for once spares can be warmed up for a specific shard.
+  for (size_t i = 0; i < shard_count; ++i) {
+    if (!IsPerShardProcessLimitReached(browser_context,
+                                       static_cast<SiteShard>(i))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// static
 RenderProcessHost* RenderProcessHostImpl::GetExistingProcessHost(
     SiteInstanceImpl* site_instance) {
   TRACE_EVENT("navigation", "RenderProcessHostImpl::GetExistingProcessHost",
@@ -5545,6 +5605,20 @@ RenderProcessHost* RenderProcessHostImpl::GetProcessHostForSiteInstance(
     render_process_host = GetExistingProcessHost(site_instance);
   }
 
+  // If this SiteInstance's shard has reached its per-shard process limit,
+  // reuse a suitable existing process in that shard. This is done before
+  // considering the spare, since the spare isn't tied to a shard and may be
+  // meant for another shard.
+  // TODO(crbug.com/590120856): Merge this into the IsProcessLimitReached()
+  // check below once spares can be warmed up for a specific shard.
+  // TODO(crbug.com/589639909): A SiteInstance without a site counts as the
+  // default shard here, so the initial SiteInstance of a new WebContents can
+  // take the spare, or get a new process, and then be used for a shard that
+  // has already reached its limit. Fix this before WebView enables the limit.
+  if (!render_process_host &&
+      IsPerShardProcessLimitReached(browser_context, site_info.shard())) {
+    render_process_host = GetExistingProcessHost(site_instance);
+  }
   if (render_process_host) {
     site_instance->set_process_assignment(
         SiteInstanceProcessAssignment::REUSED_EXISTING_PROCESS);

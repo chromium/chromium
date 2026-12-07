@@ -587,8 +587,12 @@ SiteShard BrowserContextImpl::GetShardForSite(
                                               : SiteShard::kDefault;
 }
 
+size_t BrowserContextImpl::GetShardCount() const {
+  return embedder_shard_sites_.empty() ? 1u : kSiteShardCount;
+}
+
 bool BrowserContextImpl::HasShards() const {
-  return !embedder_shard_sites_.empty();
+  return GetShardCount() > 1u;
 }
 
 }  // namespace content
