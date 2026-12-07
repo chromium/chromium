@@ -150,6 +150,11 @@ namespace variations {
 uint64_t Sha1ForEntropyProvider(std::string_view input);
 }  // namespace variations
 
+namespace viz {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForPersistentCacheVersion(
+    std::string_view product);
+}  // namespace viz
+
 namespace wallpaper {
 std::string GetHexForWallpaperFilesId(
     const base::span<const uint8_t> files_id_unhashed);
@@ -250,6 +255,8 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string signin::Sha1AsBase64ForAccountInvestigator(
       std::string_view data);
   friend uint64_t variations::Sha1ForEntropyProvider(std::string_view input);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  viz::Sha1ForPersistentCacheVersion(std::string_view product);
 
   // TODO(crbug.com/457771366): Remove once play_terms_of_service_hash is
   // migrated to use SHA-256.

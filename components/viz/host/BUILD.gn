@@ -42,6 +42,7 @@ viz_component("host") {
     "//components/base32",
     "//components/input",
     "//components/persistent_cache",
+    "//crypto",
     "//gpu/ipc/client",
     "//gpu/ipc/common",
     "//gpu/webgpu:common",

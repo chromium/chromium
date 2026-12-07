@@ -4,12 +4,14 @@
 
 #include "components/viz/host/persistent_cache_sandboxed_file_factory.h"
 
+#include <stdint.h>
+
+#include <array>
 #include <utility>
 
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -22,9 +24,15 @@
 #include "components/persistent_cache/backend_type.h"
 #include "components/persistent_cache/client.h"
 #include "components/persistent_cache/pending_backend.h"
+#include "crypto/obsolete/sha1.h"
 #include "gpu/ipc/host/shader_cache_metrics.h"
 
 namespace viz {
+
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForPersistentCacheVersion(
+    std::string_view product) {
+  return crypto::obsolete::Sha1::Hash(product);
+}
 
 namespace {
 
@@ -39,9 +47,9 @@ std::string GetVersionSuffix(std::string_view product) {
   // auto-trimming ability of persistent caches, so even if there is a collision
   // in version names, it would still be fine. It's still fine now because the
   // collision probability of SHA1 is 1 in 2^80.
-  std::string sha1 = base::SHA1HashString(product);
-  return base32::Base32Encode(base::as_byte_span(sha1),
-                              base32::Base32EncodePolicy::OMIT_PADDING);
+  std::array<uint8_t, crypto::obsolete::kSha1Size> sha1 =
+      Sha1ForPersistentCacheVersion(product);
+  return base32::Base32Encode(sha1, base32::Base32EncodePolicy::OMIT_PADDING);
 }
 
 // Returns the paths to the directory holding cache files. The format is:

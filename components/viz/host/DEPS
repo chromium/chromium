@@ -31,3 +31,8 @@ include_rules = [
   "+ui/ozone/public",
 ]
 
+specific_include_rules = {
+  "persistent_cache_sandboxed_file_factory\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}
