@@ -1,8 +1,8 @@
 {
     "trace_processor_shell": {
         "linux_arm64": {
-            "hash": "a3b3f9fc3755f98c94c0701ee77f19dbb7126382",
-            "full_remote_path": "perfetto-luci-artifacts/f9dfad99f209b3669f56eb4b4e57140b69b9ca8b/linux-arm64/trace_processor_shell"
+            "hash": "ec7feff62c8028cb4099a8db2c9f85028d7501f6",
+            "full_remote_path": "perfetto-luci-artifacts/c08bce1177386ac10290c1715df522d2528f3000/linux-arm64/trace_processor_shell"
         },
         "win": {
             "hash": "a940340cdc71c2c807d9d14796021dcbd38f76cd",
