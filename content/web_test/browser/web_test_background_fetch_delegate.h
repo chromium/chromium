@@ -7,7 +7,9 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "components/download/public/background_service/client.h"
 #include "content/public/browser/background_fetch_delegate.h"
@@ -66,6 +68,9 @@ class WebTestBackgroundFetchDelegate : public BackgroundFetchDelegate {
 
   // Weak reference to an instance of our download client.
   raw_ptr<WebTestBackgroundFetchDownloadClient> background_fetch_client_;
+
+  base::flat_map<std::string, std::unique_ptr<BackgroundFetchDescription>>
+      job_descriptions_;
 };
 
 }  // namespace content

@@ -5,6 +5,7 @@
 #include "components/download/internal/background_service/in_memory_download.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/byte_size.h"
 #include "base/compiler_specific.h"
@@ -17,14 +18,20 @@
 #include "base/threading/thread.h"
 #include "base/uuid.h"
 #include "net/base/io_buffer.h"
+#include "net/base/isolation_info.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "storage/browser/blob/blob_reader.h"
 #include "storage/browser/blob/blob_storage_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 using testing::_;
 using testing::NiceMock;
@@ -262,6 +269,130 @@ TEST_F(InMemoryDownloadTest, RedirectResponseHeaders) {
   // Verfiy the data persisted to disk after redirect chain.
   auto blob = download()->ResultAsBlob();
   VerifyBlobData(kTestDownloadData, blob.get());
+}
+
+TEST_F(InMemoryDownloadTest, RequestParamsPropagatedToResourceRequest) {
+  RequestParams request_params;
+  request_params.url = GURL("https://example.com/resource");
+  request_params.method = "POST";
+  request_params.credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://initiator.example.com"));
+  request_params.initiator = initiator_origin;
+  request_params.update_first_party_url_on_redirect = false;
+  request_params.isolation_info = net::IsolationInfo::Create(
+      net::IsolationInfo::RequestType::kOther, initiator_origin,
+      initiator_origin, net::SiteForCookies::FromOrigin(initiator_origin));
+
+  std::optional<network::ResourceRequest> intercepted_request;
+  url_loader_factory()->SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest& resource_request) {
+        intercepted_request = resource_request;
+      }));
+  url_loader_factory()->AddResponse(request_params.url.spec(),
+                                    kTestDownloadData);
+
+  CreateDownload(request_params);
+  EXPECT_CALL(*delegate(), OnDownloadStarted(_));
+  download()->Start();
+  delegate()->WaitForCompletion();
+
+  EXPECT_EQ(InMemoryDownload::State::COMPLETE, download()->state());
+  ASSERT_TRUE(intercepted_request.has_value());
+  EXPECT_EQ(request_params.url, intercepted_request->url);
+  EXPECT_EQ(request_params.method, intercepted_request->method);
+  EXPECT_EQ(network::mojom::CredentialsMode::kOmit,
+            intercepted_request->credentials_mode);
+  EXPECT_EQ(network::mojom::RequestMode::kCors, intercepted_request->mode);
+  EXPECT_EQ(initiator_origin, intercepted_request->request_initiator);
+  EXPECT_FALSE(intercepted_request->update_first_party_url_on_redirect);
+  ASSERT_TRUE(intercepted_request->trusted_params.has_value());
+  EXPECT_TRUE(
+      intercepted_request->trusted_params->isolation_info.IsEqualForTesting(
+          *request_params.isolation_info));
+  EXPECT_TRUE(intercepted_request->site_for_cookies.IsEquivalent(
+      request_params.isolation_info->site_for_cookies()));
+
+  auto blob = download()->ResultAsBlob();
+  VerifyBlobData(kTestDownloadData, blob.get());
+}
+
+TEST_F(InMemoryDownloadTest, DefaultRequestParamsResourceRequest) {
+  RequestParams request_params;
+  request_params.url = GURL("https://example.com/default");
+
+  std::optional<network::ResourceRequest> intercepted_request;
+  url_loader_factory()->SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest& resource_request) {
+        intercepted_request = resource_request;
+      }));
+  url_loader_factory()->AddResponse(request_params.url.spec(),
+                                    kTestDownloadData);
+
+  CreateDownload(request_params);
+  EXPECT_CALL(*delegate(), OnDownloadStarted(_));
+  download()->Start();
+  delegate()->WaitForCompletion();
+
+  EXPECT_EQ(InMemoryDownload::State::COMPLETE, download()->state());
+  ASSERT_TRUE(intercepted_request.has_value());
+  EXPECT_EQ(network::mojom::RequestMode::kNavigate, intercepted_request->mode);
+  EXPECT_EQ(network::mojom::CredentialsMode::kInclude,
+            intercepted_request->credentials_mode);
+  EXPECT_FALSE(intercepted_request->request_initiator.has_value());
+  EXPECT_TRUE(intercepted_request->update_first_party_url_on_redirect);
+  EXPECT_FALSE(intercepted_request->trusted_params.has_value());
+}
+
+TEST_F(InMemoryDownloadTest,
+       NavigateModeWithNonIncludeCredentialsFallsBackToNoCors) {
+  RequestParams request_params;
+  request_params.url = GURL("https://example.com/fallback");
+  request_params.fetch_request_mode = network::mojom::RequestMode::kNavigate;
+  request_params.credentials_mode = network::mojom::CredentialsMode::kOmit;
+
+  std::optional<network::ResourceRequest> intercepted_request;
+  url_loader_factory()->SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest& resource_request) {
+        intercepted_request = resource_request;
+      }));
+  url_loader_factory()->AddResponse(request_params.url.spec(),
+                                    kTestDownloadData);
+
+  CreateDownload(request_params);
+  EXPECT_CALL(*delegate(), OnDownloadStarted(_));
+  download()->Start();
+  delegate()->WaitForCompletion();
+
+  EXPECT_EQ(InMemoryDownload::State::COMPLETE, download()->state());
+  ASSERT_TRUE(intercepted_request.has_value());
+  EXPECT_EQ(network::mojom::RequestMode::kNoCors, intercepted_request->mode);
+  EXPECT_EQ(network::mojom::CredentialsMode::kOmit,
+            intercepted_request->credentials_mode);
+}
+
+TEST_F(InMemoryDownloadTest, EmptyIsolationInfoDoesNotSetTrustedParams) {
+  RequestParams request_params;
+  request_params.url = GURL("https://example.com/empty-isolation");
+  request_params.isolation_info = net::IsolationInfo();
+
+  std::optional<network::ResourceRequest> intercepted_request;
+  url_loader_factory()->SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest& resource_request) {
+        intercepted_request = resource_request;
+      }));
+  url_loader_factory()->AddResponse(request_params.url.spec(),
+                                    kTestDownloadData);
+
+  CreateDownload(request_params);
+  EXPECT_CALL(*delegate(), OnDownloadStarted(_));
+  download()->Start();
+  delegate()->WaitForCompletion();
+
+  EXPECT_EQ(InMemoryDownload::State::COMPLETE, download()->state());
+  ASSERT_TRUE(intercepted_request.has_value());
+  EXPECT_FALSE(intercepted_request->trusted_params.has_value());
 }
 
 }  // namespace

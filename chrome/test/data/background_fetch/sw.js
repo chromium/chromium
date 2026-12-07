@@ -49,6 +49,11 @@ self.addEventListener('backgroundfetchsuccess', e => {
       const val = response.headers.get('X-Secret-Server-Header');
       return postToWindowClients(val ? val : 'null');
     }
+    if (e.registration.id.startsWith('check-response-body')) {
+      const records = await e.registration.matchAll();
+      const response = await records[0].responseReady;
+      return postToWindowClients(await response.text());
+    }
     return postToWindowClients(e.type);
   }));
 });

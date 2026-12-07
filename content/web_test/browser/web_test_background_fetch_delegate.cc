@@ -7,6 +7,8 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -34,6 +36,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request_body.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -308,6 +311,10 @@ void WebTestBackgroundFetchDelegate::CreateDownloadJob(
           std::make_unique<TestURLLoaderFactoryGetter>(browser_context_));
     }
   }
+
+  CHECK(fetch_description);
+  const std::string job_id = fetch_description->job_unique_id;
+  job_descriptions_.insert_or_assign(job_id, std::move(fetch_description));
 }
 
 void WebTestBackgroundFetchDelegate::DownloadUrl(
@@ -332,7 +339,18 @@ void WebTestBackgroundFetchDelegate::DownloadUrl(
   params.request_params.method = method;
   params.request_params.url = url;
   params.request_params.request_headers = headers;
-  params.request_params.fetch_request_mode = request_mode;
+  params.request_params.credentials_mode = credentials_mode;
+  if (base::FeatureList::IsEnabled(download::kBackgroundFetchCorsEnforcement)) {
+    CHECK(request_mode != network::mojom::RequestMode::kNoCors &&
+          request_mode != network::mojom::RequestMode::kNavigate);
+    params.request_params.fetch_request_mode = request_mode;
+  }
+  params.request_params.update_first_party_url_on_redirect = false;
+  if (auto it = job_descriptions_.find(job_unique_id);
+      it != job_descriptions_.end()) {
+    params.request_params.initiator = it->second->origin;
+    params.request_params.isolation_info = it->second->isolation_info;
+  }
   params.request_params.url_loader_factory = std::move(url_loader_factory);
   params.traffic_annotation =
       net::MutableNetworkTrafficAnnotationTag(traffic_annotation);
@@ -342,11 +360,15 @@ void WebTestBackgroundFetchDelegate::DownloadUrl(
 
 void WebTestBackgroundFetchDelegate::Abort(const std::string& job_unique_id) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  job_descriptions_.erase(job_unique_id);
   // TODO(peter): Implement the ability to abort the |job_unique_id|.
 }
 
 void WebTestBackgroundFetchDelegate::MarkJobComplete(
-    const std::string& job_unique_id) {}
+    const std::string& job_unique_id) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  job_descriptions_.erase(job_unique_id);
+}
 
 void WebTestBackgroundFetchDelegate::UpdateUI(
     const std::string& job_unique_id,

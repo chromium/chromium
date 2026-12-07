@@ -50,6 +50,9 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/network_connection_change_simulator.h"
+#include "net/base/network_change_notifier.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -1516,4 +1519,215 @@ IN_PROC_BROWSER_TEST_F(BackgroundFetchCorsBrowserTest,
   delegate_->ResumeDownload(bg_fetch_id);
 
   EXPECT_EQ("backgroundfetchsuccess", RunScript("window.resumeResultPromise"));
+}
+
+class BackgroundFetchIncognitoCorsBrowserTest
+    : public BackgroundFetchBrowserTest {
+ public:
+  BackgroundFetchIncognitoCorsBrowserTest() {
+    base::FieldTrialParams download_params;
+    download_params["start_up_delay_ms"] = "0";
+    feature_list_.InitWithFeaturesAndParameters(
+        {{download::kDownloadServiceFeature, download_params}}, {});
+  }
+
+  void SetUpOnMainThread() override {
+    content::NetworkConnectionChangeSimulator().SetConnectionType(
+        net::NetworkChangeNotifier::CONNECTION_ETHERNET);
+    host_resolver()->AddRule("*", "127.0.0.1");
+
+    origin_server_ = std::make_unique<net::EmbeddedTestServer>(
+        net::EmbeddedTestServer::TYPE_HTTPS);
+    origin_server_->SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    origin_server_->RegisterRequestMonitor(base::BindRepeating(
+        &BackgroundFetchIncognitoCorsBrowserTest::MonitorRequest,
+        base::Unretained(this)));
+    origin_server_->AddDefaultHandlers(GetChromeTestDataDir());
+    ASSERT_TRUE(origin_server_->Start());
+
+    BackgroundFetchBrowserTest::SetUpOnMainThread();
+  }
+
+  void SetUpBrowser(BrowserWindowInterface* browser) override {
+    // Defer Incognito window creation until the test body: host_resolver()
+    // rules are not synced to the out-of-process Network Service until after
+    // SetUpOnMainThread() returns.
+    set_active_browser(browser);
+  }
+
+  void TearDownOnMainThread() override {
+    if (origin_server_) {
+      ASSERT_TRUE(origin_server_->ShutdownAndWaitUntilComplete());
+    }
+    BackgroundFetchBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  void SetUpIncognitoBrowser() {
+    BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+    set_active_browser(incognito_browser);
+    delegate_ = static_cast<BackgroundFetchDelegateImpl*>(
+        incognito_browser->GetProfile()->GetBackgroundFetchDelegate());
+    ASSERT_TRUE(delegate_);
+    offline_content_provider_observer_->set_delegate(delegate_);
+
+    ASSERT_TRUE(content::SetCookie(
+        incognito_browser->GetProfile(),
+        origin_server_->GetURL("account.a.test", "/"),
+        "account_session=sample-token; HttpOnly; SameSite=Strict; Path=/; "
+        "Secure"));
+    ASSERT_TRUE(content::SetCookie(
+        incognito_browser->GetProfile(),
+        origin_server_->GetURL("site.a.test", "/"),
+        "site_session=site-token; HttpOnly; SameSite=Strict; Path=/; Secure"));
+
+    auto* settings_map = HostContentSettingsMapFactory::GetForProfile(
+        incognito_browser->GetProfile());
+    ASSERT_TRUE(settings_map);
+    settings_map->SetContentSettingCustomScope(
+        ContentSettingsPattern::FromURL(
+            origin_server_->GetURL("site.a.test", "/")),
+        ContentSettingsPattern::Wildcard(),
+        ContentSettingsType::AUTOMATIC_DOWNLOADS, CONTENT_SETTING_ALLOW);
+
+    content::WebContents* web_contents =
+        incognito_browser->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(content::NavigateToURL(
+        web_contents, origin_server_->GetURL("site.a.test", kHelperPage)));
+    ASSERT_EQ("ok - service worker registered",
+              RunScript("RegisterServiceWorker()"));
+
+    test_ukm_recorder_ = std::make_unique<ukm::TestAutoSetUkmRecorder>();
+  }
+
+  content::EvalJsResult RunFetchAndGetMessage(const std::string& fetch_id,
+                                              const GURL& url,
+                                              const std::string& options_js) {
+    offline_content_provider_observer_->Reset();
+    offline_content_provider_observer_->ResumeOnNextUpdate();
+    const std::string script = content::JsReplace(
+        "navigator.serviceWorker.ready.then(reg => {"
+        "  const msgPromise = new Promise(resolve => {"
+        "    navigator.serviceWorker.addEventListener("
+        "      'message', e => resolve(e.data), {once: true});"
+        "  });"
+        "  const req = new Request($1, " +
+            options_js +
+            ");"
+            "  return reg.backgroundFetch.fetch($2, req).then(() => "
+            "msgPromise);"
+            "})",
+        url.spec(), fetch_id);
+    return RunScript(script);
+  }
+
+  void MonitorRequest(const net::test_server::HttpRequest& request) {
+    const GURL& url = request.GetURL();
+    if (url.GetPath() == "/defaultresponse" &&
+        request.method != net::test_server::METHOD_OPTIONS) {
+      preflight_target_requests_received_.fetch_add(1);
+    }
+    if (url.GetPath() == "/set-header") {
+      auto cookie_it = request.headers.find("Cookie");
+      if (cookie_it != request.headers.end() &&
+          cookie_it->second.find("account_session=sample-token") !=
+              std::string::npos) {
+        credentialed_endpoint_saw_cookie_.store(true);
+      }
+    }
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::atomic<int> preflight_target_requests_received_{0};
+  std::atomic<bool> credentialed_endpoint_saw_cookie_{false};
+  std::unique_ptr<net::EmbeddedTestServer> origin_server_;
+};
+
+IN_PROC_BROWSER_TEST_F(BackgroundFetchIncognitoCorsBrowserTest,
+                       CredentialsOmitDoesNotSendCookies) {
+  ASSERT_NO_FATAL_FAILURE(SetUpIncognitoBrowser());
+  GURL target = origin_server_->GetURL(
+      "account.a.test", "/echoheader?Cookie&Sec-Fetch-Mode&Sec-Fetch-Site");
+  EXPECT_EQ("None\ncors\nsame-site",
+            RunFetchAndGetMessage("check-response-body-omit", target,
+                                  "{mode: 'cors', credentials: 'omit'}"));
+}
+
+IN_PROC_BROWSER_TEST_F(BackgroundFetchIncognitoCorsBrowserTest,
+                       CredentialsSameOriginDoesNotSendCrossOriginCookies) {
+  ASSERT_NO_FATAL_FAILURE(SetUpIncognitoBrowser());
+  GURL target = origin_server_->GetURL(
+      "account.a.test", "/echoheader?Cookie&Sec-Fetch-Mode&Sec-Fetch-Site");
+  EXPECT_EQ(
+      "None\ncors\nsame-site",
+      RunFetchAndGetMessage("check-response-body-same-origin", target,
+                            "{mode: 'cors', credentials: 'same-origin'}"));
+}
+
+IN_PROC_BROWSER_TEST_F(BackgroundFetchIncognitoCorsBrowserTest,
+                       CorsEnforcementAndRedirects) {
+  ASSERT_NO_FATAL_FAILURE(SetUpIncognitoBrowser());
+  GURL wildcard_url = origin_server_->GetURL(
+      "account.a.test", "/echoheader?Cookie&Sec-Fetch-Mode&Sec-Fetch-Site");
+  EXPECT_EQ("backgroundfetchfail",
+            RunFetchAndGetMessage("include-wildcard", wildcard_url,
+                                  "{mode: 'cors', credentials: 'include'}"));
+
+  GURL no_cors_url = origin_server_->GetURL(
+      "account.a.test", "/background_fetch/types_of_cheese.txt");
+  EXPECT_EQ("backgroundfetchfail",
+            RunFetchAndGetMessage("no-cors", no_cors_url,
+                                  "{mode: 'cors', credentials: 'omit'}"));
+
+  GURL preflight_url =
+      origin_server_->GetURL("account.a.test", "/defaultresponse");
+  EXPECT_EQ("backgroundfetchfail",
+            RunFetchAndGetMessage("custom-header-preflight", preflight_url,
+                                  "{mode: 'cors', credentials: 'omit', "
+                                  "headers: {'X-Custom-Header': '1'}}"));
+  EXPECT_EQ(0, preflight_target_requests_received_.load());
+
+  GURL redirect_put_url = origin_server_->GetURL(
+      "site.a.test", "/no-cors-server-redirect-307?" + preflight_url.spec());
+  EXPECT_EQ("backgroundfetchfail",
+            RunFetchAndGetMessage(
+                "redirect-307-put", redirect_put_url,
+                "{method: 'PUT', mode: 'cors', credentials: 'omit', "
+                "headers: {'Content-Type': 'application/json', "
+                "'X-Custom-Header': '1'}, body: '{}'}"));
+  EXPECT_EQ(0, preflight_target_requests_received_.load());
+
+  GURL cross_origin_redirect_url = origin_server_->GetURL(
+      "b.test", "/no-cors-server-redirect-302?" + wildcard_url.spec());
+  EXPECT_EQ("backgroundfetchfail",
+            RunFetchAndGetMessage("redirect-no-cors", cross_origin_redirect_url,
+                                  "{mode: 'cors', credentials: 'omit'}"));
+
+  GURL same_origin_redirect_url = origin_server_->GetURL(
+      "site.a.test", "/no-cors-server-redirect-302?" + wildcard_url.spec());
+  EXPECT_EQ("None\ncors\nsame-site",
+            RunFetchAndGetMessage(
+                "check-response-body-redirect", same_origin_redirect_url,
+                "{mode: 'cors', credentials: 'same-origin'}"));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    BackgroundFetchIncognitoCorsBrowserTest,
+    SameOriginAndCredentialedCrossOriginRequestsIncludeCookies) {
+  ASSERT_NO_FATAL_FAILURE(SetUpIncognitoBrowser());
+  GURL same_origin_url =
+      origin_server_->GetURL("site.a.test", "/echoheader?Cookie");
+  EXPECT_EQ("site_session=site-token",
+            RunFetchAndGetMessage("check-response-body-self", same_origin_url,
+                                  "{credentials: 'same-origin'}"));
+
+  GURL credentialed_url = origin_server_->GetURL(
+      "account.a.test",
+      "/set-header?Access-Control-Allow-Origin: " +
+          origin_server_->GetOrigin("site.a.test").Serialize() +
+          "&Access-Control-Allow-Credentials: true");
+  EXPECT_EQ("backgroundfetchsuccess",
+            RunFetchAndGetMessage("credentialed", credentialed_url,
+                                  "{mode: 'cors', credentials: 'include'}"));
+  EXPECT_TRUE(credentialed_endpoint_saw_cookie_.load());
 }

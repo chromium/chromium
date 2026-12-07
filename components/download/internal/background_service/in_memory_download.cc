@@ -11,10 +11,12 @@
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
 #include "components/download/internal/background_service/blob_task_proxy.h"
+#include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "storage/browser/blob/blob_data_handle.h"
 #include "storage/browser/blob/blob_storage_context.h"
@@ -222,12 +224,28 @@ void InMemoryDownloadImpl::SendRequest() {
   request->url = request_params_.url;
   request->method = request_params_.method;
   request->headers = request_params_.request_headers;
+  request->request_initiator = request_params_.initiator;
+  request->update_first_party_url_on_redirect =
+      request_params_.update_first_party_url_on_redirect;
+  // CorsURLLoaderFactory rejects kNavigate requests paired with a non-kInclude
+  // credentials mode (e.g., if kBackgroundFetchCorsEnforcement is disabled).
+  if (request_params_.fetch_request_mode !=
+          network::mojom::RequestMode::kNavigate ||
+      request_params_.credentials_mode ==
+          network::mojom::CredentialsMode::kInclude) {
+    request->mode = request_params_.fetch_request_mode;
+  }
+  request->credentials_mode = request_params_.credentials_mode;
   request->load_flags = net::LOAD_DISABLE_CACHE;
   if (request_body_) {
     request->request_body = std::move(request_body_);
     request->enable_upload_progress = true;
   }
   if (request_params_.isolation_info) {
+    if (!request_params_.isolation_info->IsEmpty()) {
+      request->trusted_params = network::ResourceRequest::TrustedParams();
+      request->trusted_params->isolation_info = *request_params_.isolation_info;
+    }
     request->site_for_cookies =
         request_params_.isolation_info->site_for_cookies();
   }
