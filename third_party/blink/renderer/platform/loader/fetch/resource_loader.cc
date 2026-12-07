@@ -1386,6 +1386,9 @@ void ResourceLoader::RequestAsynchronously() {
 void ResourceLoader::Dispose() {
   loader_ = nullptr;
   progress_receiver_.reset();
+  if (response_body_loader_) {
+    response_body_loader_->ResetBackForwardCacheBufferedBytes();
+  }
 
   // Release() should be called to release |scheduler_client_id_| beforehand in
   // DidFinishLoading() or DidFail(), but when a timer to call Cancel() is

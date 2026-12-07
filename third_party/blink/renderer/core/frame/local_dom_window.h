@@ -223,7 +223,6 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
       // If source_file is set to empty string,
       // current JS file would be used as source_file instead.
       const String& source_file = g_empty_string) const final;
-  void SetIsInBackForwardCache(bool) final;
   net::StorageAccessApiStatus GetStorageAccessApiStatus() const final;
   std::optional<mojom::blink::PolicyDisposition> GetGuardrailsPolicyState()
       const final;
@@ -582,11 +581,6 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
     digital_credentials_get_token_.Activate();
   }
 
-  // Called when a network request buffered an additional `num_bytes` while this
-  // frame is in back-forward cache.
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes);
-
   // Whether the window is credentialless or not.
   bool credentialless() const;
 
@@ -761,11 +755,6 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
 
   // Fire "online" and "offline" events.
   Member<NetworkStateObserver> network_state_observer_;
-
-  // The total bytes buffered by all network requests in this frame while frozen
-  // due to back-forward cache. This number gets reset when the frame gets out
-  // of the back-forward cache.
-  size_t total_bytes_buffered_while_in_back_forward_cache_ = 0;
 
   Member<CrashReportContext> crash_report_storage_;
 

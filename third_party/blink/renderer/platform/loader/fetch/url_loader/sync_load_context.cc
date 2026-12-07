@@ -151,9 +151,7 @@ void SyncLoadContext::StartAsyncWithWaitableEvent(
       std::move(throttles), std::move(resource_load_info_notifier_wrapper),
       /*code_cache_host=*/nullptr, /*should_fetch_code_cache=*/false,
       /*evict_from_bfcache_callback=*/
-      base::OnceCallback<void(mojom::blink::RendererEvictionReason)>(),
-      /*did_buffer_load_while_in_bfcache_callback=*/
-      base::RepeatingCallback<void(size_t)>());
+      base::RepeatingCallback<void(mojom::blink::RendererEvictionReason)>());
 }
 
 void SyncLoadContext::InitializeRequest(

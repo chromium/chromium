@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <memory>
+#include <utility>
 #include <variant>
 
 #include "base/byte_size.h"
@@ -162,6 +163,7 @@ class BackgroundURLLoader::Context
     DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
     canceled_ = true;
     client_ = nullptr;
+    bfcache_buffered_bytes_.Reset();
     PostCrossThreadTask(
         *background_task_runner_, FROM_HERE,
         CrossThreadBindOnce(&Context::CancelOnBackground, scoped_refptr(this)));
@@ -177,9 +179,14 @@ class BackgroundURLLoader::Context
       return;
     }
     freeze_mode_ = mode;
+    ++freeze_epoch_;
+    if (freeze_mode_ != LoaderFreezeMode::kBufferIncoming) {
+      bfcache_buffered_bytes_.Reset();
+    }
     PostCrossThreadTask(*background_task_runner_, FROM_HERE,
                         CrossThreadBindOnce(&Context::FreezeOnBackground,
-                                            scoped_refptr(this), mode));
+                                            scoped_refptr(this), mode,
+                                            freeze_epoch_));
 
     if (freeze_mode_ == LoaderFreezeMode::kNone) {
       PostCrossThreadTask(*unfreezable_task_runner_, FROM_HERE,
@@ -404,9 +411,8 @@ class BackgroundURLLoader::Context
                   background_task_runner_)
             : nullptr,
         should_fetch_code_cache,
-        base::BindOnce(&Context::EvictFromBackForwardCacheOnBackground, this),
-        base::BindRepeating(
-            &Context::DidBufferLoadWhileInBackForwardCacheOnBackground, this));
+        base::BindRepeating(&Context::EvictFromBackForwardCacheOnBackground,
+                            this));
   }
 
   void CancelOnBackground() {
@@ -419,8 +425,9 @@ class BackgroundURLLoader::Context
     }
   }
 
-  void FreezeOnBackground(LoaderFreezeMode mode) {
+  void FreezeOnBackground(LoaderFreezeMode mode, uint64_t freeze_epoch) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(background_sequence_checker_);
+    background_freeze_epoch_ = freeze_epoch;
     if (request_id_ != -1) {
       resource_request_sender_->Freeze(mode);
     }
@@ -526,6 +533,8 @@ class BackgroundURLLoader::Context
       std::optional<network::URLLoaderCompletionStatus> deferred_status,
       int request_id) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
+    did_finish_background_response_processor_ = true;
+    bfcache_buffered_bytes_.Reset();
 
     OnReceivedResponse(std::move(head), std::move(body),
                        std::move(cached_metadata), request_id);
@@ -559,53 +568,30 @@ class BackgroundURLLoader::Context
   void EvictFromBackForwardCacheOnBackground(
       mojom::blink::RendererEvictionReason reason) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(background_sequence_checker_);
-    PostCrossThreadTask(*unfreezable_task_runner_, FROM_HERE,
-                        CrossThreadBindOnce(&Context::EvictFromBackForwardCache,
-                                            scoped_refptr(this), reason));
+    PostCrossThreadTask(
+        *unfreezable_task_runner_, FROM_HERE,
+        CrossThreadBindOnce(&Context::EvictFromBackForwardCache,
+                            scoped_refptr(this), reason,
+                            background_freeze_epoch_));
   }
-  void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason) {
+  void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason,
+                                 uint64_t freeze_epoch) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
+    if (canceled_ || freeze_mode_ != LoaderFreezeMode::kBufferIncoming ||
+        freeze_epoch != freeze_epoch_) {
+      return;
+    }
     if (back_forward_cache_loader_helper_ &&
         *back_forward_cache_loader_helper_) {
       (*back_forward_cache_loader_helper_)->EvictFromBackForwardCache(reason);
     }
   }
-  void DidBufferLoadWhileInBackForwardCacheOnBackground(size_t num_bytes) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(background_sequence_checker_);
-    // Need to update the process wide count in the background thread.
-    BackForwardCacheBufferLimitTracker::Get().DidBufferBytes(num_bytes);
-    PostCrossThreadTask(
-        *unfreezable_task_runner_, FROM_HERE,
-        CrossThreadBindOnce(&Context::DidBufferLoadWhileInBackForwardCache,
-                            scoped_refptr(this), num_bytes));
-  }
-  void DidBufferLoadWhileInBackForwardCache(size_t num_bytes) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
-    if (freeze_mode_ != LoaderFreezeMode::kBufferIncoming) {
-      // This happens when the page was restored from BFCache, and
-      // Context::Freeze(LoaderFreezeMode::kNone) was called in the main thread,
-      // but Context::FreezeOnBackground(LoaderFreezeMode::kNone) was not called
-      // in the background thread when MojoURLLoaderClient::BodyBuffer received
-      // the data. In that case, we need to decrease the process-wide total
-      // byte count tracked by BackForwardCacheBufferLimitTracker because we
-      // have updated it in DidBufferLoadWhileInBackForwardCacheOnBackground().
-      BackForwardCacheBufferLimitTracker::Get()
-          .DidRemoveFrameOrWorkerFromBackForwardCache(num_bytes);
-      return;
-    }
-    if (back_forward_cache_loader_helper_ &&
-        *back_forward_cache_loader_helper_) {
-      // We updated the process wide count in the background thread, so setting
-      // `update_process_wide_count` to false.
-      (*back_forward_cache_loader_helper_)
-          ->DidBufferLoadWhileInBackForwardCache(
-              /*update_process_wide_count=*/false, num_bytes);
-    }
-  }
-
   void DidReadDataByBackgroundResponseProcessorOnBackground(
       size_t total_read_size) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(background_sequence_checker_);
+    if (canceled_.load(std::memory_order_relaxed)) {
+      return;
+    }
     PostCrossThreadTask(
         *unfreezable_task_runner_, FROM_HERE,
         CrossThreadBindOnce(&Context::DidReadDataByBackgroundResponseProcessor,
@@ -614,16 +600,15 @@ class BackgroundURLLoader::Context
 
   void DidReadDataByBackgroundResponseProcessor(size_t total_read_size) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
-    if (freeze_mode_ != LoaderFreezeMode::kBufferIncoming ||
-        !back_forward_cache_loader_helper_ ||
-        !*back_forward_cache_loader_helper_) {
+    if (canceled_ || did_finish_background_response_processor_ ||
+        freeze_mode_ != LoaderFreezeMode::kBufferIncoming) {
       return;
     }
-    (*back_forward_cache_loader_helper_)
-        ->DidBufferLoadWhileInBackForwardCache(
-            /*update_process_wide_count=*/true, total_read_size);
+    bfcache_buffered_bytes_.Add(total_read_size);
     if (!BackForwardCacheBufferLimitTracker::Get()
-             .IsUnderPerProcessBufferLimit()) {
+             .IsUnderPerProcessBufferLimit() &&
+        back_forward_cache_loader_helper_ &&
+        *back_forward_cache_loader_helper_) {
       (*back_forward_cache_loader_helper_)
           ->EvictFromBackForwardCache(
               mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
@@ -669,6 +654,13 @@ class BackgroundURLLoader::Context
   std::unique_ptr<ResourceRequestSender> resource_request_sender_
       GUARDED_BY_CONTEXT(background_sequence_checker_);
   int request_id_ GUARDED_BY_CONTEXT(background_sequence_checker_) = -1;
+  bool did_finish_background_response_processor_
+      GUARDED_BY_CONTEXT(main_thread_sequence_checker_) = false;
+  uint64_t freeze_epoch_ GUARDED_BY_CONTEXT(main_thread_sequence_checker_) = 0;
+  BackForwardCacheBufferLimitTracker::ScopedBufferedBytes
+      bfcache_buffered_bytes_ GUARDED_BY_CONTEXT(main_thread_sequence_checker_);
+  uint64_t background_freeze_epoch_
+      GUARDED_BY_CONTEXT(background_sequence_checker_) = 0;
 
   std::atomic<bool> canceled_ = false;
   SEQUENCE_CHECKER(main_thread_sequence_checker_);

@@ -10,6 +10,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "third_party/blink/public/mojom/navigation/renderer_eviction_reason.mojom-blink-forward.h"
+#include "third_party/blink/renderer/platform/back_forward_cache_buffer_limit_tracker.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/loader/fetch/bytes_consumer.h"
@@ -122,6 +123,10 @@ class PLATFORM_EXPORT ResponseBodyLoader final
   // passed and drained as bytes consumer.
   void EvictFromBackForwardCacheIfDrainedAsBytesConsumer();
 
+  // Releases any process-wide BFCache buffered bytes tracked by this loader.
+  // Safe to call from pre-finalizers (does not allocate).
+  void ResetBackForwardCacheBufferedBytes();
+
   void Trace(Visitor*) const override;
 
  private:
@@ -155,6 +160,8 @@ class PLATFORM_EXPORT ResponseBodyLoader final
   Member<DelegatingBytesConsumer> delegating_bytes_consumer_;
   const Member<ResponseBodyLoaderClient> client_;
   WeakMember<BackForwardCacheLoaderHelper> back_forward_cache_loader_helper_;
+  BackForwardCacheBufferLimitTracker::ScopedBufferedBytes
+      bfcache_buffered_bytes_;
   LoaderFreezeMode suspended_state_ = LoaderFreezeMode::kNone;
   bool started_ = false;
   bool aborted_ = false;

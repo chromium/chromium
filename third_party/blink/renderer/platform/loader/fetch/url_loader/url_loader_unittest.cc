@@ -109,10 +109,8 @@ class MockResourceRequestSender : public ResourceRequestSender {
           resource_load_info_notifier_wrapper,
       CodeCacheHost* code_cache_host,
       bool should_fetch_code_cache,
-      base::OnceCallback<void(mojom::blink::RendererEvictionReason)>
-          evict_from_bfcache_callback,
-      base::RepeatingCallback<void(size_t)>
-          did_buffer_load_while_in_bfcache_callback) override {
+      base::RepeatingCallback<void(mojom::blink::RendererEvictionReason)>
+          evict_from_bfcache_callback) override {
     EXPECT_FALSE(resource_request_client_);
     if (sync_load_response_.head->encoded_body_length) {
       EXPECT_TRUE(loader_options & network::mojom::kURLLoadOptionSynchronous);
