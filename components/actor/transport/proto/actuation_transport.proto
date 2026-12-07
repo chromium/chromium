@@ -115,10 +115,13 @@ message StartTaskRequest {
 // Next ID: 2
 message ConversationContext {
   // A Gemini conversation.
-  // Next ID: 2
+  // Next ID: 3
   message GeminiConversation {
     // Identifier of the conversation.
     string conversation_id = 1;
+
+    // Identifier of the turn within the conversation, if known.
+    string turn_id = 2;
   }
 
   oneof source {
