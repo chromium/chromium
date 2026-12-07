@@ -191,11 +191,8 @@ export class PdfViewerPrintElement extends PdfViewerBaseElement {
     this.pluginController_.viewportChanged();
   }
 
-  override handleScriptingMessage(message: MessageEvent) {
-    if (super.handleScriptingMessage(message)) {
-      return true;
-    }
-
+  protected override handleAuthorizedScriptingMessage(message: MessageEvent):
+      boolean {
     if (this.handlePrintPreviewScriptingMessage_(message)) {
       return true;
     }

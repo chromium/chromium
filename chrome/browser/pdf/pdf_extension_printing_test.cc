@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/pdf/pdf_extension_test_base.h"
 #include "chrome/browser/pdf/pdf_extension_test_util.h"
@@ -384,6 +385,20 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionPrintingTest, PrintButton) {
         .click();
   )";
   EXPECT_TRUE(ExecJs(extension_host, kClickPrintButtonScript));
+  print_observer.WaitUntilPreviewIsReady();
+}
+
+IN_PROC_BROWSER_TEST_P(PDFExtensionPrintingTest, CrossOriginEmbedPrint) {
+  std::string url = embedded_test_server()->GetURL("/pdf/test.pdf").spec();
+  std::string data_url = base::StrCat(
+      {"data:text/html,<html><body><embed type=\"application/pdf\" src=\"", url,
+       "\"></body></html>"});
+  ASSERT_TRUE(LoadPdfInFirstChild(GURL(data_url)));
+
+  printing::TestPrintPreviewObserver print_observer(/*wait_for_loaded=*/false);
+  ASSERT_TRUE(content::ExecJs(
+      GetActiveWebContents(),
+      "document.querySelector('embed').postMessage({type: 'print'});"));
   print_observer.WaitUntilPreviewIsReady();
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
