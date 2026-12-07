@@ -184,7 +184,6 @@ source_set("impl") {
       "//chrome/browser/ui/read_anything",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/waap",
-      "//chrome/browser/ui/waap:waap_utils",
       "//chrome/browser/ui/waap:window_metrics_manager",
       "//chrome/browser/ui/webui:webui_util",
       "//chrome/browser/ui/webui/metrics_reporter",

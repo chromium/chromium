@@ -5,9 +5,9 @@
 #include "chrome/browser/page_load_metrics/observers/initial_webui_page_load_metrics_observer.h"
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/strings/strcat.h"
 #include "chrome/browser/ui/waap/initial_webui_metrics_dispatcher.h"
-#include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter_service.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer_delegate.h"
@@ -18,11 +18,13 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/url_constants.h"
 #include "net/http/http_response_headers.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -108,6 +110,7 @@ InitialWebUIPageLoadMetricsObserver::OnStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url,
     bool started_in_foreground) {
+  CHECK(navigation_handle->IsInitialWebUINavigation());
   if (started_in_foreground) {
     last_time_shown_ = navigation_handle->NavigationStart();
   }
@@ -177,7 +180,7 @@ InitialWebUIPageLoadMetricsObserver::GetMetricsDispatcher() {
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 InitialWebUIPageLoadMetricsObserver::ShouldObserveScheme(
     const GURL& url) const {
-  if (waap::IsForInitialWebUI(url)) {
+  if (url.SchemeIs(content::kChromeUIScheme)) {
     return CONTINUE_OBSERVING;
   }
   return STOP_OBSERVING;
