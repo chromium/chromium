@@ -21,6 +21,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.send_tab_to_self.ShareActivatedEntryPoint;
 import org.chromium.chrome.browser.tab.R;
@@ -36,8 +37,11 @@ import java.util.concurrent.TimeUnit;
 @NullMarked
 @JNINamespace("send_tab_to_self")
 public class SendTabToSelfTabCardLabelData extends PersistedTabData {
-    // The expiration time for the data, same as the STTS entry expiration time.
-    private static final long EXPIRATION_MS = TimeUnit.DAYS.toMillis(10); // 10 days
+    // The expiration time for the data, matching the STTS entry expiration time.
+    // LINT.IfChange(SendTabToSelfExpiry)
+    private static final long DEFAULT_EXPIRATION_MS = TimeUnit.DAYS.toMillis(10); // 10 days
+    private static final long UNIFIED_EXPIRATION_MS = TimeUnit.DAYS.toMillis(14); // 14 days
+    // LINT.ThenChange(//components/send_tab_to_self/send_tab_to_self_entry.cc:SendTabToSelfExpiry)
     // The expiration time for the visual label, which is shorter than the data expiration time.
     private static final long LABEL_EXPIRATION_MS = TimeUnit.DAYS.toMillis(5); // 5 days
     private static final String TAG = "SendTabToSelfTabCardLabelData";
@@ -120,16 +124,22 @@ public class SendTabToSelfTabCardLabelData extends PersistedTabData {
                         && !isNegativeCache());
     }
 
+    private static long getExpirationMs() {
+        return ChromeFeatureList.sSyncCrossDevice14DayExpiry.isEnabled()
+                ? UNIFIED_EXPIRATION_MS
+                : DEFAULT_EXPIRATION_MS;
+    }
+
     /**
      * Returns whether the label data has expired. Note: Upon expiration, the metric logging takes
      * place upon garbage collection in SendTabToSelfBridge. So it does not happen here.
      *
-     * @return True if the data has exceeded the 5-day expiration window, false otherwise.
+     * @return True if the data has exceeded the expiration window, false otherwise.
      */
     private boolean isExpired() {
         // Avoid marking the negative cache as expired.
         if (isNegativeCache()) return false;
-        return System.currentTimeMillis() - mAdditionTimestampMs > EXPIRATION_MS;
+        return System.currentTimeMillis() - mAdditionTimestampMs > getExpirationMs();
     }
 
     /**

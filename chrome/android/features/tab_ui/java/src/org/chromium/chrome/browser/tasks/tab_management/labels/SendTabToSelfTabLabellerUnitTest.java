@@ -182,11 +182,12 @@ public class SendTabToSelfTabLabellerUnitTest {
         verify(mTabListNotificationHandler, never()).updateTabCardLabels(any());
     }
 
+    // Verifies that expired 15-day-old label data is replaced by a negative cache.
     @Test
     public void testShowAll_Expired() {
         SendTabToSelfTabCardLabelData sttsData = createAndSetLabelData();
         sttsData.setAdditionTimestampMsForTesting(
-                System.currentTimeMillis() - TimeUnit.DAYS.toMillis(11)); // 11 days old
+                System.currentTimeMillis() - TimeUnit.DAYS.toMillis(15)); // 15 days old
 
         mLabeller.showAll(Collections.singletonList(mTab));
         RobolectricUtil.runAllBackgroundAndUi();

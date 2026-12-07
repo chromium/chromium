@@ -199,9 +199,9 @@ BASE_DECLARE_FEATURE(kSyncRecordDeviceStatisticsMetrics);
 BASE_DECLARE_FEATURE(kSyncRecordDeviceStatisticsMetricsJitter);
 
 // If enabled, converges Send Tab to Self (entries, target devices, Android
-// notifications, and ChromeOS Birch), `DeviceInfoPrefs` local cache GUID
-// retention (shared across Sync consumers), and foreign sessions returned by
-// `OpenTabsUIDelegate::GetAllForeignSessions()` and
+// notifications and tab card data, and ChromeOS Birch), `DeviceInfoPrefs` local
+// cache GUID retention (shared across Sync consumers), and foreign sessions
+// returned by `OpenTabsUIDelegate::GetAllForeignSessions()` and
 // `GetAllForeignSessionLastModifiedTimes()` to a 14-day expiration threshold
 // instead of 10 and 28 days. `SessionSyncBridge` garbage collection remains at
 // 28 days so foreign session filtering stays client-local and non-destructive.

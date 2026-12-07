@@ -29,12 +29,16 @@ import org.robolectric.RuntimeEnvironment;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.send_tab_to_self.ShareActivatedEntryPoint;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Unit tests for {@link SendTabToSelfTabCardLabelData}. */
@@ -90,14 +94,35 @@ public class SendTabToSelfTabCardLabelDataUnitTest {
         assertEquals("From Example Phone", retrievedData.getLabelText(mContext));
     }
 
+    // Verifies that label data older than 10 days expires when the 14-day expiry flag is disabled.
     @Test
+    @DisableFeatures(ChromeFeatureList.SYNC_CROSS_DEVICE_14_DAY_EXPIRY)
     public void testUserData_Expired() {
         // Attach expired label data exceeding the 10-day window.
         SendTabToSelfTabCardLabelData data = createAndSetLabelData();
         data.setAdditionTimestampMsForTesting(
-                System.currentTimeMillis() - 11L * 24 * 60 * 60 * 1000); // 11 days old
+                System.currentTimeMillis() - TimeUnit.DAYS.toMillis(11));
 
         // Verify accessing expired data automatically removes it from the host.
+        assertNull(SendTabToSelfTabCardLabelData.get(mTab));
+        assertNull(mUserDataHost.getUserData(SendTabToSelfTabCardLabelData.class));
+    }
+
+    // Verifies that 11-day-old data persists (with the visual label hidden) and 15-day-old data
+    // expires when the 14-day expiry flag is enabled.
+    @Test
+    @EnableFeatures(ChromeFeatureList.SYNC_CROSS_DEVICE_14_DAY_EXPIRY)
+    public void testUserData_UnifiedExpiry() {
+        // Attach data 11 days old (retained under the 14-day window, visual label expired at 5d).
+        SendTabToSelfTabCardLabelData data = createAndSetLabelData();
+        data.setAdditionTimestampMsForTesting(
+                System.currentTimeMillis() - TimeUnit.DAYS.toMillis(11));
+        assertNotNull(SendTabToSelfTabCardLabelData.get(mTab));
+        assertFalse(data.shouldShowLabel());
+
+        // Data older than 14 days expires and is removed from the host.
+        data.setAdditionTimestampMsForTesting(
+                System.currentTimeMillis() - TimeUnit.DAYS.toMillis(15));
         assertNull(SendTabToSelfTabCardLabelData.get(mTab));
         assertNull(mUserDataHost.getUserData(SendTabToSelfTabCardLabelData.class));
     }

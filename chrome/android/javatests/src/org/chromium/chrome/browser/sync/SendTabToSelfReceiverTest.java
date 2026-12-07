@@ -305,13 +305,14 @@ public class SendTabToSelfReceiverTest {
         onView(withId(R.id.message_primary_button)).check(doesNotExist());
     }
 
+    // Verifies that an expired 15-day-old entry does not open or show a message banner.
     @Test
     @LargeTest
     @Feature({"Sync"})
     public void testNoSendTabToSelfMessageBannerForExpiredEntry() {
         long now = getCurrentTimeSinceWindowsEpochMicros();
-        // Set the shared time to 10 days ago, which is greater than the TTL of the STTS entry.
-        long sharedTime = now - TimeUnit.DAYS.toMicros(10);
+        // Set the shared time to 15 days ago, exceeding both 10-day and 14-day TTLs.
+        long sharedTime = now - TimeUnit.DAYS.toMicros(15);
         injectSendTabToSelfEntity(
                 "stts_test_guid",
                 "https://www.example.com",

@@ -23,11 +23,13 @@
 
 namespace send_tab_to_self {
 
+// LINT.IfChange(SendTabToSelfExpiry)
 base::TimeDelta GetExpiryTime() {
   return base::FeatureList::IsEnabled(syncer::kSyncCrossDevice14DayExpiry)
              ? base::Days(14)
              : base::Days(10);
 }
+// LINT.ThenChange(//chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/state/SendTabToSelfTabCardLabelData.java:SendTabToSelfExpiry)
 
 NavigationHistory::NavigationHistory() = default;
 
