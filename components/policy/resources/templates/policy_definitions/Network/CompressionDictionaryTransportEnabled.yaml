@@ -24,4 +24,5 @@ schema:
 supported_on:
 - chrome.*:118-
 - chrome_os:118-
+- android:161-
 tags: []
