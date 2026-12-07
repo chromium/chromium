@@ -566,8 +566,7 @@ template("chrome_common_apk_or_module_tmpl") {
 
     _include_translate_kit =
         !defined(invoker.include_translate_kit) || invoker.include_translate_kit
-    if (_include_translate_kit && enable_bundled_translate_kit &&
-        !translate_kit_android_use_mock_library) {
+    if (_include_translate_kit && enable_bundled_translate_kit) {
       if (android_64bit_target_cpu && !_is_64_bit_browser) {
         # Secondary ABI on x64 is x86, which has no TranslateKit library.
         if (target_cpu != "x64") {

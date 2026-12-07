@@ -37,7 +37,6 @@ source_set("on_device_translation") {
     "//components/keyed_service/content",
     "//components/on_device_translation",
     "//components/on_device_translation:metrics",
-    "//components/on_device_translation/buildflags",
     "//components/on_device_translation/public/mojom",
     "//components/on_device_translation/service:on_device_translation_service",
     "//components/permissions",
@@ -158,8 +157,8 @@ source_set("platform_browser_tests") {
     "on_device_translation_platform_browsertest.h",
   ]
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  if (enable_bundled_translate_kit && translate_kit_android_use_mock_library) {
-    defines += [ "TRANSLATE_KIT_ANDROID_USE_MOCK_LIBRARY" ]
+  if (is_android && !enable_bundled_translate_kit) {
+    defines += [ "TRANSLATE_KIT_ANDROID_BUNDLED_MOCK_LIBRARY" ]
   }
   deps = [
     ":on_device_translation",
@@ -178,7 +177,6 @@ source_set("platform_browser_tests") {
     "//components/metrics:content",
     "//components/on_device_translation",
     "//components/on_device_translation:public",
-    "//components/on_device_translation/buildflags",
     "//components/on_device_translation/public/mojom",
     "//components/on_device_translation/service:test_support",
     "//components/policy:generated",

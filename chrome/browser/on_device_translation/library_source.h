@@ -80,8 +80,8 @@ class TranslateKitLibrarySource {
 
 // A source that provides a library at a fixed path. The path comes from the
 // `--translate-kit-binary-path` switch, which developers and tests use to load
-// a local build of the library. With an empty path, the source stands for a
-// build that has no library, and translation is unavailable.
+// a local build of the library. Tests may also pass an empty path to represent
+// an unavailable library.
 class FixedPathLibrarySource : public TranslateKitLibrarySource {
  public:
   explicit FixedPathLibrarySource(base::FilePath library_path);

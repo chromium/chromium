@@ -160,10 +160,11 @@ loadable_module("mock_translate_kit_lib") {
   defines = [ "TRANSLATE_KIT_SPLIT_SENTENCES" ]
 }
 
-if (is_android && translate_kit_android_use_mock_library) {
+if (is_android && !enable_bundled_translate_kit) {
   # Packages the mock library under the bundled library name
-  # (`libtranslatekit.so`) so `BundledLibrarySource` resolves it in the test
-  # APK.
+  # (`libtranslatekit.so`) so `android_browsertests` can exercise
+  # `BundledLibrarySource` on builds that do not bundle the prebuilt library
+  # (which writes to the same `$root_out_dir/libtranslatekit.so` output).
   loadable_module("bundled_mock_translate_kit_lib") {
     testonly = true
     output_name = "translatekit"

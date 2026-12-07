@@ -663,10 +663,11 @@ if (is_android) {
       loadable_module_deps = [
         "//components/on_device_translation/service:mock_translate_kit_lib",
       ]
-      if (translate_kit_android_use_mock_library) {
+      if (!enable_bundled_translate_kit) {
         # `bundled_mock_translate_kit_lib` sets `output_name = "translatekit"`
         # so tests can exercise `BundledLibrarySource` resolving the bundled
-        # library name from the APK using the mock library.
+        # library name from the APK using the mock library when the prebuilt
+        # library is not bundled.
         loadable_modules += [ "$root_out_dir/libtranslatekit.so" ]
         loadable_module_deps += [ "//components/on_device_translation/service:bundled_mock_translate_kit_lib" ]
       }

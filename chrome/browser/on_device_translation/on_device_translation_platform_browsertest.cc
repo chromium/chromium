@@ -1256,7 +1256,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationModelIdleUnloadBrowserTest,
   EXPECT_TRUE(GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
 }
 
-#if defined(TRANSLATE_KIT_ANDROID_USE_MOCK_LIBRARY)
+#if defined(TRANSLATE_KIT_ANDROID_BUNDLED_MOCK_LIBRARY)
 // Tests `BundledLibrarySource` resolving the bundled `libtranslatekit.so` from
 // the APK and running end-to-end translation in the sandboxed service.
 class OnDeviceTranslationBundledLibraryBrowserTest
@@ -1273,7 +1273,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBundledLibraryBrowserTest,
   EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
   EXPECT_EQ(GetAvailability("en", "es"), "available");
 }
-#endif  // defined(TRANSLATE_KIT_ANDROID_USE_MOCK_LIBRARY)
+#endif  // defined(TRANSLATE_KIT_ANDROID_BUNDLED_MOCK_LIBRARY)
 
 }  // namespace
 
