@@ -3500,6 +3500,85 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest,
               testing::Contains(omnibox::ToolMode::TOOL_MODE_CANVAS));
 }
 
+// The session lookup in `OnGetTabPageContext()` can replace and destroy the
+// session that started the tab context fetch, e.g. when the WebUI's task no
+// longer matches its session.
+TEST_F(ContextualSearchboxHandlerTestTabsTest,
+       AddTabContext_SessionReplacedWhenPageContextArrives) {
+  tabs::TabInterface* tab = AddTab(GURL("https://www.google.com"));
+
+  auto create_session = [&]() {
+    auto session = service_->CreateSessionForTesting(
+        std::make_unique<testing::NiceMock<MockQueryController>>(
+            /*identity_manager=*/nullptr, url_loader_factory(),
+            version_info::Channel::UNKNOWN, "en-US", template_url_service(),
+            fake_variations_client(),
+            std::make_unique<
+                contextual_search::ContextualSearchContextController::
+                    ConfigParams>()),
+        std::make_unique<
+            testing::NiceMock<MockContextualSearchMetricsRecorder>>());
+    session->CheckSearchContentSharingSettings(profile()->GetPrefs());
+    return session;
+  };
+  std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+      active_session = create_session();
+  std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+      replacement_session = create_session();
+  bool replace_on_next_lookup = false;
+
+  testing::NiceMock<MockSearchboxPage> page;
+  auto handler = std::make_unique<FakeContextualSearchboxHandler>(
+      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+      page.BindAndGetRemote(), profile(), web_contents(),
+      std::make_unique<TestOmniboxClient>(), base::BindLambdaForTesting([&]() {
+        if (replace_on_next_lookup) {
+          replace_on_next_lookup = false;
+          active_session = std::move(replacement_session);
+        }
+        return active_session.get();
+      }));
+  page.FlushForTesting();
+
+  lens::TabContextualizationController::GetPageContextCallback
+      pending_page_context_callback;
+  MockTabContextualizationController* tab_contextualization_controller =
+      static_cast<MockTabContextualizationController*>(
+          lens::TabContextualizationController::From(tab));
+  EXPECT_CALL(*tab_contextualization_controller, GetPageContext(testing::_))
+      .WillOnce([&pending_page_context_callback](
+                    lens::TabContextualizationController::GetPageContextCallback
+                        callback) {
+        pending_page_context_callback = std::move(callback);
+      });
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      future;
+  handler->AddTabContext(tab->GetHandle().raw_value(), /*delay_upload=*/false,
+                         searchbox::mojom::TabAttachmentSource::kContextMenu,
+                         future.GetCallback());
+  page.FlushForTesting();
+  ASSERT_TRUE(future.Get().has_value());
+  const base::UnguessableToken context_token = future.Get().value();
+  ASSERT_TRUE(pending_page_context_callback);
+  base::WeakPtr<contextual_search::ContextualSearchSessionHandle>
+      original_session = active_session->AsWeakPtr();
+
+  EXPECT_CALL(
+      page,
+      OnContextualInputStatusChanged(
+          context_token, contextual_search::ContextUploadStatus::kUploadFailed,
+          testing::Optional(contextual_search::ContextUploadErrorType::
+                                kBrowserProcessingError)));
+  replace_on_next_lookup = true;
+  std::move(pending_page_context_callback)
+      .Run(std::make_unique<lens::ContextualInputData>());
+  page.FlushForTesting();
+
+  // The lookup freed the session that started the fetch.
+  EXPECT_FALSE(original_session);
+}
+
 TEST_F(ContextualSearchboxHandlerTestTabsTest, ClearFiles_KeepTabs) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(omnibox::kContextManagementInComposebox);
