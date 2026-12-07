@@ -4,8 +4,13 @@
 
 #include "ash/public/cpp/wallpaper/wallpaper_info.h"
 
+#include <cstdint>
+#include <optional>
+#include <string>
+
 #include "ash/public/cpp/wallpaper/google_photos_wallpaper_params.h"
 #include "ash/public/cpp/wallpaper/online_wallpaper_params.h"
+#include "ash/public/cpp/wallpaper/online_wallpaper_variant.h"
 #include "ash/public/cpp/wallpaper/wallpaper_types.h"
 #include "ash/webui/personalization_app/proto/backdrop_wallpaper.pb.h"
 #include "base/time/time.h"
@@ -14,6 +19,7 @@
 #include "components/account_id/account_id_literal.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace ash {
 namespace {

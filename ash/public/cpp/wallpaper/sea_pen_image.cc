@@ -4,6 +4,7 @@
 
 #include "ash/public/cpp/wallpaper/sea_pen_image.h"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 

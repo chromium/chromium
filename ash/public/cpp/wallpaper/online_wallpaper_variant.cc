@@ -4,7 +4,10 @@
 
 #include "ash/public/cpp/wallpaper/online_wallpaper_variant.h"
 
+#include <cstdint>
+
 #include "base/check.h"
+#include "url/gurl.h"
 
 namespace ash {
 

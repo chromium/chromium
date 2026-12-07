@@ -6,6 +6,7 @@
 
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
+#include "components/account_id/account_id.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_names.h"
 #include "ui/base/l10n/l10n_util.h"

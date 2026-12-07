@@ -4,7 +4,14 @@
 
 #include "ash/public/cpp/wallpaper/google_photos_wallpaper_params.h"
 
+#include <optional>
+#include <ostream>
+#include <string>
+#include <utility>
+
+#include "ash/public/cpp/wallpaper/wallpaper_types.h"
 #include "base/check.h"
+#include "components/account_id/account_id.h"
 
 namespace ash {
 

@@ -4,7 +4,10 @@
 
 #include "ash/public/cpp/personalization_app/time_of_day_test_utils.h"
 
+#include <vector>
+
 #include "ash/constants/ash_features.h"
+#include "base/test/scoped_feature_list.h"
 
 namespace ash::personalization_app {
 

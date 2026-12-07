@@ -5,10 +5,13 @@
 #include "ash/public/cpp/wallpaper/online_wallpaper_params.h"
 
 #include <cstdint>
+#include <ostream>
 #include <string>
+#include <vector>
 
+#include "ash/public/cpp/wallpaper/online_wallpaper_variant.h"
+#include "ash/public/cpp/wallpaper/wallpaper_types.h"
 #include "components/account_id/account_id.h"
-#include "url/gurl.h"
 
 namespace ash {
 

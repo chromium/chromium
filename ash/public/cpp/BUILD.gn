@@ -409,6 +409,7 @@ component("cpp") {
     "//chromeos/ui/frame",
     "//chromeos/ui/vector_icons",
     "//components/access_code_cast/common:metrics",
+    "//components/account_id",
     "//components/language/core/browser",
     "//components/pref_registry",
     "//components/prefs",
@@ -440,6 +441,7 @@ component("cpp") {
     "//ui/views",
     "//ui/wm",
     "//ui/wm/public",
+    "//url",
   ]
 
   public_deps = [
@@ -539,6 +541,7 @@ source_set("unit_tests") {
     "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
+    "//url",
   ]
 
   data = [
@@ -602,6 +605,7 @@ source_set("test_support") {
 
   deps = [
     ":cpp",
+    "//ash/constants",
     "//ash/public/mojom",
     "//base",
     "//base/i18n:language_tag",
