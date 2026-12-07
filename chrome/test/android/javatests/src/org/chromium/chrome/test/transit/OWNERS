@@ -1,3 +1,7 @@
 ckitagawa@chromium.org
 hnakashima@chromium.org
 mfiaz@google.com
+
+per-file AddToGroupSubmenuFacility.java=file://chrome/browser/hub/OWNERS
+per-file CctTransitTestRule.java=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file TabGroupsSubmenuFacility.java=file://chrome/browser/hub/OWNERS
