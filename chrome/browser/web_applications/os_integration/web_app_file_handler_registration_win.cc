@@ -151,16 +151,42 @@ void DeleteAppLauncher(const base::FilePath& launcher_path) {
 void UnregisterFileHandlersWithOs(const webapps::AppId& app_id,
                                   const base::FilePath& profile_path,
                                   ResultCallback callback) {
-  // The app-specific-launcher file name must be calculated before cleaning up
-  // the registry, since the app-specific-launcher path is retrieved from the
-  // registry.
   const std::wstring prog_id = GetProgIdForApp(profile_path, app_id);
-  const base::FilePath app_specific_launcher_path =
-      ShellUtil::GetApplicationPathForProgId(prog_id);
-  // This needs to be done synchronously. If it's done via a task, protocol
-  // unregistration will delete HKCU\Classes\<progid> before the task runs.
-  // Information in that key is needed to unregister file associations.
-  ShellUtil::DeleteFileAssociations(prog_id);
+  const ProgIdOwnershipState ownership =
+      GetProgIdOwnership(prog_id, profile_path, app_id);
+  // ProgIDs come from a 32-bit hash, so a different app or profile can get the
+  // same `prog_id`. If another app or profile owns `prog_id`, do not delete
+  // its registration or its launcher.
+  base::FilePath app_specific_launcher_path;
+  if (ownership != ProgIdOwnershipState::kOwnedByOther) {
+    // Remove file-handler ProgIDs that another app or profile owns from the
+    // `FileHandlerProgIds` list, so that DeleteFileAssociations() does not
+    // delete them.
+    std::vector<std::wstring> file_handler_progids =
+        ShellUtil::GetFileHandlerProgIdsForAppId(prog_id);
+    const size_t removed_count =
+        std::erase_if(file_handler_progids, [&](const std::wstring& id) {
+          return GetProgIdOwnership(id, profile_path, app_id) ==
+                 ProgIdOwnershipState::kOwnedByOther;
+        });
+    // Rewrite the list only if an entry was removed. If the rewrite fails (a
+    // registry write error), delete nothing, so that the other owner keeps its
+    // file-handler ProgIDs.
+    if (removed_count == 0 || ShellUtil::RegisterFileHandlerProgIdsForAppId(
+                                  prog_id, file_handler_progids)) {
+      // The app-specific-launcher file name must be calculated before cleaning
+      // up the registry, since the app-specific-launcher path is retrieved from
+      // the registry.
+      if (ownership == ProgIdOwnershipState::kOwnedByApp) {
+        app_specific_launcher_path =
+            ShellUtil::GetApplicationPathForProgId(prog_id);
+      }
+      // This needs to be done synchronously. If it's done via a task, protocol
+      // unregistration will delete HKCU\Classes\<progid> before the task runs.
+      // Information in that key is needed to unregister file associations.
+      ShellUtil::DeleteFileAssociations(prog_id);
+    }
+  }
 
   base::ThreadPool::PostTaskAndReply(
       FROM_HERE,

@@ -5,6 +5,7 @@
 #include "chrome/browser/web_applications/os_integration/web_app_file_handler_registration.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -179,13 +180,29 @@ class WebAppFileHandlerRegistrationWinTest : public testing::Test {
   }
 
   // Writes `prog_id` with a launch command for `kOtherAppId` in the default
-  // profile, as if that app had registered `prog_id`.
+  // profile, as if that app had registered `prog_id`. Also creates a launcher
+  // file for `kOtherAppId`.
   void RegisterProgIdForOtherApp(const std::wstring& prog_id) {
+    std::optional<base::FilePath> launcher_path =
+        CreateAppLauncherFile(L"other app", L"",
+                              GetOsIntegrationResourcesDirectoryForApp(
+                                  profile()->GetPath(), kOtherAppId, GURL()));
+    ASSERT_TRUE(launcher_path.has_value());
     ASSERT_TRUE(ShellUtil::AddApplicationClass(
         prog_id,
-        GetAppLauncherCommand(kOtherAppId, base::FilePath(L"C:\\other.exe"),
+        GetAppLauncherCommand(kOtherAppId, launcher_path.value(),
                               profile()->GetPath()),
         L"other app", L"other app", base::FilePath()));
+  }
+
+  void UnregisterFileHandlersAndWait() {
+    base::RunLoop run_loop;
+    UnregisterFileHandlersWithOs(app_id(), profile()->GetPath(),
+                                 base::BindLambdaForTesting([&](Result result) {
+                                   EXPECT_EQ(result, Result::kOk);
+                                   run_loop.Quit();
+                                 }));
+    run_loop.Run();
   }
 
   void RegisterFileHandlersAndWait(const apps::FileHandlers& file_handlers) {
@@ -484,6 +501,47 @@ TEST_F(WebAppFileHandlerRegistrationWinTest, RegisterTwiceOverOwnProgIds) {
   EXPECT_TRUE(std::ranges::contains(listed_prog_ids, file_handler2_prog_id()));
   histograms.ExpectUniqueSample(kRegistrationResultHistogram,
                                 RegistrationResult::kSuccess, 2);
+}
+
+// Uninstall keeps a file-handler ProgID that another app owns, and removes the
+// rest of the app registration. Another app can own the ProgID because the
+// 32-bit ProgID hash can collide.
+TEST_F(WebAppFileHandlerRegistrationWinTest,
+       UnregisterKeepsFileHandlerProgIdOwnedByOtherApp) {
+  AddAndVerifyFileAssociations(profile(), kAppName, "");
+  const std::wstring app_prog_id =
+      GetProgIdForApp(profile()->GetPath(), app_id());
+  const base::FilePath launcher_path =
+      ShellUtil::GetApplicationPathForProgId(app_prog_id);
+  ASSERT_NO_FATAL_FAILURE(RegisterProgIdForOtherApp(file_handler1_prog_id()));
+
+  UnregisterFileHandlersAndWait();
+
+  EXPECT_EQ(ShellUtil::GetAppName(file_handler1_prog_id()), L"other app");
+  EXPECT_TRUE(base::PathExists(
+      ShellUtil::GetApplicationPathForProgId(file_handler1_prog_id())));
+  EXPECT_TRUE(ShellUtil::GetAppName(file_handler2_prog_id()).empty());
+  EXPECT_TRUE(ShellUtil::GetAppName(app_prog_id).empty());
+  EXPECT_FALSE(base::PathExists(launcher_path));
+}
+
+// Uninstall does not touch an app ProgID that another app owns, or the
+// launcher in it.
+TEST_F(WebAppFileHandlerRegistrationWinTest,
+       UnregisterKeepsAppProgIdOwnedByOtherApp) {
+  const std::wstring app_prog_id =
+      GetProgIdForApp(profile()->GetPath(), app_id());
+  ASSERT_NO_FATAL_FAILURE(RegisterProgIdForOtherApp(app_prog_id));
+  const base::FilePath other_launcher_path =
+      ShellUtil::GetApplicationPathForProgId(app_prog_id);
+  ASSERT_TRUE(base::PathExists(other_launcher_path));
+
+  UnregisterFileHandlersAndWait();
+
+  EXPECT_EQ(ShellUtil::GetAppName(app_prog_id), L"other app");
+  EXPECT_EQ(ShellUtil::GetApplicationPathForProgId(app_prog_id),
+            other_launcher_path);
+  EXPECT_TRUE(base::PathExists(other_launcher_path));
 }
 
 }  // namespace web_app
