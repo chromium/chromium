@@ -10,7 +10,6 @@
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/not_fatal_until.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
 #include "chrome/browser/background/glic/glic_status_icon.h"
@@ -279,11 +278,17 @@ void GlicBackgroundModeManager::Shutdown() {
 }
 
 void GlicBackgroundModeManager::EnterBackgroundMode(bool show_status_icon) {
-  CHECK(!browser_shutdown::IsTryingToQuit(), base::NotFatalUntil::M163);
   KeepAliveRegistry* const keep_alive_registry =
       KeepAliveRegistry::GetInstance();
-  if (!keep_alive_ && keep_alive_registry &&
-      !keep_alive_registry->IsShuttingDown()) {
+  // OAuth authentication can take a long time, giving the user a chance to exit
+  // the app while Glic is authenticating. Do not enter background mode or
+  // acquire keep-alives once shutdown has started.
+  if (browser_shutdown::IsTryingToQuit() ||
+      (keep_alive_registry && keep_alive_registry->IsShuttingDown())) {
+    return;
+  }
+
+  if (!keep_alive_ && keep_alive_registry) {
     keep_alive_ = std::make_unique<ScopedKeepAlive>(
         KeepAliveOrigin::GLIC_LAUNCHER, KeepAliveRestartOption::ENABLED);
   }
@@ -337,7 +342,10 @@ void GlicBackgroundModeManager::UpdateState() {
   bool should_be_active =
       any_profile_enabled && (enabled_pref_ || ShouldRegisterGlobalHotkey());
 
-  if (should_be_active) {
+  // OAuth authentication can take a long time, giving the user a chance to exit
+  // the app while Glic is authenticating. Do not enter background mode or
+  // register global hotkeys once shutdown has started.
+  if (should_be_active && !browser_shutdown::IsTryingToQuit()) {
     EnterBackgroundMode(
         /*show_status_icon=*/enabled_pref_ && any_profile_enabled);
     if (register_global_hotkeys) {
