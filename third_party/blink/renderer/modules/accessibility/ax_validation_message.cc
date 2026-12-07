@@ -106,9 +106,10 @@ String AXValidationMessage::TextAlternative(
     bool recursive,
     const AXObject* aria_label_or_description_root,
     AXObjectSet& visited,
-    ax::mojom::NameFrom& name_from,
+    ax::mojom::blink::NameFrom& name_from,
     AXRelatedObjectVector* related_objects,
-    NameSources* name_sources) const {
+    NameSources* name_sources,
+    const AXObject* name_root) const {
   // If nameSources is non-null, relatedObjects is used in filling it in, so it
   // must be non-null as well.
   if (name_sources)

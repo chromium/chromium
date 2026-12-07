@@ -5156,7 +5156,7 @@ String AXObject::GetName(ax::mojom::blink::NameFrom& name_from,
   name_from = ax::mojom::blink::NameFrom::kNone;
   String text = TextAlternative(
       /*recursive=*/false, /*aria_label_or_description_root=*/nullptr, visited,
-      name_from, &related_objects, name_sources);
+      name_from, &related_objects, name_sources, /*name_root=*/this);
 
   if (name_objects) {
     name_objects->clear();
@@ -5170,23 +5170,25 @@ String AXObject::GetName(ax::mojom::blink::NameFrom& name_from,
 String AXObject::RecursiveTextAlternative(
     const AXObject& ax_obj,
     const AXObject* aria_label_or_description_root,
-    AXObjectSet& visited) {
+    AXObjectSet& visited,
+    const AXObject* name_root) {
   ax::mojom::blink::NameFrom tmp_name_from;
   return RecursiveTextAlternative(ax_obj, aria_label_or_description_root,
-                                  visited, tmp_name_from);
+                                  visited, tmp_name_from, name_root);
 }
 
 String AXObject::RecursiveTextAlternative(
     const AXObject& ax_obj,
     const AXObject* aria_label_or_description_root,
     AXObjectSet& visited,
-    ax::mojom::blink::NameFrom& name_from) {
+    ax::mojom::blink::NameFrom& name_from,
+    const AXObject* name_root) {
   if (visited.Contains(&ax_obj) && !aria_label_or_description_root) {
     return String();
   }
 
   return ax_obj.TextAlternative(true, aria_label_or_description_root, visited,
-                                name_from, nullptr, nullptr);
+                                name_from, nullptr, nullptr, name_root);
 }
 
 const ComputedStyle* AXObject::GetComputedStyle() const {
@@ -5454,7 +5456,8 @@ String AXObject::AriaTextAlternative(
     ax::mojom::blink::NameFrom& name_from,
     AXRelatedObjectVector* related_objects,
     NameSources* name_sources,
-    bool* found_text_alternative) const {
+    bool* found_text_alternative,
+    const AXObject* name_root) const {
   String text_alternative;
 
   bool already_visited = !visited.insert(this).is_new_entry;
@@ -5507,8 +5510,9 @@ String AXObject::AriaTextAlternative(
         // DevTools
         if (const GCedHeapVector<Member<Element>>* elements_from_attribute =
                 ElementsFromAttributeOrInternals(element, *attr)) {
-          text_from_aria_labelledby = TextFromElements(
-              true, visited, *elements_from_attribute, related_objects);
+          text_from_aria_labelledby =
+              TextFromElements(true, visited, *elements_from_attribute,
+                               related_objects, name_root);
         }
         if (!text_from_aria_labelledby.ContainsOnlyWhitespaceOrEmpty()) {
           if (name_sources) {
@@ -5599,11 +5603,11 @@ void AXObject::CheckSubtreeIsForLabelOrDescription(const AXObject* obj) const {
 }
 #endif
 
-String AXObject::TextFromElements(
-    bool in_aria_labelledby_traversal,
-    AXObjectSet& visited,
-    base::span<const Member<Element>> elements,
-    AXRelatedObjectVector* related_objects) const {
+String AXObject::TextFromElements(bool in_aria_labelledby_traversal,
+                                  AXObjectSet& visited,
+                                  base::span<const Member<Element>> elements,
+                                  AXRelatedObjectVector* related_objects,
+                                  const AXObject* name_root) const {
   StringBuilder accumulated_text;
   bool found_valid_element = false;
   AXRelatedObjectVector local_related_objects;
@@ -5618,8 +5622,8 @@ String AXObject::TextFromElements(
       AXObject* aria_labelled_by_node = nullptr;
       if (in_aria_labelledby_traversal)
         aria_labelled_by_node = ax_element;
-      String result =
-          RecursiveTextAlternative(*ax_element, aria_labelled_by_node, visited);
+      String result = RecursiveTextAlternative(
+          *ax_element, aria_labelled_by_node, visited, name_root);
       visited.insert(ax_element);
       local_related_objects.push_back(
           MakeGarbageCollected<NameSourceRelatedObject>(ax_element, result));

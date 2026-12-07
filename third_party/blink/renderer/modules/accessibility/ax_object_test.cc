@@ -15,16 +15,17 @@
 #include "base/containers/to_vector.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_keyboard_event_init.h"
 #include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/css/css_value.h"
 #include "third_party/blink/renderer/core/css/properties/css_property.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_keyboard_event_init.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/node-inl.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/html/custom/element_internals.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
@@ -34,8 +35,8 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
-#include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/keywords.h"
+#include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_node_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object-inl.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
@@ -3373,6 +3374,109 @@ TEST_F(AccessibilityTest, DynamicScrollHeightUpdatesScrollMax) {
     }
   }
   EXPECT_TRUE(found_container_update);
+}
+
+TEST_F(AccessibilityTest, AriaActionsNameFromContentRespectsFeature) {
+  for (bool is_enabled : {false, true}) {
+    SCOPED_TRACE(is_enabled);
+    ScopedAriaActionsForTest aria_actions(is_enabled);
+    SetBodyInnerHTML(R"HTML(
+      <div id="direct" role="menuitem" aria-actions="direct-edit">
+        Run <button id="direct-edit">Edit</button>
+      </div>
+      <div id="wrapped" role="menuitem" aria-actions="wrapped-edit">
+        Run <span><button id="wrapped-edit">Edit</button></span>
+      </div>
+    )HTML");
+
+    for (const char* id : {"direct", "wrapped"}) {
+      const AXObject* host = GetAXObjectByElementId(id);
+      ASSERT_NE(nullptr, host);
+      const String expected_name = is_enabled ? "Run" : "Run Edit";
+      EXPECT_EQ(expected_name, host->ComputedName().StripWhiteSpace());
+    }
+  }
+}
+
+TEST_F(AccessibilityTest, AriaActionsTooltipNameSourcesKeepNamingRoot) {
+  ScopedAriaActionsForTest aria_actions(true);
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <button id="button" interestfor="hint" aria-actions="edit"></button>
+    <input id="image" type="image" popovertarget="hint" aria-actions="edit">
+    <div id="hint" popover="hint">
+      Run <img id="edit" alt="Edit" tabindex="0" onclick="void 0"
+               onkeydown="if (event.key === 'Enter') this.click()">
+    </div>
+  )HTML");
+  To<HTMLElement>(GetElementById("hint"))->showPopover(ASSERT_NO_EXCEPTION);
+  GetAXObjectCache().UpdateAXForAllDocuments();
+
+  const AXObject* hint = GetAXObjectByElementId("hint");
+  ASSERT_NE(nullptr, hint);
+  ASSERT_TRUE(hint->IsPlainContent());
+  const AXObject* action = GetAXObjectByElementId("edit");
+  ASSERT_NE(nullptr, action);
+  ASSERT_TRUE(action->IsClickable());
+  ASSERT_TRUE(action->CanSetFocusAttribute());
+
+  for (const char* id : {"button", "image"}) {
+    SCOPED_TRACE(id);
+    const AXObject* host = GetAXObjectByElementId(id);
+    ASSERT_NE(nullptr, host);
+    ax::mojom::blink::NameFrom name_from;
+    AXObject::NameSources name_sources;
+    host->GetName(name_from, nullptr, &name_sources);
+    const auto expected_source =
+        host->IsInputImage() ? ax::mojom::blink::NameFrom::kPopoverTarget
+                             : ax::mojom::blink::NameFrom::kInterestFor;
+    EXPECT_EQ(expected_source, name_from);
+    const NameSource* hint_source = nullptr;
+    for (const NameSource& source : name_sources) {
+      if (source.type == expected_source && !source.superseded) {
+        hint_source = &source;
+        break;
+      }
+    }
+    ASSERT_NE(nullptr, hint_source);
+    EXPECT_EQ("Run", hint_source->text.StripWhiteSpace());
+    ASSERT_EQ(1u, hint_source->related_objects.size());
+    EXPECT_EQ(hint, hint_source->related_objects[0]->object.Get());
+    EXPECT_EQ("Run", hint_source->related_objects[0]->text.StripWhiteSpace());
+
+    ui::AXNodeData node_data;
+    {
+      ScopedFreezeAXCache freeze(GetAXObjectCache());
+      host->Serialize(&node_data, ui::kAXModeComplete);
+    }
+    EXPECT_EQ(std::vector<int32_t>{action->AXObjectID()},
+              node_data.GetIntListAttribute(
+                  ax::mojom::blink::IntListAttribute::kActionsIds));
+  }
+}
+
+TEST_F(AccessibilityTest, AriaActionsProhibitedNameRepairKeepsNamingRoot) {
+  ScopedAriaActionsForTest enable_aria_actions(true);
+  ScopedAccessibilityProhibitedNamesForTest enable_prohibited_names(true);
+  SetBodyInnerHTML(R"HTML(
+    <p id="paragraph" aria-labelledby="label">Body</p>
+    <div id="label" role="group" aria-actions="edit">
+      <button id="edit">Edit</button>
+    </div>
+  )HTML");
+
+  const AXObject* paragraph = GetAXObjectByElementId("paragraph");
+  ASSERT_NE(nullptr, paragraph);
+  ui::AXNodeData node_data;
+  {
+    ScopedFreezeAXCache freeze(GetAXObjectCache());
+    paragraph->Serialize(&node_data, ui::kAXModeComplete);
+  }
+  EXPECT_EQ(ax::mojom::blink::NameFrom::kProhibited, node_data.GetNameFrom());
+  EXPECT_EQ(ax::mojom::blink::DescriptionFrom::kProhibitedNameRepair,
+            node_data.GetDescriptionFrom());
+  EXPECT_EQ("Edit", node_data.GetStringAttribute(
+                        ax::mojom::blink::StringAttribute::kDescription));
 }
 
 TEST_F(AccessibilityTest, AriaActionsDeduplicatesTargetIds) {

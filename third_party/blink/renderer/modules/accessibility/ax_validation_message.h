@@ -45,9 +45,10 @@ class AXValidationMessage final : public AXObject {
   String TextAlternative(bool recursive,
                          const AXObject* aria_label_or_description_root,
                          AXObjectSet& visited,
-                         ax::mojom::NameFrom&,
+                         ax::mojom::blink::NameFrom&,
                          AXRelatedObjectVector*,
-                         NameSources*) const override;
+                         NameSources*,
+                         const AXObject* name_root) const override;
   ax::mojom::blink::Role NativeRoleIgnoringAria() const override;
 
   ListedElement* RelatedFormControlIfVisible() const;

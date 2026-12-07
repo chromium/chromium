@@ -241,7 +241,8 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
       AXObjectSet& visited) const override;
   String TextFromDescendants(AXObjectSet& visited,
                              const AXObject* aria_label_or_description_root,
-                             bool recursive) const override;
+                             bool recursive,
+                             const AXObject* name_root) const override;
 
   // ARIA attributes.
   ax::mojom::blink::Role RawAriaRole() const final;
@@ -263,7 +264,8 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
                          AXObjectSet& visited,
                          ax::mojom::blink::NameFrom&,
                          AXRelatedObjectVector*,
-                         NameSources*) const override;
+                         NameSources*,
+                         const AXObject* name_root) const override;
   // If name_sources are being collected in a call to TextAlternative(), the
   // algorithm will continue even after finding a valid text alternative in
   // order to collect all viable name_sources. This can cause the original text
@@ -401,12 +403,12 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
   // interactive content, is used next.
   // TODO(accessibility): Follow-up with standards discussion to determine
   // whether a different order of precedence makes sense.
-  String TextAlternativeFromTooltip(
-      ax::mojom::blink::NameFrom& name_from,
-      NameSources* name_sources,
-      bool* found_text_alternative,
-      String* text_alternative,
-      AXRelatedObjectVector* related_objects) const;
+  String TextAlternativeFromTooltip(ax::mojom::blink::NameFrom& name_from,
+                                    NameSources* name_sources,
+                                    bool* found_text_alternative,
+                                    String* text_alternative,
+                                    AXRelatedObjectVector* related_objects,
+                                    const AXObject* name_root) const;
 
   String TextAlternativeFromTitleAttribute(
       ax::mojom::blink::NameFrom& name_from,
@@ -416,7 +418,8 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
                                ax::mojom::blink::NameFrom&,
                                AXRelatedObjectVector*,
                                NameSources*,
-                               bool* found_text_alternative) const;
+                               bool* found_text_alternative,
+                               const AXObject* name_root) const;
   String MaybeAppendFileDescriptionToName(const String& name) const;
   bool ShouldIncludeContentInTextAlternative(
       bool recursive,

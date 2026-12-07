@@ -617,18 +617,23 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   // Internal functions used by name and description, above.
   typedef HeapHashSet<Member<const AXObject>> AXObjectSet;
+  // Unlike aria_label_or_description_root, name_root stays fixed throughout a
+  // name computation. Null preserves per-node action exclusions for
+  // description/value computations.
   virtual String TextAlternative(bool recursive,
                                  const AXObject* aria_label_or_description_root,
                                  AXObjectSet& visited,
                                  ax::mojom::blink::NameFrom& name_from,
                                  AXRelatedObjectVector* related_objects,
-                                 NameSources* name_sources) const {
+                                 NameSources* name_sources,
+                                 const AXObject* name_root) const {
     return String();
   }
   virtual String TextFromDescendants(
       AXObjectSet& visited,
       const AXObject* aria_label_or_description_root,
-      bool recursive) const {
+      bool recursive,
+      const AXObject* name_root) const {
     return String();
   }
 
@@ -1611,23 +1616,27 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   static String RecursiveTextAlternative(
       const AXObject&,
       const AXObject* aria_label_or_description_root,
-      AXObjectSet& visited);
+      AXObjectSet& visited,
+      const AXObject* name_root);
   static String RecursiveTextAlternative(
       const AXObject&,
       const AXObject* aria_label_or_description_root,
       AXObjectSet& visited,
-      ax::mojom::blink::NameFrom& name_from);
+      ax::mojom::blink::NameFrom& name_from,
+      const AXObject* name_root);
   String AriaTextAlternative(bool recursive,
                              const AXObject* aria_label_or_description_root,
                              AXObjectSet& visited,
                              ax::mojom::blink::NameFrom&,
                              AXRelatedObjectVector*,
                              NameSources*,
-                             bool* found_text_alternative) const;
+                             bool* found_text_alternative,
+                             const AXObject* name_root) const;
   String TextFromElements(bool in_aria_labelledby_traversal,
                           AXObjectSet& visited,
                           base::span<const Member<Element>> elements,
-                          AXRelatedObjectVector* related_objects) const;
+                          AXRelatedObjectVector* related_objects,
+                          const AXObject* name_root) const;
   static bool HasAriaLabelledbyElements(Element* from);
 
   // Return true if the ame is from @aria-label / @aria-labelledby.
