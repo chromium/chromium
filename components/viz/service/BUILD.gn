@@ -120,8 +120,6 @@ viz_component("service") {
     "display/overlay_candidate_temporal_tracker.h",
     "display/overlay_processor_interface.cc",
     "display/overlay_processor_interface.h",
-    "display/overlay_processor_on_gpu.cc",
-    "display/overlay_processor_on_gpu.h",
     "display/overlay_processor_stub.cc",
     "display/overlay_processor_stub.h",
     "display/pending_swap_params.cc",
@@ -236,8 +234,6 @@ viz_component("service") {
     "hit_test/hit_test_manager.h",
     "input/input_manager.cc",
     "input/input_manager.h",
-    "input/input_on_viz_state_processing_result.cc",
-    "input/input_on_viz_state_processing_result.h",
     "input/peak_gpu_memory_tracker_impl.cc",
     "input/peak_gpu_memory_tracker_impl.h",
     "input/render_input_router_delegate_impl.cc",
@@ -252,8 +248,6 @@ viz_component("service") {
     "layers/layer_context_impl.h",
     "layers/viz_layer_tree_host_impl.cc",
     "layers/viz_layer_tree_host_impl.h",
-    "performance_hint/boost_manager.cc",
-    "performance_hint/boost_manager.h",
     "performance_hint/hint_session.cc",
     "performance_hint/hint_session.h",
     "surfaces/frame_index_constants.h",
@@ -438,6 +432,8 @@ viz_component("service") {
     sources += [
       "display/overlay_processor_android.cc",
       "display/overlay_processor_android.h",
+      "display/overlay_processor_on_gpu.cc",
+      "display/overlay_processor_on_gpu.h",
       "display/overlay_processor_surface_control.cc",
       "display/overlay_processor_surface_control.h",
       "frame_sinks/external_begin_frame_source_android.cc",
@@ -448,10 +444,14 @@ viz_component("service") {
       "input/android_state_transfer_handler.h",
       "input/fling_scheduler_android.cc",
       "input/fling_scheduler_android.h",
+      "input/input_on_viz_state_processing_result.cc",
+      "input/input_on_viz_state_processing_result.h",
       "input/render_input_router_support_android.cc",
       "input/render_input_router_support_android.h",
       "input/viz_touch_state_handler.cc",
       "input/viz_touch_state_handler.h",
+      "performance_hint/boost_manager.cc",
+      "performance_hint/boost_manager.h",
     ]
 
     deps += [
@@ -669,7 +669,6 @@ viz_source_set("unit_tests") {
     "layers/viz_layer_tree_host_impl_unittest.cc",
     "main/viz_compositor_thread_runner_impl_unittest.cc",
     "main/viz_main_impl_unittest.cc",
-    "performance_hint/boost_manager_unittest.cc",
     "surfaces/referenced_surface_tracker_unittest.cc",
     "surfaces/surface_dependency_deadline_unittest.cc",
     "surfaces/surface_saved_frame_unittest.cc",
@@ -793,6 +792,7 @@ viz_source_set("unit_tests") {
       "frame_sinks/fling_scheduler_android_unittest.cc",
       "input/android_state_transfer_handler_unittest.cc",
       "input/viz_touch_state_handler_unittest.cc",
+      "performance_hint/boost_manager_unittest.cc",
     ]
     deps += [ "//ui/events:motionevent_jni_headers" ]
   }
