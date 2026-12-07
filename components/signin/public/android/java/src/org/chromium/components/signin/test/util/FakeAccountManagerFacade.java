@@ -287,17 +287,23 @@ public class FakeAccountManagerFacade implements AccountManagerFacade {
     @Override
     public void checkIsSubjectToParentalControls(
             CoreAccountInfo coreAccountInfo, ChildAccountStatusListener listener) {
-
-        final AccountCapabilities accountCapabilities;
+        // Match production AccountManagerFacadeImpl behavior by reporting (false, null) if the
+        // account is absent (e.g. removed concurrently or seeded only into IdentityManager by
+        // native tests).
+        final @Nullable AccountCapabilities accountCapabilities;
         if (!SigninFeatureMap.sMigrateAccountManagerDelegate.isEnabled()) {
             AccountHolder accountHolder = getAccountHolder(coreAccountInfo.getId());
-            accountCapabilities = assertNonNull(accountHolder).getAccountCapabilities();
+            accountCapabilities =
+                    accountHolder != null ? accountHolder.getAccountCapabilities() : null;
         } else {
             FakePlatformAccount account = getPlatformAccount(coreAccountInfo.getGaiaId());
-            accountCapabilities = assertNonNull(account).getAccountInfo().getAccountCapabilities();
+            accountCapabilities =
+                    account != null ? account.getAccountInfo().getAccountCapabilities() : null;
         }
 
-        boolean isChild = accountCapabilities.isSubjectToParentalControls() == Tribool.TRUE;
+        boolean isChild =
+                accountCapabilities != null
+                        && accountCapabilities.isSubjectToParentalControls() == Tribool.TRUE;
         // Emulate the same behavior as production code and post on the UI thread.
         ThreadUtils.postOnUiThread(
                 () -> listener.onStatusReady(isChild, isChild ? coreAccountInfo : null));

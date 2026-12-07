@@ -14,8 +14,12 @@ import org.chromium.components.signin.AccountManagerFacade;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.AccountUtils;
 import org.chromium.components.signin.AccountsChangeObserver;
+import org.chromium.components.signin.SigninFeatureMap;
+import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.base.CoreAccountInfo;
+import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.signin.identitymanager.IdentityManager.RefreshTokensLoadingState;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SignoutReason;
 
@@ -23,36 +27,55 @@ import java.util.List;
 
 /** This class regroups sign-in checks when chrome starts up and when accounts change on device */
 @NullMarked
-public class SigninChecker implements AccountsChangeObserver, Destroyable {
+public class SigninChecker implements Destroyable {
     private static final String TAG = "SigninChecker";
     private final AccountManagerFacade mAccountManagerFacade;
     private final SigninManager mSigninManager;
+    private final IdentityManager mIdentityManager;
+    // TODO(crbug.com/493130564): After MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2 launch,
+    // remove the AccountManagerFacade observer and make the IdentityManager observer a final,
+    // non-null field.
+    private @Nullable AccountManagerAccountsChangeObserver mAccountManagerAccountsChangeObserver;
+    private @Nullable IdentityManagerAccountsChangeObserver mIdentityManagerAccountsChangeObserver;
     // Counter to record the number of child account checks done for tests.
     private int mNumOfChildAccountChecksDone;
 
     /** This class is managed by {@link SigninManagerImpl}. */
     SigninChecker(SigninManager signinManager) {
         mSigninManager = signinManager;
+        mIdentityManager = signinManager.getIdentityManager();
         mAccountManagerFacade = AccountManagerFacadeProvider.getInstance();
-        mAccountManagerFacade.addObserver(this);
-        if (mAccountManagerFacade.getAccounts().isFulfilled()) {
-            onAccountsChanged();
-        }
+        observeAccounts();
     }
 
     @Override
     public void destroy() {
-        mAccountManagerFacade.removeObserver(this);
+        if (mAccountManagerAccountsChangeObserver != null) {
+            mAccountManagerFacade.removeObserver(mAccountManagerAccountsChangeObserver);
+            mAccountManagerAccountsChangeObserver = null;
+        }
+        if (mIdentityManagerAccountsChangeObserver != null) {
+            mIdentityManager.removeObserver(mIdentityManagerAccountsChangeObserver);
+            mIdentityManagerAccountsChangeObserver = null;
+        }
     }
 
-    @Override
-    public void onAccountsChanged() {
-        var accountsPromise = mAccountManagerFacade.getAccounts();
-        assert accountsPromise.isFulfilled();
-        var accounts = accountsPromise.getResult();
-        // In the FRE, supervised accounts are signed in by the SigninManager
-        if (!FirstRunStatus.isFirstRunTriggered()) {
-            checkChildAccount(accounts);
+    private void observeAccounts() {
+        assert mAccountManagerAccountsChangeObserver == null;
+        assert mIdentityManagerAccountsChangeObserver == null;
+        if (SigninFeatureMap.isEnabled(
+                SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2)) {
+            var observer = new IdentityManagerAccountsChangeObserver();
+            mIdentityManagerAccountsChangeObserver = observer;
+            mIdentityManager.addObserver(observer);
+            observer.checkAccounts();
+        } else {
+            var observer = new AccountManagerAccountsChangeObserver();
+            mAccountManagerAccountsChangeObserver = observer;
+            mAccountManagerFacade.addObserver(observer);
+            if (mAccountManagerFacade.getAccounts().isFulfilled()) {
+                observer.onAccountsChanged();
+            }
         }
     }
 
@@ -78,8 +101,7 @@ public class SigninChecker implements AccountsChangeObserver, Destroyable {
         assert childInfo != null;
         mSigninManager.runAfterOperationInProgress(
                 () -> {
-                    AccountInfo accountInfo =
-                            mSigninManager.getIdentityManager().getPrimaryAccountInfo();
+                    AccountInfo accountInfo = mIdentityManager.getPrimaryAccountInfo();
 
                     if (accountInfo == null || childInfo.getId().equals(accountInfo.getId())) {
                         signInSupervisedUser(childInfo);
@@ -109,5 +131,37 @@ public class SigninChecker implements AccountsChangeObserver, Destroyable {
                     public void onSignInAborted() {}
                 };
         mSigninManager.signin(childInfo, SigninAccessPoint.FORCED_SIGNIN, signInCallback);
+    }
+
+    private class AccountManagerAccountsChangeObserver implements AccountsChangeObserver {
+        @Override
+        public void onAccountsChanged() {
+            var accountsPromise = mAccountManagerFacade.getAccounts();
+            assert accountsPromise.isFulfilled();
+            var accounts = accountsPromise.getResult();
+            // In the FRE, supervised accounts are signed in by the SigninManager
+            if (!FirstRunStatus.isFirstRunTriggered()) {
+                checkChildAccount(accounts);
+            }
+        }
+    }
+
+    private class IdentityManagerAccountsChangeObserver implements IdentityManager.Observer {
+        @Override
+        public void onEndBatchOfRefreshTokenStateChanges() {
+            checkAccounts();
+        }
+
+        private void checkAccounts() {
+            if (mIdentityManager.getRefreshTokensLoadingState()
+                    != RefreshTokensLoadingState.SUCCEEDED) {
+                return;
+            }
+            // In the FRE, supervised accounts are signed in by the SigninManager
+            if (FirstRunStatus.isFirstRunTriggered()) {
+                return;
+            }
+            checkChildAccount(mIdentityManager.getExtendedAccountInfoForAccountsWithRefreshToken());
+        }
     }
 }
