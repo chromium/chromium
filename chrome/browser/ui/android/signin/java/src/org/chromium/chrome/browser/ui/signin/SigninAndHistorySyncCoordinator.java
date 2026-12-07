@@ -27,6 +27,8 @@ import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncHelper;
 import org.chromium.components.browser_ui.settings.ManagedPreferencesUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler.BackPressResult;
+import org.chromium.components.externalauth.ExternalAuthUtils;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
@@ -264,12 +266,19 @@ public abstract class SigninAndHistorySyncCoordinator {
             return true;
         }
         // TODO(crbug.com/354912290): Update the UI related to sign-in errors.
-        if (UserPrefs.get(profile).isManagedPreference(Pref.SIGNIN_ALLOWED)) {
+        final SigninManager signinManager =
+                IdentityServicesProvider.get().getSigninManager(profile);
+        assumeNonNull(signinManager);
+        final PrefService prefService = UserPrefs.get(profile);
+        if (prefService.isManagedPreference(Pref.SIGNIN_ALLOWED)
+                && !prefService.getBoolean(Pref.SIGNIN_ALLOWED)) {
             RecordHistogram.recordEnumeratedHistogram(
                     "Signin.SigninDisabledNotificationShown",
                     accessPoint,
                     SigninAccessPoint.MAX_VALUE + 1);
             ManagedPreferencesUtils.showManagedByAdministratorToast(context);
+        } else if (isSigninBlockedByAddAccountRestriction(context, signinManager)) {
+            SigninUtils.showCantAddAccountToast(context);
         } else {
             Toast.makeText(
                             context,
@@ -279,5 +288,17 @@ public abstract class SigninAndHistorySyncCoordinator {
                     .show();
         }
         return false;
+    }
+
+    /**
+     * Returns whether sign-in isn't supported because the device has no accounts and doesn't allow
+     * adding one. {@link SigninManager#isSigninSupported} also returns false when Google Play
+     * services is missing, so that case is excluded here.
+     */
+    private static boolean isSigninBlockedByAddAccountRestriction(
+            Context context, SigninManager signinManager) {
+        return !signinManager.isSigninSupported(/* requireUpdatedPlayServices= */ false)
+                && !ExternalAuthUtils.getInstance().isGooglePlayServicesMissing(context)
+                && !signinManager.canAddAccount();
     }
 }

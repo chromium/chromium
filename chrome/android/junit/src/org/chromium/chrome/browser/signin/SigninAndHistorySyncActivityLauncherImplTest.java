@@ -9,6 +9,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
@@ -46,6 +48,7 @@ import org.chromium.chrome.browser.ui.signin.FullscreenSigninAndHistorySyncConfi
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetStrings;
 import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncHelper;
+import org.chromium.components.externalauth.ExternalAuthUtils;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
@@ -104,11 +107,14 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
     @Mock private HistorySyncHelper mHistorySyncHelperMock;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private PrefService mPrefService;
+    @Mock private ExternalAuthUtils mExternalAuthUtilsMock;
 
     @Before
     public void setUp() {
         IdentityServicesProvider.setInstanceForTests(mIdentityProviderMock);
         when(IdentityServicesProvider.get().getSigninManager(any())).thenReturn(mSigninManagerMock);
+        lenient().when(mSigninManagerMock.canAddAccount()).thenReturn(true);
+        ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtilsMock);
         HistorySyncHelper.setInstanceForTesting(mHistorySyncHelperMock);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
         lenient().when(mUserPrefsJni.get(any())).thenReturn(mPrefService);
@@ -209,6 +215,118 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                     assertNull(intent);
                 });
         verifyToastShown(R.string.signin_account_picker_bottom_sheet_error_title);
+    }
+
+    @Test
+    public void testCreateBottomSheetSigninIntentOrShowError_signinNotSupported_cantAddAccount() {
+        when(IdentityServicesProvider.get().getIdentityManager(any()))
+                .thenReturn(mIdentityManagerMock);
+        when(mSigninManagerMock.isSigninAllowed()).thenReturn(false);
+        when(mSigninManagerMock.isSigninSupported(/* requireUpdatedPlayServices= */ false))
+                .thenReturn(false);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        when(mPrefService.isManagedPreference(Pref.SIGNIN_ALLOWED)).thenReturn(false);
+        when(mIdentityManagerMock.hasPrimaryAccount()).thenReturn(false);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    final Intent intent =
+                            SigninAndHistorySyncActivityLauncherImpl.get()
+                                    .createBottomSheetSigninIntentOrShowError(
+                                            mContext,
+                                            mProfileMock,
+                                            BOTTOM_SHEET_CONFIG,
+                                            SigninAccessPoint.RECENT_TABS);
+                    assertNull(intent);
+                });
+        verifyToastShown(R.string.signin_cant_add_account_toast_message);
+    }
+
+    @Test
+    public void
+            testCreateBottomSheetSigninIntentOrShowError_signinEnabledByPolicy_cantAddAccount() {
+        when(IdentityServicesProvider.get().getIdentityManager(any()))
+                .thenReturn(mIdentityManagerMock);
+        when(mSigninManagerMock.isSigninAllowed()).thenReturn(false);
+        when(mSigninManagerMock.isSigninSupported(/* requireUpdatedPlayServices= */ false))
+                .thenReturn(false);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        when(mPrefService.isManagedPreference(Pref.SIGNIN_ALLOWED)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.SIGNIN_ALLOWED)).thenReturn(true);
+        when(mIdentityManagerMock.hasPrimaryAccount()).thenReturn(false);
+        final HistogramWatcher signinDisabledToastWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Signin.SigninDisabledNotificationShown")
+                        .build();
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    final Intent intent =
+                            SigninAndHistorySyncActivityLauncherImpl.get()
+                                    .createBottomSheetSigninIntentOrShowError(
+                                            mContext,
+                                            mProfileMock,
+                                            BOTTOM_SHEET_CONFIG,
+                                            SigninAccessPoint.RECENT_TABS);
+                    assertNull(intent);
+                });
+        verifyToastShown(R.string.signin_cant_add_account_toast_message);
+        signinDisabledToastWatcher.assertExpected();
+    }
+
+    @Test
+    public void testCreateBottomSheetSigninIntentOrShowError_playServicesMissing_cantAddAccount() {
+        when(IdentityServicesProvider.get().getIdentityManager(any()))
+                .thenReturn(mIdentityManagerMock);
+        when(mSigninManagerMock.isSigninAllowed()).thenReturn(false);
+        when(mExternalAuthUtilsMock.isGooglePlayServicesMissing(any())).thenReturn(true);
+        when(mSigninManagerMock.isSigninSupported(/* requireUpdatedPlayServices= */ false))
+                .thenReturn(false);
+        lenient().when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        when(mPrefService.isManagedPreference(Pref.SIGNIN_ALLOWED)).thenReturn(false);
+        when(mIdentityManagerMock.hasPrimaryAccount()).thenReturn(false);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    final Intent intent =
+                            SigninAndHistorySyncActivityLauncherImpl.get()
+                                    .createBottomSheetSigninIntentOrShowError(
+                                            mContext,
+                                            mProfileMock,
+                                            BOTTOM_SHEET_CONFIG,
+                                            SigninAccessPoint.RECENT_TABS);
+                    assertNull(intent);
+                });
+        verifyToastShown(R.string.signin_account_picker_bottom_sheet_error_title);
+        // The feature isn't queried, so the device doesn't enter the field trial.
+        verify(mSigninManagerMock, never()).canAddAccount();
+    }
+
+    @Test
+    public void testCreateBottomSheetSigninIntentOrShowError_signinSupported_cantAddAccount() {
+        when(IdentityServicesProvider.get().getIdentityManager(any()))
+                .thenReturn(mIdentityManagerMock);
+        when(mSigninManagerMock.isSigninAllowed()).thenReturn(false);
+        when(mSigninManagerMock.isSigninSupported(/* requireUpdatedPlayServices= */ false))
+                .thenReturn(true);
+        lenient().when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        when(mPrefService.isManagedPreference(Pref.SIGNIN_ALLOWED)).thenReturn(false);
+        when(mIdentityManagerMock.hasPrimaryAccount()).thenReturn(false);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    final Intent intent =
+                            SigninAndHistorySyncActivityLauncherImpl.get()
+                                    .createBottomSheetSigninIntentOrShowError(
+                                            mContext,
+                                            mProfileMock,
+                                            BOTTOM_SHEET_CONFIG,
+                                            SigninAccessPoint.RECENT_TABS);
+                    assertNull(intent);
+                });
+        verifyToastShown(R.string.signin_account_picker_bottom_sheet_error_title);
+        // The feature isn't queried, so the device doesn't enter the field trial.
+        verify(mSigninManagerMock, never()).canAddAccount();
     }
 
     @Test

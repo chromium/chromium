@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.components.sync.UserActionableError;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.util.ColorUtils;
+import org.chromium.ui.widget.Toast;
 
 /** Helper functions for sign-in and accounts. */
 @NullMarked
@@ -216,5 +217,15 @@ public final class SigninUtils {
         }
         IntentUtils.addTrustedIntentExtras(intent);
         IntentUtils.safeStartActivity(context, intent);
+    }
+
+    /**
+     * Shows the toast that tells the user that the device doesn't allow adding accounts.
+     *
+     * @param context Context to use when showing the toast.
+     */
+    public static void showCantAddAccountToast(Context context) {
+        Toast.makeText(context, R.string.signin_cant_add_account_toast_message, Toast.LENGTH_LONG)
+                .show();
     }
 }

@@ -21,11 +21,14 @@ import android.view.ContextThemeWrapper;
 
 import androidx.browser.customtabs.CustomTabsIntent;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowToast;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
@@ -33,19 +36,31 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.BuildConfig;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.customtabs.CustomTabsIntentUtils;
+import org.chromium.ui.widget.ToastManager;
 
 /** Unit tests for {@link SigninUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SigninUtilsTest {
     private static final String INFO_PAGE_URL = "https://example.com/info";
 
+    private Activity mActivity;
+
+    @Before
+    public void setUp() {
+        mActivity = Robolectric.buildActivity(Activity.class).setup().get();
+    }
+
+    @After
+    public void tearDown() {
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+    }
+
     @Test
     public void testOpenSettingsForAllAccounts() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        assertTrue(SigninUtils.openSettingsForAllAccounts(mActivity));
 
-        assertTrue(SigninUtils.openSettingsForAllAccounts(activity));
-
-        Intent intent = shadowOf(activity).getNextStartedActivity();
+        final Intent intent = shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(intent);
         assertEquals(Settings.ACTION_SYNC_SETTINGS, intent.getAction());
         assertEquals(
@@ -131,5 +146,15 @@ public class SigninUtilsTest {
                 AssertionError.class,
                 () -> SigninUtils.showInfoPage(activity, "http://example.com/info"));
         assertNull(shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testShowCantAddAccountToast() {
+        SigninUtils.showCantAddAccountToast(mActivity);
+
+        assertTrue(
+                ShadowToast.showedCustomToast(
+                        mActivity.getString(R.string.signin_cant_add_account_toast_message),
+                        R.id.toast_text));
     }
 }
