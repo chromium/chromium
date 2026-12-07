@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -288,9 +289,9 @@ TaskSourceInfo BuildTaskSourceInfo(const proto::StartTaskRequest& request) {
 ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
     ActorKeyedService* actor_service,
     const EnterprisePolicyChecker* enterprise_policy_checker)
-    : actor_service_(actor_service),
-      enterprise_policy_checker_(enterprise_policy_checker) {
-  CHECK(actor_service_);
+    : actor_service_(&CHECK_DEREF(actor_service)),
+      enterprise_policy_checker_(enterprise_policy_checker),
+      flow_delegate_(*actor_service_) {
   CHECK(enterprise_policy_checker_);
 }
 
@@ -329,6 +330,7 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   }
 
   options.delegate = weak_ptr_factory_.GetWeakPtr();
+  options.flow_delegate = flow_delegate_.GetWeakPtr();
   // Transport tasks currently have no UI to prompt the user to focus a tab.
   options.can_interrupt_for_focus = false;
   if (request.has_agent_container_config()) {

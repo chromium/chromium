@@ -18,6 +18,7 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_close_options.h"
@@ -33,10 +34,14 @@
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/common/actor.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/glic_enums.mojom.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -45,7 +50,6 @@
 #include "base/android/android_info.h"
 #else
 #include "chrome/browser/glic/test_support/fake_glic_side_panel_coordinator.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "ui/base/base_window.h"
@@ -81,9 +85,12 @@ class BrowserActuatorActorFlowDelegateBrowserTest
             base::Unretained(this)));
     flow_delegate_ = std::make_unique<BrowserActuatorActorFlowDelegate>(
         *actor_keyed_service());
+    adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
+        actor_keyed_service(), NoEnterprisePolicyChecker());
   }
 
   void TearDownOnMainThread() override {
+    adapter_.reset();
     flow_delegate_.reset();
     invoke_finished_subscription_ = {};
     glic::GlicBrowserTest::TearDownOnMainThread();
@@ -141,6 +148,28 @@ class BrowserActuatorActorFlowDelegateBrowserTest
         glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
   }
 
+  TaskId StartTransportTask(std::optional<std::string> gemini_conversation_id,
+                            tabs::TabInterface* target_tab = nullptr) {
+    proto::StartTaskRequest request;
+    if (gemini_conversation_id.has_value()) {
+      request.mutable_conversation_context()
+          ->mutable_gemini()
+          ->set_conversation_id(*gemini_conversation_id);
+    }
+    if (target_tab) {
+      proto::TargetSurface* surface = request.add_target_surfaces();
+      surface->set_tab_id(
+          ActorSurfaceHandle::From(target_tab->GetHandle()).raw_value());
+      surface->set_execution_mode(proto::TargetSurface::HEADED);
+    }
+
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+    adapter_->StartTask(request, future.GetCallback());
+    const auto& [task_id, response] = future.Get();
+    EXPECT_EQ(response.status(), proto::StartTaskResponse::STATUS_OK);
+    return task_id;
+  }
+
   bool WaitForSidePanelOpenAndInvokeFinished(tabs::TabInterface* tab,
                                              int expected_invoke_count) {
     return glic::RunUntil(
@@ -158,6 +187,7 @@ class BrowserActuatorActorFlowDelegateBrowserTest
   int invoke_finished_count_ = 0;
   base::CallbackListSubscription invoke_finished_subscription_;
   std::unique_ptr<BrowserActuatorActorFlowDelegate> flow_delegate_;
+  std::unique_ptr<ActorKeyedServiceAdapter> adapter_;
 };
 
 IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
@@ -377,6 +407,63 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
   CloseBrowserSynchronously(popup_browser);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
+                       StartTaskWithTabOpensSidePanelForGeminiConversation) {
+  glic::GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  ASSERT_FALSE(glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
+
+  const int previous_invoke_count = invoke_finished_count();
+  TaskId task_id = StartTransportTask("gemini-conv-start-task", tab);
+  ASSERT_FALSE(task_id.is_null());
+  ASSERT_TRUE(
+      WaitForSidePanelOpenAndInvokeFinished(tab, previous_invoke_count + 1));
+
+  glic::GlicInstanceImpl* tab_instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(tab_instance);
+  EXPECT_EQ(tab_instance->conversation_id(), "gemini-conv-start-task");
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2.ActorTaskTabAdded",
+                                      glic::GlicInvokeResult::kSuccess, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    BrowserActuatorActorFlowDelegateBrowserTest,
+    PromoteHeadlessSurfaceOpensSidePanelForGeminiConversation) {
+  glic::GlicHistogramTester histogram_tester;
+  ScopedHeadlessActorSurface headless =
+      actor_keyed_service()->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle handle = headless.actor_surface_handle();
+
+  TaskId task_id = StartTransportTask("gemini-conv-promote");
+  ASSERT_FALSE(task_id.is_null());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  base::test::TestFuture<mojom::ActionResultPtr> added;
+  task->AddActorSurface(handle, /*stop_task_on_detach=*/true,
+                        added.GetCallback());
+  ExpectOkResult(added);
+
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+
+  const int previous_invoke_count = invoke_finished_count();
+  tabs::TabInterface* promoted_tab =
+      actor_keyed_service()->PromoteHeadlessActorSurface(headless,
+                                                         *GetBrowser());
+  ASSERT_TRUE(promoted_tab);
+  ASSERT_TRUE(WaitForSidePanelOpenAndInvokeFinished(promoted_tab,
+                                                    previous_invoke_count + 1));
+
+  glic::GlicInstanceImpl* tab_instance = GetInstanceForTab(promoted_tab);
+  ASSERT_TRUE(tab_instance);
+  EXPECT_EQ(tab_instance->conversation_id(), "gemini-conv-promote");
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2.ActorTaskTabAdded",
+                                      glic::GlicInvokeResult::kSuccess, 1);
+}
 
 }  // namespace
 }  // namespace actor

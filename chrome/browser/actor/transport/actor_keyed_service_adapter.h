@@ -14,6 +14,7 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/actor_keyed_service_proto_wrapper.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
+#include "chrome/browser/actor/transport/browser_actuator_actor_flow_delegate.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/transport/actuation_delegate.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
@@ -125,6 +126,7 @@ class ActorKeyedServiceAdapter : public ActuationDelegate,
   raw_ptr<const EnterprisePolicyChecker> enterprise_policy_checker_;
   ActorKeyedServiceProtoWrapper actor_keyed_service_proto_wrapper_{
       actor_service_};
+  BrowserActuatorActorFlowDelegate flow_delegate_;
   base::WeakPtrFactory<ActorKeyedServiceAdapter> weak_ptr_factory_{this};
 };
 

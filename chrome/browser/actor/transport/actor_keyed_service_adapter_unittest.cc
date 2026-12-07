@@ -13,11 +13,15 @@
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
@@ -86,6 +90,11 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
       const proto::ObservationConfig* observation_config) {
     return ActorKeyedServiceAdapter::BuildResumeTaskResponse(
         std::move(result), observation_config);
+  }
+
+  static base::WeakPtr<ActorFlowDelegate> GetFlowDelegate(
+      ActorKeyedServiceAdapter& adapter) {
+    return adapter.flow_delegate_.GetWeakPtr();
   }
 
   // Starts a task through `adapter_`, which makes `adapter_` the task's
@@ -1215,6 +1224,40 @@ TEST_F(ActorKeyedServiceAdapterTest,
             proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
   EXPECT_FALSE(response.has_perform_actions());
   EXPECT_TRUE(actor_service_->GetTask(task_id));
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       AdapterDestructionWithActiveTaskInvalidatesFlowDelegate) {
+  auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
+      actor_service_, &enterprise_policy_checker_);
+  proto::StartTaskRequest request;
+  request.mutable_conversation_context()->mutable_gemini()->set_conversation_id(
+      "conv-ephemeral");
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  ephemeral_adapter->StartTask(request, start_future.GetCallback());
+
+  const auto& [task_id, response] = start_future.Get();
+  ASSERT_EQ(response.status(), proto::StartTaskResponse::STATUS_OK);
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  std::unique_ptr<tabs::MockTabInterface> mock_tab =
+      CreateMockTab(/*contents=*/nullptr);
+  base::WeakPtr<ActorFlowDelegate> flow_delegate =
+      GetFlowDelegate(*ephemeral_adapter);
+  EXPECT_TRUE(flow_delegate);
+  base::test::TestFuture<mojom::ActionResultPtr> add_future;
+  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/true,
+               add_future.GetCallback());
+  ephemeral_adapter.reset();
+  EXPECT_FALSE(flow_delegate);
+
+  EXPECT_TRUE(task->HasTab(mock_tab->GetHandle()));
+  EXPECT_TRUE(add_future.Wait());
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
 }
 
 }  // namespace
