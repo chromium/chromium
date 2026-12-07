@@ -4,6 +4,8 @@
 
 #include "components/autofill/core/browser/metrics/payments/wallet_reminder_notice_metrics.h"
 
+#include <array>
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -74,87 +76,37 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 TEST_P(WalletReminderNoticeShowResultMetricsTest,
        LogWalletReminderNoticeShowResult) {
-  base::HistogramTester histogram_tester;
   const FlowType flow_type = GetParam();
   const std::string flow_histogram = GetFlowTypeHistogramName(flow_type);
 
-  LogWalletReminderNoticeShowResult(WalletReminderNoticeShowResult::kShown,
-                                    flow_type);
-  histogram_tester.ExpectUniqueSample(
-      "Autofill.WalletReminderNotice.ShowResult",
-      WalletReminderNoticeShowResult::kShown, 1);
-  histogram_tester.ExpectUniqueSample(
-      flow_histogram, WalletReminderNoticeShowResult::kShown, 1);
-
-  LogWalletReminderNoticeShowResult(
+  constexpr auto kAllResults = std::to_array({
+      WalletReminderNoticeShowResult::kShown,
       WalletReminderNoticeShowResult::
           kNotShownAlreadyAcknowledgedAccordingToServer,
-      flow_type);
-  histogram_tester.ExpectBucketCount(
-      "Autofill.WalletReminderNotice.ShowResult",
-      WalletReminderNoticeShowResult::
-          kNotShownAlreadyAcknowledgedAccordingToServer,
-      1);
-  histogram_tester.ExpectBucketCount(
-      flow_histogram,
-      WalletReminderNoticeShowResult::
-          kNotShownAlreadyAcknowledgedAccordingToServer,
-      1);
-
-  LogWalletReminderNoticeShowResult(
       WalletReminderNoticeShowResult::
           kNotShownAlreadyAcknowledgedAccordingToPref,
-      flow_type);
-  histogram_tester.ExpectBucketCount(
-      "Autofill.WalletReminderNotice.ShowResult",
-      WalletReminderNoticeShowResult::
-          kNotShownAlreadyAcknowledgedAccordingToPref,
-      1);
-  histogram_tester.ExpectBucketCount(
-      flow_histogram,
-      WalletReminderNoticeShowResult::
-          kNotShownAlreadyAcknowledgedAccordingToPref,
-      1);
+      WalletReminderNoticeShowResult::kNotShownNetworkOrServerError,
+      WalletReminderNoticeShowResult::kNotShownDueToMandatoryReauth,
+      WalletReminderNoticeShowResult::kNotShownDueToVcnEnrollment,
+      WalletReminderNoticeShowResult::kNotShownDueToCardOrCvcSave,
+      WalletReminderNoticeShowResult::kNotShownDueToCardholderNameUpdate,
+  });
+  static_assert(kAllResults.size() ==
+                static_cast<size_t>(WalletReminderNoticeShowResult::kMaxValue) +
+                    1);
 
-  LogWalletReminderNoticeShowResult(
-      WalletReminderNoticeShowResult::kNotShownNetworkOrServerError, flow_type);
-  histogram_tester.ExpectBucketCount(
-      "Autofill.WalletReminderNotice.ShowResult",
-      WalletReminderNoticeShowResult::kNotShownNetworkOrServerError, 1);
-  histogram_tester.ExpectBucketCount(
-      flow_histogram,
-      WalletReminderNoticeShowResult::kNotShownNetworkOrServerError, 1);
-
-  LogWalletReminderNoticeShowResult(
-      WalletReminderNoticeShowResult::kNotShownDueToMandatoryReauth, flow_type);
-  histogram_tester.ExpectBucketCount(
-      "Autofill.WalletReminderNotice.ShowResult",
-      WalletReminderNoticeShowResult::kNotShownDueToMandatoryReauth, 1);
-  histogram_tester.ExpectBucketCount(
-      flow_histogram,
-      WalletReminderNoticeShowResult::kNotShownDueToMandatoryReauth, 1);
-
-  LogWalletReminderNoticeShowResult(
-      WalletReminderNoticeShowResult::kNotShownDueToVcnEnrollment, flow_type);
-  histogram_tester.ExpectBucketCount(
-      "Autofill.WalletReminderNotice.ShowResult",
-      WalletReminderNoticeShowResult::kNotShownDueToVcnEnrollment, 1);
-  histogram_tester.ExpectBucketCount(
-      flow_histogram,
-      WalletReminderNoticeShowResult::kNotShownDueToVcnEnrollment, 1);
-
-  LogWalletReminderNoticeShowResult(
-      WalletReminderNoticeShowResult::kNotShownDueToCardOrCvcSave, flow_type);
-  histogram_tester.ExpectBucketCount(
-      "Autofill.WalletReminderNotice.ShowResult",
-      WalletReminderNoticeShowResult::kNotShownDueToCardOrCvcSave, 1);
-  histogram_tester.ExpectBucketCount(
-      flow_histogram,
-      WalletReminderNoticeShowResult::kNotShownDueToCardOrCvcSave, 1);
-
+  base::HistogramTester histogram_tester;
+  for (WalletReminderNoticeShowResult result : kAllResults) {
+    SCOPED_TRACE(testing::Message()
+                 << "show_result=" << static_cast<int>(result));
+    LogWalletReminderNoticeShowResult(result, flow_type);
+    histogram_tester.ExpectBucketCount(
+        "Autofill.WalletReminderNotice.ShowResult", result, 1);
+    histogram_tester.ExpectBucketCount(flow_histogram, result, 1);
+  }
   histogram_tester.ExpectTotalCount("Autofill.WalletReminderNotice.ShowResult",
-                                    7);
-  histogram_tester.ExpectTotalCount(flow_histogram, 7);
+                                    kAllResults.size());
+  histogram_tester.ExpectTotalCount(flow_histogram, kAllResults.size());
 }
 
 }  // namespace

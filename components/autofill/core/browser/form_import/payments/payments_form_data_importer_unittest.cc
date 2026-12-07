@@ -1905,6 +1905,8 @@ TEST_F(PaymentsFormDataImporterTest,
 #if !BUILDFLAG(IS_IOS)
 TEST_F(PaymentsFormDataImporterTest,
        ProcessExtractedCreditCard_VirtualCardEligible) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnableWalletReminderNotice);
   CreditCard extracted_credit_card = test::GetMaskedServerCard();
   extracted_credit_card.SetNetworkForMaskedCard(kAmericanExpressCard);
   extracted_credit_card.set_instrument_id(1111);
@@ -1924,6 +1926,9 @@ TEST_F(PaymentsFormDataImporterTest,
               InitVirtualCardEnroll(_, VirtualCardEnrollmentSource::kDownstream,
                                     _, _, _, _))
       .Times(0);
+  EXPECT_CALL(wallet_reminder_notice_manager(),
+              ShowWalletReminderNotice(
+                  WalletReminderNoticeManager::FlowType::kChromeDownstream));
 
   EXPECT_FALSE(
       test_api(payments_form_data_importer())
@@ -2143,6 +2148,52 @@ TEST_F(
                                     0);
 }
 
+// Test that in the case where the MandatoryReauthManager denotes we should
+// offer re-auth opt-in, we start the opt-in in IBAN processing flow.
+TEST_F(PaymentsFormDataImporterTest,
+       ProcessExtractedIban_MandatoryReauthOffered) {
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(CreateTestIbanFormData());
+  payments_form_data_importer()
+      .SetPaymentMethodTypeIfNonInteractiveAuthenticationFlowCompleted(
+          NonInteractivePaymentMethodType::kLocalIban);
+
+  EXPECT_CALL(reauth_manager(), ShouldOfferOptin).WillOnce(Return(true));
+  EXPECT_CALL(reauth_manager(), StartOptInFlow);
+
+  EXPECT_TRUE(ExtractFormDataAndProcessIbanCandidates(
+      *form_structure, /*profile_autofill_enabled=*/true,
+      /*payment_methods_autofill_enabled=*/true));
+
+  // Ensure that we reset the record type at the end of the flow.
+  EXPECT_FALSE(
+      test_api(payments_form_data_importer())
+          .payment_method_type_if_non_interactive_authentication_flow_completed()
+          .has_value());
+}
+
+// Test that in the case where the MandatoryReauthManager denotes we should not
+// offer re-auth opt-in, we do not start the opt-in in IBAN processing flow.
+TEST_F(PaymentsFormDataImporterTest,
+       ProcessExtractedIban_MandatoryReauthNotOffered) {
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(CreateTestIbanFormData());
+
+  EXPECT_CALL(reauth_manager(), ShouldOfferOptin).WillOnce(Return(false));
+  EXPECT_CALL(reauth_manager(), StartOptInFlow).Times(0);
+
+  EXPECT_TRUE(ExtractFormDataAndProcessIbanCandidates(
+      *form_structure, /*profile_autofill_enabled=*/true,
+      /*payment_methods_autofill_enabled=*/true));
+
+  // Ensure that we reset the record type at the end of the flow.
+  EXPECT_FALSE(
+      test_api(payments_form_data_importer())
+          .payment_method_type_if_non_interactive_authentication_flow_completed()
+          .has_value());
+}
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+
 // Test that the Wallet reminder notice is shown on Google domains if eligible.
 TEST_F(PaymentsFormDataImporterTest,
        ProcessExtractedCreditCard_GoogleDomain_ShowsWalletReminderNotice) {
@@ -2322,52 +2373,6 @@ TEST_F(PaymentsFormDataImporterTest,
   histogram_tester.ExpectTotalCount("Autofill.WalletReminderNotice.ShowResult",
                                     0);
 }
-
-// Test that in the case where the MandatoryReauthManager denotes we should
-// offer re-auth opt-in, we start the opt-in in IBAN processing flow.
-TEST_F(PaymentsFormDataImporterTest,
-       ProcessExtractedIban_MandatoryReauthOffered) {
-  std::unique_ptr<FormStructure> form_structure =
-      ConstructFormStructureFromFormData(CreateTestIbanFormData());
-  payments_form_data_importer()
-      .SetPaymentMethodTypeIfNonInteractiveAuthenticationFlowCompleted(
-          NonInteractivePaymentMethodType::kLocalIban);
-
-  EXPECT_CALL(reauth_manager(), ShouldOfferOptin).WillOnce(Return(true));
-  EXPECT_CALL(reauth_manager(), StartOptInFlow);
-
-  EXPECT_TRUE(ExtractFormDataAndProcessIbanCandidates(
-      *form_structure, /*profile_autofill_enabled=*/true,
-      /*payment_methods_autofill_enabled=*/true));
-
-  // Ensure that we reset the record type at the end of the flow.
-  EXPECT_FALSE(
-      test_api(payments_form_data_importer())
-          .payment_method_type_if_non_interactive_authentication_flow_completed()
-          .has_value());
-}
-
-// Test that in the case where the MandatoryReauthManager denotes we should not
-// offer re-auth opt-in, we do not start the opt-in in IBAN processing flow.
-TEST_F(PaymentsFormDataImporterTest,
-       ProcessExtractedIban_MandatoryReauthNotOffered) {
-  std::unique_ptr<FormStructure> form_structure =
-      ConstructFormStructureFromFormData(CreateTestIbanFormData());
-
-  EXPECT_CALL(reauth_manager(), ShouldOfferOptin).WillOnce(Return(false));
-  EXPECT_CALL(reauth_manager(), StartOptInFlow).Times(0);
-
-  EXPECT_TRUE(ExtractFormDataAndProcessIbanCandidates(
-      *form_structure, /*profile_autofill_enabled=*/true,
-      /*payment_methods_autofill_enabled=*/true));
-
-  // Ensure that we reset the record type at the end of the flow.
-  EXPECT_FALSE(
-      test_api(payments_form_data_importer())
-          .payment_method_type_if_non_interactive_authentication_flow_completed()
-          .has_value());
-}
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 
 // Test that ProceedWithSavingIfApplicable gets called for server cards with the
 // correct pre-requisites set.

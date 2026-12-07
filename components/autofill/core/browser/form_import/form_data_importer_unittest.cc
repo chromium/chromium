@@ -66,6 +66,7 @@
 #include "components/autofill/core/browser/payments/test_credit_card_save_manager.h"
 #include "components/autofill/core/browser/payments/test_payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/test_virtual_card_enrollment_manager.h"
+#include "components/autofill/core/browser/payments/wallet_reminder_notice_manager.h"
 #include "components/autofill/core/browser/strike_databases/payments/iban_save_strike_database.h"
 #include "components/autofill/core/browser/studies/autofill_experiments.h"
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
@@ -161,6 +162,16 @@ class MockCreditCardSaveManager : public TestCreditCardSaveManager {
               (override));
 };
 
+class MockWalletReminderNoticeManager
+    : public payments::WalletReminderNoticeManager {
+ public:
+  explicit MockWalletReminderNoticeManager(AutofillClient* client)
+      : payments::WalletReminderNoticeManager(client) {}
+  ~MockWalletReminderNoticeManager() override = default;
+
+  MOCK_METHOD(void, ShowWalletReminderNotice, (FlowType), (override));
+};
+
 class FormDataImporterTest : public testing::Test {
  public:
   FormDataImporterTest() {
@@ -188,6 +199,9 @@ class FormDataImporterTest : public testing::Test {
         std::make_unique<MockCreditCardSaveManager>(&client());
     test_api(form_data_importer().GetPaymentsFormDataImporter())
         .set_credit_card_save_manager(std::move(credit_card_save_manager));
+    payments_client().set_wallet_reminder_notice_manager(
+        std::make_unique<testing::NiceMock<MockWalletReminderNoticeManager>>(
+            &client()));
   }
 
   // Helper methods that simply forward the call to the private member (to avoid
@@ -288,6 +302,10 @@ class FormDataImporterTest : public testing::Test {
         form_data_importer()
             .GetPaymentsFormDataImporter()
             .GetCreditCardSaveManager());
+  }
+  MockWalletReminderNoticeManager& wallet_reminder_notice_manager() {
+    return *static_cast<MockWalletReminderNoticeManager*>(
+        payments_client().GetWalletReminderNoticeManager());
   }
   FormDataImporter& form_data_importer() {
     return *client().GetFormDataImporter();
@@ -570,6 +588,195 @@ TEST_F(FormDataImporterTest, AutofillPromptStatusMetric_AddressAndCreditCard) {
   histogram_tester.ExpectUniqueSample(
       "Autofill.PromptStatus",
       AutofillMetrics::AutofillPromptStatus::kAddressAndCreditCardShown, 1);
+}
+
+// Tests that submitting an already-stored masked server card triggers the
+// `kChromeDownstream` Wallet reminder notice when no card save prompt is shown.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_ServerCard_ShowsWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnableWalletReminderNotice);
+
+  // Add a matching masked server card so the submitted card qualifies for a
+  // `kChromeDownstream` Wallet reminder notice.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  FormData form;
+  form.set_url(GURL("https://www.foo.com"));
+  AddFullCreditCardForm(&form, "Jane Doe", "4111111111111111", "01", "2999");
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(form);
+
+  // Decline credit card save so the Wallet reminder notice is eligible.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(
+      wallet_reminder_notice_manager(),
+      ShowWalletReminderNotice(
+          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream));
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
+
+// Tests that submitting an already-stored masked server card does not trigger
+// the `kChromeDownstream` Wallet reminder notice when a credit card save prompt
+// is potentially shown.
+TEST_F(
+    FormDataImporterTest,
+    ImportAndProcessFormData_CardSavePrompt_DoesNotShowWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnableWalletReminderNotice);
+
+  // Add a matching masked server card so the submitted card would otherwise
+  // qualify for a `kChromeDownstream` Wallet reminder notice.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  FormData form;
+  form.set_url(GURL("https://www.foo.com"));
+  AddFullCreditCardForm(&form, "Jane Doe", "4111111111111111", "01", "2999");
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(form);
+
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(true));
+  EXPECT_CALL(wallet_reminder_notice_manager(), ShowWalletReminderNotice)
+      .Times(0);
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
+
+#if !BUILDFLAG(IS_IOS)
+// Tests that submitting a new IBAN alongside an eligible masked server card
+// triggers the `kChromeDownstream` Wallet reminder notice even when an IBAN
+// save prompt is offered.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_IbanPrompt_ShowsWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnableWalletReminderNotice);
+
+  // Add a matching masked server card so the submitted card qualifies for a
+  // `kChromeDownstream` Wallet reminder notice.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  // Combine a new IBAN (triggers an IBAN save prompt) with the server card.
+  FormData form = test::CreateTestIbanFormData();
+  AddFullCreditCardForm(&form, "Jane Doe", "4111111111111111", "01", "2999");
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(form);
+
+  // Decline credit card save so the notice is not suppressed by a card save
+  // prompt.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(
+      wallet_reminder_notice_manager(),
+      ShowWalletReminderNotice(
+          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream));
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
+#endif  // !BUILDFLAG(IS_IOS)
+
+// Tests that submitting a new address alongside an eligible masked server card
+// triggers the `kChromeDownstream` Wallet reminder notice even when an address
+// save prompt is offered.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_AddressPrompt_ShowsWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnableWalletReminderNotice);
+
+  // Add a matching masked server card so the submitted card qualifies for a
+  // `kChromeDownstream` Wallet reminder notice.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  // Combine a new address (triggers an address save prompt because no address
+  // is stored yet) with the server card.
+  FormData form = ConstructDefaultFormData();
+  AddFullCreditCardForm(&form, "Jane Doe", "4111111111111111", "01", "2999");
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(form);
+
+  // Decline credit card save so the notice is not suppressed by a card save
+  // prompt.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(
+      wallet_reminder_notice_manager(),
+      ShowWalletReminderNotice(
+          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream));
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
+
+// Tests that submitting a duplicate (already-saved) address profile alongside
+// an eligible masked server card triggers the `kChromeDownstream` Wallet
+// reminder notice.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_DuplicateAddress_ShowsWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnableWalletReminderNotice);
+
+  // Save the address first via the normal import path so re-submitting the
+  // same address below is a duplicate import (`requires_user_prompt() ==
+  // false`) rather than a migration or update prompt.
+  std::unique_ptr<FormStructure> address_only_form =
+      ConstructDefaultProfileFormStructure();
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *address_only_form, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/false, ukm_source_id());
+  ASSERT_EQ(address_data_manager().GetProfiles().size(), 1u);
+
+  // Add a matching masked server card so the submitted card qualifies for a
+  // `kChromeDownstream` Wallet reminder notice.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  // Re-submit the already-saved default address alongside the server card.
+  FormData form = ConstructDefaultFormData();
+  AddFullCreditCardForm(&form, "Jane Doe", "4111111111111111", "01", "2999");
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(form);
+
+  // Decline credit card save; since the duplicate address also triggers no
+  // prompt, the Wallet reminder notice must be shown.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(
+      wallet_reminder_notice_manager(),
+      ShowWalletReminderNotice(
+          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream));
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
 }
 
 }  // namespace
