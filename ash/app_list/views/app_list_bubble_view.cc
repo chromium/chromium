@@ -38,6 +38,7 @@
 #include "ash/style/ash_color_id.h"
 #include "ash/style/icon_button.h"
 #include "ash/style/style_util.h"
+#include "ash/style/system_decoration.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -66,6 +67,7 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/background.h"
+#include "ui/views/border.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/focus/focus_manager.h"
@@ -157,11 +159,8 @@ AppListBubbleView::AppListBubbleView(AppListViewDelegate* view_delegate)
   SetProperty(views::kElementIdentifierKey, kAppListBubbleViewElementId);
 
   // Set up rounded corners and background blur, similar to TrayBubbleView.
-  SetPaintToLayer();
-  layer()->SetRoundedCornerRadius(gfx::RoundedCornersF{kBubbleCornerRadius});
-  layer()->SetIsFastRoundedCorner(true);
+  SetPaintToLayer(ui::LAYER_SOLID_COLOR);
   if (chromeos::features::IsSystemBlurEnabled()) {
-    layer()->SetFillsBoundsOpaquely(false);
     layer()->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
@@ -170,12 +169,12 @@ AppListBubbleView::AppListBubbleView(AppListViewDelegate* view_delegate)
       chromeos::features::IsSystemBlurEnabled()
           ? cros_tokens::kCrosSysSystemBaseElevated
           : cros_tokens::kCrosSysSystemBaseElevatedOpaque;
-  SetBackground(views::CreateSolidBackground(background_color_id));
+  SetBackground(views::CreateLayerBasedRoundedBackground(
+      background_color_id, gfx::RoundedCornersF{kBubbleCornerRadius}));
 
-  SetBorder(std::make_unique<views::HighlightBorder>(
-      kBubbleCornerRadius,
-      views::HighlightBorder::Type::kHighlightBorderOnShadow,
-      /*insets_type=*/views::HighlightBorder::InsetsType::kHalfInsets));
+  // Keep the contents inset by the border thickness now that
+  // `highlight_border_` draws the border.
+  SetBorder(views::CreateEmptyBorder(views::kHighlightBorderThickness));
 
   SetLayoutManager(std::make_unique<views::FillLayout>());
   a11y_announcer_ = std::make_unique<AppListA11yAnnouncer>(
@@ -185,6 +184,12 @@ AppListBubbleView::AppListBubbleView(AppListViewDelegate* view_delegate)
   InitFolderView();
   // Folder view is laid out manually based on its contents.
   folder_view_->SetProperty(views::kViewIgnoredByLayoutKey, true);
+
+  highlight_border_ = SystemDecoration::CreateForView(
+      this, SystemDecoration::ShadowType::kNone,
+      SystemDecoration::HighlightBorderMode::kHighlightBorder,
+      SystemDecoration::LayerParent::kViewLayer);
+  highlight_border_->SetRoundedCornerRadius(kBubbleCornerRadius);
 
   AddAccelerator(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
   AddAccelerator(ui::Accelerator(ui::VKEY_BROWSER_BACK, ui::EF_NONE));

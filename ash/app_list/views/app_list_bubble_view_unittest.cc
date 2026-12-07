@@ -36,6 +36,7 @@
 #include "ash/shelf/shelf.h"
 #include "ash/shell.h"
 #include "ash/style/style_util.h"
+#include "ash/style/system_decoration.h"
 #include "ash/system/notification_center/notification_center_tray.h"
 #include "ash/system/tray/tray_constants.h"
 #include "ash/system/unified/unified_system_tray.h"
@@ -51,6 +52,7 @@
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/compositor/test/layer_animation_stopped_waiter.h"
 #include "ui/compositor/test/test_utils.h"
 #include "ui/events/event_constants.h"
@@ -203,11 +205,15 @@ TEST_F(AppListBubbleViewTest, LayerConfiguration) {
   ShowAppList();
 
   // Verify that nothing has changed the layer configuration.
-  ui::Layer* layer = GetBubblePresenter()->bubble_view_for_test()->layer();
+  auto* bubble_view = GetBubblePresenter()->bubble_view_for_test();
+  ui::Layer* layer = bubble_view->layer();
   ASSERT_TRUE(layer);
+  EXPECT_EQ(layer->type(), ui::LAYER_SOLID_COLOR);
   EXPECT_FALSE(layer->fills_bounds_opaquely());
   EXPECT_TRUE(layer->is_fast_rounded_corner());
   EXPECT_EQ(layer->background_blur(), StyleUtil::kBackgroundBlurSigma);
+  ASSERT_TRUE(bubble_view->highlight_border_for_test());
+  EXPECT_TRUE(bubble_view->highlight_border_for_test()->HasHighlightBorder());
 }
 
 // Tests some basic layout coordinates, because we don't have screenshot tests.

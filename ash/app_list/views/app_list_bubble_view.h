@@ -35,6 +35,7 @@ class ButtonFocusSkipper;
 class FolderBackgroundView;
 class SearchBoxView;
 class SearchResultPageDialogController;
+class SystemDecoration;
 
 // Contains the views for the bubble version of the launcher. It looks like a
 // system tray bubble. It does not derive from TrayBubbleView because it takes
@@ -116,6 +117,9 @@ class ASH_EXPORT AppListBubbleView : public views::View,
 
   AppListBubblePage current_page_for_test() { return current_page_; }
   views::ViewDecoration* view_shadow_for_test() { return view_shadow_.get(); }
+  SystemDecoration* highlight_border_for_test() {
+    return highlight_border_.get();
+  }
   SearchBoxView* search_box_view() { return search_box_view_; }
   views::View* separator_for_test() { return separator_; }
   bool showing_folder_for_test() { return showing_folder_; }
@@ -169,6 +173,7 @@ class ASH_EXPORT AppListBubbleView : public views::View,
   AppListBubblePage current_page_ = AppListBubblePage::kNone;
 
   std::unique_ptr<views::ViewDecoration> view_shadow_;
+  std::unique_ptr<SystemDecoration> highlight_border_;
 
   // The individual views are implementation details and are intentionally not
   // exposed via getters (except for tests).
