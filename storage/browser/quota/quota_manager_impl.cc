@@ -1904,7 +1904,7 @@ void QuotaManagerImpl::RegisterClient(
 
   clients_for_ownership_.emplace_back(std::move(client));
   mojom::QuotaClient* client_ptr = clients_for_ownership_.back().get();
-  client_types_.insert({client_ptr, client_type});
+  client_types_.emplace(client_ptr, client_type);
 }
 
 UsageTracker* QuotaManagerImpl::GetUsageTracker() const {

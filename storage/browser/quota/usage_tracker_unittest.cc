@@ -13,6 +13,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
@@ -202,10 +203,10 @@ class UsageTrackerTest : public testing::Test {
   UsageTracker* usage_tracker() { return usage_tracker_.get(); }
 
  private:
-  base::flat_map<mojom::QuotaClient*, QuotaClientType> GetQuotaClientMap() {
-    base::flat_map<mojom::QuotaClient*, QuotaClientType> client_map;
-    client_map.insert(
-        std::make_pair(quota_client_.get(), QuotaClientType::kFileSystem));
+  base::flat_map<raw_ptr<mojom::QuotaClient>, QuotaClientType>
+  GetQuotaClientMap() {
+    base::flat_map<raw_ptr<mojom::QuotaClient>, QuotaClientType> client_map;
+    client_map.emplace(quota_client_.get(), QuotaClientType::kFileSystem);
     return client_map;
   }
 

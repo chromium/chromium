@@ -17,9 +17,11 @@
 #include <vector>
 
 #include "base/component_export.h"
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/memory/weak_ptr.h"
@@ -812,7 +814,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
   //
   // The QuotaClient instances pointed to by the map keys are guaranteed to be
   // alive, because they are owned by `legacy_clients_for_ownership_`.
-  base::flat_map<mojom::QuotaClient*, QuotaClientType> client_types_;
+  base::flat_map<raw_ptr<mojom::QuotaClient>, QuotaClientType> client_types_;
 
   std::unique_ptr<UsageTracker> usage_tracker_;
   // TODO(michaeln): Need a way to clear the cache, drop and

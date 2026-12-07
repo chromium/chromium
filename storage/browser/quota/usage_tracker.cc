@@ -11,6 +11,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "components/services/storage/public/cpp/buckets/constants.h"
 #include "storage/browser/quota/client_usage_tracker.h"
 #include "storage/browser/quota/quota_client_type.h"
@@ -27,7 +28,8 @@ struct UsageTracker::AccumulateInfo {
 
 UsageTracker::UsageTracker(
     QuotaManagerImpl* quota_manager_impl,
-    const base::flat_map<mojom::QuotaClient*, QuotaClientType>& client_types,
+    const base::flat_map<raw_ptr<mojom::QuotaClient>, QuotaClientType>&
+        client_types,
     scoped_refptr<SpecialStoragePolicy> special_storage_policy)
     : quota_manager_impl_(quota_manager_impl) {
   CHECK(quota_manager_impl_);

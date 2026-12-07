@@ -47,10 +47,10 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) UsageTracker
  public:
   // The caller must ensure that all mojo::QuotaClient instances outlive this
   // instance.
-  UsageTracker(
-      QuotaManagerImpl* quota_manager_impl,
-      const base::flat_map<mojom::QuotaClient*, QuotaClientType>& client_types,
-      scoped_refptr<SpecialStoragePolicy> special_storage_policy);
+  UsageTracker(QuotaManagerImpl* quota_manager_impl,
+               const base::flat_map<raw_ptr<mojom::QuotaClient>,
+                                    QuotaClientType>& client_types,
+               scoped_refptr<SpecialStoragePolicy> special_storage_policy);
 
   UsageTracker(const UsageTracker&) = delete;
   UsageTracker& operator=(const UsageTracker&) = delete;
