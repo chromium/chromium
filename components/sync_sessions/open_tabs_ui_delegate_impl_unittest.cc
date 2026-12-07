@@ -28,11 +28,13 @@
 namespace sync_sessions {
 namespace {
 
+using base::test::ScopedFeatureList;
 using sessions::SessionTab;
 using testing::ElementsAre;
 using testing::Field;
 using testing::IsEmpty;
 using testing::NiceMock;
+using testing::Pair;
 using testing::Pointee;
 using testing::Property;
 using testing::Return;
@@ -481,6 +483,111 @@ TEST_F(OpenTabsUIDelegateImplTest,
                             &SyncedSession::GetSessionTag, kSessionTag1))));
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+
+// Verifies that when `kSyncCrossDevice14DayExpiry` is enabled,
+// `GetAllForeignSessions()` and `GetAllForeignSessionLastModifiedTimes()` keep
+// sessions at the exact 14-day boundary and exclude sessions older than 14 days
+// for both `ForeignSessionFilter::kPresentable` and
+// `ForeignSessionFilter::kAll`.
+TEST_F(OpenTabsUIDelegateImplTest,
+       ShouldFilterStaleForeignSessionsWhenUnifiedExpiryEnabled) {
+  ScopedFeatureList feature_list{syncer::kSyncCrossDevice14DayExpiry};
+  const base::Time now = base::Time::Now();
+  const base::Time exact_boundary = now - base::Days(14);
+  const base::Time just_expired = exact_boundary - base::Microseconds(1);
+
+  // Presentable session at exact 14-day boundary: retained.
+  AddPresentableSession(session_tracker_, kSessionTag1, kWindowId1, kTabId1,
+                        "device1", exact_boundary);
+
+  // Stale named 0-tab session (14d + 1us old): excluded under `kAll`.
+  session_tracker_.GetSession(kSessionTag2)->SetSessionName("device2");
+  session_tracker_.GetSession(kSessionTag2)->SetModifiedTime(just_expired);
+
+  // Stale presentable session (14d + 1us old): excluded everywhere.
+  AddPresentableSession(session_tracker_, kSessionTag3, kWindowId3, kTabId3,
+                        "device3", just_expired);
+
+  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>
+      presentable_sessions;
+  EXPECT_TRUE(delegate_.GetAllForeignSessions(
+      &presentable_sessions,
+      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
+  EXPECT_THAT(presentable_sessions, ElementsAre(HasSessionTag(kSessionTag1)));
+
+  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> all_sessions;
+  EXPECT_TRUE(delegate_.GetAllForeignSessions(
+      &all_sessions, OpenTabsUIDelegate::ForeignSessionFilter::kAll));
+  EXPECT_THAT(all_sessions, ElementsAre(HasSessionTag(kSessionTag1)));
+
+  const base::flat_map<std::string, base::Time> timestamps =
+      delegate_.GetAllForeignSessionLastModifiedTimes();
+  EXPECT_THAT(timestamps, ElementsAre(Pair(kSessionTag1, exact_boundary)));
+}
+
+// Verifies that when `kSyncCrossDevice14DayExpiry` is enabled and all tracked
+// foreign sessions are older than 14 days, `GetAllForeignSessions()` returns
+// false with an empty list and `GetAllForeignSessionLastModifiedTimes()` is
+// empty.
+TEST_F(OpenTabsUIDelegateImplTest,
+       ShouldReturnFalseWhenAllForeignSessionsAreStale) {
+  ScopedFeatureList feature_list{syncer::kSyncCrossDevice14DayExpiry};
+  const base::Time stale_time =
+      base::Time::Now() - base::Days(14) - base::Microseconds(1);
+
+  AddPresentableSession(session_tracker_, kSessionTag1, kWindowId1, kTabId1,
+                        "device1", stale_time);
+  session_tracker_.GetSession(kSessionTag2)->SetSessionName("device2");
+  session_tracker_.GetSession(kSessionTag2)->SetModifiedTime(stale_time);
+
+  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>
+      presentable_sessions;
+  EXPECT_FALSE(delegate_.GetAllForeignSessions(
+      &presentable_sessions,
+      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
+  EXPECT_THAT(presentable_sessions, IsEmpty());
+
+  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> all_sessions;
+  EXPECT_FALSE(delegate_.GetAllForeignSessions(
+      &all_sessions, OpenTabsUIDelegate::ForeignSessionFilter::kAll));
+  EXPECT_THAT(all_sessions, IsEmpty());
+
+  EXPECT_THAT(delegate_.GetAllForeignSessionLastModifiedTimes(), IsEmpty());
+}
+
+// Verifies that when `kSyncCrossDevice14DayExpiry` is disabled,
+// `GetAllForeignSessions()` and `GetAllForeignSessionLastModifiedTimes()`
+// retain sessions older than 14 days.
+TEST_F(OpenTabsUIDelegateImplTest,
+       ShouldRetainOlderForeignSessionsWhenUnifiedExpiryDisabled) {
+  ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(syncer::kSyncCrossDevice14DayExpiry);
+  const base::Time now = base::Time::Now();
+  const base::Time fifteen_days_ago = now - base::Days(15);
+
+  AddPresentableSession(session_tracker_, kSessionTag1, kWindowId1, kTabId1,
+                        "device1", fifteen_days_ago);
+
+  session_tracker_.GetSession(kSessionTag2)->SetSessionName("device2");
+  session_tracker_.GetSession(kSessionTag2)
+      ->SetModifiedTime(now - base::Days(20));
+
+  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>
+      presentable_sessions;
+  EXPECT_TRUE(delegate_.GetAllForeignSessions(
+      &presentable_sessions,
+      OpenTabsUIDelegate::ForeignSessionFilter::kPresentable));
+  EXPECT_THAT(presentable_sessions, ElementsAre(HasSessionTag(kSessionTag1)));
+
+  std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>> all_sessions;
+  EXPECT_TRUE(delegate_.GetAllForeignSessions(
+      &all_sessions, OpenTabsUIDelegate::ForeignSessionFilter::kAll));
+  EXPECT_THAT(all_sessions, ElementsAre(HasSessionTag(kSessionTag1),
+                                        HasSessionTag(kSessionTag2)));
+
+  EXPECT_THAT(delegate_.GetAllForeignSessionLastModifiedTimes(),
+              ElementsAre(Pair(kSessionTag1, fifteen_days_ago)));
+}
 
 }  // namespace
 }  // namespace sync_sessions

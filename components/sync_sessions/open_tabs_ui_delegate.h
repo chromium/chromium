@@ -34,18 +34,24 @@ class OpenTabsUIDelegate {
     // New Tab Page URLs), and sessions hidden via `SessionSyncPrefs`. Sessions
     // with an empty session name are excluded because they represent
     // incomplete/orphan entries that have only received tab specifics without
-    // a `SessionHeader` entity.
+    // a `SessionHeader` entity. Subject to the 14-day recency filter documented
+    // on `GetAllForeignSessions()` when `syncer::kSyncCrossDevice14DayExpiry`
+    // is enabled.
     kAll,
   };
 
   // Builds a list of foreign sessions matching `filter`, ordered from most
-  // recent to least recent. Caller does NOT own `SyncedSession` objects.
-  // Returns true if foreign sessions were found, false otherwise.
+  // recent to least recent. When `syncer::kSyncCrossDevice14DayExpiry` is
+  // enabled, excludes sessions not modified within the last 14 days. Caller
+  // does NOT own `SyncedSession` objects. Returns true if foreign sessions were
+  // found, false otherwise.
   virtual bool GetAllForeignSessions(
       std::vector<raw_ptr<const SyncedSession, DanglingUntriaged>>* sessions,
       ForeignSessionFilter filter) = 0;
 
   // Returns the timestamp of each foreign session, keyed by its session tag.
+  // When `syncer::kSyncCrossDevice14DayExpiry` is enabled, excludes sessions
+  // not modified within the last 14 days.
   virtual base::flat_map<std::string, base::Time>
   GetAllForeignSessionLastModifiedTimes() const = 0;
 
