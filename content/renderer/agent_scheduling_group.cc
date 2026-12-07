@@ -277,10 +277,13 @@ blink::WebView* AgentSchedulingGroup::CreateWebView(
       //    blink::WebViews, so a local -> local main frame swap must also
       //    handle swapping the state on the blink::WebView/blink::Page.
       //
-      //  2. A main frame navigation in a prerendered page. Unlike local ->
-      //     local frame swaps for RenderDocument, there is never a current
-      //     RenderFrame, so there is no additional complexity to swap the state
-      //     on the blink::WebView/blink::Page.
+      //  2. A main frame navigation where there is no current RenderFrame to
+      //     swap with: a main frame navigation in a prerendered page, or a main
+      //     frame recovering from a crash without the early RenderFrameHost
+      //     swap (see ShouldSkipEarlyCommitPendingForCrashedFrame()). Unlike
+      //     local -> local frame swaps for RenderDocument, there is no
+      //     additional complexity to swap the state on the
+      //     blink::WebView/blink::Page.
       //
       // Note: a potential remote -> local swap does not go through this path at
       // all; instead, the browser creates a new view with a RemoteFrame as the
@@ -307,9 +310,24 @@ blink::WebView* AgentSchedulingGroup::CreateWebView(
       // has additional logic to swap a similar placeholder RemoteFrame in the
       // previous blink::WebView to unload the previous RenderFrame.
       //
-      // Note: we create the placeholder RemoteFrame with no opener, even if we
-      // have an opener_frame. This ensures that the placeholder RemoteFrame is
-      // not retained beyond the navigation by the opener's OpenedFrameTracker.
+      auto& provisional_local_params =
+          params->main_frame->get_provisional_local_params();
+
+      // For a local -> local swap, we create the placeholder RemoteFrame with
+      // no opener, even if we have an opener_frame. This ensures that the
+      // placeholder RemoteFrame is not retained beyond the navigation by the
+      // opener's OpenedFrameTracker; the provisional LocalFrame gets its
+      // opener from the previous LocalFrame instead.
+      //
+      // When there is no previous LocalFrame, the provisional LocalFrame
+      // inherits its opener from the placeholder RemoteFrame, so give the
+      // placeholder the opener. If the navigation commits, the swap transfers
+      // the opener (and the opener's OpenedFrameTracker entry) to the new
+      // LocalFrame. Otherwise, the placeholder clears its opener when it's
+      // detached along with the blink::WebView.
+      blink::WebFrame* placeholder_opener_frame =
+          provisional_local_params->previous_frame_token ? nullptr
+                                                         : opener_frame;
 
       // Create the placeholder RemoteFrame.
       blink::RemoteFrameToken remote_frame_token;
@@ -317,10 +335,9 @@ blink::WebView* AgentSchedulingGroup::CreateWebView(
           remote_frame_token, mojo::NullAssociatedRemote(),
           mojo::NullAssociatedReceiver(), mojo::NullAssociatedRemote(),
           mojo::NullAssociatedReceiver(), params->devtools_main_frame_token,
-          params->replication_state.Clone(), nullptr, web_view);
+          params->replication_state.Clone(), placeholder_opener_frame,
+          web_view);
 
-      auto& provisional_local_params =
-          params->main_frame->get_provisional_local_params();
       auto& local_params = provisional_local_params->local_params;
 
       // Create the provisional main LocalFrame.

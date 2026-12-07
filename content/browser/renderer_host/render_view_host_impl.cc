@@ -60,6 +60,7 @@
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/browser/scoped_active_url.h"
 #include "content/common/agent_scheduling_group.mojom.h"
+#include "content/common/content_navigation_policy.h"
 #include "content/common/content_switches_internal.h"
 #include "content/common/features.h"
 #include "content/common/render_message_filter.mojom.h"
@@ -536,11 +537,15 @@ bool RenderViewHostImpl::CreateRenderView(
               mojom::CreateProvisionalLocalMainFrameParams::New(
                   std::move(local_frame_params),
                   frame_tree_node->current_frame_host()->GetFrameToken()));
-    } else if (frame_tree_->is_prerendering() &&
-               (!base::FeatureList::IsEnabled(
-                    features::kPrerenderMoreCorrectSpeculativeRFHCreation) ||
-                main_rfh->lifecycle_state() ==
-                    RenderFrameHostLifecycleStateImpl::kSpeculative)) {
+    } else if ((frame_tree_->is_prerendering() &&
+                (!base::FeatureList::IsEnabled(
+                     features::kPrerenderMoreCorrectSpeculativeRFHCreation) ||
+                 main_rfh->lifecycle_state() ==
+                     RenderFrameHostLifecycleStateImpl::kSpeculative)) ||
+               (ShouldSkipEarlyCommitPendingForCrashedFrame() &&
+                is_speculative_ &&
+                frame_tree_node->current_frame_host()
+                    ->must_be_replaced_for_crash())) {
       // During prerender, the browser may need to create new speculative local
       // main frames. Normally, creating a speculative local main frame is a
       // two step process: the browser first creates a RenderViewHost with a
@@ -552,6 +557,15 @@ bool RenderViewHostImpl::CreateRenderView(
       // renderer. Otherwise, discarding a speculative RFH during prerender
       // navigation causes the browser and the renderer to go out of sync. See
       // https://crbug.com/40076091 for more background and details.
+      //
+      // The same applies when a main frame recovers from a crash without the
+      // early commit optimization (see
+      // ShouldSkipEarlyCommitPendingForCrashedFrame()): the speculative main
+      // RenderFrameHost gets its own speculative RenderViewHost, and since the
+      // current RenderFrameHost isn't live, there is no previous RenderFrame
+      // to swap with.  In both cases, the renderer creates a placeholder
+      // RemoteFrame as the main frame of the new blink::WebView, which the
+      // provisional main frame replaces if the navigation commits.
       params->main_frame =
           mojom::CreateMainFrameUnion::NewProvisionalLocalParams(
               mojom::CreateProvisionalLocalMainFrameParams::New(

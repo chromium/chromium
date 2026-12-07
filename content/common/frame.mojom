@@ -236,7 +236,9 @@ struct CreateProvisionalLocalMainFrameParams {
 
   // The FrameToken of the previous LocalFrame that this new LocalFrame will
   // replace. Will only be set when RenderDocument is enabled, for main frame
-  // LocalFrame <-> LocalFrame swap.
+  // LocalFrame <-> LocalFrame swap. Not set when there is no previous
+  // LocalFrame, e.g. for prerendering or for a main frame recovering from a
+  // crash without the early RenderFrameHost swap.
   blink.mojom.FrameToken? previous_frame_token;
 };
 
