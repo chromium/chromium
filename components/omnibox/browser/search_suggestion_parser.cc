@@ -478,7 +478,6 @@ void PopulateSuggestTemplateInfoFromEntityInfo(
   for (const auto& action : entity_info.action_suggestions()) {
     auto* template_action = suggest_template_info->add_action_suggestions();
     template_action->set_action_uri(action.action_uri());
-    template_action->set_logs_action_type(action.logs_action_type());
     template_action->set_action_type(
         static_cast<omnibox::SuggestTemplateInfo::TemplateAction::ActionType>(
             action.action_type()));

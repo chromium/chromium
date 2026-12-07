@@ -29,22 +29,22 @@ namespace {
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.omnibox.action
 // GENERATED_JAVA_CLASS_NAME_OVERRIDE: ActionInSuggestUmaType
 // These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused. The values should remain
-// synchronized with the enum ActionInSuggestType in
-// //tools/metrics/histograms/metadata/omnibox/enums.xml.
+// numeric values should never be reused.
+// LINT.IfChange(ActionInSuggestUmaType)
 enum class ActionInSuggestUmaType {
   kUnknown = 0,
-  kCall,
-  kDirections,
-  kWebsite,
-  kReviews,
-  kAim,
-  kLens,
-  kTabSwitch,
+  kCall = 1,
+  kDirections = 2,
+  // kWebsite = 3,  // No longer used, website actions were removed in 2023.
+  kReviews = 4,
+  kAim = 5,
+  kLens = 6,
+  kTabSwitch = 7,
 
   // Sentinel value. Must be set to the last valid ActionInSuggestUmaType.
   kMaxValue = kTabSwitch
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:ActionInSuggestType)
 
 constexpr const char* ToUmaUsageHistogramName(
     omnibox::SuggestTemplateInfo_TemplateAction_ActionType type) {

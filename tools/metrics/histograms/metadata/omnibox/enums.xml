@@ -26,17 +26,21 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<!-- LINT.IfChange(ActionInSuggestType) -->
+
 <enum name="ActionInSuggestType">
   <summary>The type of Omnibox Action in Suggest.</summary>
   <int value="0" label="Unknown"/>
   <int value="1" label="Call"/>
   <int value="2" label="Directions"/>
-  <int value="3" label="Website"/>
+  <int value="3" label="(Obsolete) Website. Removed in 2023/05."/>
   <int value="4" label="Reviews"/>
   <int value="5" label="Aim"/>
   <int value="6" label="Lens"/>
   <int value="7" label="TabSwitch"/>
 </enum>
+
+<!-- LINT.ThenChange(//components/omnibox/browser/actions/omnibox_action_in_suggest.cc:ActionInSuggestUmaType) -->
 
 <!-- LINT.IfChange(AimEligibilityRequestStatus) -->
 
