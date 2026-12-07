@@ -8,7 +8,7 @@ Uses Chromium's in-tree Clang with target wasm32-unknown-unknown and wasm-ld.
 """
 
 import argparse
-import glob
+import json
 import os
 import re
 import struct
@@ -63,36 +63,55 @@ def generate_headers(liblouis_h_in, configure_ac, out_dir):
     )
 
 
-def pack_tables(tables_dir, extra_files, out_file):
-  entries = []
-  all_paths = []
-  table_files = sorted(glob.glob(os.path.join(tables_dir, '*')))
-  for path in table_files:
-    if os.path.isfile(path) and path.endswith(
-        ('.ctb', '.cti', '.uti', '.dic', '.dis', '.utb')
-    ):
-      entries.append((os.path.basename(path), path))
-      all_paths.append(path)
+# Matches an include statement in a braille table file.
+INCLUDE_RE = re.compile(rb'^[ \t]*include[ \t]+([^#\s]+)', re.MULTILINE)
 
-  for name, path in extra_files:
-    if os.path.isfile(path):
-      entries.append((name, path))
-      all_paths.append(path)
+
+def pack_tables(tables_json, tables_dir, extra_files, out_file):
+  """Packs the braille tables that ChromeVox can load into out_file.
+
+  ChromeVox only loads the tables listed in tables.json, together with
+  extra_files. Those and the tables they include, transitively, are packed;
+  the other upstream tables are left out.
+
+  Returns the paths of the packed files.
+  """
+  with open(tables_json, encoding='utf-8') as f:
+    roots = [
+        name.strip()
+        for table in json.load(f)
+        for name in table['fileNames'].split(',')
+    ]
+
+  extra_paths = dict(extra_files)
+  tables = {}
+  pending = [(name, tables_json) for name in list(extra_paths) + roots]
+  while pending:
+    name, included_by = pending.pop()
+    if name in tables:
+      continue
+    path = extra_paths.get(name, os.path.join(tables_dir, name))
+    if not os.path.isfile(path):
+      sys.exit(f'Error: Braille table {name} not found (from {included_by})')
+    with open(path, 'rb') as f:
+      data = f.read()
+    tables[name] = (path, data)
+    pending.extend((include.decode('utf-8'), path)
+                   for include in INCLUDE_RE.findall(data))
 
   os.makedirs(os.path.dirname(os.path.abspath(out_file)), exist_ok=True)
   with open(out_file, 'wb') as out:
     out.write(b'LOUS')
-    out.write(struct.pack('<I', len(entries)))
-    for name, path in entries:
+    out.write(struct.pack('<I', len(tables)))
+    for name in sorted(tables):
       name_bytes = name.encode('utf-8') + b'\0'
-      with open(path, 'rb') as f:
-        data = f.read()
+      data = tables[name][1]
       out.write(struct.pack('<H', len(name_bytes)))
       out.write(name_bytes)
       out.write(struct.pack('<I', len(data)))
       out.write(data)
 
-  return all_paths
+  return [tables[name][0] for name in sorted(tables)]
 
 
 def main():
@@ -131,6 +150,7 @@ def main():
   include_dir = os.path.join(wasm_dir, 'include')
   tables_dir = os.path.join(liblouis_dir, 'src', 'tables')
   cvox_common = os.path.join(liblouis_dir, 'cvox-common.cti')
+  tables_json = os.path.join(liblouis_dir, 'tables.json')
 
   c_files = [
       os.path.join(c_src_dir, 'commonTranslationFunctions.c'),
@@ -195,7 +215,7 @@ def main():
 
   # Pack braille tables archive
   table_paths = pack_tables(
-      tables_dir, [('cvox-common.cti', cvox_common)], out_data
+      tables_json, tables_dir, [('cvox-common.cti', cvox_common)], out_data
   )
 
   if args.depfile:
