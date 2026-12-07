@@ -175,8 +175,8 @@ public class NtpSyncedThemeBridgeUnitTest {
         mNtpSyncedThemeBridge.resetCustomBackgroundInfo();
         verify(mNatives).resetCustomBackgroundInfo(mProfile);
 
-        mNtpSyncedThemeBridge.selectLocalBackgroundImage();
-        verify(mNatives).selectLocalBackgroundImage(mProfile);
+        mNtpSyncedThemeBridge.selectLocalTheme();
+        verify(mNatives).selectLocalTheme(mProfile);
 
         mNtpSyncedThemeBridge.updateCustomBackgroundPrefsWithColor(
                 BACKGROUND_URL,

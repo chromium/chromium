@@ -140,11 +140,10 @@ static void JNI_NtpSyncedThemeBridge_ResetCustomBackgroundInfo(
   GetService(profile)->ResetCustomBackgroundInfo();
 }
 
-// Marks custom background as local to device on
+// Marks the current theme as local to the device on
 // NtpAndroidCustomBackgroundService.
-static void JNI_NtpSyncedThemeBridge_SelectLocalBackgroundImage(
-    JNIEnv* env,
-    Profile* profile) {
+static void JNI_NtpSyncedThemeBridge_SelectLocalTheme(JNIEnv* env,
+                                                      Profile* profile) {
   GetService(profile)->SelectLocalBackgroundImage(base::FilePath());
 }
 

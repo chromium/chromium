@@ -151,9 +151,12 @@ public class NtpSyncedThemeBridge {
         NtpSyncedThemeBridgeJni.get().resetCustomBackgroundInfo(mProfile);
     }
 
-    /** Sets the user-uploaded background image and marks it local to the device. */
-    public void selectLocalBackgroundImage() {
-        NtpSyncedThemeBridgeJni.get().selectLocalBackgroundImage(mProfile);
+    /**
+     * Tells native that the current theme stays on this device and isn't synced (e.g. a
+     * user-uploaded background image or an unsynced custom color).
+     */
+    public void selectLocalTheme() {
+        NtpSyncedThemeBridgeJni.get().selectLocalTheme(mProfile);
     }
 
     /**
@@ -312,7 +315,7 @@ public class NtpSyncedThemeBridge {
 
         void resetCustomBackgroundInfo(@JniType("Profile*") Profile profile);
 
-        void selectLocalBackgroundImage(@JniType("Profile*") Profile profile);
+        void selectLocalTheme(@JniType("Profile*") Profile profile);
 
         void updateCustomBackgroundPrefsWithColor(
                 @JniType("Profile*") Profile profile,

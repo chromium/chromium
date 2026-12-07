@@ -367,15 +367,17 @@ public class NtpSyncedThemeManager
         }
 
         // 3b. Custom Hex Color Theme
+        // Custom color sync is not supported yet; keep it local to this device.
         // TODO(crbug.com/488439751): Support syncing custom hex colors across devices.
         if (data instanceof NtpBackgroundDataCustomizedColor
                 || data.getBackgroundType() == NtpBackgroundType.COLOR_FROM_HEX) {
+            mNtpSyncedThemeBridge.selectLocalTheme();
             return;
         }
 
         // 4. Local Uploaded Image
         if (data instanceof NtpBackgroundDataUploadImage) {
-            mNtpSyncedThemeBridge.selectLocalBackgroundImage();
+            mNtpSyncedThemeBridge.selectLocalTheme();
             return;
         }
 
