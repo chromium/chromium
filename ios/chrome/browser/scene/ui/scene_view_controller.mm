@@ -77,9 +77,6 @@ inline LayoutStateScenePassKey PassKey() {
   // Presenter for the current IA promo.
   BubbleViewControllerPresenter* _IAPromoPresenter;
 
-  // Constraints making app content fill the screen for Chrome Next IA.
-  NSArray<NSLayoutConstraint*>* _chromeNextIaFillConstraints;
-
   // Container for App Content view to handle shadow for Side Panel floating
   // card effect.
   UIView* _appContentContainerView;
@@ -152,17 +149,8 @@ inline LayoutStateScenePassKey PassKey() {
   if (IsFullscreenRefactoringEnabled()) {
     AddSameConstraints(_appContentView, _appContentContainerView);
     if (IsChromeNextIaEnabled()) {
-      _chromeNextIaFillConstraints = @[
-        [_appContentContainerView.leadingAnchor
-            constraintEqualToAnchor:view.leadingAnchor],
-        [_appContentContainerView.trailingAnchor
-            constraintEqualToAnchor:view.trailingAnchor],
-        [_appContentContainerView.topAnchor
-            constraintEqualToAnchor:view.topAnchor],
-        [_appContentContainerView.bottomAnchor
-            constraintEqualToAnchor:view.bottomAnchor],
-      ];
-      [NSLayoutConstraint activateConstraints:_chromeNextIaFillConstraints];
+      [self setupDefaultConstraints];
+      [self setActiveAssistantConstraints:_baseAssistantConstraints];
     }
   }
 
@@ -379,10 +367,7 @@ inline LayoutStateScenePassKey PassKey() {
   [_assistantShadowView removeFromSuperview];
   _assistantShadowView = nil;
 
-  if (_activeAssistantConstraints) {
-    [NSLayoutConstraint deactivateConstraints:_activeAssistantConstraints];
-    _activeAssistantConstraints = nil;
-  }
+  [self setActiveAssistantConstraints:nil];
   _assistantSheetConstraints = nil;
   _assistantPanelConstraints = nil;
 
@@ -583,17 +568,10 @@ inline LayoutStateScenePassKey PassKey() {
     return;
   }
 
-  [NSLayoutConstraint deactivateConstraints:_activeAssistantConstraints];
-  _activeAssistantConstraints = nil;
-
   if (!_assistantContainerViewController) {
     _assistantLeadingConstraint = nil;
     [self setupDefaultConstraints];
-    _activeAssistantConstraints = _baseAssistantConstraints;
-    [NSLayoutConstraint activateConstraints:_activeAssistantConstraints];
-    if (IsChromeNextIaEnabled()) {
-      [NSLayoutConstraint activateConstraints:_chromeNextIaFillConstraints];
-    }
+    [self setActiveAssistantConstraints:_baseAssistantConstraints];
     return;
   }
 
@@ -608,20 +586,24 @@ inline LayoutStateScenePassKey PassKey() {
   if (self.layoutState.containedLayoutSupported) {
     _assistantContainerViewController.presentationContext =
         AssistantPresentationContext::kPanel;
-    _activeAssistantConstraints = _assistantPanelConstraints;
+    [self setActiveAssistantConstraints:_assistantPanelConstraints];
     [self updateAssistantTopConstraints:self.layoutState.containedLayoutActive];
-    if (IsChromeNextIaEnabled()) {
-      [NSLayoutConstraint deactivateConstraints:_chromeNextIaFillConstraints];
-    }
   } else {
     _assistantContainerViewController.presentationContext =
         AssistantPresentationContext::kSheet;
-    _activeAssistantConstraints = _assistantSheetConstraints;
-    if (IsChromeNextIaEnabled()) {
-      [NSLayoutConstraint activateConstraints:_chromeNextIaFillConstraints];
-    }
+    [self setActiveAssistantConstraints:_assistantSheetConstraints];
   }
+}
 
+// Replaces the active assistant constraints with `constraints`. Skips the swap
+// when `constraints` are already active to avoid redundant solver churn.
+- (void)setActiveAssistantConstraints:
+    (NSArray<NSLayoutConstraint*>*)constraints {
+  if (_activeAssistantConstraints == constraints) {
+    return;
+  }
+  [NSLayoutConstraint deactivateConstraints:_activeAssistantConstraints];
+  _activeAssistantConstraints = constraints;
   [NSLayoutConstraint activateConstraints:_activeAssistantConstraints];
 }
 
@@ -665,7 +647,7 @@ inline LayoutStateScenePassKey PassKey() {
   if (position == AppBarPosition::kNone || !_appBar) {
     if (!_assistantContainerViewController) {
       [self setupDefaultConstraints];
-      [NSLayoutConstraint activateConstraints:_baseAssistantConstraints];
+      [self setActiveAssistantConstraints:_baseAssistantConstraints];
     }
   }
 }
@@ -745,7 +727,7 @@ inline LayoutStateScenePassKey PassKey() {
   [self.delegate sceneViewControllerShowGeminiFloatyIfInvoked:self];
 }
 
-// Sets up default constraints when no assistant is present.
+// Sets up the default constraints making the app content fill the view.
 - (void)setupDefaultConstraints {
   if (_baseAssistantConstraints) {
     return;
@@ -850,10 +832,9 @@ inline LayoutStateScenePassKey PassKey() {
 
   _assistantSheetConstraints = sheetConstraints;
   // With fullscreen refactoring, the app content container is only positioned
-  // by constraints. The default constraints are deactivated while the
-  // Assistant is presented, and without Chrome Next IA no fill constraints
-  // replace them, so the app content must be kept filling the view here.
-  if (IsFullscreenRefactoringEnabled() && !IsChromeNextIaEnabled()) {
+  // by constraints. Default constraints are deactivated while the Assistant is
+  // presented, so keep the app content filling the view in sheet mode.
+  if (IsFullscreenRefactoringEnabled()) {
     [self setupDefaultConstraints];
     _assistantSheetConstraints = [sheetConstraints
         arrayByAddingObjectsFromArray:_baseAssistantConstraints];
