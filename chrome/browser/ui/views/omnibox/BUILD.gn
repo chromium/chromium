@@ -499,6 +499,10 @@ if (!is_chromeos_device) {
     }
 
     if (is_mac) {
+      sources += [
+        "omnibox_popup_location_bar_host_interactive_uitest_mac.h",
+        "omnibox_popup_location_bar_host_interactive_uitest_mac.mm",
+      ]
       deps += [ "//chrome/browser/ui/immersive:immersive_mode_controller" ]
     }
   }

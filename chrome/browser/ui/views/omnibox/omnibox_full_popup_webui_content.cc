@@ -188,8 +188,11 @@ void OmniboxFullPopupWebUIContent::DidFirstVisuallyNonEmptyPaint() {
 }
 
 void OmniboxFullPopupWebUIContent::ShowPendingContextMenuIfReady() {
-  if (!pending_context_menu_request_ || !GetWidget() ||
-      !GetWidget()->IsActive()) {
+  // Query top-level activation: when hosted in `LocationBarView` in macOS
+  // fullscreen, `GetWidget()` is a non-activatable overlay widget.
+  views::Widget* widget = GetWidget();
+  views::Widget* top_level = widget ? widget->GetTopLevelWidget() : nullptr;
+  if (!pending_context_menu_request_ || !top_level || !top_level->IsActive()) {
     return;
   }
 
