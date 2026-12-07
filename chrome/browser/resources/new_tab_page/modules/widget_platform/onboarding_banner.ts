@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import {assert} from 'chrome://resources/js/assert.js';
@@ -43,7 +44,8 @@ const OnboardingBannerElementBase = I18nMixinLit(CrLitElement);
  *   - 'preset-click': the user picked a preset to switch to.
  *   - 'keep-click': the user wants to keep the preset they are trying.
  *   - 'switch-back-click': the user wants to go back to the default preset.
- *   - 'dismiss-click': the user wants to keep the page as it is.
+ *   - 'disable-click': the user wants to keep the page as it is, be it on the
+ *     default preset or on one they are trying.
  */
 export class OnboardingBannerElement extends OnboardingBannerElementBase {
   static get is() {
@@ -126,7 +128,7 @@ export class OnboardingBannerElement extends OnboardingBannerElementBase {
 
   protected getSecondaryButtonText_(): string {
     if (!this.getTrialPreset_()) {
-      return this.i18n('widgetPlatformOnboardingDismissButton');
+      return this.i18n('widgetPlatformOnboardingDisableButton');
     }
     const defaultPreset = this.getDefaultPreset_();
     assert(defaultPreset);
@@ -145,7 +147,11 @@ export class OnboardingBannerElement extends OnboardingBannerElementBase {
   }
 
   protected onSecondaryButtonClick_() {
-    this.fire(this.getTrialPreset_() ? 'switch-back-click' : 'dismiss-click');
+    this.fire(this.getTrialPreset_() ? 'switch-back-click' : 'disable-click');
+  }
+
+  protected onCloseButtonClick_() {
+    this.fire('disable-click');
   }
 
   protected onPresetClick_(e: Event) {

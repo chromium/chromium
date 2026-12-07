@@ -41,6 +41,10 @@ export function getHtml(this: OnboardingBannerElement) {
       </button>
     `)}
   </div>
+  <cr-icon-button id="closeButton" class="icon-clear no-overlap"
+      aria-label="${this.i18n('close')}" title="${this.i18n('close')}"
+      @click="${this.onCloseButtonClick_}">
+  </cr-icon-button>
 </div>
 <!--_html_template_end_-->`;
   // clang-format on

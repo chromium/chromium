@@ -462,6 +462,14 @@
   E_CPONLY(kColorNewTabPageMostVisitedTileBackground) \
   E_CPONLY(kColorNewTabPageMostVisitedTileBackgroundThemed) \
   E_CPONLY(kColorNewTabPageMostVisitedTileBackgroundUnthemed) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerAccent) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerBackground) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerCardBackground) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerOutline) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerPrimaryButtonForeground) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerPrimaryButtonHoverBackground) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerPrimaryForeground) \
+  E_CPONLY(kColorNewTabPageOnboardingBannerSecondaryForeground) \
   E_CPONLY(kColorNewTabPageOnThemeForeground) \
   E_CPONLY(kColorNewTabPageOverlayBackground) \
   E_CPONLY(kColorNewTabPageOverlayForeground) \

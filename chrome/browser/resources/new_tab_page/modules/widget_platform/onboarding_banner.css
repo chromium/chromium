@@ -4,6 +4,8 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+ * #include=cr-icons-lit
  * #css_wrapper_metadata_end */
 
 :host {
@@ -17,13 +19,24 @@
 
 #container {
   align-items: center;
-  background-color: var(--color-sys-base-container);
+  background-color: var(--color-new-tab-page-onboarding-banner-background);
   border-radius: 24px;
   display: flex;
   gap: 32px;
   overflow: hidden;
   padding-block: 24px;
-  padding-inline: 32px 24px;
+  padding-inline: 32px 52px;
+  position: relative;
+}
+
+#closeButton {
+  --cr-icon-button-fill-color:
+      var(--color-new-tab-page-onboarding-banner-secondary-foreground);
+  --cr-icon-button-hover-background-color:
+      var(--color-new-tab-page-control-background-hovered);
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  position: absolute;
 }
 
 #text {
@@ -35,14 +48,14 @@
 }
 
 #eyebrow {
-  color: var(--color-sys-primary);
+  color: var(--color-new-tab-page-onboarding-banner-accent);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
 }
 
 #title {
-  color: var(--color-sys-on-surface);
+  color: var(--color-new-tab-page-onboarding-banner-primary-foreground);
   font-size: 24px;
   font-weight: 400;
   letter-spacing: -0.24px;
@@ -51,7 +64,7 @@
 }
 
 #description {
-  color: var(--color-sys-on-surface-subtle);
+  color: var(--color-new-tab-page-onboarding-banner-secondary-foreground);
   font-size: 13px;
   line-height: 20px;
 }
@@ -62,6 +75,28 @@
   gap: 12px;
 }
 
+/* cr-button disables forced-color-adjust, so keep its native colors in
+ * forced-colors mode. */
+@media (forced-colors: none) {
+  #primaryButton {
+    --cr-button-background-color:
+        var(--color-new-tab-page-onboarding-banner-accent);
+    --cr-button-text-color:
+        var(--color-new-tab-page-onboarding-banner-primary-button-foreground);
+    --cr-hover-on-prominent-background-color: var(
+        --color-new-tab-page-onboarding-banner-primary-button-hover-background);
+  }
+
+  #secondaryButton {
+    --cr-button-border-color:
+        var(--color-new-tab-page-onboarding-banner-outline);
+    --cr-button-text-color:
+        var(--color-new-tab-page-onboarding-banner-accent);
+    --cr-hover-background-color:
+        var(--color-new-tab-page-control-background-hovered);
+  }
+}
+
 #presets {
   display: flex;
   flex: none;
@@ -69,7 +104,8 @@
 }
 
 .preset {
-  background-color: var(--color-sys-surface);
+  background-color:
+      var(--color-new-tab-page-onboarding-banner-card-background);
   border: none;
   border-radius: 12px;
   box-sizing: border-box;
@@ -88,12 +124,14 @@
  * showing an outline changes neither the size of a card nor of its thumbnail.
  */
 .preset[aria-disabled='false']:hover {
-  box-shadow: inset 0 0 0 1px var(--color-sys-primary);
+  box-shadow: inset 0 0 0 1px
+      var(--color-new-tab-page-onboarding-banner-accent);
   transform: translateY(-1px);
 }
 
 .preset[aria-disabled='true'] {
-  box-shadow: inset 0 0 0 1px var(--color-sys-tonal-outline);
+  box-shadow: inset 0 0 0 1px
+      var(--color-new-tab-page-onboarding-banner-outline);
   cursor: default;
 }
 
@@ -120,20 +158,20 @@
 }
 
 .name {
-  color: var(--color-sys-on-surface);
+  color: var(--color-new-tab-page-onboarding-banner-primary-foreground);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
 }
 
 .description {
-  color: var(--color-sys-on-surface-subtle);
+  color: var(--color-new-tab-page-onboarding-banner-secondary-foreground);
   font-size: 12px;
   line-height: 18px;
 }
 
 .preset[aria-disabled='true'] .description {
-  color: var(--color-sys-primary);
+  color: var(--color-new-tab-page-onboarding-banner-accent);
 }
 
 @container (max-width: 760px) {
@@ -141,6 +179,11 @@
     align-items: stretch;
     flex-direction: column;
     gap: 16px;
+    padding-inline-end: 24px;
+  }
+
+  #eyebrow {
+    padding-inline-end: 36px;
   }
 
   .preset {

@@ -6,8 +6,8 @@ import 'chrome://new-tab-page/lazy_load.js';
 
 import type {OnboardingBannerElement, OnboardingPreset, OnboardingPresetClickDetail} from 'chrome://new-tab-page/lazy_load.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 const PRODUCTIVITY: OnboardingPreset = {
   id: 'productivity',
@@ -50,7 +50,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
       const detail = (e as CustomEvent<OnboardingPresetClickDetail>).detail;
       events.push(`preset-click:${detail.presetId}`);
     });
-    for (const name of ['keep-click', 'switch-back-click', 'dismiss-click']) {
+    for (const name of ['keep-click', 'switch-back-click', 'disable-click']) {
       banner.addEventListener(name, () => events.push(name));
     }
 
@@ -77,6 +77,12 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
   function getPrimaryButton(): HTMLElement {
     const button =
         banner.shadowRoot.querySelector<HTMLElement>('#primaryButton');
+    assertTrue(!!button);
+    return button;
+  }
+
+  function getCloseButton(): HTMLElement {
+    const button = banner.shadowRoot.querySelector<HTMLElement>('#closeButton');
     assertTrue(!!button);
     return button;
   }
@@ -115,7 +121,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertButtonTexts(
         loadTimeData.getStringF(
             'widgetPlatformOnboardingTryPresetButton', suggestedPreset.label),
-        loadTimeData.getString('widgetPlatformOnboardingDismissButton'));
+        loadTimeData.getString('widgetPlatformOnboardingDisableButton'));
   }
 
   function assertTrialButtons(
@@ -147,6 +153,11 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertInitialButtons(PRODUCTIVITY);
     assertTrue(getPrimaryButton().classList.contains('action-button'));
     assertFalse(banner.$.secondaryButton.classList.contains('action-button'));
+    const closeLabel = loadTimeData.getString('close');
+    const closeButton = getCloseButton();
+    assertTrue(isVisible(closeButton));
+    assertEquals(closeLabel, closeButton.ariaLabel);
+    assertEquals(closeLabel, closeButton.title);
 
     assertDeepEquals(['productivity', 'zen', 'classic'], getCardIds());
 
@@ -209,7 +220,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertDeepEquals(['classic'], getCardIds());
     assertFalse(!!banner.shadowRoot.querySelector('#primaryButton'));
     assertEquals(
-        loadTimeData.getString('widgetPlatformOnboardingDismissButton'),
+        loadTimeData.getString('widgetPlatformOnboardingDisableButton'),
         banner.$.secondaryButton.textContent.trim());
   });
 
@@ -222,6 +233,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertTrialButtons(PRODUCTIVITY, CLASSIC);
     // The buttons are updated in place, so that they keep the keyboard focus.
     assertEquals(primaryButton, getPrimaryButton());
+    assertTrue(isVisible(getCloseButton()));
     assertDeepEquals(['productivity'], getCurrentCardIds());
     assertEquals('true', getCard('productivity').ariaDisabled);
     assertEquals('false', getCard('classic').ariaDisabled);
@@ -245,9 +257,15 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     getCard('classic').click();
     getPrimaryButton().click();
     banner.$.secondaryButton.click();
+    getCloseButton().click();
 
     assertDeepEquals(
-        ['preset-click:zen', 'preset-click:productivity', 'dismiss-click'],
+        [
+          'preset-click:zen',
+          'preset-click:productivity',
+          'disable-click',
+          'disable-click',
+        ],
         events);
   });
 
@@ -260,6 +278,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     getCard('classic').click();
     getPrimaryButton().click();
     banner.$.secondaryButton.click();
+    getCloseButton().click();
 
     assertDeepEquals(
         [
@@ -267,6 +286,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
           'preset-click:classic',
           'keep-click',
           'switch-back-click',
+          'disable-click',
         ],
         events);
   });
@@ -300,6 +320,44 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
       assertTrue(!!thumbnail);
       assertEquals(referenceThumbnail.offsetWidth, thumbnail.offsetWidth);
       assertEquals(referenceThumbnail.offsetHeight, thumbnail.offsetHeight);
+    }
+  });
+
+  test('keeps the close button clear of the content', async () => {
+    // Long enough to wrap, so that it reaches the end of its line.
+    const eyebrow = loadTimeData.getString('widgetPlatformOnboardingEyebrow');
+    loadTimeData.overrideValues(
+        {widgetPlatformOnboardingEyebrow: eyebrow.repeat(10)});
+    await createBanner(TEST_PRESETS);
+    loadTimeData.overrideValues({widgetPlatformOnboardingEyebrow: eyebrow});
+
+    const eyebrowElement = banner.shadowRoot.querySelector('#eyebrow');
+    assertTrue(!!eyebrowElement);
+    const eyebrowText = document.createRange();
+    eyebrowText.selectNodeContents(eyebrowElement);
+
+    // Returns where the button starts once the banner has the given width.
+    function getCloseButtonStart(width: number): number {
+      banner.style.width = `${width}px`;
+      const bannerRect = banner.getBoundingClientRect();
+      const buttonRect = getCloseButton().getBoundingClientRect();
+      assertNear(12, buttonRect.top - bannerRect.top, 1);
+      assertNear(12, bannerRect.right - buttonRect.right, 1);
+      return buttonRect.left;
+    }
+
+    // The cards are next to the button while they are next to the text.
+    let closeButtonStart = getCloseButtonStart(1080);
+    for (const card of getCards()) {
+      assertTrue(card.getBoundingClientRect().right <= closeButtonStart);
+    }
+
+    // The eyebrow is next to the button once the cards are below the text.
+    for (const width of [700, 600, 400, 280]) {
+      closeButtonStart = getCloseButtonStart(width);
+      for (const rect of eyebrowText.getClientRects()) {
+        assertTrue(rect.right <= closeButtonStart, `at ${width}px`);
+      }
     }
   });
 });
