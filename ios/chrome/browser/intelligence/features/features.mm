@@ -733,12 +733,14 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    &kGeminiActor,
                    base::Seconds(4));
 
-bool IsGeminiActorEnabled() {
+bool IsGeminiActorFormFactorSupported() {
   // TODO(crbug.com/590877582): Support tablet and iPhone Duo form factors.
-  const bool is_unsupported_form_factor =
-      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
-      IsDuoDevice();
-  if (is_unsupported_form_factor) {
+  return ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_TABLET &&
+         !IsDuoDevice();
+}
+
+bool IsGeminiActorEnabled() {
+  if (!IsGeminiActorFormFactorSupported()) {
     return false;
   }
 

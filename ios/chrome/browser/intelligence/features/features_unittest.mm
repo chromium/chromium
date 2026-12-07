@@ -23,17 +23,6 @@
 #import "testing/platform_test.h"
 #import "ui/base/device_form_factor.h"
 
-namespace {
-
-// Returns true when running on a form factor where Gemini Actor is unsupported
-// (tablet or iPhone Duo).
-bool IsUnsupportedGeminiActorFormFactor() {
-  return ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
-         IsDuoDevice();
-}
-
-}  // namespace
-
 class ActorFeaturesTest : public PlatformTest {
  protected:
   base::test::TaskEnvironment task_environment_;
@@ -257,11 +246,13 @@ TEST_F(ActorFeaturesTest, GeminiActorEnabledOnlyOnNonDuoPhone) {
   scoped_feature_list.InitWithFeatures(
       {kPageActionMenu, kActorTools, kGeminiActor}, {});
 
-  if (IsUnsupportedGeminiActorFormFactor()) {
-    EXPECT_FALSE(IsGeminiActorEnabled());
-  } else {
-    EXPECT_TRUE(IsGeminiActorEnabled());
-  }
+  // Spelled out rather than calling `IsGeminiActorFormFactorSupported()`, so
+  // that it is verified against an independent expectation.
+  const bool is_supported_form_factor =
+      ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_TABLET &&
+      !IsDuoDevice();
+  EXPECT_EQ(is_supported_form_factor, IsGeminiActorFormFactorSupported());
+  EXPECT_EQ(is_supported_form_factor, IsGeminiActorEnabled());
 }
 
 // Tests that Gemini Actor backgrounding follows the continued-processing flag
@@ -276,7 +267,7 @@ TEST_F(ActorFeaturesTest, TestGeminiActorBackgroundingEnabled) {
 
   const bool is_unsupported_environment =
       !base::ios::IsRunningOnIOS27OrLater() ||
-      IsUnsupportedGeminiActorFormFactor();
+      !IsGeminiActorFormFactorSupported();
   if (is_unsupported_environment) {
     EXPECT_FALSE(IsGeminiActorBackgroundingEnabled());
   } else {
@@ -324,7 +315,7 @@ TEST_F(ActorFeaturesTest,
 
   const bool is_unsupported_environment =
       !base::ios::IsRunningOnIOS27OrLater() ||
-      IsUnsupportedGeminiActorFormFactor();
+      !IsGeminiActorFormFactorSupported();
   if (is_unsupported_environment) {
     EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
         page_action_menu_trial->trial_name()));

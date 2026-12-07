@@ -347,6 +347,10 @@ bool IsGeminiAureusForegroundQuotaRefreshEnabled();
 // Feature flag for enabling Gemini actor.
 BASE_DECLARE_FEATURE(kGeminiActor);
 
+// Returns true if the device's form factor supports Gemini actor (non-Duo
+// iPhone only).
+bool IsGeminiActorFormFactorSupported();
+
 // Returns true if Gemini actor is enabled (non-Duo iPhone only).
 bool IsGeminiActorEnabled();
 
