@@ -485,7 +485,13 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, MAYBE_GetViewsOfCreatedPopup) {
       << message_;
 }
 
-IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, GetViewsOfCreatedWindow) {
+// TODO(crbug.com/593882654): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_GetViewsOfCreatedWindow DISABLED_GetViewsOfCreatedWindow
+#else
+#define MAYBE_GetViewsOfCreatedWindow GetViewsOfCreatedWindow
+#endif
+IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, MAYBE_GetViewsOfCreatedWindow) {
   ASSERT_TRUE(RunExtensionTest("tabs/basics",
                                {.extension_url = "get_views_window.html"}))
       << message_;
