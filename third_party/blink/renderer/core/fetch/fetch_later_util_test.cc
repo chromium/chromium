@@ -169,7 +169,7 @@ class DeferredFetchPolicyTestBase : public SimTest {
       }
       html.Append("\"></iframe>");
     }
-    return html.ToString();
+    return html.ReleaseString();
   }
 
   static void CheckFrameEnableDeferredFetchMinimal(Frame* frame) {

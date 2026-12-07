@@ -1378,7 +1378,7 @@ SourceLocation* GatherSecurityPolicyViolationEventData(
         0, ContentSecurityPolicy::kMaxSampleLength));
   }
   if (!sample.empty())
-    init->setSample(sample.ToString());
+    init->setSample(sample.ReleaseString());
 
   return source_location;
 }

@@ -104,7 +104,7 @@ static void AppendMailtoPostFormDataToURL(KURL& url,
   if (!query.empty())
     query.Append('&');
   query.Append(body);
-  url.SetQuery(query.ToString());
+  url.SetQuery(query.ReleaseString());
 }
 
 void FormSubmission::Attributes::ParseAction(const StringView& action) {

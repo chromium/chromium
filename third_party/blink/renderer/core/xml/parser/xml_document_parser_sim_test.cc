@@ -90,7 +90,7 @@ String BuildChunkAfterExternalScript(bool close_document) {
   if (close_document) {
     markup.Append("</body></html>");
   }
-  return markup.ToString();
+  return markup.ReleaseString();
 }
 
 class XMLDocumentParserSimTest : public SimTest {};
@@ -236,15 +236,9 @@ TEST_P(XMLDocumentParserParameterizedSimTest,
       "</script>"
       "</script>");
   for (int i = 0; i < kNestingDepth; ++i) {
-    markup.Append("<e");
-    markup.AppendNumber(i);
-    markup.Append(" xmlns:n");
-    markup.AppendNumber(i);
-    markup.Append("=\"http://example.com/ns/");
-    markup.AppendNumber(i);
-    markup.Append("\">");
+    FormatTo(markup, "<e{} xmlns:n{}=\"http://example.com/ns/{}\">", i, i, i);
   }
-  main_resource.Write(markup.ToString());
+  main_resource.Write(markup.ReleaseString());
 
   external_script.Complete("");
   test::RunPendingTasks();

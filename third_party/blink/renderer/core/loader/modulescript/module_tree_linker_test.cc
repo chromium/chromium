@@ -72,7 +72,7 @@ class SimModuleRequest : public SimRequestBase {
     }
     source_text.Append("export default 'grapes';");
 
-    Complete(source_text.ToString());
+    Complete(source_text.ReleaseString());
   }
 };
 

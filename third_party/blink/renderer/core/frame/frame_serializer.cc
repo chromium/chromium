@@ -137,7 +137,7 @@ String ReplaceAllCaseInsensitive(
     return source;
   }
   builder.Append(source.subview(offset));
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 }  // namespace internal
 
@@ -1125,7 +1125,7 @@ function main(metadata) {
     // insensitive, but this is escaped, so it's not not actually an HTML end
     // tag.
     return blink::internal::ReplaceAllCaseInsensitive(
-        css_text.ToString(), "</style", [](const String& text) {
+        css_text.ReleaseString(), "</style", [](const String& text) {
           // \3C = '<'.
           return StrCat({"\\3C/", text.subview(2)});
         });
@@ -1453,7 +1453,7 @@ String FrameSerializer::MarkOfTheWebDeclaration(const KURL& url) {
     emits_minus = ch == '-';
     builder.Append(ch);
   }
-  std::string escaped_url = builder.ToString().Ascii();
+  std::string escaped_url = builder.ReleaseString().Ascii();
   return Format("saved from url=({:04}){}", escaped_url.length(), escaped_url);
 }
 

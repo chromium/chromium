@@ -78,7 +78,7 @@ String NavigatorID::platform() const {
         result.Append(osname.machine);
       }
     }
-    **platform_name = result.ToString();
+    **platform_name = result.ReleaseString();
   }
   return **platform_name;
 #endif

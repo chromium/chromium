@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/console_logger.h"
 #include "third_party/blink/renderer/platform/loader/subresource_integrity.h"
 #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
+#include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
 namespace blink {
@@ -676,24 +677,13 @@ String ImportMap::ToStringForTesting() const {
 
   builder.Append("},\"integrity\": {");
 
-  is_first = true;
-  for (const auto& it : integrity_) {
-    if (!is_first) {
-      builder.Append(",");
-    }
-    is_first = false;
-    builder.Append("\"");
-    builder.Append(it.key.GetString());
-    builder.Append("\"");
-    builder.Append(":");
-    builder.Append("\"");
-    builder.Append(it.value);
-    builder.Append("\"");
-  }
-
+  builder.AppendRange(
+      integrity_, ",", [](const auto& pair, StringBuilder& sink) {
+        FormatTo(sink, "\"{}\":\"{}\"", pair.key.GetString(), pair.value);
+      });
   builder.Append("}}");
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String ImportMap::ResolveIntegrity(const KURL& module_url) const {

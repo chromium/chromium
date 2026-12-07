@@ -128,7 +128,7 @@ class MHTMLArchiveTest : public testing::Test {
         break;
       }
 
-      line = builder.ToString();
+      line = builder.ReleaseString();
       wtf_size_t pos = line.find(':');
       if (pos == kNotFound)
         continue;

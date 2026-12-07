@@ -488,7 +488,7 @@ Value FunConcat::Evaluate(EvaluationContext& context) const {
     result.Append(Arg(i)->Evaluate(cloned_context).ToString());
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 Value FunStartsWith::Evaluate(EvaluationContext& context) const {
@@ -613,7 +613,7 @@ Value FunTranslate::Evaluate(EvaluationContext& context) const {
       result.Append(s3[i2]);
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 Value FunBoolean::Evaluate(EvaluationContext& context) const {

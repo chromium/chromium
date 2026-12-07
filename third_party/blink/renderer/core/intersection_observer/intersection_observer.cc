@@ -222,7 +222,7 @@ String StringifyMargin(const Vector<Length>& margin) {
     append_length(margin[3]);
   }
 
-  return string_builder.ToString();
+  return string_builder.ReleaseString();
 }
 
 }  // anonymous namespace

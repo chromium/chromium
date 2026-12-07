@@ -57,7 +57,7 @@ String StringValue(Node* node) {
           }
         }
 
-        return result.ToString();
+        return result.ReleaseString();
       }
   }
 

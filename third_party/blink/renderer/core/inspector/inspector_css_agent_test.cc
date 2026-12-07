@@ -1581,7 +1581,7 @@ TEST_P(PercentageResolutionTest, ResolvePercentagesSimple) {
   html_string.Append(value);
   html_string.Append(";\"></div>");
   GetElementById("outer")->SetInnerHTMLWithoutTrustedTypes(
-      html_string.ToString());
+      html_string.ReleaseString());
 
   UpdateAllLifecyclePhasesForTest();
 
@@ -1617,7 +1617,7 @@ TEST_P(PercentageResolutionTest, ResolvePercentagesEffectiveZoom) {
   html_string.Append(value);
   html_string.Append(";\"></div>");
   GetElementById("outer")->SetInnerHTMLWithoutTrustedTypes(
-      html_string.ToString());
+      html_string.ReleaseString());
 
   UpdateAllLifecyclePhasesForTest();
 

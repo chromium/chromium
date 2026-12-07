@@ -978,7 +978,7 @@ void XMLHttpRequest::ThrowForLoadFailureIfNeeded(
     message.Append(reason);
   }
 
-  exception_state.ThrowDOMException(exception_code_, message.ToString());
+  exception_state.ThrowDOMException(exception_code_, message.ReleaseString());
 }
 
 void XMLHttpRequest::CreateRequest(scoped_refptr<EncodedFormData> http_body,
@@ -1502,15 +1502,11 @@ String XMLHttpRequest::getAllResponseHeaders() const {
               return CodeUnitCompareLessThan(x.first, y.first);
             });
   for (const auto& header : headers) {
-    string_builder.Append(header.first.ToAsciiLower());
-    string_builder.Append(':');
-    string_builder.Append(' ');
-    string_builder.Append(header.second);
-    string_builder.Append('\r');
-    string_builder.Append('\n');
+    FormatTo(string_builder, "{}: {}\r\n", header.first.ToAsciiLower(),
+             header.second);
   }
 
-  return string_builder.ToString();
+  return string_builder.ReleaseString();
 }
 
 const AtomicString& XMLHttpRequest::getResponseHeader(

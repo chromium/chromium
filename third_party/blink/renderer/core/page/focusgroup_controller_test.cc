@@ -223,7 +223,7 @@ void ExpectSegmentDirectionalOrder(
       builder.Append(e->GetIdAttribute());
     }
     builder.Append("]");
-    return builder.ToString();
+    return builder.ReleaseString();
   };
 
   auto ActualSegmentFor = [&](const Element* any_item) {

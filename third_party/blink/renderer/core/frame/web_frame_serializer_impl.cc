@@ -205,7 +205,7 @@ String WebFrameSerializerImpl::PreActionBeforeSerializeOpenTag(
       result.Append(CreateMarkup(param->document->doctype()));
     }
   }
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 String WebFrameSerializerImpl::PostActionAfterSerializeOpenTag(
@@ -215,7 +215,7 @@ String WebFrameSerializerImpl::PostActionAfterSerializeOpenTag(
 
   param->have_added_contents_before_end = false;
   if (!param->is_html_document)
-    return result.ToString();
+    return result.ReleaseString();
   // Check after processing the open tag of HEAD element
   if (!param->have_added_charset_declaration &&
       IsA<HTMLHeadElement>(*element)) {
@@ -235,7 +235,7 @@ String WebFrameSerializerImpl::PostActionAfterSerializeOpenTag(
     // in PreActionBeforeSerializeOpenTag.
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 String WebFrameSerializerImpl::PreActionBeforeSerializeEndTag(
@@ -265,7 +265,7 @@ String WebFrameSerializerImpl::PostActionAfterSerializeEndTag(
   StringBuilder result;
 
   if (!param->is_html_document)
-    return result.ToString();
+    return result.ReleaseString();
   // Comment the BASE tag when serializing DOM.
   if (IsA<HTMLBaseElement>(*element)) {
     result.Append("-->");
@@ -273,7 +273,7 @@ String WebFrameSerializerImpl::PostActionAfterSerializeEndTag(
     result.Append(GenerateBaseTagDeclaration(param->document->BaseTarget()));
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 void WebFrameSerializerImpl::SaveHTMLContentToBuffer(const StringView& result,

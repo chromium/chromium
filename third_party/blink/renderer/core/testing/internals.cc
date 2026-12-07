@@ -3054,7 +3054,7 @@ String Internals::getCurrentCursorInfo() {
     }
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 bool Internals::cursorUpdatePending() const {

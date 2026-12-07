@@ -46,7 +46,7 @@ String BuildExpectedAcceptHeader(bool include_webp, bool include_avif) {
     sb.Append("image/webp,");
   }
   sb.Append("image/apng,image/svg+xml,image/*,*/*;q=0.8");
-  return sb.ToString();
+  return sb.ReleaseString();
 }
 
 class DummyFrontendChannel : public protocol::FrontendChannel {

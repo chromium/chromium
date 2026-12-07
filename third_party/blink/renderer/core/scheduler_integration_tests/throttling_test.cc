@@ -102,7 +102,7 @@ TEST_F(DisableBackgroundThrottlingIsRespectedTest,
       "  }"
       "  f(5);"
       "</script>)");
-  main_resource.Complete(builder.ToString());
+  main_resource.Complete(builder.ReleaseString());
 
   GetDocument().GetPage()->GetPageScheduler()->SetPageVisible(false);
 
@@ -136,7 +136,7 @@ TEST_F(BackgroundPageThrottlingTest, TimersThrottledInBackgroundPage) {
       "  }"
       "  setTimeout(f, 10, 50);"
       "</script>)");
-  main_resource.Complete(builder.ToString());
+  main_resource.Complete(builder.ReleaseString());
 
   GetDocument().GetPage()->GetPageScheduler()->SetPageVisible(false);
 
@@ -175,7 +175,7 @@ TEST_F(BackgroundPageThrottlingTest, WithoutNesting) {
       "'); }, 5);"
       "  }, 1000);"
       "</script>");
-  main_resource.Complete(builder.ToString());
+  main_resource.Complete(builder.ReleaseString());
   GetDocument().GetPage()->GetPageScheduler()->SetPageVisible(false);
 
   task_environment().FastForwardBy(base::Milliseconds(1001));
@@ -213,7 +213,7 @@ TEST_F(BackgroundPageThrottlingTest, DISABLED_NestedSetTimeoutZero) {
       "  }"
       "  setTimeout(f, 0, 50);"
       "</script>");
-  main_resource.Complete(builder.ToString());
+  main_resource.Complete(builder.ReleaseString());
   GetDocument().GetPage()->GetPageScheduler()->SetPageVisible(false);
 
   task_environment().FastForwardBy(base::Milliseconds(1));
@@ -251,7 +251,7 @@ TEST_F(BackgroundPageThrottlingTest, NestedSetIntervalZero) {
       "  var repetitions = 50;"
       "  var interval_id = setInterval(f, 0);"
       "</script>");
-  main_resource.Complete(builder.ToString());
+  main_resource.Complete(builder.ReleaseString());
   GetDocument().GetPage()->GetPageScheduler()->SetPageVisible(false);
 
   // Immediate tasks are not throttled until reaching the nesting level
@@ -293,7 +293,7 @@ class AbortSignalTimeoutThrottlingTest : public BackgroundPageThrottlingTest {
         "  }"
         "  scheduleTimeout();"
         "</script>)");
-    return builder.ToString();
+    return builder.ReleaseString();
   }
 
   const String& console_message() { return console_message_; }
@@ -432,7 +432,7 @@ String BuildLongUnalignedTimerScript(StringView console_message) {
       "  }"
       "  setTimeout(onTimerWithLowNestingLevel, 1000, 1);"
       "</script>");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 // A time delta that matches the delay in the above script.
@@ -471,7 +471,7 @@ String BuildRepeatingTimerPage(StringView console_message,
   builder.Append(
       "</body>"
       "</html>");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace

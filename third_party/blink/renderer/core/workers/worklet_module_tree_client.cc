@@ -161,7 +161,7 @@ void WorkletModuleTreeClient::NotifyModuleTreeLoadFinished(
     }
 
     DOMException* dom_exception = MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kAbortError, message_builder.ToString());
+        DOMExceptionCode::kAbortError, message_builder.ReleaseString());
     v8::Local<v8::Value> exception_value = dom_exception->ToV8(script_state_);
 
     V8DoNotRunMicrotasksScope microtasks_scope(script_state_);

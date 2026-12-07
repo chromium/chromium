@@ -401,7 +401,7 @@ std::unique_ptr<protocol::DictionaryValue> BuildElementInfo(Element* element) {
     }
   }
   if (!class_names.empty())
-    element_info->setString("className", class_names.ToString());
+    element_info->setString("className", class_names.ReleaseString());
 
   LayoutObject* layout_object = element->GetLayoutObject();
   LocalFrameView* containing_view = element->GetDocument().View();

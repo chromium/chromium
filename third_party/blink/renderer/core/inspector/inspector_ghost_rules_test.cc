@@ -64,7 +64,7 @@ class InspectorGhostRuleTest : public testing::Test,
   String Serialize(CSSStyleSheet* sheet) {
     StringBuilder sb;
     SerializeChildren(sheet, sb);
-    return sb.ToString();
+    return sb.ReleaseString();
   }
 
   void RemoveGhostDeclarations(CSSRule* rule) {

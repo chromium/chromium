@@ -18,7 +18,7 @@ WebString WebFrameContentDumper::DumpFrameTreeAsText(WebLocalFrame* frame,
   StringBuilder text;
   FrameContentAsText(base::checked_cast<wtf_size_t>(max_chars),
                      To<WebLocalFrameImpl>(frame)->GetFrame(), text);
-  return text.ToString();
+  return text.ReleaseString();
 }
 
 }  // namespace blink

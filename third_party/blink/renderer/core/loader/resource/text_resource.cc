@@ -40,7 +40,7 @@ String TextResource::DecodedText() const {
   for (const auto& span : *Data())
     builder.Append(decoder_->Decode(span));
   builder.Append(decoder_->Flush());
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace blink

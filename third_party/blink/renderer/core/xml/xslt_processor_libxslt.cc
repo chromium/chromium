@@ -224,7 +224,7 @@ static bool SaveResultToString(xmlDocPtr result_doc,
       result_builder[result_builder.length() - 1] == '\n')
     result_builder.Resize(result_builder.length() - 1);
 
-  result_string = result_builder.ToString();
+  result_string = result_builder.ReleaseString();
 
   return true;
 }

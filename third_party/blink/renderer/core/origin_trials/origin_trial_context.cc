@@ -78,7 +78,7 @@ String ExtractTokenOrQuotedString(const String& header_value, unsigned& pos) {
     }
     if (pos < len)
       pos++;
-    result = out.ToString();
+    result = out.ReleaseString();
   } else {
     // Unquoted token. Consume all characters until whitespace or comma.
     int start_pos = pos;

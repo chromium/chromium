@@ -27,7 +27,7 @@ String CreateWriterLockReleasedMessage(std::string_view verbed) {
   builder.Append(
       "This writable stream writer has been released and cannot be ");
   builder.Append(base::as_byte_span(verbed));
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 v8::Local<v8::Value> CreateWriterLockReleasedException(

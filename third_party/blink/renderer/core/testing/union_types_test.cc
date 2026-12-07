@@ -98,7 +98,7 @@ String UnionTypesTest::doubleOrStringSequenceArg(
         break;
     }
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String UnionTypesTest::nodeListOrElementArg(
@@ -145,7 +145,7 @@ String UnionTypesTest::doubleOrStringOrStringSequenceArg(
         builder.Append(item);
       }
       builder.Append("]");
-      return builder.ToString();
+      return builder.ReleaseString();
     }
   }
 

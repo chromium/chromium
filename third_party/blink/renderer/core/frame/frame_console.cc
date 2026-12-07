@@ -153,7 +153,7 @@ void FrameConsole::DidFailLoading(DocumentLoader* loader,
   }
   auto* console_message = MakeGarbageCollected<ConsoleMessage>(
       mojom::blink::ConsoleMessageSource::kNetwork,
-      mojom::blink::ConsoleMessageLevel::kError, message.ToString(),
+      mojom::blink::ConsoleMessageLevel::kError, message.ReleaseString(),
       error.FailingURL(), loader, request_identifier);
   if (error.CorsErrorStatus()) {
     console_message->SetCategory(mojom::blink::ConsoleMessageCategory::Cors);

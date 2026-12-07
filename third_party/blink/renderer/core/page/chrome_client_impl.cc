@@ -1095,7 +1095,7 @@ bool ChromeClientImpl::ShouldOpenUIElementDuringPageDismissal(
   builder.Append(".");
 
   WebLocalFrameImpl::FromFrame(frame)->AddMessageToConsole(WebConsoleMessage(
-      mojom::ConsoleMessageLevel::kError, builder.ToString()));
+      mojom::ConsoleMessageLevel::kError, builder.ReleaseString()));
 
   return false;
 }

@@ -130,7 +130,7 @@ String IdentifiersFactory::AddProcessIdPrefixTo(uint64_t id) {
   builder.Append('.');
   builder.AppendNumber(id);
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 // static
@@ -150,7 +150,7 @@ String IdentifiersFactory::IdForCSSStyleSheet(
   builder.Append('-');
   builder.AppendNumber(id);
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace blink

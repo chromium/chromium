@@ -179,7 +179,7 @@ String GetSamplePrefix(const AtomicString& interface_name,
     sample_prefix.Append(" ");
     sample_prefix.Append(property_name);
   }
-  return sample_prefix.ToString();
+  return sample_prefix.ReleaseString();
 }
 
 const char* GetElementName(const ScriptElementBase::Type type) {

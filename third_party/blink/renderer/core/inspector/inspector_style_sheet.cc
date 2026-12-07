@@ -833,7 +833,7 @@ String CanonicalCSSText(CSSRule* rule) {
   }
   builder.Append('}');
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace
@@ -1128,7 +1128,7 @@ String InspectorStyle::ShorthandValue(const String& shorthand_property) {
     builder.Append(" !important");
   }
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 std::unique_ptr<protocol::Array<protocol::CSS::CSSProperty>>
@@ -2972,7 +2972,7 @@ String InspectorStyleSheet::CollectStyleSheetRules() {
     builder.Append(page_style_sheet_->ItemInternal(i)->cssText());
     builder.Append('\n');
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool InspectorStyleSheet::CSSOMStyleSheetText(String* result) {

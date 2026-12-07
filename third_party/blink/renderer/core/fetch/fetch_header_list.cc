@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <utility>
+
 #include "third_party/blink/renderer/platform/loader/cors/cors.h"
 #include "third_party/blink/renderer/platform/network/http_parsers.h"
+#include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
 namespace blink {
@@ -100,7 +102,7 @@ bool FetchHeaderList::Get(const String& name, String& result) const {
     }
   }
   if (found)
-    result = resultBuilder.ToString();
+    result = resultBuilder.ReleaseString();
   return found;
 }
 
@@ -122,18 +124,11 @@ Vector<String> FetchHeaderList::GetSetCookie() const {
 String FetchHeaderList::GetAsRawString(int status_code,
                                        String status_message) const {
   StringBuilder builder;
-  builder.Append("HTTP/1.1 ");
-  builder.AppendNumber(status_code);
-  builder.Append(" ");
-  builder.Append(status_message);
-  builder.Append("\r\n");
+  FormatTo(builder, "HTTP/1.1 {} {}\r\n", status_code, status_message);
   for (auto& it : header_list_) {
-    builder.Append(it.first);
-    builder.Append(":");
-    builder.Append(it.second);
-    builder.Append("\r\n");
+    FormatTo(builder, "{}:{}\r\n", it.first, it.second);
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool FetchHeaderList::Has(const String& name) const {

@@ -385,7 +385,7 @@ TEST(ProtocolParserTest, Reading) {
     evil.Append('[');
   for (int i = 0; i < 1000000; ++i)
     evil.Append(']');
-  root = ParseJSON(evil.ToString());
+  root = ParseJSON(evil.ReleaseString());
   EXPECT_FALSE(root.get());
 
   // A few thousand adjacent lists is fine.
@@ -395,7 +395,7 @@ TEST(ProtocolParserTest, Reading) {
   for (int i = 0; i < 5000; ++i)
     not_evil.Append("[],");
   not_evil.Append("[]]");
-  root = ParseJSON(not_evil.ToString());
+  root = ParseJSON(not_evil.ReleaseString());
   ASSERT_TRUE(root.get());
   EXPECT_EQ(Value::TypeArray, root->type());
   list = ListValue::cast(root.get());

@@ -187,7 +187,7 @@ String ComputeScriptToolResult(const Document& document) {
   }
 
   builder.Append("]");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 // Returns the key for `token` in `ModelContext::pending_resumptions_`.

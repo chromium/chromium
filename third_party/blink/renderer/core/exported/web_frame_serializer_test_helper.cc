@@ -75,7 +75,7 @@ String GenerateMHTMLHelper(WebLocalFrameImpl* frame,
     mhtml.Append(*footer_data);
   }
 
-  String mhtml_string = mhtml.ToString();
+  String mhtml_string = mhtml.ReleaseString();
   if (!only_body_parts) {
     // Validate the generated MHTML.
     MHTMLParser parser(SharedBuffer::Create(mhtml_string.Span8()));

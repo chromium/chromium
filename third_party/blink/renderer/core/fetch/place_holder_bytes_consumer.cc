@@ -85,11 +85,8 @@ BytesConsumer::Error PlaceHolderBytesConsumer::GetError() const {
 }
 
 String PlaceHolderBytesConsumer::DebugName() const {
-  StringBuilder builder;
-  builder.Append("PlaceHolderBytesConsumer(");
-  builder.Append(underlying_ ? underlying_->DebugName() : "<nullptr>");
-  builder.Append(")");
-  return builder.ToString();
+  return StrCat({"PlaceHolderBytesConsumer(",
+                 underlying_ ? underlying_->DebugName() : "<nullptr>", ")"});
 }
 
 // This function can be called at most once.

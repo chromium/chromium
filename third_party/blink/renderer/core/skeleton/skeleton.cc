@@ -126,7 +126,7 @@ class Skeleton::HTMLFetcher final
         }
       }
       html_builder.Append(decoder->Flush());
-      skeleton_->HTMLFetchFinished(html_builder.ToString(), true);
+      skeleton_->HTMLFetchFinished(html_builder.ReleaseString(), true);
     }
     ClearResource();
   }

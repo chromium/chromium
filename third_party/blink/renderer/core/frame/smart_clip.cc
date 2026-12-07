@@ -95,7 +95,7 @@ SmartClipData SmartClip::DataForRect(const gfx::Rect& crop_rect_in_viewport) {
 
   return SmartClipData(
       frame_->GetDocument()->View()->FrameToViewport(united_rects),
-      collected_text.ToString());
+      collected_text.ReleaseString());
 }
 
 float SmartClip::PageScaleFactor() {
@@ -269,7 +269,7 @@ String SmartClip::ExtractTextFromNode(Node* node) {
     result.Append(node_value);
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 }  // namespace blink

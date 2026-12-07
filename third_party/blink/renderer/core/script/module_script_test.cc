@@ -145,7 +145,7 @@ class ModuleScriptTest : public ::testing::Test, public ModuleTestBase {
     builder.Append(String("0;"));
     if (suffix)
       builder.Append(String(suffix));
-    return builder.ToString();
+    return builder.ReleaseString();
   }
 
   static ModuleScriptCreationParams CreateParams(

@@ -21,7 +21,7 @@ String ToDataURL(ArrayBufferContents raw_data, const String& data_type) {
   builder.Append("data:");
 
   if (!raw_data.IsValid()) {
-    return builder.ToString();
+    return builder.ReleaseString();
   }
 
   if (data_type.empty()) {
@@ -39,7 +39,7 @@ String ToDataURL(ArrayBufferContents raw_data, const String& data_type) {
     builder.Append(base::as_byte_span(out));
   }
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String ToBinaryString(ArrayBufferContents raw_data) {
@@ -66,7 +66,7 @@ String ToTextString(ArrayBufferContents raw_data,
 
   builder.Append(decoder.Flush());
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String ToString(ArrayBufferContents raw_data,

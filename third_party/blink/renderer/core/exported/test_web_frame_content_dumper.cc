@@ -40,7 +40,7 @@ WebString TestWebFrameContentDumper::DumpWebViewAsText(WebView* web_view,
   StringBuilder text;
   FrameContentAsText(static_cast<wtf_size_t>(max_chars),
                      To<WebLocalFrameImpl>(frame)->GetFrame(), text);
-  return text.ToString();
+  return text.ReleaseString();
 }
 
 WebString TestWebFrameContentDumper::DumpAsMarkup(WebLocalFrame* frame) {

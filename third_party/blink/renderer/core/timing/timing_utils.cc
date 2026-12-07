@@ -73,7 +73,7 @@ AtomicString EventPathToSelector(const EventPath& path) {
     if (auto* element = DynamicTo<Element>(node)) {
       StringBuilder element_builder;
       AppendElementSelector(element_builder, *element);
-      components.push_back(element_builder.ToString());
+      components.push_back(element_builder.ReleaseString());
 
       if (++depth >= kMaxDepth || element->HasID()) {
         break;
