@@ -14,8 +14,11 @@ import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.core.AllOf.allOf;
+import static org.junit.Assert.assertFalse;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import androidx.test.filters.LargeTest;
@@ -145,7 +148,11 @@ public class SigninSignoutIntegrationTest {
                             mSigninManager.getIdentityManager().getPrimaryAccountInfo());
                     Assert.assertTrue(
                             mSigninManager.getIdentityManager().isClearPrimaryAccountAllowed());
+                    assertFalse(mSigninManager.isSigninAllowed());
                 });
+        // Notified once when sign-in starts and once when it finishes. The UI thread block above
+        // drains both UI_DEFAULT notification tasks.
+        verify(mSignInStateObserverMock, times(2)).onSignInAllowedChanged();
         signinHistogram.assertExpected(
                 "Signin should be recorded with the settings page as the access point.");
     }
@@ -157,7 +164,12 @@ public class SigninSignoutIntegrationTest {
 
         // The child account will be automatically signed in.
         CriteriaHelper.pollUiThread(() -> mSigninManager.getIdentityManager().hasPrimaryAccount());
+        // Drain the UI_DEFAULT tasks posted by notifySignInAllowedChanged().
+        ThreadUtils.runOnUiThreadBlocking(() -> {});
         verify(mSignInStateObserverMock).onSignedIn();
+        // At least twice for sign-in start/finish; supervised user pref store activation may also
+        // notify for SIGNIN_ALLOWED.
+        verify(mSignInStateObserverMock, atLeast(2)).onSignInAllowedChanged();
     }
 
     @Test
@@ -175,9 +187,14 @@ public class SigninSignoutIntegrationTest {
     public void testChildAccountSignIn() {
         mSigninTestRule.addChildTestAccountThenWaitForSignin();
         CriteriaHelper.pollUiThread(() -> mSigninManager.getIdentityManager().hasPrimaryAccount());
+        // Drain the UI_DEFAULT tasks posted by notifySignInAllowedChanged().
+        ThreadUtils.runOnUiThreadBlocking(() -> {});
 
         verify(mSignInStateObserverMock).onSignedIn();
         verify(mSignInStateObserverMock, never()).onSignedOut();
+        // At least twice for sign-in start/finish; supervised user pref store activation may also
+        // notify for SIGNIN_ALLOWED.
+        verify(mSignInStateObserverMock, atLeast(2)).onSignInAllowedChanged();
     }
 
     @Test

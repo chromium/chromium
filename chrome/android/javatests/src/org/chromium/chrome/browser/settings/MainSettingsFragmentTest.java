@@ -28,6 +28,7 @@ import static org.hamcrest.CoreMatchers.allOf;
 import static org.hamcrest.CoreMatchers.anyOf;
 import static org.hamcrest.CoreMatchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,6 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForNoView;
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
 import android.app.Activity;
 import android.app.Instrumentation.ActivityResult;
@@ -67,6 +69,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.hamcrest.Matcher;
 import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Assert;
@@ -112,6 +115,7 @@ import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
 import org.chromium.chrome.browser.language.settings.LanguageSettings;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridge;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridgeJni;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.safety_hub.SafetyHubFragment;
@@ -156,6 +160,7 @@ import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.policy.test.annotations.Policies;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.SigninFeatures;
@@ -164,6 +169,7 @@ import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.test.util.AccountCapabilitiesBuilder;
 import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.GmsCoreVersionRestriction;
 
@@ -866,6 +872,49 @@ public class MainSettingsFragmentTest {
     })
     public void testSigninRowUpdatesOnAccountRemoval() {
         verifySigninRowUpdatesOnAccountRemoval();
+    }
+
+    @Test
+    @SmallTest
+    public void testSigninRowUpdatesWhenSignInAllowedChanges() {
+        startSettings();
+        final SignInPreference signInPreference =
+                mMainSettings.findPreference(MainSettings.PREF_SIGN_IN);
+        assertNotNull(signInPreference);
+        final PrefService prefService =
+                ThreadUtils.runOnUiThreadBlocking(() -> UserPrefs.get(mMainSettings.getProfile()));
+        final Matcher<View> signInRowTitleMatcher =
+                allOf(
+                        withText(R.string.signin_settings_title),
+                        isDescendantOfA(withId(R.id.preferences_header)));
+        final Matcher<View> signInRowSubtitleMatcher =
+                allOf(
+                        withText(R.string.signin_settings_subtitle),
+                        isDescendantOfA(withId(R.id.preferences_header)));
+
+        // The "Sign in" row is initially shown.
+        assertTrue(ThreadUtils.runOnUiThreadBlocking(signInPreference::isVisible));
+        waitForView(signInRowTitleMatcher);
+        onView(signInRowSubtitleMatcher).check(matches(isDisplayed()));
+
+        try {
+            // Disabling sign-in triggers onSignInAllowedChanged() and hides the row.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> prefService.setBoolean(Pref.SIGNIN_ALLOWED, false));
+
+            CriteriaHelper.pollUiThread(() -> !signInPreference.isVisible());
+            waitForNoView(signInRowTitleMatcher);
+
+            // Re-enabling sign-in triggers onSignInAllowedChanged() and shows the row again.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> prefService.setBoolean(Pref.SIGNIN_ALLOWED, true));
+
+            CriteriaHelper.pollUiThread(signInPreference::isVisible);
+            waitForView(signInRowTitleMatcher);
+            onView(signInRowSubtitleMatcher).check(matches(isDisplayed()));
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(() -> prefService.clearPref(Pref.SIGNIN_ALLOWED));
+        }
     }
 
     // Tests that the account row shows the AI tier ring for an eligible account.

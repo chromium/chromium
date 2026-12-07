@@ -5,9 +5,13 @@
 package org.chromium.chrome.browser.signin;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.os.Build;
@@ -32,6 +36,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -39,6 +44,7 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.chrome.test.util.browser.signin.SigninTestUtil;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.AccountManagerFacade;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.base.AccountInfo;
@@ -47,6 +53,7 @@ import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SignoutReason;
 import org.chromium.components.signin.test.util.FakeAccountManagerFacade;
 import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 
 import java.util.HashSet;
@@ -419,8 +426,44 @@ public class SigninManagerIntegrationTest {
         SigninTestUtil.signinAndWaitForPrefsCommit(TestAccounts.ACCOUNT1);
 
         assertNotNull(mSigninTestRule.getPrimaryAccount());
+        // Also drains the UI_DEFAULT tasks posted by notifySignInAllowedChanged().
+        assertFalse(ThreadUtils.runOnUiThreadBlocking(mSigninManager::isSigninAllowed));
         verify(mSignInStateObserverMock, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL).times(1))
                 .onSignedIn();
+        // Notified once when sign-in starts and once when it finishes.
+        verify(mSignInStateObserverMock, times(2)).onSignInAllowedChanged();
+    }
+
+    @Test
+    @MediumTest
+    public void testSignInAllowedPrefChange_notifiesObserver() {
+        final PrefService prefService =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> UserPrefs.get(ProfileManager.getLastUsedRegularProfile()));
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        assertTrue(mSigninManager.isSigninAllowed());
+                        prefService.setBoolean(Pref.SIGNIN_ALLOWED, false);
+                        assertFalse(mSigninManager.isSigninAllowed());
+                    });
+            // Drain the UI_DEFAULT task posted by notifySignInAllowedChanged().
+            ThreadUtils.runOnUiThreadBlocking(() -> {});
+            verify(mSignInStateObserverMock, times(1)).onSignInAllowedChanged();
+
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        prefService.setBoolean(Pref.SIGNIN_ALLOWED, true);
+                        assertTrue(mSigninManager.isSigninAllowed());
+                    });
+            // Drain the UI_DEFAULT task posted by notifySignInAllowedChanged().
+            ThreadUtils.runOnUiThreadBlocking(() -> {});
+            verify(mSignInStateObserverMock, times(2)).onSignInAllowedChanged();
+            verify(mSignInStateObserverMock, never()).onSignedIn();
+            verify(mSignInStateObserverMock, never()).onSignedOut();
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(() -> prefService.clearPref(Pref.SIGNIN_ALLOWED));
+        }
     }
 
     @Test
