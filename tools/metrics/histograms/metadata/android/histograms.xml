@@ -10343,7 +10343,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.WebView.Startup.NativeWebViewZygoteCheckTime"
-    units="ms" expires_after="2027-01-05">
+    units="ms" expires_after="2027-07-05">
   <owner>abhijithnair@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <improvement direction="LOWER_IS_BETTER"/>
