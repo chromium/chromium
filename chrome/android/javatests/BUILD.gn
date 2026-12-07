@@ -1804,6 +1804,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.webapps") {
     "src/org/chromium/chrome/browser/webapps/WebApkCurrentPageVerifierTest.java",
     "src/org/chromium/chrome/browser/webapps/WebApkInitializationTest.java",
     "src/org/chromium/chrome/browser/webapps/WebApkIntegrationTest.java",
+    "src/org/chromium/chrome/browser/webapps/WebApkThemeColorTest.java",
     "src/org/chromium/chrome/browser/webapps/WebApkUpdateDataFetcherTest.java",
     "src/org/chromium/chrome/browser/webapps/WebApkUpdateIntegrationTest.java",
     "src/org/chromium/chrome/browser/webapps/WebApkUpdateManagerTest.java",
