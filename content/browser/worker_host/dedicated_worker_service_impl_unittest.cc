@@ -5,12 +5,14 @@
 #include "content/browser/worker_host/dedicated_worker_service_impl.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/command_line.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/strings/strcat.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/services/storage/privileged/cpp/bucket_client_info.h"
@@ -36,6 +38,7 @@
 #include "net/storage_access_api/status.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/cross_origin_embedder_policy.mojom.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/common/tokens/tokens_mojom_traits.h"
@@ -44,6 +47,7 @@
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/controller_service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_container.mojom.h"
+#include "third_party/blink/public/mojom/websockets/websocket_connector.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "third_party/blink/public/mojom/worker/worker_main_script_load_params.mojom.h"
 #include "url/origin.h"
@@ -55,18 +59,25 @@ namespace content {
 class MockDedicatedWorker
     : public blink::mojom::DedicatedWorkerHostFactoryClient {
  public:
-  MockDedicatedWorker(ChildProcessId worker_process_id,
-                      GlobalRenderFrameHostId render_frame_host_id,
-                      const url::Origin& origin)
+  MockDedicatedWorker(
+      ChildProcessId worker_process_id,
+      GlobalRenderFrameHostId render_frame_host_id,
+      const url::Origin& origin,
+      network::mojom::ClientSecurityStatePtr creator_client_security_state =
+          network::mojom::ClientSecurityState::New())
       : MockDedicatedWorker(worker_process_id,
                             render_frame_host_id,
                             DedicatedWorkerCreator(render_frame_host_id),
-                            origin) {}
+                            origin,
+                            std::move(creator_client_security_state)) {}
 
-  MockDedicatedWorker(ChildProcessId worker_process_id,
-                      GlobalRenderFrameHostId ancestor_render_frame_host_id,
-                      DedicatedWorkerCreator creator,
-                      const url::Origin& origin) {
+  MockDedicatedWorker(
+      ChildProcessId worker_process_id,
+      GlobalRenderFrameHostId ancestor_render_frame_host_id,
+      DedicatedWorkerCreator creator,
+      const url::Origin& origin,
+      network::mojom::ClientSecurityStatePtr creator_client_security_state =
+          network::mojom::ClientSecurityState::New()) {
     // The COEP reporter is replaced by a placeholder connection. Reports are
     // ignored.
     auto* ancestor_rfh =
@@ -81,7 +92,7 @@ class MockDedicatedWorker
         creator, ancestor_rfh->GetWeakDocumentPtr(),
         blink::StorageKey::CreateFirstParty(origin),
         net::IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
-        network::mojom::ClientSecurityState::New(), PolicyContainerPolicies(),
+        std::move(creator_client_security_state), PolicyContainerPolicies(),
         coep_reporter->GetWeakPtr(), network::GetTestNetworkRestrictionsId());
 
     auto fetch_client_settings_object =
@@ -128,7 +139,14 @@ class MockDedicatedWorker
           coep_reporting_observer,
       mojo::PendingReceiver<blink::mojom::ReportingObserver>
           dip_reporting_observer) override {}
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
   void OnScriptLoadStartFailed() override {}
+
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker>&
+  browser_interface_broker() {
+    return browser_interface_broker_;
+  }
 
  private:
   mojo::Receiver<blink::mojom::DedicatedWorkerHostFactoryClient> receiver_{
@@ -180,6 +198,63 @@ class DedicatedWorkerServiceImplTest
     return static_cast<DedicatedWorkerServiceImpl*>(
         browser_context_->GetDefaultStoragePartition()
             ->GetDedicatedWorkerService());
+  }
+
+  void DidStartScriptLoad(DedicatedWorkerHost* host,
+                          const GURL& final_response_url,
+                          network::mojom::URLResponseHeadPtr response_head) {
+    auto main_script_load_params =
+        blink::mojom::WorkerMainScriptLoadParams::New();
+    if (!response_head) {
+      response_head = network::mojom::URLResponseHead::New();
+    }
+    if (!response_head->parsed_headers) {
+      response_head->parsed_headers = network::mojom::ParsedHeaders::New();
+    }
+    main_script_load_params->response_head = std::move(response_head);
+    mojo::ScopedDataPipeProducerHandle producer_handle;
+    mojo::ScopedDataPipeConsumerHandle consumer_handle;
+    ASSERT_EQ(MOJO_RESULT_OK,
+              mojo::CreateDataPipe(nullptr, producer_handle, consumer_handle));
+    main_script_load_params->response_body = std::move(consumer_handle);
+    auto subresource_loader_factories =
+        std::make_unique<blink::PendingURLLoaderFactoryBundle>();
+
+    host->DidStartScriptLoad(
+        WorkerScriptFetcherResult(std::move(subresource_loader_factories),
+                                  std::move(main_script_load_params),
+                                  PolicyContainerPolicies(),
+                                  final_response_url));
+  }
+
+  void SetScriptLoadStarted(DedicatedWorkerHost* host) {
+    host->script_load_started_ = true;
+  }
+
+  void SimulateScriptLoadStartFailed(DedicatedWorkerHost* host) {
+    host->DidStartScriptLoad(std::nullopt);
+  }
+
+  struct WorkerAndHost {
+    std::unique_ptr<TestWebContents> web_contents;
+    std::unique_ptr<MockDedicatedWorker> worker;
+    raw_ptr<DedicatedWorkerHost> host = nullptr;
+  };
+
+  WorkerAndHost CreateWorkerAndHost(
+      const GURL& url = GURL("https://example.com/"),
+      network::mojom::ClientSecurityStatePtr creator_client_security_state =
+          network::mojom::ClientSecurityState::New());
+
+  template <typename Interface>
+  void ExpectPreScriptLoadBadMessage(MockDedicatedWorker* worker) {
+    mojo::test::BadMessageObserver bad_message_observer;
+    mojo::Remote<Interface> remote;
+    worker->browser_interface_broker()->GetInterface(
+        remote.BindNewPipeAndPassReceiver());
+    EXPECT_EQ(
+        base::StrCat({Interface::Name_, " called before script load started"}),
+        bad_message_observer.WaitForBadMessage());
   }
 
  private:
@@ -252,6 +327,35 @@ class TestDedicatedWorkerServiceObserver
   base::flat_map<blink::DedicatedWorkerToken, DedicatedWorkerInfo>
       dedicated_worker_infos_;
 };
+
+DedicatedWorkerServiceImplTest::WorkerAndHost
+DedicatedWorkerServiceImplTest::CreateWorkerAndHost(
+    const GURL& url,
+    network::mojom::ClientSecurityStatePtr creator_client_security_state) {
+  TestDedicatedWorkerServiceObserver observer;
+  base::ScopedObservation<DedicatedWorkerService,
+                          DedicatedWorkerService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(GetDedicatedWorkerService());
+
+  WorkerAndHost result;
+  result.web_contents = CreateWebContents(url);
+  TestRenderFrameHost* render_frame_host =
+      result.web_contents->GetPrimaryMainFrame();
+  result.worker = std::make_unique<MockDedicatedWorker>(
+      render_frame_host->GetProcess()->GetID(),
+      render_frame_host->GetGlobalId(), url::Origin::Create(url),
+      std::move(creator_client_security_state));
+  observer.RunUntilWorkerEvent();
+  EXPECT_EQ(observer.dedicated_worker_infos().size(), 1u);
+  const blink::DedicatedWorkerToken token =
+      observer.dedicated_worker_infos().begin()->first;
+  result.host =
+      GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(token);
+  EXPECT_TRUE(result.host);
+  result.worker->FlushForTesting();
+  return result;
+}
 
 TEST_F(DedicatedWorkerServiceImplTest, DedicatedWorkerServiceObserver) {
   // Set up the observer.
@@ -852,4 +956,81 @@ TEST_F(DedicatedWorkerServiceImplTest, CreateBlobUrlStoreProviderOpaqueOrigin) {
   host->CreateBlobUrlStoreProvider(remote.BindNewPipeAndPassReceiver());
   EXPECT_TRUE(remote.is_bound());
 }
+TEST_F(DedicatedWorkerServiceImplTest, BindersRejectedBeforeScriptLoad) {
+  WorkerAndHost state = CreateWorkerAndHost();
+  ASSERT_TRUE(state.worker->browser_interface_broker().is_bound());
+  ExpectPreScriptLoadBadMessage<blink::mojom::WebSocketConnector>(
+      state.worker.get());
+}
+
+TEST_F(DedicatedWorkerServiceImplTest, BindersAllowedAfterScriptLoad) {
+  WorkerAndHost state = CreateWorkerAndHost();
+  ASSERT_TRUE(state.host);
+
+  SetScriptLoadStarted(state.host);
+
+  mojo::Remote<blink::mojom::BlobURLStore> blob_url_store;
+  state.worker->browser_interface_broker()->GetInterface(
+      blob_url_store.BindNewPipeAndPassReceiver());
+  state.worker->browser_interface_broker().FlushForTesting();
+  blob_url_store.FlushForTesting();
+  EXPECT_TRUE(blob_url_store.is_connected());
+}
+
+TEST_F(DedicatedWorkerServiceImplTest,
+       BindersRejectedAfterScriptLoadStartFailed) {
+  WorkerAndHost state = CreateWorkerAndHost();
+  ASSERT_TRUE(state.host);
+
+  SimulateScriptLoadStartFailed(state.host);
+  state.worker->FlushForTesting();
+
+  EXPECT_TRUE(state.worker->browser_interface_broker().is_connected());
+  ExpectPreScriptLoadBadMessage<blink::mojom::WebSocketConnector>(
+      state.worker.get());
+}
+
+TEST_F(DedicatedWorkerServiceImplTest, BindersRejectedAfterCoepCheckFailure) {
+  auto creator_security_state = network::mojom::ClientSecurityState::New();
+  creator_security_state->cross_origin_embedder_policy.value =
+      network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp;
+
+  WorkerAndHost state = CreateWorkerAndHost(GURL("https://example.com/"),
+                                            std::move(creator_security_state));
+  ASSERT_TRUE(state.host);
+
+  // Worker response has COEP: kNone while creator has kRequireCorp, so
+  // CheckCOEP() fails after `policy_container_host_` is populated and invokes
+  // ScriptLoadStartFailed().
+  DidStartScriptLoad(state.host, GURL("https://example.com/worker.js"),
+                     /*response_head=*/nullptr);
+  state.worker->FlushForTesting();
+
+  EXPECT_TRUE(state.worker->browser_interface_broker().is_connected());
+  ExpectPreScriptLoadBadMessage<blink::mojom::WebSocketConnector>(
+      state.worker.get());
+}
+
+TEST_F(DedicatedWorkerServiceImplTest,
+       BindersKillswitchAllowsOtherBindersButEnforcesNestedFactory) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kVerifyScriptLoadStartedForDedicatedWorkerBinders);
+
+  WorkerAndHost state = CreateWorkerAndHost();
+  ASSERT_TRUE(state.worker->browser_interface_broker().is_bound());
+
+  // Non-factory binders are permitted when the killswitch is disabled.
+  mojo::Remote<blink::mojom::BlobURLStore> blob_url_store;
+  state.worker->browser_interface_broker()->GetInterface(
+      blob_url_store.BindNewPipeAndPassReceiver());
+  state.worker->browser_interface_broker().FlushForTesting();
+  blob_url_store.FlushForTesting();
+  EXPECT_TRUE(blob_url_store.is_connected());
+
+  // DedicatedWorkerHostFactory remains enforced even with the killswitch off.
+  ExpectPreScriptLoadBadMessage<blink::mojom::DedicatedWorkerHostFactory>(
+      state.worker.get());
+}
+
 }  // namespace content

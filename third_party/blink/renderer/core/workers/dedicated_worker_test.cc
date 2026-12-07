@@ -11,16 +11,30 @@
 #include <memory>
 
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "base/unguessable_token.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/storage_access_api/status.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/network/public/mojom/content_security_policy.mojom-blink.h"
+#include "services/network/public/mojom/referrer_policy.mojom-blink.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-blink.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/permissions_policy/document_policy.h"
+#include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
+#include "third_party/blink/public/mojom/script/script_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom-blink.h"
 #include "third_party/blink/public/mojom/v8_cache_options.mojom-blink.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host.mojom-blink.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/platform/web_worker_fetch_context.h"
 #include "third_party/blink/renderer/bindings/core/v8/sanitize_script_errors.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/post_message_helper.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/serialized_script_value.h"
@@ -36,6 +50,7 @@
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/events/error_event.h"
 #include "third_party/blink/renderer/core/events/message_event.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -63,23 +78,30 @@
 #include "third_party/blink/renderer/core/workers/global_scope_creation_params.h"
 #include "third_party/blink/renderer/core/workers/parent_execution_context_task_runners.h"
 #include "third_party/blink/renderer/core/workers/worker_backing_thread_startup_data.h"
+#include "third_party/blink/renderer/core/workers/worker_clients.h"
 #include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
+#include "third_party/blink/renderer/core/workers/worker_settings.h"
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/graphics/begin_frame_provider_params.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object_snapshot.h"
+#include "third_party/blink/renderer/platform/loader/fetch/https_state.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/loader/testing/test_resource_fetcher_properties.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8-value.h"
 
 namespace blink {
@@ -1493,6 +1515,116 @@ TEST_P(DedicatedWorkerConstructorTest, UnparsableScriptURLThrowsSyntaxError) {
             exception_state.CodeAs<DOMExceptionCode>());
   EXPECT_FALSE(worker);
   EXPECT_FALSE(IsCrossOriginBlockedUseCounted());
+}
+
+class DedicatedWorkerOpaqueOriginIsolationTest : public DedicatedWorkerTest {
+ protected:
+  void SetUp() override {
+    Agent::ResetIsIsolatedContextForTest();
+    Agent::SetIsIsolatedContext(true);
+    DedicatedWorkerTest::SetUp();
+  }
+
+  void TearDown() override {
+    DedicatedWorkerTest::TearDown();
+    Agent::ResetIsIsolatedContextForTest();
+  }
+
+  void StartAndVerifyIsolationState(const KURL& script_url,
+                                    scoped_refptr<SecurityOrigin> origin_to_use,
+                                    bool csp_sandbox,
+                                    bool expected_opaque,
+                                    bool expected_isolated) {
+    scoped_refptr<const SecurityOrigin> starter_origin =
+        SecurityOrigin::Create(script_url);
+    auto worker_settings =
+        std::make_unique<WorkerSettings>(GetFrame().GetSettings());
+    Vector<network::mojom::blink::ContentSecurityPolicyPtr> outside_csp;
+    if (csp_sandbox) {
+      auto csp = network::mojom::blink::ContentSecurityPolicy::New();
+      csp->sandbox = network::mojom::blink::WebSandboxFlags::kAll;
+      csp->header = network::mojom::blink::ContentSecurityPolicyHeader::New(
+          "sandbox", network::mojom::ContentSecurityPolicyType::kEnforce,
+          network::mojom::ContentSecurityPolicySource::kHTTP);
+      outside_csp.push_back(std::move(csp));
+    }
+    auto params = std::make_unique<GlobalScopeCreationParams>(
+        script_url, mojom::blink::ScriptType::kClassic,
+        "fake global scope name", "fake user agent", UserAgentMetadata(),
+        base::MakeRefCounted<EmptyWebWorkerFetchContext>(),
+        std::move(outside_csp),
+        Vector<network::mojom::blink::ContentSecurityPolicyPtr>(),
+        network::mojom::ReferrerPolicy::kDefault,
+        DocumentPolicy::DocumentPolicyBundle(), starter_origin.get(),
+        /*starter_secure_context=*/true, HttpsState::kModern,
+        MakeGarbageCollected<WorkerClients>(), nullptr, nullptr,
+        base::UnguessableToken::Create(), std::move(worker_settings),
+        mojom::blink::V8CacheOptions::kDefault, nullptr, mojo::NullRemote(),
+        mojo::NullRemote(), mojo::NullRemote(), BeginFrameProviderParams(),
+        nullptr, base::UnguessableToken::Create(), ukm::kInvalidSourceId,
+        GetFrame().DomWindow()->GetExecutionContextToken(),
+        /*cross_origin_isolated_capability=*/false,
+        /*parent_is_isolated_context=*/true,
+        /*direct_sockets_force_enabled_in_parent=*/true, nullptr, nullptr,
+        nullptr, net::StorageAccessApiStatus::kNone,
+        /*require_cross_site_request_for_cookies=*/false,
+        std::move(origin_to_use));
+
+    WorkerMessagingProxy()->SetScriptURLForTesting(script_url);
+    WorkerMessagingProxy()->StartWorker(std::move(params));
+    WaitUntilWorkerIsRunning();
+
+    RunOnWorkerThread(CrossThreadBindOnce(
+        [](bool expected_opaque, bool expected_isolated,
+           ExecutionContext* execution_context) {
+          auto* global_scope =
+              To<DedicatedWorkerGlobalScope>(execution_context);
+          EXPECT_EQ(global_scope->GetSecurityOrigin()->IsOpaque(),
+                    expected_opaque);
+          EXPECT_EQ(global_scope->IsIsolatedContext(), expected_isolated);
+          EXPECT_EQ(RuntimeEnabledFeatures::DirectSocketsEnabled(global_scope),
+                    expected_isolated);
+        },
+        expected_opaque, expected_isolated));
+  }
+};
+
+TEST_F(DedicatedWorkerOpaqueOriginIsolationTest,
+       DataUrlWorkerClearsIsolatedContextAndDirectSockets) {
+  StartAndVerifyIsolationState(KURL("data:text/javascript,"),
+                               SecurityOrigin::CreateUniqueOpaque(),
+                               /*csp_sandbox=*/false,
+                               /*expected_opaque=*/true,
+                               /*expected_isolated=*/false);
+}
+
+TEST_F(DedicatedWorkerOpaqueOriginIsolationTest,
+       DataUrlWorkerWithNonOpaqueOriginClearsIsolatedContextAndDirectSockets) {
+  const KURL data_url("data:text/javascript,");
+  StartAndVerifyIsolationState(
+      data_url, SecurityOrigin::Create(KURL("https://example.com/")),
+      /*csp_sandbox=*/false,
+      /*expected_opaque=*/false,
+      /*expected_isolated=*/false);
+}
+
+TEST_F(DedicatedWorkerOpaqueOriginIsolationTest,
+       NestedOpaqueOriginWorkerClearsIsolatedContextAndDirectSockets) {
+  StartAndVerifyIsolationState(
+      KURL("blob:null/de305d54-75b4-431b-adb2-eb6b9e546014"),
+      /*origin_to_use=*/nullptr,
+      /*csp_sandbox=*/false,
+      /*expected_opaque=*/true,
+      /*expected_isolated=*/false);
+}
+
+TEST_F(DedicatedWorkerOpaqueOriginIsolationTest,
+       NonOpaqueIsolatedWorkerKeepsIsolatedContextAndDirectSockets) {
+  StartAndVerifyIsolationState(KURL("https://example.com/worker.js"),
+                               /*origin_to_use=*/nullptr,
+                               /*csp_sandbox=*/false,
+                               /*expected_opaque=*/false,
+                               /*expected_isolated=*/true);
 }
 
 namespace {
