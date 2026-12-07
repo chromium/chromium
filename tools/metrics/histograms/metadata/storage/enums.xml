@@ -578,17 +578,15 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//net/cookies/cookie_util.h:StorageAccessStatusOutcome) -->
 
-<enum name="StorageBucketDurabilityParameter">
-  <int value="0" label="Not provided"/>
-  <int value="1" label="Relaxed"/>
-  <int value="2" label="Strict"/>
-</enum>
+<!-- LINT.IfChange(StorageBucketPersistedParameter) -->
 
 <enum name="StorageBucketPersistedParameter">
   <int value="0" label="Not provided"/>
   <int value="1" label="Not persisted"/>
   <int value="2" label="Persisted"/>
 </enum>
+
+<!-- LINT.ThenChange(//content/browser/buckets/bucket_manager_host.cc:PersistenceMetric) -->
 
 </enums>
 

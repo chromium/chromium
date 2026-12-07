@@ -20,20 +20,16 @@
 
 namespace content {
 
-// These enums are used in metrics. Do not reorder or change their values.
+// This enum is used in metrics. Do not reorder or change its values.
 // Append new values to the end.
-enum class DurabilityMetric {
-  kNoneProvided = 0,
-  kRelaxed = 1,
-  kStrict = 2,
-  kMaxValue = kStrict,
-};
+// LINT.IfChange(PersistenceMetric)
 enum class PersistenceMetric {
   kNoneProvided = 0,
   kNotPersisted = 1,
   kPersisted = 2,
   kMaxValue = kPersisted,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/storage/enums.xml:StorageBucketPersistedParameter)
 
 BucketManagerHost::BucketManagerHost(BucketManager* manager,
                                      const blink::StorageKey& storage_key)
@@ -107,13 +103,6 @@ void BucketManagerHost::OpenBucket(const std::string& name,
     base::UmaHistogramCustomCounts("Storage.Buckets.Parameters.QuotaKb",
                                    params.quota / 1024, 1,
                                    /* 20 GB */ 20L * 1024 * 1024, 50);
-    base::UmaHistogramEnumeration(
-        "Storage.Buckets.Parameters.Durability",
-        policies->has_durability
-            ? policies->durability == blink::mojom::BucketDurability::kStrict
-                  ? DurabilityMetric::kStrict
-                  : DurabilityMetric::kRelaxed
-            : DurabilityMetric::kNoneProvided);
     base::UmaHistogramEnumeration("Storage.Buckets.Parameters.Persisted",
                                   policies->has_persisted
                                       ? policies->persisted

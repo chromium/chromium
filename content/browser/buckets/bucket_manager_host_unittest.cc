@@ -351,7 +351,6 @@ TEST_F(BucketManagerHostTest, Metrics) {
   OpenWithPolicies(blink::mojom::BucketPolicies::New());
   tester.ExpectUniqueSample("Storage.Buckets.Parameters.Expiration", 0, 1);
   tester.ExpectUniqueSample("Storage.Buckets.Parameters.QuotaKb", 0, 1);
-  tester.ExpectUniqueSample("Storage.Buckets.Parameters.Durability", 0, 1);
   tester.ExpectUniqueSample("Storage.Buckets.Parameters.Persisted", 0, 1);
 
   // One hour and one day get different buckets.

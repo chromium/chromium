@@ -1187,18 +1187,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Storage.Buckets.Parameters.Durability"
-    enum="StorageBucketDurabilityParameter" expires_after="2025-07-01">
-  <owner>estade@chromium.org</owner>
-  <owner>chrome-owp-storage@google.com</owner>
-  <summary>
-    The requested durability for a bucket when it is open()ed.
-
-    Warning: this histogram was expired from 2025/04 to 2025/06; data may be
-    missing.
-  </summary>
-</histogram>
-
 <histogram name="Storage.Buckets.Parameters.Expiration" units="minutes"
     expires_after="2026-07-01">
   <owner>estade@chromium.org</owner>
