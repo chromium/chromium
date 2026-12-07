@@ -467,6 +467,8 @@ void FakeConciergeClient::SetUpVmUser(
     const vm_tools::concierge::SetUpVmUserRequest& request,
     chromeos::DBusMethodCallback<vm_tools::concierge::SetUpVmUserResponse>
         callback) {
+  set_up_vm_user_call_count_++;
+  last_set_up_vm_user_request_ = request;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), set_up_vm_user_response_));
 }

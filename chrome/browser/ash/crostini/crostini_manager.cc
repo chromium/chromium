@@ -2518,6 +2518,17 @@ CrostiniManager::RestartId CrostiniManager::RestartCrostiniWithOptions(
     return kUninitializedRestartId;
   }
 
+  // Callers such as app launch (where cicerone reports apps as TERMINA) and
+  // DefaultContainerId() pass TERMINA or UNKNOWN even when Baguette is
+  // installed. Normalize vm_type so the restarter uses the Baguette flow
+  // consistently with CreateDiskImage() and StartTerminaVm().
+  if ((container_id.vm_type == kCrostiniDefaultVmType ||
+       container_id.vm_type == guest_os::VmType::UNKNOWN) &&
+      container_id.vm_name == kCrostiniDefaultVmName &&
+      GetTerminaFlavor(profile_) == TerminaFlavor::BAGUETTE) {
+    container_id.vm_type = kBaguetteDefaultVmType;
+  }
+
   // Initialize create_options which contains the stored CreateOptions.
   RestartOptions create_options;
 
