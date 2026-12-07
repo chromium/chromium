@@ -62,9 +62,11 @@ using ManageTextStyle = ContentSettingBubbleModel::ManageTextStyle;
 // modifiable state.
 std::u16string GetDoneButtonText(
     const ContentSettingBubbleModel::BubbleContent& content) {
-  return content.is_user_modifiable
-             ? content.done_button_text
-             : l10n_util::GetStringUTF16(IDS_SETTINGS_GOT_IT);
+  if (!content.is_user_modifiable) {
+    return l10n_util::GetStringUTF16(IDS_SETTINGS_GOT_IT);
+  }
+  return content.done_button_text.empty() ? l10n_util::GetStringUTF16(IDS_DONE)
+                                          : content.done_button_text;
 }
 
 std::u16string GetCancelButtonText(
@@ -356,8 +358,6 @@ ContentSettingBubbleContents::ContentSettingBubbleContents(
       base::BindOnce(&ContentSettingBubbleContents::ResetBubbleModelAndClose,
                      weak_factory_.GetWeakPtr()));
 
-  const std::u16string& done_text =
-      GetDoneButtonText(content_setting_bubble_model_->bubble_content());
   const std::u16string& cancel_text =
       GetCancelButtonText(content_setting_bubble_model_->bubble_content());
   SetButtons(cancel_text.empty()
@@ -366,7 +366,7 @@ ContentSettingBubbleContents::ContentSettingBubbleContents(
                        static_cast<int>(ui::mojom::DialogButton::kCancel));
   SetButtonLabel(
       ui::mojom::DialogButton::kOk,
-      done_text.empty() ? l10n_util::GetStringUTF16(IDS_DONE) : done_text);
+      GetDoneButtonText(content_setting_bubble_model_->bubble_content()));
   SetExtraView(CreateHelpAndManageView());
   SetAcceptCallback(
       base::BindOnce(&ContentSettingBubbleModel::OnDoneButtonClicked,
@@ -541,7 +541,10 @@ void ContentSettingBubbleContents::Init() {
               bubble->content_setting_bubble_model_->OnManageCheckboxChecked(
                   bubble->manage_checkbox_->GetChecked());
               // Toggling the check state may change the dialog button text.
-              bubble->DialogModelChanged();
+              bubble->SetButtonLabel(
+                  ui::mojom::DialogButton::kOk,
+                  GetDoneButtonText(
+                      bubble->content_setting_bubble_model_->bubble_content()));
             },
             base::Unretained(this)));
     manage_checkbox_ = manage_checkbox.get();

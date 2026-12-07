@@ -14,7 +14,10 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/text_utils.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/controls/button/checkbox.h"
+#include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/link.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/view_utils.h"
 
 class ContentSettingBubbleContentsTest : public ChromeViewsTestBase {
@@ -94,14 +97,17 @@ class TestContentSettingUrlBubbleModel : public ContentSettingBubbleModel {
 };
 
 namespace {
-void FindLinks(views::View* view, std::vector<views::Link*>* links) {
-  if (views::IsViewClass<views::Link>(view)) {
-    links->push_back(static_cast<views::Link*>(view));
+
+template <typename T>
+void FindViewsOfType(views::View* view, std::vector<T*>* result) {
+  if (views::IsViewClass<T>(view)) {
+    result->push_back(static_cast<T*>(view));
   }
   for (views::View* child : view->children()) {
-    FindLinks(child, links);
+    FindViewsOfType(child, result);
   }
 }
+
 }  // namespace
 
 TEST_F(ContentSettingBubbleContentsTest, BulletUrlLinkElision) {
@@ -127,7 +133,7 @@ TEST_F(ContentSettingBubbleContentsTest, BulletUrlLinkElision) {
   widget->Show();
 
   std::vector<views::Link*> links;
-  FindLinks(widget->GetContentsView(), &links);
+  FindViewsOfType(widget->GetContentsView(), &links);
   ASSERT_EQ(1u, links.size());
   views::Link* link = links[0];
 
@@ -250,4 +256,63 @@ TEST_F(ContentSettingBubbleContentsTest, WebContentsDestroyed) {
 
   // The widget should be closed.
   EXPECT_TRUE(widget->IsClosed());
+}
+
+namespace {
+
+class TestContentSettingManageCheckboxBubbleModel
+    : public ContentSettingBubbleModel {
+ public:
+  explicit TestContentSettingManageCheckboxBubbleModel(content::Page& page)
+      : ContentSettingBubbleModel(nullptr, page) {
+    set_manage_text(u"Always allow");
+    set_manage_text_style(ManageTextStyle::kCheckbox);
+    set_done_button_text(u"OK");
+  }
+
+  void OnManageCheckboxChecked(bool is_checked) override {
+    set_done_button_text(is_checked ? u"Reload" : u"OK");
+  }
+};
+
+}  // namespace
+
+TEST_F(ContentSettingBubbleContentsTest, ManageCheckboxUpdatesOkButtonLabel) {
+  content::RenderViewHostTestEnabler test_render_host_factories;
+
+  std::unique_ptr<views::Widget> parent_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  parent_widget->Show();
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+
+  auto bubble_contents = std::make_unique<TestContentSettingBubbleContents>(
+      std::make_unique<TestContentSettingManageCheckboxBubbleModel>(
+          web_contents->GetPrimaryPage()),
+      web_contents.get(), parent_widget->GetNativeView());
+  TestContentSettingBubbleContents* bubble_contents_ptr = bubble_contents.get();
+
+  std::unique_ptr<views::Widget> widget(
+      views::BubbleDialogDelegateView::CreateBubble(
+          std::move(bubble_contents)));
+  widget->Show();
+
+  ASSERT_NE(nullptr, bubble_contents_ptr->GetOkButton());
+  EXPECT_EQ(u"OK", bubble_contents_ptr->GetOkButton()->GetText());
+
+  std::vector<views::Checkbox*> checkboxes;
+  FindViewsOfType(bubble_contents_ptr, &checkboxes);
+  ASSERT_EQ(1u, checkboxes.size());
+  EXPECT_FALSE(checkboxes[0]->GetChecked());
+
+  views::test::ButtonTestApi(checkboxes[0]).NotifyDefaultMouseClick();
+  EXPECT_TRUE(checkboxes[0]->GetChecked());
+  EXPECT_EQ(u"Reload", bubble_contents_ptr->GetOkButton()->GetText());
+
+  views::test::ButtonTestApi(checkboxes[0]).NotifyDefaultMouseClick();
+  EXPECT_FALSE(checkboxes[0]->GetChecked());
+  EXPECT_EQ(u"OK", bubble_contents_ptr->GetOkButton()->GetText());
+
+  widget->CloseNow();
 }
