@@ -146,6 +146,15 @@ namespace signin {
 std::string Sha1AsBase64ForAccountInvestigator(std::string_view data);
 }  // namespace signin
 
+namespace syncer {
+std::string InferGuidForLegacyBookmark(
+    std::string_view originator_cache_guid,
+    std::string_view originator_client_item_id);
+std::string Sha1AsBase64ForClientTagHash(std::string_view data);
+std::string Sha1AsBase64ForEntitySpecificsHash(std::string_view data);
+std::string Sha1AsBase64ForUniquePositionSuffix(std::string_view data);
+}  // namespace syncer
+
 namespace variations {
 uint64_t Sha1ForEntropyProvider(std::string_view input);
 }  // namespace variations
@@ -254,6 +263,13 @@ class CRYPTO_EXPORT Sha1 {
       std::string_view data);
   friend std::string signin::Sha1AsBase64ForAccountInvestigator(
       std::string_view data);
+  friend std::string syncer::InferGuidForLegacyBookmark(
+      std::string_view originator_cache_guid,
+      std::string_view originator_client_item_id);
+  friend std::string syncer::Sha1AsBase64ForClientTagHash(
+      std::string_view data);
+  friend std::string syncer::Sha1AsBase64ForUniquePositionSuffix(
+      std::string_view data);
   friend uint64_t variations::Sha1ForEntropyProvider(std::string_view input);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   viz::Sha1ForPersistentCacheVersion(std::string_view product);
@@ -282,6 +298,11 @@ class CRYPTO_EXPORT Sha1 {
   policy::Sha1ForDmTokenFilePath(std::string_view input);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   policy::Sha1ForMachineId(std::string_view input);
+
+  // TODO(crbug.com/430344933): Remove once EntityMetadata::specifics_hash is
+  // migrated off SHA-1.
+  friend std::string syncer::Sha1AsBase64ForEntitySpecificsHash(
+      std::string_view data);
 
   // TODO(crbug.com/458084930): get rid of this.
   friend std::string wallpaper::GetHexForWallpaperFilesId(

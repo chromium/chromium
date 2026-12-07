@@ -4,7 +4,6 @@ include_rules = [
   "+components/sync/base",
   "+components/sync/protocol",
   "+components/sync/test",
-  "+crypto",
   "+net/base/net_errors.h",
   "+net/http/http_status_code.h",
   "+services/network/public",
@@ -12,3 +11,9 @@ include_rules = [
   "+third_party/protobuf",
   "+components/autofill/core/browser/webdata/payments",
 ]
+
+specific_include_rules = {
+  "bookmark_update_preprocessing\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}

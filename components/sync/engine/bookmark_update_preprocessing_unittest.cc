@@ -216,19 +216,19 @@ TEST(BookmarkUpdatePreprocessingTest,
 
 // Tests that inferred GUIDs are computed deterministically.
 TEST(BookmarkUpdatePreprocessingTest, ShouldInferDeterministicGuid) {
-  EXPECT_THAT(InferGuidForLegacyBookmarkForTesting("cacheguid1", "1"),
-              Eq(InferGuidForLegacyBookmarkForTesting("cacheguid1", "1")));
-  EXPECT_THAT(InferGuidForLegacyBookmarkForTesting("cacheguid1", "2"),
-              Eq(InferGuidForLegacyBookmarkForTesting("cacheguid1", "2")));
+  EXPECT_THAT(InferGuidForLegacyBookmark("cacheguid1", "1"),
+              Eq(InferGuidForLegacyBookmark("cacheguid1", "1")));
+  EXPECT_THAT(InferGuidForLegacyBookmark("cacheguid1", "2"),
+              Eq(InferGuidForLegacyBookmark("cacheguid1", "2")));
 }
 
 // Tests that unique GUIDs are produced if either of the two involved fields
 // changes.
 TEST(BookmarkUpdatePreprocessingTest, ShouldInferDistictGuids) {
-  EXPECT_THAT(InferGuidForLegacyBookmarkForTesting("cacheguid1", "1"),
-              Ne(InferGuidForLegacyBookmarkForTesting("cacheguid1", "2")));
-  EXPECT_THAT(InferGuidForLegacyBookmarkForTesting("cacheguid1", "1"),
-              Ne(InferGuidForLegacyBookmarkForTesting("cacheguid2", "1")));
+  EXPECT_THAT(InferGuidForLegacyBookmark("cacheguid1", "1"),
+              Ne(InferGuidForLegacyBookmark("cacheguid1", "2")));
+  EXPECT_THAT(InferGuidForLegacyBookmark("cacheguid1", "1"),
+              Ne(InferGuidForLegacyBookmark("cacheguid2", "1")));
 }
 
 TEST(BookmarkUpdatePreprocessingTest, ShouldUseTypeInSpecifics) {

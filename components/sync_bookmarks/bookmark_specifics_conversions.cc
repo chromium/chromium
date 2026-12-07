@@ -5,6 +5,7 @@
 #include "components/sync_bookmarks/bookmark_specifics_conversions.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -13,13 +14,10 @@
 
 #include "base/containers/span.h"
 #include "base/feature_list.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
-#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "base/uuid.h"
@@ -30,6 +28,7 @@
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/server_defined_unique_tags.h"
 #include "components/sync/base/unique_position.h"
+#include "components/sync/engine/bookmark_update_preprocessing.h"
 #include "components/sync/protocol/bookmark_specifics.pb.h"
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
@@ -147,54 +146,6 @@ void SetBookmarkFaviconFromSpecifics(
   favicon_service->MergeFavicon(bookmark_node->url(), icon_url,
                                 favicon_base::IconType::kFavicon, icon_bytes,
                                 pixel_size);
-}
-
-// This is an exact copy of the same code in bookmark_update_preprocessing.cc.
-std::string ComputeGuidFromBytes(base::span<const uint8_t> bytes) {
-  DCHECK_GE(bytes.size(), 16U);
-
-  // This implementation is based on the equivalent logic in base/guid.cc.
-
-  // Set the UUID to version 4 as described in RFC 4122, section 4.4.
-  // The format of UUID version 4 must be xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx,
-  // where y is one of [8, 9, A, B].
-
-  // Clear the version bits and set the version to 4:
-  const uint8_t byte6 = (bytes[6] & 0x0fU) | 0xf0U;
-
-  // Set the two most significant bits (bits 6 and 7) of the
-  // clock_seq_hi_and_reserved to zero and one, respectively:
-  const uint8_t byte8 = (bytes[8] & 0x3fU) | 0x80U;
-
-  return base::StringPrintf(
-      "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-      bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], byte6,
-      bytes[7], byte8, bytes[9], bytes[10], bytes[11], bytes[12], bytes[13],
-      bytes[14], bytes[15]);
-}
-
-// This is an exact copy of the same code in bookmark_update_preprocessing.cc,
-// which could be removed if eventually client tags are adapted/inferred in
-// DataTypeWorker. The reason why this is non-trivial today is that some users
-// are known to contain corrupt data in the sense that several different
-// entities (identified by their server-provided ID) use the same client tag
-// (and UUID). Currently BookmarkModelMerger has logic to prefer folders over
-// regular URLs and reassign UUIDs.
-std::string InferGuidForLegacyBookmark(
-    const std::string& originator_cache_guid,
-    const std::string& originator_client_item_id) {
-  DCHECK(
-      !base::Uuid::ParseCaseInsensitive(originator_client_item_id).is_valid());
-
-  const std::string unique_tag =
-      base::StrCat({originator_cache_guid, originator_client_item_id});
-  const base::SHA1Digest hash = base::SHA1Hash(base::as_byte_span(unique_tag));
-
-  static_assert(base::kSHA1Length >= 16, "16 bytes needed to infer UUID");
-
-  const std::string guid = ComputeGuidFromBytes(base::span(hash));
-  DCHECK(base::Uuid::ParseLowercase(guid).is_valid());
-  return guid;
 }
 
 bool IsForbiddenTitleWithMaybeTrailingSpaces(const std::string& title) {
@@ -565,6 +516,12 @@ bool IsValidBookmarkSpecifics(const sync_pb::BookmarkSpecifics& specifics) {
   return is_valid;
 }
 
+// Could be removed if eventually client tags are adapted/inferred in
+// DataTypeWorker. The reason why this is non-trivial today is that some users
+// are known to contain corrupt data in the sense that several different
+// entities (identified by their server-provided ID) use the same client tag
+// (and UUID). Currently BookmarkModelMerger has logic to prefer folders over
+// regular URLs and reassign UUIDs.
 base::Uuid InferGuidFromLegacyOriginatorId(
     const std::string& originator_cache_guid,
     const std::string& originator_client_item_id) {
@@ -575,7 +532,7 @@ base::Uuid InferGuidFromLegacyOriginatorId(
     return guid;
   }
 
-  return base::Uuid::ParseLowercase(InferGuidForLegacyBookmark(
+  return base::Uuid::ParseLowercase(syncer::InferGuidForLegacyBookmark(
       originator_cache_guid, originator_client_item_id));
 }
 

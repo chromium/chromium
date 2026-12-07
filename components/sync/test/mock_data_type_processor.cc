@@ -6,10 +6,8 @@
 
 #include <utility>
 
-#include "base/base64.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
-#include "base/hash/sha1.h"
 #include "base/uuid.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/engine/commit_queue.h"
@@ -130,8 +128,7 @@ std::unique_ptr<CommitRequestData> MockDataTypeProcessor::CommitRequest(
   request_data->entity = std::move(data);
   request_data->sequence_number = GetNextSequenceNumber(tag_hash);
   request_data->base_version = base_version;
-  request_data->specifics_hash =
-      base::Base64Encode(base::SHA1HashString(specifics.SerializeAsString()));
+  request_data->specifics_hash = "fake_specifics_hash";
 
   if (specifics.has_bookmark()) {
     request_data->deprecated_bookmark_folder =

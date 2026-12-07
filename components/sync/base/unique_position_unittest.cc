@@ -10,14 +10,13 @@
 #include <memory>
 #include <vector>
 
-#include "base/base64.h"
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
+#include "components/sync/base/client_tag_hash.h"
 #include "components/sync/protocol/unique_position.pb.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -410,11 +409,7 @@ class SuffixGenerator {
     // suffix format is a base64'ed SHA1 hash, which should be fairly close to
     // random anyway.
     std::string input = cache_guid_ + base::NumberToString(next_id_--);
-    std::string suffix_str =
-        base::Base64Encode(base::SHA1Hash(base::as_byte_span(input)));
-    UniquePosition::Suffix suffix;
-    std::ranges::copy(suffix_str, suffix.begin());
-    return suffix;
+    return UniquePosition::GenerateSuffix(ClientTagHash::FromHashed(input));
   }
 
  private:

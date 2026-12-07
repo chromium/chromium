@@ -10,3 +10,12 @@ include_rules = [
   "+net/http/http_status_code.h",
   "+ui/base",
 ]
+
+specific_include_rules = {
+  "client_tag_hash\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+  "unique_position\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}

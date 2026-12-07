@@ -87,5 +87,6 @@ static_library("model") {
   deps = [
     "//components/keyed_service/core",
     "//components/version_info",
+    "//crypto",
   ]
 }

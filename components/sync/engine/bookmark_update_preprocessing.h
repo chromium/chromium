@@ -11,6 +11,7 @@
 #define COMPONENTS_SYNC_ENGINE_BOOKMARK_UPDATE_PREPROCESSING_H_
 
 #include <string>
+#include <string_view>
 
 namespace sync_pb {
 class SyncEntity;
@@ -44,10 +45,14 @@ void AdaptTitleForBookmark(const sync_pb::SyncEntity& update_entity,
 void AdaptGuidForBookmark(const sync_pb::SyncEntity& update_entity,
                           sync_pb::EntitySpecifics* specifics);
 
-// GUID-inferring function exposed for testing.
-std::string InferGuidForLegacyBookmarkForTesting(
-    const std::string& originator_cache_guid,
-    const std::string& originator_client_item_id);
+// Bookmarks created before 2015 (https://codereview.chromium.org/1136953013)
+// have an originator client item ID that is NOT a UUID. Infers a canonical
+// lowercase UUID string deterministically from a combination of sync fields
+// that is immutable and unique per synced bookmark.
+// `originator_client_item_id` must not already be a valid UUID.
+std::string InferGuidForLegacyBookmark(
+    std::string_view originator_cache_guid,
+    std::string_view originator_client_item_id);
 
 }  // namespace syncer
 

@@ -7,11 +7,15 @@
 #include <utility>
 
 #include "base/base64.h"
-#include "base/hash/sha1.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace syncer {
+
+std::string Sha1AsBase64ForClientTagHash(std::string_view data) {
+  return base::Base64Encode(crypto::obsolete::Sha1::Hash(data));
+}
 
 // static
 ClientTagHash ClientTagHash::FromUnhashed(DataType data_type,
@@ -23,8 +27,7 @@ ClientTagHash ClientTagHash::FromUnhashed(DataType data_type,
   const std::string hash_input =
       serialized_type.SerializeAsString() + std::string(client_tag);
 
-  return FromHashed(
-      base::Base64Encode(base::SHA1Hash(base::as_byte_span(hash_input))));
+  return FromHashed(Sha1AsBase64ForClientTagHash(hash_input));
 }
 
 // static

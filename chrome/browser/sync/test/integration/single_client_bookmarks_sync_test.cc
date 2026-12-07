@@ -658,9 +658,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
   fake_server::BookmarkEntityBuilder bookmark_builder2 =
       entity_builder_factory2.NewBookmarkEntityBuilder(title2);
   bookmark_builder2.SetOriginatorClientItemId(
-      syncer::InferGuidForLegacyBookmarkForTesting(
-          entity_builder_factory1.cache_guid(),
-          kOriginalOriginatorClientItemId));
+      syncer::InferGuidForLegacyBookmark(entity_builder_factory1.cache_guid(),
+                                         kOriginalOriginatorClientItemId));
 
   fake_server_->InjectEntity(
       bookmark_builder1

@@ -5,21 +5,23 @@
 #include "components/sync/engine/bookmark_update_preprocessing.h"
 
 #include <array>
+#include <cstdint>
+#include <string_view>
 
-#include "base/base64.h"
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/uuid.h"
+#include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/unique_position.h"
 #include "components/sync/protocol/bookmark_specifics.pb.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "components/sync/protocol/sync_entity.pb.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace syncer {
 
@@ -76,43 +78,16 @@ std::string ComputeUuidFromBytes(base::span<const uint8_t> bytes) {
       bytes[14], bytes[15]);
 }
 
-// Bookmarks created before 2015 (https://codereview.chromium.org/1136953013)
-// have an originator client item ID that is NOT a UUID. Hence, an alternative
-// method must be used to infer a UUID deterministically from a combination of
-// sync fields that is known to be a) immutable and b) unique per synced
-// bookmark.
-std::string InferGuidForLegacyBookmark(
-    const std::string& originator_cache_guid,
-    const std::string& originator_client_item_id) {
-  DCHECK(
-      !base::Uuid::ParseCaseInsensitive(originator_client_item_id).is_valid());
-
-  const std::string unique_tag =
-      base::StrCat({originator_cache_guid, originator_client_item_id});
-  const base::SHA1Digest hash = base::SHA1Hash(base::as_byte_span(unique_tag));
-
-  static_assert(base::kSHA1Length >= 16, "16 bytes needed to infer UUID");
-
-  const std::string guid = ComputeUuidFromBytes(base::span(hash));
-  DCHECK(base::Uuid::ParseLowercase(guid).is_valid());
-  return guid;
-}
-
 // Legacy method to calculate unique position suffix for the bookmarks which did
 // not have client tag hash.
 UniquePosition::Suffix GenerateUniquePositionSuffixForBookmark(
     const std::string& originator_cache_guid,
     const std::string& originator_client_item_id) {
-  // Blank PB with just the field in it has termination symbol,
-  // handy for delimiter.
-  sync_pb::EntitySpecifics serialized_type;
-  AddDefaultFieldValue(BOOKMARKS, &serialized_type);
-  std::string hash_input;
-  serialized_type.AppendToString(&hash_input);
-  hash_input.append(originator_cache_guid + originator_client_item_id);
+  const std::string suffix_str =
+      ClientTagHash::FromUnhashed(
+          BOOKMARKS, originator_cache_guid + originator_client_item_id)
+          .value();
   UniquePosition::Suffix suffix;
-  std::string suffix_str =
-      base::Base64Encode(base::SHA1Hash(base::as_byte_span(hash_input)));
   CHECK_EQ(suffix.size(), suffix_str.size());
   std::ranges::copy(suffix_str, suffix.begin());
   return suffix;
@@ -245,11 +220,23 @@ void AdaptGuidForBookmark(const sync_pb::SyncEntity& update_entity,
   }
 }
 
-std::string InferGuidForLegacyBookmarkForTesting(
-    const std::string& originator_cache_guid,
-    const std::string& originator_client_item_id) {
-  return InferGuidForLegacyBookmark(originator_cache_guid,
-                                    originator_client_item_id);
+std::string InferGuidForLegacyBookmark(
+    std::string_view originator_cache_guid,
+    std::string_view originator_client_item_id) {
+  DCHECK(
+      !base::Uuid::ParseCaseInsensitive(originator_client_item_id).is_valid());
+
+  const std::string unique_tag =
+      base::StrCat({originator_cache_guid, originator_client_item_id});
+  const std::array<uint8_t, crypto::obsolete::kSha1Size> hash =
+      crypto::obsolete::Sha1::Hash(unique_tag);
+
+  static_assert(crypto::obsolete::kSha1Size >= 16,
+                "16 bytes needed to infer UUID");
+
+  const std::string guid = ComputeUuidFromBytes(base::span(hash));
+  DCHECK(base::Uuid::ParseLowercase(guid).is_valid());
+  return guid;
 }
 
 }  // namespace syncer

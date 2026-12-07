@@ -8,11 +8,9 @@
 #include <utility>
 #include <vector>
 
-#include "base/base64.h"
 #include "base/containers/extend.h"
 #include "base/containers/map_util.h"
 #include "base/containers/to_vector.h"
-#include "base/hash/hash.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_macros.h"

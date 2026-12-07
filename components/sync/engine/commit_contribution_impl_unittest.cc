@@ -8,9 +8,7 @@
 #include <string>
 #include <utility>
 
-#include "base/base64.h"
 #include "base/functional/callback_helpers.h"
-#include "base/hash/sha1.h"
 #include "base/test/mock_callback.h"
 #include "base/test/protobuf_matchers.h"
 #include "components/sync/base/client_tag_hash.h"
@@ -76,8 +74,6 @@ std::unique_ptr<CommitRequestData> CreateCommitRequestData(
   auto request_data = std::make_unique<CommitRequestData>();
   request_data->sequence_number = 2;
   request_data->base_version = 123;
-  request_data->specifics_hash = base::Base64Encode(
-      base::SHA1HashString(data->specifics.SerializeAsString()));
   request_data->entity = std::move(data);
   return request_data;
 }
@@ -118,8 +114,6 @@ TEST_F(CommitContributionImplTest, PopulateCommitProtoDefault) {
   CommitRequestData request_data;
   request_data.sequence_number = 2;
   request_data.base_version = kBaseVersion;
-  request_data.specifics_hash = base::Base64Encode(
-      base::SHA1HashString(data->specifics.SerializeAsString()));
   request_data.entity = std::move(data);
 
   SyncEntity entity;
@@ -156,8 +150,6 @@ TEST_F(CommitContributionImplTest, PopulateCommitProtoTombstone) {
   CommitRequestData request_data;
   request_data.sequence_number = 2;
   request_data.base_version = kBaseVersion;
-  request_data.specifics_hash = base::Base64Encode(
-      base::SHA1HashString(data->specifics.SerializeAsString()));
   request_data.entity = std::move(data);
 
   SyncEntity entity;
@@ -205,8 +197,6 @@ TEST_F(CommitContributionImplTest, PopulateCommitProtoBookmark) {
   CommitRequestData request_data;
   request_data.sequence_number = 2;
   request_data.base_version = kBaseVersion;
-  request_data.specifics_hash = base::Base64Encode(
-      base::SHA1HashString(data->specifics.SerializeAsString()));
   request_data.deprecated_bookmark_folder = false;
   request_data.deprecated_bookmark_unique_position =
       UniquePosition::FromProto(data->specifics.bookmark().unique_position());
@@ -250,8 +240,6 @@ TEST_F(CommitContributionImplTest, PopulateCommitProtoBookmarkFolder) {
   CommitRequestData request_data;
   request_data.sequence_number = 2;
   request_data.base_version = kBaseVersion;
-  request_data.specifics_hash = base::Base64Encode(
-      base::SHA1HashString(data->specifics.SerializeAsString()));
   request_data.deprecated_bookmark_folder = true;
   request_data.deprecated_bookmark_unique_position =
       UniquePosition::FromProto(data->specifics.bookmark().unique_position());
@@ -375,8 +363,6 @@ TEST_F(CommitContributionImplTest, ShouldPopulateCollaborationId) {
   CommitRequestData request_data;
   request_data.sequence_number = 2;
   request_data.base_version = 123;
-  request_data.specifics_hash = base::Base64Encode(
-      base::SHA1HashString(data->specifics.SerializeAsString()));
   request_data.entity = std::move(data);
 
   SyncEntity entity;

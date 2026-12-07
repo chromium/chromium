@@ -8,19 +8,24 @@
 #include <array>
 #include <limits>
 #include <string>
+#include <string_view>
 
 #include "base/base64.h"
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/protocol/unique_position.pb.h"
+#include "crypto/obsolete/sha1.h"
 #include "third_party/zlib/zlib.h"
 
 namespace syncer {
+
+std::string Sha1AsBase64ForUniquePositionSuffix(std::string_view data) {
+  return base::Base64Encode(crypto::obsolete::Sha1::Hash(data));
+}
 
 namespace {
 
@@ -71,9 +76,8 @@ UniquePosition::Suffix UniquePosition::RandomSuffix() {
 // static.
 UniquePosition::Suffix UniquePosition::GenerateSuffix(
     const ClientTagHash& client_tag_hash) {
-  std::string result = base::Base64Encode(
-      base::SHA1Hash(base::as_byte_span(client_tag_hash.value())));
-  UniquePosition::Suffix suffix = StringToSuffix(result);
+  UniquePosition::Suffix suffix = StringToSuffix(
+      Sha1AsBase64ForUniquePositionSuffix(client_tag_hash.value()));
   CHECK(IsValidSuffix(suffix));
   return suffix;
 }

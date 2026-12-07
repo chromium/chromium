@@ -4,13 +4,13 @@
 
 #include "components/sync/model/processor_entity_metadata.h"
 
+#include <string_view>
 #include <utility>
 
 #include "base/base64.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/hash/hash.h"
-#include "base/hash/sha1.h"
 #include "base/memory/ptr_util.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "components/sync/base/deletion_origin.h"
@@ -23,16 +23,20 @@
 #include "components/sync/protocol/proto_memory_estimations.h"
 #include "components/sync/protocol/unique_position.pb.h"
 #include "components/version_info/version_info.h"
+#include "crypto/obsolete/sha1.h"
 #include "url/gurl.h"
 
 namespace syncer {
+
+std::string Sha1AsBase64ForEntitySpecificsHash(std::string_view data) {
+  return base::Base64Encode(crypto::obsolete::Sha1::Hash(data));
+}
 
 namespace {
 
 std::string HashSpecifics(const sync_pb::EntitySpecifics& specifics) {
   DCHECK_GT(specifics.ByteSizeLong(), 0u);
-  return base::Base64Encode(
-      base::SHA1HashString(specifics.SerializeAsString()));
+  return Sha1AsBase64ForEntitySpecificsHash(specifics.SerializeAsString());
 }
 
 bool IsValidPendingUpload(

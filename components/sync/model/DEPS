@@ -8,3 +8,9 @@ include_rules = [
   "+components/sync/test",
   "+third_party/leveldatabase",
 ]
+
+specific_include_rules = {
+  "processor_entity_metadata\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}
