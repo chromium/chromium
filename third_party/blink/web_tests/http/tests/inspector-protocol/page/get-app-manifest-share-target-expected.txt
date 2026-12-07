@@ -1,0 +1,12 @@
+Tests that Page.getAppManifest returns the share target fields.
+Manifest errors: [
+]
+Share target: {
+    action : http://127.0.0.1:8000/share
+    enctype : kMultipartFormData
+    method : kPost
+    text : shared_text
+    title : shared_title
+    url : shared_url
+}
+

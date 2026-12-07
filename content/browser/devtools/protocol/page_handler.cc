@@ -427,18 +427,18 @@ void GotManifest(std::optional<std::string> manifest_id,
           base::UTF16ToUTF8(input_share_target.params.title.value()));
     }
     if (input_share_target.params.text) {
-      share_target.SetTitle(
+      share_target.SetText(
           base::UTF16ToUTF8(input_share_target.params.text.value()));
     }
     if (input_share_target.params.url) {
-      share_target.SetTitle(
+      share_target.SetUrl(
           base::UTF16ToUTF8(input_share_target.params.url.value()));
     }
     manifest.SetShareTarget(
         share_target
             .SetAction(input_share_target.action.possibly_invalid_spec())
             .SetMethod(base::ToString(input_share_target.method))
-            .SetEnctype(base::ToString(input_share_target.action))
+            .SetEnctype(base::ToString(input_share_target.enctype))
             .Build());
   }
   if (!input_manifest->related_applications().empty()) {
