@@ -143,9 +143,7 @@ SavedDeskItemView::SavedDeskItemView(std::unique_ptr<DeskTemplate> saved_desk)
           views::Builder<View>()
               .CopyAddressTo(&background_view)
               .SetPreferredSize(kPreferredSize)
-              .SetUseDefaultFillLayout(true)
-              .SetBackground(views::CreateSolidBackground(
-                  cros_tokens::kCrosSysSystemBaseElevated)),
+              .SetUseDefaultFillLayout(true),
           views::Builder<views::FlexLayoutView>()
               .SetOrientation(views::LayoutOrientation::kVertical)
               .CopyAddressTo(&box_layout_view)
@@ -239,15 +237,15 @@ SavedDeskItemView::SavedDeskItemView(std::unique_ptr<DeskTemplate> saved_desk)
   shadow_->SetRoundedCorners(gfx::RoundedCornersF(kSaveDeskCornerRadius));
 
   if (chromeos::features::IsSystemBlurEnabled()) {
-    background_view->SetPaintToLayer();
+    background_view->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
     background_view->layer()->SetName("SavedDeskItemView:Background");
-    background_view->layer()->SetFillsBoundsOpaquely(false);
     background_view->layer()->SetBackgroundBlur(
         StyleUtil::kBackgroundBlurSigma);
     background_view->layer()->SetBackdropFilterQuality(
         StyleUtil::kBackgroundBlurQuality);
-    background_view->layer()->SetRoundedCornerRadius(
-        gfx::RoundedCornersF(kSaveDeskCornerRadius));
+    background_view->SetBackground(views::CreateLayerBasedRoundedBackground(
+        cros_tokens::kCrosSysSystemBaseElevated,
+        gfx::RoundedCornersF(kSaveDeskCornerRadius)));
 
     // This needs to be painted to a layer if its sibling `background_view` is.
     // Otherwise, it will be painted to its ancestors layer and
@@ -255,6 +253,9 @@ SavedDeskItemView::SavedDeskItemView(std::unique_ptr<DeskTemplate> saved_desk)
     box_layout_view->SetPaintToLayer();
     box_layout_view->layer()->SetName("SavedDeskItemView:BoxLayoutView");
     box_layout_view->layer()->SetFillsBoundsOpaquely(false);
+  } else {
+    background_view->SetBackground(
+        views::CreateSolidBackground(cros_tokens::kCrosSysSystemBaseElevated));
   }
 
   const int button_text_id = saved_desk_->type() == DeskTemplateType::kTemplate

@@ -22,6 +22,7 @@
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/background.h"
 #include "ui/views/metadata/view_factory.h"
@@ -182,8 +183,7 @@ void DeskButtonContainer::Init(DeskButtonWidget* desk_button_widget) {
 
   zero_state_ = !shelf_->IsHorizontalAlignment();
 
-  SetPaintToLayer();
-  layer()->SetFillsBoundsOpaquely(false);
+  SetPaintToLayer(zero_state_ ? ui::LAYER_NOT_DRAWN : ui::LAYER_SOLID_COLOR);
   SetFlipCanvasOnPaintForRTLUI(false);
 
   AddChildView(views::Builder<DeskButton>()
@@ -207,10 +207,15 @@ void DeskButtonContainer::Init(DeskButtonWidget* desk_button_widget) {
 }
 
 void DeskButtonContainer::UpdateUi(const Desk* active_desk) {
-  SetBackground(zero_state_ ? nullptr
-                            : views::CreateRoundedRectBackground(
-                                  cros_tokens::kCrosSysSystemOnBase,
-                                  kDeskButtonContainerCornerRadius));
+  if (zero_state_) {
+    SetBackground(nullptr);
+    SetPaintToLayer(ui::LAYER_NOT_DRAWN);
+  } else {
+    SetPaintToLayer(ui::LAYER_SOLID_COLOR);
+    SetBackground(views::CreateLayerBasedRoundedBackground(
+        cros_tokens::kCrosSysSystemOnBase,
+        gfx::RoundedCornersF(kDeskButtonContainerCornerRadius)));
+  }
   desk_button_->SetZeroState(zero_state_);
   desk_button_->UpdateUi(active_desk);
   prev_desk_button_->UpdateUi(active_desk);
