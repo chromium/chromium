@@ -93,7 +93,8 @@ TEST_F(ExtensibleEnterpriseSSOUtil, CreateRequestForUrl) {
 TEST_F(ExtensibleEnterpriseSSOUtil,
        GetHeadersFromHttpResponseNoCrashWithNilResponse) {
   auto auth_headers = [entra_delegate() getHeadersFromHttpResponse:nil];
-  ASSERT_TRUE(auth_headers.IsEmpty());
+  ASSERT_TRUE(auth_headers.has_value());
+  ASSERT_TRUE(auth_headers->IsEmpty());
 }
 
 TEST_F(ExtensibleEnterpriseSSOUtil,
@@ -105,7 +106,8 @@ TEST_F(ExtensibleEnterpriseSSOUtil,
                                                           headerFields:nil];
 
   auto auth_headers = [entra_delegate() getHeadersFromHttpResponse:response];
-  ASSERT_TRUE(auth_headers.IsEmpty());
+  ASSERT_TRUE(auth_headers.has_value());
+  ASSERT_TRUE(auth_headers->IsEmpty());
 }
 
 TEST_F(ExtensibleEnterpriseSSOUtil,
@@ -123,7 +125,8 @@ TEST_F(ExtensibleEnterpriseSSOUtil,
                                 headerFields:allHeaderFields];
 
   auto auth_headers = [entra_delegate() getHeadersFromHttpResponse:response];
-  ASSERT_TRUE(auth_headers.IsEmpty());
+  ASSERT_TRUE(auth_headers.has_value());
+  ASSERT_TRUE(auth_headers->IsEmpty());
 }
 
 TEST_F(ExtensibleEnterpriseSSOUtil,
@@ -142,7 +145,8 @@ TEST_F(ExtensibleEnterpriseSSOUtil,
                                 headerFields:allHeaderFields];
 
   auto auth_headers = [entra_delegate() getHeadersFromHttpResponse:response];
-  ASSERT_TRUE(auth_headers.IsEmpty());
+  ASSERT_TRUE(auth_headers.has_value());
+  ASSERT_TRUE(auth_headers->IsEmpty());
 }
 
 TEST_F(ExtensibleEnterpriseSSOUtil,
@@ -161,7 +165,8 @@ TEST_F(ExtensibleEnterpriseSSOUtil,
                                 headerFields:allHeaderFields];
 
   auto auth_headers = [entra_delegate() getHeadersFromHttpResponse:response];
-  ASSERT_TRUE(auth_headers.IsEmpty());
+  ASSERT_TRUE(auth_headers.has_value());
+  ASSERT_TRUE(auth_headers->IsEmpty());
 }
 
 TEST_F(ExtensibleEnterpriseSSOUtil,
@@ -181,7 +186,8 @@ TEST_F(ExtensibleEnterpriseSSOUtil,
                                 headerFields:allHeaderFields];
 
   auto auth_headers = [entra_delegate() getHeadersFromHttpResponse:response];
-  ASSERT_TRUE(auth_headers.IsEmpty());
+  ASSERT_TRUE(auth_headers.has_value());
+  ASSERT_TRUE(auth_headers->IsEmpty());
 }
 
 TEST_F(ExtensibleEnterpriseSSOUtil, GetHeadersFromHttpResponse) {
@@ -200,18 +206,19 @@ TEST_F(ExtensibleEnterpriseSSOUtil, GetHeadersFromHttpResponse) {
                                 headerFields:allHeaderFields];
 
   auto auth_headers = [entra_delegate() getHeadersFromHttpResponse:response];
+  ASSERT_TRUE(auth_headers.has_value());
   {
-    auto refresh_token = auth_headers.GetHeader(kRefreshTokenCredentialName);
+    auto refresh_token = auth_headers->GetHeader(kRefreshTokenCredentialName);
     ASSERT_TRUE(refresh_token);
     EXPECT_EQ(*refresh_token, std::string(kRefreshTokenCredentialValue));
   }
   {
-    auto refresh_token = auth_headers.GetHeader(kRefreshTokenCredentialName1);
+    auto refresh_token = auth_headers->GetHeader(kRefreshTokenCredentialName1);
     ASSERT_TRUE(refresh_token);
     EXPECT_EQ(*refresh_token, std::string(kRefreshTokenCredentialValue1));
   }
   {
-    auto refresh_token = auth_headers.GetHeader(kDeviceCredentialName);
+    auto refresh_token = auth_headers->GetHeader(kDeviceCredentialName);
     ASSERT_TRUE(refresh_token);
     EXPECT_EQ(*refresh_token, std::string(kDeviceCredentialValue));
   }

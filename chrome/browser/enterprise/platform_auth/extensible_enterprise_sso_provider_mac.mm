@@ -34,6 +34,7 @@
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_auth_controller_delegate.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_entra.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
+#import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_ping.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_policy_handler.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_prefs_handler.h"
 #import "chrome/browser/enterprise/platform_auth/platform_auth_features.h"
@@ -152,8 +153,10 @@ void FetchHeadersForEntra(ASAuthorizationSingleSignOnProvider* provider,
 
 void FetchHeadersForPing(ASAuthorizationSingleSignOnProvider* provider,
                          DelegateCallback on_authorization_done) {
-  // TODO(b/564412659): Implement Ping SSO header fetching.
-  std::move(on_authorization_done).Run(nullptr);
+  SSOServiceAuthControllerDelegate* delegate =
+      [[SSOServicePingAuthControllerDelegate alloc]
+          initWithAuthorizationSingleSignOnProvider:provider];
+  FetchHeadersWithDelegate(delegate, std::move(on_authorization_done));
 }
 
 void FetchHeadersForConfiguredIdP(const base::ListValue& supported_idps,

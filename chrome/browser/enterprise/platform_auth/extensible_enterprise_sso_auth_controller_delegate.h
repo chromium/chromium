@@ -9,14 +9,12 @@
 #import <Foundation/Foundation.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/functional/callback_forward.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_provider_mac.h"
-
-namespace net {
-class HttpRequestHeaders;
-}
+#include "net/http/http_request_headers.h"
 
 // Base class that provides a presentation context to the platform and acts as
 // the delegate for `ASAuthorizationController`. Subclasses implement the
@@ -55,7 +53,10 @@ class HttpRequestHeaders;
 
 - (ASAuthorizationSingleSignOnRequest*)createRequest;
 
-- (net::HttpRequestHeaders)getHeadersFromHttpResponse:
+// Extracts the authentication headers from `response`. Returns `std::nullopt`
+// when the response indicates a failed SSO attempt, or the headers to attach
+// (which may be empty) on success. `response` can be nil.
+- (std::optional<net::HttpRequestHeaders>)getHeadersFromHttpResponse:
     (NSHTTPURLResponse*)response;
 
 @end

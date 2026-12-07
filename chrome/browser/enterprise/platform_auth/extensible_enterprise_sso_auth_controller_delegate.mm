@@ -8,6 +8,7 @@
 #import <Foundation/Foundation.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -70,7 +71,7 @@
   NOTREACHED();
 }
 
-- (net::HttpRequestHeaders)getHeadersFromHttpResponse:
+- (std::optional<net::HttpRequestHeaders>)getHeadersFromHttpResponse:
     (NSHTTPURLResponse*)response {
   NOTREACHED();
 }
@@ -84,12 +85,14 @@
   VLOG_POLICY(2, EXTENSIBLE_SSO)
       << "[ExtensibleEnterpriseSSO] Fetching headers completed.";
   ASAuthorizationSingleSignOnCredential* credential = authorization.credential;
+  NSHTTPURLResponse* response = credential.authenticatedResponse;
+  std::optional<net::HttpRequestHeaders> headers =
+      [self getHeadersFromHttpResponse:response];
   auto result = std::make_unique<
       enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>(
       /*name=*/[self identityProviderName],
-      /*success=*/true,
-      /*headers=*/
-      [self getHeadersFromHttpResponse:credential.authenticatedResponse]);
+      /*success=*/headers.has_value(),
+      /*headers=*/std::move(headers).value_or(net::HttpRequestHeaders()));
   std::move(_callback).Run(std::move(result));
 }
 

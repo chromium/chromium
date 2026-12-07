@@ -7,6 +7,7 @@
 #import <AuthenticationServices/AuthenticationServices.h>
 #import <Foundation/Foundation.h>
 
+#include <optional>
 #include <string>
 
 #include "base/strings/sys_string_conversions.h"
@@ -136,7 +137,7 @@ void AddMSAuthHeadersFromSSOCookiesResponse(
   return request;
 }
 
-- (net::HttpRequestHeaders)getHeadersFromHttpResponse:
+- (std::optional<net::HttpRequestHeaders>)getHeadersFromHttpResponse:
     (NSHTTPURLResponse*)response {
   // An example response headers:
   // {
