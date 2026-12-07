@@ -169,6 +169,12 @@ class COMPONENT_EXPORT(UI_BASE_X) XDragDropClient {
   void StartEndMoveLoopTimer();
   void StopEndMoveLoopTimer();
 
+  // Returns the first window, starting at |window| and walking up its
+  // ancestors (excluding the root), that has XdndAware (or whose XdndProxy
+  // has it). Returns x11::Window::None if that window's XDND version is too
+  // old or no such window exists.
+  static x11::Window FindXdndAwareWindow(x11::Window window);
+
  private:
   // These methods handle the various X11 client messages from the platform.
   void OnXdndEnter(const x11::ClientMessageEvent& event);

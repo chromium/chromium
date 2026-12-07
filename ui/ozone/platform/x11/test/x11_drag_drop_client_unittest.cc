@@ -124,6 +124,8 @@ class SimpleTestDragDropClient : public XDragDropClient,
   // Returns true if the move loop is running.
   bool IsMoveLoopRunning();
 
+  using XDragDropClient::FindXdndAwareWindow;
+
   // Starts the move loop.
   DragOperation StartDragAndDrop(std::unique_ptr<OSExchangeData> data,
                                  X11Window* source_window,
@@ -1066,6 +1068,40 @@ TEST_F(X11DragDropClientTest,
   DriveSelectionNotifyPath(delegate.client(), static_cast<x11::Window>(1));
   ASSERT_TRUE(delegate.client());
   EXPECT_FALSE(delegate.client()->target_current_context());
+}
+
+// Java AWT sets XdndAware on its top-level frame, but the deepest window with
+// WM_NAME is a child of it without XdndAware (https://crbug.com/491743360).
+TEST_F(X11DragDropClientTest, FindXdndAwareAncestor) {
+  auto* connection = x11::Connection::Get();
+  x11::Window frame = connection->CreateDummyWindow("frame");
+  x11::Window content = connection->GenerateId<x11::Window>();
+  connection->CreateWindow({
+      .wid = content,
+      .parent = frame,
+      .width = 1,
+      .height = 1,
+      .c_class = x11::WindowClass::InputOnly,
+  });
+  connection->SetStringProperty(content, x11::Atom::WM_NAME, x11::Atom::STRING,
+                                "content");
+
+  // No window is XdndAware.
+  EXPECT_EQ(x11::Window::None,
+            SimpleTestDragDropClient::FindXdndAwareWindow(content));
+
+  // The XdndAware ancestor is found.
+  connection->SetProperty(frame, connection->GetAtom("XdndAware"),
+                          x11::Atom::ATOM, 5u);
+  EXPECT_EQ(frame, SimpleTestDragDropClient::FindXdndAwareWindow(content));
+
+  // An ancestor with an unsupported XDND version is not a target.
+  connection->SetProperty(frame, connection->GetAtom("XdndAware"),
+                          x11::Atom::ATOM, 4u);
+  EXPECT_EQ(x11::Window::None,
+            SimpleTestDragDropClient::FindXdndAwareWindow(content));
+
+  connection->DestroyWindow({frame});
 }
 
 }  // namespace ui
