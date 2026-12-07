@@ -364,7 +364,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling breakpad
   # and whatever else without interference from each other.
-  'breakpad_revision': '52baf8cb839dc6eabd5ae859a76218f2e983ce89',
+  'breakpad_revision': 'f84221ebb0e1789ff6db2f51eaeb637c2b4e0aec',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling freetype
   # and whatever else without interference from each other.
